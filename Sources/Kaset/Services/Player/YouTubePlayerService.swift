@@ -56,6 +56,8 @@ extension YouTubeWatchWebView: YouTubeWatchPlaybackControlling {
 @MainActor
 @Observable
 final class YouTubePlayerService {
+    static var shared: YouTubePlayerService?
+
     private(set) var currentVideo: YouTubeVideo?
 
     private(set) var watchActivityGeneration = 0
