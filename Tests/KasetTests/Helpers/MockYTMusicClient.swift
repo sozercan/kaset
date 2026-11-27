@@ -102,6 +102,7 @@ final class MockYTMusicClient: YTMusicClientProtocol { // swiftlint:disable:this
     var playlistContinuationDelay: Duration?
     var shouldWaitForRemoveSongFromPlaylistResponse = false
     var removeSongFromPlaylistError: Error?
+    var removeSongFromPlaylistHandler: ((String, String, String) async throws -> Void)?
     var mixQueueDelay: Duration?
     var mixQueueGate: AsyncGate?
     var mixQueueContinuationGate: AsyncGate?
@@ -1089,6 +1090,9 @@ final class MockYTMusicClient: YTMusicClientProtocol { // swiftlint:disable:this
             await withCheckedContinuation { continuation in
                 self.removeSongFromPlaylistResponseContinuations.append(continuation)
             }
+        }
+        if let removeSongFromPlaylistHandler {
+            try await removeSongFromPlaylistHandler(videoId, setVideoId, playlistId)
         }
         if let removeSongFromPlaylistError {
             throw removeSongFromPlaylistError

@@ -111,3 +111,8 @@
 "Music Only" = "Music Only";
 "YouTube Only" = "YouTube Only";
 "YouTube Music is disabled in Kaset's App Mode settings." = "YouTube Music is disabled in Kaset's App Mode settings.";
+"Applying..." = "Applying...";
+"Remove Suggested Tracks" = "Remove Suggested Tracks";
+"This playlist cannot be edited." = "This playlist cannot be edited.";
+"Selected tracks cannot be removed from this playlist." = "Selected tracks cannot be removed from this playlist.";
+"Could not remove all suggested tracks from the playlist." = "Could not remove all suggested tracks from the playlist.";

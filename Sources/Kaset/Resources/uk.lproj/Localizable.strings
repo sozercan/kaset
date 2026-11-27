@@ -692,3 +692,8 @@
 "Music Only" = "Лише музика";
 "YouTube Only" = "Лише YouTube";
 "YouTube Music is disabled in Kaset's App Mode settings." = "YouTube Music вимкнено в налаштуваннях режиму додатка Kaset.";
+"Applying..." = "Застосування...";
+"Remove Suggested Tracks" = "Видалити запропоновані треки";
+"This playlist cannot be edited." = "Цей плейлист не можна редагувати.";
+"Selected tracks cannot be removed from this playlist." = "Вибрані треки не можна видалити з цього плейлиста.";
+"Could not remove all suggested tracks from the playlist." = "Не вдалося видалити всі запропоновані треки з плейлиста.";

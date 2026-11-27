@@ -690,3 +690,8 @@
 "Music Only" = "Music のみ";
 "YouTube Only" = "YouTube のみ";
 "YouTube Music is disabled in Kaset's App Mode settings." = "Kaset のアプリモード設定で YouTube Music が無効になっています。";
+"Applying..." = "適用中...";
+"Remove Suggested Tracks" = "提案された曲を削除";
+"This playlist cannot be edited." = "このプレイリストは編集できません。";
+"Selected tracks cannot be removed from this playlist." = "選択した曲はこのプレイリストから削除できません。";
+"Could not remove all suggested tracks from the playlist." = "提案された曲をすべてプレイリストから削除できませんでした。";
