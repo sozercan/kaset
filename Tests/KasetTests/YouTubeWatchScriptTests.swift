@@ -459,7 +459,7 @@ struct YouTubeWatchScriptTests {
         )
         #expect(context.evaluateScript("scheduledTimeouts.length").toInt32() == 1)
 
-        context.evaluateScript("listeners.seeked({ currentTarget: video });")
+        context.evaluateScript("video.seeking = true; listeners.seeked({ type: 'seeked', currentTarget: video });")
         #expect(context.evaluateScript("scheduledTimeouts.length").toInt32() == 1)
 
         context.evaluateScript(
@@ -468,14 +468,17 @@ struct YouTubeWatchScriptTests {
             window.__kasetPendingSeekVideoId = 'abc';
             window.__kasetPendingSeekAttempt += 1;
             window.__kasetPendingSeekInFlightAttempt = null;
-            listeners.seeked({ currentTarget: video });
+            video.paused = true;
+            video.seeking = true;
+            listeners.timeupdate({ type: 'timeupdate', currentTarget: video });
             """
         )
         #expect(context.evaluateScript("scheduledTimeouts.length").toInt32() == 2)
+        #expect(context.evaluateScript("scheduledTimeouts[0].cancelled").toBool())
 
-        context.evaluateScript("runNextTimeout();")
+        context.evaluateScript("scheduledTimeouts[0].cb();")
         #expect(context.evaluateScript("window.__kasetPendingSeek").toDouble() == 42)
-        #expect(!context.evaluateScript("window.__kasetPendingSeekApplied").toBool())
+        #expect(!context.evaluateScript("messages.some(function(m) { return m.pendingSeekApplied === true; })").toBool())
     }
 
     @Test("A normal loadVideo clears a stale pending seek from an interrupted reload")
@@ -514,21 +517,19 @@ struct YouTubeWatchScriptTests {
             var window = globalThis;
             var messages = [];
             var scheduledTimeouts = [];
+            var cancelledTimeoutIds = [];
+            var nextTimeoutId = 1;
             var listeners = {};
             var currentDataVideoId = \(videoIdLiteral);
             var console = { log: function() {} };
             function setInterval() { return 0; }
-            function setTimeout(callback) {
-                scheduledTimeouts.push(callback);
-                return scheduledTimeouts.length;
-            }
-            function runNextTimeout() {
-                var callback = scheduledTimeouts.shift();
-                if (callback) { callback(); }
-            }
+            function setTimeout(cb) { var id = nextTimeoutId++; scheduledTimeouts.push({ id: id, cb: cb, cancelled: false }); return id; }
+            function clearTimeout(id) { cancelledTimeoutIds.push(id); scheduledTimeouts.forEach(function(e) { if (e.id === id) { e.cancelled = true; } }); }
+            function runNextTimeout() { while (scheduledTimeouts.length > 0) { var e = scheduledTimeouts.shift(); if (e && !e.cancelled && e.cb) { e.cb(); return; } } }
             var video = {
                 paused: false,
                 ended: false,
+                seeking: false,
                 currentTime: 0,
                 duration: 100,
                 readyState: 1,
@@ -544,12 +545,12 @@ struct YouTubeWatchScriptTests {
                 play: function() {
                     this.paused = false;
                     this.ended = false;
-                    if (listeners.play) { listeners.play({ currentTarget: this }); }
-                    if (listeners.playing) { listeners.playing({ currentTarget: this }); }
+                    if (listeners.play) { listeners.play({ type: 'play', currentTarget: this }); }
+                    if (listeners.playing) { listeners.playing({ type: 'playing', currentTarget: this }); }
                 },
                 pause: function() {
                     this.paused = true;
-                    if (listeners.pause) { listeners.pause({ currentTarget: this }); }
+                    if (listeners.pause) { listeners.pause({ type: 'pause', currentTarget: this }); }
                 }
             };
             var player = {
