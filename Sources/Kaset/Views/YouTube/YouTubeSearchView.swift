@@ -130,8 +130,7 @@ struct YouTubeSearchView: View {
 
     /// Search history while nothing has been searched yet, narrowed to what is
     /// typed; the plain empty state when there is no history to show.
-    @ViewBuilder
-    private var idleContent: some View {
+    @ViewBuilder private var idleContent: some View {
         let recent = self.viewModel.visibleRecentSearches
         let account = self.viewModel.visibleAccountSearchHistory
         if recent.isEmpty, account.isEmpty, !self.viewModel.isLoadingAccountSearchHistory {
@@ -148,11 +147,13 @@ struct YouTubeSearchView: View {
                             .accessibilityIdentifier(AccessibilityID.YouTubeContent.clearRecentSearches)
                         }
                         ForEach(recent, id: \.self) { entry in
-                            self.historyRow(entry, systemImage: "clock.arrow.circlepath")
+                            self.historyRow(entry, systemImage: "clock.arrow.circlepath") {
+                                self.viewModel.removeRecentSearch(entry)
+                            }
                         }
                     }
 
-                    if !account.isEmpty || self.viewModel.isLoadingAccountSearchHistory {
+                    if !self.viewModel.accountSearchHistory.isEmpty || self.viewModel.isLoadingAccountSearchHistory {
                         self.historyHeader(String(localized: "YouTube search history")) {
                             if self.viewModel.isLoadingAccountSearchHistory {
                                 ProgressView()
@@ -164,7 +165,11 @@ struct YouTubeSearchView: View {
                         }
                         .padding(.top, recent.isEmpty ? 0 : 12)
                         ForEach(account, id: \.self) { entry in
-                            self.historyRow(entry, systemImage: "magnifyingglass")
+                            self.historyRow(entry, systemImage: "magnifyingglass") {
+                                Task {
+                                    await self.viewModel.removeAccountSearchHistoryEntry(entry)
+                                }
+                            }
                         }
                     }
                 }
@@ -189,7 +194,7 @@ struct YouTubeSearchView: View {
         .padding(.bottom, 4)
     }
 
-    private func historyRow(_ entry: String, systemImage: String) -> some View {
+    private func historyRow(_ entry: String, systemImage: String, remove: @escaping () -> Void) -> some View {
         HStack(spacing: 6) {
             Button {
                 self.isSearchFieldFocused = false
@@ -211,11 +216,7 @@ struct YouTubeSearchView: View {
             }
             .buttonStyle(.interactiveRow)
 
-            Button {
-                Task {
-                    await self.viewModel.removeSearchHistoryEntry(entry)
-                }
-            } label: {
+            Button(action: remove) {
                 Image(systemName: "xmark")
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(.secondary)

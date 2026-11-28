@@ -17,15 +17,13 @@ enum YouTubeSearchHistoryParser {
     private static let personalHistoryType = 35
     private static let personalHistorySubtype = 39
 
-    /// History queries from a suggest response, most recent first, without
-    /// duplicates. Returns an empty array for unexpected shapes.
-    static func queries(fromSuggestResponse data: Data) -> [String] {
+    static func queries(fromSuggestResponse data: Data) -> [String]? {
         guard let body = String(data: data, encoding: .utf8),
               let open = body.firstIndex(of: "("),
               let close = body.lastIndex(of: ")"),
               open < close
         else {
-            return []
+            return nil
         }
 
         let payload = Data(body[body.index(after: open) ..< close].utf8)
@@ -33,7 +31,7 @@ enum YouTubeSearchHistoryParser {
               root.count > 1,
               let items = root[1] as? [Any]
         else {
-            return []
+            return nil
         }
 
         var seen: Set<String> = []

@@ -23,12 +23,13 @@ struct YouTubeSearchHistoryParserTests {
         #expect(queries == ["first query", "second query", "older query"])
     }
 
-    @Test("Unexpected bodies parse to an empty list")
+    @Test("Unexpected bodies are rejected, unlike an empty history")
     func handlesUnexpectedBodies() {
-        #expect(YouTubeSearchHistoryParser.queries(fromSuggestResponse: Data()).isEmpty)
-        #expect(YouTubeSearchHistoryParser.queries(fromSuggestResponse: Data("<html></html>".utf8)).isEmpty)
-        let signedOut = #"window.google.ac.h(["",[],{"k":1}])"#
-        #expect(YouTubeSearchHistoryParser.queries(fromSuggestResponse: Data(signedOut.utf8)).isEmpty)
+        #expect(YouTubeSearchHistoryParser.queries(fromSuggestResponse: Data()) == nil)
+        #expect(YouTubeSearchHistoryParser.queries(fromSuggestResponse: Data("<html></html>".utf8)) == nil)
+        #expect(YouTubeSearchHistoryParser.queries(fromSuggestResponse: Data(#"window.google.ac.h({"k":1})"#.utf8)) == nil)
+        let empty = #"window.google.ac.h(["",[],{"k":1}])"#
+        #expect(YouTubeSearchHistoryParser.queries(fromSuggestResponse: Data(empty.utf8)) == [])
     }
 
     @Test("Extracts the suggest token from the page's ytcfg")
@@ -157,16 +158,32 @@ struct YouTubeSearchViewModelHistoryTests {
         #expect(self.mockClient.searchHistoryCallCount == 2)
     }
 
-    @Test("Removing an entry clears it locally and from the account")
-    func removeEntryEverywhere() async {
+    @Test("Removing a recent search keeps the account copy and lists it under account history")
+    func removeRecentSearchIsLocal() async {
         self.store.record("jazz")
         let sut = YouTubeSearchViewModel(client: self.mockClient, historyStore: self.store)
         self.mockClient.accountSearchHistory = ["Jazz", "news"]
         await sut.loadAccountSearchHistory()
+        #expect(sut.visibleAccountSearchHistory == ["news"])
 
-        await sut.removeSearchHistoryEntry("jazz")
+        sut.removeRecentSearch("jazz")
 
         #expect(sut.recentSearches.isEmpty)
+        #expect(self.store.entries.isEmpty)
+        #expect(self.mockClient.removedSearchHistoryEntries.isEmpty)
+        #expect(sut.visibleAccountSearchHistory == ["Jazz", "news"])
+    }
+
+    @Test("Removing an account entry removes it from the account only")
+    func removeAccountEntry() async {
+        self.store.record("swift")
+        let sut = YouTubeSearchViewModel(client: self.mockClient, historyStore: self.store)
+        self.mockClient.accountSearchHistory = ["Jazz", "news"]
+        await sut.loadAccountSearchHistory()
+
+        await sut.removeAccountSearchHistoryEntry("Jazz")
+
+        #expect(sut.recentSearches == ["swift"])
         #expect(self.mockClient.removedSearchHistoryEntries == ["Jazz"])
         #expect(sut.accountSearchHistory == ["news"])
         #expect(sut.searchHistoryFailureCount == 0)
@@ -186,7 +203,7 @@ struct YouTubeSearchViewModelHistoryTests {
         await loadEntered.wait()
         self.mockClient.beforeSearchHistoryReturn = nil
 
-        let removal = Task { await self.sut.removeSearchHistoryEntry("jazz") }
+        let removal = Task { await self.sut.removeAccountSearchHistoryEntry("jazz") }
         // Let the removal send its request and start waiting on the stale load.
         while self.mockClient.removedSearchHistoryEntries.isEmpty {
             await Task.yield()
@@ -197,93 +214,6 @@ struct YouTubeSearchViewModelHistoryTests {
 
         #expect(self.sut.accountSearchHistory == ["news"])
         #expect(self.sut.searchHistoryFailureCount == 0)
-    }
-
-    @Test("A removal during the first history load still removes the account entry")
-    func removalDuringFirstLoad() async {
-        self.mockClient.accountSearchHistory = ["jazz", "news"]
-        let loadEntered = AsyncGate()
-        let releaseLoad = AsyncGate()
-        self.mockClient.beforeSearchHistoryReturn = {
-            await loadEntered.open()
-            await releaseLoad.wait()
-        }
-        let firstLoad = Task { await self.sut.loadAccountSearchHistory() }
-        await loadEntered.wait()
-        self.mockClient.beforeSearchHistoryReturn = nil
-
-        await self.sut.removeSearchHistoryEntry("jazz")
-        await releaseLoad.open()
-        await firstLoad.value
-        // The load hands the removal to a task of its own.
-        for _ in 0 ..< 200 where self.mockClient.accountSearchHistory != ["news"] {
-            await Task.yield()
-        }
-
-        #expect(self.mockClient.removedSearchHistoryEntries == ["jazz"])
-        #expect(self.sut.accountSearchHistory == ["news"])
-    }
-
-    @Test("A removal waiting on a load that gets dropped is carried out by the next one")
-    func removalOutlivesDroppedLoad() async {
-        self.mockClient.accountSearchHistory = ["a"]
-        await self.sut.loadAccountSearchHistory()
-        // A refresh starts while YouTube already lists a new search.
-        self.mockClient.accountSearchHistory = ["a", "jazz"]
-        let loadEntered = AsyncGate()
-        let releaseLoad = AsyncGate()
-        self.mockClient.beforeSearchHistoryReturn = {
-            await loadEntered.open()
-            await releaseLoad.wait()
-        }
-        let refresh = Task { await self.sut.loadAccountSearchHistory(force: true) }
-        await loadEntered.wait()
-        self.mockClient.beforeSearchHistoryReturn = nil
-
-        // Removing "a" makes the refresh stale; "jazz" isn't shown yet.
-        let removeA = Task { await self.sut.removeSearchHistoryEntry("a") }
-        while self.mockClient.removedSearchHistoryEntries.isEmpty {
-            await Task.yield()
-        }
-        await self.sut.removeSearchHistoryEntry("jazz")
-        await releaseLoad.open()
-        await refresh.value
-        await removeA.value
-        for _ in 0 ..< 200 where self.mockClient.removedSearchHistoryEntries.count < 2 {
-            await Task.yield()
-        }
-        for _ in 0 ..< 200 where !self.sut.accountSearchHistory.isEmpty {
-            await Task.yield()
-        }
-
-        #expect(self.mockClient.removedSearchHistoryEntries == ["a", "jazz"])
-        #expect(self.sut.accountSearchHistory.isEmpty)
-        #expect(self.sut.searchHistoryFailureCount == 0)
-    }
-
-    @Test("A query searched again after a deferred removal is left alone")
-    func deferredRemovalAppliesOnce() async {
-        self.mockClient.accountSearchHistory = ["news"]
-        let releaseLoad = AsyncGate()
-        let loadEntered = AsyncGate()
-        self.mockClient.beforeSearchHistoryReturn = {
-            await loadEntered.open()
-            await releaseLoad.wait()
-        }
-        let firstLoad = Task { await self.sut.loadAccountSearchHistory() }
-        await loadEntered.wait()
-        self.mockClient.beforeSearchHistoryReturn = nil
-        // "jazz" isn't in the account at all; the first load publishes without it.
-        await self.sut.removeSearchHistoryEntry("jazz")
-        await releaseLoad.open()
-        await firstLoad.value
-
-        // Searched again later, YouTube records it, and the next load keeps it.
-        self.mockClient.accountSearchHistory = ["jazz", "news"]
-        await self.sut.loadAccountSearchHistory(force: true)
-
-        #expect(self.sut.accountSearchHistory == ["jazz", "news"])
-        #expect(self.mockClient.removedSearchHistoryEntries.isEmpty)
     }
 
     @Test("A confirmation load leaves out an entry whose removal is still pending")
@@ -297,12 +227,12 @@ struct YouTubeSearchViewModelHistoryTests {
             }
         }
 
-        let removeB = Task { await self.sut.removeSearchHistoryEntry("b") }
+        let removeB = Task { await self.sut.removeAccountSearchHistoryEntry("b") }
         while self.sut.accountSearchHistory.contains("b") {
             await Task.yield()
         }
         // "a" is removed and confirmed while YouTube still lists "b".
-        await self.sut.removeSearchHistoryEntry("a")
+        await self.sut.removeAccountSearchHistoryEntry("a")
         #expect(self.sut.accountSearchHistory.isEmpty)
 
         await releaseB.open()
@@ -313,79 +243,13 @@ struct YouTubeSearchViewModelHistoryTests {
         #expect(self.sut.searchHistoryFailureCount == 0)
     }
 
-    @Test("Searching a query again cancels its removal that waits for the history")
-    func searchAgainCancelsAwaitingRemoval() async {
-        self.mockClient.accountSearchHistory = ["news"]
-        let loadEntered = AsyncGate()
-        let releaseLoad = AsyncGate()
-        self.mockClient.beforeSearchHistoryReturn = {
-            await loadEntered.open()
-            await releaseLoad.wait()
-        }
-        let firstLoad = Task { await self.sut.loadAccountSearchHistory() }
-        await loadEntered.wait()
-        self.mockClient.beforeSearchHistoryReturn = nil
-        await self.sut.removeSearchHistoryEntry("jazz")
-
-        // Searched again before the history shows; YouTube records it.
-        self.sut.query = "jazz"
-        await self.sut.search()
-        self.mockClient.accountSearchHistory = ["jazz", "news"]
-        await releaseLoad.open()
-        await firstLoad.value
-        await self.sut.loadAccountSearchHistory(force: true)
-
-        #expect(self.sut.accountSearchHistory == ["jazz", "news"])
-        #expect(self.mockClient.removedSearchHistoryEntries.isEmpty)
-    }
-
-    @Test("A search after the history publishes, before its deferred removal starts, keeps the search")
-    func searchBeforeQueuedRemovalStarts() async {
-        // YouTube still lists the old "jazz" when the first history loads.
-        self.mockClient.accountSearchHistory = ["jazz", "news"]
-        let loadEntered = AsyncGate()
-        let releaseLoad = AsyncGate()
-        self.mockClient.beforeSearchHistoryReturn = {
-            await loadEntered.open()
-            await releaseLoad.wait()
-        }
-        let firstLoad = Task { await self.sut.loadAccountSearchHistory() }
-        await loadEntered.wait()
-        self.mockClient.beforeSearchHistoryReturn = nil
-        await self.sut.removeSearchHistoryEntry("jazz")
-
-        // The history publishing queues the deferred removal. A search queued
-        // at that moment runs before the removal starts.
-        let sut = self.sut
-        let searchQueued = AsyncGate()
-        withObservationTracking {
-            _ = sut.accountSearchHistory
-        } onChange: {
-            Task { @MainActor in
-                sut.query = "jazz"
-                // search() takes the removal off the queue before it suspends.
-                await sut.search()
-                await searchQueued.open()
-            }
-        }
-        await releaseLoad.open()
-        await firstLoad.value
-        await searchQueued.wait()
-        for _ in 0 ..< 200 where !sut.accountSearchHistory.contains("jazz") {
-            await Task.yield()
-        }
-
-        #expect(self.mockClient.removedSearchHistoryEntries.isEmpty)
-        #expect(sut.accountSearchHistory == ["jazz", "news"])
-    }
-
     @Test("A failed account removal restores the entry and reports it")
     func removeEntryFailure() async {
         self.mockClient.accountSearchHistory = ["jazz"]
         await self.sut.loadAccountSearchHistory()
         self.mockClient.searchHistoryError = YTMusicError.networkError(underlying: URLError(.timedOut))
 
-        await self.sut.removeSearchHistoryEntry("jazz")
+        await self.sut.removeAccountSearchHistoryEntry("jazz")
 
         #expect(self.sut.accountSearchHistory == ["jazz"])
         #expect(self.sut.searchHistoryFailureCount == 1)
@@ -402,11 +266,11 @@ struct YouTubeSearchViewModelHistoryTests {
             await (query == "a" ? releaseA : releaseB).wait()
         }
 
-        let removeA = Task { await self.sut.removeSearchHistoryEntry("a") }
+        let removeA = Task { await self.sut.removeAccountSearchHistoryEntry("a") }
         while self.sut.accountSearchHistory.contains("a") {
             await Task.yield()
         }
-        let removeB = Task { await self.sut.removeSearchHistoryEntry("b") }
+        let removeB = Task { await self.sut.removeAccountSearchHistoryEntry("b") }
         while self.sut.accountSearchHistory.contains("b") {
             await Task.yield()
         }
@@ -421,17 +285,17 @@ struct YouTubeSearchViewModelHistoryTests {
         #expect(self.sut.searchHistoryFailureCount == 2)
     }
 
-    @Test("A failed confirmation after a removal is not an error and refetches later")
-    func failedConfirmationMarksHistoryStale() async {
+    @Test("A removal whose confirmation fails keeps the entry, reports it, and refetches later")
+    func failedConfirmationIsReported() async {
         self.mockClient.accountSearchHistory = ["jazz", "news"]
         await self.sut.loadAccountSearchHistory()
         self.mockClient.searchHistoryLoadError = YTMusicError.networkError(underlying: URLError(.timedOut))
 
-        await self.sut.removeSearchHistoryEntry("jazz")
+        await self.sut.removeAccountSearchHistoryEntry("jazz")
 
         #expect(self.mockClient.removedSearchHistoryEntries == ["jazz"])
-        #expect(self.sut.accountSearchHistory == ["news"])
-        #expect(self.sut.searchHistoryFailureCount == 0)
+        #expect(self.sut.accountSearchHistory == ["jazz", "news"])
+        #expect(self.sut.searchHistoryFailureCount == 1)
 
         self.mockClient.searchHistoryLoadError = nil
         let calls = self.mockClient.searchHistoryCallCount

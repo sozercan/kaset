@@ -43,21 +43,11 @@ final class YouTubeSearchViewModel {
 
     @ObservationIgnored private var searchTask: Task<Void, Never>?
     @ObservationIgnored private var paginationTask: Task<Void, Never>?
-    @ObservationIgnored private var accountHistoryTask: Task<Bool, Never>?
+    @ObservationIgnored private var accountHistoryTask: Task<AccountHistoryLoadResult, Never>?
     /// Account entries whose removal is in flight. A load that finishes
     /// meanwhile leaves them out, so it can't bring back an entry that is
     /// still being removed.
     @ObservationIgnored private var pendingAccountRemovals: [String] = []
-    /// Recent-search removals made while a load was pending and the account
-    /// copy wasn't published yet. The next history that publishes drops
-    /// their account copies and removes them, then forgets them all. One
-    /// that waits longer than `awaitingRemovalLifetime`, or whose query is
-    /// searched again, is dropped, so a later search of it stays.
-    @ObservationIgnored private var removalsAwaitingLoad: [(entry: String, expires: Date)] = []
-    private static let awaitingRemovalLifetime: TimeInterval = 60
-    /// Removals taken from `removalsAwaitingLoad` and queued to run. A search
-    /// of the same query before one starts takes it off, and it doesn't run.
-    @ObservationIgnored private var queuedAwaitingRemovals: [String] = []
     /// Identifies the load that owns `accountHistoryTask`, so a load that
     /// finishes after being replaced can't clear its successor's state.
     @ObservationIgnored private var accountHistoryLoadID = 0
@@ -96,10 +86,6 @@ final class YouTubeSearchViewModel {
         }
 
         self.historyStore.record(context.query)
-        // Searched again: an older removal waiting for the history must not
-        // delete this new search.
-        self.removalsAwaitingLoad.removeAll { YouTubeSearchHistoryStore.matches($0.entry, context.query) }
-        self.queuedAwaitingRemovals.removeAll { YouTubeSearchHistoryStore.matches($0, context.query) }
         self.recentSearches = self.historyStore.entries
         // Signed-in searches land in the account history too; refetch it the
         // next time the history shows.
@@ -170,17 +156,27 @@ final class YouTubeSearchViewModel {
     /// - Returns: Whether the history now shown came from a successful load.
     @discardableResult
     func loadAccountSearchHistory(force: Bool = false) async -> Bool {
+        await self.loadAccountSearchHistoryResult(force: force) == .loaded
+    }
+
+    private enum AccountHistoryLoadResult {
+        case loaded
+        case failed
+        case superseded
+    }
+
+    private func loadAccountSearchHistoryResult(force: Bool) async -> AccountHistoryLoadResult {
         while let accountHistoryTask {
-            let loaded = await accountHistoryTask.value
+            let result = await accountHistoryTask.value
             // A forced load must reflect the state after the caller's change, so
             // it starts its own request instead of reusing one already running.
-            guard force else { return loaded }
+            guard force else { return result }
         }
         if !force,
            let loadedAt = self.accountHistoryLoadedAt,
            Date().timeIntervalSince(loadedAt) < Self.accountHistoryLifetime
         {
-            return true
+            return .loaded
         }
 
         self.accountHistoryLoadID += 1
@@ -192,32 +188,24 @@ final class YouTubeSearchViewModel {
         return await task.value
     }
 
-    /// Removes a query from Kaset's recent searches and, when it is also in
-    /// the account history, from the account too.
-    func removeSearchHistoryEntry(_ entry: String) async {
+    func removeRecentSearch(_ entry: String) {
         self.historyStore.remove(entry)
         self.recentSearches = self.historyStore.entries
+    }
 
+    func removeAccountSearchHistoryEntry(_ entry: String) async {
         guard let accountEntry = self.accountSearchHistory.first(where: {
             YouTubeSearchHistoryStore.matches($0, entry)
         }) else {
-            // A pending load may still bring the account copy; handle it
-            // when the history publishes, whichever load that is.
-            if self.accountHistoryTask != nil {
-                self.removalsAwaitingLoad.append((entry, Date().addingTimeInterval(Self.awaitingRemovalLifetime)))
-            }
             return
         }
         await self.removeAccountEntry(accountEntry)
     }
 
     /// Removes an entry from the account history and confirms the removal.
-    ///
-    /// - Parameter restoreIndex: where the entry goes back if the removal
-    ///   fails, for one that isn't in the shown history.
-    private func removeAccountEntry(_ accountEntry: String, restoreIndex: Int? = nil) async {
+    private func removeAccountEntry(_ accountEntry: String) async {
         let matchesEntry: (String) -> Bool = { YouTubeSearchHistoryStore.matches($0, accountEntry) }
-        let previousIndex = self.accountSearchHistory.firstIndex(where: matchesEntry) ?? restoreIndex ?? 0
+        let previousIndex = self.accountSearchHistory.firstIndex(where: matchesEntry) ?? 0
         self.accountHistoryGeneration += 1
         self.accountSearchHistory.removeAll(where: matchesEntry)
         self.pendingAccountRemovals.append(accountEntry)
@@ -232,41 +220,32 @@ final class YouTubeSearchViewModel {
                 return
             }
             self.logger.error("Removing YouTube search history entry failed: \(error.localizedDescription)")
-            // Put back only this entry; other removals may be pending or done.
-            if !self.accountSearchHistory.contains(where: matchesEntry) {
-                let index = min(previousIndex, self.accountSearchHistory.count)
-                self.accountSearchHistory.insert(accountEntry, at: index)
-            }
+            self.restoreAccountEntry(accountEntry, at: previousIndex)
             self.searchHistoryFailureCount += 1
             return
         }
 
         // The endpoint's reply carries nothing to check, so confirm by
         // refetching: an entry that comes back was not removed.
-        guard await self.loadAccountSearchHistory(force: true) else {
-            // YouTube accepted the removal but the check itself failed. Don't
-            // report an error for a request that succeeded; refetch the history
-            // the next time it shows instead of trusting the pruned list.
+        switch await self.loadAccountSearchHistoryResult(force: true) {
+        case .loaded:
+            if self.accountSearchHistory.contains(where: matchesEntry) {
+                self.searchHistoryFailureCount += 1
+            }
+        case .failed:
             self.accountHistoryLoadedAt = nil
-            return
-        }
-        if self.accountSearchHistory.contains(where: matchesEntry) {
+            self.restoreAccountEntry(accountEntry, at: previousIndex)
             self.searchHistoryFailureCount += 1
+        case .superseded:
+            self.accountHistoryLoadedAt = nil
         }
     }
 
-    /// Runs a removal queued when the history published, unless its query was
-    /// searched again since: then the new search stays, and the entry the
-    /// removal hid shows again until the history is refetched.
-    private func runQueuedAwaitingRemoval(_ entry: String, restoreIndex: Int) async {
-        guard let queued = self.queuedAwaitingRemovals.firstIndex(of: entry) else {
-            if !self.accountSearchHistory.contains(where: { YouTubeSearchHistoryStore.matches($0, entry) }) {
-                self.accountSearchHistory.insert(entry, at: min(restoreIndex, self.accountSearchHistory.count))
-            }
+    private func restoreAccountEntry(_ accountEntry: String, at previousIndex: Int) {
+        guard !self.accountSearchHistory.contains(where: { YouTubeSearchHistoryStore.matches($0, accountEntry) }) else {
             return
         }
-        self.queuedAwaitingRemovals.remove(at: queued)
-        await self.removeAccountEntry(entry, restoreIndex: restoreIndex)
+        self.accountSearchHistory.insert(accountEntry, at: min(previousIndex, self.accountSearchHistory.count))
     }
 
     private func settlePendingRemoval(_ accountEntry: String) {
@@ -281,10 +260,10 @@ final class YouTubeSearchViewModel {
         self.recentSearches = []
     }
 
-    private func performAccountHistoryLoad(loadID: Int) async -> Bool {
+    private func performAccountHistoryLoad(loadID: Int) async -> AccountHistoryLoadResult {
         // The task body runs on a later main-actor turn; a load replaced or
         // cancelled before then must not touch the loading state at all.
-        guard self.accountHistoryLoadID == loadID else { return false }
+        guard self.accountHistoryLoadID == loadID else { return .superseded }
         defer {
             if self.accountHistoryLoadID == loadID {
                 self.accountHistoryTask = nil
@@ -300,40 +279,21 @@ final class YouTubeSearchViewModel {
             let history = try await self.client.getSearchHistory()
             // A removal since this request started makes its result stale.
             guard generation == self.accountHistoryGeneration, self.accountHistoryLoadID == loadID else {
-                return false
-            }
-            // A removal still in flight here started before this request:
-            // one started after it would have bumped the generation, and the
-            // result would have been dropped above. YouTube may still list
-            // its entry, so keep it out until it settles. Removals requested
-            // before any history showed their entry are carried out now.
-            let now = Date()
-            let awaiting = self.removalsAwaitingLoad.filter { $0.expires > now }.map(\.entry)
-            self.removalsAwaitingLoad = []
-            let isAwaitingRemoval: (String) -> Bool = { entry in
-                awaiting.contains { YouTubeSearchHistoryStore.matches(entry, $0) }
+                return .superseded
             }
             self.accountSearchHistory = history.filter { entry in
-                !isAwaitingRemoval(entry)
-                    && !self.pendingAccountRemovals.contains { YouTubeSearchHistoryStore.matches($0, entry) }
+                !self.pendingAccountRemovals.contains { YouTubeSearchHistoryStore.matches($0, entry) }
             }
             self.accountHistoryLoadedAt = Date()
-            // Each stays hidden and comes back only if its removal fails or
-            // its query is searched again before it starts.
-            for (index, entry) in history.enumerated() where isAwaitingRemoval(entry) {
-                self.queuedAwaitingRemovals.append(entry)
-                Task {
-                    await self.runQueuedAwaitingRemoval(entry, restoreIndex: index)
-                }
-            }
-            return true
+            return .loaded
         } catch {
-            if !(error is CancellationError) {
-                // Account history is a convenience on top of recent searches; keep
-                // whatever is showing and try again next time.
-                self.logger.error("Loading YouTube search history failed: \(error.localizedDescription)")
+            if error is CancellationError {
+                return .superseded
             }
-            return false
+            // Account history is a convenience on top of recent searches; keep
+            // whatever is showing and try again next time.
+            self.logger.error("Loading YouTube search history failed: \(error.localizedDescription)")
+            return .failed
         }
     }
 
@@ -416,8 +376,7 @@ final class YouTubeSearchViewModel {
 
         do {
             let results = try await client.search(query: request.context.query, filter: request.context.filter)
-            guard self.isCurrentSearch(request) else { return }
-            guard !Task.isCancelled else { return }
+            guard self.isCurrentSearch(request), !Task.isCancelled else { return }
 
             self.results = results
             self.publishedSearchContext = request.context
@@ -429,8 +388,7 @@ final class YouTubeSearchViewModel {
             if error is CancellationError {
                 return
             }
-            guard self.isCurrentSearch(request) else { return }
-            guard !Task.isCancelled else { return }
+            guard self.isCurrentSearch(request), !Task.isCancelled else { return }
             self.logger.error("YouTube search failed: \(error.localizedDescription)")
             self.loadingState = .error(LoadingError(from: error))
         }

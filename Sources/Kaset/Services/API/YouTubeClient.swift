@@ -614,7 +614,7 @@ final class YouTubeClient: YouTubeClientProtocol { // swiftlint:disable:this typ
             self.searchSuggestToken = nil
         }
 
-        guard let freshToken = try await self.fetchSearchSuggestToken() else { return [] }
+        let freshToken = try await self.fetchSearchSuggestToken()
         let queries = try await self.fetchSearchHistory(token: freshToken)
         self.noteSearchHistoryResult(queries, token: freshToken)
         return queries
@@ -622,13 +622,10 @@ final class YouTubeClient: YouTubeClientProtocol { // swiftlint:disable:this typ
 
     func removeSearchHistoryEntry(query: String) async throws {
         guard self.canUseAccountSearchHistory else { throw YTMusicError.notAuthenticated }
-        let resolvedToken: String? = if let cachedToken = self.currentSearchSuggestToken() {
+        let token = if let cachedToken = self.currentSearchSuggestToken() {
             cachedToken.value
         } else {
             try await self.fetchSearchSuggestToken()
-        }
-        guard let token = resolvedToken else {
-            throw YTMusicError.apiError(message: "Missing search history token", code: nil)
         }
 
         self.logger.info("Removing an entry from YouTube search history")
@@ -674,14 +671,14 @@ final class YouTubeClient: YouTubeClientProtocol { // swiftlint:disable:this typ
         self.searchSuggestToken?.hasReturnedHistory = true
     }
 
-    private func fetchSearchSuggestToken() async throws -> String? {
+    private func fetchSearchSuggestToken() async throws -> String {
         let identityGeneration = self.authService.accountIdentityGeneration
         let data = try await self.searchBoxRequest(url: Self.searchSuggestTokenPageURL)
         guard let html = String(data: data, encoding: .utf8),
               let token = YouTubeSearchHistoryParser.suggestToken(fromHTML: html)
         else {
             self.logger.warning("YouTube page had no search suggest token")
-            return nil
+            throw YTMusicError.apiError(message: "Missing search history token", code: nil)
         }
         guard identityGeneration == self.authService.accountIdentityGeneration else {
             throw CancellationError()
@@ -707,7 +704,10 @@ final class YouTubeClient: YouTubeClientProtocol { // swiftlint:disable:this typ
                 ("cp", "0"),
             ]
         )
-        return YouTubeSearchHistoryParser.queries(fromSuggestResponse: data)
+        guard let queries = YouTubeSearchHistoryParser.queries(fromSuggestResponse: data) else {
+            throw YTMusicError.parseError(message: "Unexpected YouTube search history response")
+        }
+        return queries
     }
 
     private func searchBoxRequest(path: String, query: [(String, String)]) async throws -> Data {
