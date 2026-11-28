@@ -493,6 +493,7 @@ struct YouTubePlayerBar: View {
                     }
                 }
                 .pickerStyle(.menu)
+                .disabled(self.youtubePlayer.isShowingAd)
                 .accessibilityIdentifier(AccessibilityID.YouTubeContent.audioTrackMenu)
             }
 
@@ -517,7 +518,7 @@ struct YouTubePlayerBar: View {
                 .frame(width: 16, height: 16)
                 .foregroundStyle(.primary)
         }
-        .disabled(self.youtubePlayer.currentVideo == nil)
+        .disabled(self.youtubePlayer.qualityLevels.isEmpty && self.youtubePlayer.audioTracks.count < 2)
     }
 
     private var audioTrackSelection: Binding<String> {

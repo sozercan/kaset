@@ -1676,6 +1676,31 @@ extension YouTubePlayerServiceTests {
         #expect(self.sut.activeAudioTrackID == nil)
     }
 
+    @Test("Audio track selection is ignored while an ad plays")
+    func audioSelectionIgnoredDuringAd() async {
+        self.controller.audioTracks = [
+            YouTubeAudioTrack(id: "en-US.4", displayName: "English (US) original", isOriginal: true, isAutoDubbed: false),
+            YouTubeAudioTrack(id: "ru.3", displayName: "Russian", isOriginal: false, isAutoDubbed: false),
+        ]
+        self.controller.activeAudioTrackID = "en-US.4"
+        self.sut.play(video: MockYouTubeClient.makeVideo(videoId: "abc"))
+        await self.sut.refreshAudioTrackOptions()
+
+        self.sut.updatePlaybackState(.init(
+            isPlaying: true,
+            progress: 120,
+            duration: 600,
+            hasReadyMedia: true,
+            videoId: "abc",
+            boundVideoId: "abc",
+            isAd: true
+        ))
+        self.sut.selectAudioTrack(id: "ru.3")
+
+        #expect(self.sut.activeAudioTrackID == "en-US.4")
+        #expect(self.controller.selectedAudioTrackIDs.isEmpty)
+    }
+
     @Test("Audio tracks retry until the player reports them")
     func audioTracksRetryWhileEmpty() async {
         let original = YouTubeAudioTrack(id: "en.4", displayName: "English original", isOriginal: true, isAutoDubbed: false)

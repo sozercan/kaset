@@ -1863,7 +1863,7 @@ extension YouTubePlayerService {
 
     /// Switches the current video to an audio track (original or a dub).
     func selectAudioTrack(id: String) {
-        guard self.audioTracks.contains(where: { $0.id == id }) else { return }
+        guard !self.isShowingAd, self.audioTracks.contains(where: { $0.id == id }) else { return }
         self.audioSelectionRevision &+= 1
         self.activeAudioTrackID = id
         self.playbackController.setAudioTrack(id: id)
