@@ -18,7 +18,6 @@ enum CommentReplyDraft {
     }
 
     static func moving(_ draft: String, from old: YouTubeComment?, to new: YouTubeComment) -> String {
-        let oldPrefill = Self.prefill(for: old)
         let newPrefill = Self.prefill(for: new)
         if Self.isUntouched(draft, replyingTo: old) {
             return newPrefill
@@ -26,12 +25,19 @@ enum CommentReplyDraft {
         if !newPrefill.isEmpty, draft.hasPrefix(newPrefill) {
             return draft
         }
-        if oldPrefill.isEmpty {
+        guard let oldMention = old?.replyMention else {
             return newPrefill + draft
         }
-        if draft.hasPrefix(oldPrefill) {
-            return newPrefill + draft.dropFirst(oldPrefill.count)
+        guard draft.hasPrefix(oldMention) else {
+            return draft
         }
-        return draft
+        let rest = draft.dropFirst(oldMention.count)
+        guard let separator = rest.first, separator.isWhitespace else {
+            return draft
+        }
+        guard let newMention = new.replyMention else {
+            return String(rest.drop(while: \.isWhitespace))
+        }
+        return newMention + rest
     }
 }

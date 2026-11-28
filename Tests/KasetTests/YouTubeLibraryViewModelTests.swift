@@ -403,6 +403,7 @@ struct YouTubeWatchViewModelActionTests {
             await sut.postReply(text: "First", to: thread, inThread: thread, author: nil)
         }
         await self.waitUntil(sut.postingReplyThreads.contains("p1"))
+        client.beforePostReplyReturn = nil
         #expect(await sut.postReply(text: "Second", to: thread, inThread: thread, author: nil) == false)
 
         await gate.open()
@@ -434,6 +435,51 @@ struct YouTubeWatchViewModelActionTests {
         await gate.open()
         #expect(await task.value == false)
         #expect(sut.postedReplies.isEmpty)
+    }
+
+    @Test("A reply cancelled by the route doesn't free the thread for a replacement reply", arguments: [true, false])
+    func cancelledReplyLeavesReplacementPosting(oldFinishesFirst: Bool) async {
+        let client = MockYouTubeClient()
+        let sut = YouTubeWatchViewModel(
+            video: MockYouTubeClient.makeVideo(videoId: "abc"),
+            client: client
+        )
+        let thread = Self.comment(id: "p1", text: "Parent", replyParams: "params-p1")
+        let oldGate = AsyncGate()
+        let newGate = AsyncGate()
+        client.beforePostReplyReturn = {
+            await oldGate.wait()
+        }
+        let old = Task {
+            await sut.postReply(text: "Old", to: thread, inThread: thread, author: nil)
+        }
+        await self.waitUntil(sut.postingReplyThreads.contains("p1"))
+
+        sut.cancel()
+        client.beforePostReplyReturn = {
+            await newGate.wait()
+        }
+        let replacement = Task {
+            await sut.postReply(text: "New", to: thread, inThread: thread, author: nil)
+        }
+        await self.waitUntil(sut.postingReplyThreads.contains("p1"))
+
+        if oldFinishesFirst {
+            await oldGate.open()
+            #expect(await old.value == false)
+            #expect(sut.postingReplyThreads.contains("p1"))
+            await newGate.open()
+            #expect(await replacement.value)
+            #expect(sut.postingReplyThreads.isEmpty)
+        } else {
+            await newGate.open()
+            #expect(await replacement.value)
+            #expect(sut.postingReplyThreads.isEmpty)
+            await oldGate.open()
+            #expect(await old.value == false)
+            #expect(sut.postingReplyThreads.isEmpty)
+        }
+        #expect(sut.postedReplies["p1"]?.map(\.text) == ["New"])
     }
 
     @Test("A posted reply that comes back, by the same author, when the thread loads is shown once")

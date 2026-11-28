@@ -45,6 +45,15 @@ struct CommentReplyDraftTests {
         #expect(CommentReplyDraft.moving("@alice great point", from: Self.alice, to: Self.parent) == "great point")
     }
 
+    @Test("Moving swaps a mention followed by any whitespace and keeps that separator")
+    func movingKeepsSeparator() {
+        #expect(CommentReplyDraft.moving("@alice\nThanks", from: Self.alice, to: Self.bob) == "@bob\nThanks")
+        #expect(CommentReplyDraft.moving("@alice\tThanks", from: Self.alice, to: Self.bob) == "@bob\tThanks")
+        #expect(CommentReplyDraft.moving("@alice  Thanks", from: Self.alice, to: Self.bob) == "@bob  Thanks")
+        #expect(CommentReplyDraft.moving("@alice\nThanks", from: Self.alice, to: Self.parent) == "Thanks")
+        #expect(CommentReplyDraft.moving("@alicebob hi", from: Self.alice, to: Self.bob) == "@alicebob hi")
+    }
+
     @Test("Moving leaves an edited or already matching mention alone")
     func movingLeavesEditedMention() {
         #expect(CommentReplyDraft.moving("@al great point", from: Self.alice, to: Self.bob) == "@al great point")
