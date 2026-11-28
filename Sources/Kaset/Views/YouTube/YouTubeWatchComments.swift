@@ -85,7 +85,7 @@ struct CommentThread: View {
                 CommentReplyField(
                     draft: self.$replyDraft,
                     avatarURL: self.replyAuthor?.avatarURL,
-                    isPosting: self.viewModel.postingReplyThreads.contains(self.comment.id),
+                    isPosting: self.isPostingReply,
                     canPost: self.canPostReply,
                     onCancel: self.cancelReply,
                     onPost: self.postReply
@@ -115,8 +115,13 @@ struct CommentThread: View {
             onReply: comment.replyParams == nil ? nil : {
                 self.startReply(to: comment)
             },
-            allowsActions: self.allowsActions
+            allowsActions: self.allowsActions,
+            allowsReply: !self.isPostingReply
         )
+    }
+
+    private var isPostingReply: Bool {
+        self.viewModel.postingReplyThreads.contains(self.comment.id)
     }
 
     private var canPostReply: Bool {
@@ -124,6 +129,7 @@ struct CommentThread: View {
     }
 
     private func startReply(to comment: YouTubeComment) {
+        guard !self.isPostingReply else { return }
         if self.replyTarget?.id == comment.id {
             if CommentReplyDraft.isUntouched(self.replyDraft, replyingTo: self.replyTarget) {
                 self.cancelReply()
@@ -260,6 +266,7 @@ private struct CommentRow: View {
     let onDislike: () -> Void
     let onReply: (() -> Void)?
     let allowsActions: Bool
+    let allowsReply: Bool
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
@@ -325,7 +332,7 @@ private struct CommentRow: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .disabled(!self.allowsActions)
+                        .disabled(!self.allowsActions || !self.allowsReply)
                         .accessibilityLabel(String(localized: "Reply to comment"))
                     }
                 }
