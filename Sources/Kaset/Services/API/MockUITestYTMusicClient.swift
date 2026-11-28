@@ -1,11 +1,7 @@
 import Foundation
 
-/// A mock implementation of YTMusicClientProtocol for UI testing.
-/// Returns predictable data from environment variables or defaults.
 @MainActor
 final class MockUITestYTMusicClient: YTMusicClientProtocol {
-    // MARK: - Continuation State
-
     var hasMoreHomeSections: Bool {
         false
     }
@@ -42,16 +38,14 @@ final class MockUITestYTMusicClient: YTMusicClientProtocol {
         false
     }
 
-    // MARK: - Mock Data
-
     private let homeSections: [HomeSection]
     private let exploreSections: [HomeSection]
     private let searchResults: SearchResponse
     private let playlists: [Playlist]
     private let likedSongs: [Song]
+    var activeAccountIdProvider: (() -> String?)?
 
     init() {
-        // Parse mock data from environment variables, or use defaults
         self.homeSections = Self.parseHomeSections() ?? Self.defaultHomeSections()
         self.exploreSections = Self.parseHomeSections() ?? Self.defaultHomeSections()
         self.searchResults = Self.parseSearchResults() ?? Self.defaultSearchResults()
@@ -59,10 +53,7 @@ final class MockUITestYTMusicClient: YTMusicClientProtocol {
         self.likedSongs = Self.defaultLikedSongs()
     }
 
-    // MARK: - Protocol Implementation
-
     func getHome(forceRefresh _: Bool) async throws -> HomeResponse {
-        // Simulate network delay
         try? await Task.sleep(for: .milliseconds(100))
         return HomeResponse(sections: self.homeSections)
     }
@@ -121,6 +112,10 @@ final class MockUITestYTMusicClient: YTMusicClientProtocol {
         return HomeResponse(sections: Self.defaultHomeSections())
     }
 
+    func getHistoryFirstPageSnapshot() async throws -> HomeResponse {
+        try await self.getHistory()
+    }
+
     func getHistoryContinuation() async throws -> [HomeSection]? {
         nil
     }
@@ -164,89 +159,60 @@ final class MockUITestYTMusicClient: YTMusicClientProtocol {
 
     func searchSongsWithPagination(query _: String) async throws -> SearchResponse {
         try? await Task.sleep(for: .milliseconds(100))
-        return SearchResponse(
-            songs: self.searchResults.songs,
-            albums: [],
-            artists: [],
-            playlists: [],
-            continuationToken: nil
-        )
+        return SearchResponse(items: self.searchResults.songs.map(SearchResultItem.song), continuationToken: nil)
     }
 
     func searchVideos(query _: String) async throws -> SearchResponse {
         try? await Task.sleep(for: .milliseconds(100))
-        return SearchResponse(videos: self.searchResults.videos)
+        return SearchResponse(items: self.searchResults.videos.map(SearchResultItem.video))
     }
 
     func searchAlbums(query _: String) async throws -> SearchResponse {
         try? await Task.sleep(for: .milliseconds(100))
-        return SearchResponse(
-            songs: [],
-            albums: self.searchResults.albums,
-            audiobooks: self.searchResults.audiobooks,
-            artists: [],
-            playlists: [],
-            continuationToken: nil
-        )
+        let items = self.searchResults.allItems.filter {
+            switch $0 {
+            case .album, .audiobook:
+                true
+            default:
+                false
+            }
+        }
+        return SearchResponse(items: items, continuationToken: nil)
     }
 
     func searchArtists(query _: String) async throws -> SearchResponse {
         try? await Task.sleep(for: .milliseconds(100))
-        return SearchResponse(
-            songs: [],
-            albums: [],
-            artists: self.searchResults.artists,
-            playlists: [],
-            continuationToken: nil
-        )
+        return SearchResponse(items: self.searchResults.artists.map(SearchResultItem.artist), continuationToken: nil)
     }
 
     func searchProfiles(query _: String) async throws -> SearchResponse {
         try? await Task.sleep(for: .milliseconds(100))
-        return SearchResponse(profiles: self.searchResults.profiles)
+        return SearchResponse(items: self.searchResults.profiles.map(SearchResultItem.profile))
     }
 
     func searchPlaylists(query _: String) async throws -> SearchResponse {
         try? await Task.sleep(for: .milliseconds(100))
-        return SearchResponse(
-            songs: [],
-            albums: [],
-            artists: [],
-            playlists: self.searchResults.playlists,
-            continuationToken: nil
-        )
+        return SearchResponse(items: self.searchResults.playlists.map(SearchResultItem.playlist), continuationToken: nil)
     }
 
     func searchFeaturedPlaylists(query _: String) async throws -> SearchResponse {
         try? await Task.sleep(for: .milliseconds(100))
-        return SearchResponse(
-            songs: [],
-            albums: [],
-            artists: [],
-            playlists: self.searchResults.playlists,
-            continuationToken: nil
-        )
+        return SearchResponse(items: self.searchResults.playlists.map(SearchResultItem.playlist), continuationToken: nil)
     }
 
     func searchCommunityPlaylists(query _: String) async throws -> SearchResponse {
         try? await Task.sleep(for: .milliseconds(100))
-        return SearchResponse(
-            songs: [],
-            albums: [],
-            artists: [],
-            playlists: self.searchResults.playlists,
-            continuationToken: nil
-        )
+        return SearchResponse(items: self.searchResults.playlists.map(SearchResultItem.playlist), continuationToken: nil)
     }
 
     func searchPodcasts(query _: String) async throws -> SearchResponse {
         try? await Task.sleep(for: .milliseconds(100))
-        return SearchResponse(podcastShows: self.searchResults.podcastShows)
+        return SearchResponse(items: self.searchResults.podcastShows.map(SearchResultItem.podcastShow))
     }
 
     func searchEpisodes(query _: String) async throws -> SearchResponse {
         try? await Task.sleep(for: .milliseconds(100))
-        return SearchResponse(podcastEpisodes: self.searchResults.podcastEpisodes)
+        return SearchResponse(items: self.searchResults.podcastEpisodes.map(SearchResultItem.podcastEpisode))
     }
 
     func getSearchContinuation(token _: String) async throws -> SearchResponse {
@@ -262,19 +228,36 @@ final class MockUITestYTMusicClient: YTMusicClientProtocol {
         ]
     }
 
-    func resetSessionStateForAccountSwitch() {
-        // No-op for UI test mock
+    func resetSessionStateForAccountSwitch() {}
+
+    private var activeAccountPlaylists: [Playlist] {
+        guard let activeAccountId = self.activeAccountIdProvider?(),
+              activeAccountId != "primary",
+              !activeAccountId.isEmpty
+        else {
+            return self.playlists
+        }
+        return [
+            Playlist(
+                id: "brand-playlist-\(activeAccountId)",
+                title: "Brand Playlist \(activeAccountId)",
+                description: "Account-specific mock playlist",
+                thumbnailURL: nil,
+                trackCount: 8,
+                author: Artist.inline(name: "Brand Account", namespace: "playlist-author")
+            ),
+        ]
     }
 
     func getLibraryPlaylists() async throws -> [Playlist] {
         try? await Task.sleep(for: .milliseconds(100))
-        return self.playlists
+        return self.activeAccountPlaylists
     }
 
     func getLibraryContent() async throws -> PlaylistParser.LibraryContent {
         try? await Task.sleep(for: .milliseconds(100))
         return PlaylistParser.LibraryContent(
-            playlists: self.playlists,
+            playlists: self.activeAccountPlaylists,
             albums: Self.defaultLibraryAlbums(),
             artists: [],
             podcastShows: []
@@ -294,6 +277,7 @@ final class MockUITestYTMusicClient: YTMusicClientProtocol {
         try? await Task.sleep(for: .milliseconds(100))
         let libraryAlbum = Self.defaultLibraryAlbums().first { $0.id == id }
         let playlist = libraryAlbum.map(Self.playlist(from:))
+            ?? self.activeAccountPlaylists.first { $0.id == id }
             ?? self.playlists.first { $0.id == id }
             ?? Playlist(
                 id: id,
@@ -399,21 +383,13 @@ final class MockUITestYTMusicClient: YTMusicClientProtocol {
         return []
     }
 
-    func rateSong(videoId _: String, rating _: LikeStatus) async throws {
-        // No-op for UI tests
-    }
+    func rateSong(videoId _: String, rating _: LikeStatus) async throws {}
 
-    func editSongLibraryStatus(feedbackTokens _: [String]) async throws {
-        // No-op for UI tests
-    }
+    func editSongLibraryStatus(feedbackTokens _: [String]) async throws {}
 
-    func subscribeToPlaylist(playlistId _: String) async throws {
-        // No-op for UI tests
-    }
+    func subscribeToPlaylist(playlistId _: String) async throws {}
 
-    func deletePlaylist(playlistId _: String) async throws {
-        // No-op for UI tests
-    }
+    func deletePlaylist(playlistId _: String) async throws {}
 
     func getAddToPlaylistOptions(videoId _: String) async throws -> AddToPlaylistMenu {
         AddToPlaylistMenu(
@@ -441,33 +417,19 @@ final class MockUITestYTMusicClient: YTMusicClientProtocol {
         "PLMOCKCREATED"
     }
 
-    func addSongToPlaylist(videoId _: String, playlistId _: String, allowDuplicate _: Bool) async throws {
-        // No-op for UI tests
-    }
+    func addSongToPlaylist(videoId _: String, playlistId _: String) async throws {}
 
-    func removeSongFromPlaylist(videoId _: String, setVideoId _: String, playlistId _: String) async throws {
-        // No-op for UI tests
-    }
+    func removeSongFromPlaylist(videoId _: String, setVideoId _: String, playlistId _: String) async throws {}
 
-    func unsubscribeFromPlaylist(playlistId _: String) async throws {
-        // No-op for UI tests
-    }
+    func unsubscribeFromPlaylist(playlistId _: String) async throws {}
 
-    func subscribeToPodcast(showId _: String) async throws {
-        // No-op for UI tests
-    }
+    func subscribeToPodcast(showId _: String) async throws {}
 
-    func unsubscribeFromPodcast(showId _: String) async throws {
-        // No-op for UI tests
-    }
+    func unsubscribeFromPodcast(showId _: String) async throws {}
 
-    func subscribeToArtist(channelId _: String) async throws {
-        // No-op for UI tests
-    }
+    func subscribeToArtist(channelId _: String) async throws {}
 
-    func unsubscribeFromArtist(channelId _: String) async throws {
-        // No-op for UI tests
-    }
+    func unsubscribeFromArtist(channelId _: String) async throws {}
 
     func getLyrics(videoId _: String) async throws -> Lyrics {
         try? await Task.sleep(for: .milliseconds(100))
@@ -494,7 +456,6 @@ final class MockUITestYTMusicClient: YTMusicClientProtocol {
 
     func getRadioQueue(videoId: String) async throws -> [Song] {
         try? await Task.sleep(for: .milliseconds(100))
-        // Return a radio queue based on the seed song
         return (0 ..< 25).map { index in
             Song(
                 id: "radio-\(videoId)-\(index)",
@@ -510,7 +471,6 @@ final class MockUITestYTMusicClient: YTMusicClientProtocol {
 
     func getMixQueue(playlistId: String, startVideoId _: String?) async throws -> RadioQueueResult {
         try? await Task.sleep(for: .milliseconds(100))
-        // Return a mix queue based on the playlist ID
         let songs = (0 ..< 50).map { index in
             Song(
                 id: "mix-\(playlistId)-\(index)",
@@ -527,7 +487,6 @@ final class MockUITestYTMusicClient: YTMusicClientProtocol {
 
     func getMixQueueContinuation(continuationToken _: String) async throws -> RadioQueueResult {
         try? await Task.sleep(for: .milliseconds(100))
-        // Return more songs for infinite mix
         let songs = (50 ..< 75).map { index in
             Song(
                 id: "mix-continuation-\(index)",
@@ -544,7 +503,6 @@ final class MockUITestYTMusicClient: YTMusicClientProtocol {
 
     func getMoodCategory(browseId _: String, params _: String?) async throws -> HomeResponse {
         try? await Task.sleep(for: .milliseconds(100))
-        // Return mock mood category content
         let songs = (0 ..< 10).map { index in
             Song(
                 id: "mood-song-\(index)",
@@ -569,7 +527,6 @@ final class MockUITestYTMusicClient: YTMusicClientProtocol {
             return AccountsListResponse(googleEmail: "test@example.com", accounts: accounts)
         }
 
-        // Return default mock account for UI testing
         let primaryAccount = UserAccount(
             id: "primary",
             name: "Test User",
@@ -580,8 +537,6 @@ final class MockUITestYTMusicClient: YTMusicClientProtocol {
         )
         return AccountsListResponse(googleEmail: "test@example.com", accounts: [primaryAccount])
     }
-
-    // MARK: - Environment Parsing
 
     private static func parseHomeSections() -> [HomeSection]? {
         guard let jsonString = UITestConfig.environmentValue(for: UITestConfig.mockHomeSectionsKey),

@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Verifies the packaged Kaset.app has the release-critical settings that are
-# easy to regress when building outside Xcode.
 
 set -euo pipefail
 
@@ -89,7 +87,6 @@ installer_xpc = app_path / "Contents/Frameworks/Sparkle.framework/Versions/B/XPC
 if not installer_xpc.exists():
     errors.append(f"Sparkle Installer.xpc is missing at {installer_xpc}")
 
-# Shortcuts, Siri, and Spotlight discover App Intents only from this generated metadata.
 app_intents_metadata = app_path / "Contents/Resources/Metadata.appintents/extract.actionsdata"
 if not app_intents_metadata.exists():
     errors.append(f"App Intents metadata is missing at {app_intents_metadata}")
@@ -98,6 +95,9 @@ elif not json.loads(app_intents_metadata.read_text(encoding="utf-8")).get("actio
 app_shortcut_phrases = app_path / "Contents/Resources/en.lproj/AppShortcuts.strings"
 if not app_shortcut_phrases.exists():
     errors.append(f"App Shortcut phrases are missing at {app_shortcut_phrases}")
+assets_car = app_path / "Contents/Resources/Assets.car"
+if not assets_car.exists():
+    errors.append(f"Compiled main asset catalog is missing at {assets_car}")
 
 if entitlements.get("com.apple.security.app-sandbox") is True:
     expected_mach_services = {

@@ -1,11 +1,5 @@
 import SwiftUI
 
-// MARK: - SourceToggleView
-
-/// A two-segment glass capsule that flips the whole app between the
-/// YouTube Music and YouTube video experiences.
-///
-/// Lives at the bottom of both sidebars, just above the profile section.
 struct SourceToggleView: View {
     private static let brandAccent = PackageResourceLookup.brandAccent
 
@@ -13,7 +7,6 @@ struct SourceToggleView: View {
     @Environment(YouTubePlayerService.self) private var youtubePlayer
     @State private var settings = SettingsManager.shared
 
-    /// Namespace for the sliding selection highlight.
     @Namespace private var segmentNamespace
 
     var body: some View {
@@ -76,10 +69,11 @@ struct SourceToggleView: View {
     }
 
     private func select(_ source: AppSource) {
-        guard self.settings.appSource != source else { return }
+        guard self.settings.appExperience.showsSourceToggle,
+              self.settings.appSource != source
+        else { return }
 
         if source == .music {
-            // Pause a docked video in place — don't hand it to the pop-out.
             self.youtubePlayer.prepareForSourceSwitch()
         }
         withAnimation(.easeInOut(duration: 0.2)) {
@@ -90,8 +84,6 @@ struct SourceToggleView: View {
     }
 }
 
-// MARK: - AccessibilityID.SourceToggle
-
 extension AccessibilityID {
     enum SourceToggle {
         static let container = "sidebar.sourceToggle"
@@ -101,8 +93,6 @@ extension AccessibilityID {
         }
     }
 }
-
-// MARK: - Preview
 
 #Preview {
     SourceToggleView()

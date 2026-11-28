@@ -1,8 +1,6 @@
 "Ad" = "Reklama";
 "Advertisement" = "Reklama";
 
-// Localizable.strings
-
 "%lld songs" = "%lld utworów";
 "%lld songs listened today" = "Dziś odsłuchano %lld utworów";
 "\"Live\" shifts the colors as the video plays; the others stay constant" = "\"Na żywo\" zmienia kolory podczas odtwarzania filmu; pozostałe pozostają stałe";
@@ -155,6 +153,7 @@
 "Equalizer is processing Kaset's audio output." = "Korektor przetwarza wyjście audio Kaset.";
 "Error: %@" = "Błąd: %@";
 "Exit Guest Mode" = "Wyjdź z trybu gościa";
+"Exit full view" = "Zamknij pełny widok";
 "Explain lyrics with AI" = "Wyjaśniaj teksty piosenek za pomocą AI";
 "Explicit" = "Treści nieodpowiednie";
 "Explore" = "Eksploruj";
@@ -216,6 +215,7 @@
 "Kaset works without login for public browsing, search, and playback. Sign in to access personal music collections." = "Kaset działa bez logowania w przypadku publicznego przeglądania, wyszukiwania i odtwarzania. Zaloguj się, aby uzyskać dostęp do osobistych kolekcji muzyki.";
 "Kaset works without login for public YouTube search, discovery, and playback. Sign in to access personal video collections." = "Kaset działa bez logowania w przypadku publicznego wyszukiwania, odkrywania i odtwarzania w YouTube. Zaloguj się, aby uzyskać dostęp do osobistych kolekcji wideo.";
 "Kaset could not safely clear saved sign-in data. Retry before signing in again." = "Kaset nie mógł bezpiecznie usunąć zapisanych danych logowania. Spróbuj ponownie przed kolejnym logowaniem.";
+"Playback speed" = "Szybkość odtwarzania";
 "Sign-In Temporarily Unavailable" = "Logowanie tymczasowo niedostępne";
 "Kaset could not read saved sign-in data. Retry to restore your session." = "Kaset nie mógł odczytać zapisanych danych logowania. Spróbuj ponownie, aby przywrócić sesję.";
 "Kaset could not remove saved sign-in data. Try signing out again before quitting." = "Kaset nie mógł usunąć zapisanych danych logowania. Spróbuj wylogować się ponownie przed zamknięciem aplikacji.";
@@ -557,7 +557,6 @@
 "YouTube" = "YouTube";
 "YouTube video" = "Film z YouTube";
 
-// YouTube Ask Gemini
 "Ask Gemini" = "Zapytaj Gemini";
 "Ask about this video..." = "Zapytaj o ten film…";
 "Ask anything about this video..." = "Zapytaj o wszystko związane z tym filmem…";
@@ -578,7 +577,6 @@
 "Ask Gemini response ready" = "Odpowiedź Zapytaj Gemini jest gotowa";
 "New Ask Gemini chat ready" = "Nowy czat Zapytaj Gemini jest gotowy";
 
-// Appearance
 "Appearance" = "Wygląd";
 "App Appearance" = "Wygląd aplikacji";
 "Choose light or dark mode for Kaset, or match the macOS setting" = "Wybierz tryb jasny lub ciemny dla Kaset albo użyj ustawienia systemu macOS";
@@ -586,7 +584,6 @@
 "Light Mode" = "Tryb jasny";
 "Dark Mode" = "Tryb ciemny";
 
-// App Intents (Shortcuts, Siri, Spotlight)
 "Play Music" = "Odtwórz muzykę";
 "Play Song" = "Odtwórz utwór";
 "Play Playlist" = "Odtwórz playlistę";
@@ -633,7 +630,6 @@
 "Couldn't play “%@”." = "Nie udało się odtworzyć „%@”.";
 "Couldn't rate “%@”." = "Nie udało się ocenić „%@”.";
 
-// Extension permission review
 "The extension could not be read. Remove it and add it again." = "Nie udało się odczytać rozszerzenia. Usuń je i dodaj ponownie.";
 "The extension's access changed. Review it again before enabling it." = "Dostęp rozszerzenia się zmienił. Sprawdź je ponownie, zanim je włączysz.";
 "Extension Error" = "Błąd rozszerzenia";
@@ -690,5 +686,15 @@
 "Request a connection to its companion app." = "Żądać połączenia z jego aplikacją towarzyszącą.";
 "It could read and share information shown while you’re signed in. Only turn it on if you trust it." = "Mogłoby odczytywać i udostępniać informacje wyświetlane, gdy jesteś zalogowany. Włącz je tylko wtedy, gdy mu ufasz.";
 
-// YouTube recommendation feedback
+"App Mode" = "Tryb aplikacji";
+"Choose whether to show YouTube Music, YouTube, or both" = "Wybierz, czy wyświetlać YouTube Music, YouTube czy oba";
+"Music & YouTube" = "Muzyka i YouTube";
+"Music Only" = "Tylko muzyka";
+"YouTube Only" = "Tylko YouTube";
+"YouTube Music is disabled in Kaset's App Mode settings." = "YouTube Music jest wyłączone w ustawieniach trybu aplikacji Kaset.";
+"Applying..." = "Stosowanie...";
+"Remove Suggested Tracks" = "Usuń sugerowane utwory";
+"This playlist cannot be edited." = "Tej playlisty nie można edytować.";
+"Selected tracks cannot be removed from this playlist." = "Wybranych utworów nie można usunąć z tej playlisty.";
+"Could not remove all suggested tracks from the playlist." = "Nie udało się usunąć wszystkich sugerowanych utworów z playlisty.";
 "Couldn't send feedback to YouTube." = "Nie udało się wysłać opinii do YouTube.";
