@@ -126,7 +126,11 @@ final class YouTubeWatchViewModel {
 
     /// Loaded replies already taken for YouTube's copy of a reply posted
     /// here. Each stands in for one posted reply only.
-    @ObservationIgnored private var claimedServerCopies: Set<String> = []
+    private var claimedServerCopies: Set<String> = []
+
+    func confirmedPostedReplies(inThread threadID: String) -> [YouTubeComment] {
+        (self.repliesByComment[threadID] ?? []).filter { self.claimedServerCopies.contains($0.id) }
+    }
 
     func load(accountScope: YouTubeAskAccountScopeObservation? = nil) async {
         let accountScopeChanged: Bool

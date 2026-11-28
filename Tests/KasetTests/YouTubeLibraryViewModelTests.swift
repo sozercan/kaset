@@ -536,6 +536,7 @@ struct YouTubeWatchViewModelActionTests {
         #expect(await post.value)
         #expect(sut.repliesByComment["p1"]?.map(\.id) == ["r1"])
         #expect(sut.postedReplies["p1"] == nil)
+        #expect(sut.confirmedPostedReplies(inThread: "p1").map(\.id) == ["r1"])
     }
 
     @Test("A loaded copy that stood in for an earlier posted reply doesn't hide a second one")
@@ -570,6 +571,32 @@ struct YouTubeWatchViewModelActionTests {
 
         #expect(await second.value)
         #expect(sut.postedReplies["p1"]?.map(\.text) == ["Thanks!"])
+    }
+
+    @Test("A posted reply confirmed by a later reply load stays visible while the thread is collapsed")
+    func confirmedPostedReplyStaysVisibleCollapsed() async {
+        let client = MockYouTubeClient()
+        let sut = YouTubeWatchViewModel(
+            video: MockYouTubeClient.makeVideo(videoId: "abc"),
+            client: client
+        )
+        var thread = Self.comment(id: "p1", text: "Parent", replyParams: "params-p1")
+        thread.repliesContinuation = "replies-token"
+        #expect(await sut.postReply(text: "Thanks!", to: thread, inThread: thread, author: (name: "@me", avatarURL: nil)))
+        #expect(sut.confirmedPostedReplies(inThread: "p1").isEmpty)
+
+        client.commentsPage = YouTubeCommentsPage(
+            comments: [
+                Self.comment(id: "r0", text: "Other", replyParams: "params-r0", author: "@a"),
+                Self.comment(id: "r1", text: "Thanks!", replyParams: "params-r1", author: "@me"),
+            ],
+            continuation: nil,
+            createCommentParams: nil
+        )
+        await sut.loadReplies(for: thread)
+
+        #expect(sut.postedReplies["p1"] == nil)
+        #expect(sut.confirmedPostedReplies(inThread: "p1").map(\.id) == ["r1"])
     }
 
     @Test("An earlier reply with the same text, loaded before posting, doesn't hide the new one")

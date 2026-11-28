@@ -636,6 +636,16 @@ private struct CommentThread: View {
                     }
                     .padding(.leading, Self.replyIndent)
                 }
+            } else {
+                let confirmed = self.viewModel.confirmedPostedReplies(inThread: self.comment.id)
+                if !confirmed.isEmpty {
+                    LazyVStack(alignment: .leading, spacing: 12) {
+                        ForEach(confirmed) { reply in
+                            self.rowWithReplyField(for: reply)
+                        }
+                    }
+                    .padding(.leading, Self.replyIndent)
+                }
             }
 
             // Replies posted from here stay at the end of the thread, shown
