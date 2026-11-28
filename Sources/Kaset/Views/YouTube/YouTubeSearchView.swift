@@ -233,7 +233,7 @@ struct YouTubeSearchView: View {
             }
             .buttonStyle(.plain)
             .help(String(localized: "Remove from search history"))
-            .accessibilityLabel(String(localized: "Remove from search history"))
+            .accessibilityLabel(String(localized: "Remove “\(entry)” from search history"))
         }
     }
 

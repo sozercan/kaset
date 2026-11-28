@@ -18,13 +18,20 @@ enum YouTubeSearchHistoryParser {
     private static let personalHistorySubtype = 39
 
     static func queries(fromSuggestResponse data: Data) -> [String]? {
-        guard let body = String(data: data, encoding: .utf8),
-              let open = body.firstIndex(of: "("),
-              let close = body.lastIndex(of: ")"),
-              open < close
+        guard let text = String(data: data, encoding: .utf8) else { return nil }
+        var body = Substring(text.trimmingCharacters(in: .whitespacesAndNewlines))
+        if body.hasSuffix(";") {
+            body = body.dropLast()
+        }
+        let callbackCharacters = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "_.$"))
+        guard let open = body.firstIndex(of: "("),
+              body.last == ")",
+              open > body.startIndex,
+              body[..<open].unicodeScalars.allSatisfy({ callbackCharacters.contains($0) })
         else {
             return nil
         }
+        let close = body.index(before: body.endIndex)
 
         let payload = Data(body[body.index(after: open) ..< close].utf8)
         guard let root = try? JSONSerialization.jsonObject(with: payload) as? [Any],

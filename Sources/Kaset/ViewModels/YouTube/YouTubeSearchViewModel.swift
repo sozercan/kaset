@@ -180,6 +180,10 @@ final class YouTubeSearchViewModel {
     }
 
     func markAccountSearchHistoryStale() {
+        self.accountHistoryTask?.cancel()
+        self.accountHistoryTask = nil
+        self.accountHistoryLoadID += 1
+        self.isLoadingAccountSearchHistory = false
         self.accountHistoryLoadedAt = nil
     }
 
@@ -212,6 +216,7 @@ final class YouTubeSearchViewModel {
         } catch {
             self.settlePendingRemoval(accountEntry)
             if error is CancellationError {
+                self.accountHistoryLoadedAt = nil
                 return
             }
             self.logger.error("Removing YouTube search history entry failed: \(error.localizedDescription)")

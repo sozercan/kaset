@@ -663,6 +663,9 @@ final class YouTubeClient: YouTubeClientProtocol { // swiftlint:disable:this typ
         guard let cookieHeader = authMaterial.cookieHeader else {
             throw YTMusicError.notAuthenticated
         }
+        guard identityGeneration == self.authService.accountIdentityGeneration else {
+            throw CancellationError()
+        }
 
         var request = URLRequest(url: url)
         request.httpMethod = "GET"

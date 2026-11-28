@@ -702,4 +702,5 @@
 "Manage" = "Yönet";
 "Review and delete YouTube search history in your Google Account" = "YouTube arama geçmişini Google Hesabınızda inceleyin ve silin";
 "Remove from search history" = "Arama geçmişinden kaldır";
+"Remove “%@” from search history" = "“%@” öğesini arama geçmişinden kaldır";
 "Couldn't update YouTube search history." = "YouTube arama geçmişi güncellenemedi.";

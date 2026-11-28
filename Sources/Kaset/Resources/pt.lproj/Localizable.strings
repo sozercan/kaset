@@ -702,4 +702,5 @@
 "Manage" = "Gerir";
 "Review and delete YouTube search history in your Google Account" = "Reveja e elimine o histórico de pesquisas do YouTube na sua Conta Google";
 "Remove from search history" = "Remover do histórico de pesquisas";
+"Remove “%@” from search history" = "Remover “%@” do histórico de pesquisas";
 "Couldn't update YouTube search history." = "Não foi possível atualizar o histórico de pesquisas do YouTube.";
