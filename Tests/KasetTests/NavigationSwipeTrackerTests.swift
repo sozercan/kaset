@@ -2,7 +2,6 @@ import AppKit
 import Testing
 @testable import Kaset
 
-/// Tests for the trackpad swipe-back recognizer.
 struct NavigationSwipeTrackerTests {
     private let distance = NavigationSwipeTracker.completionDistance
 
@@ -27,7 +26,6 @@ struct NavigationSwipeTrackerTests {
 
         _ = tracker.handle(.began, dx: 0, dy: 0, canGoBack: true)
         _ = tracker.handle(.changed, dx: self.distance + 20, dy: 0, canGoBack: true)
-        // Moving back past the start clamps at zero instead of going negative.
         #expect(tracker.handle(.changed, dx: -400, dy: 0, canGoBack: true) == .tracking(progress: 0))
         #expect(tracker.handle(.ended, dx: 0, dy: 0, canGoBack: true) == .cancelled)
     }
@@ -37,7 +35,6 @@ struct NavigationSwipeTrackerTests {
         for (dx, dy) in [(CGFloat(0), CGFloat(20)), (15, 12), (-20, 0)] {
             var tracker = NavigationSwipeTracker()
             #expect(tracker.handle(.began, dx: dx, dy: dy, canGoBack: true) == .passThrough)
-            // Once rejected, later rightward motion in the same gesture is not taken.
             #expect(tracker.handle(.changed, dx: 200, dy: 0, canGoBack: true) == .passThrough)
             #expect(tracker.handle(.ended, dx: 0, dy: 0, canGoBack: true) == .passThrough)
         }
@@ -83,8 +80,6 @@ struct NavigationSwipeTrackerTests {
 
     @Test("A shelf inset under the sidebar keeps the swipe until it reaches that edge")
     func shelfScrollRoom() {
-        // Measured from an artist page's albums shelf: the clip view is inset
-        // 200 pt for the sidebar, at its leading edge, with 99 pt left to scroll.
         let insets = NSEdgeInsets(top: 0, left: 200, bottom: 0, right: 0)
         let document = CGRect(x: 0, y: 0, width: 1592, height: 185)
         let atLeadingEdge = CGRect(x: -200, y: 0, width: 1693, height: 185)
@@ -107,7 +102,6 @@ struct NavigationSwipeTrackerTests {
 
     @Test("A vertical page never claims horizontal scroll room")
     func verticalPageHasNoScrollRoom() {
-        // The page's own scroll view: insets on the scroll view, none on the clip view.
         let visible = CGRect(x: 0, y: -52, width: 1693, height: 1074)
         let document = CGRect(x: 0, y: 0, width: 1693, height: 1831)
         for towardLeadingEdge in [true, false] {

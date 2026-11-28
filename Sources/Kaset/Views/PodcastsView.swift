@@ -238,7 +238,6 @@ struct PodcastShowView: View {
 
     private let previewEpisodeCount = 5
 
-    /// Goes back from All Episodes opened with the See All button.
     private var allEpisodesSwipeBackAction: NavigationSwipeBackAction {
         let isPresented = self.$showAllEpisodes
         return NavigationSwipeBackAction(
@@ -276,8 +275,6 @@ struct PodcastShowView: View {
                 continuationToken: self.continuationToken,
                 client: self.client
             )
-            // Pushed by a flag rather than the stack's path, so going back
-            // clears the flag.
             .navigationSwipeBackTarget(self.allEpisodesSwipeBackAction)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {

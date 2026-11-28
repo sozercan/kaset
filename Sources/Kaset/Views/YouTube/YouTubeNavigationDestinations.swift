@@ -12,8 +12,6 @@ extension View {
     }
 }
 
-// MARK: - YouTubeNavigationDestinationsModifier
-
 private struct YouTubeNavigationDestinationsModifier: ViewModifier {
     let client: any YouTubeClientProtocol
 
@@ -26,8 +24,6 @@ private struct YouTubeNavigationDestinationsModifier: ViewModifier {
         }
     }
 }
-
-// MARK: - YouTubeRouteDestination
 
 private struct YouTubeRouteDestination: View {
     let route: YouTubeRoute

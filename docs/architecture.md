@@ -1291,13 +1291,14 @@ How a swipe is recognized:
 - It follows the "Swipe between pages" setting in System Settings → Trackpad:
   two-finger swipes arrive as phased scroll events and are tracked by the pure
   `NavigationSwipeTracker`; three-finger swipes arrive as one `.swipe` event.
-- The view-tree search for a scroller runs only while a gesture's direction is
-  undecided, so ordinary scrolling doesn't pay for it.
-- A horizontal scroller under the pointer (a shelf, a carousel) keeps the
-  swipe while it can still scroll that way, toward its leading edge with
-  natural scrolling and its trailing edge without; the swipe goes back only
-  from that edge.
+- The view-tree search for a scroller runs only when a gesture begins, so
+  ordinary scrolling doesn't pay for it.
+- A gesture that begins over a horizontal scroller (a shelf, a carousel) with
+  room to scroll that way, toward its leading edge with natural scrolling and
+  its trailing edge without, stays with the scroller; the swipe goes back only
+  when it begins at that edge.
 - Settings → General → Swipe to Go Back turns it off.
+- [ADR-0051](adr/0051-trackpad-swipe-to-go-back.md) records the design.
 
 ### Sidebar
 
