@@ -8,8 +8,6 @@ final class YouTubeClient: YouTubeClientProtocol { // swiftlint:disable:this typ
     private let authService: AuthService
     private let webKitManager: WebKitManager
     private let session: URLSession
-    /// `session` without a URL cache, for search-box responses that carry the
-    /// account's search history.
     private let searchBoxSession: URLSession
     private let cache: APICache
     let askTransport: YouTubeAskTransport
@@ -507,27 +505,17 @@ final class YouTubeClient: YouTubeClientProtocol { // swiftlint:disable:this typ
         self.cache.invalidate(matching: Self.cachePrefix)
     }
 
-    // MARK: - Search History
-
-    /// The web search box's personalization token, scoped to the account it
-    /// was fetched for. Fresh tokens come from any signed-in YouTube page.
     private struct SearchSuggestToken {
         let value: String
         let fetchedAt: Date
         let identityGeneration: UInt64
-        /// Whether this token has returned history entries. Only then does an
-        /// empty reply suggest that the token expired; accounts with no or
-        /// paused history always get empty replies.
         var hasReturnedHistory = false
     }
 
     private var searchSuggestToken: SearchSuggestToken?
 
-    /// How long a fetched token is reused before fetching a new page. Older
-    /// tokens kept working in testing; this only bounds the page fetches.
     private static let searchSuggestTokenLifetime: TimeInterval = 10 * 60
 
-    /// The lightest stable signed-in page that carries `SBOX_SETTINGS`.
     private static let searchSuggestTokenPageURL = "https://www.youtube.com/account"
 
     func getSearchHistory() async throws -> [String] {
@@ -539,9 +527,6 @@ final class YouTubeClient: YouTubeClientProtocol { // swiftlint:disable:this typ
                 self.noteSearchHistoryResult(queries, token: cachedToken.value)
                 return queries
             }
-            // A token that returned entries before now returns none: it most
-            // likely expired, which degrades to an empty list rather than an
-            // error. Retry once with a fresh token.
             self.searchSuggestToken = nil
         }
 
@@ -560,7 +545,6 @@ final class YouTubeClient: YouTubeClientProtocol { // swiftlint:disable:this typ
         }
 
         self.logger.info("Removing an entry from YouTube search history")
-        // Mirrors the web search box's "Remove" link.
         _ = try await self.searchBoxRequest(
             path: "/complete/deleteitems",
             query: [
@@ -571,9 +555,6 @@ final class YouTubeClient: YouTubeClientProtocol { // swiftlint:disable:this typ
         )
     }
 
-    /// A copy of `session`'s configuration that neither reads nor stores
-    /// responses in a URL cache. The copy keeps the session's protocol classes
-    /// and headers, so tests that inject a session still intercept these calls.
     private static func uncachedConfiguration(from session: URLSession) -> URLSessionConfiguration {
         let configuration = session.configuration
         configuration.urlCache = nil
@@ -581,8 +562,6 @@ final class YouTubeClient: YouTubeClientProtocol { // swiftlint:disable:this typ
         return configuration
     }
 
-    /// Account search history belongs to the primary Google account; the suggest
-    /// endpoint has no brand-account selector, so brand accounts skip it.
     private var canUseAccountSearchHistory: Bool {
         self.authService.hasPersonalAccount && self.brandIdProvider?() == nil
     }
@@ -642,8 +621,6 @@ final class YouTubeClient: YouTubeClientProtocol { // swiftlint:disable:this typ
     }
 
     private func searchBoxRequest(path: String, query: [(String, String)]) async throws -> Data {
-        // Encode like the web client's `encodeURIComponent`; URLComponents
-        // leaves `+` and `&`-adjacent characters that would alter a query.
         let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_.~"))
         let queryString = query.map { name, value in
             let encoded = value.addingPercentEncoding(withAllowedCharacters: allowed) ?? ""
@@ -652,8 +629,6 @@ final class YouTubeClient: YouTubeClientProtocol { // swiftlint:disable:this typ
         return try await self.searchBoxRequest(url: "\(Self.origin)\(path)?\(queryString)")
     }
 
-    /// Cookie-authenticated GET against a www.youtube.com page or search-box
-    /// endpoint. These aren't InnerTube calls, so they carry no SAPISIDHASH.
     private func searchBoxRequest(url urlString: String) async throws -> Data {
         guard let url = URL(string: urlString) else {
             throw YTMusicError.invalidInput("Invalid YouTube URL")
@@ -669,8 +644,6 @@ final class YouTubeClient: YouTubeClientProtocol { // swiftlint:disable:this typ
 
         var request = URLRequest(url: url)
         request.httpMethod = "GET"
-        // Personal data: the search-box session has no URL cache, and response
-        // cookies stay out of the shared cookie store.
         request.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
         request.httpShouldHandleCookies = false
         request.setValue(cookieHeader, forHTTPHeaderField: "Cookie")
@@ -687,8 +660,6 @@ final class YouTubeClient: YouTubeClientProtocol { // swiftlint:disable:this typ
         case let .success(data):
             return data
         case let .authError(statusCode):
-            // A side endpoint rejecting the request is not enough evidence to end
-            // the session, so report it without calling `sessionExpired`.
             self.logger.error("YouTube search box auth error: HTTP \(statusCode)")
             throw YTMusicError.authExpired
         case let .httpError(statusCode):
@@ -698,8 +669,6 @@ final class YouTubeClient: YouTubeClientProtocol { // swiftlint:disable:this typ
             throw YTMusicError.networkError(underlying: error)
         }
     }
-
-    // MARK: - Request Core
 
     private enum RequestAuthPolicy {
         case optional

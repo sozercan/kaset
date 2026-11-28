@@ -2,14 +2,10 @@ import Foundation
 import Testing
 @testable import Kaset
 
-// MARK: - YouTubeSearchHistoryParserTests
-
 @Suite("YouTubeSearchHistoryParser", .tags(.parser))
 struct YouTubeSearchHistoryParserTests {
     @Test("Keeps personal history entries and drops generic suggestions")
     func parsesPersonalHistory() {
-        // Shape verified against www.youtube.com/complete/search (Nov 2026):
-        // history items are type 35 with subtype 39; extras carry a thumbnail.
         let body = """
         window.google.ac.h(["",[["first query",35,[39,362]],\
         ["second query",35,[39,362],{"zai":"//i.ytimg.com/vi/mock/hq.jpg","zaj":320,"zak":180,"zal":"mock"}],\
@@ -50,8 +46,6 @@ struct YouTubeSearchHistoryParserTests {
         #expect(YouTubeSearchHistoryParser.suggestToken(fromHTML: #""PSUGGEST_TOKEN":"bad token&x""#) == nil)
     }
 }
-
-// MARK: - YouTubeSearchHistoryStoreTests
 
 @Suite("YouTubeSearchHistoryStore", .tags(.service))
 struct YouTubeSearchHistoryStoreTests {
@@ -99,8 +93,6 @@ struct YouTubeSearchHistoryStoreTests {
         #expect(store.entries.isEmpty)
     }
 }
-
-// MARK: - YouTubeSearchViewModelHistoryTests
 
 @Suite("YouTubeSearchViewModel history", .serialized, .tags(.viewModel), .timeLimit(.minutes(1)))
 @MainActor
@@ -357,7 +349,6 @@ struct YouTubeSearchViewModelHistoryTests {
             return
         }
 
-        // "a" fails while "b" is still pending, then "b" fails too.
         await releaseA.open()
         await removeA.value
         await releaseB.open()
@@ -387,9 +378,6 @@ struct YouTubeSearchViewModelHistoryTests {
 
     @Test("A load cancelled before or while it runs never leaves the spinner on")
     func cancelledLoadNeverSticksSpinner() async throws {
-        // Where the cancel lands depends on main-actor scheduling, so repeat
-        // with fresh models; whichever way it interleaves, nothing may stay
-        // marked as loading.
         for _ in 0 ..< 20 {
             let suiteName = "YouTubeSearchViewModelHistoryTests.cancel.\(UUID().uuidString)"
             let defaults = try #require(UserDefaults(suiteName: suiteName))

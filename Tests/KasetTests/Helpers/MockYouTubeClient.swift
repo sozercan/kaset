@@ -25,20 +25,11 @@ final class MockYouTubeClient: YouTubeClientProtocol {
 
     var error: Error?
 
-    /// Account search history returned by `getSearchHistory()`.
     var accountSearchHistory: [String] = []
-    /// When set, search-history calls throw this error.
     var searchHistoryError: Error?
-    /// Runs inside `getSearchHistory` after it captured its result, to hold a
-    /// load in flight while the history changes.
     var beforeSearchHistoryReturn: (@MainActor () async -> Void)?
-    /// When set, only `getSearchHistory` throws this error.
     var searchHistoryLoadError: Error?
-    /// Runs at the start of `removeSearchHistoryEntry` with the query, to hold
-    /// removals in flight.
     var beforeSearchHistoryRemoval: (@MainActor (String) async -> Void)?
-
-    // MARK: - Call Tracking
 
     private(set) var homeFeedCallCount = 0
     private(set) var searchHistoryCallCount = 0
@@ -522,8 +513,6 @@ final class MockYouTubeClient: YouTubeClientProtocol {
         self.removedSearchHistoryEntries.append(query)
         self.accountSearchHistory.removeAll { $0 == query }
     }
-
-    // MARK: - Factories
 
     nonisolated static func makeVideo(
         videoId: String = "test-video",

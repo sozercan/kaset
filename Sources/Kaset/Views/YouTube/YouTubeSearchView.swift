@@ -6,7 +6,6 @@ struct YouTubeSearchView: View {
     @State private var showsHistoryFailure = false
     @State private var activationCount = 0
 
-    /// Google's page for reviewing and deleting YouTube search history.
     private static let manageHistoryURL = URL(string: "https://myactivity.google.com/product/youtube")
 
     var body: some View {
@@ -130,10 +129,6 @@ struct YouTubeSearchView: View {
         .padding(.bottom, 12)
     }
 
-    // MARK: - History
-
-    /// Search history while nothing has been searched yet, narrowed to what is
-    /// typed; the plain empty state when there is no history to show.
     @ViewBuilder private var idleContent: some View {
         let recent = self.viewModel.visibleRecentSearches
         let account = self.viewModel.visibleAccountSearchHistory

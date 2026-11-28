@@ -1,18 +1,5 @@
 import Foundation
 
-/// Parses the signed-in account's YouTube search history from the web
-/// search box's suggest endpoint.
-///
-/// Verified against www.youtube.com (November 2026). Focusing the empty
-/// search box sends
-/// `GET /complete/search?ds=yt&client=youtube&gs_ri=youtube&tok=<token>&q=&cp=0`
-/// with the account cookies. `tok` is `ytcfg.SBOX_SETTINGS.PSUGGEST_TOKEN`
-/// from any signed-in YouTube page; without it the response is empty.
-///
-/// The body is JSONP: `window.google.ac.h(["", [items…], {…}])`. Each item
-/// is `[query, type, [subtypes…], {extras}?]`. Personal history entries have
-/// type `35` and subtype `39`. Generic suggestions have type `0` and never
-/// carry subtype `39`.
 enum YouTubeSearchHistoryParser {
     private static let personalHistoryType = 35
     private static let personalHistorySubtype = 39
@@ -56,9 +43,6 @@ enum YouTubeSearchHistoryParser {
         return queries
     }
 
-    /// The suggest personalization token (`PSUGGEST_TOKEN`) from a YouTube
-    /// page's inline `ytcfg`, or `nil` when the page has none (signed out, or
-    /// a consent interstitial).
     static func suggestToken(fromHTML html: String) -> String? {
         let marker = "\"PSUGGEST_TOKEN\":\""
         guard let markerRange = html.range(of: marker) else { return nil }
@@ -74,8 +58,6 @@ enum YouTubeSearchHistoryParser {
         }
         return token
     }
-
-    // MARK: - Private
 
     private static func isPersonalHistory(_ item: [Any]) -> Bool {
         let type = item.count > 1 ? item[1] as? Int : nil

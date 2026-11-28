@@ -21,32 +21,20 @@ final class YouTubeSearchViewModel {
         }
     }
 
-    /// YouTube searches made in Kaset, most recent first.
     private(set) var recentSearches: [String]
 
-    /// The signed-in account's YouTube search history, most recent first.
-    /// Empty when signed out, on a brand account, or before it loads.
     private(set) var accountSearchHistory: [String] = []
 
-    /// Whether the account search history is loading for the first time.
     private(set) var isLoadingAccountSearchHistory = false
 
-    /// Bumped when removing an account search history entry fails.
     private(set) var searchHistoryFailureCount = 0
 
     @ObservationIgnored private var searchTask: Task<Void, Never>?
     @ObservationIgnored private var paginationTask: Task<Void, Never>?
     @ObservationIgnored private var accountHistoryTask: Task<AccountHistoryLoadResult, Never>?
-    /// Account entries whose removal is in flight. A load that finishes
-    /// meanwhile leaves them out, so it can't bring back an entry that is
-    /// still being removed.
     @ObservationIgnored private var pendingAccountRemovals: [String] = []
-    /// Identifies the load that owns `accountHistoryTask`, so a load that
-    /// finishes after being replaced can't clear its successor's state.
     @ObservationIgnored private var accountHistoryLoadID = 0
     @ObservationIgnored private var accountHistoryLoadedAt: Date?
-    /// Bumped by removals so loads that started earlier can't put a removed
-    /// entry back when they finish.
     @ObservationIgnored private var accountHistoryGeneration = 0
 
     private var searchGeneration = 0
@@ -59,7 +47,6 @@ final class YouTubeSearchViewModel {
     private let historyStore: YouTubeSearchHistoryStore
     private let logger = DiagnosticsLogger.api
 
-    /// How long a loaded account history is reused before refetching.
     private static let accountHistoryLifetime: TimeInterval = 60
 
     init(
@@ -79,8 +66,6 @@ final class YouTubeSearchViewModel {
 
         self.historyStore.record(context.query)
         self.recentSearches = self.historyStore.entries
-        // Signed-in searches land in the account history too; refetch it the
-        // next time the history shows.
         self.accountHistoryLoadedAt = nil
 
         let start = self.startSearch(for: context, resetResults: false)
@@ -117,15 +102,10 @@ final class YouTubeSearchViewModel {
         }
     }
 
-    // MARK: - Search History
-
-    /// Recent Kaset searches matching what is typed in the search field.
     var visibleRecentSearches: [String] {
         self.matchingQuery(self.recentSearches)
     }
 
-    /// Account history entries matching the search field, minus any already
-    /// listed under recent searches.
     var visibleAccountSearchHistory: [String] {
         let recent = self.recentSearches
         let accountOnly = self.accountSearchHistory.filter { entry in
@@ -134,17 +114,11 @@ final class YouTubeSearchViewModel {
         return self.matchingQuery(accountOnly)
     }
 
-    /// Runs a search for a history entry.
     func search(historyEntry: String) async {
         self.query = historyEntry
         await self.search()
     }
 
-    /// Loads the account's YouTube search history unless a recent copy is
-    /// already showing. Concurrent callers share one request, which survives
-    /// SwiftUI `.task` restarts.
-    ///
-    /// - Returns: Whether the history now shown came from a successful load.
     @discardableResult
     func loadAccountSearchHistory(force: Bool = false) async -> Bool {
         await self.loadAccountSearchHistoryResult(force: force) == .loaded
@@ -159,8 +133,6 @@ final class YouTubeSearchViewModel {
     private func loadAccountSearchHistoryResult(force: Bool) async -> AccountHistoryLoadResult {
         while let accountHistoryTask {
             let result = await accountHistoryTask.value
-            // A forced load must reflect the state after the caller's change, so
-            // it starts its own request instead of reusing one already running.
             guard force else { return result }
         }
         if !force,
@@ -201,7 +173,6 @@ final class YouTubeSearchViewModel {
         await self.removeAccountEntry(accountEntry)
     }
 
-    /// Removes an entry from the account history and confirms the removal.
     private func removeAccountEntry(_ accountEntry: String) async {
         let matchesEntry: (String) -> Bool = { YouTubeSearchHistoryStore.matches($0, accountEntry) }
         let previousIndex = self.accountSearchHistory.firstIndex(where: matchesEntry) ?? 0
@@ -210,8 +181,6 @@ final class YouTubeSearchViewModel {
         self.pendingAccountRemovals.append(accountEntry)
         do {
             try await self.client.removeSearchHistoryEntry(query: accountEntry)
-            // Settled: the confirmation below must be able to see the entry
-            // if YouTube kept it.
             self.settlePendingRemoval(accountEntry)
         } catch {
             self.settlePendingRemoval(accountEntry)
@@ -225,8 +194,6 @@ final class YouTubeSearchViewModel {
             return
         }
 
-        // The endpoint's reply carries nothing to check, so confirm by
-        // refetching: an entry that comes back was not removed.
         switch await self.loadAccountSearchHistoryResult(force: true) {
         case .loaded:
             if self.accountSearchHistory.contains(where: matchesEntry) {
@@ -254,15 +221,12 @@ final class YouTubeSearchViewModel {
         }
     }
 
-    /// Clears Kaset's recent searches. The account history is managed on Google.
     func clearRecentSearches() {
         self.historyStore.clear()
         self.recentSearches = []
     }
 
     private func performAccountHistoryLoad(loadID: Int) async -> AccountHistoryLoadResult {
-        // The task body runs on a later main-actor turn; a load replaced or
-        // cancelled before then must not touch the loading state at all.
         guard self.accountHistoryLoadID == loadID else { return .superseded }
         defer {
             if self.accountHistoryLoadID == loadID {
@@ -277,7 +241,6 @@ final class YouTubeSearchViewModel {
         let generation = self.accountHistoryGeneration
         do {
             let history = try await self.client.getSearchHistory()
-            // A removal since this request started makes its result stale.
             guard generation == self.accountHistoryGeneration, self.accountHistoryLoadID == loadID else {
                 return .superseded
             }
@@ -290,8 +253,6 @@ final class YouTubeSearchViewModel {
             if error is CancellationError {
                 return .superseded
             }
-            // Account history is a convenience on top of recent searches; keep
-            // whatever is showing and try again next time.
             self.logger.error("Loading YouTube search history failed: \(error.localizedDescription)")
             return .failed
         }
