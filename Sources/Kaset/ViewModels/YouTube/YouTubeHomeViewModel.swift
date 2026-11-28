@@ -42,7 +42,7 @@ final class YouTubeHomeViewModel {
     private var feedbackInFlightVideoIDs: Set<String> = []
 
     /// Whether an undo request is in flight, to ignore repeated Undo clicks.
-    private var isUndoingDismissal = false
+    private(set) var isUndoingDismissal = false
 
     /// Video IDs already surfaced in titled shelf rails, excluded from the flat
     /// "For you" grid (including continuation pages) so a shelf video is never
@@ -624,11 +624,10 @@ final class YouTubeHomeViewModel {
                 var existing = Set(self.videos.map(\.videoId))
                 // Skip videos already in the grid and any that belong to a
                 // titled shelf rail (consistent with the first page).
-                let newVideos = feed.videos.filter { video in
-                    !self.shelfVideoIDs.contains(video.videoId)
-                        && !self.dismissals.isDismissed(video)
-                        && existing.insert(video.videoId).inserted
+                let page = feed.videos.filter { video in
+                    !self.shelfVideoIDs.contains(video.videoId) && existing.insert(video.videoId).inserted
                 }
+                let newVideos = self.dismissals.filteredAppending(page, to: self.videos)
                 self.videos.append(contentsOf: newVideos)
                 self.hasMoreVideos = self.client.hasMoreHomeFeed
                 // Stop once this page added something, or there is nothing left

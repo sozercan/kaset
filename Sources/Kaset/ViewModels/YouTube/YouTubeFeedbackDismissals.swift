@@ -87,6 +87,20 @@ struct YouTubeFeedbackDismissals {
         return videos.filter { !self.isDismissed($0) }
     }
 
+    mutating func filteredAppending(_ page: [YouTubeVideo], to videos: [YouTubeVideo]) -> [YouTubeVideo] {
+        guard !self.isEmpty else { return page }
+        Self.learnOrder(of: (videos + page).map(\.videoId), into: &self.gridCardOrder)
+        var kept: [YouTubeVideo] = []
+        for (offset, video) in page.enumerated() {
+            if self.isDismissed(video) {
+                self.heldGridRemovals.append(.init(index: videos.count + offset, video: video))
+            } else {
+                kept.append(video)
+            }
+        }
+        return kept
+    }
+
     /// Filters dismissed videos out of recommendation rails and drops rails
     /// left empty.
     func filtered(_ sections: [YouTubeHomeSection]) -> [YouTubeHomeSection] {

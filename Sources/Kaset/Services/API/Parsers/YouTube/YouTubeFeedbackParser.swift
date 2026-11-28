@@ -26,7 +26,7 @@ enum YouTubeFeedbackParser {
             as? [String: Any]
         let menuCommand = (menuButton?["onTap"] as? [String: Any])?["innertubeCommand"]
             as? [String: Any]
-        return self.actions(fromSheetCommand: menuCommand)
+        return Self.actions(fromSheetCommand: menuCommand)
     }
 
     /// Feedback actions from an `innertubeCommand` that opens a menu sheet
@@ -43,7 +43,7 @@ enum YouTubeFeedbackParser {
         var actions: [YouTubeFeedbackAction] = []
         for item in listItems {
             guard let listItem = item["listItemViewModel"] as? [String: Any],
-                  let action = self.action(fromListItem: listItem),
+                  let action = Self.action(fromListItem: listItem),
                   !actions.contains(where: { $0.kind == action.kind })
             else {
                 continue
@@ -56,7 +56,8 @@ enum YouTubeFeedbackParser {
     // MARK: - Private
 
     private static func action(fromListItem listItem: [String: Any]) -> YouTubeFeedbackAction? {
-        guard let kind = self.kind(forIcon: self.iconName(of: listItem)),
+        let icon = Self.iconName(of: listItem)
+        guard let kind = Self.kind(forIcon: icon),
               let title = (listItem["title"] as? [String: Any])?["content"] as? String,
               !title.isEmpty
         else {
@@ -74,8 +75,8 @@ enum YouTubeFeedbackParser {
             return nil
         }
 
-        let notification = self.notification(in: feedbackEndpoint)
-        let undoButton = self.undoButton(in: notification)
+        let notification = Self.notification(in: feedbackEndpoint)
+        let undoButton = Self.undoButton(in: notification)
 
         return YouTubeFeedbackAction(
             kind: kind,

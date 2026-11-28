@@ -479,6 +479,50 @@ struct YouTubeHomeFeedbackTests {
         #expect(self.sut.videos.map(\.videoId) == ["b", "d"])
     }
 
+    @Test("Undo restores cards filtered from continuation pages loaded after the dismissal")
+    func undoRestoresFilteredContinuationCards() async {
+        let videos = [Self.video("a", channel: "UC1"), Self.video("b", channel: "UC2")]
+        await self.loadHome(
+            videos: videos,
+            continuation: YouTubeFeed(
+                videos: [Self.video("c", channel: "UC1"), Self.video("d", channel: "UC3")],
+                continuation: nil
+            )
+        )
+        await self.sut.sendFeedback(Self.action(.dontRecommendChannel), for: videos[0])
+        await self.sut.loadMore()
+
+        await self.sut.undoLastDismissal()
+
+        #expect(self.sut.videos.map(\.videoId) == ["a", "b", "c", "d"])
+    }
+
+    @Test("Undo is flagged in flight and stays retryable after a failure")
+    func failedUndoKeepsDismissal() async throws {
+        let videos = [Self.video("a", channel: "UC1"), Self.video("b", channel: "UC2")]
+        await self.loadHome(videos: videos)
+        await self.sut.sendFeedback(Self.action(.notInterested), for: videos[0])
+        let dismissal = try #require(self.sut.lastDismissal)
+        var wasUndoing = false
+        self.mockClient.beforeFeedbackReturn = { [sut = self.sut] in
+            wasUndoing = sut.isUndoingDismissal
+        }
+        self.mockClient.feedbackError = YTMusicError.networkError(underlying: URLError(.timedOut))
+
+        await self.sut.undoLastDismissal()
+
+        #expect(self.sut.lastDismissal?.id == dismissal.id)
+        #expect(self.sut.isUndoingDismissal == false)
+        #expect(self.sut.feedbackFailureCount == 1)
+
+        self.mockClient.feedbackError = nil
+        await self.sut.undoLastDismissal()
+
+        #expect(wasUndoing)
+        #expect(self.sut.videos.map(\.videoId) == ["a", "b"])
+        #expect(self.sut.lastDismissal == nil)
+    }
+
     @Test("Feedback removes the video from rails and drops emptied rails")
     func feedbackUpdatesRails() async {
         let shelfVideo = Self.video("s1", channel: "UC9")

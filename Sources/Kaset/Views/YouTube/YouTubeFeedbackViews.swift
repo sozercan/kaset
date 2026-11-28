@@ -59,7 +59,8 @@ struct YouTubeFeedbackToastOverlay: View {
                 } dismiss: {
                     self.viewModel.clearLastDismissal(id: dismissal.id)
                 }
-                .task(id: dismissal.id) {
+                .task(id: self.viewModel.isUndoingDismissal ? nil : dismissal.id) {
+                    guard !self.viewModel.isUndoingDismissal else { return }
                     try? await Task.sleep(for: Self.confirmationDuration)
                     guard !Task.isCancelled else { return }
                     self.viewModel.clearLastDismissal(id: dismissal.id)
