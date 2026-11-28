@@ -1,24 +1,6 @@
 import Foundation
 
-/// Parses recommendation-feedback entries ("Not interested",
-/// "Don't recommend channel") from a video lockup's overflow menu.
-///
-/// Verified against signed-in Home and watch-next responses (November 2026).
-/// The menu is a sheet of `listItemViewModel`s at
-/// `metadata.lockupMetadataViewModel.menuButton.buttonViewModel.onTap
-/// .innertubeCommand.showSheetCommand.panelLoadingStrategy.inlineContent
-/// .sheetViewModel.content.listViewModel.listItems`. Feedback entries carry
-/// `rendererContext.commandContext.onTap.innertubeCommand.feedbackEndpoint`.
-///
-/// Entries are classified by their icon, which stays the same across
-/// languages while the titles are localized:
-/// - `HIDE`: "Not interested" on Home and watch-next ("Hide" on the
-///   subscriptions feed)
-/// - `REMOVE`: "Don't recommend channel"
-/// - `DELETE`: "Remove from watch history" on the history feed, which is
-///   deliberately not surfaced here
 enum YouTubeFeedbackParser {
-    /// Feedback actions from a video `lockupViewModel`, in menu order.
     static func actions(fromLockup lockup: [String: Any]) -> [YouTubeFeedbackAction] {
         let metadata = (lockup["metadata"] as? [String: Any])?["lockupMetadataViewModel"]
             as? [String: Any]
@@ -29,8 +11,6 @@ enum YouTubeFeedbackParser {
         return Self.actions(fromSheetCommand: menuCommand)
     }
 
-    /// Feedback actions from an `innertubeCommand` that opens a menu sheet
-    /// (`showSheetCommand`).
     static func actions(fromSheetCommand command: [String: Any]?) -> [YouTubeFeedbackAction] {
         let sheet = (
             ((command?["showSheetCommand"] as? [String: Any])?["panelLoadingStrategy"]
@@ -52,8 +32,6 @@ enum YouTubeFeedbackParser {
         }
         return actions
     }
-
-    // MARK: - Private
 
     private static func action(fromListItem listItem: [String: Any]) -> YouTubeFeedbackAction? {
         let icon = Self.iconName(of: listItem)
@@ -104,8 +82,6 @@ enum YouTubeFeedbackParser {
         }
     }
 
-    /// The `notificationMultiActionRenderer` YouTube swaps in for the hidden
-    /// card ("Video removed · Undo").
     private static func notification(in feedbackEndpoint: [String: Any]) -> [String: Any]? {
         let actions = feedbackEndpoint["actions"] as? [[String: Any]] ?? []
         for action in actions {

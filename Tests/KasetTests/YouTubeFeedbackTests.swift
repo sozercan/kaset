@@ -2,10 +2,6 @@ import Foundation
 import Testing
 @testable import Kaset
 
-// MARK: - FeedbackLockupFixture
-
-/// Builds a video `lockupViewModel` whose overflow menu matches the signed-in
-/// Home shape verified in November 2026 (tokens are placeholders).
 private enum FeedbackLockupFixture {
     static func listItem(
         title: String,
@@ -117,8 +113,6 @@ private enum FeedbackLockupFixture {
     }
 }
 
-// MARK: - YouTubeFeedbackParserTests
-
 @Suite("YouTubeFeedbackParser", .tags(.parser))
 struct YouTubeFeedbackParserTests {
     @Test("Home menu yields Not interested and Don't recommend channel with undo")
@@ -180,8 +174,6 @@ struct YouTubeFeedbackParserTests {
         #expect(action.undoTitle == nil)
     }
 }
-
-// MARK: - YouTubeHomeFeedbackTests
 
 @Suite("YouTubeHomeViewModel feedback", .serialized, .tags(.viewModel), .timeLimit(.minutes(1)))
 @MainActor
@@ -297,7 +289,6 @@ struct YouTubeHomeFeedbackTests {
         #expect(self.sut.videos.map(\.videoId) == ["a", "b"])
         #expect(self.sut.lastDismissal == nil)
 
-        // The channel is no longer filtered from later pages either.
         await self.sut.loadMore()
         #expect(self.sut.videos.map(\.videoId) == ["a", "b", "c"])
     }
@@ -313,7 +304,6 @@ struct YouTubeHomeFeedbackTests {
         await self.sut.sendFeedback(Self.action(.notInterested, token: "mock-a", undoToken: "mock-undo-a"), for: videos[0])
         #expect(self.sut.videos.map(\.videoId) == ["b", "c"])
 
-        // While the Undo for "a" is in flight, its whole channel is dismissed.
         self.mockClient.beforeFeedbackReturn = { [sut = self.sut, mockClient = self.mockClient] in
             mockClient.beforeFeedbackReturn = nil
             await sut.sendFeedback(Self.action(.dontRecommendChannel, token: "mock-b"), for: videos[1])
@@ -361,7 +351,6 @@ struct YouTubeHomeFeedbackTests {
         await self.sut.undoLastDismissal()
         #expect(self.sut.videos.map(\.videoId) == ["c"])
 
-        // Undoing the channel dismissal releases "b" and the held "a".
         await self.sut.undoLastDismissal()
 
         #expect(self.sut.videos.map(\.videoId) == ["a", "b", "c"])
@@ -373,7 +362,6 @@ struct YouTubeHomeFeedbackTests {
         let videos = ["a", "b", "c", "d"].map { Self.video($0, channel: "UC-\($0)") }
         await self.loadHome(videos: videos)
         await self.sut.sendFeedback(Self.action(.notInterested, token: "mock-b", undoToken: "mock-undo-b"), for: videos[1])
-        // While the Undo for "b" is in flight, "a" is dismissed.
         self.mockClient.beforeFeedbackReturn = { [sut = self.sut, mockClient = self.mockClient] in
             mockClient.beforeFeedbackReturn = nil
             await sut.sendFeedback(Self.action(.notInterested, token: "mock-a", undoToken: "mock-undo-a"), for: videos[0])
@@ -398,7 +386,6 @@ struct YouTubeHomeFeedbackTests {
         ]
         await self.loadHome(videos: [Self.video("a", channel: "UC1")])
         await self.sut.sendFeedback(Self.action(.notInterested, token: "mock-1", undoToken: "mock-undo-1"), for: middle)
-        // While the middle rail's Undo is in flight, the first rail is emptied.
         self.mockClient.beforeFeedbackReturn = { [sut = self.sut, mockClient = self.mockClient] in
             mockClient.beforeFeedbackReturn = nil
             await sut.sendFeedback(Self.action(.notInterested, token: "mock-0", undoToken: "mock-undo-0"), for: first)
@@ -420,7 +407,6 @@ struct YouTubeHomeFeedbackTests {
         ]
         await self.loadHome(videos: [Self.video("a", channel: "UC3")])
         await self.sut.sendFeedback(Self.action(.notInterested, token: "mock-y", undoToken: "mock-undo-y"), for: hidden)
-        // While that Undo is in flight, the rail's last card goes with its channel.
         self.mockClient.beforeFeedbackReturn = { [sut = self.sut, mockClient = self.mockClient] in
             mockClient.beforeFeedbackReturn = nil
             await sut.sendFeedback(
@@ -428,7 +414,6 @@ struct YouTubeHomeFeedbackTests {
                 for: kept
             )
         }
-        // Nothing covers "y" anymore, so its Undo brings the rail back for it.
         await self.sut.undoLastDismissal()
         #expect(self.sut.sections.map(\.id) == ["rail"])
         #expect(self.sut.sections.first?.videos.map(\.videoId) == ["y"])
@@ -539,8 +524,6 @@ struct YouTubeHomeFeedbackTests {
     }
 }
 
-// MARK: - YouTubeFeedbackDismissalsTests
-
 @Suite("YouTubeFeedbackDismissals", .tags(.viewModel))
 struct YouTubeFeedbackDismissalsTests {
     private static let channelAction = YouTubeFeedbackAction(
@@ -571,7 +554,6 @@ struct YouTubeFeedbackDismissalsTests {
         let dismissal = dismissals.dismiss(action, for: sections[1].videos[0], videos: &videos, sections: &sections)
         #expect(sections.map(\.id) == ["A"])
 
-        // More topic rails load before the undo lands.
         sections += [rail("C"), rail("D")]
         dismissals.undo(dismissal, videos: &videos, sections: &sections)
 

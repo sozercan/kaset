@@ -12,8 +12,6 @@ struct YouTubeVideo: Identifiable, Hashable {
     let isLive: Bool
     let isShort: Bool
     let watchedPercent: Int?
-    /// "Not interested" / "Don't recommend channel" entries from the video's
-    /// overflow menu. Empty when signed out or on surfaces without them.
     let feedbackActions: [YouTubeFeedbackAction]
 
     var id: String {

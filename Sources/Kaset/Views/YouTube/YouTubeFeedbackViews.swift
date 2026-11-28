@@ -1,10 +1,5 @@
 import SwiftUI
 
-// MARK: - YouTubeFeedbackContextMenu
-
-/// Adds YouTube's "Not interested" / "Don't recommend channel" entries to a
-/// video card's context menu. Cards without feedback actions (signed out,
-/// Continue Watching) get no menu.
 struct YouTubeFeedbackContextMenu: ViewModifier {
     let video: YouTubeVideo
     let send: (YouTubeFeedbackAction) -> Void
@@ -27,7 +22,6 @@ struct YouTubeFeedbackContextMenu: ViewModifier {
 }
 
 extension View {
-    /// Attaches the recommendation-feedback context menu for `video`.
     func youtubeFeedbackContextMenu(
         for video: YouTubeVideo,
         send: @escaping (YouTubeFeedbackAction) -> Void
@@ -36,16 +30,11 @@ extension View {
     }
 }
 
-// MARK: - YouTubeFeedbackToastOverlay
-
-/// Confirms a dismissal ("Video removed · Undo") and reports feedback
-/// failures for the YouTube home feed.
 struct YouTubeFeedbackToastOverlay: View {
     let viewModel: YouTubeHomeViewModel
 
     @State private var showsFailure = false
 
-    /// Long enough to reach Undo after reading YouTube's confirmation text.
     private static let confirmationDuration: Duration = .seconds(10)
     private static let failureDuration: Duration = .seconds(4)
 
@@ -92,9 +81,6 @@ struct YouTubeFeedbackToastOverlay: View {
     }
 }
 
-// MARK: - YouTubeFeedbackToast
-
-/// "Video removed · Undo" confirmation, using YouTube's own localized text.
 private struct YouTubeFeedbackToast: View {
     let dismissal: YouTubeFeedbackDismissal
     let undo: () -> Void
@@ -139,8 +125,6 @@ private struct YouTubeFeedbackToast: View {
         .accessibilityIdentifier(AccessibilityID.YouTubeContent.feedbackToast)
     }
 }
-
-// MARK: - AccessibilityID Additions
 
 extension AccessibilityID.YouTubeContent {
     static let feedbackToast = "youtubeContent.feedbackToast"
