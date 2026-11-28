@@ -24,7 +24,8 @@ struct ExtensionAndLoginReadinessTests {
         let authService = AuthService(webKitManager: webKitManager)
         authService.startLogin()
         let attemptID = try #require(authService.activeLoginAttemptID)
-        let transaction = try await #require(webKitManager.beginLoginCookieBackup())
+        let backup = await webKitManager.beginLoginCookieBackup()
+        let transaction = try #require(backup)
 
         let observer = LoginCookieReadinessObserver(
             webKitManager: webKitManager,
@@ -83,7 +84,8 @@ struct ExtensionAndLoginReadinessTests {
         let authService = AuthService(webKitManager: webKitManager)
         authService.startLogin()
         let firstAttemptID = try #require(authService.activeLoginAttemptID)
-        let transaction = try await #require(webKitManager.beginLoginCookieBackup())
+        let backup = await webKitManager.beginLoginCookieBackup()
+        let transaction = try #require(backup)
         let observer = LoginCookieReadinessObserver(
             webKitManager: webKitManager,
             authService: authService
