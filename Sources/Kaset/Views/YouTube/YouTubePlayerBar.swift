@@ -1,23 +1,14 @@
 import SwiftUI
 
-// MARK: - YouTubePlayerBar
-
-/// The Liquid Glass player bar for inline and detached YouTube playback.
 struct YouTubePlayerBar: View {
     private static let brandAccent = PackageResourceLookup.brandAccent
     private static let fullVideoDetailsWidth: CGFloat = 294
     private static let compactVideoDetailsWidth: CGFloat = 141
-    /// Full view, Watch Later, AirPlay, captions, settings, PiP, and padding.
-    private static let baseYouTubeOptionsWidth: CGFloat = 210
-    /// One 28pt option button plus its 6pt spacing.
+    private static let baseYouTubeOptionsWidth: CGFloat = 244
     private static let optionButtonSlotWidth: CGFloat = 28 + 6
 
-    /// Below this the details block would collide with the transport controls.
-    /// Only the resizable detached window reaches this narrow layout.
-    private static let baseHiddenVideoDetailsBreakpoint: CGFloat = 580
+    private static let baseHiddenVideoDetailsBreakpoint: CGFloat = 614
 
-    /// Keeps the progress lane off the capsule's rounded left end once the
-    /// details block is gone, matching the options' visual inset on the right.
     private static let hiddenDetailsLeadingInset: CGFloat = 16
 
     private struct ChapterProgressSpan {
@@ -35,7 +26,6 @@ struct YouTubePlayerBar: View {
     private let isDetachedWindow: Bool
     private let onVolumeOverlayChange: (Bool) -> Void
 
-    /// Namespace for glass effect morphing.
     @Namespace private var playerNamespace
 
     @State private var settings = SettingsManager.shared
@@ -78,7 +68,7 @@ struct YouTubePlayerBar: View {
             }
             .frame(maxWidth: .infinity)
             .frame(height: 52)
-            .compatGlass(interactive: true, in: .capsule)
+            .compatGlass(in: .capsule)
             .compatGlassID("youtubePlayerBar", in: self.playerNamespace)
         }
         .padding(.horizontal, 16)
@@ -118,8 +108,6 @@ struct YouTubePlayerBar: View {
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
-
-    // MARK: - Updated Player Layout
 
     private func videoDetailsSection(usesCompactDetails: Bool) -> some View {
         HStack(spacing: 8) {
@@ -175,7 +163,7 @@ struct YouTubePlayerBar: View {
                         )
                     }
                 }
-                .frame(width: 129, height: 29, alignment: .leading)
+                .frame(maxWidth: .infinity, minHeight: 29, maxHeight: 29, alignment: .leading)
             }
 
             if self.hasPersonalAccount {
@@ -282,8 +270,6 @@ struct YouTubePlayerBar: View {
                 }
             }
             .padding(.top, 18)
-            // Match the music player's segmented lane layering so chapter tooltips stay above
-            // transport controls without intercepting their clicks.
             .zIndex(1)
 
             self.youtubeTransportControls
@@ -364,12 +350,18 @@ struct YouTubePlayerBar: View {
             PlayerBarIconButton(
                 action: self.openYouTubeFullView,
                 accessibilityID: AccessibilityID.YouTubeContent.watchFullView,
-                accessibilityLabel: String(localized: "Full view"),
+                accessibilityLabel: self.youtubePlayer.isWindowFullscreen
+                    ? String(localized: "Exit full view")
+                    : String(localized: "Full view"),
                 icon: {
-                    Image(systemName: "arrow.up.left.and.arrow.down.right")
-                        .font(.system(size: 15, weight: .regular))
-                        .frame(width: 16, height: 16)
-                        .foregroundStyle(.primary)
+                    Image(
+                        systemName: self.youtubePlayer.isWindowFullscreen
+                            ? "arrow.down.right.and.arrow.up.left"
+                            : "arrow.up.left.and.arrow.down.right"
+                    )
+                    .font(.system(size: 15, weight: .regular))
+                    .frame(width: 16, height: 16)
+                    .foregroundStyle(.primary)
                 }
             )
             .disabled(self.youtubePlayer.currentVideo == nil)
@@ -417,6 +409,7 @@ struct YouTubePlayerBar: View {
             .disabled(self.youtubePlayer.currentVideo == nil)
 
             self.compactCaptionsMenu
+            self.compactPlaybackRateMenu
             self.compactSettingsMenu
 
             if self.showsFloatOnTopControl {
@@ -449,27 +442,16 @@ struct YouTubePlayerBar: View {
             accessibilityID: AccessibilityID.YouTubeContent.captionsButton,
             accessibilityLabel: String(localized: "Closed captions")
         ) {
-            Button {
-                self.youtubePlayer.selectCaptionTrack(languageCode: nil)
-            } label: {
-                if self.youtubePlayer.activeCaptionLanguageCode == nil {
-                    Label(String(localized: "Off"), systemImage: "checkmark")
-                } else {
-                    Text("Off", comment: "Captions off menu item")
+            Picker(String(localized: "Closed captions"), selection: self.captionSelection) {
+                Text("Off", comment: "Captions off menu item")
+                    .tag(String?.none)
+                ForEach(self.youtubePlayer.captionTracks) { track in
+                    Text(track.displayName)
+                        .tag(String?.some(track.languageCode))
                 }
             }
-
-            ForEach(self.youtubePlayer.captionTracks) { track in
-                Button {
-                    self.youtubePlayer.selectCaptionTrack(languageCode: track.languageCode)
-                } label: {
-                    if self.youtubePlayer.activeCaptionLanguageCode == track.languageCode {
-                        Label(track.displayName, systemImage: "checkmark")
-                    } else {
-                        Text(track.displayName)
-                    }
-                }
-            }
+            .pickerStyle(.inline)
+            .labelsHidden()
         } icon: {
             Image(systemName: self.youtubePlayer.activeCaptionLanguageCode == nil ? "captions.bubble" : "captions.bubble.fill")
                 .font(.system(size: 16, weight: .regular))
@@ -479,8 +461,29 @@ struct YouTubePlayerBar: View {
         .disabled(self.youtubePlayer.currentVideo == nil)
     }
 
-    /// Gear menu in the spirit of YouTube's own: the audio track (when the
-    /// video has dubs) as a submenu, then the quality levels.
+    private var compactPlaybackRateMenu: some View {
+        PlayerBarIconMenu(
+            isSelected: self.youtubePlayer.playbackRate != 1,
+            accessibilityID: AccessibilityID.YouTubeContent.playbackSpeedButton,
+            accessibilityLabel: String(localized: "Playback speed")
+        ) {
+            Picker(String(localized: "Playback speed"), selection: self.playbackRateSelection) {
+                ForEach(YouTubePlayerService.playbackRateOptions, id: \.self) { rate in
+                    Text(verbatim: YouTubePlayerService.playbackRateDisplayName(rate))
+                        .tag(rate)
+                }
+            }
+            .pickerStyle(.inline)
+            .labelsHidden()
+        } icon: {
+            Image(systemName: "gauge.with.needle")
+                .font(.system(size: 16, weight: .regular))
+                .frame(width: 16, height: 16)
+                .foregroundStyle(self.youtubePlayer.playbackRate == 1 ? .primary : Self.brandAccent)
+        }
+        .disabled(self.youtubePlayer.currentVideo == nil)
+    }
+
     private var compactSettingsMenu: some View {
         PlayerBarIconMenu(
             accessibilityID: AccessibilityID.YouTubeContent.qualityButton,
@@ -498,19 +501,13 @@ struct YouTubePlayerBar: View {
             }
 
             if !self.youtubePlayer.qualityLevels.isEmpty {
-                Section(String(localized: "Video quality")) {
+                Picker(String(localized: "Video quality"), selection: self.qualitySelection) {
                     ForEach(self.youtubePlayer.qualityLevels, id: \.self) { level in
-                        Button {
-                            self.youtubePlayer.selectQuality(level)
-                        } label: {
-                            if (self.youtubePlayer.userPinnedQuality ?? "auto") == level {
-                                Label(YouTubeQuality.displayName(for: level), systemImage: "checkmark")
-                            } else {
-                                Text(YouTubeQuality.displayName(for: level))
-                            }
-                        }
+                        Text(YouTubeQuality.displayName(for: level))
+                            .tag(level)
                     }
                 }
+                .pickerStyle(.inline)
             }
         } icon: {
             Image(systemName: "gearshape")
@@ -525,6 +522,27 @@ struct YouTubePlayerBar: View {
         Binding(
             get: { self.youtubePlayer.activeAudioTrackID ?? "" },
             set: { self.youtubePlayer.selectAudioTrack(id: $0) }
+        )
+    }
+
+    private var captionSelection: Binding<String?> {
+        Binding(
+            get: { self.youtubePlayer.activeCaptionLanguageCode },
+            set: { self.youtubePlayer.selectCaptionTrack(languageCode: $0) }
+        )
+    }
+
+    private var playbackRateSelection: Binding<Double> {
+        Binding(
+            get: { self.youtubePlayer.playbackRate },
+            set: { self.youtubePlayer.selectPlaybackRate($0) }
+        )
+    }
+
+    private var qualitySelection: Binding<String> {
+        Binding(
+            get: { self.youtubePlayer.userPinnedQuality ?? "auto" },
+            set: { self.youtubePlayer.selectQuality($0) }
         )
     }
 
@@ -606,9 +624,6 @@ struct YouTubePlayerBar: View {
         )
     }
 
-    /// Converts YouTube's chapter starts and optional bounds into the same normalized spans used by
-    /// the music player's segmented mix seek bar. Marker data remains separate so chapter snapping
-    /// and the existing metadata preview continue to work while segment visuals are active.
     static func chapterProgressSegments(
         chapters: [YouTubeChapter],
         duration: TimeInterval
@@ -666,7 +681,6 @@ struct YouTubePlayerBar: View {
         self.youtubePlayer.currentVideo?.isLive == true
     }
 
-    /// A live stream can report a finite DVR duration, so duration alone does not enable seeking.
     private var canSeek: Bool {
         self.youtubePlayer.duration > 0 && !self.youtubePlayer.isShowingAd && !self.isLive
     }
@@ -711,15 +725,7 @@ struct YouTubePlayerBar: View {
 
     private func openYouTubeFullView() {
         HapticService.toggle()
-        if self.youtubePlayer.surfaceLocation == .inline {
-            self.youtubePlayer.popOutToWindow()
-            Task { @MainActor in
-                try? await Task.sleep(for: .milliseconds(250))
-                YouTubeVideoWindowController.shared.toggleFullscreen(returnInlineOnExit: true)
-            }
-        } else {
-            YouTubeVideoWindowController.shared.toggleFullscreen()
-        }
+        YouTubeVideoWindowController.shared.toggleFullView(for: self.youtubePlayer)
     }
 
     private func toggleYouTubePictureInPicture() {
@@ -750,7 +756,6 @@ extension YouTubePlayerBar {
             + (showsFloatOnTopControl ? self.optionButtonSlotWidth : 0)
     }
 
-    /// Sized to the buttons shown, so no Watch Later leaves no dead gap.
     static func optionsWidth(showsFloatOnTopControl: Bool, showsWatchLaterControl: Bool) -> CGFloat {
         self.baseYouTubeOptionsWidth
             + (showsFloatOnTopControl ? self.optionButtonSlotWidth : 0)
@@ -830,8 +835,6 @@ private extension YouTubePlayerBar {
     }
 }
 
-// MARK: - AccessibilityID Additions
-
 extension AccessibilityID.YouTubeContent {
     static let watchPlayPause = "youtubeContent.watchPlayPause"
     static let watchLikeButton = "youtubeContent.watchLikeButton"
@@ -842,4 +845,5 @@ extension AccessibilityID.YouTubeContent {
     static let captionsButton = "youtubeContent.captionsButton"
     static let qualityButton = "youtubeContent.qualityButton"
     static let audioTrackMenu = "youtubeContent.audioTrackMenu"
+    static let playbackSpeedButton = "youtubeContent.playbackSpeedButton"
 }

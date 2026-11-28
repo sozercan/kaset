@@ -1,8 +1,6 @@
 "Ad" = "Iklan";
 "Advertisement" = "Iklan";
 
-// Localizable.strings
-
 "%lld songs" = "%lld lagu";
 "%lld songs listened today" = "%lld lagu didengarkan hari ini";
 "\"Live\" shifts the colors as the video plays; the others stay constant" = "\"Live\" mengubah warna saat video diputar; yang lain tetap konstan";
@@ -155,6 +153,7 @@
 "Equalizer is processing Kaset's audio output." = "Equalizer sedang memproses output audio Kaset.";
 "Error: %@" = "Error: %@";
 "Exit Guest Mode" = "Keluar dari Mode Tamu";
+"Exit full view" = "Keluar dari tampilan penuh";
 "Explain lyrics with AI" = "Jelaskan lirik dengan AI";
 "Explicit" = "Eksplisit";
 "Explore" = "Jelajah";
@@ -216,6 +215,7 @@
 "Kaset works without login for public browsing, search, and playback. Sign in to access personal music collections." = "Kaset berfungsi tanpa login untuk penelusuran, pencarian, dan pemutaran publik. Masuk untuk mengakses koleksi musik pribadi.";
 "Kaset works without login for public YouTube search, discovery, and playback. Sign in to access personal video collections." = "Kaset berfungsi tanpa login untuk pencarian, penemuan, dan pemutaran YouTube publik. Masuk untuk mengakses koleksi video pribadi.";
 "Kaset could not safely clear saved sign-in data. Retry before signing in again." = "Kaset tidak dapat menghapus data masuk yang tersimpan dengan aman. Coba lagi sebelum masuk kembali.";
+"Playback speed" = "Kecepatan pemutaran";
 "Sign-In Temporarily Unavailable" = "Masuk sementara tidak tersedia";
 "Kaset could not read saved sign-in data. Retry to restore your session." = "Kaset tidak dapat membaca data masuk yang tersimpan. Coba lagi untuk memulihkan sesi Anda.";
 "Kaset could not remove saved sign-in data. Try signing out again before quitting." = "Kaset tidak dapat menghapus data masuk yang tersimpan. Coba keluar lagi sebelum menutup aplikasi.";
@@ -557,7 +557,6 @@
 "YouTube" = "YouTube";
 "YouTube video" = "Video YouTube";
 
-// YouTube Ask Gemini
 "Ask Gemini" = "Tanya Gemini";
 "Ask about this video..." = "Tanyakan tentang video ini...";
 "Ask anything about this video..." = "Tanyakan apa saja tentang video ini...";
@@ -578,7 +577,6 @@
 "Ask Gemini response ready" = "Respons Tanya Gemini siap";
 "New Ask Gemini chat ready" = "Chat Tanya Gemini baru siap";
 
-// Appearance
 "Appearance" = "Tampilan";
 "App Appearance" = "Tampilan Aplikasi";
 "Choose light or dark mode for Kaset, or match the macOS setting" = "Pilih mode terang atau gelap untuk Kaset, atau ikuti pengaturan macOS";
@@ -586,7 +584,6 @@
 "Light Mode" = "Mode Terang";
 "Dark Mode" = "Mode Gelap";
 
-// App Intents (Shortcuts, Siri, Spotlight)
 "Play Music" = "Putar Musik";
 "Play Song" = "Putar Lagu";
 "Play Playlist" = "Putar Daftar Putar";
@@ -633,7 +630,6 @@
 "Couldn't play “%@”." = "Tidak dapat memutar “%@”.";
 "Couldn't rate “%@”." = "Tidak dapat memberi rating “%@”.";
 
-// Extension permission review
 "The extension could not be read. Remove it and add it again." = "Ekstensi tidak dapat dibaca. Hapus lalu tambahkan lagi.";
 "The extension's access changed. Review it again before enabling it." = "Akses ekstensi telah berubah. Tinjau lagi sebelum mengaktifkannya.";
 "Extension Error" = "Kesalahan Ekstensi";
@@ -690,6 +686,16 @@
 "Request a connection to its companion app." = "Meminta koneksi ke aplikasi pendampingnya.";
 "It could read and share information shown while you’re signed in. Only turn it on if you trust it." = "Ekstensi ini dapat membaca dan membagikan informasi yang ditampilkan saat Anda masuk. Aktifkan hanya jika Anda memercayainya.";
 
-// YouTube video settings
+"App Mode" = "Mode Aplikasi";
+"Choose whether to show YouTube Music, YouTube, or both" = "Pilih apakah akan menampilkan YouTube Music, YouTube, atau keduanya";
+"Music & YouTube" = "Musik & YouTube";
+"Music Only" = "Hanya Musik";
+"YouTube Only" = "Hanya YouTube";
+"YouTube Music is disabled in Kaset's App Mode settings." = "YouTube Music dinonaktifkan di pengaturan Mode Aplikasi Kaset.";
+"Applying..." = "Menerapkan...";
+"Remove Suggested Tracks" = "Hapus Lagu yang Disarankan";
+"This playlist cannot be edited." = "Playlist ini tidak dapat diedit.";
+"Selected tracks cannot be removed from this playlist." = "Lagu yang dipilih tidak dapat dihapus dari playlist ini.";
+"Could not remove all suggested tracks from the playlist." = "Tidak dapat menghapus semua lagu yang disarankan dari playlist.";
 "Video settings" = "Setelan video";
 "Audio track" = "Trek audio";

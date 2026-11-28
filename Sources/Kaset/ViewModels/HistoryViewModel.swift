@@ -2,55 +2,37 @@ import Foundation
 import Observation
 import os
 
-/// View model for the History view.
 @MainActor
 @Observable
 final class HistoryViewModel {
-    /// Current loading state.
     private(set) var loadingState: LoadingState = .idle
 
-    /// History sections to display (grouped by time: Today, Yesterday, etc.).
     private(set) var sections: [HomeSection] = []
 
-    /// Whether more sections are available to load.
     private(set) var hasMoreSections: Bool = true
 
-    /// The API client (exposed for navigation to detail views).
     let client: any YTMusicClientProtocol
     private let logger = DiagnosticsLogger.history
     // swiftformat:disable modifierOrder
-    /// Explicit user-requested continuation task, cancelled in reset.
     @ObservationIgnored private var continuationTask: Task<Void, Never>?
     @ObservationIgnored private var continuationTaskID: UUID?
-    /// Task for delayed playback-driven refreshes, cancelled in deinit/reset.
     @ObservationIgnored private var playbackRefreshTask: Task<Void, Never>?
     // swiftformat:enable modifierOrder
 
-    /// Number of continuation pages currently represented in `sections`.
     private var continuationsLoaded = 0
 
-    /// Preserved continuation pages to skip after `getHistory()` rewinds the client cursor.
-    private var pendingContinuationSkips = 0
-
-    /// Whether a user-visible continuation load is currently in flight.
     private var isLoadingMoreSections = false
 
-    /// Whether a refresh is currently rewinding the history cursor.
     private(set) var isRefreshingHistory = false
 
-    /// Monotonic token used to discard stale continuation results after refreshes/resets.
     private var loadGeneration = 0
 
-    /// Cached first page from the last successful history fetch.
     private var initialSections: [HomeSection] = []
 
-    /// Last playback video ID observed while History was mounted.
     private var lastSeenPlaybackVideoId: String?
 
-    /// Delay before refreshing after playback changes to allow history to propagate.
     static var playbackRefreshDelay: Duration = .seconds(3)
 
-    /// Retry delay when the first playback refresh does not update the first page.
     static var playbackRefreshRetryDelay: Duration = .seconds(2)
 
     init(client: any YTMusicClientProtocol) {
@@ -62,7 +44,6 @@ final class HistoryViewModel {
         self.playbackRefreshTask?.cancel()
     }
 
-    /// Loads history content with fast initial load.
     func load() async {
         guard self.loadingState != .loading,
               self.loadingState != .loadingMore
@@ -81,7 +62,6 @@ final class HistoryViewModel {
             self.hasMoreSections = self.client.hasMoreHistorySections
             self.loadingState = .loaded
             self.continuationsLoaded = 0
-            self.pendingContinuationSkips = 0
             let sectionCount = self.sections.count
             self.logger.info("History content loaded: \(sectionCount) sections")
         } catch is CancellationError {
@@ -95,7 +75,6 @@ final class HistoryViewModel {
         }
     }
 
-    /// Resets local history state, used when switching accounts.
     func reset() {
         self.continuationTask?.cancel()
         self.continuationTask = nil
@@ -107,19 +86,15 @@ final class HistoryViewModel {
         self.initialSections = []
         self.hasMoreSections = true
         self.continuationsLoaded = 0
-        self.pendingContinuationSkips = 0
         self.isLoadingMoreSections = false
         self.isRefreshingHistory = false
         self.lastSeenPlaybackVideoId = nil
     }
 
-    /// Records the currently observed playback without scheduling a refresh.
-    /// Used to establish a baseline after the initial history load completes.
     func syncObservedPlayback(videoId: String?) {
         self.lastSeenPlaybackVideoId = videoId
     }
 
-    /// Schedules a delayed refresh when playback changes to a new video.
     func schedulePlaybackRefreshIfNeeded(for videoId: String?) {
         guard let videoId else {
             self.lastSeenPlaybackVideoId = nil
@@ -140,7 +115,6 @@ final class HistoryViewModel {
         }
     }
 
-    /// Loads one additional history continuation page on explicit user demand.
     func loadMore() async {
         guard self.hasMoreSections,
               self.continuationTask == nil,
@@ -176,22 +150,6 @@ final class HistoryViewModel {
         }
 
         do {
-            var skipsRemaining = self.pendingContinuationSkips
-            while skipsRemaining > 0 {
-                guard generation == self.loadGeneration, !Task.isCancelled else { return }
-                guard let skippedSections = try await self.client.getHistoryContinuation() else {
-                    guard generation == self.loadGeneration else { return }
-                    self.pendingContinuationSkips = 0
-                    self.hasMoreSections = false
-                    return
-                }
-                guard generation == self.loadGeneration else { return }
-                skipsRemaining -= 1
-                self.pendingContinuationSkips = skipsRemaining
-                self.hasMoreSections = self.client.hasMoreHistorySections
-                self.logger.debug("Skipped \(skippedSections.count) preserved history sections")
-            }
-
             if let additionalSections = try await self.client.getHistoryContinuation() {
                 guard generation == self.loadGeneration else { return }
                 self.sections.append(contentsOf: additionalSections)
@@ -209,9 +167,6 @@ final class HistoryViewModel {
         }
     }
 
-    /// Refreshes history content while keeping existing data visible.
-    /// Skips update if data hasn't changed to avoid scroll jitter.
-    /// Returns true if data changed, false otherwise.
     @discardableResult
     func refresh() async -> Bool {
         guard !self.isRefreshingHistory else { return false }
@@ -223,30 +178,32 @@ final class HistoryViewModel {
         let generation = self.loadGeneration
 
         do {
+            let previousContinuationsLoaded = self.continuationsLoaded
+            let hasPaginatedSections = previousContinuationsLoaded > 0 && self.sections.count > self.initialSections.count
+
+            if hasPaginatedSections {
+                let snapshot = try await self.client.getHistoryFirstPageSnapshot()
+                guard generation == self.loadGeneration else { return false }
+
+                if !self.sectionsChanged(self.initialSections, comparedTo: snapshot.sections) {
+                    self.initialSections = snapshot.sections
+                    self.hasMoreSections = self.client.hasMoreHistorySections
+                    self.loadingState = .loaded
+                    self.logger.debug("History first page unchanged, preserving paginated sections and continuation cursor")
+                    return false
+                }
+            }
+
             let response = try await self.client.getHistory()
             guard generation == self.loadGeneration else { return false }
-            let previousContinuationsLoaded = self.continuationsLoaded
-            let shouldPreservePaginatedSections =
-                previousContinuationsLoaded > 0 && self.sections.count > response.sections.count
 
-            // Compare only the refreshed first page against the last successful first page.
-            // `getHistory()` rewinds the continuation cursor, so preserving already-loaded
-            // continuation pages requires skipping those pages when background loading restarts.
             if !self.sectionsChanged(self.initialSections, comparedTo: response.sections) {
                 self.initialSections = response.sections
+                self.sections = response.sections
                 self.hasMoreSections = self.client.hasMoreHistorySections
                 self.loadingState = .loaded
-
-                if shouldPreservePaginatedSections {
-                    self.logger.debug("History first page unchanged, preserving paginated sections")
-                } else {
-                    self.sections = response.sections
-                    self.continuationsLoaded = 0
-                    self.pendingContinuationSkips = 0
-                    self.logger.debug("History unchanged, skipping update")
-                }
-
-                self.pendingContinuationSkips = shouldPreservePaginatedSections ? previousContinuationsLoaded : 0
+                self.continuationsLoaded = 0
+                self.logger.debug("History unchanged, skipping update")
                 return false
             }
 
@@ -255,7 +212,6 @@ final class HistoryViewModel {
             self.hasMoreSections = self.client.hasMoreHistorySections
             self.loadingState = .loaded
             self.continuationsLoaded = 0
-            self.pendingContinuationSkips = 0
             self.logger.info("History refreshed: \(response.sections.count) sections")
             return true
         } catch is CancellationError {
@@ -268,7 +224,6 @@ final class HistoryViewModel {
         }
     }
 
-    /// Refreshes after a playback change, retrying once if the first page is unchanged.
     func refreshAfterPlaybackChange() async {
         do {
             try await Task.sleep(for: Self.playbackRefreshDelay)
@@ -314,7 +269,6 @@ final class HistoryViewModel {
         self.continuationTaskID = nil
     }
 
-    /// Compares refreshed first-page sections using stable section and item identifiers.
     private func sectionsChanged(_ oldSections: [HomeSection], comparedTo newSections: [HomeSection]) -> Bool {
         guard oldSections.count == newSections.count else { return true }
 

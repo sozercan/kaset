@@ -2,11 +2,8 @@ import Foundation
 import Testing
 @testable import Kaset
 
-/// Tests for the PodcastParser.
 @Suite(.tags(.parser))
 struct PodcastParserTests {
-    // MARK: - parseDiscovery Tests
-
     @Test("Parse empty response returns empty sections")
     func parseEmptyResponse() {
         let data: [String: Any] = [:]
@@ -37,8 +34,6 @@ struct PodcastParserTests {
         #expect(sections.count == 2)
     }
 
-    // MARK: - parseContinuation Tests
-
     @Test("Parse empty continuation returns empty sections")
     func parseEmptyContinuation() {
         let data: [String: Any] = [:]
@@ -52,8 +47,6 @@ struct PodcastParserTests {
         let sections = PodcastParser.parseContinuation(data)
         #expect(sections.count == 2)
     }
-
-    // MARK: - parseShowDetail Tests
 
     @Test("Parse empty show detail returns placeholder show")
     func parseEmptyShowDetail() {
@@ -118,8 +111,6 @@ struct PodcastParserTests {
         #expect(detail.hasMore == true)
     }
 
-    // MARK: - parseEpisodesContinuation Tests
-
     @Test("Parse empty episodes continuation")
     func parseEmptyEpisodesContinuation() {
         let data: [String: Any] = [:]
@@ -145,8 +136,6 @@ struct PodcastParserTests {
         #expect(continuation.hasMore == false)
     }
 
-    // MARK: - isPodcastShow Tests
-
     @Test("isPodcastShow returns true for MPSPP prefix")
     func isPodcastShowWithMPSPPPrefix() {
         #expect(PodcastParser.isPodcastShow("MPSPP12345") == true)
@@ -158,8 +147,6 @@ struct PodcastParserTests {
         #expect(PodcastParser.isPodcastShow("UC12345") == false)
         #expect(PodcastParser.isPodcastShow("MPRE12345") == false)
     }
-
-    // MARK: - Test Data Helpers
 
     private func makeDiscoveryData(withCarousel: Bool, withShelf: Bool) -> [String: Any] {
         var sections: [[String: Any]] = []
@@ -286,7 +273,6 @@ struct PodcastParserTests {
         ]
 
         if let token = continuationToken {
-            // Add continuation to the music shelf
             if var contents = data["contents"] as? [String: Any],
                var singleColumn = contents["singleColumnBrowseResultsRenderer"] as? [String: Any],
                var tabs = singleColumn["tabs"] as? [[String: Any]],
@@ -317,8 +303,6 @@ struct PodcastParserTests {
         return data
     }
 
-    /// Creates show detail data using the twoColumnBrowseResultsRenderer format
-    /// which is the current format the parser uses for subscription status.
     private func makeShowDetailDataTwoColumn(
         title: String,
         isSubscribed: Bool = false
@@ -379,6 +363,115 @@ struct PodcastParserTests {
                 "musicShelfContinuation": shelfContinuation,
             ],
         ]
+    }
+
+    @Test("Parse multi-row episode recognizes structured progress and played state without English text")
+    func parseMultiRowEpisodePlayedSignals() throws {
+        let items: [[String: Any]] = [
+            self.makeMultiRowItem(
+                videoId: "nested-played",
+                extra: [
+                    "playbackProgress": [
+                        "musicPlaybackProgressRenderer": [
+                            "playbackProgressPercentage": 100,
+                            "playedText": ["runs": [["text": " • "], ["text": "Oynatıldı"]]],
+                        ],
+                    ],
+                ]
+            ),
+            self.makeMultiRowItem(
+                videoId: "nested-unplayed-with-template",
+                extra: [
+                    "playbackProgress": [
+                        "musicPlaybackProgressRenderer": [
+                            "playbackProgressPercentage": 0,
+                            "playedText": ["runs": [["text": " • "], ["text": "Played"]]],
+                        ],
+                    ],
+                ]
+            ),
+            self.makeMultiRowItem(
+                videoId: "localized-played-only",
+                extra: [
+                    "playedText": ["runs": [["text": "再生済み"]]],
+                ]
+            ),
+            self.makeMultiRowItem(
+                videoId: "playback-state-played",
+                extra: [
+                    "playbackState": "PLAYBACK_STATE_PLAYED",
+                ]
+            ),
+            self.makeMultiRowItem(
+                videoId: "explicit-unplayed-with-text",
+                extra: [
+                    "isPlayed": false,
+                    "playedText": ["runs": [["text": "Played"]]],
+                ]
+            ),
+            self.makeMultiRowItem(
+                videoId: "explicit-unplayed-with-state",
+                extra: [
+                    "isPlayed": false,
+                    "playbackState": "PLAYED",
+                ]
+            ),
+        ]
+
+        let response: [String: Any] = [
+            "contents": [
+                "singleColumnBrowseResultsRenderer": [
+                    "tabs": [[
+                        "tabRenderer": [
+                            "content": [
+                                "sectionListRenderer": [
+                                    "contents": [[
+                                        "musicShelfRenderer": [
+                                            "title": ["runs": [["text": "Episodes"]]],
+                                            "contents": items,
+                                        ],
+                                    ]],
+                                ],
+                            ],
+                        ],
+                    ]],
+                ],
+            ],
+        ]
+
+        let sections = PodcastParser.parseDiscovery(response)
+        let episodes = sections.flatMap(\.items).compactMap { item -> PodcastEpisode? in
+            if case let .episode(episode) = item {
+                return episode
+            }
+            return nil
+        }
+        let byId = Dictionary(uniqueKeysWithValues: episodes.map { ($0.id, $0) })
+
+        #expect(try #require(byId["nested-played"]).isPlayed == true)
+        #expect(try #require(byId["nested-played"]).playbackProgress == 1.0)
+        #expect(try #require(byId["nested-unplayed-with-template"]).isPlayed == false)
+        #expect(try #require(byId["nested-unplayed-with-template"]).playbackProgress == 0.0)
+        #expect(try #require(byId["localized-played-only"]).isPlayed == true)
+        #expect(try #require(byId["playback-state-played"]).isPlayed == true)
+        #expect(try #require(byId["explicit-unplayed-with-text"]).isPlayed == false)
+        #expect(try #require(byId["explicit-unplayed-with-text"]).playbackProgress == 0.0)
+        #expect(try #require(byId["explicit-unplayed-with-state"]).isPlayed == false)
+        #expect(try #require(byId["explicit-unplayed-with-state"]).playbackProgress == 0.0)
+    }
+
+    private func makeMultiRowItem(
+        videoId: String,
+        extra: [String: Any]
+    ) -> [String: Any] {
+        var renderer: [String: Any] = [
+            "title": ["runs": [["text": "Episode \(videoId)"]]],
+            "onTap": ["watchEndpoint": ["videoId": videoId]],
+        ]
+        for (key, value) in extra {
+            renderer[key] = value
+        }
+        return ["musicMultiRowListItemRenderer": renderer]
     }
 
     private func makePodcastShowItem(id: String, title: String) -> [String: Any] {

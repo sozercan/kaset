@@ -1,8 +1,6 @@
 "Ad" = "Реклама";
 "Advertisement" = "Реклама";
 
-// Localizable.strings
-
 "%lld songs" = "%lld пісень";
 "%lld songs listened today" = "%lld пісень прослухано сьогодні";
 "\"Live\" shifts the colors as the video plays; the others stay constant" = "\"Наживо\" змінює кольори під час відтворення відео; інші варіанти залишаються сталими";
@@ -155,6 +153,7 @@
 "Equalizer is processing Kaset's audio output." = "Еквалайзер обробляє звуковий вихід Kaset.";
 "Error: %@" = "Помилка: %@";
 "Exit Guest Mode" = "Вийти з гостьового режиму";
+"Exit full view" = "Вийти з повного перегляду";
 "Explain lyrics with AI" = "Пояснити текст пісні за допомогою ШІ";
 "Explicit" = "Нецензурно";
 "Explore" = "Дослідити";
@@ -216,6 +215,7 @@
 "Kaset works without login for public browsing, search, and playback. Sign in to access personal music collections." = "Kaset працює без входу для публічного перегляду, пошуку й відтворення. Увійдіть, щоб отримати доступ до особистих музичних колекцій.";
 "Kaset works without login for public YouTube search, discovery, and playback. Sign in to access personal video collections." = "Kaset працює без входу для публічного пошуку, рекомендацій і відтворення на YouTube. Увійдіть, щоб отримати доступ до особистих колекцій відео.";
 "Kaset could not safely clear saved sign-in data. Retry before signing in again." = "Kaset не вдалося безпечно видалити збережені дані входу. Повторіть спробу перед новим входом.";
+"Playback speed" = "Швидкість відтворення";
 "Sign-In Temporarily Unavailable" = "Вхід тимчасово недоступний";
 "Kaset could not read saved sign-in data. Retry to restore your session." = "Kaset не вдалося прочитати збережені дані входу. Повторіть спробу, щоб відновити сеанс.";
 "Kaset could not remove saved sign-in data. Try signing out again before quitting." = "Kaset не вдалося видалити збережені дані входу. Спробуйте вийти ще раз перед завершенням роботи.";
@@ -557,7 +557,6 @@
 "YouTube" = "YouTube";
 "YouTube video" = "Відео YouTube";
 
-// YouTube Ask Gemini
 "Ask Gemini" = "Запитати Gemini";
 "Ask about this video..." = "Запитайте про це відео...";
 "Ask anything about this video..." = "Запитайте що завгодно про це відео...";
@@ -578,7 +577,6 @@
 "Ask Gemini response ready" = "Відповідь «Запитати Gemini» готова";
 "New Ask Gemini chat ready" = "Новий чат «Запитати Gemini» готовий";
 
-// Appearance
 "Appearance" = "Вигляд";
 "App Appearance" = "Вигляд застосунку";
 "Choose light or dark mode for Kaset, or match the macOS setting" = "Виберіть світлий або темний режим для Kaset чи використовуйте налаштування macOS";
@@ -586,7 +584,6 @@
 "Light Mode" = "Світлий режим";
 "Dark Mode" = "Темний режим";
 
-// App Intents (Shortcuts, Siri, Spotlight)
 "Play Music" = "Увімкнути музику";
 "Play Song" = "Відтворити пісню";
 "Play Playlist" = "Відтворити плейлист";
@@ -633,7 +630,6 @@
 "Couldn't play “%@”." = "Не вдалося відтворити «%@».";
 "Couldn't rate “%@”." = "Не вдалося оцінити «%@».";
 
-// Extension permission review
 "The extension could not be read. Remove it and add it again." = "Не вдалося прочитати розширення. Видаліть його й додайте знову.";
 "The extension's access changed. Review it again before enabling it." = "Доступ розширення змінився. Перевірте його ще раз, перш ніж увімкнути.";
 "Extension Error" = "Помилка розширення";
@@ -690,6 +686,16 @@
 "Request a connection to its companion app." = "Запитувати з’єднання зі своєю супутньою програмою.";
 "It could read and share information shown while you’re signed in. Only turn it on if you trust it." = "Воно зможе читати й передавати інформацію, яка відображається, поки ви ввійшли в обліковий запис. Вмикайте його, лише якщо довіряєте йому.";
 
-// YouTube video settings
+"App Mode" = "Режим додатка";
+"Choose whether to show YouTube Music, YouTube, or both" = "Виберіть, чи показувати YouTube Music, YouTube або обидва";
+"Music & YouTube" = "Музика та YouTube";
+"Music Only" = "Лише музика";
+"YouTube Only" = "Лише YouTube";
+"YouTube Music is disabled in Kaset's App Mode settings." = "YouTube Music вимкнено в налаштуваннях режиму додатка Kaset.";
+"Applying..." = "Застосування...";
+"Remove Suggested Tracks" = "Видалити запропоновані треки";
+"This playlist cannot be edited." = "Цей плейлист не можна редагувати.";
+"Selected tracks cannot be removed from this playlist." = "Вибрані треки не можна видалити з цього плейлиста.";
+"Could not remove all suggested tracks from the playlist." = "Не вдалося видалити всі запропоновані треки з плейлиста.";
 "Video settings" = "Налаштування відео";
 "Audio track" = "Звукова доріжка";

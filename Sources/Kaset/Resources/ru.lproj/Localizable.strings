@@ -1,8 +1,6 @@
 "Ad" = "Реклама";
 "Advertisement" = "Реклама";
 
-// Localizable.strings
-
 "%lld songs" = "%lld треков";
 "%lld songs listened today" = "Сегодня прослушано %lld треков";
 "\"Live\" shifts the colors as the video plays; the others stay constant" = "\"В эфире\" меняет цвета по мере воспроизведения видео; остальные остаются постоянными";
@@ -155,6 +153,7 @@
 "Equalizer is processing Kaset's audio output." = "Эквалайзер обрабатывает аудиовыход Kaset.";
 "Error: %@" = "Ошибка: %@";
 "Exit Guest Mode" = "Выйти из гостевого режима";
+"Exit full view" = "Выйти из полного вида";
 "Explain lyrics with AI" = "Объяснять тексты песен с помощью AI";
 "Explicit" = "Нецензурно";
 "Explore" = "Исследовать";
@@ -216,6 +215,7 @@
 "Kaset works without login for public browsing, search, and playback. Sign in to access personal music collections." = "Kaset работает без входа для публичного просмотра, поиска и воспроизведения. Войдите, чтобы получить доступ к личным музыкальным коллекциям.";
 "Kaset works without login for public YouTube search, discovery, and playback. Sign in to access personal video collections." = "Kaset работает без входа для публичного поиска, рекомендаций и воспроизведения на YouTube. Войдите, чтобы получить доступ к личным коллекциям видео.";
 "Kaset could not safely clear saved sign-in data. Retry before signing in again." = "Kaset не удалось безопасно удалить сохранённые данные для входа. Повторите попытку перед новым входом.";
+"Playback speed" = "Скорость воспроизведения";
 "Sign-In Temporarily Unavailable" = "Вход временно недоступен";
 "Kaset could not read saved sign-in data. Retry to restore your session." = "Kaset не удалось прочитать сохранённые данные для входа. Повторите попытку, чтобы восстановить сеанс.";
 "Kaset could not remove saved sign-in data. Try signing out again before quitting." = "Kaset не удалось удалить сохранённые данные для входа. Попробуйте выйти ещё раз перед завершением работы.";
@@ -557,7 +557,6 @@
 "YouTube" = "YouTube";
 "YouTube video" = "Видео YouTube";
 
-// YouTube Ask Gemini
 "Ask Gemini" = "Спросить Gemini";
 "Ask about this video..." = "Спросите об этом видео…";
 "Ask anything about this video..." = "Спросите что угодно об этом видео…";
@@ -578,7 +577,6 @@
 "Ask Gemini response ready" = "Ответ «Спросить Gemini» готов";
 "New Ask Gemini chat ready" = "Новый чат «Спросить Gemini» готов";
 
-// Appearance
 "Appearance" = "Оформление";
 "App Appearance" = "Оформление приложения";
 "Choose light or dark mode for Kaset, or match the macOS setting" = "Выберите светлый или тёмный режим для Kaset либо используйте настройку macOS";
@@ -586,7 +584,6 @@
 "Light Mode" = "Светлый режим";
 "Dark Mode" = "Тёмный режим";
 
-// App Intents (Shortcuts, Siri, Spotlight)
 "Play Music" = "Включить музыку";
 "Play Song" = "Воспроизвести трек";
 "Play Playlist" = "Воспроизвести плейлист";
@@ -633,7 +630,6 @@
 "Couldn't play “%@”." = "Не удалось воспроизвести «%@».";
 "Couldn't rate “%@”." = "Не удалось оценить «%@».";
 
-// Extension permission review
 "The extension could not be read. Remove it and add it again." = "Не удалось прочитать расширение. Удалите его и добавьте снова.";
 "The extension's access changed. Review it again before enabling it." = "Доступ расширения изменился. Проверьте его ещё раз, прежде чем включать.";
 "Extension Error" = "Ошибка расширения";
@@ -690,6 +686,16 @@
 "Request a connection to its companion app." = "Запрашивать подключение к своему приложению-компаньону.";
 "It could read and share information shown while you’re signed in. Only turn it on if you trust it." = "Оно сможет читать и передавать информацию, которая отображается, пока вы вошли в аккаунт. Включайте его, только если доверяете ему.";
 
-// YouTube video settings
+"App Mode" = "Режим приложения";
+"Choose whether to show YouTube Music, YouTube, or both" = "Выберите, показывать ли YouTube Music, YouTube или оба";
+"Music & YouTube" = "Музыка и YouTube";
+"Music Only" = "Только музыка";
+"YouTube Only" = "Только YouTube";
+"YouTube Music is disabled in Kaset's App Mode settings." = "YouTube Music отключён в настройках режима приложения Kaset.";
+"Applying..." = "Применение...";
+"Remove Suggested Tracks" = "Удалить предложенные треки";
+"This playlist cannot be edited." = "Этот плейлист нельзя редактировать.";
+"Selected tracks cannot be removed from this playlist." = "Выбранные треки нельзя удалить из этого плейлиста.";
+"Could not remove all suggested tracks from the playlist." = "Не удалось удалить все предложенные треки из плейлиста.";
 "Video settings" = "Настройки видео";
 "Audio track" = "Звуковая дорожка";

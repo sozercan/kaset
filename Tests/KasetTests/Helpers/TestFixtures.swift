@@ -1,10 +1,7 @@
 import Foundation
 @testable import Kaset
 
-/// Provides test fixtures for unit tests.
 enum TestFixtures {
-    // MARK: - Songs
-
     static func makeSong(
         id: String = "test-video-id",
         title: String = "Test Song",
@@ -34,8 +31,6 @@ enum TestFixtures {
         }
     }
 
-    // MARK: - Albums
-
     static func makeAlbum(
         id: String = "MPRE-test-album",
         title: String = "Test Album",
@@ -54,8 +49,6 @@ enum TestFixtures {
         )
     }
 
-    // MARK: - Artists
-
     static func makeArtist(
         id: String = "UC123",
         name: String = "Test Artist",
@@ -68,8 +61,6 @@ enum TestFixtures {
             profileKind: profileKind
         )
     }
-
-    // MARK: - Playlists
 
     static func makePlaylist(
         id: String = "VL-test-playlist",
@@ -101,8 +92,6 @@ enum TestFixtures {
             libraryTargetId: libraryTargetId
         )
     }
-
-    // MARK: - Artist Details
 
     static func makeArtistDetail(
         artist: Artist? = nil,
@@ -154,8 +143,6 @@ enum TestFixtures {
         )
     }
 
-    // MARK: - Home Sections
-
     static func makeHomeSection(
         id: String = UUID().uuidString,
         title: String = "Test Section",
@@ -181,29 +168,25 @@ enum TestFixtures {
         )
     }
 
-    // MARK: - Search Response
-
     static func makeSearchResponse(
         songCount: Int = 5,
         albumCount: Int = 2,
         artistCount: Int = 2,
         playlistCount: Int = 2
     ) -> SearchResponse {
-        SearchResponse(
-            songs: self.makeSongs(count: songCount),
-            albums: (0 ..< albumCount).map { index in
-                self.makeAlbum(id: "MPRE-search-\(index)", title: "Search Album \(index)")
-            },
-            artists: (0 ..< artistCount).map { index in
-                self.makeArtist(id: "UC-search-\(index)", name: "Search Artist \(index)")
-            },
-            playlists: (0 ..< playlistCount).map { index in
-                self.makePlaylist(id: "VL-search-\(index)", title: "Search Playlist \(index)")
-            }
-        )
+        let items: [SearchResultItem] =
+            self.makeSongs(count: songCount).map(SearchResultItem.song)
+                + (0 ..< albumCount).map { index in
+                    SearchResultItem.album(self.makeAlbum(id: "MPRE-search-\(index)", title: "Search Album \(index)"))
+                }
+                + (0 ..< artistCount).map { index in
+                    SearchResultItem.artist(self.makeArtist(id: "UC-search-\(index)", name: "Search Artist \(index)"))
+                }
+                + (0 ..< playlistCount).map { index in
+                    SearchResultItem.playlist(self.makePlaylist(id: "VL-search-\(index)", title: "Search Playlist \(index)"))
+                }
+        return SearchResponse(items: items)
     }
-
-    // MARK: - Podcasts
 
     static func makePodcastShow(
         id: String = "MPSPPLXz2p9test123",
