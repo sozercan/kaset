@@ -298,6 +298,7 @@ final class YouTubePlayerService {
             playerService: self,
             usesCookieFreeDataStore: self.usesCookieFreePlaybackDataStore
         )
+        self.invalidateAudioTrackRead()
         self.playbackController.reloadVideo(
             videoId: currentVideo.videoId,
             resumeAt: resumeAt
@@ -402,6 +403,7 @@ final class YouTubePlayerService {
             return
         }
 
+        self.invalidateAudioTrackRead()
         self.playbackController.reloadVideo(videoId: currentVideo.videoId, resumeAt: resumeAt)
         self.isPlaying = false
         self.isIdentityReloadInFlight = true
@@ -502,6 +504,7 @@ final class YouTubePlayerService {
             playerService: self,
             usesCookieFreeDataStore: self.usesCookieFreePlaybackDataStore
         )
+        self.invalidateAudioTrackRead()
         self.playbackController.reloadVideo(videoId: currentVideo.videoId, resumeAt: resumeAt)
         self.desiredPlaybackIntent = .playing
         self.isExplicitPauseIntentActive = false
@@ -1515,11 +1518,16 @@ extension YouTubePlayerService {
                 self.activeAudioTrackID = activeAudioTrackID
             }
 
-            if !audioTracks.isEmpty || attempt == 2 {
+            if (!audioTracks.isEmpty && activeAudioTrackID != nil) || attempt == 2 {
                 return
             }
             try? await Task.sleep(for: .milliseconds(1500))
         }
+    }
+
+    private func invalidateAudioTrackRead() {
+        self.audioOptionsVideoId = nil
+        self.audioReadSession &+= 1
     }
 
     func selectAudioTrack(id: String) {

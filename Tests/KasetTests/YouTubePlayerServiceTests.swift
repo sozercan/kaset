@@ -147,8 +147,12 @@ final class MockYouTubeWatchPlaybackController: YouTubeWatchPlaybackControlling 
         return self.audioTracks
     }
 
+    var queuedActiveAudioTrackIDReplies: [String?] = []
+
     func currentAudioTrackID() async -> String? {
-        let id = self.activeAudioTrackID
+        let id = self.queuedActiveAudioTrackIDReplies.isEmpty
+            ? self.activeAudioTrackID
+            : self.queuedActiveAudioTrackIDReplies.removeFirst()
         await self.beforeCurrentAudioTrackIDReturn?()
         return id
     }
@@ -1638,12 +1642,60 @@ extension YouTubePlayerServiceTests {
         let original = YouTubeAudioTrack(id: "en.4", displayName: "English original", isOriginal: true, isAutoDubbed: false)
         self.controller.queuedAudioTrackReplies = [[]]
         self.controller.audioTracks = [original]
+        self.controller.activeAudioTrackID = "en.4"
         self.sut.play(video: MockYouTubeClient.makeVideo(videoId: "abc"))
 
         await self.sut.refreshAudioTrackOptions()
 
         #expect(self.controller.audioTrackReadCount == 2)
         #expect(self.sut.audioTracks == [original])
+    }
+
+    @Test("The active audio track is read again when the player first reports none")
+    func activeAudioTrackRetriedWhenMissing() async {
+        self.controller.audioTracks = [
+            YouTubeAudioTrack(id: "en.4", displayName: "English original", isOriginal: true, isAutoDubbed: false),
+            YouTubeAudioTrack(id: "ru.3", displayName: "Russian", isOriginal: false, isAutoDubbed: false),
+        ]
+        self.controller.queuedActiveAudioTrackIDReplies = [nil]
+        self.controller.activeAudioTrackID = "en.4"
+        self.sut.play(video: MockYouTubeClient.makeVideo(videoId: "abc"))
+
+        await self.sut.refreshAudioTrackOptions()
+
+        #expect(self.controller.audioTrackReadCount == 2)
+        #expect(self.sut.activeAudioTrackID == "en.4")
+    }
+
+    @Test("A same-video reload drops an in-flight audio read and reads the new player")
+    func audioReadDroppedAcrossSameVideoReload() async {
+        self.controller.audioTracks = [
+            YouTubeAudioTrack(id: "en.4", displayName: "English original", isOriginal: true, isAutoDubbed: false),
+            YouTubeAudioTrack(id: "ru.3", displayName: "Russian", isOriginal: false, isAutoDubbed: false),
+        ]
+        self.controller.activeAudioTrackID = "ru.3"
+        self.sut.play(video: MockYouTubeClient.makeVideo(videoId: "abc"))
+
+        self.controller.beforeCurrentAudioTrackIDReturn = { [sut = self.sut, controller = self.controller] in
+            controller.beforeCurrentAudioTrackIDReturn = nil
+            sut.reloadCurrentVideoForIdentitySwitch()
+        }
+        await self.sut.refreshAudioTrackOptions()
+        #expect(self.sut.activeAudioTrackID == nil)
+
+        self.controller.activeAudioTrackID = "en.4"
+        self.sut.updatePlaybackState(.init(
+            isPlaying: true,
+            progress: 1,
+            duration: 600,
+            hasReadyMedia: true,
+            videoId: "abc",
+            boundVideoId: "abc"
+        ))
+        for _ in 0 ..< 200 where self.sut.activeAudioTrackID == nil {
+            await Task.yield()
+        }
+        #expect(self.sut.activeAudioTrackID == "en.4")
     }
 
     @Test("A selection made while the active track is read is kept")
@@ -1690,6 +1742,7 @@ extension YouTubePlayerServiceTests {
         self.controller.audioTracks = [
             YouTubeAudioTrack(id: "en.4", displayName: "English original", isOriginal: true, isAutoDubbed: false),
         ]
+        self.controller.activeAudioTrackID = "en.4"
         self.sut.play(video: MockYouTubeClient.makeVideo(videoId: "abc"))
 
         self.sut.updatePlaybackState(.init(
