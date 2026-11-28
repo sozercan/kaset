@@ -596,4 +596,52 @@ struct YouTubeFeedbackDismissalsTests {
         dismissals.undo(two, videos: &videos, sections: &sections)
         #expect(!dismissals.isDismissed(later))
     }
+
+    @Test("Undo restores cards and rails filtered from topic rails loaded after the dismissal")
+    func undoRestoresLateTopicRails() {
+        var dismissals = YouTubeFeedbackDismissals()
+        let dismissed = YouTubeVideo(videoId: "a", title: "a", channelId: "UC1")
+        let sameChannel = YouTubeVideo(videoId: "b", title: "b", channelId: "UC1")
+        let other = YouTubeVideo(videoId: "c", title: "c", channelId: "UC2")
+        var videos = [dismissed]
+        var sections = [YouTubeHomeSection(id: "A", title: "A", videos: [other], kind: .topic)]
+        let dismissal = dismissals.dismiss(Self.channelAction, for: dismissed, videos: &videos, sections: &sections)
+
+        let batch = [
+            YouTubeHomeSection(id: "B", title: "B", videos: [sameChannel, other], kind: .topic),
+            YouTubeHomeSection(id: "C", title: "C", videos: [sameChannel], kind: .topic),
+        ]
+        sections += dismissals.filteredAppending(batch, to: sections)
+        #expect(sections.map(\.id) == ["A", "B"])
+        #expect(sections[1].videos.map(\.videoId) == ["c"])
+
+        dismissals.undo(dismissal, videos: &videos, sections: &sections)
+
+        #expect(videos.map(\.videoId) == ["a"])
+        #expect(sections.map(\.id) == ["A", "B", "C"])
+        #expect(sections[1].videos.map(\.videoId) == ["b", "c"])
+        #expect(sections[2].videos.map(\.videoId) == ["b"])
+    }
+
+    @Test("A restored rail stays below Continue Watching that loaded after the dismissal")
+    func restoredRailFollowsContinueWatching() {
+        var dismissals = YouTubeFeedbackDismissals()
+        let dismissed = YouTubeVideo(videoId: "a", title: "a", channelId: "UC1")
+        var videos: [YouTubeVideo] = []
+        var sections = [
+            YouTubeHomeSection(id: "A", title: "A", videos: [dismissed], kind: .topic),
+            YouTubeHomeSection(id: "B", title: "B", videos: [YouTubeVideo(videoId: "b", title: "b")], kind: .topic),
+        ]
+        let dismissal = dismissals.dismiss(Self.channelAction, for: dismissed, videos: &videos, sections: &sections)
+        #expect(sections.map(\.id) == ["B"])
+
+        let watched = YouTubeVideo(videoId: "w", title: "w")
+        sections.insert(
+            YouTubeHomeSection(id: "continue", title: "Continue", videos: [watched], kind: .continueWatching),
+            at: 0
+        )
+        dismissals.undo(dismissal, videos: &videos, sections: &sections)
+
+        #expect(sections.map(\.id) == ["continue", "A", "B"])
+    }
 }

@@ -490,7 +490,7 @@ final class YouTubeHomeViewModel {
             return preserveOnFailure && !result.failedChips.isEmpty ? .failed : .empty
         }
 
-        self.sections.append(contentsOf: self.dismissals.filtered(result.sections))
+        self.sections.append(contentsOf: self.dismissals.filteredAppending(result.sections, to: self.sections))
         if !gridReady, self.loadingState == .loading {
             self.loadingState = .loaded
         }

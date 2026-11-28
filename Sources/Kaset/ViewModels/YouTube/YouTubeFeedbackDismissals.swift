@@ -101,6 +101,33 @@ struct YouTubeFeedbackDismissals {
         return kept
     }
 
+    mutating func filteredAppending(
+        _ batch: [YouTubeHomeSection],
+        to sections: [YouTubeHomeSection]
+    ) -> [YouTubeHomeSection] {
+        guard !self.isEmpty else { return batch }
+        self.learnLayout(videos: [], sections: sections + batch)
+        var kept: [YouTubeHomeSection] = []
+        for section in batch {
+            guard section.kind != .continueWatching else {
+                kept.append(section)
+                continue
+            }
+            let dismissals = self
+            let held = Self.removals(in: section.videos) { dismissals.isDismissed($0) }
+            guard !held.isEmpty else {
+                kept.append(section)
+                continue
+            }
+            self.heldSectionRemovals[section.id, default: []] += held
+            let remaining = section.videos.filter { !dismissals.isDismissed($0) }
+            if !remaining.isEmpty {
+                kept.append(section.replacingVideos(remaining))
+            }
+        }
+        return kept
+    }
+
     /// Filters dismissed videos out of recommendation rails and drops rails
     /// left empty.
     func filtered(_ sections: [YouTubeHomeSection]) -> [YouTubeHomeSection] {
@@ -263,7 +290,8 @@ struct YouTubeFeedbackDismissals {
     /// Where a restored rail goes: before the first rail that came after it.
     private func insertionIndex(forRail railID: String, in sections: [YouTubeHomeSection]) -> Int {
         guard let key = self.railOrder[railID] else { return sections.count }
-        return sections.firstIndex { (self.railOrder[$0.id] ?? .infinity) > key } ?? sections.count
+        let start = sections.first?.kind == .continueWatching ? 1 : 0
+        return sections[start...].firstIndex { (self.railOrder[$0.id] ?? .infinity) > key } ?? sections.count
     }
 
     private static func add(_ id: String, to counts: inout [String: Int]) {
