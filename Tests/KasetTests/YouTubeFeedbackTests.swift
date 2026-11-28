@@ -605,6 +605,36 @@ struct YouTubeFeedbackDismissalsTests {
         #expect(sections[2].videos.map(\.videoId) == ["b"])
     }
 
+    @Test("Undo restores cards filtered when a rail list is republished after the dismissal")
+    func undoRestoresRepublishedRails() {
+        var dismissals = YouTubeFeedbackDismissals()
+        let dismissed = YouTubeVideo(videoId: "a", title: "a", channelId: "UC1")
+        let sameChannel = YouTubeVideo(videoId: "b", title: "b", channelId: "UC1")
+        let other = YouTubeVideo(videoId: "c", title: "c", channelId: "UC2")
+        let early = YouTubeHomeSection(id: "A", title: "A", videos: [dismissed, other], kind: .topic)
+        var videos: [YouTubeVideo] = []
+        var sections = dismissals.filteredReplacing([early])
+        let dismissal = dismissals.dismiss(Self.channelAction, for: dismissed, videos: &videos, sections: &sections)
+        #expect(sections[0].videos.map(\.videoId) == ["c"])
+
+        let late = [
+            YouTubeHomeSection(id: "B", title: "B", videos: [sameChannel, other], kind: .topic),
+            YouTubeHomeSection(id: "C", title: "C", videos: [sameChannel], kind: .topic),
+        ]
+        sections = dismissals.filteredReplacing([early] + late)
+        sections = dismissals.filteredReplacing([early] + late)
+        #expect(sections.map(\.id) == ["A", "B"])
+        #expect(sections[1].videos.map(\.videoId) == ["c"])
+
+        dismissals.undo(dismissal, videos: &videos, sections: &sections)
+
+        #expect(sections.map(\.id) == ["A", "B", "C"])
+        #expect(sections[0].videos.map(\.videoId) == ["a", "c"])
+        #expect(sections[1].videos.map(\.videoId) == ["b", "c"])
+        #expect(sections[2].videos.map(\.videoId) == ["b"])
+        #expect(!dismissals.isDismissed(sameChannel))
+    }
+
     @Test("A restored rail stays below Continue Watching that loaded after the dismissal")
     func restoredRailFollowsContinueWatching() {
         var dismissals = YouTubeFeedbackDismissals()

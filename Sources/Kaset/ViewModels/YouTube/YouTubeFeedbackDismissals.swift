@@ -85,7 +85,7 @@ struct YouTubeFeedbackDismissals {
                 kept.append(section)
                 continue
             }
-            self.heldSectionRemovals[section.id, default: []] += held
+            self.heldSectionRemovals[section.id] = Self.uniqued((self.heldSectionRemovals[section.id] ?? []) + held)
             let remaining = section.videos.filter { !dismissals.isDismissed($0) }
             if !remaining.isEmpty {
                 kept.append(section.replacingVideos(remaining))
@@ -94,16 +94,8 @@ struct YouTubeFeedbackDismissals {
         return kept
     }
 
-    func filtered(_ sections: [YouTubeHomeSection]) -> [YouTubeHomeSection] {
-        guard !self.isEmpty else { return sections }
-        return sections.compactMap { section in
-            guard section.kind != .continueWatching else { return section }
-            let remaining = self.filtered(section.videos)
-            if remaining.count == section.videos.count {
-                return section
-            }
-            return remaining.isEmpty ? nil : section.replacingVideos(remaining)
-        }
+    mutating func filteredReplacing(_ sections: [YouTubeHomeSection]) -> [YouTubeHomeSection] {
+        self.filteredAppending(sections, to: [])
     }
 
     mutating func dismiss(

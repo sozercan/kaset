@@ -141,7 +141,7 @@ final class YouTubeHomeViewModel {
             }
 
             if !shelves.isEmpty {
-                self.sections = self.dismissals.filtered(shelves)
+                self.sections = self.dismissals.filteredReplacing(shelves)
                 if !gridReady {
                     self.loadingState = .loaded
                 }
@@ -254,7 +254,7 @@ final class YouTubeHomeViewModel {
                 slots[index] = section
                 let resolved = slots.compactMap(\.self)
                 if !resolved.isEmpty {
-                    self.sections = self.dismissals.filtered(resolved)
+                    self.sections = self.dismissals.filteredReplacing(resolved)
                     self.loadingState = .loaded
                 }
             }
@@ -285,7 +285,7 @@ final class YouTubeHomeViewModel {
             }
             next.append(contentsOf: shelves)
             next.append(contentsOf: topicSlot.compactMap(\.self))
-            self.sections = self.dismissals.filtered(next)
+            self.sections = self.dismissals.filteredReplacing(next)
             if !gridReady, !next.isEmpty, self.loadingState == .loading {
                 self.loadingState = .loaded
             }
@@ -590,7 +590,7 @@ final class YouTubeHomeViewModel {
         if let fresh {
             rebuilt.insert(fresh, at: 0)
         }
-        self.sections = self.dismissals.filtered(rebuilt)
+        self.sections = self.dismissals.filteredReplacing(rebuilt)
         return .updated
     }
 
