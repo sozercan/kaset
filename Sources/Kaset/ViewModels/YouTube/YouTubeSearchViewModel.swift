@@ -188,6 +188,10 @@ final class YouTubeSearchViewModel {
         return await task.value
     }
 
+    func markAccountSearchHistoryStale() {
+        self.accountHistoryLoadedAt = nil
+    }
+
     func removeRecentSearch(_ entry: String) {
         self.historyStore.remove(entry)
         self.recentSearches = self.historyStore.entries

@@ -38,7 +38,7 @@ enum YouTubeSearchHistoryParser {
         var queries: [String] = []
         for case let item as [Any] in items {
             guard let query = item.first as? String,
-                  self.isPersonalHistory(item)
+                  Self.isPersonalHistory(item)
             else {
                 continue
             }
@@ -73,6 +73,6 @@ enum YouTubeSearchHistoryParser {
     private static func isPersonalHistory(_ item: [Any]) -> Bool {
         let type = item.count > 1 ? item[1] as? Int : nil
         let subtypes = item.count > 2 ? item[2] as? [Int] ?? [] : []
-        return type == self.personalHistoryType || subtypes.contains(self.personalHistorySubtype)
+        return type == Self.personalHistoryType || subtypes.contains(Self.personalHistorySubtype)
     }
 }

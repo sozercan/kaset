@@ -158,6 +158,22 @@ struct YouTubeSearchViewModelHistoryTests {
         #expect(self.mockClient.searchHistoryCallCount == 2)
     }
 
+    @Test("A history marked stale is refetched by the next load")
+    func staleHistoryRefetches() async {
+        self.mockClient.accountSearchHistory = ["jazz", "news"]
+        await self.sut.loadAccountSearchHistory()
+        self.mockClient.accountSearchHistory = ["news"]
+
+        await self.sut.loadAccountSearchHistory()
+        #expect(self.sut.accountSearchHistory == ["jazz", "news"])
+
+        self.sut.markAccountSearchHistoryStale()
+        await self.sut.loadAccountSearchHistory()
+
+        #expect(self.sut.accountSearchHistory == ["news"])
+        #expect(self.mockClient.searchHistoryCallCount == 2)
+    }
+
     @Test("Removing a recent search keeps the account copy and lists it under account history")
     func removeRecentSearchIsLocal() async {
         self.store.record("jazz")
