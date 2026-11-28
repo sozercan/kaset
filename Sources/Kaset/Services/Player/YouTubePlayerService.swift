@@ -842,19 +842,6 @@ final class YouTubePlayerService {
         }
     }
 
-    func selectCaptionTrack(languageCode: String?) {
-        self.activeCaptionLanguageCode = languageCode
-        self.playbackController.setCaptionTrack(languageCode: languageCode)
-        HapticService.toggle()
-    }
-
-    func selectQuality(_ level: String) {
-        self.currentQuality = level
-        self.userPinnedQuality = level == "auto" ? nil : level
-        self.playbackController.setQualityLevel(level)
-        HapticService.toggle()
-    }
-
     func showAirPlayPicker(at screenPoint: CGPoint? = nil) {
         self.playbackController.showAirPlayPicker(at: screenPoint)
     }
@@ -1528,6 +1515,19 @@ extension YouTubePlayerService {
     private func invalidateAudioTrackRead() {
         self.audioOptionsVideoId = nil
         self.audioReadSession &+= 1
+    }
+
+    func selectCaptionTrack(languageCode: String?) {
+        self.activeCaptionLanguageCode = languageCode
+        self.playbackController.setCaptionTrack(languageCode: languageCode)
+        HapticService.toggle()
+    }
+
+    func selectQuality(_ level: String) {
+        self.currentQuality = level
+        self.userPinnedQuality = level == "auto" ? nil : level
+        self.playbackController.setQualityLevel(level)
+        HapticService.toggle()
     }
 
     func selectAudioTrack(id: String) {
