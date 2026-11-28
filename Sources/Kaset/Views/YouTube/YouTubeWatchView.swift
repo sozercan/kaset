@@ -525,16 +525,12 @@ private struct CommentThread: View {
     let comment: YouTubeComment
     let viewModel: YouTubeWatchViewModel
     let allowsActions: Bool
-    /// The signed-in account's name and avatar, for the reply field and the
-    /// replies posted from it.
     let replyAuthor: (name: String, avatarURL: URL?)?
 
     @State private var showsReplies = false
-    /// The comment the reply field answers: this thread's or one of its replies.
     @State private var replyTarget: YouTubeComment?
     @State private var replyDraft = ""
 
-    /// Indent of replies and the reply field under the parent comment's text.
     private static let replyIndent: CGFloat = 38
 
     var body: some View {
@@ -588,8 +584,6 @@ private struct CommentThread: View {
                 }
             }
 
-            // Replies posted from here stay at the end of the thread, shown
-            // whether or not the loaded replies are expanded.
             if let posted = self.viewModel.postedReplies[self.comment.id], !posted.isEmpty {
                 LazyVStack(alignment: .leading, spacing: 12) {
                     ForEach(posted) { reply in
@@ -604,7 +598,6 @@ private struct CommentThread: View {
         .animation(.easeOut(duration: 0.2), value: self.viewModel.postedReplies[self.comment.id]?.count)
     }
 
-    /// A comment row followed by the reply field while it is the reply target.
     private func rowWithReplyField(for comment: YouTubeComment) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             self.row(for: comment)
@@ -647,15 +640,10 @@ private struct CommentThread: View {
         )
     }
 
-    // MARK: Replying
-
     private var canPostReply: Bool {
         CommentReplyDraft.canPost(self.replyDraft, replyingTo: self.replyTarget)
     }
 
-    /// Opens the reply field under `comment`. Pressing Reply on the open
-    /// field's comment closes it unless something was typed. Moving the field
-    /// to another comment keeps typed text and swaps the mention.
     private func startReply(to comment: YouTubeComment) {
         if self.replyTarget?.id == comment.id {
             if CommentReplyDraft.isUntouched(self.replyDraft, replyingTo: self.replyTarget) {
@@ -682,7 +670,6 @@ private struct CommentThread: View {
                 inThread: self.comment,
                 author: self.replyAuthor
             )
-            // Leave the field alone if it moved or changed while posting.
             if posted, self.replyTarget?.id == target.id, self.replyDraft == draft {
                 self.cancelReply()
             }
@@ -690,12 +677,6 @@ private struct CommentThread: View {
     }
 }
 
-// MARK: - CommentReplyField
-
-/// The inline field for replying to a comment: the account's avatar, a
-/// growing text field, Cancel, and a send button like the comment composer's.
-/// It takes focus when it appears, with the caret at the end. Return posts,
-/// Escape cancels.
 private struct CommentReplyField: View {
     @Binding var draft: String
     let avatarURL: URL?
@@ -781,12 +762,9 @@ private struct CommentReplyField: View {
             .accessibilityLabel(String(localized: "Post reply"))
         }
         .task {
-            // Let the inserted field join the focus hierarchy before requesting focus.
             await Task.yield()
             guard !Task.isCancelled else { return }
             self.isFocused = true
-            // Focusing selects the whole draft; put the caret after a prefilled
-            // mention instead, so typing doesn't replace it.
             await Task.yield()
             guard !Task.isCancelled else { return }
             self.selection = TextSelection(insertionPoint: self.draft.endIndex)
@@ -798,11 +776,9 @@ private struct CommentRow: View {
     let comment: YouTubeComment
     let isLiked: Bool
     let isDisliked: Bool
-    /// Whether the reply field is open under this comment.
     let isReplying: Bool
     let onLike: () -> Void
     let onDislike: () -> Void
-    /// Opens the reply field; nil when the comment takes no replies.
     let onReply: (() -> Void)?
     let allowsActions: Bool
 

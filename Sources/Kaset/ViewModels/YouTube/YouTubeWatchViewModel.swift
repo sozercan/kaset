@@ -77,17 +77,10 @@ final class YouTubeWatchViewModel {
 
     private(set) var loadingReplies: Set<String> = []
 
-    /// Replies posted from this page, by thread, shown after the loaded
-    /// replies until the account changes. YouTube's reply response isn't
-    /// parsed, so these are built from what was sent; one that comes back in
-    /// a later reply load is dropped from here.
     private(set) var postedReplies: [String: [YouTubeComment]] = [:]
 
-    /// Threads with a reply being posted.
     private(set) var postingReplyThreads: Set<String> = []
 
-    /// Loaded replies already taken for YouTube's copy of a reply posted
-    /// here. Each stands in for one posted reply only.
     private var claimedServerCopies: Set<String> = []
 
     func confirmedPostedReplies(inThread threadID: String) -> [YouTubeComment] {

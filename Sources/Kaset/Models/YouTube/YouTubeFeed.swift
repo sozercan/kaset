@@ -193,10 +193,7 @@ struct YouTubeComment: Identifiable, Hashable {
     var dislikeAction: String?
     var undislikeAction: String?
     var repliesContinuation: String?
-    /// Params for replying to this comment (nil when replies are off).
     var replyParams: String?
-    /// The mention YouTube starts a reply to this comment with, such as
-    /// "@author", when it is itself a reply.
     var replyMention: String?
 
     init(

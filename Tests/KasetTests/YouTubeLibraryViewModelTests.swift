@@ -453,10 +453,8 @@ struct YouTubeWatchViewModelActionTests {
 
         client.commentsPage = YouTubeCommentsPage(
             comments: [
-                // Someone else's reply with the same text isn't the posted one.
                 Self.comment(id: "r1", text: "Thanks!", replyParams: "params-r1", author: "@someone"),
                 Self.comment(id: "r2", text: "Echoed", replyParams: "params-r2", author: "@me"),
-                // One copy back stands in for one of the two posted.
                 Self.comment(id: "r3", text: "Twice", replyParams: "params-r3", author: "@me"),
             ],
             continuation: nil,
@@ -478,7 +476,6 @@ struct YouTubeWatchViewModelActionTests {
         var thread = Self.comment(id: "p1", text: "Parent", replyParams: "params-p1")
         thread.repliesContinuation = "replies-token"
 
-        // No account loaded: shown as "You". An account without a handle: by name.
         #expect(await sut.postReply(text: "Thanks!", to: thread, inThread: thread, author: nil))
         #expect(await sut.postReply(text: "Same", to: thread, inThread: thread, author: (name: "Me", avatarURL: nil)))
 
@@ -513,7 +510,6 @@ struct YouTubeWatchViewModelActionTests {
             await sut.postReply(text: "Echoed", to: thread, inThread: thread, author: (name: "@me", avatarURL: nil))
         }
         await self.waitUntil(sut.postingReplyThreads.contains("p1"))
-        // YouTube has the reply before the post's response arrives.
         client.commentsPage = YouTubeCommentsPage(
             comments: [Self.comment(id: "r1", text: "Echoed", replyParams: "params-r1", author: "@me")],
             continuation: nil,
@@ -548,7 +544,6 @@ struct YouTubeWatchViewModelActionTests {
             await sut.postReply(text: "Thanks!", to: thread, inThread: thread, author: me)
         }
         await self.waitUntil(sut.postingReplyThreads.contains("p1"))
-        // Only the first reply is on YouTube when the thread loads.
         client.commentsPage = YouTubeCommentsPage(
             comments: [Self.comment(id: "r1", text: "Thanks!", replyParams: "params-r1", author: "@me")],
             continuation: nil,
