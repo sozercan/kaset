@@ -692,3 +692,8 @@
 "Music Only" = "Hanya Musik";
 "YouTube Only" = "Hanya YouTube";
 "YouTube Music is disabled in Kaset's App Mode settings." = "YouTube Music dinonaktifkan di pengaturan Mode Aplikasi Kaset.";
+"Applying..." = "Menerapkan...";
+"Remove Suggested Tracks" = "Hapus Lagu yang Disarankan";
+"This playlist cannot be edited." = "Playlist ini tidak dapat diedit.";
+"Selected tracks cannot be removed from this playlist." = "Lagu yang dipilih tidak dapat dihapus dari playlist ini.";
+"Could not remove all suggested tracks from the playlist." = "Tidak dapat menghapus semua lagu yang disarankan dari playlist.";

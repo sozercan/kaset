@@ -692,3 +692,8 @@
 "Music Only" = "Endast musik";
 "YouTube Only" = "Endast YouTube";
 "YouTube Music is disabled in Kaset's App Mode settings." = "YouTube Music är inaktiverat i Kasets applägesinställningar.";
+"Applying..." = "Tillämpar...";
+"Remove Suggested Tracks" = "Ta bort föreslagna spår";
+"This playlist cannot be edited." = "Den här spellistan kan inte redigeras.";
+"Selected tracks cannot be removed from this playlist." = "Valda spår kan inte tas bort från den här spellistan.";
+"Could not remove all suggested tracks from the playlist." = "Det gick inte att ta bort alla föreslagna spår från spellistan.";

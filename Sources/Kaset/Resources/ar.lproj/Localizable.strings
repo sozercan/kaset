@@ -692,3 +692,8 @@
 "Music Only" = "الموسيقى فقط";
 "YouTube Only" = "YouTube فقط";
 "YouTube Music is disabled in Kaset's App Mode settings." = "تم تعطيل YouTube Music في إعدادات وضع التطبيق في Kaset.";
+"Applying..." = "جارٍ التطبيق...";
+"Remove Suggested Tracks" = "إزالة المقاطع المقترحة";
+"This playlist cannot be edited." = "لا يمكن تعديل قائمة التشغيل هذه.";
+"Selected tracks cannot be removed from this playlist." = "لا يمكن إزالة المقاطع المحددة من قائمة التشغيل هذه.";
+"Could not remove all suggested tracks from the playlist." = "تعذرت إزالة جميع المقاطع المقترحة من قائمة التشغيل.";
