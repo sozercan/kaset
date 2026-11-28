@@ -1,8 +1,6 @@
 "Ad" = "Annuncio";
 "Advertisement" = "Annuncio";
 
-// Localizable.strings
-
 "%lld songs" = "%lld brani";
 "%lld songs listened today" = "%lld brani ascoltati oggi";
 "\"Live\" shifts the colors as the video plays; the others stay constant" = "\"Live\" modifica i colori durante la riproduzione del video; gli altri restano costanti";
@@ -155,6 +153,7 @@
 "Equalizer is processing Kaset's audio output." = "L'equalizzatore sta elaborando l'uscita audio di Kaset.";
 "Error: %@" = "Errore: %@";
 "Exit Guest Mode" = "Esci dalla modalità ospite";
+"Exit full view" = "Esci dalla vista completa";
 "Explain lyrics with AI" = "Spiega i testi con l'AI";
 "Explicit" = "Esplicito";
 "Explore" = "Esplora";
@@ -216,6 +215,7 @@
 "Kaset works without login for public browsing, search, and playback. Sign in to access personal music collections." = "Kaset funziona senza accesso per navigazione pubblica, ricerca e riproduzione. Accedi per vedere le tue raccolte musicali personali.";
 "Kaset works without login for public YouTube search, discovery, and playback. Sign in to access personal video collections." = "Kaset funziona senza accesso per ricerca pubblica, scoperta e riproduzione su YouTube. Accedi per vedere le tue raccolte video personali.";
 "Kaset could not safely clear saved sign-in data. Retry before signing in again." = "Kaset non ha potuto eliminare in modo sicuro i dati di accesso salvati. Riprova prima di accedere di nuovo.";
+"Playback speed" = "Velocità di riproduzione";
 "Sign-In Temporarily Unavailable" = "Accesso temporaneamente non disponibile";
 "Kaset could not read saved sign-in data. Retry to restore your session." = "Kaset non ha potuto leggere i dati di accesso salvati. Riprova per ripristinare la sessione.";
 "Kaset could not remove saved sign-in data. Try signing out again before quitting." = "Kaset non ha potuto rimuovere i dati di accesso salvati. Prova a disconnetterti di nuovo prima di uscire.";
@@ -557,7 +557,6 @@
 "YouTube" = "YouTube";
 "YouTube video" = "Video di YouTube";
 
-// YouTube Ask Gemini
 "Ask Gemini" = "Chiedi a Gemini";
 "Ask about this video..." = "Chiedi informazioni su questo video…";
 "Ask anything about this video..." = "Chiedi qualsiasi cosa su questo video…";
@@ -578,7 +577,6 @@
 "Ask Gemini response ready" = "Risposta di Chiedi a Gemini pronta";
 "New Ask Gemini chat ready" = "Nuova chat di Chiedi a Gemini pronta";
 
-// Appearance
 "Appearance" = "Aspetto";
 "App Appearance" = "Aspetto dell'app";
 "Choose light or dark mode for Kaset, or match the macOS setting" = "Scegli la modalità chiara o scura per Kaset oppure usa l'impostazione di macOS";
@@ -586,7 +584,6 @@
 "Light Mode" = "Modalità chiara";
 "Dark Mode" = "Modalità scura";
 
-// App Intents (Shortcuts, Siri, Spotlight)
 "Play Music" = "Riproduci musica";
 "Play Song" = "Riproduci brano";
 "Play Playlist" = "Riproduci playlist";
@@ -633,7 +630,6 @@
 "Couldn't play “%@”." = "Impossibile riprodurre “%@”.";
 "Couldn't rate “%@”." = "Impossibile valutare “%@”.";
 
-// Extension permission review
 "The extension could not be read. Remove it and add it again." = "Impossibile leggere l’estensione. Rimuovila e aggiungila di nuovo.";
 "The extension's access changed. Review it again before enabling it." = "L’accesso dell’estensione è cambiato. Verificala di nuovo prima di attivarla.";
 "Extension Error" = "Errore dell’estensione";
@@ -690,6 +686,16 @@
 "Request a connection to its companion app." = "Richiedere una connessione alla propria app complementare.";
 "It could read and share information shown while you’re signed in. Only turn it on if you trust it." = "Potrebbe leggere e condividere le informazioni mostrate mentre hai eseguito l’accesso. Attivala solo se ti fidi.";
 
-// Navigation swipe back
+"App Mode" = "Modalità app";
+"Choose whether to show YouTube Music, YouTube, or both" = "Scegli se mostrare YouTube Music, YouTube o entrambi";
+"Music & YouTube" = "Musica e YouTube";
+"Music Only" = "Solo Musica";
+"YouTube Only" = "Solo YouTube";
+"YouTube Music is disabled in Kaset's App Mode settings." = "YouTube Music è disattivato nelle impostazioni Modalità app di Kaset.";
+"Applying..." = "Applicazione...";
+"Remove Suggested Tracks" = "Rimuovi brani suggeriti";
+"This playlist cannot be edited." = "Questa playlist non può essere modificata.";
+"Selected tracks cannot be removed from this playlist." = "I brani selezionati non possono essere rimossi da questa playlist.";
+"Could not remove all suggested tracks from the playlist." = "Impossibile rimuovere tutti i brani suggeriti dalla playlist.";
 "Swipe to Go Back" = "Scorri per tornare indietro";
 "Swipe right on the trackpad to return to the previous page, using the Swipe between pages gesture from System Settings" = "Scorri verso destra sul trackpad per tornare alla pagina precedente, con il gesto «Scorri tra le pagine» di Impostazioni di Sistema";

@@ -1,8 +1,6 @@
 "Ad" = "廣告";
 "Advertisement" = "廣告";
 
-// Localizable.strings
-
 "\"Live\" shifts the colors as the video plays; the others stay constant" = "「即時」會隨影片播放變換色彩，其他樣式則維持不變";
 "%lld songs" = "%lld 首歌曲";
 "%lld songs listened today" = "今日已聽 %lld 首歌曲";
@@ -160,6 +158,7 @@
 "Equalizer is processing Kaset's audio output." = "等化器正在處理 Kaset 的音訊輸出。";
 "Error: %@" = "錯誤：%@";
 "Exit Guest Mode" = "結束訪客模式";
+"Exit full view" = "結束全螢幕檢視";
 "Expand Ask Gemini" = "展開詢問 Gemini";
 "Explain lyrics with AI" = "用 AI 解讀歌詞";
 "Explicit" = "限制級";
@@ -221,6 +220,7 @@
 "Kaset could not remove saved sign-in data. Try signing out again before quitting." = "Kaset 無法移除已儲存的登入資料。請在結束前重新嘗試登出。";
 "Kaset could not safely clear saved sign-in data. Retry before signing in again." = "Kaset 無法安全地清除已儲存的登入資料。請重試後再登入。";
 "Number %lld, %@" = "第 %1$lld 名，%2$@";
+"Playback speed" = "播放速度";
 "Sign-In Temporarily Unavailable" = "暫時無法登入";
 "Kaset could not read saved sign-in data. Retry to restore your session." = "Kaset 無法讀取已儲存的登入資料。請重試以還原工作階段。";
 "Kaset creates fresh AI sessions per request. Refresh the status if Apple Intelligence finishes downloading or becomes available while the app is open." = "Kaset 會為每個請求建立全新的 AI 工作階段。如果 Apple Intelligence 在應用程式執行期間完成下載或變為可用，請重新整理狀態。";
@@ -576,7 +576,6 @@
 "songs" = "首歌曲";
 "tracks" = "首曲目";
 
-// Appearance
 "Appearance" = "外觀";
 "App Appearance" = "應用程式外觀";
 "Choose light or dark mode for Kaset, or match the macOS setting" = "為 Kaset 選擇淺色或深色模式，或跟隨 macOS 設定";
@@ -584,7 +583,6 @@
 "Light Mode" = "淺色模式";
 "Dark Mode" = "深色模式";
 
-// App Intents (Shortcuts, Siri, Spotlight)
 "Play Music" = "播放音樂";
 "Play Song" = "播放歌曲";
 "Play Playlist" = "播放播放清單";
@@ -631,7 +629,6 @@
 "Couldn't play “%@”." = "無法播放「%@」。";
 "Couldn't rate “%@”." = "無法評價「%@」。";
 
-// Extension permission review
 "The extension could not be read. Remove it and add it again." = "無法讀取擴充功能。請將其移除後重新新增。";
 "The extension's access changed. Review it again before enabling it." = "擴充功能的存取權限已變更。請在啟用前重新審核。";
 "Extension Error" = "擴充功能錯誤";
@@ -688,6 +685,16 @@
 "Request a connection to its companion app." = "要求連線到其配套應用程式。";
 "It could read and share information shown while you’re signed in. Only turn it on if you trust it." = "它可能會讀取並分享你登入期間顯示的資訊。請僅在你信任它時啟用。";
 
-// Navigation swipe back
+"App Mode" = "應用程式模式";
+"Choose whether to show YouTube Music, YouTube, or both" = "選擇顯示 YouTube Music、YouTube 或兩者同時顯示";
+"Music & YouTube" = "音樂與 YouTube";
+"Music Only" = "僅音樂";
+"YouTube Only" = "僅 YouTube";
+"YouTube Music is disabled in Kaset's App Mode settings." = "已在 Kaset 的應用程式模式設定中停用 YouTube Music。";
+"Applying..." = "正在套用...";
+"Remove Suggested Tracks" = "移除建議曲目";
+"This playlist cannot be edited." = "無法編輯此播放清單。";
+"Selected tracks cannot be removed from this playlist." = "無法從此播放清單中移除所選曲目。";
+"Could not remove all suggested tracks from the playlist." = "無法從播放清單中移除所有建議曲目。";
 "Swipe to Go Back" = "滑動以返回";
 "Swipe right on the trackpad to return to the previous page, using the Swipe between pages gesture from System Settings" = "使用「系統設定」中的「在頁面之間滑動」手勢，在觸控式軌跡板上向右滑動即可返回上一頁";

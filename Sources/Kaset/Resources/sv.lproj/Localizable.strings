@@ -1,8 +1,6 @@
 "Ad" = "Annons";
 "Advertisement" = "Annons";
 
-// Localizable.strings
-
 "%lld songs" = "%lld låtar";
 "%lld songs listened today" = "%lld låtar lyssnade på idag";
 "\"Live\" shifts the colors as the video plays; the others stay constant" = "\"Live\" skiftar färgerna medan videon spelas; de andra förblir oförändrade";
@@ -155,6 +153,7 @@
 "Equalizer is processing Kaset's audio output." = "Equalizern bearbetar Kasets ljudutgång.";
 "Error: %@" = "Fel: %@";
 "Exit Guest Mode" = "Avsluta gästläge";
+"Exit full view" = "Avsluta full vy";
 "Explain lyrics with AI" = "Förklara sångtext med AI";
 "Explicit" = "Explicit";
 "Explore" = "Utforska";
@@ -216,6 +215,7 @@
 "Kaset works without login for public browsing, search, and playback. Sign in to access personal music collections." = "Kaset fungerar utan inloggning för offentlig bläddring, sökning och uppspelning. Logga in för att komma åt personliga musiksamlingar.";
 "Kaset works without login for public YouTube search, discovery, and playback. Sign in to access personal video collections." = "Kaset fungerar utan inloggning för offentlig YouTube-sökning, upptäckt och uppspelning. Logga in för att komma åt personliga videosamlingar.";
 "Kaset could not safely clear saved sign-in data. Retry before signing in again." = "Kaset kunde inte rensa sparade inloggningsdata på ett säkert sätt. Försök igen innan du loggar in på nytt.";
+"Playback speed" = "Uppspelningshastighet";
 "Sign-In Temporarily Unavailable" = "Inloggning tillfälligt otillgänglig";
 "Kaset could not read saved sign-in data. Retry to restore your session." = "Kaset kunde inte läsa sparade inloggningsdata. Försök igen för att återställa din session.";
 "Kaset could not remove saved sign-in data. Try signing out again before quitting." = "Kaset kunde inte ta bort sparade inloggningsdata. Försök logga ut igen innan du avslutar.";
@@ -557,7 +557,6 @@
 "YouTube" = "YouTube";
 "YouTube video" = "YouTube-video";
 
-// YouTube Ask Gemini
 "Ask Gemini" = "Fråga Gemini";
 "Ask about this video..." = "Fråga om den här videon…";
 "Ask anything about this video..." = "Fråga vad som helst om den här videon…";
@@ -578,7 +577,6 @@
 "Ask Gemini response ready" = "Svaret från Fråga Gemini är klart";
 "New Ask Gemini chat ready" = "Ny Fråga Gemini-chatt är klar";
 
-// Appearance
 "Appearance" = "Utseende";
 "App Appearance" = "Appens utseende";
 "Choose light or dark mode for Kaset, or match the macOS setting" = "Välj ljust eller mörkt läge för Kaset, eller följ inställningen i macOS";
@@ -586,7 +584,6 @@
 "Light Mode" = "Ljust läge";
 "Dark Mode" = "Mörkt läge";
 
-// App Intents (Shortcuts, Siri, Spotlight)
 "Play Music" = "Spela musik";
 "Play Song" = "Spela låt";
 "Play Playlist" = "Spela spellista";
@@ -633,7 +630,6 @@
 "Couldn't play “%@”." = "Kunde inte spela ”%@”.";
 "Couldn't rate “%@”." = "Kunde inte betygsätta ”%@”.";
 
-// Extension permission review
 "The extension could not be read. Remove it and add it again." = "Tillägget kunde inte läsas. Ta bort det och lägg till det igen.";
 "The extension's access changed. Review it again before enabling it." = "Tilläggets åtkomst har ändrats. Granska det igen innan du aktiverar det.";
 "Extension Error" = "Tilläggsfel";
@@ -690,6 +686,16 @@
 "Request a connection to its companion app." = "Begära en anslutning till sin tillhörande app.";
 "It could read and share information shown while you’re signed in. Only turn it on if you trust it." = "Det kan läsa och dela information som visas medan du är inloggad. Aktivera det bara om du litar på det.";
 
-// Navigation swipe back
+"App Mode" = "Appläge";
+"Choose whether to show YouTube Music, YouTube, or both" = "Välj om YouTube Music, YouTube eller båda ska visas";
+"Music & YouTube" = "Musik och YouTube";
+"Music Only" = "Endast musik";
+"YouTube Only" = "Endast YouTube";
+"YouTube Music is disabled in Kaset's App Mode settings." = "YouTube Music är inaktiverat i Kasets applägesinställningar.";
+"Applying..." = "Tillämpar...";
+"Remove Suggested Tracks" = "Ta bort föreslagna spår";
+"This playlist cannot be edited." = "Den här spellistan kan inte redigeras.";
+"Selected tracks cannot be removed from this playlist." = "Valda spår kan inte tas bort från den här spellistan.";
+"Could not remove all suggested tracks from the playlist." = "Det gick inte att ta bort alla föreslagna spår från spellistan.";
 "Swipe to Go Back" = "Svep för att gå tillbaka";
 "Swipe right on the trackpad to return to the previous page, using the Swipe between pages gesture from System Settings" = "Svep åt höger på styrplattan för att gå tillbaka till föregående sida med gesten Svep mellan sidor i Systeminställningar";
