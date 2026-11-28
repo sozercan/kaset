@@ -2,15 +2,12 @@ import Foundation
 
 @MainActor
 extension PlayerService {
-    /// Clears active playback UI/WebView state when startup resolves to guest mode.
-    ///
-    /// Unlike explicit sign-out, this preserves only persisted sessions that are
-    /// known to have been created in guest mode. Legacy/unknown sessions are
-    /// cleared because they may contain account-owned listening metadata.
     func clearPlaybackForGuestStartup() {
         self.hasResolvedStartupPlaybackOwnership = true
         self.logger.info("Clearing active playback state for guest startup")
         guard self.restoredPlaybackSessionOwnerScope == Self.playbackSessionScopeGuest else {
+            self.preservesSavedSessionWhileDisabled = false
+            self.suppressNextEmptyQueuePersistence = false
             self.clearSavedQueue()
             self.clearPlaybackForPrivacyBoundary(persistEmptyQueue: true)
             return
@@ -18,22 +15,39 @@ extension PlayerService {
         self.logger.info("Preserving restored guest-owned playback session")
     }
 
-    /// Clears guest-owned restored playback when startup resolves to a signed-in
-    /// account. Guest Mode itself is not persisted, so a guest-owned restore must
-    /// not silently move onto the authenticated playback store.
     func clearGuestPlaybackForAuthenticatedStartup() {
         self.hasResolvedStartupPlaybackOwnership = true
         guard self.restoredPlaybackSessionOwnerScope == Self.playbackSessionScopeGuest else { return }
         self.logger.info("Clearing guest-owned playback state for authenticated startup")
+        self.preservesSavedSessionWhileDisabled = false
+        self.suppressNextEmptyQueuePersistence = false
         self.clearSavedQueue()
         self.clearPlaybackForPrivacyBoundary(persistEmptyQueue: true)
     }
 
-    /// Synchronously clears playback, queue, and WebView state at the sign-out privacy boundary.
     func clearPlaybackForSignOut() {
         self.hasResolvedStartupPlaybackOwnership = true
+        self.preservesSavedSessionWhileDisabled = false
+        self.suppressNextEmptyQueuePersistence = false
         self.logger.info("Clearing playback state for sign-out")
         self.clearPlaybackForPrivacyBoundary(persistEmptyQueue: true)
+    }
+
+    func tearDownForExperienceChange() {
+        self.logger.info("Tearing down music playback for experience mode change")
+        if !self.queue.isEmpty || self.currentTrack != nil {
+            self.saveQueueForPersistence(syncWebQueue: false)
+        }
+        self.preservesSavedSessionWhileDisabled = true
+        self.clearPlaybackForPrivacyBoundary(persistEmptyQueue: false)
+    }
+
+    func resumeAfterExperienceChange() {
+        guard self.preservesSavedSessionWhileDisabled else { return }
+        self.preservesSavedSessionWhileDisabled = false
+        if self.queue.isEmpty, self.currentTrack == nil {
+            _ = self.restoreQueueFromPersistence()
+        }
     }
 
     private func clearPlaybackForPrivacyBoundary(persistEmptyQueue: Bool) {
@@ -66,6 +80,7 @@ extension PlayerService {
         self.currentLyricsLineIndex = nil
         self.currentLyricsDisplayTimeMs = nil
         self.duration = 0
+        self.resetAdPlaybackState()
         self.showMiniPlayer = false
         self.isMiniPlayerVisible = false
         self.showLyrics = false
@@ -87,7 +102,6 @@ extension PlayerService {
         }
     }
 
-    /// Stops playback and clears state.
     func stop() async {
         let intent = self.beginMusicPlaybackIntent()
         await self.stop(intent: intent)
@@ -144,8 +158,6 @@ extension PlayerService {
         self.isStoppingPlayback = false
     }
 
-    /// Stops current or pending playback and clears the queue under one intent.
-    /// A newer playback that starts while Web cancellation suspends wins.
     func stopAndClearQueue() async {
         let intent = self.beginMusicPlaybackIntent()
         await self.stopAndClearQueue(intent: intent)

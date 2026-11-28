@@ -1,8 +1,6 @@
 "Ad" = "광고";
 "Advertisement" = "광고";
 
-// Localizable.strings
-
 "%lld songs" = "%lld곡";
 "%lld songs listened today" = "오늘 %lld곡 감상";
 "\"Live\" shifts the colors as the video plays; the others stay constant" = "\"실시간\"은 비디오 재생에 따라 색상이 변하고, 다른 옵션은 고정됩니다";
@@ -155,6 +153,7 @@
 "Equalizer is processing Kaset's audio output." = "이퀄라이저가 Kaset의 오디오를 처리 중입니다.";
 "Error: %@" = "오류: %@";
 "Exit Guest Mode" = "게스트 모드 종료";
+"Exit full view" = "전체 보기 종료";
 "Explain lyrics with AI" = "AI로 가사 설명";
 "Explicit" = "선정적";
 "Explore" = "둘러보기";
@@ -216,6 +215,7 @@
 "Kaset works without login for public browsing, search, and playback. Sign in to access personal music collections." = "Kaset은 로그인 없이 공개 탐색, 검색 및 재생을 사용할 수 있습니다. 개인 음악 모음을 보려면 로그인하세요.";
 "Kaset works without login for public YouTube search, discovery, and playback. Sign in to access personal video collections." = "Kaset은 로그인 없이 공개 YouTube 검색, 탐색 및 재생을 사용할 수 있습니다. 개인 동영상 모음을 보려면 로그인하세요.";
 "Kaset could not safely clear saved sign-in data. Retry before signing in again." = "Kaset이 저장된 로그인 데이터를 안전하게 지우지 못했습니다. 다시 로그인하기 전에 재시도하세요.";
+"Playback speed" = "재생 속도";
 "Sign-In Temporarily Unavailable" = "일시적으로 로그인할 수 없음";
 "Kaset could not read saved sign-in data. Retry to restore your session." = "Kaset이 저장된 로그인 데이터를 읽지 못했습니다. 세션을 복원하려면 재시도하세요.";
 "Kaset could not remove saved sign-in data. Try signing out again before quitting." = "Kaset이 저장된 로그인 데이터를 제거하지 못했습니다. 앱을 종료하기 전에 다시 로그아웃해 보세요.";
@@ -557,7 +557,6 @@
 "YouTube" = "YouTube";
 "YouTube video" = "YouTube 동영상";
 
-// YouTube Ask Gemini
 "Ask Gemini" = "Gemini에게 질문";
 "Ask about this video..." = "이 동영상에 대해 질문하세요...";
 "Ask anything about this video..." = "이 동영상에 대해 무엇이든 물어보세요...";
@@ -578,7 +577,6 @@
 "Ask Gemini response ready" = "Gemini에게 질문 응답 준비됨";
 "New Ask Gemini chat ready" = "새 Gemini 채팅이 준비되었습니다";
 
-// Appearance
 "Appearance" = "모양";
 "App Appearance" = "앱 모양";
 "Choose light or dark mode for Kaset, or match the macOS setting" = "Kaset의 라이트 또는 다크 모드를 선택하거나 macOS 설정을 따르세요";
@@ -586,7 +584,6 @@
 "Light Mode" = "라이트 모드";
 "Dark Mode" = "다크 모드";
 
-// App Intents (Shortcuts, Siri, Spotlight)
 "Play Music" = "음악 재생";
 "Play Song" = "노래 재생";
 "Play Playlist" = "재생목록 재생";
@@ -633,7 +630,6 @@
 "Couldn't play “%@”." = "“%@”을(를) 재생할 수 없습니다.";
 "Couldn't rate “%@”." = "“%@”을(를) 평가할 수 없습니다.";
 
-// Extension permission review
 "The extension could not be read. Remove it and add it again." = "확장 프로그램을 읽을 수 없습니다. 제거한 후 다시 추가하세요.";
 "The extension's access changed. Review it again before enabling it." = "확장 프로그램의 액세스 권한이 변경되었습니다. 켜기 전에 다시 검토하세요.";
 "Extension Error" = "확장 프로그램 오류";
@@ -690,9 +686,19 @@
 "Request a connection to its companion app." = "확장 프로그램의 도우미 앱에 연결을 요청합니다.";
 "It could read and share information shown while you’re signed in. Only turn it on if you trust it." = "로그인한 동안 표시되는 정보를 읽고 공유할 수 있습니다. 신뢰할 수 있는 경우에만 켜세요.";
 
-// Comment replies
 "Reply" = "답글";
 "Reply to comment" = "댓글에 답글 달기";
 "Add a reply…" = "답글 추가…";
 "Post reply" = "답글 게시";
 "You" = "나";
+"App Mode" = "앱 모드";
+"Choose whether to show YouTube Music, YouTube, or both" = "YouTube Music, YouTube 또는 둘 다 표시할지 선택합니다";
+"Music & YouTube" = "Music 및 YouTube";
+"Music Only" = "Music만";
+"YouTube Only" = "YouTube만";
+"YouTube Music is disabled in Kaset's App Mode settings." = "Kaset의 앱 모드 설정에서 YouTube Music이 비활성화되어 있습니다.";
+"Applying..." = "적용 중...";
+"Remove Suggested Tracks" = "추천 트랙 제거";
+"This playlist cannot be edited." = "이 재생목록은 편집할 수 없습니다.";
+"Selected tracks cannot be removed from this playlist." = "선택한 트랙을 이 재생목록에서 제거할 수 없습니다.";
+"Could not remove all suggested tracks from the playlist." = "재생목록에서 추천 트랙을 모두 제거할 수 없습니다.";

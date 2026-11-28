@@ -2,30 +2,19 @@ import Foundation
 import Network
 import Observation
 
-// MARK: - NetworkMonitor
-
-/// Monitors network connectivity using NWPathMonitor.
-/// Uses system callbacks for real-time updates (no polling needed).
-/// Note: NWPathMonitor requires DispatchQueue - no async/await API available from Apple.
 @MainActor
 @Observable
 final class NetworkMonitor {
-    /// Shared singleton instance.
     static let shared = NetworkMonitor()
 
-    /// Whether the network is currently available.
     private(set) var isConnected: Bool = true
 
-    /// Whether the connection is expensive (cellular/hotspot).
     private(set) var isExpensive: Bool = false
 
-    /// Whether the connection is constrained (low data mode).
     private(set) var isConstrained: Bool = false
 
-    /// The current network interface type.
     private(set) var interfaceType: InterfaceType = .unknown
 
-    /// Human-readable description of the current connection status.
     var statusDescription: String {
         if !self.isConnected {
             return "No internet connection"
@@ -40,7 +29,6 @@ final class NetworkMonitor {
         return description
     }
 
-    /// Network interface types.
     enum InterfaceType {
         case wifi
         case cellular
@@ -61,41 +49,58 @@ final class NetworkMonitor {
         }
     }
 
-    /// NWPathMonitor is Sendable and immutable, so no isolation annotation needed.
-    private let monitor: NWPathMonitor
-    private let queue: DispatchQueue
+    private let monitor: NWPathMonitor?
+    private let queue: DispatchQueue?
     private let logger = DiagnosticsLogger.network
 
     private init() {
-        self.monitor = NWPathMonitor()
-        self.queue = DispatchQueue(label: "com.kaset.networkMonitor", qos: .utility)
-        self.startMonitoring()
+        let pathMonitor = NWPathMonitor()
+        let monitorQueue = DispatchQueue(label: "com.kaset.networkMonitor", qos: .utility)
+        self.monitor = pathMonitor
+        self.queue = monitorQueue
+        self.startMonitoring(pathMonitor: pathMonitor, queue: monitorQueue)
+    }
+
+    init(
+        isConnected: Bool = true,
+        isExpensive: Bool = false,
+        isConstrained: Bool = false,
+        interfaceType: InterfaceType = .unknown
+    ) {
+        self.monitor = nil
+        self.queue = nil
+        self.isConnected = isConnected
+        self.isExpensive = isExpensive
+        self.isConstrained = isConstrained
+        self.interfaceType = interfaceType
     }
 
     deinit {
-        self.monitor.cancel()
+        self.monitor?.cancel()
     }
 
-    /// Starts monitoring network changes.
-    private func startMonitoring() {
-        self.monitor.pathUpdateHandler = { [weak self] path in
+    private func startMonitoring(pathMonitor: NWPathMonitor, queue: DispatchQueue) {
+        pathMonitor.pathUpdateHandler = { [weak self] path in
             Task { @MainActor [weak self] in
                 self?.updatePath(path)
             }
         }
-        self.monitor.start(queue: self.queue)
+        pathMonitor.start(queue: queue)
         self.logger.info("Network monitoring started")
     }
 
-    /// Updates state based on the new network path.
-    private func updatePath(_ path: NWPath) {
+    func applyPathState(
+        isConnected: Bool,
+        isExpensive: Bool,
+        isConstrained: Bool,
+        interfaceType: InterfaceType
+    ) {
         let wasConnected = self.isConnected
-        self.isConnected = path.status == .satisfied
-        self.isExpensive = path.isExpensive
-        self.isConstrained = path.isConstrained
-        self.interfaceType = Self.mapInterfaceType(path)
+        self.isConnected = isConnected
+        self.isExpensive = isExpensive
+        self.isConstrained = isConstrained
+        self.interfaceType = interfaceType
 
-        // Log connectivity changes
         if wasConnected != self.isConnected {
             if self.isConnected {
                 self.logger.info("Network connected: \(self.statusDescription)")
@@ -105,7 +110,15 @@ final class NetworkMonitor {
         }
     }
 
-    /// Maps NWPath interface to our InterfaceType.
+    private func updatePath(_ path: NWPath) {
+        self.applyPathState(
+            isConnected: path.status == .satisfied,
+            isExpensive: path.isExpensive,
+            isConstrained: path.isConstrained,
+            interfaceType: Self.mapInterfaceType(path)
+        )
+    }
+
     private static func mapInterfaceType(_ path: NWPath) -> InterfaceType {
         if path.usesInterfaceType(.wifi) {
             return .wifi

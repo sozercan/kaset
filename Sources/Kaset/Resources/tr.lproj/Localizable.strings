@@ -1,8 +1,6 @@
 "Ad" = "Reklam";
 "Advertisement" = "Reklam";
 
-// Localizable.strings
-
 "%lld songs" = "%lld şarkı";
 "%lld songs listened today" = "Bugün %lld şarkı dinlendi";
 "\"Live\" shifts the colors as the video plays; the others stay constant" = "\"Canlı\", video oynatıldıkça renkleri değiştirir; diğerleri sabit kalır";
@@ -155,6 +153,7 @@
 "Equalizer is processing Kaset's audio output." = "Ekolayzır Kaset'in ses çıkışını işliyor.";
 "Error: %@" = "Hata: %@";
 "Exit Guest Mode" = "Misafir modundan çık";
+"Exit full view" = "Tam görünümden çık";
 "Explain lyrics with AI" = "Şarkı sözlerini yapay zekayla açıkla";
 "Explicit" = "Açık içerik";
 "Explore" = "Keşfet";
@@ -216,6 +215,7 @@
 "Kaset works without login for public browsing, search, and playback. Sign in to access personal music collections." = "Kaset, herkese açık gezinme, arama ve oynatma için giriş yapmadan çalışır. Kişisel müzik koleksiyonlarına erişmek için giriş yapın.";
 "Kaset works without login for public YouTube search, discovery, and playback. Sign in to access personal video collections." = "Kaset, herkese açık YouTube araması, keşif ve oynatma için giriş yapmadan çalışır. Kişisel video koleksiyonlarına erişmek için giriş yapın.";
 "Kaset could not safely clear saved sign-in data. Retry before signing in again." = "Kaset kayıtlı oturum açma verilerini güvenli bir şekilde temizleyemedi. Yeniden oturum açmadan önce tekrar deneyin.";
+"Playback speed" = "Oynatma hızı";
 "Sign-In Temporarily Unavailable" = "Oturum Açma Geçici Olarak Kullanılamıyor";
 "Kaset could not read saved sign-in data. Retry to restore your session." = "Kaset kayıtlı oturum açma verilerini okuyamadı. Oturumunuzu geri yüklemek için tekrar deneyin.";
 "Kaset could not remove saved sign-in data. Try signing out again before quitting." = "Kaset kayıtlı oturum açma verilerini kaldıramadı. Uygulamadan çıkmadan önce yeniden çıkış yapmayı deneyin.";
@@ -557,7 +557,6 @@
 "YouTube" = "YouTube";
 "YouTube video" = "YouTube videosu";
 
-// YouTube Ask Gemini
 "Ask Gemini" = "Gemini'ye Sor";
 "Ask about this video..." = "Bu video hakkında sorun...";
 "Ask anything about this video..." = "Bu video hakkında istediğinizi sorun...";
@@ -578,7 +577,6 @@
 "Ask Gemini response ready" = "Gemini'ye Sor yanıtı hazır";
 "New Ask Gemini chat ready" = "Yeni Gemini sohbeti hazır";
 
-// Appearance
 "Appearance" = "Görünüm";
 "App Appearance" = "Uygulama Görünümü";
 "Choose light or dark mode for Kaset, or match the macOS setting" = "Kaset için açık veya koyu modu seçin ya da macOS ayarını kullanın";
@@ -586,7 +584,6 @@
 "Light Mode" = "Açık Mod";
 "Dark Mode" = "Koyu Mod";
 
-// App Intents (Shortcuts, Siri, Spotlight)
 "Play Music" = "Müzik Çal";
 "Play Song" = "Şarkı Çal";
 "Play Playlist" = "Çalma Listesi Çal";
@@ -633,7 +630,6 @@
 "Couldn't play “%@”." = "“%@” çalınamadı.";
 "Couldn't rate “%@”." = "“%@” derecelendirilemedi.";
 
-// Extension permission review
 "The extension could not be read. Remove it and add it again." = "Uzantı okunamadı. Uzantıyı kaldırıp yeniden ekleyin.";
 "The extension's access changed. Review it again before enabling it." = "Uzantının erişimi değişti. Etkinleştirmeden önce yeniden inceleyin.";
 "Extension Error" = "Uzantı Hatası";
@@ -690,9 +686,19 @@
 "Request a connection to its companion app." = "Kendi yardımcı uygulamasına bağlantı isteğinde bulunabilir.";
 "It could read and share information shown while you’re signed in. Only turn it on if you trust it." = "Oturum açıkken gösterilen bilgileri okuyabilir ve paylaşabilir. Yalnızca güveniyorsanız etkinleştirin.";
 
-// Comment replies
 "Reply" = "Yanıtla";
 "Reply to comment" = "Yoruma yanıt ver";
 "Add a reply…" = "Yanıt ekle…";
 "Post reply" = "Yanıtı gönder";
 "You" = "Siz";
+"App Mode" = "Uygulama Modu";
+"Choose whether to show YouTube Music, YouTube, or both" = "YouTube Music, YouTube veya her ikisinin gösterilmesini seçin";
+"Music & YouTube" = "Müzik ve YouTube";
+"Music Only" = "Yalnızca Müzik";
+"YouTube Only" = "Yalnızca YouTube";
+"YouTube Music is disabled in Kaset's App Mode settings." = "YouTube Music, Kaset'in Uygulama Modu ayarlarında devre dışı bırakıldı.";
+"Applying..." = "Uygulanıyor...";
+"Remove Suggested Tracks" = "Önerilen Parçaları Kaldır";
+"This playlist cannot be edited." = "Bu çalma listesi düzenlenemez.";
+"Selected tracks cannot be removed from this playlist." = "Seçilen parçalar bu çalma listesinden kaldırılamaz.";
+"Could not remove all suggested tracks from the playlist." = "Önerilen parçaların tümü çalma listesinden kaldırılamadı.";

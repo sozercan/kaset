@@ -1,8 +1,5 @@
 import SwiftUI
 
-// MARK: - LoginSheet
-
-/// Login sheet presented when authentication is required.
 struct LoginSheet: View {
     @Environment(AuthService.self) private var authService
     @Environment(AccountService.self) private var accountService
@@ -25,13 +22,10 @@ struct LoginSheet: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // Header
             self.headerView
 
             Divider()
 
-            // Do not create the login WebView until reauthentication has drained
-            // old session mutations and established its cookie baseline.
             if self.authService.isCookieRestoreUnavailable || self.authService.loginCleanupRequired {
                 self.loginRecoveryView
             } else if self.didCaptureInitialLoginState {
@@ -139,8 +133,6 @@ struct LoginSheet: View {
                     _ = await self.authService.resolveLoginRollbackAfterDraining(
                         expectedAttemptID: loginAttemptID,
                         prepareRollback: { true },
-                        // No transaction means no cookie state was restored. A
-                        // prior durable-cleanup failure must remain quarantined.
                         rollback: { forceCleanup in
                             forceCleanup || self.authService.loginCleanupRequired ? .failed : .rolledBack
                         }
@@ -206,7 +198,6 @@ struct LoginSheet: View {
                     .frame(width: 13, height: 13)
             }
 
-            // Same path as Esc: onDisappear cancels the attempt and rolls back cookies.
             Button {
                 self.dismiss()
             } label: {
@@ -223,8 +214,6 @@ struct LoginSheet: View {
         guard !self.authService.loginCleanupRequired,
               let loginAttemptID = self.loginAttemptID
         else { return }
-        // Sign In must still reopen the recovery sheet after it is dismissed.
-        // Release its presentation attempt before Retry checks storage.
         if self.authService.isCookieRestoreUnavailable {
             self.authService.deferLoginForCookieRestore(expectedAttemptID: loginAttemptID)
             return
@@ -274,9 +263,6 @@ struct LoginSheet: View {
             await self.rollBackPreparedLogin(transaction, loginAttemptID: loginAttemptID)
             return
         }
-        // Reauthentication starts from a signed-out WebView, but only the live
-        // jar is cleared, inside the transaction. Cancelling restores the prior
-        // session and archive instead of leaving the user durably signed out.
         if isReauthenticating {
             guard await self.webKitManager.clearLiveLoginCookies(for: transaction),
                   !Task.isCancelled,
@@ -326,8 +312,6 @@ struct LoginSheet: View {
             return true
         case .unavailable:
             self.authService.deferLoginForCookieRestore(expectedAttemptID: expectedAttemptID)
-            // Keep the sheet's attempt ID: if a retry reveals an invalid archive,
-            // cleanup must still prove ownership of this logged-out attempt.
             return false
         case .failed:
             let didClear = await self.authService.clearFailedLoginAfterDraining(
@@ -420,7 +404,6 @@ struct LoginSheet: View {
         await self.prepareLoginAttempt()
     }
 
-    /// Starts a periodic task to check for successful login.
     private func startPollingForLogin() {
         guard self.isActive else { return }
         self.pollTask = Task {
@@ -455,20 +438,23 @@ struct LoginSheet: View {
         self.isCheckingLogin = true
         defer { self.isCheckingLogin = false }
 
-        // Small delay to allow cookies to settle.
-        try? await Task.sleep(for: .milliseconds(300))
-        guard !Task.isCancelled, self.isActive else { return }
-
-        guard await self.webKitManager.getSAPISID() != nil,
-              await self.webKitManager.hasLoginCookieSnapshotChanged(transaction)
+        let readinessObserver = LoginCookieReadinessObserver(
+            webKitManager: self.webKitManager,
+            authService: self.authService
+        )
+        let isReady = await readinessObserver.waitUntilReady(
+            expectedAttemptID: loginAttemptID,
+            transaction: transaction,
+            timeout: .seconds(5),
+            pollInterval: .milliseconds(50)
+        )
+        guard isReady,
+              !Task.isCancelled,
+              self.isActive,
+              self.loginAttemptID == loginAttemptID
         else {
             return
         }
-
-        // Allow the rest of the login cookie set to propagate before taking
-        // the durable snapshot used across app restarts.
-        try? await Task.sleep(for: .milliseconds(200))
-        guard !Task.isCancelled, self.isActive else { return }
 
         let completionGate = LoginCompletionGate(
             webKitManager: self.webKitManager,
@@ -506,8 +492,6 @@ struct LoginSheet: View {
         self.dismiss()
     }
 }
-
-// MARK: - Failed Login Cleanup
 
 @MainActor
 private func rollbackLoginCookiesWithFallback(
@@ -553,7 +537,72 @@ private func clearFailedLogin(
     )
 }
 
-// MARK: - LoginCompletionGate
+@MainActor
+struct LoginCookieReadinessObserver {
+    let webKitManager: any WebKitManagerProtocol
+    let authService: any AuthServiceProtocol
+
+    func waitUntilReady(
+        expectedAttemptID: LoginAttemptID,
+        transaction: CookieBackupTransaction,
+        timeout: Duration = .seconds(5),
+        pollInterval: Duration = .milliseconds(50)
+    ) async -> Bool {
+        let deadline = ContinuousClock.now + timeout
+        var lastSnapshotDigest: String?
+        var stableObservations = 0
+
+        while !Task.isCancelled {
+            guard self.authService.activeLoginAttemptID == expectedAttemptID else {
+                return false
+            }
+
+            let hasSAPISID = await self.webKitManager.getSAPISID() != nil
+            guard !Task.isCancelled, self.authService.activeLoginAttemptID == expectedAttemptID else {
+                return false
+            }
+
+            if hasSAPISID, await self.webKitManager.hasLoginCookieSnapshotChanged(transaction) {
+                let cookies = await self.webKitManager.getAllCookies()
+                    .filter { KeychainCookieStorage.isValidAuthCookie($0) }
+                let cookieNames = Set(cookies.map(\.name))
+                let hasSessionCookie = cookieNames.contains("SID") || cookieNames.contains("__Secure-3PSID")
+                guard hasSessionCookie else {
+                    lastSnapshotDigest = nil
+                    stableObservations = 0
+                    guard ContinuousClock.now < deadline else {
+                        return false
+                    }
+                    try? await Task.sleep(for: pollInterval)
+                    continue
+                }
+                let digest = cookies
+                    .map { "\($0.domain)|\($0.path)|\($0.name)|\($0.value)" }
+                    .sorted()
+                    .joined(separator: "\n")
+                if digest == lastSnapshotDigest {
+                    stableObservations += 1
+                    if stableObservations >= 2 {
+                        return true
+                    }
+                } else {
+                    lastSnapshotDigest = digest
+                    stableObservations = 1
+                }
+            } else {
+                lastSnapshotDigest = nil
+                stableObservations = 0
+            }
+
+            guard ContinuousClock.now < deadline else {
+                return false
+            }
+            try? await Task.sleep(for: pollInterval)
+        }
+
+        return false
+    }
+}
 
 @MainActor
 struct LoginCompletionGate {

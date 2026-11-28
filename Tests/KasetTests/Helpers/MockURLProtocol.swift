@@ -1,19 +1,12 @@
 import Foundation
 
-/// A custom URLProtocol that intercepts network requests for testing.
-/// Allows tests to provide mock responses without making real network calls.
 final class MockURLProtocol: URLProtocol {
-    /// Handler type for processing requests.
     typealias RequestHandler = @Sendable (URLRequest) throws -> (HTTPURLResponse, Data)
 
     private static let sessionIDHeader = "X-Kaset-MockURLProtocol-Session-ID"
     private static let handlersLock = NSLock()
     // swiftlint:disable:next modifier_order
     private nonisolated(unsafe) static var handlersBySessionID: [String: RequestHandler] = [:]
-
-    /// Legacy fallback handler for older tests. Prefer `makeMockSession(handler:)`
-    /// so parallel suites cannot clear or replace each other's handler.
-    nonisolated(unsafe) static var requestHandler: RequestHandler?
 
     override static func canInit(with _: URLRequest) -> Bool {
         true
@@ -44,11 +37,8 @@ final class MockURLProtocol: URLProtocol {
         }
     }
 
-    override func stopLoading() {
-        // No-op
-    }
+    override func stopLoading() {}
 
-    /// Creates a URLSession configured to use this mock protocol.
     static func makeMockSession(handler: RequestHandler? = nil) -> URLSession {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [MockURLProtocol.self]
@@ -64,43 +54,30 @@ final class MockURLProtocol: URLProtocol {
         return URLSession(configuration: configuration)
     }
 
-    /// Sets the request handler associated with a specific mock session.
     static func setRequestHandler(for session: URLSession, _ handler: @escaping RequestHandler) {
         self.handlersLock.withLock {
             guard let sessionID = session.configuration.httpAdditionalHeaders?[Self.sessionIDHeader] as? String else {
-                Self.requestHandler = handler
                 return
             }
             Self.handlersBySessionID[sessionID] = handler
         }
     }
 
-    /// Removes the request handler associated with a specific mock session.
     static func reset(session: URLSession) {
         self.handlersLock.withLock {
             guard let sessionID = session.configuration.httpAdditionalHeaders?[Self.sessionIDHeader] as? String else {
-                Self.requestHandler = nil
                 return
             }
             Self.handlersBySessionID.removeValue(forKey: sessionID)
         }
     }
 
-    /// Resets the legacy fallback request handler.
-    /// Per-session handlers are isolated and must be cleared with `reset(session:)`.
-    static func reset() {
-        self.handlersLock.withLock {
-            Self.requestHandler = nil
-        }
-    }
-
     private static func handler(for request: URLRequest) -> RequestHandler? {
-        let sessionID = request.value(forHTTPHeaderField: Self.sessionIDHeader)
+        guard let sessionID = request.value(forHTTPHeaderField: sessionIDHeader) else {
+            return nil
+        }
         return Self.handlersLock.withLock {
-            let sessionHandler = sessionID.flatMap { id in
-                Self.handlersBySessionID[id]
-            }
-            return sessionHandler ?? Self.requestHandler
+            Self.handlersBySessionID[sessionID]
         }
     }
 }

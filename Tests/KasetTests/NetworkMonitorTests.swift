@@ -3,24 +3,24 @@ import Network
 import Testing
 @testable import Kaset
 
-/// Tests for NetworkMonitor.
 @Suite(.tags(.service))
 @MainActor
 struct NetworkMonitorTests {
-    @Test("Shared instance is stable")
-    func sharedInstanceIsStable() {
-        let first = NetworkMonitor.shared
-        let second = NetworkMonitor.shared
-
-        #expect(first === second)
-        #expect(!first.statusDescription.isEmpty)
-    }
-
-    @Test("Initial state defaults to connected")
-    func initialStateDefaults() {
-        let monitor = NetworkMonitor.shared
-        // By default, isConnected should be true (optimistic default)
+    @Test("Isolated monitor starts connected and updates status transitions deterministically")
+    func isolatedMonitorTransitions() {
+        let monitor = NetworkMonitor()
         #expect(monitor.isConnected == true)
+        #expect(monitor.statusDescription == "Unknown")
+
+        monitor.applyPathState(isConnected: true, isExpensive: true, isConstrained: true, interfaceType: .cellular)
+        #expect(monitor.isConnected == true)
+        #expect(monitor.isExpensive == true)
+        #expect(monitor.isConstrained == true)
+        #expect(monitor.statusDescription == "Cellular (expensive) (low data mode)")
+
+        monitor.applyPathState(isConnected: false, isExpensive: false, isConstrained: false, interfaceType: .unknown)
+        #expect(monitor.isConnected == false)
+        #expect(monitor.statusDescription == "No internet connection")
     }
 
     @Test("Interface type has description")
@@ -35,51 +35,33 @@ struct NetworkMonitorTests {
 
     @Test("Status description when connected shows interface type")
     func statusDescriptionWhenConnected() {
-        let monitor = NetworkMonitor.shared
-        // When connected, statusDescription should include the interface type
-        if monitor.isConnected {
-            #expect(!monitor.statusDescription.isEmpty)
-            #expect(monitor.statusDescription != "No internet connection")
-        }
+        let monitor = NetworkMonitor(isConnected: true, interfaceType: .wifi)
+        #expect(monitor.statusDescription == "Wi-Fi")
     }
 
     @Test("Status description when disconnected shows no internet")
     func statusDescriptionFormat() {
-        // This test verifies the format of the status description
-        // The actual state depends on the real network, so we just verify the format
-        let monitor = NetworkMonitor.shared
-        let description = monitor.statusDescription
-
-        // Description should not be empty
-        #expect(!description.isEmpty)
-
-        // If not connected, it should be the disconnect message
-        if !monitor.isConnected {
-            #expect(description == "No internet connection")
-        }
+        let monitor = NetworkMonitor(isConnected: false, interfaceType: .unknown)
+        #expect(monitor.statusDescription == "No internet connection")
     }
 
     @Test("Interface type is Sendable")
     func interfaceTypeIsSendable() {
-        // Verify InterfaceType conforms to Sendable by using it across concurrency domains
         let interfaceType: NetworkMonitor.InterfaceType = .wifi
         Task.detached {
-            // This compiles only if InterfaceType is Sendable
             _ = interfaceType.description
         }
     }
 
     @Test("Expensive connection flag is available")
     func expensiveConnectionFlag() {
-        let monitor = NetworkMonitor.shared
-        // Just verify the property is accessible (actual value depends on real network)
-        _ = monitor.isExpensive
+        let monitor = NetworkMonitor(isExpensive: true)
+        #expect(monitor.isExpensive == true)
     }
 
     @Test("Constrained connection flag is available")
     func constrainedConnectionFlag() {
-        let monitor = NetworkMonitor.shared
-        // Just verify the property is accessible (actual value depends on real network)
-        _ = monitor.isConstrained
+        let monitor = NetworkMonitor(isConstrained: true)
+        #expect(monitor.isConstrained == true)
     }
 }
