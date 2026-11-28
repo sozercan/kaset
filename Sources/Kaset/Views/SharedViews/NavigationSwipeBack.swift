@@ -356,6 +356,9 @@ final class NavigationSwipeMonitor {
     private weak var activeTarget: NavigationSwipeTargetView?
     /// After a tracked swipe, its momentum scroll would move the page.
     private var swallowsMomentum = false
+    /// Whether the content got this gesture's first events while its
+    /// direction was undecided.
+    private var contentSawGesture = false
     /// When a tracked swipe last went back.
     private var lastTrackedBack: ContinuousClock.Instant?
 
@@ -436,6 +439,7 @@ final class NavigationSwipeMonitor {
 
         if phase == .began {
             self.swallowsMomentum = false
+            self.contentSawGesture = false
             self.activeTarget = self.target(for: event, needsBack: true)
         }
         guard let target = self.activeTarget else { return false }
@@ -457,6 +461,7 @@ final class NavigationSwipeMonitor {
 
         switch outcome {
         case .passThrough:
+            self.contentSawGesture = true
             return false
         case let .tracking(progress):
             target.onProgress?(progress)
@@ -472,7 +477,9 @@ final class NavigationSwipeMonitor {
             target.onProgress?(nil)
             self.swallowsMomentum = true
             self.activeTarget = nil
-            return true
+            // A scroller that got the gesture's start needs its end to settle,
+            // or a shelf at its edge is left mid-bounce.
+            return !self.contentSawGesture
         }
     }
 
