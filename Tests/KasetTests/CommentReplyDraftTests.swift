@@ -30,6 +30,9 @@ struct CommentReplyDraftTests {
         #expect(CommentReplyDraft.moving("@alice ", from: Self.alice, to: Self.bob) == "@bob ")
         #expect(CommentReplyDraft.moving("", from: Self.parent, to: Self.bob) == "@bob ")
         #expect(CommentReplyDraft.moving("@alice ", from: Self.alice, to: Self.parent).isEmpty)
+        #expect(CommentReplyDraft.moving("@alice", from: Self.alice, to: Self.bob) == "@bob ")
+        #expect(CommentReplyDraft.isUntouched("@alice", replyingTo: Self.alice))
+        #expect(!CommentReplyDraft.isUntouched("@alice hi", replyingTo: Self.alice))
     }
 
     @Test("Moving keeps typed text and swaps only the mention")

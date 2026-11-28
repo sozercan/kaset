@@ -798,7 +798,11 @@ private struct CommentReplyField: View {
                 .padding(.vertical, 7)
                 .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
                 .onSubmit(self.onPost)
-                .onExitCommand(perform: self.onCancel)
+                .onExitCommand {
+                    if !self.isPosting {
+                        self.onCancel()
+                    }
+                }
                 .disabled(self.isPosting)
                 .accessibilityLabel(String(localized: "Add a reply…"))
 
@@ -811,6 +815,7 @@ private struct CommentReplyField: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .disabled(self.isPosting)
 
             Button(action: self.onPost) {
                 Group {

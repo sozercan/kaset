@@ -20,8 +20,8 @@ enum CommentReplyDraft {
 
     /// Whether nothing was typed beyond the prefilled mention.
     static func isUntouched(_ draft: String, replyingTo comment: YouTubeComment?) -> Bool {
-        let prefill = Self.prefill(for: comment)
-        return draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || draft == prefill
+        let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.isEmpty || text == Self.prefill(for: comment).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     /// The draft once the field moves from `old` to `new`. Typed text is kept
