@@ -37,7 +37,6 @@ struct NavigationSwipeTrackerTests {
         for (dx, dy) in [(CGFloat(0), CGFloat(20)), (15, 12), (-20, 0)] {
             var tracker = NavigationSwipeTracker()
             #expect(tracker.handle(.began, dx: dx, dy: dy, canGoBack: true) == .passThrough)
-            #expect(!tracker.isDeciding)
             // Once rejected, later rightward motion in the same gesture is not taken.
             #expect(tracker.handle(.changed, dx: 200, dy: 0, canGoBack: true) == .passThrough)
             #expect(tracker.handle(.ended, dx: 0, dy: 0, canGoBack: true) == .passThrough)
@@ -52,12 +51,20 @@ struct NavigationSwipeTrackerTests {
         #expect(tracker.handle(.ended, dx: 0, dy: 0, canGoBack: true) == .passThrough)
     }
 
+    @Test("A shelf with room when the gesture starts keeps it after reaching its edge")
+    func canGoBackIsReadAtTheStart() {
+        var tracker = NavigationSwipeTracker()
+        #expect(tracker.handle(.began, dx: 4, dy: 0, canGoBack: false) == .passThrough)
+        #expect(tracker.handle(.changed, dx: 10, dy: 0, canGoBack: true) == .passThrough)
+        #expect(tracker.handle(.changed, dx: self.distance, dy: 0, canGoBack: true) == .passThrough)
+        #expect(tracker.handle(.ended, dx: 0, dy: 0, canGoBack: true) == .passThrough)
+    }
+
     @Test("Small motion waits for the direction before deciding")
     func slopDefersDecision() {
         var tracker = NavigationSwipeTracker()
         #expect(tracker.handle(.began, dx: 2, dy: 1, canGoBack: true) == .passThrough)
         #expect(tracker.handle(.changed, dx: 2, dy: 1, canGoBack: true) == .passThrough)
-        #expect(tracker.isDeciding)
         #expect(!tracker.isTracking)
         #expect(tracker.handle(.changed, dx: 6, dy: 0, canGoBack: true) == .tracking(progress: 10 / self.distance))
     }

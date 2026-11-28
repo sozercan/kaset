@@ -50,25 +50,22 @@ struct NavigationSwipeTracker: Equatable {
         return false
     }
 
-    /// Whether the current gesture's direction is still undecided, the only
-    /// time `handle` reads `canGoBack` after `.began`.
-    var isDeciding: Bool {
-        if case .deciding = self.state {
-            return true
-        }
-        return false
-    }
-
-    /// - Parameter canGoBack: whether this swipe may go back right now: there
-    ///   is a page to return to and no horizontal scroller under the pointer
-    ///   that still has room to scroll toward its leading edge.
+    /// - Parameter canGoBack: whether this swipe may go back: there is a page
+    ///   to return to and no horizontal scroller under the pointer that still
+    ///   has room to scroll toward its leading edge. Read only on `.began` and
+    ///   kept for the whole gesture, so a shelf that has room when the gesture
+    ///   starts keeps it after scrolling to that edge.
     mutating func handle(_ phase: Phase, dx: CGFloat, dy: CGFloat, canGoBack: Bool) -> Outcome {
         switch phase {
         case .began:
+            guard canGoBack else {
+                self.state = .rejected
+                return .passThrough
+            }
             self.state = .deciding(dx: 0, dy: 0)
-            return self.accumulate(dx: dx, dy: dy, canGoBack: canGoBack)
+            return self.accumulate(dx: dx, dy: dy)
         case .changed:
-            return self.accumulate(dx: dx, dy: dy, canGoBack: canGoBack)
+            return self.accumulate(dx: dx, dy: dy)
         case .ended:
             defer { self.state = .idle }
             if case let .tracking(offset) = self.state {
@@ -105,7 +102,7 @@ struct NavigationSwipeTracker: Equatable {
             : visible.minX < maxOriginX - 1
     }
 
-    private mutating func accumulate(dx: CGFloat, dy: CGFloat, canGoBack: Bool) -> Outcome {
+    private mutating func accumulate(dx: CGFloat, dy: CGFloat) -> Outcome {
         switch self.state {
         case .idle, .rejected:
             return .passThrough
@@ -117,7 +114,7 @@ struct NavigationSwipeTracker: Equatable {
                 return .passThrough
             }
             // Mostly rightward: a diagonal or vertical scroll stays a scroll.
-            guard canGoBack, x > 0, x > abs(y) * 2 else {
+            guard x > 0, x > abs(y) * 2 else {
                 self.state = .rejected
                 return .passThrough
             }
@@ -405,12 +402,13 @@ final class NavigationSwipeMonitor {
     }
 
     /// A three-finger page swipe ("Swipe with three fingers" or "with two or
-    /// three fingers" in System Settings) arrives as one discrete event; a
-    /// positive `deltaX` means back, as in WebKit. One that lands while a
-    /// tracked swipe runs or right after it went back is the same gesture.
+    /// three fingers" in System Settings) arrives as one discrete event; AppKit
+    /// reports fingers moving right, which means back, as a negative `deltaX`.
+    /// One that lands while a tracked swipe runs or right after it went back
+    /// is the same gesture.
     private func handleThreeFingerSwipe(_ event: NSEvent) -> Bool {
         let followsTrackedSwipe = self.lastTrackedBack.map { ContinuousClock.now - $0 < .seconds(1) } ?? false
-        guard event.deltaX > 0,
+        guard event.deltaX < 0,
               !self.tracker.isTracking,
               !followsTrackedSwipe,
               let target = self.target(for: event, needsBack: true)
@@ -445,10 +443,9 @@ final class NavigationSwipeMonitor {
         // Fingers moving right read as a positive delta with natural scrolling
         // on, and as a negative one with it off.
         let sign: CGFloat = event.isDirectionInvertedFromDevice ? 1 : -1
-        // Only read while the direction is undecided; skipping it otherwise
+        // The tracker reads this only when the gesture begins, which also
         // keeps the view-tree search out of ordinary scrolling.
-        let needsDecision = phase == .began || self.tracker.isDeciding
-        let canGoBack = needsDecision
+        let canGoBack = phase == .began
             && (target.canGoBack?() ?? false)
             && !Self.scrollRoomExists(under: event)
         let outcome = self.tracker.handle(
