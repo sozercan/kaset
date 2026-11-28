@@ -109,6 +109,7 @@ struct NavigationSwipeBackAction: @unchecked Sendable {
 
 extension EnvironmentValues {
     @Entry var navigationSwipeBackAction: NavigationSwipeBackAction?
+    @Entry var navigationSwipeBackSuspended = false
 }
 
 extension View {
@@ -153,6 +154,7 @@ private struct SwipeBackNavigationDestinationModifier<D: Hashable, Destination: 
 private struct NavigationSwipeBackTargetModifier: ViewModifier {
     let action: NavigationSwipeBackAction?
 
+    @Environment(\.navigationSwipeBackSuspended) private var isSuspended
     @State private var settings = SettingsManager.shared
     @State private var progress: CGFloat?
 
@@ -160,7 +162,7 @@ private struct NavigationSwipeBackTargetModifier: ViewModifier {
         content
             .environment(\.navigationSwipeBackAction, self.action)
             .background {
-                if let action = self.action, self.settings.swipeToGoBackEnabled {
+                if let action = self.action, self.settings.swipeToGoBackEnabled, !self.isSuspended {
                     NavigationSwipeTarget(
                         canGoBack: action.canGoBack,
                         onProgress: { self.progress = $0 },

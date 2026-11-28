@@ -37,6 +37,9 @@ can live:
 - The indicator is a chevron that enters from the left edge in every layout direction, because the
   gesture is a rightward swipe in right-to-left languages too.
 - Settings → General → Swipe to Go Back turns the gesture off.
+- While an overlay covers the window's pages, such as the command bar, the window sets
+  `navigationSwipeBackSuspended` and pushed pages remove their targets. A target matches by window
+  location, so a page under a clear full-window overlay would otherwise still take the swipe.
 
 ### Recognition
 

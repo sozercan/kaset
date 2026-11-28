@@ -244,6 +244,7 @@ struct MainWindow: View { // swiftlint:disable:this type_body_length
                 self.dismissWhatsNew(presentedWhatsNew)
             }
         }
+        .environment(\.navigationSwipeBackSuspended, self.isCommandBarPresented)
         .overlay {
             if self.supportsCommandBarUI, self.isCommandBarPresented {
                 ZStack {
