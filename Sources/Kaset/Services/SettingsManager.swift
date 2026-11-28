@@ -1,18 +1,16 @@
 import Foundation
 import Observation
 
-/// Manages user preferences persisted via UserDefaults.
 @MainActor
 @Observable
 final class SettingsManager {
     static let shared = SettingsManager()
     nonisolated static let defaultAmbientBackdropStyle: AmbientBackdropStyle = .soft
 
-    // MARK: - Settings Keys
-
     enum Keys {
         static let appearance = "settings.appearance"
         static let appSource = "settings.appSource"
+        static let appExperience = "settings.appExperience"
         static let showNowPlayingNotifications = "settings.showNowPlayingNotifications"
         static let defaultLaunchPage = "settings.defaultLaunchPage"
         static let hapticFeedbackEnabled = "settings.hapticFeedbackEnabled"
@@ -41,9 +39,6 @@ final class SettingsManager {
         #endif
     }
 
-    // MARK: - Launch Page Options
-
-    /// Available pages to launch the app with.
     enum LaunchPage: String, CaseIterable, Identifiable {
         case home
         case explore
@@ -71,7 +66,6 @@ final class SettingsManager {
             }
         }
 
-        /// Converts LaunchPage to NavigationItem for navigation.
         var navigationItem: NavigationItem {
             switch self {
             case .home: .home
@@ -81,14 +75,11 @@ final class SettingsManager {
             case .newReleases: .newReleases
             case .likedMusic: .likedMusic
             case .playlists: .library
-            case .lastUsed: .home // Fallback, actual value comes from lastUsedPage
+            case .lastUsed: .home
             }
         }
     }
 
-    // MARK: - Content Language
-
-    /// Available language options for app UI localization.
     enum ContentLanguage: String, CaseIterable, Identifiable {
         case system
         case arabic
@@ -138,7 +129,6 @@ final class SettingsManager {
             }
         }
 
-        /// The language code for bundle lookup, or `nil` for the system default.
         var languageCode: String? {
             switch self {
             case .system: nil
@@ -155,10 +145,6 @@ final class SettingsManager {
             case .portuguese: "pt"
             case .russian: "ru"
             case .spanish: "es"
-            // Chinese is distinguished by script, not region, matching Apple's
-            // localization identifiers. Verified against the InnerTube API: these
-            // same codes are valid `hl` values and return correctly-scripted
-            // responses, so no separate API mapping is needed.
             case .simplifiedChinese: "zh-Hans"
             case .swedish: "sv"
             case .traditionalChinese: "zh-Hant"
@@ -167,14 +153,10 @@ final class SettingsManager {
             }
         }
 
-        /// The language code for YouTube Music API requests (`hl` parameter).
-        /// Returns the explicit language code or derives one from the system locale,
-        /// falling back to `"en"`.
         var apiLanguageCode: String {
             self.apiLanguageCode(for: Locale.current)
         }
 
-        /// Resolves the API language code against an injectable system locale.
         func apiLanguageCode(for systemLocale: Locale) -> String {
             if let languageCode = self.languageCode {
                 return languageCode
@@ -192,7 +174,6 @@ final class SettingsManager {
             }
         }
 
-        /// The locale matching this language selection.
         var locale: Locale {
             if let code = self.languageCode {
                 Locale(identifier: code)
@@ -202,9 +183,6 @@ final class SettingsManager {
         }
     }
 
-    // MARK: - Media Control Style
-
-    /// Controls which buttons appear in the Now Playing widget (Control Center).
     enum MediaControlStyle: String, CaseIterable, Identifiable {
         case skipForwardBackward
         case nextPreviousTrack
@@ -221,9 +199,6 @@ final class SettingsManager {
         }
     }
 
-    // MARK: - Playback Audio Quality
-
-    /// Preferred audio quality for playback through the YouTube Music WebView.
     enum PlaybackAudioQuality: String, CaseIterable, Identifiable {
         case auto
         case low
@@ -244,238 +219,206 @@ final class SettingsManager {
         }
     }
 
-    // MARK: - Settings Properties
+    private let defaults: UserDefaults
+    private let applyLocalization: (String?) -> Void
 
-    /// App-wide light/dark override; `.system` follows macOS.
     var appearance: AppAppearance {
         didSet {
             guard self.appearance != oldValue else { return }
-            UserDefaults.standard.set(self.appearance.rawValue, forKey: Keys.appearance)
+            self.defaults.set(self.appearance.rawValue, forKey: Keys.appearance)
             self.appearance.apply()
         }
     }
 
-    /// The active content source (YouTube Music or regular YouTube).
     var appSource: AppSource {
         didSet {
-            UserDefaults.standard.set(self.appSource.rawValue, forKey: Keys.appSource)
+            let resolved = self.appExperience.resolvedSource(for: self.appSource)
+            if resolved != self.appSource {
+                self.appSource = resolved
+                return
+            }
+            self.defaults.set(self.appSource.rawValue, forKey: Keys.appSource)
         }
     }
 
-    /// Whether to show system notifications when the track changes.
-    var showNowPlayingNotifications: Bool {
+    var appExperience: AppExperience {
         didSet {
-            UserDefaults.standard.set(self.showNowPlayingNotifications, forKey: Keys.showNowPlayingNotifications)
-        }
-    }
-
-    /// The default page to show when the app launches.
-    var defaultLaunchPage: LaunchPage {
-        didSet {
-            UserDefaults.standard.set(self.defaultLaunchPage.rawValue, forKey: Keys.defaultLaunchPage)
-        }
-    }
-
-    /// Whether haptic feedback is enabled.
-    var hapticFeedbackEnabled: Bool {
-        didSet {
-            UserDefaults.standard.set(self.hapticFeedbackEnabled, forKey: Keys.hapticFeedbackEnabled)
-        }
-    }
-
-    /// Whether to remember shuffle/repeat settings across app restarts.
-    var rememberPlaybackSettings: Bool {
-        didSet {
-            UserDefaults.standard.set(self.rememberPlaybackSettings, forKey: Keys.rememberPlaybackSettings)
-            // Clear stale values when setting is disabled to prevent unexpected restoration
-            if !self.rememberPlaybackSettings {
-                UserDefaults.standard.removeObject(forKey: "playerShuffleEnabled")
-                UserDefaults.standard.removeObject(forKey: "playerShuffleMode")
-                UserDefaults.standard.removeObject(forKey: "playerRepeatMode")
+            self.defaults.set(self.appExperience.rawValue, forKey: Keys.appExperience)
+            if let enforcedSource = self.appExperience.enforcedSource, self.appSource != enforcedSource {
+                self.appSource = enforcedSource
             }
         }
     }
 
-    /// Which buttons to show in the Now Playing widget: skip forward/backward or next/previous track.
+    var showNowPlayingNotifications: Bool {
+        didSet {
+            self.defaults.set(self.showNowPlayingNotifications, forKey: Keys.showNowPlayingNotifications)
+        }
+    }
+
+    var defaultLaunchPage: LaunchPage {
+        didSet {
+            self.defaults.set(self.defaultLaunchPage.rawValue, forKey: Keys.defaultLaunchPage)
+        }
+    }
+
+    var hapticFeedbackEnabled: Bool {
+        didSet {
+            self.defaults.set(self.hapticFeedbackEnabled, forKey: Keys.hapticFeedbackEnabled)
+        }
+    }
+
+    var rememberPlaybackSettings: Bool {
+        didSet {
+            self.defaults.set(self.rememberPlaybackSettings, forKey: Keys.rememberPlaybackSettings)
+            if !self.rememberPlaybackSettings {
+                self.defaults.removeObject(forKey: "playerShuffleEnabled")
+                self.defaults.removeObject(forKey: "playerShuffleMode")
+                self.defaults.removeObject(forKey: "playerRepeatMode")
+            }
+        }
+    }
+
     var mediaControlStyle: MediaControlStyle {
         didSet {
-            UserDefaults.standard.set(self.mediaControlStyle.rawValue, forKey: Keys.mediaControlStyle)
+            self.defaults.set(self.mediaControlStyle.rawValue, forKey: Keys.mediaControlStyle)
         }
     }
 
-    /// Preferred audio quality for playback through the YouTube Music WebView.
     var playbackAudioQuality: PlaybackAudioQuality {
         didSet {
-            UserDefaults.standard.set(self.playbackAudioQuality.rawValue, forKey: Keys.playbackAudioQuality)
+            self.defaults.set(self.playbackAudioQuality.rawValue, forKey: Keys.playbackAudioQuality)
         }
     }
 
-    /// Per-service enabled flags stored as a dictionary.
     private var enabledServices: [String: Bool] {
         didSet {
-            UserDefaults.standard.set(self.enabledServices, forKey: Keys.enabledServices)
+            self.defaults.set(self.enabledServices, forKey: Keys.enabledServices)
         }
     }
 
-    /// Whether a specific scrobbling service is enabled by name.
     func isServiceEnabled(_ serviceName: String) -> Bool {
         self.enabledServices[serviceName] ?? false
     }
 
-    /// Sets the enabled state for a specific scrobbling service by name.
     func setServiceEnabled(_ serviceName: String, _ enabled: Bool) {
         self.enabledServices[serviceName] = enabled
     }
 
-    /// Whether Last.fm scrobbling is enabled (backward-compatible convenience).
     var lastFMEnabled: Bool {
         get { self.isServiceEnabled("Last.fm") }
         set { self.setServiceEnabled("Last.fm", newValue) }
     }
 
-    /// Percentage of track duration required before scrobbling (0.0–1.0).
     var scrobblePercentThreshold: Double {
         didSet {
-            UserDefaults.standard.set(self.scrobblePercentThreshold, forKey: Keys.scrobblePercentThreshold)
+            self.defaults.set(self.scrobblePercentThreshold, forKey: Keys.scrobblePercentThreshold)
         }
     }
 
-    /// Minimum seconds of play time before scrobbling (overrides percentage for long tracks).
     var scrobbleMinSeconds: TimeInterval {
         didSet {
-            UserDefaults.standard.set(self.scrobbleMinSeconds, forKey: Keys.scrobbleMinSeconds)
+            self.defaults.set(self.scrobbleMinSeconds, forKey: Keys.scrobbleMinSeconds)
         }
     }
 
-    /// The last page the user was on (for "Last Used" option).
     var lastUsedPage: LaunchPage = .home
 
-    /// Whether synced lyrics are preferred.
     var syncedLyricsEnabled: Bool {
         didSet {
-            UserDefaults.standard.set(self.syncedLyricsEnabled, forKey: Keys.syncedLyricsEnabled)
+            self.defaults.set(self.syncedLyricsEnabled, forKey: Keys.syncedLyricsEnabled)
         }
     }
 
-    /// Whether romanization of non-Latin lyrics is enabled.
     var romanizationEnabled: Bool {
         didSet {
-            UserDefaults.standard.set(self.romanizationEnabled, forKey: Keys.romanizationEnabled)
+            self.defaults.set(self.romanizationEnabled, forKey: Keys.romanizationEnabled)
         }
     }
 
-    /// Whether the mini player floats above other windows.
     var keepMiniPlayerOnTop: Bool {
         didSet {
-            UserDefaults.standard.set(self.keepMiniPlayerOnTop, forKey: Keys.keepMiniPlayerOnTop)
+            self.defaults.set(self.keepMiniPlayerOnTop, forKey: Keys.keepMiniPlayerOnTop)
         }
     }
 
-    /// Whether the regular YouTube video window floats above standard windows.
     var keepYouTubeVideoOnTop: Bool {
         didSet {
-            UserDefaults.standard.set(self.keepYouTubeVideoOnTop, forKey: Keys.keepYouTubeVideoOnTop)
+            self.defaults.set(self.keepYouTubeVideoOnTop, forKey: Keys.keepYouTubeVideoOnTop)
         }
     }
 
-    // MARK: - Smart Shuffle defaults & ranges (single source of truth)
-
-    /// Default cadence: insert a burst of suggestions every N originals.
     static let smartShuffleSuggestEveryNDefault = 3
-    /// Valid range for the insert-every-N cadence.
     static let smartShuffleSuggestEveryNRange = 1 ... 6
-    /// Default number of suggestions inserted at each slot.
     static let smartShuffleBurstDefault = 1
-    /// Valid range for the per-insertion burst.
     static let smartShuffleBurstRange = 1 ... 5
-    /// Default number of suggestions to keep queued ahead of the current track.
     static let smartShuffleSuggestionsAheadDefault = 20
-    /// Valid range for how many suggestions to keep queued ahead.
     static let smartShuffleSuggestionsAheadRange = 5 ... 100
 
     private static func clamp(_ value: Int, to range: ClosedRange<Int>) -> Int {
         min(max(value, range.lowerBound), range.upperBound)
     }
 
-    /// Whether Smart Shuffle (the third shuffle state) is available from the shuffle button.
     var smartShuffleEnabled: Bool {
         didSet {
-            UserDefaults.standard.set(self.smartShuffleEnabled, forKey: Keys.smartShuffleEnabled)
+            self.defaults.set(self.smartShuffleEnabled, forKey: Keys.smartShuffleEnabled)
         }
     }
 
-    /// Smart Shuffle interleave cadence: insert a burst of suggestions every N songs (1...6).
     var smartShuffleSuggestEveryN: Int {
         didSet {
             let clamped = Self.clamp(self.smartShuffleSuggestEveryN, to: Self.smartShuffleSuggestEveryNRange)
             if clamped != self.smartShuffleSuggestEveryN {
                 self.smartShuffleSuggestEveryN = clamped
             }
-            UserDefaults.standard.set(clamped, forKey: Keys.smartShuffleSuggestEveryN)
+            self.defaults.set(clamped, forKey: Keys.smartShuffleSuggestEveryN)
         }
     }
 
-    /// Smart Shuffle burst: how many suggestions to insert at each slot (1...5).
     var smartShuffleBurst: Int {
         didSet {
             let clamped = Self.clamp(self.smartShuffleBurst, to: Self.smartShuffleBurstRange)
             if clamped != self.smartShuffleBurst {
                 self.smartShuffleBurst = clamped
             }
-            UserDefaults.standard.set(clamped, forKey: Keys.smartShuffleBurst)
+            self.defaults.set(clamped, forKey: Keys.smartShuffleBurst)
         }
     }
 
-    /// Smart Shuffle: how many suggestions to keep queued ahead of the current track (5...100).
     var smartShuffleSuggestionsAhead: Int {
         didSet {
             let clamped = Self.clamp(self.smartShuffleSuggestionsAhead, to: Self.smartShuffleSuggestionsAheadRange)
             if clamped != self.smartShuffleSuggestionsAhead {
                 self.smartShuffleSuggestionsAhead = clamped
             }
-            UserDefaults.standard.set(clamped, forKey: Keys.smartShuffleSuggestionsAhead)
+            self.defaults.set(clamped, forKey: Keys.smartShuffleSuggestionsAhead)
         }
     }
 
-    /// Whether the ambient color backdrop is shown on the YouTube watch page.
-    /// Applies to regular YouTube videos only, not the Music experience.
     var ambientBackdropEnabled: Bool {
         didSet {
-            UserDefaults.standard.set(self.ambientBackdropEnabled, forKey: Keys.ambientBackdropEnabled)
+            self.defaults.set(self.ambientBackdropEnabled, forKey: Keys.ambientBackdropEnabled)
         }
     }
 
-    /// The chosen ambient backdrop style when the feature is enabled.
     var ambientBackdropStyle: AmbientBackdropStyle {
         didSet {
-            UserDefaults.standard.set(self.ambientBackdropStyle.rawValue, forKey: Keys.ambientBackdropStyle)
+            self.defaults.set(self.ambientBackdropStyle.rawValue, forKey: Keys.ambientBackdropStyle)
         }
     }
 
-    /// Whether a playing YouTube video pops out into the floating window when
-    /// the user navigates away from the inline watch view. When disabled,
-    /// playback stops instead. Applies to regular YouTube videos only, not the
-    /// Music experience.
     var popOutVideoOnNavigateAway: Bool {
         didSet {
-            UserDefaults.standard.set(self.popOutVideoOnNavigateAway, forKey: Keys.popOutVideoOnNavigateAway)
+            self.defaults.set(self.popOutVideoOnNavigateAway, forKey: Keys.popOutVideoOnNavigateAway)
         }
     }
 
-    /// Whether the YouTube player controls overlay the docked watch-page video,
-    /// auto-hiding like a regular video player, instead of sitting in the bar at
-    /// the bottom of the window. Applies to regular YouTube videos only, not the
-    /// Music experience.
     var showYouTubeControlsOnVideo: Bool {
         didSet {
-            UserDefaults.standard.set(self.showYouTubeControlsOnVideo, forKey: Keys.showYouTubeControlsOnVideo)
+            self.defaults.set(self.showYouTubeControlsOnVideo, forKey: Keys.showYouTubeControlsOnVideo)
         }
     }
 
-    /// The style the YouTube watch page should request: the chosen style when
-    /// enabled, `.off` when the feature is disabled. Runtime energy/accessibility
-    /// downgrades are applied inside `AmbientVideoBackdrop`, which observes those
-    /// external states directly.
     var resolvedAmbientStyle: AmbientBackdropStyle {
         Self.resolveAmbientStyle(
             enabled: self.ambientBackdropEnabled,
@@ -491,28 +434,23 @@ final class SettingsManager {
         return preferredStyle
     }
 
-    /// The language used for the app interface and API content.
     var contentLanguage: ContentLanguage {
         didSet {
-            UserDefaults.standard.set(self.contentLanguage.rawValue, forKey: Keys.contentLanguage)
-            AppLocalization.setLanguage(self.contentLanguage.languageCode)
+            self.defaults.set(self.contentLanguage.rawValue, forKey: Keys.contentLanguage)
+            self.applyLocalization(self.contentLanguage.languageCode)
             APICache.shared.invalidateAll()
         }
     }
 
     #if DEBUG
-        /// Debug-only switch that forces the app to render macOS 15 fallback UI on newer OS versions.
         var useLegacyMacOS15UI: Bool {
             didSet {
-                UserDefaults.standard.set(self.useLegacyMacOS15UI, forKey: Keys.useLegacyMacOS15UI)
+                self.defaults.set(self.useLegacyMacOS15UI, forKey: Keys.useLegacyMacOS15UI)
             }
         }
     #else
-        /// Release builds always use the native UI for the host OS.
         let useLegacyMacOS15UI = false
     #endif
-
-    // MARK: - Initialization
 
     static func loadKeepYouTubeVideoOnTop(from defaults: UserDefaults) -> Bool {
         defaults.object(forKey: Keys.keepYouTubeVideoOnTop) as? Bool ?? false
@@ -526,50 +464,64 @@ final class SettingsManager {
         defaults.string(forKey: Keys.appearance).flatMap(AppAppearance.init(rawValue:)) ?? .system
     }
 
-    private init() {
-        // Load persisted settings or use defaults
-        self.appearance = Self.loadAppearance(from: UserDefaults.standard)
-        self.showNowPlayingNotifications = UserDefaults.standard.object(forKey: Keys.showNowPlayingNotifications) as? Bool ?? true
-        self.hapticFeedbackEnabled = UserDefaults.standard.object(forKey: Keys.hapticFeedbackEnabled) as? Bool ?? true
-        self.rememberPlaybackSettings = UserDefaults.standard.object(forKey: Keys.rememberPlaybackSettings) as? Bool ?? false
+    static func loadAppExperience(from defaults: UserDefaults) -> AppExperience {
+        defaults.string(forKey: Keys.appExperience).flatMap(AppExperience.init(rawValue:)) ?? .both
+    }
 
-        // Load per-service enabled flags, migrating from legacy lastFMEnabled if needed
-        if let stored = UserDefaults.standard.dictionary(forKey: Keys.enabledServices) as? [String: Bool] {
+    static func loadAppSource(from defaults: UserDefaults, experience: AppExperience) -> AppSource {
+        let stored = defaults.string(forKey: Keys.appSource).flatMap(AppSource.init(rawValue:)) ?? .music
+        return experience.resolvedSource(for: stored)
+    }
+
+    init(
+        defaults: UserDefaults = .standard,
+        applyLocalization: ((String?) -> Void)? = nil
+    ) {
+        self.defaults = defaults
+        self.applyLocalization = applyLocalization ?? { languageCode in
+            if defaults === UserDefaults.standard {
+                AppLocalization.setLanguage(languageCode)
+            }
+        }
+        self.appearance = Self.loadAppearance(from: defaults)
+        self.showNowPlayingNotifications = defaults.object(forKey: Keys.showNowPlayingNotifications) as? Bool ?? true
+        self.hapticFeedbackEnabled = defaults.object(forKey: Keys.hapticFeedbackEnabled) as? Bool ?? true
+        self.rememberPlaybackSettings = defaults.object(forKey: Keys.rememberPlaybackSettings) as? Bool ?? false
+
+        if let stored = defaults.dictionary(forKey: Keys.enabledServices) as? [String: Bool] {
             self.enabledServices = stored
-        } else if let legacyEnabled = UserDefaults.standard.object(forKey: Keys.lastFMEnabled) as? Bool {
-            // Migrate from single-service flag to dictionary
+        } else if let legacyEnabled = defaults.object(forKey: Keys.lastFMEnabled) as? Bool {
             self.enabledServices = ["Last.fm": legacyEnabled]
         } else {
             self.enabledServices = [:]
         }
-        self.scrobblePercentThreshold = UserDefaults.standard.object(forKey: Keys.scrobblePercentThreshold) as? Double ?? 0.5
-        self.scrobbleMinSeconds = UserDefaults.standard.object(forKey: Keys.scrobbleMinSeconds) as? Double ?? 240
-        self.syncedLyricsEnabled = UserDefaults.standard.object(forKey: Keys.syncedLyricsEnabled) as? Bool ?? true
-        self.romanizationEnabled = UserDefaults.standard.object(forKey: Keys.romanizationEnabled) as? Bool ?? true
-        self.keepMiniPlayerOnTop = UserDefaults.standard.object(forKey: Keys.keepMiniPlayerOnTop) as? Bool ?? false
-        self.keepYouTubeVideoOnTop = Self.loadKeepYouTubeVideoOnTop(from: UserDefaults.standard)
-        self.smartShuffleEnabled = UserDefaults.standard.object(forKey: Keys.smartShuffleEnabled) as? Bool ?? true
-        // Property observers do not fire for assignments in init, so clamp persisted values here too.
+        self.scrobblePercentThreshold = defaults.object(forKey: Keys.scrobblePercentThreshold) as? Double ?? 0.5
+        self.scrobbleMinSeconds = defaults.object(forKey: Keys.scrobbleMinSeconds) as? Double ?? 240
+        self.syncedLyricsEnabled = defaults.object(forKey: Keys.syncedLyricsEnabled) as? Bool ?? true
+        self.romanizationEnabled = defaults.object(forKey: Keys.romanizationEnabled) as? Bool ?? true
+        self.keepMiniPlayerOnTop = defaults.object(forKey: Keys.keepMiniPlayerOnTop) as? Bool ?? false
+        self.keepYouTubeVideoOnTop = Self.loadKeepYouTubeVideoOnTop(from: defaults)
+        self.smartShuffleEnabled = defaults.object(forKey: Keys.smartShuffleEnabled) as? Bool ?? true
         self.smartShuffleSuggestEveryN = Self.clamp(
-            UserDefaults.standard.object(forKey: Keys.smartShuffleSuggestEveryN) as? Int ?? Self.smartShuffleSuggestEveryNDefault,
+            defaults.object(forKey: Keys.smartShuffleSuggestEveryN) as? Int ?? Self.smartShuffleSuggestEveryNDefault,
             to: Self.smartShuffleSuggestEveryNRange
         )
         self.smartShuffleBurst = Self.clamp(
-            UserDefaults.standard.object(forKey: Keys.smartShuffleBurst) as? Int ?? Self.smartShuffleBurstDefault,
+            defaults.object(forKey: Keys.smartShuffleBurst) as? Int ?? Self.smartShuffleBurstDefault,
             to: Self.smartShuffleBurstRange
         )
         self.smartShuffleSuggestionsAhead = Self.clamp(
-            UserDefaults.standard.object(forKey: Keys.smartShuffleSuggestionsAhead) as? Int ?? Self.smartShuffleSuggestionsAheadDefault,
+            defaults.object(forKey: Keys.smartShuffleSuggestionsAhead) as? Int ?? Self.smartShuffleSuggestionsAheadDefault,
             to: Self.smartShuffleSuggestionsAheadRange
         )
-        self.ambientBackdropEnabled = UserDefaults.standard.object(forKey: Keys.ambientBackdropEnabled) as? Bool ?? true
-        self.popOutVideoOnNavigateAway = UserDefaults.standard.object(forKey: Keys.popOutVideoOnNavigateAway) as? Bool ?? true
-        self.showYouTubeControlsOnVideo = Self.loadShowYouTubeControlsOnVideo(from: UserDefaults.standard)
+        self.ambientBackdropEnabled = defaults.object(forKey: Keys.ambientBackdropEnabled) as? Bool ?? true
+        self.popOutVideoOnNavigateAway = defaults.object(forKey: Keys.popOutVideoOnNavigateAway) as? Bool ?? true
+        self.showYouTubeControlsOnVideo = Self.loadShowYouTubeControlsOnVideo(from: defaults)
         #if DEBUG
-            self.useLegacyMacOS15UI = UserDefaults.standard.object(forKey: Keys.useLegacyMacOS15UI) as? Bool ?? false
+            self.useLegacyMacOS15UI = defaults.object(forKey: Keys.useLegacyMacOS15UI) as? Bool ?? false
         #endif
 
-        if let rawValue = UserDefaults.standard.string(forKey: Keys.mediaControlStyle),
+        if let rawValue = defaults.string(forKey: Keys.mediaControlStyle),
            let style = MediaControlStyle(rawValue: rawValue)
         {
             self.mediaControlStyle = style
@@ -577,7 +529,7 @@ final class SettingsManager {
             self.mediaControlStyle = .nextPreviousTrack
         }
 
-        if let rawValue = UserDefaults.standard.string(forKey: Keys.playbackAudioQuality),
+        if let rawValue = defaults.string(forKey: Keys.playbackAudioQuality),
            let quality = PlaybackAudioQuality(rawValue: rawValue)
         {
             self.playbackAudioQuality = quality
@@ -585,7 +537,7 @@ final class SettingsManager {
             self.playbackAudioQuality = .auto
         }
 
-        if let rawValue = UserDefaults.standard.string(forKey: Keys.ambientBackdropStyle),
+        if let rawValue = defaults.string(forKey: Keys.ambientBackdropStyle),
            let style = AmbientBackdropStyle(rawValue: rawValue),
            style != .off
         {
@@ -594,7 +546,7 @@ final class SettingsManager {
             self.ambientBackdropStyle = Self.defaultAmbientBackdropStyle
         }
 
-        if let rawValue = UserDefaults.standard.string(forKey: Keys.defaultLaunchPage),
+        if let rawValue = defaults.string(forKey: Keys.defaultLaunchPage),
            let page = LaunchPage(rawValue: rawValue)
         {
             self.defaultLaunchPage = page
@@ -602,7 +554,7 @@ final class SettingsManager {
             self.defaultLaunchPage = .home
         }
 
-        if let rawValue = UserDefaults.standard.string(forKey: Keys.contentLanguage),
+        if let rawValue = defaults.string(forKey: Keys.contentLanguage),
            let language = ContentLanguage(rawValue: rawValue)
         {
             self.contentLanguage = language
@@ -610,28 +562,22 @@ final class SettingsManager {
             self.contentLanguage = .system
         }
 
-        if let rawValue = UserDefaults.standard.string(forKey: Keys.appSource),
-           let source = AppSource(rawValue: rawValue)
-        {
-            self.appSource = source
-        } else {
-            self.appSource = .music
-        }
+        let experience = Self.loadAppExperience(from: defaults)
+        let source = Self.loadAppSource(from: defaults, experience: experience)
+        self.appExperience = experience
+        self.appSource = source
+        defaults.set(source.rawValue, forKey: Keys.appSource)
 
-        AppLocalization.setLanguage(self.contentLanguage.languageCode)
+        self.applyLocalization(self.contentLanguage.languageCode)
 
-        // Persist migration from legacy lastFMEnabled key (must run after all properties initialized)
-        if UserDefaults.standard.object(forKey: Keys.enabledServices) == nil,
-           UserDefaults.standard.object(forKey: Keys.lastFMEnabled) != nil
+        if defaults.object(forKey: Keys.enabledServices) == nil,
+           defaults.object(forKey: Keys.lastFMEnabled) != nil
         {
-            UserDefaults.standard.set(self.enabledServices, forKey: Keys.enabledServices)
-            UserDefaults.standard.removeObject(forKey: Keys.lastFMEnabled)
+            defaults.set(self.enabledServices, forKey: Keys.enabledServices)
+            defaults.removeObject(forKey: Keys.lastFMEnabled)
         }
     }
 
-    // MARK: - Computed Properties
-
-    /// Returns the page to navigate to on launch based on settings.
     var launchPage: LaunchPage {
         switch self.defaultLaunchPage {
         case .lastUsed:
@@ -641,7 +587,6 @@ final class SettingsManager {
         }
     }
 
-    /// Returns the NavigationItem to use on app launch.
     var launchNavigationItem: NavigationItem {
         self.launchPage.navigationItem
     }

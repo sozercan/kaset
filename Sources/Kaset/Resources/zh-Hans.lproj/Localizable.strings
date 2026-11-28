@@ -1,8 +1,6 @@
 "Ad" = "广告";
 "Advertisement" = "广告";
 
-// Localizable.strings
-
 "\"Live\" shifts the colors as the video plays; the others stay constant" = "“实时”会随视频播放变换颜色，其他样式则保持不变";
 "%lld songs" = "%lld 首歌曲";
 "%lld songs listened today" = "今日已听 %lld 首歌曲";
@@ -160,6 +158,7 @@
 "Equalizer is processing Kaset's audio output." = "均衡器正在处理 Kaset 的音频输出。";
 "Error: %@" = "错误：%@";
 "Exit Guest Mode" = "退出访客模式";
+"Exit full view" = "退出全屏视图";
 "Expand Ask Gemini" = "展开询问 Gemini";
 "Explain lyrics with AI" = "用 AI 解读歌词";
 "Explicit" = "露骨内容";
@@ -221,6 +220,7 @@
 "Kaset could not remove saved sign-in data. Try signing out again before quitting." = "Kaset 无法移除已保存的登录数据。请在退出前重新尝试退出登录。";
 "Kaset could not safely clear saved sign-in data. Retry before signing in again." = "Kaset 无法安全地清除已保存的登录数据。请重试后再登录。";
 "Number %lld, %@" = "第 %1$lld 名，%2$@";
+"Playback speed" = "播放速度";
 "Sign-In Temporarily Unavailable" = "暂时无法登录";
 "Kaset could not read saved sign-in data. Retry to restore your session." = "Kaset 无法读取已保存的登录数据。请重试以恢复会话。";
 "Kaset creates fresh AI sessions per request. Refresh the status if Apple Intelligence finishes downloading or becomes available while the app is open." = "Kaset 会为每个请求创建全新的 AI 会话。如果 Apple Intelligence 在应用运行期间完成下载或变为可用，请刷新状态。";
@@ -576,7 +576,6 @@
 "songs" = "首歌曲";
 "tracks" = "首曲目";
 
-// Appearance
 "Appearance" = "外观";
 "App Appearance" = "应用外观";
 "Choose light or dark mode for Kaset, or match the macOS setting" = "为 Kaset 选择浅色或深色模式，或跟随 macOS 设置";
@@ -584,7 +583,6 @@
 "Light Mode" = "浅色模式";
 "Dark Mode" = "深色模式";
 
-// App Intents (Shortcuts, Siri, Spotlight)
 "Play Music" = "播放音乐";
 "Play Song" = "播放歌曲";
 "Play Playlist" = "播放播放列表";
@@ -631,7 +629,6 @@
 "Couldn't play “%@”." = "无法播放“%@”。";
 "Couldn't rate “%@”." = "无法评价“%@”。";
 
-// Extension permission review
 "The extension could not be read. Remove it and add it again." = "无法读取扩展。请将其移除后重新添加。";
 "The extension's access changed. Review it again before enabling it." = "扩展的访问权限已更改。请在启用前重新审核。";
 "Extension Error" = "扩展错误";
@@ -688,7 +685,17 @@
 "Request a connection to its companion app." = "请求连接到其配套应用。";
 "It could read and share information shown while you’re signed in. Only turn it on if you trust it." = "它可能会读取并共享你登录期间显示的信息。请仅在你信任它时启用。";
 
-// YouTube search history
+"App Mode" = "应用模式";
+"Choose whether to show YouTube Music, YouTube, or both" = "选择显示 YouTube Music、YouTube 还是两者同时显示";
+"Music & YouTube" = "音乐与 YouTube";
+"Music Only" = "仅音乐";
+"YouTube Only" = "仅 YouTube";
+"YouTube Music is disabled in Kaset's App Mode settings." = "已在 Kaset 的应用模式设置中停用 YouTube Music。";
+"Applying..." = "正在应用...";
+"Remove Suggested Tracks" = "移除建议曲目";
+"This playlist cannot be edited." = "无法编辑此播放列表。";
+"Selected tracks cannot be removed from this playlist." = "无法从此播放列表中移除所选曲目。";
+"Could not remove all suggested tracks from the playlist." = "无法从播放列表中移除所有建议曲目。";
 "Recent searches" = "最近搜索";
 "YouTube search history" = "YouTube 搜索记录";
 "Manage" = "管理";

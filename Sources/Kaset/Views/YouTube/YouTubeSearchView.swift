@@ -1,8 +1,5 @@
 import SwiftUI
 
-// MARK: - YouTubeSearchView
-
-/// YouTube search: query field, result-kind filter, and mixed result list.
 struct YouTubeSearchView: View {
     @Bindable var viewModel: YouTubeSearchViewModel
     @FocusState private var isSearchFieldFocused: Bool
@@ -84,8 +81,6 @@ struct YouTubeSearchView: View {
         }
         return false
     }
-
-    // MARK: - Header
 
     private var searchHeader: some View {
         VStack(spacing: 10) {
@@ -250,8 +245,6 @@ struct YouTubeSearchView: View {
         }
     }
 
-    // MARK: - Results
-
     private var resultsList: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 12) {
@@ -310,8 +303,6 @@ struct YouTubeSearchView: View {
             .padding(.top, 8)
     }
 }
-
-// MARK: - AccessibilityID Additions
 
 extension AccessibilityID.YouTubeContent {
     static let searchField = "youtubeContent.searchField"

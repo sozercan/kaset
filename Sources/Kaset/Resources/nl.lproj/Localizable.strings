@@ -1,8 +1,6 @@
 "Ad" = "Advertentie";
 "Advertisement" = "Advertentie";
 
-// Localizable.strings
-
 "%lld songs" = "%lld nummers";
 "%lld songs listened today" = "%lld nummers vandaag beluisterd";
 "\"Live\" shifts the colors as the video plays; the others stay constant" = "\"Live\" laat de kleuren mee veranderen terwijl de video afspeelt; de andere blijven constant";
@@ -155,6 +153,7 @@
 "Equalizer is processing Kaset's audio output." = "De equalizer verwerkt de audio-uitvoer van Kaset.";
 "Error: %@" = "Fout: %@";
 "Exit Guest Mode" = "Gastmodus verlaten";
+"Exit full view" = "Volledige weergave sluiten";
 "Explain lyrics with AI" = "Leg songteksten uit met AI";
 "Explicit" = "Expliciet";
 "Explore" = "Verkennen";
@@ -216,6 +215,7 @@
 "Kaset works without login for public browsing, search, and playback. Sign in to access personal music collections." = "Kaset werkt zonder inloggen voor openbaar bladeren, zoeken en afspelen. Log in voor toegang tot persoonlijke muziekcollecties.";
 "Kaset works without login for public YouTube search, discovery, and playback. Sign in to access personal video collections." = "Kaset werkt zonder inloggen voor openbare YouTube-zoekopdrachten, ontdekking en weergave. Log in voor toegang tot persoonlijke videocollecties.";
 "Kaset could not safely clear saved sign-in data. Retry before signing in again." = "Kaset kon de opgeslagen aanmeldgegevens niet veilig wissen. Probeer het opnieuw voordat je je weer aanmeldt.";
+"Playback speed" = "Afspeelsnelheid";
 "Sign-In Temporarily Unavailable" = "Aanmelden tijdelijk niet beschikbaar";
 "Kaset could not read saved sign-in data. Retry to restore your session." = "Kaset kon de opgeslagen aanmeldgegevens niet lezen. Probeer het opnieuw om je sessie te herstellen.";
 "Kaset could not remove saved sign-in data. Try signing out again before quitting." = "Kaset kon de opgeslagen aanmeldgegevens niet verwijderen. Probeer opnieuw af te melden voordat je stopt.";
@@ -557,7 +557,6 @@
 "YouTube" = "YouTube";
 "YouTube video" = "YouTube-video";
 
-// YouTube Ask Gemini
 "Ask Gemini" = "Vraag Gemini";
 "Ask about this video..." = "Vraag iets over deze video…";
 "Ask anything about this video..." = "Vraag alles over deze video…";
@@ -578,7 +577,6 @@
 "Ask Gemini response ready" = "Antwoord van Vraag Gemini is klaar";
 "New Ask Gemini chat ready" = "Nieuwe chat met Vraag Gemini is klaar";
 
-// Appearance
 "Appearance" = "Weergave";
 "App Appearance" = "App-weergave";
 "Choose light or dark mode for Kaset, or match the macOS setting" = "Kies de lichte of donkere modus voor Kaset, of volg de macOS-instelling";
@@ -586,7 +584,6 @@
 "Light Mode" = "Lichte modus";
 "Dark Mode" = "Donkere modus";
 
-// App Intents (Shortcuts, Siri, Spotlight)
 "Play Music" = "Muziek afspelen";
 "Play Song" = "Nummer afspelen";
 "Play Playlist" = "Afspeellijst afspelen";
@@ -633,7 +630,6 @@
 "Couldn't play “%@”." = "Kon ‘%@’ niet afspelen.";
 "Couldn't rate “%@”." = "Kon ‘%@’ niet beoordelen.";
 
-// Extension permission review
 "The extension could not be read. Remove it and add it again." = "De extensie kan niet worden gelezen. Verwijder de extensie en voeg deze opnieuw toe.";
 "The extension's access changed. Review it again before enabling it." = "De toegang van de extensie is gewijzigd. Controleer de extensie opnieuw voordat je deze inschakelt.";
 "Extension Error" = "Extensiefout";
@@ -690,7 +686,17 @@
 "Request a connection to its companion app." = "Een verbinding aanvragen met de bijbehorende app.";
 "It could read and share information shown while you’re signed in. Only turn it on if you trust it." = "De extensie zou informatie kunnen lezen en delen die wordt getoond terwijl je bent ingelogd. Schakel deze alleen in als je de extensie vertrouwt.";
 
-// YouTube search history
+"App Mode" = "App-modus";
+"Choose whether to show YouTube Music, YouTube, or both" = "Kies of je YouTube Music, YouTube of beide wilt tonen";
+"Music & YouTube" = "Muziek en YouTube";
+"Music Only" = "Alleen muziek";
+"YouTube Only" = "Alleen YouTube";
+"YouTube Music is disabled in Kaset's App Mode settings." = "YouTube Music is uitgeschakeld in de App-modus-instellingen van Kaset.";
+"Applying..." = "Toepassen...";
+"Remove Suggested Tracks" = "Voorgestelde nummers verwijderen";
+"This playlist cannot be edited." = "Deze afspeellijst kan niet worden bewerkt.";
+"Selected tracks cannot be removed from this playlist." = "Geselecteerde nummers kunnen niet uit deze afspeellijst worden verwijderd.";
+"Could not remove all suggested tracks from the playlist." = "Kon niet alle voorgestelde nummers uit de afspeellijst verwijderen.";
 "Recent searches" = "Recente zoekopdrachten";
 "YouTube search history" = "YouTube-zoekgeschiedenis";
 "Manage" = "Beheren";
