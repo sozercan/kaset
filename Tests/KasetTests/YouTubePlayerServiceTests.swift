@@ -1681,6 +1681,7 @@ extension YouTubePlayerServiceTests {
             sut.reloadCurrentVideoForIdentitySwitch()
         }
         await self.sut.refreshAudioTrackOptions()
+        #expect(self.sut.audioTracks.isEmpty)
         #expect(self.sut.activeAudioTrackID == nil)
 
         self.controller.activeAudioTrackID = "en.4"
@@ -1695,6 +1696,7 @@ extension YouTubePlayerServiceTests {
         for _ in 0 ..< 200 where self.sut.activeAudioTrackID == nil {
             await Task.yield()
         }
+        #expect(self.sut.audioTracks.map(\.id) == ["en.4", "ru.3"])
         #expect(self.sut.activeAudioTrackID == "en.4")
     }
 
