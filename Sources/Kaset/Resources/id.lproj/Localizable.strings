@@ -697,3 +697,10 @@
 "This playlist cannot be edited." = "Playlist ini tidak dapat diedit.";
 "Selected tracks cannot be removed from this playlist." = "Lagu yang dipilih tidak dapat dihapus dari playlist ini.";
 "Could not remove all suggested tracks from the playlist." = "Tidak dapat menghapus semua lagu yang disarankan dari playlist.";
+"Recent searches" = "Penelusuran terbaru";
+"YouTube search history" = "Histori penelusuran YouTube";
+"Manage" = "Kelola";
+"Review and delete YouTube search history in your Google Account" = "Tinjau dan hapus histori penelusuran YouTube di Akun Google Anda";
+"Remove from search history" = "Hapus dari histori penelusuran";
+"Remove “%@” from search history" = "Hapus “%@” dari histori penelusuran";
+"Couldn't update YouTube search history." = "Tidak dapat memperbarui histori penelusuran YouTube.";

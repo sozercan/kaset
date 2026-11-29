@@ -695,3 +695,10 @@
 "This playlist cannot be edited." = "このプレイリストは編集できません。";
 "Selected tracks cannot be removed from this playlist." = "選択した曲はこのプレイリストから削除できません。";
 "Could not remove all suggested tracks from the playlist." = "提案された曲をすべてプレイリストから削除できませんでした。";
+"Recent searches" = "最近の検索";
+"YouTube search history" = "YouTube の検索履歴";
+"Manage" = "管理";
+"Review and delete YouTube search history in your Google Account" = "Google アカウントで YouTube の検索履歴を確認・削除します";
+"Remove from search history" = "検索履歴から削除";
+"Remove “%@” from search history" = "「%@」を検索履歴から削除";
+"Couldn't update YouTube search history." = "YouTube の検索履歴を更新できませんでした。";

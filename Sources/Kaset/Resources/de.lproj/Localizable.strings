@@ -697,3 +697,10 @@
 "This playlist cannot be edited." = "Diese Playlist kann nicht bearbeitet werden.";
 "Selected tracks cannot be removed from this playlist." = "Die ausgewählten Titel können nicht aus dieser Playlist entfernt werden.";
 "Could not remove all suggested tracks from the playlist." = "Es konnten nicht alle vorgeschlagenen Titel aus der Playlist entfernt werden.";
+"Recent searches" = "Letzte Suchanfragen";
+"YouTube search history" = "YouTube-Suchverlauf";
+"Manage" = "Verwalten";
+"Review and delete YouTube search history in your Google Account" = "YouTube-Suchverlauf in deinem Google-Konto ansehen und löschen";
+"Remove from search history" = "Aus dem Suchverlauf entfernen";
+"Remove “%@” from search history" = "„%@“ aus dem Suchverlauf entfernen";
+"Couldn't update YouTube search history." = "YouTube-Suchverlauf konnte nicht aktualisiert werden.";

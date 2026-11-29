@@ -697,3 +697,10 @@
 "This playlist cannot be edited." = "لا يمكن تعديل قائمة التشغيل هذه.";
 "Selected tracks cannot be removed from this playlist." = "لا يمكن إزالة المقاطع المحددة من قائمة التشغيل هذه.";
 "Could not remove all suggested tracks from the playlist." = "تعذرت إزالة جميع المقاطع المقترحة من قائمة التشغيل.";
+"Recent searches" = "عمليات البحث الأخيرة";
+"YouTube search history" = "سجل البحث على YouTube";
+"Manage" = "إدارة";
+"Review and delete YouTube search history in your Google Account" = "راجِع سجل البحث على YouTube واحذفه في حسابك على Google";
+"Remove from search history" = "إزالة من سجل البحث";
+"Remove “%@” from search history" = "إزالة ”%@“ من سجل البحث";
+"Couldn't update YouTube search history." = "تعذّر تحديث سجل البحث على YouTube.";

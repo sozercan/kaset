@@ -25,7 +25,15 @@ final class MockYouTubeClient: YouTubeClientProtocol {
 
     var error: Error?
 
+    var accountSearchHistory: [String] = []
+    var searchHistoryError: Error?
+    var beforeSearchHistoryReturn: (@MainActor () async -> Void)?
+    var searchHistoryLoadError: Error?
+    var beforeSearchHistoryRemoval: (@MainActor (String) async -> Void)?
+
     private(set) var homeFeedCallCount = 0
+    private(set) var searchHistoryCallCount = 0
+    private(set) var removedSearchHistoryEntries: [String] = []
     private(set) var homeBundleForceRefreshes: [Bool] = []
     private(set) var searchCallCount = 0
     private(set) var lastSearchQuery: String?
@@ -485,6 +493,25 @@ final class MockYouTubeClient: YouTubeClientProtocol {
             throw error
         }
         self.watchLaterRemovals.append(videoId)
+    }
+
+    func getSearchHistory() async throws -> [String] {
+        self.searchHistoryCallCount += 1
+        if let error = self.searchHistoryLoadError ?? self.searchHistoryError ?? self.error {
+            throw error
+        }
+        let history = self.accountSearchHistory
+        await self.beforeSearchHistoryReturn?()
+        return history
+    }
+
+    func removeSearchHistoryEntry(query: String) async throws {
+        await self.beforeSearchHistoryRemoval?(query)
+        if let error = self.searchHistoryError ?? self.error {
+            throw error
+        }
+        self.removedSearchHistoryEntries.append(query)
+        self.accountSearchHistory.removeAll { $0 == query }
     }
 
     nonisolated static func makeVideo(
