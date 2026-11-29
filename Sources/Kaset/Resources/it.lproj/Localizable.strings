@@ -702,3 +702,10 @@
 "This playlist cannot be edited." = "Questa playlist non può essere modificata.";
 "Selected tracks cannot be removed from this playlist." = "I brani selezionati non possono essere rimossi da questa playlist.";
 "Could not remove all suggested tracks from the playlist." = "Impossibile rimuovere tutti i brani suggeriti dalla playlist.";
+"Recent searches" = "Ricerche recenti";
+"YouTube search history" = "Cronologia delle ricerche di YouTube";
+"Manage" = "Gestisci";
+"Review and delete YouTube search history in your Google Account" = "Rivedi ed elimina la cronologia delle ricerche di YouTube nel tuo account Google";
+"Remove from search history" = "Rimuovi dalla cronologia delle ricerche";
+"Remove “%@” from search history" = "Rimuovi “%@” dalla cronologia delle ricerche";
+"Couldn't update YouTube search history." = "Impossibile aggiornare la cronologia delle ricerche di YouTube.";

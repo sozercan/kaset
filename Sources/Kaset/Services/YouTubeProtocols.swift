@@ -78,6 +78,10 @@ protocol YouTubeClientProtocol: Sendable {
     func addToWatchLater(videoId: String) async throws
 
     func removeFromWatchLater(videoId: String) async throws
+
+    func getSearchHistory() async throws -> [String]
+
+    func removeSearchHistoryEntry(query: String) async throws
 }
 
 extension YouTubeClientProtocol {
