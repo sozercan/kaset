@@ -271,6 +271,39 @@ struct YouTubeHomeFeedbackTests {
         #expect(self.sut.lastDismissal == nil)
     }
 
+    @Test("Undo restores cards filtered from a grid refreshed after the dismissal")
+    func undoRestoresRefreshedGridCards() async {
+        let first = [Self.video("a", channel: "UC1"), Self.video("c", channel: "UC2")]
+        await self.loadHome(videos: first)
+        await self.sut.sendFeedback(Self.action(.dontRecommendChannel), for: first[0])
+
+        self.mockClient.homeFeed = YouTubeFeed(
+            videos: [Self.video("b", channel: "UC1"), Self.video("c", channel: "UC2")],
+            continuation: nil
+        )
+        await self.sut.refresh()
+        #expect(self.sut.videos.map(\.videoId) == ["c"])
+
+        await self.sut.undoLastDismissal()
+
+        #expect(self.sut.videos.map(\.videoId) == ["a", "b", "c"])
+    }
+
+    @Test("Undo for a replaced confirmation sends nothing")
+    func staleUndoIsIgnored() async throws {
+        let videos = [Self.video("a", channel: "UC1"), Self.video("b", channel: "UC2")]
+        await self.loadHome(videos: videos)
+        await self.sut.sendFeedback(Self.action(.notInterested), for: videos[0])
+        let first = try #require(self.sut.lastDismissal)
+        await self.sut.sendFeedback(Self.action(.notInterested, token: "mock-feedback-2"), for: videos[1])
+
+        await self.sut.undoLastDismissal(id: first.id)
+
+        #expect(self.mockClient.sentFeedbackTokens == ["mock-feedback", "mock-feedback-2"])
+        #expect(self.sut.videos.isEmpty)
+        #expect(self.sut.lastDismissal != nil)
+    }
+
     @Test("Undo restores cards even if the confirmation closes while the request is in flight")
     func undoSurvivesClosedConfirmation() async throws {
         let videos = [Self.video("a", channel: "UC1"), Self.video("b", channel: "UC2")]
@@ -489,13 +522,15 @@ struct YouTubeHomeFeedbackTests {
         await self.sut.sendFeedback(Self.action(.notInterested), for: videos[0])
         let dismissal = try #require(self.sut.lastDismissal)
         var wasUndoing = false
-        self.mockClient.beforeFeedbackReturn = { [sut = self.sut] in
+        self.mockClient.beforeFeedbackCheck = { [sut = self.sut] in
             wasUndoing = sut.isUndoingDismissal
         }
         self.mockClient.feedbackError = YTMusicError.networkError(underlying: URLError(.timedOut))
 
         await self.sut.undoLastDismissal()
 
+        #expect(wasUndoing)
+        wasUndoing = false
         #expect(self.sut.lastDismissal?.id == dismissal.id)
         #expect(self.sut.isUndoingDismissal == false)
         #expect(self.sut.feedbackFailureCount == 1)

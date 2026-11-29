@@ -1,11 +1,13 @@
 import SwiftUI
 
 struct YouTubeFeedbackContextMenu: ViewModifier {
+    @Environment(AuthService.self) private var authService
+
     let video: YouTubeVideo
     let send: (YouTubeFeedbackAction) -> Void
 
     func body(content: Content) -> some View {
-        if self.video.feedbackActions.isEmpty {
+        if self.video.feedbackActions.isEmpty || !self.authService.hasPersonalAccount {
             content
         } else {
             content.contextMenu {
@@ -43,7 +45,7 @@ struct YouTubeFeedbackToastOverlay: View {
             if let dismissal = self.viewModel.lastDismissal {
                 YouTubeFeedbackToast(dismissal: dismissal) {
                     Task {
-                        await self.viewModel.undoLastDismissal()
+                        await self.viewModel.undoLastDismissal(id: dismissal.id)
                     }
                 } dismiss: {
                     self.viewModel.clearLastDismissal(id: dismissal.id)

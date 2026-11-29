@@ -129,7 +129,7 @@ final class YouTubeHomeViewModel {
             self.shelfVideoIDs = Set(shelves.flatMap { section in section.videos.map(\.videoId) })
             let gridVideos = bundle.feed.videos.filter { !self.shelfVideoIDs.contains($0.videoId) }
 
-            self.videos = self.dismissals.filtered(gridVideos)
+            self.videos = self.dismissals.filteredAppending(gridVideos, to: [])
             self.seenContinuationTokens = []
             if let initialContinuation = bundle.feed.continuation {
                 self.seenContinuationTokens.insert(initialContinuation)
@@ -619,9 +619,10 @@ final class YouTubeHomeViewModel {
         self.sections = sections
     }
 
-    func undoLastDismissal() async {
+    func undoLastDismissal(id: YouTubeFeedbackDismissal.ID? = nil) async {
         guard !self.isUndoingDismissal,
               let dismissal = self.lastDismissal,
+              id == nil || dismissal.id == id,
               let undoToken = dismissal.action.undoToken
         else {
             return

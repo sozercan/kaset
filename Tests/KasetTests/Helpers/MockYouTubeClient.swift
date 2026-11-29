@@ -27,6 +27,7 @@ final class MockYouTubeClient: YouTubeClientProtocol {
 
     var feedbackError: Error?
     var beforeFeedbackReturn: (@MainActor () async -> Void)?
+    var beforeFeedbackCheck: (@MainActor () async -> Void)?
 
     private(set) var homeFeedCallCount = 0
     private(set) var sentFeedbackTokens: [String] = []
@@ -492,6 +493,7 @@ final class MockYouTubeClient: YouTubeClientProtocol {
     }
 
     func sendFeedback(token: String) async throws {
+        await self.beforeFeedbackCheck?()
         if let error = self.feedbackError ?? self.error {
             throw error
         }

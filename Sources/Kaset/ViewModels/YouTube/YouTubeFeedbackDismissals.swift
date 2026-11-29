@@ -48,11 +48,6 @@ struct YouTubeFeedbackDismissals {
         return self.channelCounts[channelID] != nil
     }
 
-    func filtered(_ videos: [YouTubeVideo]) -> [YouTubeVideo] {
-        guard !self.isEmpty else { return videos }
-        return videos.filter { !self.isDismissed($0) }
-    }
-
     mutating func filteredAppending(_ page: [YouTubeVideo], to videos: [YouTubeVideo]) -> [YouTubeVideo] {
         guard !self.isEmpty else { return page }
         Self.learnOrder(of: (videos + page).map(\.videoId), into: &self.gridCardOrder)
