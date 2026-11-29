@@ -686,6 +686,11 @@
 "Request a connection to its companion app." = "Een verbinding aanvragen met de bijbehorende app.";
 "It could read and share information shown while you’re signed in. Only turn it on if you trust it." = "De extensie zou informatie kunnen lezen en delen die wordt getoond terwijl je bent ingelogd. Schakel deze alleen in als je de extensie vertrouwt.";
 
+"Reply" = "Beantwoorden";
+"Reply to comment" = "Reactie beantwoorden";
+"Add a reply…" = "Antwoord toevoegen…";
+"Post reply" = "Antwoord plaatsen";
+"You" = "Jij";
 "App Mode" = "App-modus";
 "Choose whether to show YouTube Music, YouTube, or both" = "Kies of je YouTube Music, YouTube of beide wilt tonen";
 "Music & YouTube" = "Muziek en YouTube";

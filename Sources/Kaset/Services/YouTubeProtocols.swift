@@ -47,6 +47,8 @@ protocol YouTubeClientProtocol: Sendable {
 
     func postComment(text: String, createCommentParams: String) async throws
 
+    func postCommentReply(text: String, createReplyParams: String) async throws
+
     func performCommentAction(_ action: String) async throws
 
     func getChannel(channelId: String) async throws -> YouTubeChannelDetail

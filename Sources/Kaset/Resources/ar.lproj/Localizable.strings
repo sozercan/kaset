@@ -686,6 +686,11 @@
 "Request a connection to its companion app." = "طلب الاتصال بالتطبيق المرافق لها.";
 "It could read and share information shown while you’re signed in. Only turn it on if you trust it." = "قد تتمكن من قراءة المعلومات المعروضة أثناء تسجيل دخولك ومشاركتها. لا تفعّلها إلا إذا كنت تثق بها.";
 
+"Reply" = "رد";
+"Reply to comment" = "الرد على التعليق";
+"Add a reply…" = "إضافة رد…";
+"Post reply" = "نشر الرد";
+"You" = "أنت";
 "App Mode" = "وضع التطبيق";
 "Choose whether to show YouTube Music, YouTube, or both" = "اختر إظهار YouTube Music أو YouTube أو كليهما";
 "Music & YouTube" = "الموسيقى وYouTube";
