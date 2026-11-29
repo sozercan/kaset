@@ -40,8 +40,6 @@ final class AppLaunchUITests: KasetUITestCase {
     }
 
     func testAppRunsInUITestMode() {
-        app.launchArguments.append("-UITestMode")
-        app.launchArguments.append("-SkipAuth")
         app.launch()
 
         let sidebarItem = app.outlineRows.firstMatch
@@ -49,9 +47,6 @@ final class AppLaunchUITests: KasetUITestCase {
     }
 
     func testAppAcceptsMockEnvironmentVariables() {
-        app.launchArguments.append("-UITestMode")
-        app.launchArguments.append("-SkipAuth")
-
         let mockSections = [
             ["id": "test-section", "title": "Test Section", "items": []],
         ]

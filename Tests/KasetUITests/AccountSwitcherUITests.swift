@@ -24,7 +24,9 @@ final class AccountSwitcherUITests: KasetUITestCase {
     }
 
     func testProfileSectionShowsLoggedOutStateWhenNotAuthenticated() {
-        app.launchArguments.removeAll { $0 == "-SkipAuth" }
+        if let skipAuthIndex = app.launchArguments.firstIndex(of: "-SkipAuth") {
+            app.launchArguments.removeSubrange(skipAuthIndex ... skipAuthIndex + 1)
+        }
         app.launchEnvironment["SKIP_AUTH"] = "0"
         app.launchEnvironment["MOCK_LOGGED_OUT"] = "true"
         app.launch()
