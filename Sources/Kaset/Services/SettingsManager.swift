@@ -35,6 +35,7 @@ final class SettingsManager {
         static let popOutVideoOnNavigateAway = "settings.popOutVideoOnNavigateAway"
         static let showYouTubeControlsOnVideo = "settings.showYouTubeControlsOnVideo"
         static let swipeToGoBackEnabled = "settings.swipeToGoBackEnabled"
+        static let hiddenPlayerBarControls = "settings.hiddenPlayerBarControls"
         #if DEBUG
             static let useLegacyMacOS15UI = "settings.debug.useLegacyMacOS15UI"
         #endif
@@ -420,6 +421,27 @@ final class SettingsManager {
         }
     }
 
+    var hiddenPlayerBarControls: Set<PlayerBarControl> {
+        didSet {
+            self.defaults.set(
+                self.hiddenPlayerBarControls.map(\.rawValue).sorted(),
+                forKey: Keys.hiddenPlayerBarControls
+            )
+        }
+    }
+
+    func isPlayerBarControlVisible(_ control: PlayerBarControl) -> Bool {
+        !self.hiddenPlayerBarControls.contains(control)
+    }
+
+    func setPlayerBarControl(_ control: PlayerBarControl, visible: Bool) {
+        if visible {
+            self.hiddenPlayerBarControls.remove(control)
+        } else {
+            self.hiddenPlayerBarControls.insert(control)
+        }
+    }
+
     var showYouTubeControlsOnVideo: Bool {
         didSet {
             self.defaults.set(self.showYouTubeControlsOnVideo, forKey: Keys.showYouTubeControlsOnVideo)
@@ -469,6 +491,11 @@ final class SettingsManager {
 
     static func loadSwipeToGoBackEnabled(from defaults: UserDefaults) -> Bool {
         defaults.object(forKey: Keys.swipeToGoBackEnabled) as? Bool ?? true
+    }
+
+    static func loadHiddenPlayerBarControls(from defaults: UserDefaults) -> Set<PlayerBarControl> {
+        let rawValues = defaults.stringArray(forKey: Keys.hiddenPlayerBarControls) ?? []
+        return Set(rawValues.compactMap(PlayerBarControl.init(rawValue:)))
     }
 
     static func loadAppearance(from defaults: UserDefaults) -> AppAppearance {
@@ -529,6 +556,7 @@ final class SettingsManager {
         self.popOutVideoOnNavigateAway = defaults.object(forKey: Keys.popOutVideoOnNavigateAway) as? Bool ?? true
         self.showYouTubeControlsOnVideo = Self.loadShowYouTubeControlsOnVideo(from: defaults)
         self.swipeToGoBackEnabled = Self.loadSwipeToGoBackEnabled(from: defaults)
+        self.hiddenPlayerBarControls = Self.loadHiddenPlayerBarControls(from: defaults)
         #if DEBUG
             self.useLegacyMacOS15UI = defaults.object(forKey: Keys.useLegacyMacOS15UI) as? Bool ?? false
         #endif

@@ -117,6 +117,49 @@ struct SettingsManagerTests {
         #expect(SettingsManager.loadSwipeToGoBackEnabled(from: defaults) == true)
     }
 
+    @Test("Player bar controls are all visible by default")
+    func playerBarControlsVisibleByDefault() throws {
+        let isolated = try self.makeIsolatedManager()
+        defer { isolated.defaults.removePersistentDomain(forName: isolated.suiteName) }
+
+        #expect(isolated.manager.hiddenPlayerBarControls.isEmpty)
+        for control in PlayerBarControl.allCases {
+            #expect(isolated.manager.isPlayerBarControlVisible(control))
+        }
+    }
+
+    @Test("Hidden player bar controls persist across launches")
+    func hiddenPlayerBarControlsPersist() throws {
+        let isolated = try self.makeIsolatedManager()
+        defer { isolated.defaults.removePersistentDomain(forName: isolated.suiteName) }
+
+        isolated.manager.setPlayerBarControl(.lyrics, visible: false)
+        isolated.manager.setPlayerBarControl(.shuffle, visible: false)
+        isolated.manager.setPlayerBarControl(.lyrics, visible: true)
+
+        let reloaded = SettingsManager(defaults: isolated.defaults, applyLocalization: { _ in })
+        #expect(reloaded.hiddenPlayerBarControls == [.shuffle])
+        #expect(!reloaded.isPlayerBarControlVisible(.shuffle))
+        #expect(reloaded.isPlayerBarControlVisible(.lyrics))
+    }
+
+    @Test("Unknown stored player bar controls are ignored")
+    func unknownPlayerBarControlsIgnored() throws {
+        let suiteName = "SettingsManagerTests.playerBarControls.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        defaults.set(["queue", "removedControl"], forKey: SettingsManager.Keys.hiddenPlayerBarControls)
+        #expect(SettingsManager.loadHiddenPlayerBarControls(from: defaults) == [.queue])
+    }
+
+    @Test("Playback options width matches the visible button count")
+    func playbackOptionsWidth() {
+        #expect(PlayerBarLayout.playbackOptionsWidth(visibleCount: PlayerBarControl.playbackOptions.count) == 142)
+        #expect(PlayerBarLayout.playbackOptionsWidth(visibleCount: 1) == 40)
+        #expect(PlayerBarLayout.playbackOptionsWidth(visibleCount: 0) == 2)
+    }
+
     @Test("Missing showYouTubeControlsOnVideo value loads as false")
     func missingShowYouTubeControlsOnVideoLoadsAsFalse() throws {
         let suiteName = "SettingsManagerTests.showYouTubeControlsOnVideo.missing.\(UUID().uuidString)"

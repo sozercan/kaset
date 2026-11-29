@@ -268,6 +268,7 @@
 "Lounge" = "Lounge";
 "Lyrics" = "Lirik";
 "Media Keys" = "Tombol Media";
+"Mini Player" = "Mini Player";
 "Minimize" = "Minimalkan";
 "Mix" = "Mix";
 "Mix tracks" = "Trek mix";
@@ -433,7 +434,9 @@
 "Show a notification when a new track starts playing" = "Tampilkan notifikasi saat trek baru mulai diputar";
 "Show a soft color glow, drawn from the video, behind the player" = "Tampilkan cahaya warna lembut dari video di belakang pemutar";
 "Show All" = "Tampilkan Semua";
+"Show All Controls" = "Tampilkan Semua Kontrol";
 "Show Controls on Video" = "Tampilkan Kontrol di Video";
+"Show in Player Bar" = "Tampilkan di Bilah Pemutar";
 "Show Large Artwork" = "Tampilkan Artwork Besar";
 "Show Lyrics" = "Tampilkan Lirik";
 "Show more comments" = "Tampilkan lebih banyak komentar";

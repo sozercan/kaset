@@ -268,6 +268,7 @@
 "Lounge" = "Lounge";
 "Lyrics" = "Letras";
 "Media Keys" = "Teclas multimedia";
+"Mini Player" = "Mini reproductor";
 "Minimize" = "Minimizar";
 "Mix" = "Mix";
 "Mix tracks" = "Pistas de la mezcla";
@@ -433,7 +434,9 @@
 "Show a notification when a new track starts playing" = "Mostrar una notificación cuando empiece a reproducirse una nueva pista";
 "Show a soft color glow, drawn from the video, behind the player" = "Mostrar detrás del reproductor un suave resplandor de color extraído del video";
 "Show All" = "Mostrar todo";
+"Show All Controls" = "Mostrar todos los controles";
 "Show Controls on Video" = "Mostrar controles sobre el video";
+"Show in Player Bar" = "Mostrar en la barra del reproductor";
 "Show Large Artwork" = "Mostrar ilustración grande";
 "Show Lyrics" = "Mostrar letras";
 "Show more comments" = "Mostrar más comentarios";
