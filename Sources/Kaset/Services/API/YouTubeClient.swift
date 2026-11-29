@@ -8,6 +8,7 @@ final class YouTubeClient: YouTubeClientProtocol { // swiftlint:disable:this typ
     private let authService: AuthService
     private let webKitManager: WebKitManager
     private let session: URLSession
+    private let searchBoxSession: URLSession
     private let cache: APICache
     let askTransport: YouTubeAskTransport
     let askMessageIDGenerator: YouTubeAskMessageIDGenerator
@@ -43,6 +44,7 @@ final class YouTubeClient: YouTubeClientProtocol { // swiftlint:disable:this typ
         self.homePaginationEpoch &+= 1
         self.homeContinuation = nil
         self.searchContinuation = nil
+        self.searchSuggestToken = nil
         self.askSessionGeneration &+= 1
         self.consumedAskBootstraps = []
         self.consumedAskRevisions = []
@@ -65,6 +67,7 @@ final class YouTubeClient: YouTubeClientProtocol { // swiftlint:disable:this typ
             URLSession(configuration: APISessionConfiguration.make())
         }
         self.session = resolvedSession
+        self.searchBoxSession = URLSession(configuration: Self.uncachedConfiguration(from: resolvedSession))
         self.cache = cache
         self.askTransport = YouTubeAskTransport(configuration: resolvedSession.configuration)
         self.askMessageIDGenerator = askMessageIDGenerator ?? YouTubeAskMessageIDGenerator()
@@ -324,6 +327,16 @@ final class YouTubeClient: YouTubeClientProtocol { // swiftlint:disable:this typ
         _ = try await self.request("comment/create_comment", body: body, retry: false)
     }
 
+    func postCommentReply(text: String, createReplyParams: String) async throws {
+        self.logger.info("Posting YouTube comment reply")
+
+        let body: [String: Any] = [
+            "commentText": text,
+            "createReplyParams": createReplyParams,
+        ]
+        _ = try await self.request("comment/create_comment_reply", body: body, retry: false)
+    }
+
     func performCommentAction(_ action: String) async throws {
         self.logger.info("Performing comment action")
 
@@ -502,6 +515,171 @@ final class YouTubeClient: YouTubeClientProtocol { // swiftlint:disable:this typ
         self.cache.invalidate(matching: Self.cachePrefix)
     }
 
+    private struct SearchSuggestToken {
+        let value: String
+        let fetchedAt: Date
+        let identityGeneration: UInt64
+        var hasReturnedHistory = false
+    }
+
+    private var searchSuggestToken: SearchSuggestToken?
+
+    private static let searchSuggestTokenLifetime: TimeInterval = 10 * 60
+
+    private static let searchSuggestTokenPageURL = "https://www.youtube.com/account"
+
+    func getSearchHistory() async throws -> [String] {
+        guard self.canUseAccountSearchHistory else { return [] }
+
+        if let cachedToken = self.currentSearchSuggestToken() {
+            let queries = try await self.fetchSearchHistory(token: cachedToken.value)
+            guard queries.isEmpty, cachedToken.hasReturnedHistory else {
+                self.noteSearchHistoryResult(queries, token: cachedToken.value)
+                return queries
+            }
+            self.searchSuggestToken = nil
+        }
+
+        let freshToken = try await self.fetchSearchSuggestToken()
+        let queries = try await self.fetchSearchHistory(token: freshToken)
+        self.noteSearchHistoryResult(queries, token: freshToken)
+        return queries
+    }
+
+    func removeSearchHistoryEntry(query: String) async throws {
+        guard self.canUseAccountSearchHistory else { throw YTMusicError.notAuthenticated }
+        let token = if let cachedToken = self.currentSearchSuggestToken() {
+            cachedToken.value
+        } else {
+            try await self.fetchSearchSuggestToken()
+        }
+
+        self.logger.info("Removing an entry from YouTube search history")
+        _ = try await self.searchBoxRequest(
+            path: "/complete/deleteitems",
+            query: [
+                ("client", "youtube"),
+                ("delq", query),
+                ("tok", token),
+            ]
+        )
+    }
+
+    private static func uncachedConfiguration(from session: URLSession) -> URLSessionConfiguration {
+        let configuration = session.configuration
+        configuration.urlCache = nil
+        configuration.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+        return configuration
+    }
+
+    private var canUseAccountSearchHistory: Bool {
+        self.authService.hasPersonalAccount && self.brandIdProvider?() == nil
+    }
+
+    private func currentSearchSuggestToken() -> SearchSuggestToken? {
+        guard let token = self.searchSuggestToken,
+              token.identityGeneration == self.authService.accountIdentityGeneration,
+              Date().timeIntervalSince(token.fetchedAt) < Self.searchSuggestTokenLifetime
+        else {
+            return nil
+        }
+        return token
+    }
+
+    private func noteSearchHistoryResult(_ queries: [String], token: String) {
+        guard !queries.isEmpty, self.searchSuggestToken?.value == token else { return }
+        self.searchSuggestToken?.hasReturnedHistory = true
+    }
+
+    private func fetchSearchSuggestToken() async throws -> String {
+        let identityGeneration = self.authService.accountIdentityGeneration
+        let data = try await self.searchBoxRequest(url: Self.searchSuggestTokenPageURL)
+        guard let html = String(data: data, encoding: .utf8),
+              let token = YouTubeSearchHistoryParser.suggestToken(fromHTML: html)
+        else {
+            self.logger.warning("YouTube page had no search suggest token")
+            throw YTMusicError.apiError(message: "Missing search history token", code: nil)
+        }
+        guard identityGeneration == self.authService.accountIdentityGeneration else {
+            throw CancellationError()
+        }
+        self.searchSuggestToken = SearchSuggestToken(
+            value: token,
+            fetchedAt: Date(),
+            identityGeneration: identityGeneration
+        )
+        return token
+    }
+
+    private func fetchSearchHistory(token: String) async throws -> [String] {
+        let data = try await self.searchBoxRequest(
+            path: "/complete/search",
+            query: [
+                ("ds", "yt"),
+                ("hl", SettingsManager.shared.contentLanguage.apiLanguageCode),
+                ("client", "youtube"),
+                ("gs_ri", "youtube"),
+                ("tok", token),
+                ("q", ""),
+                ("cp", "0"),
+            ]
+        )
+        guard let queries = YouTubeSearchHistoryParser.queries(fromSuggestResponse: data) else {
+            throw YTMusicError.parseError(message: "Unexpected YouTube search history response")
+        }
+        return queries
+    }
+
+    private func searchBoxRequest(path: String, query: [(String, String)]) async throws -> Data {
+        let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_.~"))
+        let queryString = query.map { name, value in
+            let encoded = value.addingPercentEncoding(withAllowedCharacters: allowed) ?? ""
+            return "\(name)=\(encoded)"
+        }.joined(separator: "&")
+        return try await self.searchBoxRequest(url: "\(Self.origin)\(path)?\(queryString)")
+    }
+
+    private func searchBoxRequest(url urlString: String) async throws -> Data {
+        guard let url = URL(string: urlString) else {
+            throw YTMusicError.invalidInput("Invalid YouTube URL")
+        }
+        let identityGeneration = self.authService.accountIdentityGeneration
+        let authMaterial = await self.webKitManager.authMaterial(for: "youtube.com")
+        guard let cookieHeader = authMaterial.cookieHeader else {
+            throw YTMusicError.notAuthenticated
+        }
+        guard identityGeneration == self.authService.accountIdentityGeneration else {
+            throw CancellationError()
+        }
+
+        var request = URLRequest(url: url)
+        request.httpMethod = "GET"
+        request.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+        request.httpShouldHandleCookies = false
+        request.setValue(cookieHeader, forHTTPHeaderField: "Cookie")
+        request.setValue(Self.origin, forHTTPHeaderField: "Referer")
+
+        let result = try await Self.performNetworkRequest(request: request, session: self.searchBoxSession)
+        guard identityGeneration == self.authService.accountIdentityGeneration,
+              self.authService.hasPersonalAccount
+        else {
+            throw CancellationError()
+        }
+
+        switch result {
+        case let .success(data):
+            return data
+        case let .authError(statusCode):
+            self.logger.error("YouTube search box auth error: HTTP \(statusCode)")
+            throw YTMusicError.authExpired
+        case let .httpError(statusCode):
+            self.logger.error("YouTube search box error: HTTP \(statusCode)")
+            throw YTMusicError.apiError(message: "HTTP \(statusCode)", code: statusCode)
+        case let .networkError(error):
+            throw YTMusicError.networkError(underlying: error)
+        }
+    }
+
     private enum RequestAuthPolicy {
         case optional
         case required
@@ -592,6 +770,7 @@ final class YouTubeClient: YouTubeClientProtocol { // swiftlint:disable:this typ
         "subscription/unsubscribe",
         "browse/edit_playlist",
         "comment/create_comment",
+        "comment/create_comment_reply",
         "comment/perform_comment_action",
     ]
 

@@ -47,6 +47,8 @@ protocol YouTubeClientProtocol: Sendable {
 
     func postComment(text: String, createCommentParams: String) async throws
 
+    func postCommentReply(text: String, createReplyParams: String) async throws
+
     func performCommentAction(_ action: String) async throws
 
     func getChannel(channelId: String) async throws -> YouTubeChannelDetail
@@ -76,6 +78,10 @@ protocol YouTubeClientProtocol: Sendable {
     func addToWatchLater(videoId: String) async throws
 
     func removeFromWatchLater(videoId: String) async throws
+
+    func getSearchHistory() async throws -> [String]
+
+    func removeSearchHistoryEntry(query: String) async throws
 }
 
 extension YouTubeClientProtocol {

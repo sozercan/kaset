@@ -686,6 +686,11 @@
 "Request a connection to its companion app." = "Begära en anslutning till sin tillhörande app.";
 "It could read and share information shown while you’re signed in. Only turn it on if you trust it." = "Det kan läsa och dela information som visas medan du är inloggad. Aktivera det bara om du litar på det.";
 
+"Reply" = "Svara";
+"Reply to comment" = "Svara på kommentar";
+"Add a reply…" = "Lägg till ett svar…";
+"Post reply" = "Publicera svar";
+"You" = "Du";
 "App Mode" = "Appläge";
 "Choose whether to show YouTube Music, YouTube, or both" = "Välj om YouTube Music, YouTube eller båda ska visas";
 "Music & YouTube" = "Musik och YouTube";
@@ -699,3 +704,10 @@
 "Could not remove all suggested tracks from the playlist." = "Det gick inte att ta bort alla föreslagna spår från spellistan.";
 "Video settings" = "Videoinställningar";
 "Audio track" = "Ljudspår";
+"Recent searches" = "Senaste sökningar";
+"YouTube search history" = "Sökhistorik på YouTube";
+"Manage" = "Hantera";
+"Review and delete YouTube search history in your Google Account" = "Granska och radera sökhistoriken på YouTube i ditt Google-konto";
+"Remove from search history" = "Ta bort från sökhistoriken";
+"Remove “%@” from search history" = "Ta bort ”%@” från sökhistoriken";
+"Couldn't update YouTube search history." = "Det gick inte att uppdatera sökhistoriken på YouTube.";

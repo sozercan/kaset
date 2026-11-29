@@ -193,6 +193,8 @@ struct YouTubeComment: Identifiable, Hashable {
     var dislikeAction: String?
     var undislikeAction: String?
     var repliesContinuation: String?
+    var replyParams: String?
+    var replyMention: String?
 
     init(
         id: String,
@@ -206,7 +208,9 @@ struct YouTubeComment: Identifiable, Hashable {
         unlikeAction: String? = nil,
         dislikeAction: String? = nil,
         undislikeAction: String? = nil,
-        repliesContinuation: String? = nil
+        repliesContinuation: String? = nil,
+        replyParams: String? = nil,
+        replyMention: String? = nil
     ) {
         self.id = id
         self.author = author
@@ -220,6 +224,8 @@ struct YouTubeComment: Identifiable, Hashable {
         self.dislikeAction = dislikeAction
         self.undislikeAction = undislikeAction
         self.repliesContinuation = repliesContinuation
+        self.replyParams = replyParams
+        self.replyMention = replyMention
     }
 }
 

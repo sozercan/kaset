@@ -412,7 +412,12 @@ struct YouTubeWatchView: View {
             } else {
                 LazyVStack(alignment: .leading, spacing: 16) {
                     ForEach(self.viewModel.comments) { comment in
-                        CommentThread(comment: comment, viewModel: self.viewModel, allowsActions: self.hasPersonalAccount)
+                        CommentThread(
+                            comment: comment,
+                            viewModel: self.viewModel,
+                            allowsActions: self.hasPersonalAccount,
+                            replyAuthor: self.replyAuthor
+                        )
                     }
                 }
             }
@@ -496,6 +501,12 @@ struct YouTubeWatchView: View {
         self.authService.hasPersonalAccount
     }
 
+    private var replyAuthor: (name: String, avatarURL: URL?)? {
+        self.accountService.currentAccount.map { account in
+            (name: account.handle ?? account.name, avatarURL: account.thumbnailURL)
+        }
+    }
+
     private var hasCommentDraft: Bool {
         !self.commentDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
@@ -507,188 +518,6 @@ struct YouTubeWatchView: View {
                 self.commentDraft = ""
             }
         }
-    }
-}
-
-private struct CommentThread: View {
-    let comment: YouTubeComment
-    let viewModel: YouTubeWatchViewModel
-    let allowsActions: Bool
-
-    @State private var showsReplies = false
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            CommentRow(
-                comment: self.comment,
-                isLiked: self.viewModel.likedComments.contains(self.comment.id),
-                isDisliked: self.viewModel.dislikedComments.contains(self.comment.id),
-                onLike: {
-                    Task {
-                        await self.viewModel.likeComment(self.comment)
-                    }
-                },
-                onDislike: {
-                    Task {
-                        await self.viewModel.dislikeComment(self.comment)
-                    }
-                },
-                allowsActions: self.allowsActions
-            )
-
-            if self.comment.repliesContinuation != nil {
-                Button {
-                    self.showsReplies.toggle()
-                    if self.showsReplies {
-                        Task {
-                            await self.viewModel.loadReplies(for: self.comment)
-                        }
-                    }
-                } label: {
-                    Label(
-                        self.showsReplies
-                            ? String(localized: "Hide replies")
-                            : String(localized: "View replies"),
-                        systemImage: self.showsReplies ? "chevron.up" : "chevron.down"
-                    )
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(Color.accentColor)
-                }
-                .buttonStyle(.plain)
-                .padding(.leading, 38)
-            }
-
-            if self.showsReplies {
-                if self.viewModel.loadingReplies.contains(self.comment.id) {
-                    ProgressView()
-                        .controlSize(.small)
-                        .padding(.leading, 38)
-                } else if let replies = self.viewModel.repliesByComment[self.comment.id] {
-                    LazyVStack(alignment: .leading, spacing: 12) {
-                        ForEach(replies) { reply in
-                            CommentRow(
-                                comment: reply,
-                                isLiked: self.viewModel.likedComments.contains(reply.id),
-                                isDisliked: self.viewModel.dislikedComments.contains(reply.id),
-                                onLike: {
-                                    Task {
-                                        await self.viewModel.likeComment(reply)
-                                    }
-                                },
-                                onDislike: {
-                                    Task {
-                                        await self.viewModel.dislikeComment(reply)
-                                    }
-                                },
-                                allowsActions: self.allowsActions
-                            )
-                        }
-                    }
-                    .padding(.leading, 38)
-                }
-            }
-        }
-    }
-}
-
-private struct CommentRow: View {
-    let comment: YouTubeComment
-    let isLiked: Bool
-    let isDisliked: Bool
-    let onLike: () -> Void
-    let onDislike: () -> Void
-    let allowsActions: Bool
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 10) {
-            self.authorLink {
-                self.avatar
-            }
-
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    self.authorLink {
-                        Text(self.comment.author)
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(.primary)
-                            .lineLimit(1)
-                    }
-
-                    if let publishedText = self.comment.publishedText {
-                        Text(publishedText)
-                            .font(.system(size: 11))
-                            .foregroundStyle(.tertiary)
-                    }
-                }
-
-                Text(self.comment.text)
-                    .font(.system(size: 12))
-                    .foregroundStyle(.primary)
-                    .textSelection(.enabled)
-
-                HStack(spacing: 14) {
-                    Button(action: self.onLike) {
-                        HStack(spacing: 4) {
-                            Image(systemName: self.isLiked ? "hand.thumbsup.fill" : "hand.thumbsup")
-                                .font(.system(size: 11))
-                            if let likeCountText = self.comment.likeCountText, !likeCountText.isEmpty {
-                                Text(likeCountText)
-                                    .font(.system(size: 11))
-                            }
-                        }
-                        .foregroundStyle(self.isLiked ? AnyShapeStyle(.red) : AnyShapeStyle(.tertiary))
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(!self.allowsActions || self.comment.likeAction == nil)
-                    .accessibilityLabel(String(localized: "Like comment"))
-
-                    Button(action: self.onDislike) {
-                        Image(systemName: self.isDisliked ? "hand.thumbsdown.fill" : "hand.thumbsdown")
-                            .font(.system(size: 11))
-                            .foregroundStyle(self.isDisliked ? AnyShapeStyle(.red) : AnyShapeStyle(.tertiary))
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(!self.allowsActions || self.comment.dislikeAction == nil)
-                    .accessibilityLabel(String(localized: "Dislike comment"))
-                }
-                .padding(.top, 2)
-            }
-        }
-        .accessibilityElement(children: .contain)
-    }
-
-    @ViewBuilder
-    private func authorLink(@ViewBuilder content: () -> some View) -> some View {
-        if let channelId = self.comment.authorChannelId {
-            NavigationLink(value: YouTubeRoute.channel(channelId: channelId)) {
-                content()
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-        } else {
-            content()
-        }
-    }
-
-    private var avatar: some View {
-        CachedAsyncImage(
-            url: self.comment.authorAvatarURL,
-            targetSize: CGSize(width: 28, height: 28)
-        ) { image in
-            image
-                .resizable()
-                .scaledToFill()
-        } placeholder: {
-            Circle()
-                .fill(.quaternary)
-                .overlay {
-                    Image(systemName: "person.fill")
-                        .font(.system(size: 11))
-                        .foregroundStyle(.tertiary)
-                }
-        }
-        .frame(width: 28, height: 28)
-        .clipShape(.circle)
     }
 }
 

@@ -6,6 +6,8 @@ enum YouTubeCommentsParser {
         let unlike: String?
         let dislike: String?
         let undislike: String?
+        let replyParams: String?
+        let replyMention: String?
     }
 
     static func parse(_ data: [String: Any]) -> YouTubeCommentsPage {
@@ -47,7 +49,9 @@ enum YouTubeCommentsParser {
                     like: Self.actionToken(of: surface["likeCommand"]),
                     unlike: Self.actionToken(of: surface["unlikeCommand"]),
                     dislike: Self.actionToken(of: surface["dislikeCommand"]),
-                    undislike: Self.actionToken(of: surface["undislikeCommand"])
+                    undislike: Self.actionToken(of: surface["undislikeCommand"]),
+                    replyParams: surface["replyCommand"].flatMap { Self.firstString(forKey: "createReplyParams", in: $0) },
+                    replyMention: Self.replyMention(of: surface["replyCommand"])
                 )
             }
         }
@@ -70,6 +74,8 @@ enum YouTubeCommentsParser {
                     comment.unlikeAction = surface.unlike
                     comment.dislikeAction = surface.dislike
                     comment.undislikeAction = surface.undislike
+                    comment.replyParams = surface.replyParams
+                    comment.replyMention = surface.replyMention
                 }
                 comment.repliesContinuation = entry.replies
                 return comment
@@ -77,6 +83,37 @@ enum YouTubeCommentsParser {
         }
 
         return orderedPayloads.compactMap { Self.comment(fromEntityPayload: $0) }
+    }
+
+    private static func replyMention(of command: Any?) -> String? {
+        guard let command,
+              let editableText = firstValue(forKey: "editableText", in: command),
+              let text = YouTubeItemParser.text(from: editableText)?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !text.isEmpty
+        else {
+            return nil
+        }
+        return text
+    }
+
+    private static func firstValue(forKey key: String, in value: Any) -> Any? {
+        if let dict = value as? [String: Any] {
+            if let match = dict[key] {
+                return match
+            }
+            for nested in dict.values {
+                if let found = Self.firstValue(forKey: key, in: nested) {
+                    return found
+                }
+            }
+        } else if let array = value as? [Any] {
+            for element in array {
+                if let found = Self.firstValue(forKey: key, in: element) {
+                    return found
+                }
+            }
+        }
+        return nil
     }
 
     private static func actionToken(of command: Any?) -> String? {
