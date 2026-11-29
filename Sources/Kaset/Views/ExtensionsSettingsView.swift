@@ -176,7 +176,7 @@ struct ExtensionsSettingsView: View {
                         try await self.manager.approveExtension(review)
                         self.permissionReview = nil
                         self.pendingChangeDescription = "\"\(review.name)\""
-                        self.showRestartAlert = true
+                        self.showRestartAlert = self.manager.extensions.first { $0.id == review.id }?.isEnabled == true
                     } catch {
                         self.permissionReview = nil
                         self.extensionError = error.localizedDescription

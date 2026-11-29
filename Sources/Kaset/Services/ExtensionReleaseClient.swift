@@ -141,10 +141,10 @@ struct GitHubExtensionReleaseClient: ExtensionReleaseProviding {
             at: directory,
             includingPropertiesForKeys: [.isSymbolicLinkKey]
         ) else { return true }
-        for case let url as URL in enumerator {
-            if (try? url.resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink != false {
-                return true
-            }
+        for case let url as URL in enumerator
+            where (try? url.resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink != false
+        {
+            return true
         }
         return false
     }

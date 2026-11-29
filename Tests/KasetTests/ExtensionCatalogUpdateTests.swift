@@ -212,6 +212,30 @@ struct ExtensionCatalogUpdateTests {
         #expect(!manager.updatedThisSession.contains(id))
     }
 
+    @Test("Approving a pending update keeps an extension the user turned off disabled")
+    func approvingPendingUpdateKeepsDisabledState() async throws {
+        let root = try self.makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let provider = FakeExtensionReleaseProvider()
+        let (manager, id) = try await self.installApproved(in: root, provider: provider)
+        try await provider.publish(
+            version: "2.0",
+            source: self.makeSource(in: root, version: "2.0", permissions: ["storage", "cookies"]),
+            for: self.catalogID
+        )
+        try await manager.checkForUpdates()
+        manager.disableExtension(id: id)
+
+        let review = try await manager.updatePermissionReview(id: id)
+        try await manager.approveExtension(review)
+
+        let ext = try #require(manager.extensions.first)
+        #expect(ext.version == "2.0")
+        #expect(ext.approvedPermissions == review.permissions)
+        #expect(!ext.isEnabled)
+        #expect(!manager.updatedThisSession.contains(id))
+    }
+
     @Test("Removing an extension deletes a pending update copy")
     func removeDeletesPendingUpdate() async throws {
         let root = try self.makeRoot()

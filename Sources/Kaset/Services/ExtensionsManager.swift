@@ -251,7 +251,6 @@ final class ExtensionsManager {
         let previous = self.extensions[index]
         self.applyUpdate(pending, at: index)
         self.extensions[index].approvedPermissions = review.permissions
-        self.extensions[index].isEnabled = true
         do {
             try self.persist()
         } catch {
@@ -259,7 +258,9 @@ final class ExtensionsManager {
             self.logger.error("Failed to save extension update approval: \(error.localizedDescription)")
             throw error
         }
-        self.updatedThisSession.insert(review.id)
+        if self.extensions[index].isEnabled {
+            self.updatedThisSession.insert(review.id)
+        }
     }
 
     func allowsLoading(_ permissions: ExtensionPermissions, id: String) -> Bool {
