@@ -110,7 +110,7 @@ struct SettingsManagerTests {
         #expect(manager.autoAdvanceShorts == true)
 
         manager.autoAdvanceShorts = false
-        #expect(defaults.bool(forKey: SettingsManager.Keys.autoAdvanceShorts) == false)
+        #expect(defaults.object(forKey: SettingsManager.Keys.autoAdvanceShorts) as? Bool == false)
     }
 
     @Test("Swipe to Go Back is on unless turned off")
