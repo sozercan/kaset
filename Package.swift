@@ -14,6 +14,10 @@ let package = Package(
             targets: ["Kaset"]
         ),
         .executable(
+            name: "KasetSafariExtension",
+            targets: ["KasetSafariExtension"]
+        ),
+        .executable(
             name: "api-explorer",
             targets: ["APIExplorer"]
         ),
@@ -60,6 +64,16 @@ let package = Package(
             swiftSettings: [
                 .swiftLanguageMode(.v6),
                 .enableExperimentalFeature("StrictConcurrency"),
+            ]
+        ),
+        .executableTarget(
+            name: "KasetSafariExtension",
+            swiftSettings: [
+                .swiftLanguageMode(.v6),
+            ],
+            linkerSettings: [
+                .unsafeFlags(["-Xlinker", "-e", "-Xlinker", "_NSExtensionMain"]),
+                .linkedFramework("SafariServices"),
             ]
         ),
         .executableTarget(

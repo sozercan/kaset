@@ -147,6 +147,47 @@ struct URLHandlerTests {
         #expect(id == "UCchannel")
     }
 
+    @Test(
+        "kaset://open routes a wrapped web link",
+        arguments: [
+            ("https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PLtest&t=42", URLHandler.ParsedContent.youtubeVideo(videoId: "dQw4w9WgXcQ")),
+            ("https://youtu.be/dQw4w9WgXcQ?si=share", .youtubeVideo(videoId: "dQw4w9WgXcQ")),
+            ("https://music.youtube.com/watch?v=dQw4w9WgXcQ&list=RDAMVM", .song(videoId: "dQw4w9WgXcQ")),
+            ("https://music.youtube.com/playlist?list=PLtest123", .playlist(id: "PLtest123")),
+        ]
+    )
+    func parseKasetOpenURL(webURL: String, expected: URLHandler.ParsedContent) throws {
+        var components = URLComponents()
+        components.scheme = "kaset"
+        components.host = "open"
+        components.queryItems = [URLQueryItem(name: "url", value: webURL)]
+        let url = try #require(components.url)
+
+        #expect(URLHandler.parse(url) == expected)
+    }
+
+    @Test("kaset://open accepts the browser extension's encodeURIComponent output")
+    func parseKasetOpenURLFromBrowserExtension() throws {
+        let url = try #require(URL(string: "kaset://open?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DdQw4w9WgXcQ%26list%3DPL1%26t%3D4s"))
+        #expect(URLHandler.parse(url) == .youtubeVideo(videoId: "dQw4w9WgXcQ"))
+    }
+
+    @Test(
+        "kaset://open rejects missing, non-web, and unsupported targets",
+        arguments: [
+            "kaset://open",
+            "kaset://open?url=",
+            "kaset://open?url=kaset%3A%2F%2Fplay%3Fv%3DdQw4w9WgXcQ",
+            "kaset://open?url=file%3A%2F%2F%2Fetc%2Fhosts",
+            "kaset://open?url=https%3A%2F%2Fexample.com%2Fwatch%3Fv%3DdQw4w9WgXcQ",
+            "kaset://open?url=https%3A%2F%2Fwww.youtube.com%2Ffeed%2Fsubscriptions",
+        ]
+    )
+    func parseKasetOpenURLRejectsInvalidTargets(rawURL: String) throws {
+        let url = try #require(URL(string: rawURL))
+        #expect(URLHandler.parse(url) == nil)
+    }
+
     @Test("Unrecognized URL returns nil")
     func parseUnrecognizedURL() throws {
         let url = try #require(URL(string: "https://example.com/test"))
