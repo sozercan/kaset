@@ -85,13 +85,10 @@ class KasetUITestCase: XCTestCase {
             self.app = XCUIApplication(bundleIdentifier: "com.sertacozercan.Kaset")
         }
 
-        self.app.launchArguments.append("-UITestMode")
-        self.app.launchArguments.append("-SkipAuth")
+        self.app.launchArguments += ["-UITestMode", "YES", "-SkipAuth", "YES"]
 
         self.app.launchEnvironment["UI_TEST_MODE"] = "1"
         self.app.launchEnvironment["SKIP_AUTH"] = "1"
-
-        self.app.launchArguments.append("-UIAnimationsDisabled")
     }
 
     override func tearDownWithError() throws {
