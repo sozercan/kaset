@@ -22,22 +22,24 @@ enum CommentReplyDraft {
         if Self.isUntouched(draft, replyingTo: old) {
             return newPrefill
         }
-        if !newPrefill.isEmpty, draft.hasPrefix(newPrefill) {
+        if let newMention = new.replyMention, Self.draft(draft, startsWithMention: newMention) {
             return draft
         }
         guard let oldMention = old?.replyMention else {
             return newPrefill + draft
         }
-        guard draft.hasPrefix(oldMention) else {
+        guard Self.draft(draft, startsWithMention: oldMention) else {
             return draft
         }
         let rest = draft.dropFirst(oldMention.count)
-        guard let separator = rest.first, separator.isWhitespace else {
-            return draft
-        }
         guard let newMention = new.replyMention else {
             return String(rest.drop(while: \.isWhitespace))
         }
         return newMention + rest
+    }
+
+    private static func draft(_ draft: String, startsWithMention mention: String) -> Bool {
+        guard draft.hasPrefix(mention) else { return false }
+        return draft.dropFirst(mention.count).first?.isWhitespace ?? true
     }
 }

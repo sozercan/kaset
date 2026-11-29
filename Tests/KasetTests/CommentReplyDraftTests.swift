@@ -58,6 +58,9 @@ struct CommentReplyDraftTests {
     func movingLeavesEditedMention() {
         #expect(CommentReplyDraft.moving("@al great point", from: Self.alice, to: Self.bob) == "@al great point")
         #expect(CommentReplyDraft.moving("@bob great point", from: Self.parent, to: Self.bob) == "@bob great point")
+        #expect(CommentReplyDraft.moving("@bob\nThanks", from: Self.parent, to: Self.bob) == "@bob\nThanks")
+        #expect(CommentReplyDraft.moving("@bob", from: Self.parent, to: Self.bob) == "@bob")
+        #expect(CommentReplyDraft.moving("@bobcat hi", from: Self.parent, to: Self.bob) == "@bob @bobcat hi")
     }
 
     private static func comment(id: String, mention: String?) -> YouTubeComment {
