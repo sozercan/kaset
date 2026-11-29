@@ -34,6 +34,7 @@ final class SettingsManager {
         static let ambientBackdropStyle = "settings.ambientBackdropStyle"
         static let popOutVideoOnNavigateAway = "settings.popOutVideoOnNavigateAway"
         static let showYouTubeControlsOnVideo = "settings.showYouTubeControlsOnVideo"
+        static let swipeToGoBackEnabled = "settings.swipeToGoBackEnabled"
         #if DEBUG
             static let useLegacyMacOS15UI = "settings.debug.useLegacyMacOS15UI"
         #endif
@@ -413,6 +414,12 @@ final class SettingsManager {
         }
     }
 
+    var swipeToGoBackEnabled: Bool {
+        didSet {
+            self.defaults.set(self.swipeToGoBackEnabled, forKey: Keys.swipeToGoBackEnabled)
+        }
+    }
+
     var showYouTubeControlsOnVideo: Bool {
         didSet {
             self.defaults.set(self.showYouTubeControlsOnVideo, forKey: Keys.showYouTubeControlsOnVideo)
@@ -458,6 +465,10 @@ final class SettingsManager {
 
     static func loadShowYouTubeControlsOnVideo(from defaults: UserDefaults) -> Bool {
         defaults.object(forKey: Keys.showYouTubeControlsOnVideo) as? Bool ?? false
+    }
+
+    static func loadSwipeToGoBackEnabled(from defaults: UserDefaults) -> Bool {
+        defaults.object(forKey: Keys.swipeToGoBackEnabled) as? Bool ?? true
     }
 
     static func loadAppearance(from defaults: UserDefaults) -> AppAppearance {
@@ -517,6 +528,7 @@ final class SettingsManager {
         self.ambientBackdropEnabled = defaults.object(forKey: Keys.ambientBackdropEnabled) as? Bool ?? true
         self.popOutVideoOnNavigateAway = defaults.object(forKey: Keys.popOutVideoOnNavigateAway) as? Bool ?? true
         self.showYouTubeControlsOnVideo = Self.loadShowYouTubeControlsOnVideo(from: defaults)
+        self.swipeToGoBackEnabled = Self.loadSwipeToGoBackEnabled(from: defaults)
         #if DEBUG
             self.useLegacyMacOS15UI = defaults.object(forKey: Keys.useLegacyMacOS15UI) as? Bool ?? false
         #endif

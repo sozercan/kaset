@@ -712,3 +712,5 @@
 "Remove from search history" = "Видалити з історії пошуку";
 "Remove “%@” from search history" = "Видалити «%@» з історії пошуку";
 "Couldn't update YouTube search history." = "Не вдалося оновити історію пошуку YouTube.";
+"Swipe to Go Back" = "Свайп для повернення назад";
+"Swipe right on the trackpad to return to the previous page, using the Swipe between pages gesture from System Settings" = "Змахніть праворуч на трекпеді, щоб повернутися на попередню сторінку, жестом «Змахування між сторінками» із Системних параметрів";

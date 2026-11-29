@@ -16,6 +16,7 @@ struct YouTubeContentView: View {
                         .youtubePagePlayerBarInset(keepsBar: selection == .shorts)
                         .youtubeNavigationDestinations(client: self.store.client)
                 }
+                .navigationSwipeBack(path: self.$store.navigationPath)
                 .id(selection)
             } else {
                 Text("Select an item from the sidebar", comment: "Placeholder shown when no sidebar item is selected")

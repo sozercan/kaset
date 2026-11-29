@@ -711,3 +711,5 @@
 "Remove from search history" = "从搜索记录中移除";
 "Remove “%@” from search history" = "从搜索记录中移除“%@”";
 "Couldn't update YouTube search history." = "无法更新 YouTube 搜索记录。";
+"Swipe to Go Back" = "轻扫返回";
+"Swipe right on the trackpad to return to the previous page, using the Swipe between pages gesture from System Settings" = "使用“系统设置”中的“在页面之间轻扫”手势，在触控板上向右轻扫可返回上一页";

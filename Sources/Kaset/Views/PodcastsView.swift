@@ -31,9 +31,6 @@ struct PodcastsView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .localizedNavigationTitle("Podcasts")
-            .navigationDestination(for: PodcastShow.self) { show in
-                PodcastShowView(show: show, client: self.viewModel.client)
-            }
             .navigationDestinations(client: self.viewModel.client)
             .playerBarMusicNavigation(path: self.$navigationPath)
         }
@@ -53,6 +50,7 @@ struct PodcastsView: View {
             await self.viewModel.refresh()
         }
         .popsNavigationStackOnSidebarReselect(path: self.$navigationPath, for: .podcasts)
+        .navigationSwipeBack(path: self.$navigationPath)
     }
 
     private var contentView: some View {
@@ -240,6 +238,14 @@ struct PodcastShowView: View {
 
     private let previewEpisodeCount = 5
 
+    private var allEpisodesSwipeBackAction: NavigationSwipeBackAction {
+        let isPresented = self.$showAllEpisodes
+        return NavigationSwipeBackAction(
+            canGoBack: { isPresented.wrappedValue },
+            goBack: { isPresented.wrappedValue = false }
+        )
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
@@ -254,7 +260,7 @@ struct PodcastShowView: View {
         }
         .accentBackground(from: self.show.thumbnailURL)
         .navigationTitle(self.show.title)
-        .navigationDestination(for: AllEpisodesDestination.self) { destination in
+        .swipeBackNavigationDestination(for: AllEpisodesDestination.self) { destination in
             AllEpisodesView(
                 show: destination.show,
                 initialEpisodes: destination.episodes,
@@ -269,6 +275,7 @@ struct PodcastShowView: View {
                 continuationToken: self.continuationToken,
                 client: self.client
             )
+            .navigationSwipeBackTarget(self.allEpisodesSwipeBackAction)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             PlayerBar()

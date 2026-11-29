@@ -712,3 +712,5 @@
 "Remove from search history" = "Retirer de l’historique des recherches";
 "Remove “%@” from search history" = "Retirer « %@ » de l’historique des recherches";
 "Couldn't update YouTube search history." = "Impossible de mettre à jour l’historique des recherches YouTube.";
+"Swipe to Go Back" = "Balayer pour revenir";
+"Swipe right on the trackpad to return to the previous page, using the Swipe between pages gesture from System Settings" = "Balayez vers la droite sur le trackpad pour revenir à la page précédente, avec le geste « Balayer entre les pages » des Réglages Système";

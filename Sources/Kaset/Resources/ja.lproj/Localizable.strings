@@ -710,3 +710,5 @@
 "Remove from search history" = "検索履歴から削除";
 "Remove “%@” from search history" = "「%@」を検索履歴から削除";
 "Couldn't update YouTube search history." = "YouTube の検索履歴を更新できませんでした。";
+"Swipe to Go Back" = "スワイプで戻る";
+"Swipe right on the trackpad to return to the previous page, using the Swipe between pages gesture from System Settings" = "システム設定の「ページ間をスワイプ」ジェスチャで、トラックパッドを右にスワイプして前のページに戻ります";

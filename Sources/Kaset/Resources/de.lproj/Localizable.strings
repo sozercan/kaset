@@ -712,3 +712,5 @@
 "Remove from search history" = "Aus dem Suchverlauf entfernen";
 "Remove “%@” from search history" = "„%@“ aus dem Suchverlauf entfernen";
 "Couldn't update YouTube search history." = "YouTube-Suchverlauf konnte nicht aktualisiert werden.";
+"Swipe to Go Back" = "Zum Zurückgehen wischen";
+"Swipe right on the trackpad to return to the previous page, using the Swipe between pages gesture from System Settings" = "Auf dem Trackpad nach rechts wischen, um zur vorherigen Seite zurückzukehren – mit der Geste „Zwischen Seiten blättern“ aus den Systemeinstellungen";

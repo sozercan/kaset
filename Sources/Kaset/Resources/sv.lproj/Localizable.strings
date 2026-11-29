@@ -712,3 +712,5 @@
 "Remove from search history" = "Ta bort från sökhistoriken";
 "Remove “%@” from search history" = "Ta bort ”%@” från sökhistoriken";
 "Couldn't update YouTube search history." = "Det gick inte att uppdatera sökhistoriken på YouTube.";
+"Swipe to Go Back" = "Svep för att gå tillbaka";
+"Swipe right on the trackpad to return to the previous page, using the Swipe between pages gesture from System Settings" = "Svep åt höger på styrplattan för att gå tillbaka till föregående sida med gesten Svep mellan sidor i Systeminställningar";

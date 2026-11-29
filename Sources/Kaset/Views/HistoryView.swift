@@ -72,6 +72,7 @@ struct HistoryView: View {
             await self.performRefresh()
         }
         .popsNavigationStackOnSidebarReselect(path: self.$navigationPath, for: .history)
+        .navigationSwipeBack(path: self.$navigationPath)
     }
 
     @discardableResult
