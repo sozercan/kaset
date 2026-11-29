@@ -686,6 +686,11 @@
 "Request a connection to its companion app." = "Żądać połączenia z jego aplikacją towarzyszącą.";
 "It could read and share information shown while you’re signed in. Only turn it on if you trust it." = "Mogłoby odczytywać i udostępniać informacje wyświetlane, gdy jesteś zalogowany. Włącz je tylko wtedy, gdy mu ufasz.";
 
+"Reply" = "Odpowiedz";
+"Reply to comment" = "Odpowiedz na komentarz";
+"Add a reply…" = "Dodaj odpowiedź…";
+"Post reply" = "Opublikuj odpowiedź";
+"You" = "Ty";
 "App Mode" = "Tryb aplikacji";
 "Choose whether to show YouTube Music, YouTube, or both" = "Wybierz, czy wyświetlać YouTube Music, YouTube czy oba";
 "Music & YouTube" = "Muzyka i YouTube";
@@ -698,3 +703,12 @@
 "Selected tracks cannot be removed from this playlist." = "Wybranych utworów nie można usunąć z tej playlisty.";
 "Could not remove all suggested tracks from the playlist." = "Nie udało się usunąć wszystkich sugerowanych utworów z playlisty.";
 "Couldn't send feedback to YouTube." = "Nie udało się wysłać opinii do YouTube.";
+"Video settings" = "Ustawienia wideo";
+"Audio track" = "Ścieżka dźwiękowa";
+"Recent searches" = "Ostatnie wyszukiwania";
+"YouTube search history" = "Historia wyszukiwania w YouTube";
+"Manage" = "Zarządzaj";
+"Review and delete YouTube search history in your Google Account" = "Przeglądaj i usuwaj historię wyszukiwania w YouTube na koncie Google";
+"Remove from search history" = "Usuń z historii wyszukiwania";
+"Remove “%@” from search history" = "Usuń „%@” z historii wyszukiwania";
+"Couldn't update YouTube search history." = "Nie udało się zaktualizować historii wyszukiwania w YouTube.";

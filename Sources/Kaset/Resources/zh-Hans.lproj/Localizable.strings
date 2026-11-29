@@ -685,6 +685,11 @@
 "Request a connection to its companion app." = "请求连接到其配套应用。";
 "It could read and share information shown while you’re signed in. Only turn it on if you trust it." = "它可能会读取并共享你登录期间显示的信息。请仅在你信任它时启用。";
 
+"Reply" = "回复";
+"Reply to comment" = "回复评论";
+"Add a reply…" = "添加回复…";
+"Post reply" = "发布回复";
+"You" = "你";
 "App Mode" = "应用模式";
 "Choose whether to show YouTube Music, YouTube, or both" = "选择显示 YouTube Music、YouTube 还是两者同时显示";
 "Music & YouTube" = "音乐与 YouTube";
@@ -697,3 +702,12 @@
 "Selected tracks cannot be removed from this playlist." = "无法从此播放列表中移除所选曲目。";
 "Could not remove all suggested tracks from the playlist." = "无法从播放列表中移除所有建议曲目。";
 "Couldn't send feedback to YouTube." = "无法向 YouTube 发送反馈。";
+"Video settings" = "视频设置";
+"Audio track" = "音轨";
+"Recent searches" = "最近搜索";
+"YouTube search history" = "YouTube 搜索记录";
+"Manage" = "管理";
+"Review and delete YouTube search history in your Google Account" = "在 Google 账号中查看和删除 YouTube 搜索记录";
+"Remove from search history" = "从搜索记录中移除";
+"Remove “%@” from search history" = "从搜索记录中移除“%@”";
+"Couldn't update YouTube search history." = "无法更新 YouTube 搜索记录。";

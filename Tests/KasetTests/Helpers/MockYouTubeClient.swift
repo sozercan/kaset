@@ -28,9 +28,16 @@ final class MockYouTubeClient: YouTubeClientProtocol {
     var feedbackError: Error?
     var beforeFeedbackReturn: (@MainActor () async -> Void)?
     var beforeFeedbackCheck: (@MainActor () async -> Void)?
+    var accountSearchHistory: [String] = []
+    var searchHistoryError: Error?
+    var beforeSearchHistoryReturn: (@MainActor () async -> Void)?
+    var searchHistoryLoadError: Error?
+    var beforeSearchHistoryRemoval: (@MainActor (String) async -> Void)?
 
     private(set) var homeFeedCallCount = 0
     private(set) var sentFeedbackTokens: [String] = []
+    private(set) var searchHistoryCallCount = 0
+    private(set) var removedSearchHistoryEntries: [String] = []
     private(set) var homeBundleForceRefreshes: [Bool] = []
     private(set) var searchCallCount = 0
     private(set) var lastSearchQuery: String?
@@ -332,6 +339,20 @@ final class MockYouTubeClient: YouTubeClientProtocol {
         self.postedComments.append((text, createCommentParams))
     }
 
+    private(set) var postedReplies: [(text: String, params: String)] = []
+    var beforePostReplyReturn: (@Sendable () async -> Void)?
+
+    func postCommentReply(text: String, createReplyParams: String) async throws {
+        if let error {
+            throw error
+        }
+        if let beforePostReplyReturn {
+            await beforePostReplyReturn()
+        }
+        try Task.checkCancellation()
+        self.postedReplies.append((text, createReplyParams))
+    }
+
     private(set) var performedCommentActions: [String] = []
 
     func performCommentAction(_ action: String) async throws {
@@ -499,6 +520,25 @@ final class MockYouTubeClient: YouTubeClientProtocol {
         }
         self.sentFeedbackTokens.append(token)
         await self.beforeFeedbackReturn?()
+    }
+
+    func getSearchHistory() async throws -> [String] {
+        self.searchHistoryCallCount += 1
+        if let error = self.searchHistoryLoadError ?? self.searchHistoryError ?? self.error {
+            throw error
+        }
+        let history = self.accountSearchHistory
+        await self.beforeSearchHistoryReturn?()
+        return history
+    }
+
+    func removeSearchHistoryEntry(query: String) async throws {
+        await self.beforeSearchHistoryRemoval?(query)
+        if let error = self.searchHistoryError ?? self.error {
+            throw error
+        }
+        self.removedSearchHistoryEntries.append(query)
+        self.accountSearchHistory.removeAll { $0 == query }
     }
 
     nonisolated static func makeVideo(

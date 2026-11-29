@@ -77,6 +77,16 @@ final class YouTubeWatchViewModel {
 
     private(set) var loadingReplies: Set<String> = []
 
+    private(set) var postedReplies: [String: [YouTubeComment]] = [:]
+
+    private(set) var postingReplyThreads: Set<String> = []
+
+    private var claimedServerCopies: Set<String> = []
+
+    func confirmedPostedReplies(inThread threadID: String) -> [YouTubeComment] {
+        (self.repliesByComment[threadID] ?? []).filter { self.claimedServerCopies.contains($0.id) }
+    }
+
     func load(accountScope: YouTubeAskAccountScopeObservation? = nil) async {
         let accountScopeChanged: Bool
         if let accountScope {
@@ -147,6 +157,7 @@ final class YouTubeWatchViewModel {
         self.isPostingComment = false
         self.commentsContinuation = nil
         self.loadingReplies = []
+        self.postingReplyThreads = []
         self.ask.cancelAndDiscard()
         self.loadingState = .idle
     }
@@ -169,6 +180,9 @@ final class YouTubeWatchViewModel {
         self.dislikedComments = []
         self.repliesByComment = [:]
         self.loadingReplies = []
+        self.postedReplies = [:]
+        self.postingReplyThreads = []
+        self.claimedServerCopies = []
         self.loadingState = .idle
     }
 
@@ -315,7 +329,17 @@ final class YouTubeWatchViewModel {
         do {
             let page = try await self.client.getComments(continuation: continuation)
             guard generation == self.commentsGeneration else { return }
-            self.repliesByComment[comment.id] = page.comments.filter { $0.id != comment.id }
+            let replies = page.comments.filter { $0.id != comment.id }
+            self.repliesByComment[comment.id] = replies
+            if var remaining = self.postedReplies[comment.id] {
+                for reply in replies {
+                    if let match = remaining.firstIndex(where: { Self.isServerCopy(reply, of: $0) }) {
+                        remaining.remove(at: match)
+                        self.claimedServerCopies.insert(reply.id)
+                    }
+                }
+                self.postedReplies[comment.id] = remaining.isEmpty ? nil : remaining
+            }
         } catch {
             if error is CancellationError {
                 return
@@ -323,6 +347,63 @@ final class YouTubeWatchViewModel {
             guard generation == self.commentsGeneration else { return }
             self.logger.error("Failed to load replies: \(error.localizedDescription)")
         }
+    }
+
+    func postReply(
+        text: String,
+        to comment: YouTubeComment,
+        inThread thread: YouTubeComment,
+        author: (name: String, avatarURL: URL?)?
+    ) async -> Bool {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty,
+              let params = comment.replyParams,
+              !self.postingReplyThreads.contains(thread.id)
+        else {
+            return false
+        }
+
+        let generation = self.commentsGeneration
+        let loadedBeforePosting = Set(self.repliesByComment[thread.id]?.map(\.id) ?? [])
+        self.postingReplyThreads.insert(thread.id)
+        defer {
+            if generation == self.commentsGeneration {
+                self.postingReplyThreads.remove(thread.id)
+            }
+        }
+        do {
+            try await self.client.postCommentReply(text: trimmed, createReplyParams: params)
+            guard generation == self.commentsGeneration else { return false }
+            let reply = YouTubeComment(
+                id: "posted-\(UUID().uuidString)",
+                author: author?.name ?? String(localized: "You"),
+                authorAvatarURL: author?.avatarURL,
+                text: trimmed,
+                publishedText: nil,
+                likeCountText: nil
+            )
+            let loadedWhilePosting = (self.repliesByComment[thread.id] ?? []).filter {
+                !loadedBeforePosting.contains($0.id) && !self.claimedServerCopies.contains($0.id)
+            }
+            if let copy = loadedWhilePosting.first(where: { Self.isServerCopy($0, of: reply) }) {
+                self.claimedServerCopies.insert(copy.id)
+            } else {
+                self.postedReplies[thread.id, default: []].append(reply)
+            }
+            HapticService.success()
+            return true
+        } catch {
+            guard generation == self.commentsGeneration else { return false }
+            self.logger.error("Failed to post comment reply: \(error.localizedDescription)")
+            HapticService.error()
+            return false
+        }
+    }
+
+    private static func isServerCopy(_ loaded: YouTubeComment, of posted: YouTubeComment) -> Bool {
+        posted.author.hasPrefix("@")
+            && loaded.author == posted.author
+            && loaded.text.trimmingCharacters(in: .whitespacesAndNewlines) == posted.text
     }
 
     func postComment(text: String) async -> Bool {

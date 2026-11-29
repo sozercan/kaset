@@ -410,7 +410,7 @@ struct YouTubePlayerBar: View {
 
             self.compactCaptionsMenu
             self.compactPlaybackRateMenu
-            self.compactQualityMenu
+            self.compactSettingsMenu
 
             if self.showsFloatOnTopControl {
                 self.youtubeFloatOnTopButton
@@ -484,26 +484,45 @@ struct YouTubePlayerBar: View {
         .disabled(self.youtubePlayer.currentVideo == nil)
     }
 
-    private var compactQualityMenu: some View {
+    private var compactSettingsMenu: some View {
         PlayerBarIconMenu(
             accessibilityID: AccessibilityID.YouTubeContent.qualityButton,
-            accessibilityLabel: String(localized: "Video quality")
+            accessibilityLabel: String(localized: "Video settings")
         ) {
-            Picker(String(localized: "Video quality"), selection: self.qualitySelection) {
-                ForEach(self.youtubePlayer.qualityLevels, id: \.self) { level in
-                    Text(YouTubeQuality.displayName(for: level))
-                        .tag(level)
+            if self.youtubePlayer.audioTracks.count > 1 {
+                Picker(String(localized: "Audio track"), selection: self.audioTrackSelection) {
+                    ForEach(self.youtubePlayer.audioTracks) { track in
+                        Text(track.displayName).tag(track.id)
+                    }
                 }
+                .pickerStyle(.menu)
+                .disabled(self.youtubePlayer.isShowingAd)
+                .accessibilityIdentifier(AccessibilityID.YouTubeContent.audioTrackMenu)
             }
-            .pickerStyle(.inline)
-            .labelsHidden()
+
+            if !self.youtubePlayer.qualityLevels.isEmpty {
+                Picker(String(localized: "Video quality"), selection: self.qualitySelection) {
+                    ForEach(self.youtubePlayer.qualityLevels, id: \.self) { level in
+                        Text(YouTubeQuality.displayName(for: level))
+                            .tag(level)
+                    }
+                }
+                .pickerStyle(.inline)
+            }
         } icon: {
             Image(systemName: "gearshape")
                 .font(.system(size: 16, weight: .regular))
                 .frame(width: 16, height: 16)
                 .foregroundStyle(.primary)
         }
-        .disabled(self.youtubePlayer.qualityLevels.isEmpty)
+        .disabled(self.youtubePlayer.qualityLevels.isEmpty && self.youtubePlayer.audioTracks.count < 2)
+    }
+
+    private var audioTrackSelection: Binding<String> {
+        Binding(
+            get: { self.youtubePlayer.activeAudioTrackID ?? "" },
+            set: { self.youtubePlayer.selectAudioTrack(id: $0) }
+        )
     }
 
     private var captionSelection: Binding<String?> {
@@ -825,5 +844,6 @@ extension AccessibilityID.YouTubeContent {
     static let watchFullView = "youtubeContent.watchFullView"
     static let captionsButton = "youtubeContent.captionsButton"
     static let qualityButton = "youtubeContent.qualityButton"
+    static let audioTrackMenu = "youtubeContent.audioTrackMenu"
     static let playbackSpeedButton = "youtubeContent.playbackSpeedButton"
 }
