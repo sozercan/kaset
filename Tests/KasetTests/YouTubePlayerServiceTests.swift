@@ -2263,4 +2263,15 @@ extension YouTubePlayerServiceTests {
         #expect(self.sut.lastVideoEnd?.videoId == "a")
         #expect(self.sut.lastVideoEnd != firstEnd)
     }
+
+    @Test("Seeking to the end pauses without publishing a natural video end")
+    func manualSeekToEndDoesNotPublishVideoEnd() {
+        self.sut.play(video: MockYouTubeClient.makeVideo(videoId: "abc"))
+        self.sut.updatePlaybackState(.init(isPlaying: true, progress: 90, duration: 100, videoId: "abc"))
+
+        self.sut.seekForward()
+
+        #expect(self.sut.isPlaying == false)
+        #expect(self.sut.lastVideoEnd == nil)
+    }
 }

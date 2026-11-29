@@ -1392,7 +1392,7 @@ extension YouTubePlayerService {
         self.finishPlaybackLoading()
         if self.signalWatchConclusion() {
             self.watchActivityGeneration += 1
-            if let endedVideoId = videoId ?? self.currentVideo?.videoId {
+            if !isNativeTerminal, let endedVideoId = videoId ?? self.currentVideo?.videoId {
                 self.lastVideoEnd = YouTubeVideoEnd(
                     videoId: endedVideoId,
                     sequence: (self.lastVideoEnd?.sequence ?? 0) + 1
