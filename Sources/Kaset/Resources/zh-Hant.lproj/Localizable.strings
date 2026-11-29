@@ -701,6 +701,8 @@
 "This playlist cannot be edited." = "無法編輯此播放清單。";
 "Selected tracks cannot be removed from this playlist." = "無法從此播放清單中移除所選曲目。";
 "Could not remove all suggested tracks from the playlist." = "無法從播放清單中移除所有建議曲目。";
+"Video settings" = "影片設定";
+"Audio track" = "音軌";
 "Recent searches" = "最近搜尋";
 "YouTube search history" = "YouTube 搜尋紀錄";
 "Manage" = "管理";

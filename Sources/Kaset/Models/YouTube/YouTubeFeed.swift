@@ -246,6 +246,13 @@ struct YouTubeCaptionTrack: Identifiable, Hashable {
     }
 }
 
+struct YouTubeAudioTrack: Identifiable, Hashable {
+    let id: String
+    let displayName: String
+    let isOriginal: Bool
+    let isAutoDubbed: Bool
+}
+
 enum YouTubeQuality {
     static func displayName(for level: String) -> String {
         switch level {

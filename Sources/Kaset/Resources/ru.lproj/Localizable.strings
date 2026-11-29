@@ -702,6 +702,8 @@
 "This playlist cannot be edited." = "Этот плейлист нельзя редактировать.";
 "Selected tracks cannot be removed from this playlist." = "Выбранные треки нельзя удалить из этого плейлиста.";
 "Could not remove all suggested tracks from the playlist." = "Не удалось удалить все предложенные треки из плейлиста.";
+"Video settings" = "Настройки видео";
+"Audio track" = "Звуковая дорожка";
 "Recent searches" = "Недавние запросы";
 "YouTube search history" = "История поиска YouTube";
 "Manage" = "Управлять";

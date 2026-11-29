@@ -700,6 +700,8 @@
 "This playlist cannot be edited." = "このプレイリストは編集できません。";
 "Selected tracks cannot be removed from this playlist." = "選択した曲はこのプレイリストから削除できません。";
 "Could not remove all suggested tracks from the playlist." = "提案された曲をすべてプレイリストから削除できませんでした。";
+"Video settings" = "動画の設定";
+"Audio track" = "音声トラック";
 "Recent searches" = "最近の検索";
 "YouTube search history" = "YouTube の検索履歴";
 "Manage" = "管理";

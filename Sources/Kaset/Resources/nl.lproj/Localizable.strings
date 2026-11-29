@@ -702,6 +702,8 @@
 "This playlist cannot be edited." = "Deze afspeellijst kan niet worden bewerkt.";
 "Selected tracks cannot be removed from this playlist." = "Geselecteerde nummers kunnen niet uit deze afspeellijst worden verwijderd.";
 "Could not remove all suggested tracks from the playlist." = "Kon niet alle voorgestelde nummers uit de afspeellijst verwijderen.";
+"Video settings" = "Video-instellingen";
+"Audio track" = "Audiotrack";
 "Recent searches" = "Recente zoekopdrachten";
 "YouTube search history" = "YouTube-zoekgeschiedenis";
 "Manage" = "Beheren";
