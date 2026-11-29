@@ -714,3 +714,22 @@
 "Couldn't update YouTube search history." = "Det gick inte att uppdatera sökhistoriken på YouTube.";
 "Swipe to Go Back" = "Svep för att gå tillbaka";
 "Swipe right on the trackpad to return to the previous page, using the Swipe between pages gesture from System Settings" = "Svep åt höger på styrplattan för att gå tillbaka till föregående sida med gesten Svep mellan sidor i Systeminställningar";
+
+"Blocks ads and trackers." = "Blockerar annonser och spårare.";
+"Skips sponsored segments in YouTube videos." = "Hoppar över sponsrade avsnitt i YouTube-videor.";
+"No compatible release was found for this extension." = "Ingen kompatibel version av tillägget hittades.";
+"The extension could not be downloaded. Check your connection and try again." = "Tillägget kunde inte laddas ned. Kontrollera anslutningen och försök igen.";
+"The downloaded extension did not match its published checksum." = "Det nedladdade tillägget matchade inte den publicerade kontrollsumman.";
+"The downloaded extension could not be opened." = "Det nedladdade tillägget kunde inte öppnas.";
+"Extension Update Needs Review" = "Tilläggsuppdateringen behöver granskas";
+"%@ wants different access. Open Settings › Extensions to review the update." = "%@ begär annan åtkomst. Öppna Inställningar › Tillägg för att granska uppdateringen.";
+"Available Extensions" = "Tillgängliga tillägg";
+"Downloaded from each project’s official GitHub releases and kept up to date automatically." = "Laddas ned från respektive projekts officiella GitHub-versioner och hålls uppdaterade automatiskt.";
+"Extensions are up to date." = "Tilläggen är uppdaterade.";
+"Install" = "Installera";
+"Installing…" = "Installerar …";
+"Review Version %@…" = "Granska version %@ …";
+"Updated. Restart Kaset to apply." = "Uppdaterat. Starta om Kaset för att tillämpa.";
+"Update this extension?" = "Uppdatera det här tillägget?";
+"Updating…" = "Uppdaterar …";
+"Update" = "Uppdatera";

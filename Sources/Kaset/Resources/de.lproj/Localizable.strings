@@ -714,3 +714,22 @@
 "Couldn't update YouTube search history." = "YouTube-Suchverlauf konnte nicht aktualisiert werden.";
 "Swipe to Go Back" = "Zum Zurückgehen wischen";
 "Swipe right on the trackpad to return to the previous page, using the Swipe between pages gesture from System Settings" = "Auf dem Trackpad nach rechts wischen, um zur vorherigen Seite zurückzukehren – mit der Geste „Zwischen Seiten blättern“ aus den Systemeinstellungen";
+
+"Blocks ads and trackers." = "Blockiert Werbung und Tracker.";
+"Skips sponsored segments in YouTube videos." = "Überspringt gesponserte Abschnitte in YouTube-Videos.";
+"No compatible release was found for this extension." = "Für diese Erweiterung wurde keine kompatible Version gefunden.";
+"The extension could not be downloaded. Check your connection and try again." = "Die Erweiterung konnte nicht geladen werden. Prüfe deine Verbindung und versuche es erneut.";
+"The downloaded extension did not match its published checksum." = "Die geladene Erweiterung stimmt nicht mit der veröffentlichten Prüfsumme überein.";
+"The downloaded extension could not be opened." = "Die geladene Erweiterung konnte nicht geöffnet werden.";
+"Extension Update Needs Review" = "Erweiterungsupdate muss geprüft werden";
+"%@ wants different access. Open Settings › Extensions to review the update." = "%@ möchte andere Zugriffsrechte. Öffne Einstellungen › Erweiterungen, um das Update zu prüfen.";
+"Available Extensions" = "Verfügbare Erweiterungen";
+"Downloaded from each project’s official GitHub releases and kept up to date automatically." = "Wird aus den offiziellen GitHub-Releases des jeweiligen Projekts geladen und automatisch aktualisiert.";
+"Extensions are up to date." = "Die Erweiterungen sind auf dem neuesten Stand.";
+"Install" = "Installieren";
+"Installing…" = "Wird installiert …";
+"Review Version %@…" = "Version %@ prüfen …";
+"Updated. Restart Kaset to apply." = "Aktualisiert. Starte Kaset neu, um das Update zu übernehmen.";
+"Update this extension?" = "Diese Erweiterung aktualisieren?";
+"Updating…" = "Wird aktualisiert …";
+"Update" = "Aktualisieren";

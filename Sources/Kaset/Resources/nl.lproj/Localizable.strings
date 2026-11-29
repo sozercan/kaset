@@ -714,3 +714,22 @@
 "Couldn't update YouTube search history." = "Kan YouTube-zoekgeschiedenis niet bijwerken.";
 "Swipe to Go Back" = "Veeg om terug te gaan";
 "Swipe right on the trackpad to return to the previous page, using the Swipe between pages gesture from System Settings" = "Veeg naar rechts op het trackpad om terug te gaan naar de vorige pagina, met het gebaar 'Veeg tussen pagina's' uit Systeeminstellingen";
+
+"Blocks ads and trackers." = "Blokkeert advertenties en trackers.";
+"Skips sponsored segments in YouTube videos." = "Slaat gesponsorde fragmenten in YouTube-video’s over.";
+"No compatible release was found for this extension." = "Er is geen compatibele release van deze extensie gevonden.";
+"The extension could not be downloaded. Check your connection and try again." = "De extensie kan niet worden gedownload. Controleer je verbinding en probeer het opnieuw.";
+"The downloaded extension did not match its published checksum." = "De gedownloade extensie komt niet overeen met de gepubliceerde checksum.";
+"The downloaded extension could not be opened." = "De gedownloade extensie kan niet worden geopend.";
+"Extension Update Needs Review" = "Extensie-update moet worden gecontroleerd";
+"%@ wants different access. Open Settings › Extensions to review the update." = "%@ vraagt andere toegang. Open Instellingen › Extensies om de update te controleren.";
+"Available Extensions" = "Beschikbare extensies";
+"Downloaded from each project’s official GitHub releases and kept up to date automatically." = "Gedownload uit de officiële GitHub-releases van elk project en automatisch bijgewerkt.";
+"Extensions are up to date." = "Extensies zijn up-to-date.";
+"Install" = "Installeer";
+"Installing…" = "Installeren…";
+"Review Version %@…" = "Versie %@ controleren…";
+"Updated. Restart Kaset to apply." = "Bijgewerkt. Herstart Kaset om toe te passen.";
+"Update this extension?" = "Deze extensie bijwerken?";
+"Updating…" = "Bijwerken…";
+"Update" = "Bijwerken";

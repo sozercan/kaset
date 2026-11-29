@@ -1,6 +1,17 @@
 import Foundation
 import os
+import UserNotifications
 import WebKit
+
+struct PendingExtensionUpdate: Codable, Equatable {
+    var version: String
+
+    var relativePath: String
+
+    var optionsPath: String?
+
+    var popupPath: String?
+}
 
 struct ManagedExtension: Codable, Identifiable, Equatable {
     let id: String
@@ -19,6 +30,12 @@ struct ManagedExtension: Codable, Identifiable, Equatable {
 
     var approvedPermissions: ExtensionPermissions?
 
+    var catalogID: String?
+
+    var version: String?
+
+    var pendingUpdate: PendingExtensionUpdate?
+
     init(id: String = UUID().uuidString,
          name: String,
          isEnabled: Bool,
@@ -26,7 +43,10 @@ struct ManagedExtension: Codable, Identifiable, Equatable {
          optionsPath: String? = nil,
          popupPath: String? = nil,
          localBookmark: Data? = nil,
-         approvedPermissions: ExtensionPermissions? = nil)
+         approvedPermissions: ExtensionPermissions? = nil,
+         catalogID: String? = nil,
+         version: String? = nil,
+         pendingUpdate: PendingExtensionUpdate? = nil)
     {
         self.id = id
         self.name = name
@@ -36,7 +56,17 @@ struct ManagedExtension: Codable, Identifiable, Equatable {
         self.popupPath = popupPath
         self.localBookmark = localBookmark
         self.approvedPermissions = approvedPermissions
+        self.catalogID = catalogID
+        self.version = version
+        self.pendingUpdate = pendingUpdate
     }
+}
+
+private struct ImportedExtensionFiles {
+    let relativePath: String
+    let manifestName: String
+    let optionsPath: String?
+    let popupPath: String?
 }
 
 @MainActor
@@ -44,10 +74,21 @@ struct ManagedExtension: Codable, Identifiable, Equatable {
 final class ExtensionsManager {
     static let shared = ExtensionsManager()
 
+    static let automaticUpdateInterval: Duration = .seconds(24 * 60 * 60)
+
     private let logger = DiagnosticsLogger.extensions
     private let persistenceURL: URL?
+    private let releaseProvider: any ExtensionReleaseProviding
 
     private(set) var extensions: [ManagedExtension] = []
+
+    private(set) var updatedThisSession: Set<String> = []
+
+    private(set) var installingCatalogIDs: Set<String> = []
+
+    private(set) var isCheckingForUpdates = false
+
+    @ObservationIgnored private var automaticUpdateTask: Task<Void, Never>?
 
     private static var defaultPersistenceURL: URL? {
         guard let appSupport = FileManager.default.urls(
@@ -65,26 +106,43 @@ final class ExtensionsManager {
             .appendingPathComponent("ManagedExtensions", isDirectory: true)
     }
 
-    init(persistenceURL: URL? = ExtensionsManager.defaultPersistenceURL) {
+    init(
+        persistenceURL: URL? = ExtensionsManager.defaultPersistenceURL,
+        releaseProvider: any ExtensionReleaseProviding = GitHubExtensionReleaseClient()
+    ) {
         self.persistenceURL = persistenceURL
+        self.releaseProvider = releaseProvider
         let loaded = Self.load(from: persistenceURL)
-        self.extensions = loaded
+        self.extensions = loaded ?? []
         for index in self.extensions.indices where self.extensions[index].approvedPermissions == nil {
             self.extensions[index].isEnabled = false
         }
-        if self.extensions != loaded {
+        if let loaded, self.extensions != loaded {
             self.save()
+        }
+        if loaded != nil {
+            self.removeUnreferencedExtensionDirectories()
         }
     }
 
-    private static func load(from persistenceURL: URL?) -> [ManagedExtension] {
+    private static func load(from persistenceURL: URL?) -> [ManagedExtension]? {
         guard let url = persistenceURL,
               let data = try? Data(contentsOf: url),
               let decoded = try? JSONDecoder().decode([ManagedExtension].self, from: data)
         else {
-            return []
+            return nil
         }
         return decoded
+    }
+
+    private func removeUnreferencedExtensionDirectories() {
+        guard let directory = self.managedExtensionsDirectoryURL,
+              let children = try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+        else { return }
+        let referenced = Set(self.extensions.flatMap { [$0.relativePath, $0.pendingUpdate?.relativePath].compactMap(\.self) })
+        for child in children where !referenced.contains(child.lastPathComponent) {
+            try? FileManager.default.removeItem(at: child)
+        }
     }
 
     private func save() {
@@ -142,7 +200,24 @@ final class ExtensionsManager {
         return ExtensionPermissionReview(id: ext.id, name: ext.name, permissions: ExtensionPermissions(webExtension: webExtension))
     }
 
+    func updatePermissionReview(id: String) async throws -> ExtensionPermissionReview {
+        guard let ext = self.extensions.first(where: { $0.id == id }),
+              let pending = ext.pendingUpdate,
+              let url = self.managedURL(for: pending.relativePath)
+        else { throw ExtensionConsentError.unavailable }
+        return try await ExtensionPermissionReview(
+            id: ext.id,
+            name: ext.name,
+            permissions: Self.permissions(at: url),
+            updateVersion: pending.version
+        )
+    }
+
     func approveExtension(_ review: ExtensionPermissionReview) async throws {
+        if review.updateVersion != nil {
+            try await self.approveUpdate(review)
+            return
+        }
         let currentReview = try await self.permissionReview(id: review.id)
         guard currentReview.permissions == review.permissions else {
             self.invalidateApproval(id: review.id)
@@ -161,6 +236,30 @@ final class ExtensionsManager {
             self.logger.error("Failed to save extension approval: \(error.localizedDescription)")
             throw error
         }
+    }
+
+    private func approveUpdate(_ review: ExtensionPermissionReview) async throws {
+        let currentReview = try await self.updatePermissionReview(id: review.id)
+        guard let index = self.extensions.firstIndex(where: { $0.id == review.id }),
+              let pending = self.extensions[index].pendingUpdate,
+              pending.version == review.updateVersion
+        else { throw ExtensionConsentError.unavailable }
+        guard currentReview.permissions == review.permissions else {
+            self.discardPendingUpdate(id: review.id)
+            throw ExtensionConsentError.accessChanged
+        }
+        let previous = self.extensions[index]
+        self.applyUpdate(pending, at: index)
+        self.extensions[index].approvedPermissions = review.permissions
+        self.extensions[index].isEnabled = true
+        do {
+            try self.persist()
+        } catch {
+            self.extensions[index] = previous
+            self.logger.error("Failed to save extension update approval: \(error.localizedDescription)")
+            throw error
+        }
+        self.updatedThisSession.insert(review.id)
     }
 
     func allowsLoading(_ permissions: ExtensionPermissions, id: String) -> Bool {
@@ -183,6 +282,30 @@ final class ExtensionsManager {
 
     @discardableResult
     func addExtension(at url: URL) throws -> String {
+        let files = try self.importFiles(from: url)
+        let name = files.manifestName.hasPrefix("__MSG_") ? url.lastPathComponent : files.manifestName
+        return self.appendExtension(files: files, name: name, catalogID: nil, version: nil)
+    }
+
+    private func appendExtension(files: ImportedExtensionFiles, name: String, catalogID: String?, version: String?) -> String {
+        let entry = ManagedExtension(
+            id: files.relativePath,
+            name: name,
+            isEnabled: false,
+            relativePath: files.relativePath,
+            optionsPath: files.optionsPath,
+            popupPath: files.popupPath,
+            localBookmark: self.bookmark(for: files.relativePath),
+            catalogID: catalogID,
+            version: version
+        )
+        self.extensions.append(entry)
+        self.save()
+        self.logger.info("Successfully installed extension: \(name)")
+        return entry.id
+    }
+
+    private func importFiles(from url: URL) throws -> ImportedExtensionFiles {
         let manifestURL = url.appendingPathComponent("manifest.json")
         guard FileManager.default.fileExists(atPath: manifestURL.path) else {
             throw NSError(domain: "ExtensionsManager", code: 1, userInfo: [NSLocalizedDescriptionKey: "manifest.json not found in the selected folder."])
@@ -202,7 +325,6 @@ final class ExtensionsManager {
         }
 
         let manifestName = (manifest["name"] as? String) ?? url.lastPathComponent
-        let name = manifestName.hasPrefix("__MSG_") ? url.lastPathComponent : manifestName
         let manifestVersion = (manifest["manifest_version"] as? Int) ?? 0
 
         let optionsPath: String? = if let optionsUI = manifest["options_ui"] as? [String: Any] {
@@ -216,7 +338,7 @@ final class ExtensionsManager {
             popupPath = action["default_popup"] as? String
         }
 
-        self.logger.info("Manifest Analysis: Name=\(name), V\(manifestVersion), Options=\(optionsPath ?? "none"), Popup=\(popupPath ?? "none")")
+        self.logger.info("Manifest Analysis: Name=\(manifestName), V\(manifestVersion), Options=\(optionsPath ?? "none"), Popup=\(popupPath ?? "none")")
 
         guard let extensionsDir = self.managedExtensionsDirectoryURL else {
             throw NSError(domain: "ExtensionsManager", code: 3, userInfo: [NSLocalizedDescriptionKey: "Could not determine the extensions storage location."])
@@ -228,30 +350,189 @@ final class ExtensionsManager {
 
         try FileManager.default.copyItem(at: url, to: destURL)
 
-        let localBookmark = try? destURL.bookmarkData(options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil)
-
-        let entry = ManagedExtension(
-            id: relativePath,
-            name: name,
-            isEnabled: false,
+        return ImportedExtensionFiles(
             relativePath: relativePath,
+            manifestName: manifestName,
             optionsPath: optionsPath,
-            popupPath: popupPath,
-            localBookmark: localBookmark
+            popupPath: popupPath
         )
-        self.extensions.append(entry)
+    }
+
+    private func managedURL(for relativePath: String) -> URL? {
+        self.managedExtensionsDirectoryURL?.appendingPathComponent(relativePath, isDirectory: true)
+    }
+
+    private func bookmark(for relativePath: String) -> Data? {
+        try? self.managedURL(for: relativePath)?
+            .bookmarkData(options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil)
+    }
+
+    private func removeManagedDirectory(_ relativePath: String) {
+        guard let url = self.managedURL(for: relativePath) else { return }
+        try? FileManager.default.removeItem(at: url)
+    }
+
+    private static func permissions(at url: URL) async throws -> ExtensionPermissions {
+        let webExtension = try await WKWebExtension(resourceBaseURL: url)
+        return ExtensionPermissions(webExtension: webExtension)
+    }
+
+    func installedExtension(catalogID: String) -> ManagedExtension? {
+        self.extensions.first { $0.catalogID == catalogID }
+    }
+
+    @discardableResult
+    func installCatalogExtension(_ entry: ExtensionCatalogEntry) async throws -> String {
+        if let existing = self.installedExtension(catalogID: entry.id) {
+            return existing.id
+        }
+        guard !self.installingCatalogIDs.contains(entry.id) else { throw CancellationError() }
+        self.installingCatalogIDs.insert(entry.id)
+        defer { self.installingCatalogIDs.remove(entry.id) }
+
+        let release = try await self.releaseProvider.latestRelease(for: entry)
+        let downloaded = try await self.releaseProvider.download(release)
+        defer { try? FileManager.default.removeItem(at: downloaded.workDirectory) }
+        let files = try self.importFiles(from: downloaded.extensionDirectory)
+        if let existing = self.installedExtension(catalogID: entry.id) {
+            self.removeManagedDirectory(files.relativePath)
+            return existing.id
+        }
+        return self.appendExtension(files: files, name: entry.name, catalogID: entry.id, version: release.version)
+    }
+
+    func startAutomaticUpdates(initialDelay: Duration = .seconds(30)) {
+        guard self.automaticUpdateTask == nil else { return }
+        self.automaticUpdateTask = Task { [weak self] in
+            try? await Task.sleep(for: initialDelay)
+            while !Task.isCancelled {
+                guard let self else { return }
+                await self.checkForUpdatesIgnoringErrors()
+                try? await Task.sleep(for: Self.automaticUpdateInterval)
+            }
+        }
+    }
+
+    private func checkForUpdatesIgnoringErrors() async {
+        do {
+            try await self.checkForUpdates()
+        } catch {
+            self.logger.error("Automatic extension update check failed: \(error.localizedDescription)")
+        }
+    }
+
+    func checkForUpdates() async throws {
+        guard !self.isCheckingForUpdates else { return }
+        self.isCheckingForUpdates = true
+        defer { self.isCheckingForUpdates = false }
+
+        var firstError: (any Error)?
+        let candidates = self.extensions.compactMap { ext -> (id: String, entry: ExtensionCatalogEntry)? in
+            guard let catalogID = ext.catalogID, let entry = ExtensionCatalog.entry(id: catalogID) else { return nil }
+            return (ext.id, entry)
+        }
+        for candidate in candidates {
+            do {
+                try await self.updateExtension(id: candidate.id, entry: candidate.entry)
+            } catch {
+                self.logger.error("Failed to update \(candidate.entry.name): \(error.localizedDescription)")
+                firstError = firstError ?? error
+            }
+        }
+        if let firstError {
+            throw firstError
+        }
+    }
+
+    private func updateExtension(id: String, entry: ExtensionCatalogEntry) async throws {
+        let release = try await self.releaseProvider.latestRelease(for: entry)
+        guard let ext = self.extensions.first(where: { $0.id == id }),
+              release.version != ext.version,
+              release.version != ext.pendingUpdate?.version
+        else { return }
+
+        let downloaded = try await self.releaseProvider.download(release)
+        defer { try? FileManager.default.removeItem(at: downloaded.workDirectory) }
+        let files = try self.importFiles(from: downloaded.extensionDirectory)
+        let permissions: ExtensionPermissions
+        do {
+            guard let url = self.managedURL(for: files.relativePath) else { throw ExtensionConsentError.unavailable }
+            permissions = try await Self.permissions(at: url)
+        } catch {
+            self.removeManagedDirectory(files.relativePath)
+            throw error
+        }
+
+        guard let index = self.extensions.firstIndex(where: { $0.id == id }) else {
+            self.removeManagedDirectory(files.relativePath)
+            return
+        }
+        let update = PendingExtensionUpdate(
+            version: release.version,
+            relativePath: files.relativePath,
+            optionsPath: files.optionsPath,
+            popupPath: files.popupPath
+        )
+        let approved = self.extensions[index].approvedPermissions
+        if approved == nil || approved == permissions || !self.extensions[index].isEnabled {
+            let wasEnabled = self.extensions[index].isEnabled
+            self.applyUpdate(update, at: index)
+            if approved != permissions {
+                self.extensions[index].approvedPermissions = nil
+            }
+            if wasEnabled {
+                self.updatedThisSession.insert(id)
+            }
+            self.logger.info("Updated \(entry.name) to \(release.version)")
+        } else {
+            if let stale = self.extensions[index].pendingUpdate {
+                self.removeManagedDirectory(stale.relativePath)
+            }
+            self.extensions[index].pendingUpdate = update
+            self.logger.info("\(entry.name) \(release.version) requests different access and needs review")
+            self.notifyUpdateNeedsReview(name: self.extensions[index].name)
+        }
         self.save()
-        self.logger.info("Successfully installed extension: \(name)")
-        return entry.id
+    }
+
+    private func applyUpdate(_ update: PendingExtensionUpdate, at index: Int) {
+        if let stale = self.extensions[index].pendingUpdate, stale.relativePath != update.relativePath {
+            self.removeManagedDirectory(stale.relativePath)
+        }
+        self.extensions[index].relativePath = update.relativePath
+        self.extensions[index].optionsPath = update.optionsPath
+        self.extensions[index].popupPath = update.popupPath
+        self.extensions[index].localBookmark = self.bookmark(for: update.relativePath)
+        self.extensions[index].version = update.version
+        self.extensions[index].pendingUpdate = nil
+    }
+
+    private func discardPendingUpdate(id: String) {
+        guard let index = self.extensions.firstIndex(where: { $0.id == id }),
+              let pending = self.extensions[index].pendingUpdate
+        else { return }
+        self.removeManagedDirectory(pending.relativePath)
+        self.extensions[index].pendingUpdate = nil
+        self.save()
+    }
+
+    private func notifyUpdateNeedsReview(name: String) {
+        guard Bundle.main.bundleIdentifier != nil, !UITestConfig.isRunningUnitTests else { return }
+        let content = UNMutableNotificationContent()
+        content.title = String(localized: "Extension Update Needs Review")
+        content.body = String(localized: "\(name) wants different access. Open Settings › Extensions to review the update.")
+        let request = UNNotificationRequest(identifier: "extension-update-\(name)", content: content, trigger: nil)
+        UNUserNotificationCenter.current().add(request)
     }
 
     func removeExtension(id: String) {
         guard let index = self.extensions.firstIndex(where: { $0.id == id }) else { return }
         let ext = self.extensions[index]
-        if let extensionsDir = self.managedExtensionsDirectoryURL {
-            let destURL = extensionsDir.appendingPathComponent(ext.relativePath)
-            try? FileManager.default.removeItem(at: destURL)
+        self.removeManagedDirectory(ext.relativePath)
+        if let pending = ext.pendingUpdate {
+            self.removeManagedDirectory(pending.relativePath)
         }
+        self.updatedThisSession.remove(id)
 
         self.extensions.remove(at: index)
         self.save()

@@ -714,3 +714,22 @@
 "Couldn't update YouTube search history." = "Не вдалося оновити історію пошуку YouTube.";
 "Swipe to Go Back" = "Свайп для повернення назад";
 "Swipe right on the trackpad to return to the previous page, using the Swipe between pages gesture from System Settings" = "Змахніть праворуч на трекпеді, щоб повернутися на попередню сторінку, жестом «Змахування між сторінками» із Системних параметрів";
+
+"Blocks ads and trackers." = "Блокує рекламу й трекери.";
+"Skips sponsored segments in YouTube videos." = "Пропускає спонсорські вставки у відео YouTube.";
+"No compatible release was found for this extension." = "Сумісний випуск цього розширення не знайдено.";
+"The extension could not be downloaded. Check your connection and try again." = "Не вдалося завантажити розширення. Перевірте з’єднання та спробуйте ще раз.";
+"The downloaded extension did not match its published checksum." = "Завантажене розширення не збігається з опублікованою контрольною сумою.";
+"The downloaded extension could not be opened." = "Не вдалося відкрити завантажене розширення.";
+"Extension Update Needs Review" = "Оновлення розширення потребує перевірки";
+"%@ wants different access. Open Settings › Extensions to review the update." = "%@ запитує інший доступ. Відкрийте «Налаштування» › «Розширення», щоб перевірити оновлення.";
+"Available Extensions" = "Доступні розширення";
+"Downloaded from each project’s official GitHub releases and kept up to date automatically." = "Завантажуються з офіційних випусків GitHub кожного проєкту й оновлюються автоматично.";
+"Extensions are up to date." = "Розширення оновлені.";
+"Install" = "Установити";
+"Installing…" = "Встановлення…";
+"Review Version %@…" = "Перевірити версію %@…";
+"Updated. Restart Kaset to apply." = "Оновлено. Перезапустіть Kaset, щоб застосувати.";
+"Update this extension?" = "Оновити це розширення?";
+"Updating…" = "Оновлення…";
+"Update" = "Оновити";

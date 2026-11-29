@@ -714,3 +714,22 @@
 "Couldn't update YouTube search history." = "YouTube arama geçmişi güncellenemedi.";
 "Swipe to Go Back" = "Geri Gitmek için Kaydır";
 "Swipe right on the trackpad to return to the previous page, using the Swipe between pages gesture from System Settings" = "Sistem Ayarları'ndaki Sayfalar arasında kaydır hareketiyle izleme dörtgeninde sağa kaydırarak önceki sayfaya dönün";
+
+"Blocks ads and trackers." = "Reklamları ve izleyicileri engeller.";
+"Skips sponsored segments in YouTube videos." = "YouTube videolarındaki sponsorlu bölümleri atlar.";
+"No compatible release was found for this extension." = "Bu uzantı için uyumlu bir sürüm bulunamadı.";
+"The extension could not be downloaded. Check your connection and try again." = "Uzantı indirilemedi. Bağlantınızı kontrol edip tekrar deneyin.";
+"The downloaded extension did not match its published checksum." = "İndirilen uzantı yayımlanan sağlama toplamıyla eşleşmedi.";
+"The downloaded extension could not be opened." = "İndirilen uzantı açılamadı.";
+"Extension Update Needs Review" = "Uzantı Güncellemesi İnceleme Gerektiriyor";
+"%@ wants different access. Open Settings › Extensions to review the update." = "%@ farklı erişim istiyor. Güncellemeyi incelemek için Ayarlar › Uzantılar’ı açın.";
+"Available Extensions" = "Kullanılabilir Uzantılar";
+"Downloaded from each project’s official GitHub releases and kept up to date automatically." = "Her projenin resmi GitHub sürümlerinden indirilir ve otomatik olarak güncel tutulur.";
+"Extensions are up to date." = "Uzantılar güncel.";
+"Install" = "Yükle";
+"Installing…" = "Yükleniyor…";
+"Review Version %@…" = "%@ Sürümünü İncele…";
+"Updated. Restart Kaset to apply." = "Güncellendi. Uygulamak için Kaset’i yeniden başlatın.";
+"Update this extension?" = "Bu uzantı güncellensin mi?";
+"Updating…" = "Güncelleniyor…";
+"Update" = "Güncelle";

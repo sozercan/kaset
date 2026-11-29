@@ -1,0 +1,358 @@
+import Foundation
+import Testing
+import WebKit
+@testable import Kaset
+
+private actor FakeExtensionReleaseProvider: ExtensionReleaseProviding {
+    private var latest: [String: (version: String, source: URL)] = [:]
+    private(set) var downloadCount = 0
+
+    func publish(version: String, source: URL, for catalogID: String) {
+        self.latest[catalogID] = (version, source)
+    }
+
+    func latestRelease(for entry: ExtensionCatalogEntry) async throws -> ExtensionRelease {
+        guard let release = self.latest[entry.id],
+              let url = URL(string: "https://github.com/test/\(entry.id)/\(release.version).zip")
+        else { throw ExtensionReleaseError.releaseUnavailable }
+        return ExtensionRelease(version: release.version, assetURL: url, assetSize: 1, sha256: nil)
+    }
+
+    func download(_ release: ExtensionRelease) async throws -> DownloadedExtension {
+        guard let source = self.latest.values.first(where: { $0.version == release.version })?.source else {
+            throw ExtensionReleaseError.downloadFailed
+        }
+        self.downloadCount += 1
+        let workDirectory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("FakeExtensionDownload-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: workDirectory, withIntermediateDirectories: true)
+        let extensionDirectory = workDirectory.appendingPathComponent("extracted", isDirectory: true)
+        try FileManager.default.copyItem(at: source, to: extensionDirectory)
+        return DownloadedExtension(workDirectory: workDirectory, extensionDirectory: extensionDirectory)
+    }
+}
+
+@Suite(.serialized, .tags(.service))
+@MainActor
+struct ExtensionCatalogUpdateTests {
+    private let catalogID = ExtensionCatalog.sponsorBlockID
+
+    private func makeRoot() throws -> URL {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ExtensionCatalogUpdateTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        return root
+    }
+
+    private func persistenceURL(in root: URL) -> URL {
+        root.appendingPathComponent("Kaset", isDirectory: true).appendingPathComponent("extensions.json")
+    }
+
+    private func managedURL(_ relativePath: String, in root: URL) -> URL {
+        root.appendingPathComponent("Kaset/ManagedExtensions", isDirectory: true)
+            .appendingPathComponent(relativePath, isDirectory: true)
+    }
+
+    private func makeManager(in root: URL, provider: FakeExtensionReleaseProvider) -> ExtensionsManager {
+        ExtensionsManager(persistenceURL: self.persistenceURL(in: root), releaseProvider: provider)
+    }
+
+    private func makeSource(in root: URL, version: String, permissions: [String] = ["storage"]) throws -> URL {
+        let source = root.appendingPathComponent("source-\(version)-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
+        let manifest: [String: Any] = [
+            "name": "__MSG_fullName__",
+            "version": version,
+            "description": "Test extension",
+            "manifest_version": 3,
+            "permissions": permissions,
+            "options_ui": ["page": "options.html"],
+        ]
+        try JSONSerialization.data(withJSONObject: manifest, options: [.sortedKeys])
+            .write(to: source.appendingPathComponent("manifest.json"))
+        return source
+    }
+
+    private func installApproved(
+        in root: URL,
+        provider: FakeExtensionReleaseProvider,
+        version: String = "1.0"
+    ) async throws -> (ExtensionsManager, String) {
+        try await provider.publish(version: version, source: self.makeSource(in: root, version: version), for: self.catalogID)
+        let manager = self.makeManager(in: root, provider: provider)
+        let entry = try #require(ExtensionCatalog.entry(id: self.catalogID))
+        let id = try await manager.installCatalogExtension(entry)
+        try await manager.approveExtension(manager.permissionReview(id: id))
+        return (manager, id)
+    }
+
+    @Test("Installing a catalog extension records its catalog name and release version and waits for review")
+    func installRecordsCatalogMetadata() async throws {
+        let root = try self.makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let provider = FakeExtensionReleaseProvider()
+        try await provider.publish(version: "6.1.7", source: self.makeSource(in: root, version: "6.1.7"), for: self.catalogID)
+        let manager = self.makeManager(in: root, provider: provider)
+        let entry = try #require(ExtensionCatalog.entry(id: self.catalogID))
+
+        let id = try await manager.installCatalogExtension(entry)
+        let again = try await manager.installCatalogExtension(entry)
+
+        let ext = try #require(manager.extensions.first)
+        #expect(again == id)
+        #expect(manager.extensions.count == 1)
+        #expect(ext.name == "SponsorBlock")
+        #expect(ext.catalogID == self.catalogID)
+        #expect(ext.version == "6.1.7")
+        #expect(ext.optionsPath == "options.html")
+        #expect(!ext.isEnabled)
+        #expect(ext.approvedPermissions == nil)
+        #expect(FileManager.default.fileExists(atPath: self.managedURL(ext.relativePath, in: root).appendingPathComponent("manifest.json").path))
+        #expect(await provider.downloadCount == 1)
+    }
+
+    @Test("An update with unchanged access applies, keeps approval, and removes the old copy on the next launch")
+    func compatibleUpdateApplies() async throws {
+        let root = try self.makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let provider = FakeExtensionReleaseProvider()
+        let (manager, id) = try await self.installApproved(in: root, provider: provider)
+        let oldPath = try #require(manager.extensions.first?.relativePath)
+
+        try await provider.publish(version: "1.1", source: self.makeSource(in: root, version: "1.1"), for: self.catalogID)
+        try await manager.checkForUpdates()
+
+        let ext = try #require(manager.extensions.first)
+        #expect(ext.id == id)
+        #expect(ext.version == "1.1")
+        #expect(ext.relativePath != oldPath)
+        #expect(ext.isEnabled)
+        #expect(ext.approvedPermissions != nil)
+        #expect(ext.pendingUpdate == nil)
+        #expect(manager.updatedThisSession.contains(id))
+        #expect(FileManager.default.fileExists(atPath: self.managedURL(oldPath, in: root).path))
+
+        let relaunched = self.makeManager(in: root, provider: provider)
+        #expect(relaunched.resolvedURLs().map(\.url.lastPathComponent) == [ext.relativePath])
+        #expect(!FileManager.default.fileExists(atPath: self.managedURL(oldPath, in: root).path))
+    }
+
+    @Test("Checking again for the installed version downloads nothing")
+    func sameVersionSkipsDownload() async throws {
+        let root = try self.makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let provider = FakeExtensionReleaseProvider()
+        let (manager, _) = try await self.installApproved(in: root, provider: provider)
+
+        try await manager.checkForUpdates()
+
+        #expect(await provider.downloadCount == 1)
+        #expect(manager.updatedThisSession.isEmpty)
+    }
+
+    @Test("An update requesting new access waits for review while the current version keeps running")
+    func changedAccessUpdateNeedsReview() async throws {
+        let root = try self.makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let provider = FakeExtensionReleaseProvider()
+        let (manager, id) = try await self.installApproved(in: root, provider: provider)
+        let before = try #require(manager.extensions.first)
+
+        try await provider.publish(
+            version: "2.0",
+            source: self.makeSource(in: root, version: "2.0", permissions: ["storage", "cookies"]),
+            for: self.catalogID
+        )
+        try await manager.checkForUpdates()
+
+        let pending = try #require(manager.extensions.first)
+        #expect(pending.relativePath == before.relativePath)
+        #expect(pending.version == "1.0")
+        #expect(pending.isEnabled)
+        #expect(pending.approvedPermissions == before.approvedPermissions)
+        #expect(pending.pendingUpdate?.version == "2.0")
+        #expect(manager.resolvedURLs().map(\.url.lastPathComponent) == [before.relativePath])
+
+        let relaunched = self.makeManager(in: root, provider: provider)
+        let pendingPath = try #require(relaunched.extensions.first?.pendingUpdate?.relativePath)
+        #expect(FileManager.default.fileExists(atPath: self.managedURL(pendingPath, in: root).path))
+
+        let review = try await manager.updatePermissionReview(id: id)
+        #expect(review.updateVersion == "2.0")
+        #expect(review.permissions.permissions.contains("cookies"))
+        try await manager.approveExtension(review)
+
+        let updated = try #require(manager.extensions.first)
+        #expect(updated.version == "2.0")
+        #expect(updated.relativePath == pendingPath)
+        #expect(updated.pendingUpdate == nil)
+        #expect(updated.approvedPermissions == review.permissions)
+        #expect(manager.allowsLoading(review.permissions, id: id))
+    }
+
+    @Test("A disabled extension takes an update with new access and asks for review when turned on")
+    func disabledExtensionUpdateClearsApproval() async throws {
+        let root = try self.makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let provider = FakeExtensionReleaseProvider()
+        let (manager, id) = try await self.installApproved(in: root, provider: provider)
+        manager.disableExtension(id: id)
+
+        try await provider.publish(
+            version: "2.0",
+            source: self.makeSource(in: root, version: "2.0", permissions: ["storage", "cookies"]),
+            for: self.catalogID
+        )
+        try await manager.checkForUpdates()
+
+        let ext = try #require(manager.extensions.first)
+        #expect(ext.version == "2.0")
+        #expect(ext.pendingUpdate == nil)
+        #expect(ext.approvedPermissions == nil)
+        #expect(!manager.updatedThisSession.contains(id))
+    }
+
+    @Test("Removing an extension deletes a pending update copy")
+    func removeDeletesPendingUpdate() async throws {
+        let root = try self.makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let provider = FakeExtensionReleaseProvider()
+        let (manager, id) = try await self.installApproved(in: root, provider: provider)
+        try await provider.publish(
+            version: "2.0",
+            source: self.makeSource(in: root, version: "2.0", permissions: ["cookies"]),
+            for: self.catalogID
+        )
+        try await manager.checkForUpdates()
+        let pendingPath = try #require(manager.extensions.first?.pendingUpdate?.relativePath)
+
+        manager.removeExtension(id: id)
+
+        #expect(!FileManager.default.fileExists(atPath: self.managedURL(pendingPath, in: root).path))
+    }
+
+    @Test("An unreadable extensions list leaves installed copies on disk")
+    func corruptListSkipsCleanup() async throws {
+        let root = try self.makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let provider = FakeExtensionReleaseProvider()
+        let (manager, _) = try await self.installApproved(in: root, provider: provider)
+        let path = try #require(manager.extensions.first?.relativePath)
+        try Data("not json".utf8).write(to: self.persistenceURL(in: root))
+
+        let relaunched = self.makeManager(in: root, provider: provider)
+
+        #expect(relaunched.extensions.isEmpty)
+        #expect(FileManager.default.fileExists(atPath: self.managedURL(path, in: root).path))
+    }
+}
+
+@Suite(.tags(.service))
+struct GitHubExtensionReleaseClientTests {
+    @Test("Release selection skips drafts, prereleases, releases without a Safari build, and non-GitHub URLs")
+    func selectsLatestCompatibleRelease() throws {
+        let json = """
+        [
+          {"tag_name": "5.0", "draft": true, "prerelease": false, "assets": [
+            {"name": "SafariExtension.zip", "browser_download_url": "https://github.com/a/b/5.0.zip", "size": 10}]},
+          {"tag_name": "4.0", "draft": false, "prerelease": true, "assets": [
+            {"name": "SafariExtension.zip", "browser_download_url": "https://github.com/a/b/4.0.zip", "size": 10}]},
+          {"tag_name": "3.0", "draft": false, "prerelease": false, "assets": [
+            {"name": "ChromeExtension.zip", "browser_download_url": "https://github.com/a/b/3.0.zip", "size": 10}]},
+          {"tag_name": "2.5", "draft": false, "prerelease": false, "assets": [
+            {"name": "SafariExtension.zip", "browser_download_url": "https://example.com/2.5.zip", "size": 10}]},
+          {"tag_name": "2.0", "draft": false, "prerelease": false, "assets": [
+            {"name": "SafariExtension.zip", "browser_download_url": "https://github.com/a/b/2.0.zip", "size": 42,
+             "digest": "sha256:ABC123"}]}
+        ]
+        """
+        let release = try GitHubExtensionReleaseClient.latestRelease(in: Data(json.utf8), matching: .exact("SafariExtension.zip"))
+
+        #expect(try release == ExtensionRelease(
+            version: "2.0",
+            assetURL: #require(URL(string: "https://github.com/a/b/2.0.zip")),
+            assetSize: 42,
+            sha256: "ABC123"
+        ))
+    }
+
+    @Test("Suffix matching finds the uBlock Origin Lite Safari asset")
+    func suffixMatch() {
+        let match = ExtensionCatalogEntry.AssetMatch.suffix(".safari.zip")
+        #expect(match.matches("uBOLite_2026.1127.1828.safari.zip"))
+        #expect(!match.matches("uBOLite_2026.1127.1828.chromium.zip"))
+    }
+
+    @Test("SHA-256 verification is case-insensitive and rejects other content")
+    func checksum() {
+        let data = Data("kaset".utf8)
+        let digest = "59447e97991588ad7aef9713fb4e0f32ca7ed0465dd8a9de5887afbd6b04c2d8"
+        #expect(GitHubExtensionReleaseClient.matchesSHA256(data, expected: digest))
+        #expect(GitHubExtensionReleaseClient.matchesSHA256(data, expected: digest.uppercased()))
+        #expect(!GitHubExtensionReleaseClient.matchesSHA256(Data("other".utf8), expected: digest))
+    }
+
+    @Test("Extraction finds manifest.json at the archive root or inside a single top-level folder", arguments: [false, true])
+    func extractsArchive(keepParent: Bool) async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ExtensionArchiveTests-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = root.appendingPathComponent("Extension", isDirectory: true)
+        try FileManager.default.createDirectory(at: source.appendingPathComponent("js"), withIntermediateDirectories: true)
+        try Data("{}".utf8).write(to: source.appendingPathComponent("manifest.json"))
+        try Data("1".utf8).write(to: source.appendingPathComponent("js/background.js"))
+
+        let archive = root.appendingPathComponent("extension.zip")
+        let zip = Process()
+        zip.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
+        zip.arguments = ["-c", "-k"] + (keepParent ? ["--keepParent"] : []) + [source.path, archive.path]
+        try zip.run()
+        zip.waitUntilExit()
+        #expect(zip.terminationStatus == 0)
+
+        let destination = root.appendingPathComponent("out", isDirectory: true)
+        try await GitHubExtensionReleaseClient.extractZip(at: archive, to: destination)
+        let extensionRoot = try GitHubExtensionReleaseClient.extensionRoot(in: destination)
+
+        #expect(FileManager.default.fileExists(atPath: extensionRoot.appendingPathComponent("js/background.js").path))
+    }
+
+    @Test("An archive containing a symbolic link is rejected")
+    func rejectsSymbolicLinks() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ExtensionArchiveTests-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = root.appendingPathComponent("Extension", isDirectory: true)
+        try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
+        try Data("{}".utf8).write(to: source.appendingPathComponent("manifest.json"))
+        try FileManager.default.createSymbolicLink(
+            at: source.appendingPathComponent("outside.json"),
+            withDestinationURL: root.appendingPathComponent("secret.json")
+        )
+        let archive = root.appendingPathComponent("extension.zip")
+        let zip = Process()
+        zip.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
+        zip.arguments = ["-c", "-k", source.path, archive.path]
+        try zip.run()
+        zip.waitUntilExit()
+        #expect(zip.terminationStatus == 0)
+
+        await #expect(throws: ExtensionReleaseError.invalidArchive) {
+            try await GitHubExtensionReleaseClient.extractZip(at: archive, to: root.appendingPathComponent("out"))
+        }
+    }
+
+    @Test("A file that is not a zip archive is rejected")
+    func rejectsInvalidArchive() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ExtensionArchiveTests-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let archive = root.appendingPathComponent("extension.zip")
+        try Data("not a zip".utf8).write(to: archive)
+
+        await #expect(throws: ExtensionReleaseError.invalidArchive) {
+            try await GitHubExtensionReleaseClient.extractZip(at: archive, to: root.appendingPathComponent("out"))
+        }
+    }
+}
