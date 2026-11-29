@@ -248,6 +248,12 @@ final class MockUITestYouTubeClient: YouTubeClientProtocol {
 
     func removeFromWatchLater(videoId _: String) async throws {}
 
+    func getSearchHistory() async throws -> [String] {
+        []
+    }
+
+    func removeSearchHistoryEntry(query _: String) async throws {}
+
     private static let sampleVideos = [
         YouTubeVideo(
             videoId: "mock-video-1",

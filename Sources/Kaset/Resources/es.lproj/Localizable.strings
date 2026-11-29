@@ -697,5 +697,12 @@
 "This playlist cannot be edited." = "No se puede editar esta playlist.";
 "Selected tracks cannot be removed from this playlist." = "Las pistas seleccionadas no se pueden eliminar de esta playlist.";
 "Could not remove all suggested tracks from the playlist." = "No se pudieron eliminar todas las pistas sugeridas de la playlist.";
+"Recent searches" = "Búsquedas recientes";
+"YouTube search history" = "Historial de búsqueda de YouTube";
+"Manage" = "Administrar";
+"Review and delete YouTube search history in your Google Account" = "Revisa y elimina el historial de búsqueda de YouTube en tu cuenta de Google";
+"Remove from search history" = "Quitar del historial de búsqueda";
+"Remove “%@” from search history" = "Quitar «%@» del historial de búsqueda";
+"Couldn't update YouTube search history." = "No se pudo actualizar el historial de búsqueda de YouTube.";
 "Swipe to Go Back" = "Deslizar para volver";
 "Swipe right on the trackpad to return to the previous page, using the Swipe between pages gesture from System Settings" = "Desliza hacia la derecha en el trackpad para volver a la página anterior con el gesto «Deslizar entre páginas» de Ajustes del Sistema";

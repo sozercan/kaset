@@ -697,5 +697,12 @@
 "This playlist cannot be edited." = "Deze afspeellijst kan niet worden bewerkt.";
 "Selected tracks cannot be removed from this playlist." = "Geselecteerde nummers kunnen niet uit deze afspeellijst worden verwijderd.";
 "Could not remove all suggested tracks from the playlist." = "Kon niet alle voorgestelde nummers uit de afspeellijst verwijderen.";
+"Recent searches" = "Recente zoekopdrachten";
+"YouTube search history" = "YouTube-zoekgeschiedenis";
+"Manage" = "Beheren";
+"Review and delete YouTube search history in your Google Account" = "Bekijk en verwijder je YouTube-zoekgeschiedenis in je Google-account";
+"Remove from search history" = "Verwijderen uit zoekgeschiedenis";
+"Remove “%@” from search history" = "‘%@’ verwijderen uit zoekgeschiedenis";
+"Couldn't update YouTube search history." = "Kan YouTube-zoekgeschiedenis niet bijwerken.";
 "Swipe to Go Back" = "Veeg om terug te gaan";
 "Swipe right on the trackpad to return to the previous page, using the Swipe between pages gesture from System Settings" = "Veeg naar rechts op het trackpad om terug te gaan naar de vorige pagina, met het gebaar 'Veeg tussen pagina's' uit Systeeminstellingen";

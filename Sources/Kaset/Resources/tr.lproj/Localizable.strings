@@ -697,5 +697,12 @@
 "This playlist cannot be edited." = "Bu çalma listesi düzenlenemez.";
 "Selected tracks cannot be removed from this playlist." = "Seçilen parçalar bu çalma listesinden kaldırılamaz.";
 "Could not remove all suggested tracks from the playlist." = "Önerilen parçaların tümü çalma listesinden kaldırılamadı.";
+"Recent searches" = "Son aramalar";
+"YouTube search history" = "YouTube arama geçmişi";
+"Manage" = "Yönet";
+"Review and delete YouTube search history in your Google Account" = "YouTube arama geçmişini Google Hesabınızda inceleyin ve silin";
+"Remove from search history" = "Arama geçmişinden kaldır";
+"Remove “%@” from search history" = "“%@” öğesini arama geçmişinden kaldır";
+"Couldn't update YouTube search history." = "YouTube arama geçmişi güncellenemedi.";
 "Swipe to Go Back" = "Geri Gitmek için Kaydır";
 "Swipe right on the trackpad to return to the previous page, using the Swipe between pages gesture from System Settings" = "Sistem Ayarları'ndaki Sayfalar arasında kaydır hareketiyle izleme dörtgeninde sağa kaydırarak önceki sayfaya dönün";
