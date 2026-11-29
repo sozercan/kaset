@@ -565,37 +565,16 @@ struct PlayerBar: View { // swiftlint:disable:this type_body_length
         }
     }
 
-    @ViewBuilder private var playerBarCustomizationMenu: some View {
-        Section(String(localized: "Show in Player Bar")) {
-            ForEach(PlayerBarControl.allCases) { control in
-                Toggle(control.displayName, isOn: self.visibilityBinding(for: control))
+    private var playerBarCustomizationMenu: some View {
+        PlayerBarCustomizationMenu(hiddenControls: self.$settings.hiddenPlayerBarControls) { control in
+            if control == .volume {
+                self.showsVolumeOverlay = false
             }
         }
-
-        Divider()
-
-        Button(String(localized: "Show All Controls")) {
-            self.settings.hiddenPlayerBarControls = []
-        }
-        .disabled(self.settings.hiddenPlayerBarControls.isEmpty)
-    }
-
-    private func visibilityBinding(for control: PlayerBarControl) -> Binding<Bool> {
-        Binding(
-            get: { self.settings.isPlayerBarControlVisible(control) },
-            set: { visible in
-                if control == .volume, !visible {
-                    self.showsVolumeOverlay = false
-                }
-                withAnimation(AppAnimation.standard) {
-                    self.settings.setPlayerBarControl(control, visible: visible)
-                }
-            }
-        )
     }
 
     private func isVisible(_ control: PlayerBarControl) -> Bool {
-        self.settings.isPlayerBarControlVisible(control)
+        !self.settings.hiddenPlayerBarControls.contains(control)
     }
 
     private var playbackOptionsWidth: CGFloat {

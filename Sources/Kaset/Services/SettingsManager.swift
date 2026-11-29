@@ -36,6 +36,7 @@ final class SettingsManager {
         static let showYouTubeControlsOnVideo = "settings.showYouTubeControlsOnVideo"
         static let swipeToGoBackEnabled = "settings.swipeToGoBackEnabled"
         static let hiddenPlayerBarControls = "settings.hiddenPlayerBarControls"
+        static let hiddenYouTubePlayerBarControls = "settings.hiddenYouTubePlayerBarControls"
         #if DEBUG
             static let useLegacyMacOS15UI = "settings.debug.useLegacyMacOS15UI"
         #endif
@@ -423,22 +424,16 @@ final class SettingsManager {
 
     var hiddenPlayerBarControls: Set<PlayerBarControl> {
         didSet {
-            self.defaults.set(
-                self.hiddenPlayerBarControls.map(\.rawValue).sorted(),
-                forKey: Keys.hiddenPlayerBarControls
-            )
+            self.defaults.set(self.hiddenPlayerBarControls.map(\.rawValue).sorted(), forKey: Keys.hiddenPlayerBarControls)
         }
     }
 
-    func isPlayerBarControlVisible(_ control: PlayerBarControl) -> Bool {
-        !self.hiddenPlayerBarControls.contains(control)
-    }
-
-    func setPlayerBarControl(_ control: PlayerBarControl, visible: Bool) {
-        if visible {
-            self.hiddenPlayerBarControls.remove(control)
-        } else {
-            self.hiddenPlayerBarControls.insert(control)
+    var hiddenYouTubePlayerBarControls: Set<YouTubePlayerBarControl> {
+        didSet {
+            self.defaults.set(
+                self.hiddenYouTubePlayerBarControls.map(\.rawValue).sorted(),
+                forKey: Keys.hiddenYouTubePlayerBarControls
+            )
         }
     }
 
@@ -493,9 +488,12 @@ final class SettingsManager {
         defaults.object(forKey: Keys.swipeToGoBackEnabled) as? Bool ?? true
     }
 
-    static func loadHiddenPlayerBarControls(from defaults: UserDefaults) -> Set<PlayerBarControl> {
-        let rawValues = defaults.stringArray(forKey: Keys.hiddenPlayerBarControls) ?? []
-        return Set(rawValues.compactMap(PlayerBarControl.init(rawValue:)))
+    static func loadHiddenControls<Control: PlayerBarCustomizableControl>(
+        forKey key: String,
+        from defaults: UserDefaults
+    ) -> Set<Control> {
+        let rawValues = defaults.stringArray(forKey: key) ?? []
+        return Set(rawValues.compactMap(Control.init(rawValue:)))
     }
 
     static func loadAppearance(from defaults: UserDefaults) -> AppAppearance {
@@ -556,7 +554,11 @@ final class SettingsManager {
         self.popOutVideoOnNavigateAway = defaults.object(forKey: Keys.popOutVideoOnNavigateAway) as? Bool ?? true
         self.showYouTubeControlsOnVideo = Self.loadShowYouTubeControlsOnVideo(from: defaults)
         self.swipeToGoBackEnabled = Self.loadSwipeToGoBackEnabled(from: defaults)
-        self.hiddenPlayerBarControls = Self.loadHiddenPlayerBarControls(from: defaults)
+        self.hiddenPlayerBarControls = Self.loadHiddenControls(forKey: Keys.hiddenPlayerBarControls, from: defaults)
+        self.hiddenYouTubePlayerBarControls = Self.loadHiddenControls(
+            forKey: Keys.hiddenYouTubePlayerBarControls,
+            from: defaults
+        )
         #if DEBUG
             self.useLegacyMacOS15UI = defaults.object(forKey: Keys.useLegacyMacOS15UI) as? Bool ?? false
         #endif

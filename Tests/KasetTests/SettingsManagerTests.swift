@@ -123,24 +123,21 @@ struct SettingsManagerTests {
         defer { isolated.defaults.removePersistentDomain(forName: isolated.suiteName) }
 
         #expect(isolated.manager.hiddenPlayerBarControls.isEmpty)
-        for control in PlayerBarControl.allCases {
-            #expect(isolated.manager.isPlayerBarControlVisible(control))
-        }
+        #expect(isolated.manager.hiddenYouTubePlayerBarControls.isEmpty)
     }
 
-    @Test("Hidden player bar controls persist across launches")
+    @Test("Hidden player bar controls persist separately for Music and YouTube")
     func hiddenPlayerBarControlsPersist() throws {
         let isolated = try self.makeIsolatedManager()
         defer { isolated.defaults.removePersistentDomain(forName: isolated.suiteName) }
 
-        isolated.manager.setPlayerBarControl(.lyrics, visible: false)
-        isolated.manager.setPlayerBarControl(.shuffle, visible: false)
-        isolated.manager.setPlayerBarControl(.lyrics, visible: true)
+        isolated.manager.hiddenPlayerBarControls = [.lyrics, .shuffle]
+        isolated.manager.hiddenPlayerBarControls.remove(.lyrics)
+        isolated.manager.hiddenYouTubePlayerBarControls = [.captions, .volume]
 
         let reloaded = SettingsManager(defaults: isolated.defaults, applyLocalization: { _ in })
         #expect(reloaded.hiddenPlayerBarControls == [.shuffle])
-        #expect(!reloaded.isPlayerBarControlVisible(.shuffle))
-        #expect(reloaded.isPlayerBarControlVisible(.lyrics))
+        #expect(reloaded.hiddenYouTubePlayerBarControls == [.captions, .volume])
     }
 
     @Test("Unknown stored player bar controls are ignored")
@@ -150,7 +147,11 @@ struct SettingsManagerTests {
         defer { defaults.removePersistentDomain(forName: suiteName) }
 
         defaults.set(["queue", "removedControl"], forKey: SettingsManager.Keys.hiddenPlayerBarControls)
-        #expect(SettingsManager.loadHiddenPlayerBarControls(from: defaults) == [.queue])
+        let hidden: Set<PlayerBarControl> = SettingsManager.loadHiddenControls(
+            forKey: SettingsManager.Keys.hiddenPlayerBarControls,
+            from: defaults
+        )
+        #expect(hidden == [.queue])
     }
 
     @Test("Playback options width matches the visible button count")
