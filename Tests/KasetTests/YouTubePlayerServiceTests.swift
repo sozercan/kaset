@@ -2243,3 +2243,24 @@ struct PlaybackArbiterTests {
         #expect(playerService.currentTrack == nil)
     }
 }
+
+extension YouTubePlayerServiceTests {
+    @Test("Each accepted end publishes a distinct video end, and stale ends do not")
+    func videoEndPublishesOncePerWatch() {
+        self.sut.play(video: MockYouTubeClient.makeVideo(videoId: "a"))
+        self.sut.handleVideoEnded(videoId: "a")
+        let firstEnd = self.sut.lastVideoEnd
+
+        self.sut.handleVideoEnded(videoId: "a")
+        self.sut.handleVideoEnded(videoId: "stale")
+        #expect(self.sut.lastVideoEnd == firstEnd)
+
+        self.sut.play(video: MockYouTubeClient.makeVideo(videoId: "b"))
+        self.sut.play(video: MockYouTubeClient.makeVideo(videoId: "a"))
+        self.sut.handleVideoEnded(videoId: nil)
+
+        #expect(firstEnd?.videoId == "a")
+        #expect(self.sut.lastVideoEnd?.videoId == "a")
+        #expect(self.sut.lastVideoEnd != firstEnd)
+    }
+}

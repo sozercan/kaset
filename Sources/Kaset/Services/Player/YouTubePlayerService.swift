@@ -8,6 +8,11 @@ struct YouTubePlaybackOccurrence: Hashable {
     let mediaGeneration: UInt64
 }
 
+struct YouTubeVideoEnd: Equatable {
+    let videoId: String
+    let sequence: Int
+}
+
 @MainActor
 protocol YouTubeWatchPlaybackControlling: AnyObject {
     func prepare(webKitManager: WebKitManager, playerService: YouTubePlayerService, usesCookieFreeDataStore: Bool)
@@ -56,6 +61,8 @@ final class YouTubePlayerService {
     private(set) var watchActivityGeneration = 0
 
     private(set) var watchConclusionGeneration = 0
+
+    private(set) var lastVideoEnd: YouTubeVideoEnd?
 
     private var currentWatchConcluded = false
 
@@ -1385,6 +1392,12 @@ extension YouTubePlayerService {
         self.finishPlaybackLoading()
         if self.signalWatchConclusion() {
             self.watchActivityGeneration += 1
+            if let endedVideoId = videoId ?? self.currentVideo?.videoId {
+                self.lastVideoEnd = YouTubeVideoEnd(
+                    videoId: endedVideoId,
+                    sequence: (self.lastVideoEnd?.sequence ?? 0) + 1
+                )
+            }
             self.onVideoEnded?(videoId)
         }
         return true
