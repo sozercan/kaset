@@ -102,6 +102,17 @@ struct SettingsManagerTests {
         #expect(defaults.bool(forKey: SettingsManager.Keys.popOutVideoOnNavigateAway) == true)
     }
 
+    @Test("autoAdvanceShorts defaults on and persists to UserDefaults")
+    func autoAdvanceShortsDefaultsOnAndPersists() throws {
+        let isolated = try self.makeIsolatedManager()
+        let (manager, defaults, suiteName) = (isolated.manager, isolated.defaults, isolated.suiteName)
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        #expect(manager.autoAdvanceShorts == true)
+
+        manager.autoAdvanceShorts = false
+        #expect(defaults.bool(forKey: SettingsManager.Keys.autoAdvanceShorts) == false)
+    }
+
     @Test("Swipe to Go Back is on unless turned off")
     func swipeToGoBackLoading() throws {
         let suiteName = "SettingsManagerTests.swipeToGoBack.\(UUID().uuidString)"

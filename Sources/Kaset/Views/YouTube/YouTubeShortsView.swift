@@ -94,7 +94,8 @@ struct YouTubeShortsView: View {
     }
 
     private func advance(afterEnded videoId: String) {
-        guard videoId == self.currentShortId,
+        guard SettingsManager.shared.autoAdvanceShorts,
+              videoId == self.currentShortId,
               self.youtubePlayer.currentVideo?.videoId == videoId,
               self.youtubePlayer.surfaceLocation == .inline,
               let next = self.viewModel.short(after: videoId)

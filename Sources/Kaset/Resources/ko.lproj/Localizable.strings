@@ -714,3 +714,5 @@
 "Couldn't update YouTube search history." = "YouTube 검색 기록을 업데이트할 수 없습니다.";
 "Swipe to Go Back" = "쓸어서 뒤로 가기";
 "Swipe right on the trackpad to return to the previous page, using the Swipe between pages gesture from System Settings" = "시스템 설정의 '페이지 간 쓸어넘기기' 제스처로 트랙패드에서 오른쪽으로 쓸어 이전 페이지로 돌아갑니다";
+"Auto-Advance Shorts" = "Shorts 자동 넘기기";
+"Move to the next Short when the current one ends." = "현재 Shorts가 끝나면 다음 Shorts로 이동합니다.";
