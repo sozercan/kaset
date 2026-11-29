@@ -686,6 +686,11 @@
 "Request a connection to its companion app." = "Kendi yardımcı uygulamasına bağlantı isteğinde bulunabilir.";
 "It could read and share information shown while you’re signed in. Only turn it on if you trust it." = "Oturum açıkken gösterilen bilgileri okuyabilir ve paylaşabilir. Yalnızca güveniyorsanız etkinleştirin.";
 
+"Reply" = "Yanıtla";
+"Reply to comment" = "Yoruma yanıt ver";
+"Add a reply…" = "Yanıt ekle…";
+"Post reply" = "Yanıtı gönder";
+"You" = "Siz";
 "App Mode" = "Uygulama Modu";
 "Choose whether to show YouTube Music, YouTube, or both" = "YouTube Music, YouTube veya her ikisinin gösterilmesini seçin";
 "Music & YouTube" = "Müzik ve YouTube";
@@ -697,6 +702,9 @@
 "This playlist cannot be edited." = "Bu çalma listesi düzenlenemez.";
 "Selected tracks cannot be removed from this playlist." = "Seçilen parçalar bu çalma listesinden kaldırılamaz.";
 "Could not remove all suggested tracks from the playlist." = "Önerilen parçaların tümü çalma listesinden kaldırılamadı.";
+"Couldn't send feedback to YouTube." = "Geri bildirim YouTube'a gönderilemedi.";
+"Video settings" = "Video ayarları";
+"Audio track" = "Ses parçası";
 "Recent searches" = "Son aramalar";
 "YouTube search history" = "YouTube arama geçmişi";
 "Manage" = "Yönet";

@@ -179,6 +179,8 @@ final class MockUITestYouTubeClient: YouTubeClientProtocol {
 
     func postComment(text _: String, createCommentParams _: String) async throws {}
 
+    func postCommentReply(text _: String, createReplyParams _: String) async throws {}
+
     func performCommentAction(_: String) async throws {}
 
     func getChannel(channelId: String) async throws -> YouTubeChannelDetail {
@@ -248,6 +250,7 @@ final class MockUITestYouTubeClient: YouTubeClientProtocol {
 
     func removeFromWatchLater(videoId _: String) async throws {}
 
+    func sendFeedback(token _: String) async throws {}
     func getSearchHistory() async throws -> [String] {
         []
     }

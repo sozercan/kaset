@@ -327,6 +327,16 @@ final class YouTubeClient: YouTubeClientProtocol { // swiftlint:disable:this typ
         _ = try await self.request("comment/create_comment", body: body, retry: false)
     }
 
+    func postCommentReply(text: String, createReplyParams: String) async throws {
+        self.logger.info("Posting YouTube comment reply")
+
+        let body: [String: Any] = [
+            "commentText": text,
+            "createReplyParams": createReplyParams,
+        ]
+        _ = try await self.request("comment/create_comment_reply", body: body, retry: false)
+    }
+
     func performCommentAction(_ action: String) async throws {
         self.logger.info("Performing comment action")
 
@@ -502,6 +512,22 @@ final class YouTubeClient: YouTubeClientProtocol { // swiftlint:disable:this typ
             "actions": actions,
         ]
         _ = try await self.request("browse/edit_playlist", body: body, retry: false)
+        self.cache.invalidate(matching: Self.cachePrefix)
+    }
+
+    func sendFeedback(token: String) async throws {
+        self.logger.info("Sending YouTube recommendation feedback")
+
+        let body: [String: Any] = [
+            "feedbackTokens": [token],
+            "isFeedbackTokenUnencrypted": false,
+            "shouldMerge": false,
+        ]
+        let response = try await self.request("feedback", body: body, retry: false)
+        let results = response["feedbackResponses"] as? [[String: Any]] ?? []
+        if results.contains(where: { ($0["isProcessed"] as? Bool) == false }) {
+            throw YTMusicError.apiError(message: "YouTube did not process the feedback", code: nil)
+        }
         self.cache.invalidate(matching: Self.cachePrefix)
     }
 
@@ -760,7 +786,9 @@ final class YouTubeClient: YouTubeClientProtocol { // swiftlint:disable:this typ
         "subscription/unsubscribe",
         "browse/edit_playlist",
         "comment/create_comment",
+        "comment/create_comment_reply",
         "comment/perform_comment_action",
+        "feedback",
     ]
 
     private func buildAuthHeaders() async throws -> [String: String] {

@@ -24,7 +24,9 @@ final class AccountSwitcherUITests: KasetUITestCase {
     }
 
     func testProfileSectionShowsLoggedOutStateWhenNotAuthenticated() {
-        app.launchArguments.removeAll { $0 == "-SkipAuth" }
+        if let skipAuthIndex = app.launchArguments.firstIndex(of: "-SkipAuth") {
+            app.launchArguments.removeSubrange(skipAuthIndex ... skipAuthIndex + 1)
+        }
         app.launchEnvironment["SKIP_AUTH"] = "0"
         app.launchEnvironment["MOCK_LOGGED_OUT"] = "true"
         app.launch()
@@ -221,7 +223,7 @@ final class AccountSwitcherUITests: KasetUITestCase {
         XCTAssertTrue(libraryMarker.waitForExistence(timeout: 10), "Library view should be visible before switching")
         let libraryScroll = app.scrollViews.containing(.button, identifier: "Uploads").firstMatch
         XCTAssertTrue(
-            libraryScroll.staticTexts["My Playlist 1"].waitForExistence(timeout: 10),
+            self.libraryPlaylistCard("My Playlist 1", in: libraryScroll).waitForExistence(timeout: 10),
             "Primary account library playlist should be visible before switching"
         )
 
@@ -264,11 +266,11 @@ final class AccountSwitcherUITests: KasetUITestCase {
         )
 
         XCTAssertTrue(
-            libraryScroll.staticTexts["Brand Playlist brand-1"].waitForExistence(timeout: 10),
+            self.libraryPlaylistCard("Brand Playlist brand-1", in: libraryScroll).waitForExistence(timeout: 10),
             "Selected brand account library playlist should appear after switching"
         )
         XCTAssertTrue(
-            libraryScroll.staticTexts["My Playlist 1"].waitForNonExistence(timeout: 10),
+            self.libraryPlaylistCard("My Playlist 1", in: libraryScroll).waitForNonExistence(timeout: 10),
             "Previous primary account library playlist should disappear after switching"
         )
     }
@@ -424,6 +426,10 @@ final class AccountSwitcherUITests: KasetUITestCase {
             profileButton.waitForExistence(timeout: 5),
             "Profile button should still exist after failed account switch"
         )
+    }
+
+    private func libraryPlaylistCard(_ title: String, in scrollView: XCUIElement) -> XCUIElement {
+        scrollView.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "\(title),")).firstMatch
     }
 
     private func launchWithMockAccounts(accountCount: Int = 2, includeBrandAccount: Bool = true) {

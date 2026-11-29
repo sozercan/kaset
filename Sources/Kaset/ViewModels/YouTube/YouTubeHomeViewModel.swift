@@ -18,6 +18,16 @@ final class YouTubeHomeViewModel {
 
     private(set) var isLoadingTopicRails = false
 
+    private(set) var lastDismissal: YouTubeFeedbackDismissal?
+
+    private(set) var feedbackFailureCount = 0
+
+    private var dismissals = YouTubeFeedbackDismissals()
+
+    private var feedbackInFlightVideoIDs: Set<String> = []
+
+    private(set) var isUndoingDismissal = false
+
     private var shelfVideoIDs: Set<String> = []
 
     private var pendingTopicChips: [YouTubeHomeChip] = []
@@ -119,7 +129,7 @@ final class YouTubeHomeViewModel {
             self.shelfVideoIDs = Set(shelves.flatMap { section in section.videos.map(\.videoId) })
             let gridVideos = bundle.feed.videos.filter { !self.shelfVideoIDs.contains($0.videoId) }
 
-            self.videos = gridVideos
+            self.videos = self.dismissals.filteredAppending(gridVideos, to: [])
             self.seenContinuationTokens = []
             if let initialContinuation = bundle.feed.continuation {
                 self.seenContinuationTokens.insert(initialContinuation)
@@ -131,7 +141,7 @@ final class YouTubeHomeViewModel {
             }
 
             if !shelves.isEmpty {
-                self.sections = shelves
+                self.sections = self.dismissals.filteredReplacing(shelves)
                 if !gridReady {
                     self.loadingState = .loaded
                 }
@@ -244,7 +254,7 @@ final class YouTubeHomeViewModel {
                 slots[index] = section
                 let resolved = slots.compactMap(\.self)
                 if !resolved.isEmpty {
-                    self.sections = resolved
+                    self.sections = self.dismissals.filteredReplacing(resolved)
                     self.loadingState = .loaded
                 }
             }
@@ -275,7 +285,7 @@ final class YouTubeHomeViewModel {
             }
             next.append(contentsOf: shelves)
             next.append(contentsOf: topicSlot.compactMap(\.self))
-            self.sections = next
+            self.sections = self.dismissals.filteredReplacing(next)
             if !gridReady, !next.isEmpty, self.loadingState == .loading {
                 self.loadingState = .loaded
             }
@@ -330,7 +340,7 @@ final class YouTubeHomeViewModel {
             return preserveOnFailure && !result.failedChips.isEmpty ? .failed : .empty
         }
 
-        self.sections.append(contentsOf: result.sections)
+        self.sections.append(contentsOf: self.dismissals.filteredAppending(result.sections, to: self.sections))
         if !gridReady, self.loadingState == .loading {
             self.loadingState = .loaded
         }
@@ -436,9 +446,10 @@ final class YouTubeHomeViewModel {
                     break
                 }
                 var existing = Set(self.videos.map(\.videoId))
-                let newVideos = feed.videos.filter { video in
+                let page = feed.videos.filter { video in
                     !self.shelfVideoIDs.contains(video.videoId) && existing.insert(video.videoId).inserted
                 }
+                let newVideos = self.dismissals.filteredAppending(page, to: self.videos)
                 self.videos.append(contentsOf: newVideos)
 
                 if let token = feed.continuation {
@@ -579,12 +590,70 @@ final class YouTubeHomeViewModel {
         if let fresh {
             rebuilt.insert(fresh, at: 0)
         }
-        self.sections = rebuilt
+        self.sections = self.dismissals.filteredReplacing(rebuilt)
         return .updated
     }
 
     private static func railIdentity(_ section: YouTubeHomeSection) -> [String] {
         section.videos.map { video in "\(video.videoId):\(video.watchedPercent ?? 0)" }
+    }
+
+    func sendFeedback(_ action: YouTubeFeedbackAction, for video: YouTubeVideo) async {
+        guard self.feedbackInFlightVideoIDs.insert(video.videoId).inserted else { return }
+        defer { self.feedbackInFlightVideoIDs.remove(video.videoId) }
+
+        do {
+            try await self.client.sendFeedback(token: action.feedbackToken)
+        } catch {
+            if !(error is CancellationError) {
+                self.logger.error("YouTube feedback failed: \(error.localizedDescription)")
+                self.feedbackFailureCount += 1
+            }
+            return
+        }
+
+        var videos = self.videos
+        var sections = self.sections
+        self.lastDismissal = self.dismissals.dismiss(action, for: video, videos: &videos, sections: &sections)
+        self.videos = videos
+        self.sections = sections
+    }
+
+    func undoLastDismissal(id: YouTubeFeedbackDismissal.ID? = nil) async {
+        guard !self.isUndoingDismissal,
+              let dismissal = self.lastDismissal,
+              id == nil || dismissal.id == id,
+              let undoToken = dismissal.action.undoToken
+        else {
+            return
+        }
+        self.isUndoingDismissal = true
+        defer { self.isUndoingDismissal = false }
+
+        do {
+            try await self.client.sendFeedback(token: undoToken)
+        } catch {
+            if !(error is CancellationError) {
+                self.logger.error("YouTube feedback undo failed: \(error.localizedDescription)")
+                self.feedbackFailureCount += 1
+            }
+            return
+        }
+        if self.lastDismissal?.id == dismissal.id {
+            self.lastDismissal = nil
+        }
+
+        var videos = self.videos
+        var sections = self.sections
+        self.dismissals.undo(dismissal, videos: &videos, sections: &sections)
+        self.videos = videos
+        self.sections = sections
+    }
+
+    func clearLastDismissal(id: YouTubeFeedbackDismissal.ID) {
+        if self.lastDismissal?.id == id {
+            self.lastDismissal = nil
+        }
     }
 
     private enum TopicFetchOutcome {

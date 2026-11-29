@@ -27,6 +27,12 @@ struct YouTubeHomeSection: Identifiable {
     let kind: Kind
 }
 
+extension YouTubeHomeSection {
+    func replacingVideos(_ videos: [YouTubeVideo]) -> YouTubeHomeSection {
+        YouTubeHomeSection(id: self.id, title: self.title, videos: videos, kind: self.kind)
+    }
+}
+
 struct YouTubeHomeChip: Identifiable {
     var id: String {
         self.title
@@ -193,6 +199,8 @@ struct YouTubeComment: Identifiable, Hashable {
     var dislikeAction: String?
     var undislikeAction: String?
     var repliesContinuation: String?
+    var replyParams: String?
+    var replyMention: String?
 
     init(
         id: String,
@@ -206,7 +214,9 @@ struct YouTubeComment: Identifiable, Hashable {
         unlikeAction: String? = nil,
         dislikeAction: String? = nil,
         undislikeAction: String? = nil,
-        repliesContinuation: String? = nil
+        repliesContinuation: String? = nil,
+        replyParams: String? = nil,
+        replyMention: String? = nil
     ) {
         self.id = id
         self.author = author
@@ -220,6 +230,8 @@ struct YouTubeComment: Identifiable, Hashable {
         self.dislikeAction = dislikeAction
         self.undislikeAction = undislikeAction
         self.repliesContinuation = repliesContinuation
+        self.replyParams = replyParams
+        self.replyMention = replyMention
     }
 }
 
@@ -238,6 +250,13 @@ struct YouTubeCaptionTrack: Identifiable, Hashable {
     var id: String {
         self.languageCode
     }
+}
+
+struct YouTubeAudioTrack: Identifiable, Hashable {
+    let id: String
+    let displayName: String
+    let isOriginal: Bool
+    let isAutoDubbed: Bool
 }
 
 enum YouTubeQuality {
