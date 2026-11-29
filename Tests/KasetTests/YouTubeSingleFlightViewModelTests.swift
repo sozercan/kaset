@@ -454,6 +454,10 @@ private final class SingleFlightYouTubeClient: YouTubeClientProtocol {
         try await self.waitIfNeeded()
     }
 
+    func sendFeedback(token _: String) async throws {
+        try await self.waitIfNeeded()
+    }
+
     func getSearchHistory() async throws -> [String] {
         try await self.waitIfNeeded()
         return []

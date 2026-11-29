@@ -702,6 +702,7 @@
 "This playlist cannot be edited." = "Цей плейлист не можна редагувати.";
 "Selected tracks cannot be removed from this playlist." = "Вибрані треки не можна видалити з цього плейлиста.";
 "Could not remove all suggested tracks from the playlist." = "Не вдалося видалити всі запропоновані треки з плейлиста.";
+"Couldn't send feedback to YouTube." = "Не вдалося надіслати відгук до YouTube.";
 "Video settings" = "Налаштування відео";
 "Audio track" = "Звукова доріжка";
 "Recent searches" = "Нещодавні запити";

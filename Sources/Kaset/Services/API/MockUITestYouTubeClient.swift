@@ -250,6 +250,7 @@ final class MockUITestYouTubeClient: YouTubeClientProtocol {
 
     func removeFromWatchLater(videoId _: String) async throws {}
 
+    func sendFeedback(token _: String) async throws {}
     func getSearchHistory() async throws -> [String] {
         []
     }

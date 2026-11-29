@@ -25,6 +25,9 @@ final class MockYouTubeClient: YouTubeClientProtocol {
 
     var error: Error?
 
+    var feedbackError: Error?
+    var beforeFeedbackReturn: (@MainActor () async -> Void)?
+    var beforeFeedbackCheck: (@MainActor () async -> Void)?
     var accountSearchHistory: [String] = []
     var searchHistoryError: Error?
     var beforeSearchHistoryReturn: (@MainActor () async -> Void)?
@@ -32,6 +35,7 @@ final class MockYouTubeClient: YouTubeClientProtocol {
     var beforeSearchHistoryRemoval: (@MainActor (String) async -> Void)?
 
     private(set) var homeFeedCallCount = 0
+    private(set) var sentFeedbackTokens: [String] = []
     private(set) var searchHistoryCallCount = 0
     private(set) var removedSearchHistoryEntries: [String] = []
     private(set) var homeBundleForceRefreshes: [Bool] = []
@@ -507,6 +511,15 @@ final class MockYouTubeClient: YouTubeClientProtocol {
             throw error
         }
         self.watchLaterRemovals.append(videoId)
+    }
+
+    func sendFeedback(token: String) async throws {
+        await self.beforeFeedbackCheck?()
+        if let error = self.feedbackError ?? self.error {
+            throw error
+        }
+        self.sentFeedbackTokens.append(token)
+        await self.beforeFeedbackReturn?()
     }
 
     func getSearchHistory() async throws -> [String] {

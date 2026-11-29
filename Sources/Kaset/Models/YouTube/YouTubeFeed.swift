@@ -27,6 +27,12 @@ struct YouTubeHomeSection: Identifiable {
     let kind: Kind
 }
 
+extension YouTubeHomeSection {
+    func replacingVideos(_ videos: [YouTubeVideo]) -> YouTubeHomeSection {
+        YouTubeHomeSection(id: self.id, title: self.title, videos: videos, kind: self.kind)
+    }
+}
+
 struct YouTubeHomeChip: Identifiable {
     var id: String {
         self.title

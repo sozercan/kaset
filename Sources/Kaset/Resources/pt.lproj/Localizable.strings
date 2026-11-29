@@ -702,6 +702,7 @@
 "This playlist cannot be edited." = "Esta playlist não pode ser editada.";
 "Selected tracks cannot be removed from this playlist." = "As faixas selecionadas não podem ser removidas desta playlist.";
 "Could not remove all suggested tracks from the playlist." = "Não foi possível remover todas as faixas sugeridas da playlist.";
+"Couldn't send feedback to YouTube." = "Não foi possível enviar o feedback ao YouTube.";
 "Video settings" = "Definições do vídeo";
 "Audio track" = "Faixa de áudio";
 "Recent searches" = "Pesquisas recentes";

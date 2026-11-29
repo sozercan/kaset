@@ -12,6 +12,7 @@ struct YouTubeVideo: Identifiable, Hashable {
     let isLive: Bool
     let isShort: Bool
     let watchedPercent: Int?
+    let feedbackActions: [YouTubeFeedbackAction]
 
     var id: String {
         self.videoId
@@ -28,7 +29,8 @@ struct YouTubeVideo: Identifiable, Hashable {
         thumbnailURL: URL? = nil,
         isLive: Bool = false,
         isShort: Bool = false,
-        watchedPercent: Int? = nil
+        watchedPercent: Int? = nil,
+        feedbackActions: [YouTubeFeedbackAction] = []
     ) {
         self.videoId = videoId
         self.title = title
@@ -41,5 +43,6 @@ struct YouTubeVideo: Identifiable, Hashable {
         self.isLive = isLive
         self.isShort = isShort
         self.watchedPercent = watchedPercent
+        self.feedbackActions = feedbackActions
     }
 }

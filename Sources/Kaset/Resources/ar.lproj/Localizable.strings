@@ -702,6 +702,7 @@
 "This playlist cannot be edited." = "لا يمكن تعديل قائمة التشغيل هذه.";
 "Selected tracks cannot be removed from this playlist." = "لا يمكن إزالة المقاطع المحددة من قائمة التشغيل هذه.";
 "Could not remove all suggested tracks from the playlist." = "تعذرت إزالة جميع المقاطع المقترحة من قائمة التشغيل.";
+"Couldn't send feedback to YouTube." = "تعذّر إرسال الملاحظات إلى YouTube.";
 "Video settings" = "إعدادات الفيديو";
 "Audio track" = "المسار الصوتي";
 "Recent searches" = "عمليات البحث الأخيرة";

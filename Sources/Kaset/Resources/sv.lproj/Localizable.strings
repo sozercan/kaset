@@ -702,6 +702,7 @@
 "This playlist cannot be edited." = "Den här spellistan kan inte redigeras.";
 "Selected tracks cannot be removed from this playlist." = "Valda spår kan inte tas bort från den här spellistan.";
 "Could not remove all suggested tracks from the playlist." = "Det gick inte att ta bort alla föreslagna spår från spellistan.";
+"Couldn't send feedback to YouTube." = "Det gick inte att skicka feedback till YouTube.";
 "Video settings" = "Videoinställningar";
 "Audio track" = "Ljudspår";
 "Recent searches" = "Senaste sökningar";

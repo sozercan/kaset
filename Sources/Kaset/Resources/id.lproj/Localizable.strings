@@ -702,6 +702,7 @@
 "This playlist cannot be edited." = "Playlist ini tidak dapat diedit.";
 "Selected tracks cannot be removed from this playlist." = "Lagu yang dipilih tidak dapat dihapus dari playlist ini.";
 "Could not remove all suggested tracks from the playlist." = "Tidak dapat menghapus semua lagu yang disarankan dari playlist.";
+"Couldn't send feedback to YouTube." = "Tidak dapat mengirim masukan ke YouTube.";
 "Video settings" = "Setelan video";
 "Audio track" = "Trek audio";
 "Recent searches" = "Penelusuran terbaru";

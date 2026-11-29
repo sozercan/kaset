@@ -515,6 +515,22 @@ final class YouTubeClient: YouTubeClientProtocol { // swiftlint:disable:this typ
         self.cache.invalidate(matching: Self.cachePrefix)
     }
 
+    func sendFeedback(token: String) async throws {
+        self.logger.info("Sending YouTube recommendation feedback")
+
+        let body: [String: Any] = [
+            "feedbackTokens": [token],
+            "isFeedbackTokenUnencrypted": false,
+            "shouldMerge": false,
+        ]
+        let response = try await self.request("feedback", body: body, retry: false)
+        let results = response["feedbackResponses"] as? [[String: Any]] ?? []
+        if results.contains(where: { ($0["isProcessed"] as? Bool) == false }) {
+            throw YTMusicError.apiError(message: "YouTube did not process the feedback", code: nil)
+        }
+        self.cache.invalidate(matching: Self.cachePrefix)
+    }
+
     private struct SearchSuggestToken {
         let value: String
         let fetchedAt: Date
@@ -772,6 +788,7 @@ final class YouTubeClient: YouTubeClientProtocol { // swiftlint:disable:this typ
         "comment/create_comment",
         "comment/create_comment_reply",
         "comment/perform_comment_action",
+        "feedback",
     ]
 
     private func buildAuthHeaders() async throws -> [String: String] {
