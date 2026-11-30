@@ -36,6 +36,8 @@ struct ManagedExtension: Codable, Identifiable, Equatable {
 
     var pendingUpdate: PendingExtensionUpdate?
 
+    var appStoreSource: AppStoreExtensionSource?
+
     init(id: String = UUID().uuidString,
          name: String,
          isEnabled: Bool,
@@ -46,7 +48,8 @@ struct ManagedExtension: Codable, Identifiable, Equatable {
          approvedPermissions: ExtensionPermissions? = nil,
          catalogID: String? = nil,
          version: String? = nil,
-         pendingUpdate: PendingExtensionUpdate? = nil)
+         pendingUpdate: PendingExtensionUpdate? = nil,
+         appStoreSource: AppStoreExtensionSource? = nil)
     {
         self.id = id
         self.name = name
@@ -59,7 +62,15 @@ struct ManagedExtension: Codable, Identifiable, Equatable {
         self.catalogID = catalogID
         self.version = version
         self.pendingUpdate = pendingUpdate
+        self.appStoreSource = appStoreSource
     }
+}
+
+private struct ExtensionManifestInfo {
+    let name: String
+    let version: String?
+    let optionsPath: String?
+    let popupPath: String?
 }
 
 private struct ImportedExtensionFiles {
@@ -79,6 +90,7 @@ final class ExtensionsManager {
     private let logger = DiagnosticsLogger.extensions
     private let persistenceURL: URL?
     private let releaseProvider: any ExtensionReleaseProviding
+    private let appStoreLocator: any AppStoreExtensionLocating
 
     private(set) var extensions: [ManagedExtension] = []
 
@@ -87,6 +99,8 @@ final class ExtensionsManager {
     private(set) var installingCatalogIDs: Set<String> = []
 
     private(set) var isCheckingForUpdates = false
+
+    private(set) var unavailableAppStoreIDs: Set<String> = []
 
     @ObservationIgnored private var automaticUpdateTask: Task<Void, Never>?
 
@@ -108,10 +122,12 @@ final class ExtensionsManager {
 
     init(
         persistenceURL: URL? = ExtensionsManager.defaultPersistenceURL,
-        releaseProvider: any ExtensionReleaseProviding = GitHubExtensionReleaseClient()
+        releaseProvider: any ExtensionReleaseProviding = GitHubExtensionReleaseClient(),
+        appStoreLocator: any AppStoreExtensionLocating = InstalledAppStoreExtensionLocator()
     ) {
         self.persistenceURL = persistenceURL
         self.releaseProvider = releaseProvider
+        self.appStoreLocator = appStoreLocator
         let loaded = Self.load(from: persistenceURL)
         self.extensions = loaded ?? []
         for index in self.extensions.indices where self.extensions[index].approvedPermissions == nil {
@@ -123,6 +139,7 @@ final class ExtensionsManager {
         if loaded != nil {
             self.removeUnreferencedExtensionDirectories()
         }
+        self.refreshAppStoreCopies(markingUpdates: false)
     }
 
     private static func load(from persistenceURL: URL?) -> [ManagedExtension]? {
@@ -174,6 +191,9 @@ final class ExtensionsManager {
     }
 
     private func resolvedResource(for ext: ManagedExtension) -> (url: URL, accessingScope: Bool)? {
+        if let source = ext.appStoreSource {
+            return self.appStoreLocator.resourcesURL(for: source).map { ($0, false) }
+        }
         guard let base = self.managedExtensionsDirectoryURL else { return nil }
         if let bookmarkData = ext.localBookmark {
             var isStale = false
@@ -319,27 +339,8 @@ final class ExtensionsManager {
             }
         }
 
-        guard let data = try? Data(contentsOf: manifestURL),
-              let manifest = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-        else {
-            throw NSError(domain: "ExtensionsManager", code: 2, userInfo: [NSLocalizedDescriptionKey: "Could not read or parse manifest.json."])
-        }
-
-        let manifestName = (manifest["name"] as? String) ?? url.lastPathComponent
-        let manifestVersion = (manifest["manifest_version"] as? Int) ?? 0
-
-        let optionsPath: String? = if let optionsUI = manifest["options_ui"] as? [String: Any] {
-            optionsUI["page"] as? String
-        } else {
-            manifest["options_page"] as? String
-        }
-
-        var popupPath: String?
-        if let action = (manifest["action"] as? [String: Any]) ?? (manifest["browser_action"] as? [String: Any]) {
-            popupPath = action["default_popup"] as? String
-        }
-
-        self.logger.info("Manifest Analysis: Name=\(manifestName), V\(manifestVersion), Options=\(optionsPath ?? "none"), Popup=\(popupPath ?? "none")")
+        let info = try Self.manifestInfo(at: url)
+        self.logger.info("Manifest Analysis: Name=\(info.name), Options=\(info.optionsPath ?? "none"), Popup=\(info.popupPath ?? "none")")
 
         guard let extensionsDir = self.managedExtensionsDirectoryURL else {
             throw NSError(domain: "ExtensionsManager", code: 3, userInfo: [NSLocalizedDescriptionKey: "Could not determine the extensions storage location."])
@@ -353,9 +354,29 @@ final class ExtensionsManager {
 
         return ImportedExtensionFiles(
             relativePath: relativePath,
-            manifestName: manifestName,
+            manifestName: info.name,
+            optionsPath: info.optionsPath,
+            popupPath: info.popupPath
+        )
+    }
+
+    private static func manifestInfo(at url: URL) throws -> ExtensionManifestInfo {
+        guard let data = try? Data(contentsOf: url.appendingPathComponent("manifest.json")),
+              let manifest = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        else {
+            throw NSError(domain: "ExtensionsManager", code: 2, userInfo: [NSLocalizedDescriptionKey: "Could not read or parse manifest.json."])
+        }
+        let optionsPath: String? = if let optionsUI = manifest["options_ui"] as? [String: Any] {
+            optionsUI["page"] as? String
+        } else {
+            manifest["options_page"] as? String
+        }
+        let action = (manifest["action"] as? [String: Any]) ?? (manifest["browser_action"] as? [String: Any])
+        return ExtensionManifestInfo(
+            name: (manifest["name"] as? String) ?? url.lastPathComponent,
+            version: manifest["version"] as? String,
             optionsPath: optionsPath,
-            popupPath: popupPath
+            popupPath: action?["default_popup"] as? String
         )
     }
 
@@ -369,7 +390,7 @@ final class ExtensionsManager {
     }
 
     private func removeManagedDirectory(_ relativePath: String) {
-        guard let url = self.managedURL(for: relativePath) else { return }
+        guard !relativePath.isEmpty, let url = self.managedURL(for: relativePath) else { return }
         try? FileManager.default.removeItem(at: url)
     }
 
@@ -388,6 +409,9 @@ final class ExtensionsManager {
             return existing.id
         }
         guard !self.installingCatalogIDs.contains(entry.id) else { throw CancellationError() }
+        if let source = entry.appStore, let resourcesURL = self.appStoreLocator.resourcesURL(for: source) {
+            return try self.appendAppStoreCopy(of: entry, source: source, at: resourcesURL)
+        }
         self.installingCatalogIDs.insert(entry.id)
         defer { self.installingCatalogIDs.remove(entry.id) }
 
@@ -400,6 +424,62 @@ final class ExtensionsManager {
             return existing.id
         }
         return self.appendExtension(files: files, name: entry.name, catalogID: entry.id, version: release.version)
+    }
+
+    func hasAppStoreCopy(of entry: ExtensionCatalogEntry) -> Bool {
+        guard let source = entry.appStore else { return false }
+        return self.appStoreLocator.resourcesURL(for: source) != nil
+    }
+
+    private func appendAppStoreCopy(
+        of entry: ExtensionCatalogEntry,
+        source: AppStoreExtensionSource,
+        at resourcesURL: URL
+    ) throws -> String {
+        let info = try Self.manifestInfo(at: resourcesURL)
+        let ext = ManagedExtension(
+            name: entry.name,
+            isEnabled: false,
+            relativePath: "",
+            optionsPath: info.optionsPath,
+            popupPath: info.popupPath,
+            catalogID: entry.id,
+            version: info.version,
+            appStoreSource: source
+        )
+        self.extensions.append(ext)
+        self.save()
+        self.logger.info("Added the App Store copy of \(entry.name)")
+        return ext.id
+    }
+
+    private func refreshAppStoreCopies(markingUpdates: Bool) {
+        var changed = false
+        for index in self.extensions.indices {
+            guard let source = self.extensions[index].appStoreSource else { continue }
+            let id = self.extensions[index].id
+            guard let resourcesURL = self.appStoreLocator.resourcesURL(for: source),
+                  let info = try? Self.manifestInfo(at: resourcesURL)
+            else {
+                self.unavailableAppStoreIDs.insert(id)
+                continue
+            }
+            self.unavailableAppStoreIDs.remove(id)
+            guard self.extensions[index].version != info.version
+                || self.extensions[index].optionsPath != info.optionsPath
+                || self.extensions[index].popupPath != info.popupPath
+            else { continue }
+            if markingUpdates, self.extensions[index].isEnabled, self.extensions[index].version != info.version {
+                self.updatedThisSession.insert(id)
+            }
+            self.extensions[index].version = info.version
+            self.extensions[index].optionsPath = info.optionsPath
+            self.extensions[index].popupPath = info.popupPath
+            changed = true
+        }
+        if changed {
+            self.save()
+        }
     }
 
     func startAutomaticUpdates(initialDelay: Duration = .seconds(30)) {
@@ -427,9 +507,11 @@ final class ExtensionsManager {
         self.isCheckingForUpdates = true
         defer { self.isCheckingForUpdates = false }
 
+        self.refreshAppStoreCopies(markingUpdates: true)
         var firstError: (any Error)?
         let candidates = self.extensions.compactMap { ext -> (id: String, entry: ExtensionCatalogEntry)? in
-            guard let catalogID = ext.catalogID, let entry = ExtensionCatalog.entry(id: catalogID) else { return nil }
+            guard ext.appStoreSource == nil,
+                  let catalogID = ext.catalogID, let entry = ExtensionCatalog.entry(id: catalogID) else { return nil }
             return (ext.id, entry)
         }
         for candidate in candidates {
@@ -534,6 +616,7 @@ final class ExtensionsManager {
             self.removeManagedDirectory(pending.relativePath)
         }
         self.updatedThisSession.remove(id)
+        self.unavailableAppStoreIDs.remove(id)
 
         self.extensions.remove(at: index)
         self.save()

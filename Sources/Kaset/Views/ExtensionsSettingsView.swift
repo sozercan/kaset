@@ -11,6 +11,7 @@ struct ExtensionsSettingsView: View {
     @State private var isReviewingPermissions = false
     @State private var extensionError: String?
     @State private var updateCheckMessage: String?
+    @State private var appStoreCatalogIDs: Set<String> = []
 
     var body: some View {
         ScrollView {
@@ -86,7 +87,7 @@ struct ExtensionsSettingsView: View {
                                 .font(.headline)
                                 .padding(.horizontal, 16)
                                 .padding(.top, 16)
-                            Text(String(localized: "Downloaded from each project’s official GitHub releases and kept up to date automatically."))
+                            Text(String(localized: "Uses the App Store version when it’s installed on this Mac. Otherwise downloads the project’s official GitHub release and keeps it up to date."))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                                 .padding(.horizontal, 16)
@@ -130,6 +131,9 @@ struct ExtensionsSettingsView: View {
         }
         .frame(minWidth: 460, minHeight: 400)
         .navigationTitle(String(localized: "Extensions"))
+        .task {
+            self.appStoreCatalogIDs = Set(ExtensionCatalog.entries.filter { self.manager.hasAppStoreCopy(of: $0) }.map(\.id))
+        }
         .disabled(self.isReviewingPermissions)
         .alert(String(localized: "Extension Error"), isPresented: Binding(
             get: { self.extensionError != nil },
@@ -231,7 +235,11 @@ struct ExtensionsSettingsView: View {
                 Text(entry.summary)
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                if let repositoryURL = entry.repositoryURL {
+                if self.appStoreCatalogIDs.contains(entry.id) {
+                    Text(String(localized: "Uses the App Store version on this Mac."))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else if let repositoryURL = entry.repositoryURL {
                     Link(destination: repositoryURL) {
                         Text(verbatim: "github.com/\(entry.repository)")
                     }
@@ -262,9 +270,12 @@ struct ExtensionsSettingsView: View {
     }
 
     private func statusText(for ext: ManagedExtension) -> String {
+        if self.manager.unavailableAppStoreIDs.contains(ext.id) {
+            return String(localized: "App Store app not found")
+        }
         let status = ext.approvedPermissions == nil ? String(localized: "Review Required") : String(localized: ext.isEnabled ? "Enabled" : "Disabled")
-        guard let version = ext.version else { return status }
-        return "\(status) · \(version)"
+        let parts = [status, ext.version, ext.appStoreSource == nil ? nil : "App Store"].compactMap(\.self)
+        return parts.joined(separator: " · ")
     }
 
     private func extensionRow(_ ext: ManagedExtension) -> some View {

@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 import WebKit
 @testable import Kaset
@@ -32,6 +33,29 @@ private actor FakeExtensionReleaseProvider: ExtensionReleaseProviding {
     }
 }
 
+private final class FakeAppStoreExtensionLocator: AppStoreExtensionLocating {
+    private let urls = Mutex<[String: URL]>([:])
+
+    func install(_ url: URL, for source: AppStoreExtensionSource) {
+        self.urls.withLock { $0[source.extensionBundleID] = url }
+    }
+
+    func uninstall(_ source: AppStoreExtensionSource) {
+        self.urls.withLock { $0[source.extensionBundleID] = nil }
+    }
+
+    func resourcesURL(for source: AppStoreExtensionSource) -> URL? {
+        self.urls.withLock { $0[source.extensionBundleID] }
+    }
+}
+
+@MainActor
+private struct AppStoreInstall {
+    let manager: ExtensionsManager
+    let id: String
+    let resources: URL
+}
+
 @Suite(.serialized, .tags(.service))
 @MainActor
 struct ExtensionCatalogUpdateTests {
@@ -53,8 +77,34 @@ struct ExtensionCatalogUpdateTests {
             .appendingPathComponent(relativePath, isDirectory: true)
     }
 
-    private func makeManager(in root: URL, provider: FakeExtensionReleaseProvider) -> ExtensionsManager {
-        ExtensionsManager(persistenceURL: self.persistenceURL(in: root), releaseProvider: provider)
+    private func makeManager(
+        in root: URL,
+        provider: FakeExtensionReleaseProvider,
+        appStore: FakeAppStoreExtensionLocator = FakeAppStoreExtensionLocator()
+    ) -> ExtensionsManager {
+        ExtensionsManager(persistenceURL: self.persistenceURL(in: root), releaseProvider: provider, appStoreLocator: appStore)
+    }
+
+    private func writeManifestVersion(_ version: String, in source: URL) throws {
+        let url = source.appendingPathComponent("manifest.json")
+        var manifest = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        manifest["version"] = version
+        try JSONSerialization.data(withJSONObject: manifest, options: [.sortedKeys]).write(to: url)
+    }
+
+    private func installApprovedAppStoreCopy(
+        in root: URL,
+        provider: FakeExtensionReleaseProvider,
+        appStore: FakeAppStoreExtensionLocator
+    ) async throws -> AppStoreInstall {
+        let entry = try #require(ExtensionCatalog.entry(id: self.catalogID))
+        let appStoreSource = try #require(entry.appStore)
+        let resources = try self.makeSource(in: root, version: "6.1.6")
+        appStore.install(resources, for: appStoreSource)
+        let manager = self.makeManager(in: root, provider: provider, appStore: appStore)
+        let id = try await manager.installCatalogExtension(entry)
+        try await manager.approveExtension(manager.permissionReview(id: id))
+        return AppStoreInstall(manager: manager, id: id, resources: resources)
     }
 
     private func makeSource(in root: URL, version: String, permissions: [String] = ["storage"]) throws -> URL {
@@ -109,6 +159,107 @@ struct ExtensionCatalogUpdateTests {
         #expect(ext.approvedPermissions == nil)
         #expect(FileManager.default.fileExists(atPath: self.managedURL(ext.relativePath, in: root).appendingPathComponent("manifest.json").path))
         #expect(await provider.downloadCount == 1)
+    }
+
+    @Test("An installed App Store copy is used in place of a GitHub download")
+    func installPrefersAppStoreCopy() async throws {
+        let root = try self.makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let provider = FakeExtensionReleaseProvider()
+        try await provider.publish(version: "6.1.7", source: self.makeSource(in: root, version: "6.1.7"), for: self.catalogID)
+        let appStore = FakeAppStoreExtensionLocator()
+
+        let install = try await self.installApprovedAppStoreCopy(in: root, provider: provider, appStore: appStore)
+        let manager = install.manager, id = install.id, resources = install.resources
+
+        let ext = try #require(manager.extensions.first)
+        #expect(manager.extensions.count == 1)
+        #expect(ext.appStoreSource == ExtensionCatalog.entry(id: self.catalogID)?.appStore)
+        #expect(ext.version == "6.1.6")
+        #expect(ext.optionsPath == "options.html")
+        #expect(ext.isEnabled)
+        #expect(manager.resolvedURLs().map(\.url) == [resources])
+        #expect(manager.resolvedURLs().map(\.id) == [id])
+        #expect(await provider.downloadCount == 0)
+        #expect(!FileManager.default.fileExists(atPath: root.appendingPathComponent("Kaset/ManagedExtensions").path))
+    }
+
+    @Test("Update checks leave App Store copies to the App Store and pick up their new version")
+    func updateCheckSkipsAppStoreCopy() async throws {
+        let root = try self.makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let provider = FakeExtensionReleaseProvider()
+        let appStore = FakeAppStoreExtensionLocator()
+        let install = try await self.installApprovedAppStoreCopy(in: root, provider: provider, appStore: appStore)
+        let manager = install.manager, id = install.id, resources = install.resources
+        try await provider.publish(version: "9.0", source: self.makeSource(in: root, version: "9.0"), for: self.catalogID)
+        try self.writeManifestVersion("6.1.7", in: resources)
+
+        try await manager.checkForUpdates()
+
+        let ext = try #require(manager.extensions.first)
+        #expect(ext.version == "6.1.7")
+        #expect(ext.pendingUpdate == nil)
+        #expect(ext.approvedPermissions != nil)
+        #expect(manager.updatedThisSession.contains(id))
+        #expect(await provider.downloadCount == 0)
+    }
+
+    @Test("A relaunch picks up an App Store update without asking to restart again")
+    func relaunchRefreshesAppStoreVersion() async throws {
+        let root = try self.makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let provider = FakeExtensionReleaseProvider()
+        let appStore = FakeAppStoreExtensionLocator()
+        let install = try await self.installApprovedAppStoreCopy(in: root, provider: provider, appStore: appStore)
+        let id = install.id, resources = install.resources
+        try self.writeManifestVersion("6.1.7", in: resources)
+
+        let relaunched = self.makeManager(in: root, provider: provider, appStore: appStore)
+
+        #expect(relaunched.extensions.first?.version == "6.1.7")
+        #expect(!relaunched.updatedThisSession.contains(id))
+        #expect(relaunched.resolvedURLs().map(\.id) == [id])
+    }
+
+    @Test("A deleted App Store app is reported and not loaded, and the entry is kept")
+    func missingAppStoreAppIsReported() async throws {
+        let root = try self.makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let provider = FakeExtensionReleaseProvider()
+        let appStore = FakeAppStoreExtensionLocator()
+        let install = try await self.installApprovedAppStoreCopy(in: root, provider: provider, appStore: appStore)
+        let id = install.id
+        let source = try #require(ExtensionCatalog.entry(id: self.catalogID)?.appStore)
+        appStore.uninstall(source)
+
+        let relaunched = self.makeManager(in: root, provider: provider, appStore: appStore)
+
+        #expect(relaunched.unavailableAppStoreIDs == [id])
+        #expect(relaunched.resolvedURLs().isEmpty)
+        #expect(relaunched.extensions.map(\.id) == [id])
+        await #expect(throws: ExtensionConsentError.self) {
+            try await relaunched.permissionReview(id: id)
+        }
+    }
+
+    @Test("Removing an App Store copy deletes no files")
+    func removeAppStoreCopyKeepsFiles() async throws {
+        let root = try self.makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let provider = FakeExtensionReleaseProvider()
+        let appStore = FakeAppStoreExtensionLocator()
+        let install = try await self.installApprovedAppStoreCopy(in: root, provider: provider, appStore: appStore)
+        let manager = install.manager, id = install.id, resources = install.resources
+        try await provider.publish(version: "1.0", source: self.makeSource(in: root, version: "1.0"), for: ExtensionCatalog.uBlockOriginLiteID)
+        let gitHubID = try await manager.installCatalogExtension(#require(ExtensionCatalog.entry(id: ExtensionCatalog.uBlockOriginLiteID)))
+        let gitHubPath = try #require(manager.extensions.first { $0.id == gitHubID }?.relativePath)
+
+        manager.removeExtension(id: id)
+
+        #expect(manager.extensions.map(\.id) == [gitHubID])
+        #expect(FileManager.default.fileExists(atPath: resources.appendingPathComponent("manifest.json").path))
+        #expect(FileManager.default.fileExists(atPath: self.managedURL(gitHubPath, in: root).appendingPathComponent("manifest.json").path))
     }
 
     @Test("An update with unchanged access applies, keeps approval, and removes the old copy on the next launch")
@@ -364,6 +515,20 @@ struct GitHubExtensionReleaseClientTests {
         await #expect(throws: ExtensionReleaseError.invalidArchive) {
             try await GitHubExtensionReleaseClient.extractZip(at: archive, to: root.appendingPathComponent("out"))
         }
+    }
+
+    @Test("The App Store check rejects unsigned and non-App Store bundles")
+    func appStoreSignatureCheck() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("AppStoreSignatureCheck-\(UUID().uuidString).appex", isDirectory: true)
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("Contents/Resources"), withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        #expect(!InstalledAppStoreExtensionLocator.isAppStoreSigned(root, identifier: "app.ajay.sponsor.macos.extension"))
+        #expect(!InstalledAppStoreExtensionLocator.isAppStoreSigned(
+            URL(fileURLWithPath: "/System/Applications/Calculator.app"),
+            identifier: "com.apple.calculator"
+        ))
     }
 
     @Test("A file that is not a zip archive is rejected")

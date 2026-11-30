@@ -1,5 +1,10 @@
 import Foundation
 
+struct AppStoreExtensionSource: Codable, Equatable, Sendable {
+    let appBundleID: String
+    let extensionBundleID: String
+}
+
 struct ExtensionCatalogEntry: Identifiable, Equatable, Sendable {
     enum AssetMatch: Equatable, Sendable {
         case exact(String)
@@ -19,6 +24,7 @@ struct ExtensionCatalogEntry: Identifiable, Equatable, Sendable {
     let name: String
     let repository: String
     let asset: AssetMatch
+    let appStore: AppStoreExtensionSource?
 
     var summary: String {
         switch self.id {
@@ -45,13 +51,21 @@ enum ExtensionCatalog {
             id: Self.uBlockOriginLiteID,
             name: "uBlock Origin Lite",
             repository: "uBlockOrigin/uBOL-home",
-            asset: .suffix(".safari.zip")
+            asset: .suffix(".safari.zip"),
+            appStore: AppStoreExtensionSource(
+                appBundleID: "net.raymondhill.uBlock-Origin-Lite",
+                extensionBundleID: "net.raymondhill.uBlock-Origin-Lite.Extension"
+            )
         ),
         ExtensionCatalogEntry(
             id: Self.sponsorBlockID,
             name: "SponsorBlock",
             repository: "ajayyy/SponsorBlock",
-            asset: .exact("SafariExtension.zip")
+            asset: .exact("SafariExtension.zip"),
+            appStore: AppStoreExtensionSource(
+                appBundleID: "app.ajay.sponsor.macos",
+                extensionBundleID: "app.ajay.sponsor.macos.extension"
+            )
         ),
     ]
 

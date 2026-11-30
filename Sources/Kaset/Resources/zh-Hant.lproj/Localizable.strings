@@ -723,7 +723,6 @@
 "Extension Update Needs Review" = "延伸功能更新需要審核";
 "%@ wants different access. Open Settings › Extensions to review the update." = "%@ 要求不同的存取權限。請打開「設定」›「延伸功能」以審核此更新。";
 "Available Extensions" = "可用的延伸功能";
-"Downloaded from each project’s official GitHub releases and kept up to date automatically." = "從各專案的官方 GitHub 發布版本下載，並自動保持最新。";
 "Extensions are up to date." = "延伸功能已是最新版本。";
 "Install" = "安裝";
 "Installing…" = "正在安裝…";
@@ -732,3 +731,6 @@
 "Update this extension?" = "要更新此延伸功能嗎？";
 "Updating…" = "正在更新…";
 "Update" = "更新";
+"Uses the App Store version when it’s installed on this Mac. Otherwise downloads the project’s official GitHub release and keeps it up to date." = "如果此 Mac 上已安裝 App Store 版本，則使用該版本；否則從專案的官方 GitHub 發布版本下載，並自動保持最新。";
+"Uses the App Store version on this Mac." = "使用此 Mac 上的 App Store 版本。";
+"App Store app not found" = "找不到 App Store App";

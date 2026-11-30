@@ -724,7 +724,6 @@
 "Extension Update Needs Review" = "확장 프로그램 업데이트 검토 필요";
 "%@ wants different access. Open Settings › Extensions to review the update." = "%@에서 다른 접근 권한을 요청합니다. 설정 › 확장 프로그램에서 업데이트를 검토하세요.";
 "Available Extensions" = "사용 가능한 확장 프로그램";
-"Downloaded from each project’s official GitHub releases and kept up to date automatically." = "각 프로젝트의 공식 GitHub 릴리스에서 다운로드되며 자동으로 최신 상태로 유지됩니다.";
 "Extensions are up to date." = "확장 프로그램이 최신 상태입니다.";
 "Install" = "설치";
 "Installing…" = "설치 중…";
@@ -733,3 +732,6 @@
 "Update this extension?" = "이 확장 프로그램을 업데이트하시겠습니까?";
 "Updating…" = "업데이트 중…";
 "Update" = "업데이트";
+"Uses the App Store version when it’s installed on this Mac. Otherwise downloads the project’s official GitHub release and keeps it up to date." = "이 Mac에 App Store 버전이 설치되어 있으면 해당 버전을 사용합니다. 그렇지 않으면 프로젝트의 공식 GitHub 릴리스를 다운로드하고 최신 상태로 유지합니다.";
+"Uses the App Store version on this Mac." = "이 Mac의 App Store 버전을 사용합니다.";
+"App Store app not found" = "App Store 앱을 찾을 수 없음";
