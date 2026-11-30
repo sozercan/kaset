@@ -241,7 +241,7 @@ struct SimpleLyricsView: View {
                 self.contentView
             }
             .frame(width: self.preferredWidth)
-            .compatGlass(interactive: true, in: .rect(cornerRadius: 20), isEnabled: self.showsPanel)
+            .compatGlass(in: .rect(cornerRadius: 20), isEnabled: self.showsPanel)
         }
         .onChange(of: self.playerService.currentTrack?.videoId) { _, newVideoId in
             if let videoId = newVideoId, videoId != self.lastLoadedVideoId {
