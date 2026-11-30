@@ -77,7 +77,9 @@ struct YouTubeContentView: View {
 
         if replacingPath {
             self.store.navigationPath = NavigationPath([YouTubeRoute.watch(video)])
-        } else if self.youtubePlayer.activeInlineVideoId != video.videoId {
+        } else if self.youtubePlayer.activeInlineVideoId != video.videoId
+            || self.youtubePlayer.currentVideo?.videoId != video.videoId
+        {
             self.store.navigationPath.append(YouTubeRoute.watch(video))
         } else if self.youtubePlayer.surfaceLocation == .floating {
             self.youtubePlayer.dockInline()

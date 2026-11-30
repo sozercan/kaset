@@ -26,10 +26,16 @@ path, version = sys.argv[1], sys.argv[2]
 with open(path, encoding="utf-8") as handle:
     manifest = json.load(handle)
 
+def is_valid(candidate):
+    parts = candidate.split(".")
+    return (
+        all(re.fullmatch(r"0|[1-9]\d*", part) and int(part) <= 65535 for part in parts)
+        and any(int(part) for part in parts)
+    )
+
+
 match = re.match(r"\d+(?:\.\d+){0,3}", version)
-numeric = match.group(0) if match else manifest["version"]
-if not any(int(part) for part in numeric.split(".")):
-    numeric = manifest["version"]
+numeric = match.group(0) if match and is_valid(match.group(0)) else manifest["version"]
 manifest["version"] = numeric
 if numeric != version:
     manifest["version_name"] = version
