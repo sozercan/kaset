@@ -117,6 +117,33 @@ struct ExtensionsSettingsView: View {
                     }
                 }
 
+                if !self.appStoreCatalogEntries.isEmpty {
+                    CompatGlassContainer(spacing: 0) {
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(String(localized: "On the App Store"))
+                                .font(.headline)
+                                .padding(.horizontal, 16)
+                                .padding(.top, 16)
+                            Text(String(localized: "Kaset adds these automatically after you install them."))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .padding(.horizontal, 16)
+                                .padding(.top, 2)
+                                .padding(.bottom, 8)
+
+                            ForEach(self.appStoreCatalogEntries) { entry in
+                                self.appStoreRow(entry)
+                                if entry.id != self.appStoreCatalogEntries.last?.id {
+                                    Divider()
+                                        .padding(.leading, 16)
+                                        .opacity(0.3)
+                                }
+                            }
+                        }
+                        .compatGlass(in: .rect(cornerRadius: 14))
+                    }
+                }
+
                 VStack(alignment: .leading, spacing: 6) {
                     Text(String(localized: "About Extensions"))
                         .font(.headline)
@@ -209,6 +236,42 @@ struct ExtensionsSettingsView: View {
 
     private var availableCatalogEntries: [ExtensionCatalogEntry] {
         ExtensionCatalog.entries.filter { self.manager.installedExtension(catalogID: $0.id) == nil }
+    }
+
+    private var appStoreCatalogEntries: [ExtensionCatalogEntry] {
+        ExtensionCatalog.entries.filter { $0.appStoreURL != nil }
+    }
+
+    private func appStoreRow(_ entry: ExtensionCatalogEntry) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: "puzzlepiece.extension")
+                .foregroundStyle(.secondary)
+                .font(.title3)
+                .frame(width: 28)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: entry.name)
+                    .font(.body)
+                Text(entry.summary)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Spacer()
+
+            if self.manager.extensions.contains(where: { $0.appStoreSource != nil && $0.appStoreSource == entry.appStore }) {
+                Text(String(localized: "Installed"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else if let appStoreURL = entry.appStoreURL {
+                Button(String(localized: "View in App Store")) {
+                    NSWorkspace.shared.open(appStoreURL)
+                }
+                .accessibilityLabel(Text(verbatim: "\(String(localized: "View in App Store")) \(entry.name)"))
+            }
+        }
+        .padding(.vertical, 12)
+        .padding(.horizontal, 16)
     }
 
     private var checkForUpdatesButton: some View {

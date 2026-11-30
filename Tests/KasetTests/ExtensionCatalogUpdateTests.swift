@@ -605,6 +605,14 @@ struct GitHubExtensionReleaseClientTests {
         }
     }
 
+    @Test("Every catalog extension with an App Store app links to its App Store page")
+    func catalogAppStoreLinks() {
+        for entry in ExtensionCatalog.entries where entry.appStore != nil {
+            #expect(entry.appStoreURL?.scheme == "macappstore")
+            #expect(entry.appStoreURL?.lastPathComponent == entry.appStoreID.map { "id\($0)" })
+        }
+    }
+
     @Test("The App Store check rejects unsigned and non-App Store bundles")
     func appStoreSignatureCheck() throws {
         let root = FileManager.default.temporaryDirectory

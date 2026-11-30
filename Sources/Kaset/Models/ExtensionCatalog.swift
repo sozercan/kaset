@@ -25,6 +25,7 @@ struct ExtensionCatalogEntry: Identifiable, Equatable, Sendable {
     let repository: String
     let asset: AssetMatch
     let appStore: AppStoreExtensionSource?
+    let appStoreID: String?
 
     var summary: String {
         switch self.id {
@@ -39,6 +40,10 @@ struct ExtensionCatalogEntry: Identifiable, Equatable, Sendable {
 
     var repositoryURL: URL? {
         URL(string: "https://github.com/\(self.repository)")
+    }
+
+    var appStoreURL: URL? {
+        self.appStoreID.flatMap { URL(string: "macappstore://apps.apple.com/app/id\($0)") }
     }
 }
 
@@ -55,7 +60,8 @@ enum ExtensionCatalog {
             appStore: AppStoreExtensionSource(
                 appBundleID: "net.raymondhill.uBlock-Origin-Lite",
                 extensionBundleID: "net.raymondhill.uBlock-Origin-Lite.Extension"
-            )
+            ),
+            appStoreID: "6745342698"
         ),
         ExtensionCatalogEntry(
             id: Self.sponsorBlockID,
@@ -65,7 +71,8 @@ enum ExtensionCatalog {
             appStore: AppStoreExtensionSource(
                 appBundleID: "app.ajay.sponsor.macos",
                 extensionBundleID: "app.ajay.sponsor.macos.extension"
-            )
+            ),
+            appStoreID: "1573461917"
         ),
     ]
 
