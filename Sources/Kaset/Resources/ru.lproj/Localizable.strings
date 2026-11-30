@@ -724,6 +724,7 @@
 "Extension Update Needs Review" = "Обновление расширения требует проверки";
 "%@ wants different access. Open Settings › Extensions to review the update." = "%@ запрашивает другой доступ. Откройте «Настройки» › «Расширения», чтобы проверить обновление.";
 "Available Extensions" = "Доступные расширения";
+"Downloaded from each project’s official GitHub releases and kept up to date automatically." = "Загружаются из официальных выпусков GitHub каждого проекта и обновляются автоматически.";
 "Extensions are up to date." = "Расширения обновлены.";
 "Install" = "Установить";
 "Installing…" = "Установка…";
@@ -732,6 +733,4 @@
 "Update this extension?" = "Обновить это расширение?";
 "Updating…" = "Обновление…";
 "Update" = "Обновить";
-"Uses the App Store version when it’s installed on this Mac. Otherwise downloads the project’s official GitHub release and keeps it up to date." = "Использует версию из App Store, если она установлена на этом Mac. Иначе загружает официальный выпуск проекта с GitHub и поддерживает его в актуальном состоянии.";
-"Uses the App Store version on this Mac." = "Использует версию из App Store на этом Mac.";
 "App Store app not found" = "Приложение из App Store не найдено";

@@ -724,6 +724,7 @@
 "Extension Update Needs Review" = "تحديث الامتداد يحتاج إلى مراجعة";
 "%@ wants different access. Open Settings › Extensions to review the update." = "يطلب %@ صلاحيات مختلفة. افتح الإعدادات › الامتدادات لمراجعة التحديث.";
 "Available Extensions" = "الامتدادات المتاحة";
+"Downloaded from each project’s official GitHub releases and kept up to date automatically." = "يتم تنزيلها من إصدارات GitHub الرسمية لكل مشروع وتُحدَّث تلقائيًا.";
 "Extensions are up to date." = "الامتدادات محدّثة.";
 "Install" = "تثبيت";
 "Installing…" = "جارٍ التثبيت…";
@@ -732,6 +733,4 @@
 "Update this extension?" = "هل تريد تحديث هذا الامتداد؟";
 "Updating…" = "جارٍ التحديث…";
 "Update" = "تحديث";
-"Uses the App Store version when it’s installed on this Mac. Otherwise downloads the project’s official GitHub release and keeps it up to date." = "يستخدم إصدار App Store إذا كان مثبتًا على هذا الـ Mac. وإلا فإنه ينزّل الإصدار الرسمي للمشروع من GitHub ويحافظ على تحديثه.";
-"Uses the App Store version on this Mac." = "يستخدم إصدار App Store الموجود على هذا الـ Mac.";
 "App Store app not found" = "لم يتم العثور على تطبيق App Store";

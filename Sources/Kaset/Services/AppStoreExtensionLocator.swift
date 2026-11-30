@@ -6,6 +6,16 @@ protocol AppStoreExtensionLocating: Sendable {
     func resourcesURL(for source: AppStoreExtensionSource) -> URL?
 }
 
+extension AppStoreExtensionLocating {
+    func resourcesURLs(for sources: [AppStoreExtensionSource]) -> [AppStoreExtensionSource: URL] {
+        var found: [AppStoreExtensionSource: URL] = [:]
+        for source in sources {
+            found[source] = self.resourcesURL(for: source)
+        }
+        return found
+    }
+}
+
 struct InstalledAppStoreExtensionLocator: AppStoreExtensionLocating {
     func resourcesURL(for source: AppStoreExtensionSource) -> URL? {
         guard let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: source.appBundleID) else { return nil }

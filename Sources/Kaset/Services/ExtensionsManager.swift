@@ -102,6 +102,8 @@ final class ExtensionsManager {
 
     private(set) var unavailableAppStoreIDs: Set<String> = []
 
+    @ObservationIgnored private var appStoreResources: [AppStoreExtensionSource: URL] = [:]
+
     @ObservationIgnored private var automaticUpdateTask: Task<Void, Never>?
 
     private static var defaultPersistenceURL: URL? {
@@ -139,7 +141,12 @@ final class ExtensionsManager {
         if loaded != nil {
             self.removeUnreferencedExtensionDirectories()
         }
-        self.refreshAppStoreCopies(markingUpdates: false)
+        let enabledSources = self.extensions.filter(\.isEnabled).compactMap(\.appStoreSource)
+        self.applyAppStoreCopies(
+            appStoreLocator.resourcesURLs(for: enabledSources),
+            checked: Set(enabledSources),
+            markingUpdates: false
+        )
     }
 
     private static func load(from persistenceURL: URL?) -> [ManagedExtension]? {
@@ -192,7 +199,12 @@ final class ExtensionsManager {
 
     private func resolvedResource(for ext: ManagedExtension) -> (url: URL, accessingScope: Bool)? {
         if let source = ext.appStoreSource {
-            return self.appStoreLocator.resourcesURL(for: source).map { ($0, false) }
+            if let url = self.appStoreResources[source] {
+                return (url, false)
+            }
+            let url = self.appStoreLocator.resourcesURL(for: source)
+            self.appStoreResources[source] = url
+            return url.map { ($0, false) }
         }
         guard let base = self.managedExtensionsDirectoryURL else { return nil }
         if let bookmarkData = ext.localBookmark {
@@ -426,11 +438,24 @@ final class ExtensionsManager {
         return self.appendExtension(files: files, name: entry.name, catalogID: entry.id, version: release.version)
     }
 
-    func hasAppStoreCopy(of entry: ExtensionCatalogEntry) -> Bool {
-        guard let source = entry.appStore else { return false }
-        return self.appStoreLocator.resourcesURL(for: source) != nil
+    func syncAppStoreCopies() async {
+        let sources = ExtensionCatalog.entries.compactMap(\.appStore)
+        let locator = self.appStoreLocator
+        let found = await Task.detached { locator.resourcesURLs(for: sources) }.value
+        self.applyAppStoreCopies(found, checked: Set(sources), markingUpdates: true)
+        for entry in ExtensionCatalog.entries
+            where self.installedExtension(catalogID: entry.id) == nil && !self.installingCatalogIDs.contains(entry.id)
+        {
+            guard let source = entry.appStore, let resourcesURL = found[source] else { continue }
+            do {
+                try self.appendAppStoreCopy(of: entry, source: source, at: resourcesURL)
+            } catch {
+                self.logger.error("Failed to add the App Store copy of \(entry.name): \(error.localizedDescription)")
+            }
+        }
     }
 
+    @discardableResult
     private func appendAppStoreCopy(
         of entry: ExtensionCatalogEntry,
         source: AppStoreExtensionSource,
@@ -447,18 +472,26 @@ final class ExtensionsManager {
             version: info.version,
             appStoreSource: source
         )
+        self.appStoreResources[source] = resourcesURL
         self.extensions.append(ext)
         self.save()
         self.logger.info("Added the App Store copy of \(entry.name)")
         return ext.id
     }
 
-    private func refreshAppStoreCopies(markingUpdates: Bool) {
+    private func applyAppStoreCopies(
+        _ found: [AppStoreExtensionSource: URL],
+        checked: Set<AppStoreExtensionSource>,
+        markingUpdates: Bool
+    ) {
         var changed = false
+        for source in checked {
+            self.appStoreResources[source] = found[source]
+        }
         for index in self.extensions.indices {
-            guard let source = self.extensions[index].appStoreSource else { continue }
+            guard let source = self.extensions[index].appStoreSource, checked.contains(source) else { continue }
             let id = self.extensions[index].id
-            guard let resourcesURL = self.appStoreLocator.resourcesURL(for: source),
+            guard let resourcesURL = found[source],
                   let info = try? Self.manifestInfo(at: resourcesURL)
             else {
                 self.unavailableAppStoreIDs.insert(id)
@@ -507,7 +540,7 @@ final class ExtensionsManager {
         self.isCheckingForUpdates = true
         defer { self.isCheckingForUpdates = false }
 
-        self.refreshAppStoreCopies(markingUpdates: true)
+        await self.syncAppStoreCopies()
         var firstError: (any Error)?
         let candidates = self.extensions.compactMap { ext -> (id: String, entry: ExtensionCatalogEntry)? in
             guard ext.appStoreSource == nil,

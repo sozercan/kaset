@@ -11,7 +11,6 @@ struct ExtensionsSettingsView: View {
     @State private var isReviewingPermissions = false
     @State private var extensionError: String?
     @State private var updateCheckMessage: String?
-    @State private var appStoreCatalogIDs: Set<String> = []
 
     var body: some View {
         ScrollView {
@@ -87,7 +86,7 @@ struct ExtensionsSettingsView: View {
                                 .font(.headline)
                                 .padding(.horizontal, 16)
                                 .padding(.top, 16)
-                            Text(String(localized: "Uses the App Store version when it’s installed on this Mac. Otherwise downloads the project’s official GitHub release and keeps it up to date."))
+                            Text(String(localized: "Downloaded from each project’s official GitHub releases and kept up to date automatically."))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                                 .padding(.horizontal, 16)
@@ -132,7 +131,12 @@ struct ExtensionsSettingsView: View {
         .frame(minWidth: 460, minHeight: 400)
         .navigationTitle(String(localized: "Extensions"))
         .task {
-            self.appStoreCatalogIDs = Set(ExtensionCatalog.entries.filter { self.manager.hasAppStoreCopy(of: $0) }.map(\.id))
+            await self.manager.syncAppStoreCopies()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            Task { @MainActor in
+                await self.manager.syncAppStoreCopies()
+            }
         }
         .disabled(self.isReviewingPermissions)
         .alert(String(localized: "Extension Error"), isPresented: Binding(
@@ -235,11 +239,7 @@ struct ExtensionsSettingsView: View {
                 Text(entry.summary)
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                if self.appStoreCatalogIDs.contains(entry.id) {
-                    Text(String(localized: "Uses the App Store version on this Mac."))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                } else if let repositoryURL = entry.repositoryURL {
+                if let repositoryURL = entry.repositoryURL {
                     Link(destination: repositoryURL) {
                         Text(verbatim: "github.com/\(entry.repository)")
                     }
@@ -273,7 +273,8 @@ struct ExtensionsSettingsView: View {
         if self.manager.unavailableAppStoreIDs.contains(ext.id) {
             return String(localized: "App Store app not found")
         }
-        let status = ext.approvedPermissions == nil ? String(localized: "Review Required") : String(localized: ext.isEnabled ? "Enabled" : "Disabled")
+        let needsReview = ext.approvedPermissions == nil && ext.appStoreSource == nil
+        let status = needsReview ? String(localized: "Review Required") : String(localized: ext.isEnabled ? "Enabled" : "Disabled")
         let parts = [status, ext.version, ext.appStoreSource == nil ? nil : "App Store"].compactMap(\.self)
         return parts.joined(separator: " · ")
     }
@@ -337,17 +338,19 @@ struct ExtensionsSettingsView: View {
                 .help(String(localized: "Configure extension"))
             }
 
-            Button(role: .destructive) {
-                self.manager.removeExtension(id: ext.id)
-                self.pendingChangeDescription = "Removing \"\(ext.name)\""
-                self.showRestartAlert = true
-            } label: {
-                Image(systemName: "trash")
-                    .foregroundStyle(.red)
+            if ext.appStoreSource == nil || self.manager.unavailableAppStoreIDs.contains(ext.id) {
+                Button(role: .destructive) {
+                    self.manager.removeExtension(id: ext.id)
+                    self.pendingChangeDescription = "Removing \"\(ext.name)\""
+                    self.showRestartAlert = true
+                } label: {
+                    Image(systemName: "trash")
+                        .foregroundStyle(.red)
+                }
+                .buttonStyle(.plain)
+                .help(String(localized: "Remove extension"))
+                .accessibilityLabel("Remove \(ext.name)")
             }
-            .buttonStyle(.plain)
-            .help(String(localized: "Remove extension"))
-            .accessibilityLabel("Remove \(ext.name)")
         }
         .padding(.vertical, 12)
         .padding(.horizontal, 16)

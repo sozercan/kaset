@@ -1,6 +1,6 @@
 import Foundation
 
-struct AppStoreExtensionSource: Codable, Equatable, Sendable {
+struct AppStoreExtensionSource: Codable, Hashable, Sendable {
     let appBundleID: String
     let extensionBundleID: String
 }

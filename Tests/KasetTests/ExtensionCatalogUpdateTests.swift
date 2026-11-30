@@ -35,6 +35,11 @@ private actor FakeExtensionReleaseProvider: ExtensionReleaseProviding {
 
 private final class FakeAppStoreExtensionLocator: AppStoreExtensionLocating {
     private let urls = Mutex<[String: URL]>([:])
+    private let lookups = Mutex(0)
+
+    var lookupCount: Int {
+        self.lookups.withLock { $0 }
+    }
 
     func install(_ url: URL, for source: AppStoreExtensionSource) {
         self.urls.withLock { $0[source.extensionBundleID] = url }
@@ -45,7 +50,8 @@ private final class FakeAppStoreExtensionLocator: AppStoreExtensionLocating {
     }
 
     func resourcesURL(for source: AppStoreExtensionSource) -> URL? {
-        self.urls.withLock { $0[source.extensionBundleID] }
+        self.lookups.withLock { $0 += 1 }
+        return self.urls.withLock { $0[source.extensionBundleID] }
     }
 }
 
@@ -182,6 +188,70 @@ struct ExtensionCatalogUpdateTests {
         #expect(manager.resolvedURLs().map(\.id) == [id])
         #expect(await provider.downloadCount == 0)
         #expect(!FileManager.default.fileExists(atPath: root.appendingPathComponent("Kaset/ManagedExtensions").path))
+    }
+
+    @Test("Installed App Store copies are added automatically, turned off, and only once")
+    func syncAddsAppStoreCopiesTurnedOff() async throws {
+        let root = try self.makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let provider = FakeExtensionReleaseProvider()
+        let appStore = FakeAppStoreExtensionLocator()
+        let source = try #require(ExtensionCatalog.entry(id: self.catalogID)?.appStore)
+        let resources = try self.makeSource(in: root, version: "6.1.6")
+        appStore.install(resources, for: source)
+        let manager = self.makeManager(in: root, provider: provider, appStore: appStore)
+
+        await manager.syncAppStoreCopies()
+        await manager.syncAppStoreCopies()
+
+        let ext = try #require(manager.extensions.first)
+        #expect(manager.extensions.count == 1)
+        #expect(ext.catalogID == self.catalogID)
+        #expect(ext.appStoreSource == source)
+        #expect(ext.version == "6.1.6")
+        #expect(!ext.isEnabled)
+        #expect(ext.approvedPermissions == nil)
+        #expect(manager.resolvedURLs().isEmpty)
+        #expect(await provider.downloadCount == 0)
+
+        try await manager.approveExtension(manager.permissionReview(id: ext.id))
+        #expect(manager.resolvedURLs().map(\.url) == [resources])
+    }
+
+    @Test("Adding App Store copies leaves an existing GitHub install alone")
+    func syncKeepsGitHubInstall() async throws {
+        let root = try self.makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let provider = FakeExtensionReleaseProvider()
+        let (manager, id) = try await self.installApproved(in: root, provider: provider)
+        let appStore = FakeAppStoreExtensionLocator()
+        let source = try #require(ExtensionCatalog.entry(id: self.catalogID)?.appStore)
+        try appStore.install(self.makeSource(in: root, version: "6.1.6"), for: source)
+        let relaunched = self.makeManager(in: root, provider: provider, appStore: appStore)
+        #expect(manager.extensions.map(\.id) == [id])
+
+        await relaunched.syncAppStoreCopies()
+
+        #expect(relaunched.extensions.map(\.id) == [id])
+        #expect(relaunched.extensions.first?.appStoreSource == nil)
+    }
+
+    @Test("Launch skips the App Store lookup for copies that are turned off")
+    func launchSkipsDisabledAppStoreCopies() async throws {
+        let root = try self.makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let provider = FakeExtensionReleaseProvider()
+        let appStore = FakeAppStoreExtensionLocator()
+        let source = try #require(ExtensionCatalog.entry(id: self.catalogID)?.appStore)
+        try appStore.install(self.makeSource(in: root, version: "6.1.6"), for: source)
+        await self.makeManager(in: root, provider: provider, appStore: appStore).syncAppStoreCopies()
+        let lookupsBeforeLaunch = appStore.lookupCount
+
+        let relaunched = self.makeManager(in: root, provider: provider, appStore: appStore)
+
+        #expect(relaunched.extensions.count == 1)
+        #expect(relaunched.resolvedURLs().isEmpty)
+        #expect(appStore.lookupCount == lookupsBeforeLaunch)
     }
 
     @Test("Update checks leave App Store copies to the App Store and pick up their new version")

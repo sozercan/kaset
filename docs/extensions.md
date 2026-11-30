@@ -6,22 +6,32 @@ Kaset can load browser extensions that work with Safari/WebKit. No extensions ar
 
 Open **Settings** (⌘,) and navigate to the **Extensions** tab.
 
-### One-Click Install: uBlock Origin Lite and SponsorBlock
+### uBlock Origin Lite and SponsorBlock
 
-The **Available Extensions** section lists extensions Kaset can install for you:
+Kaset supports these two extensions directly:
 
 | Extension | App Store app | GitHub releases |
 |---|---|---|
 | uBlock Origin Lite | uBlock Origin Lite | <https://github.com/uBlockOrigin/uBOL-home/releases> |
 | SponsorBlock | SponsorBlock | <https://github.com/ajayyy/SponsorBlock/releases> |
 
-1. Click **Install**.
-   - If the extension's Mac App Store app is installed on this Mac, Kaset uses the extension inside that app and downloads nothing. The row says **Uses the App Store version on this Mac.**
-   - Otherwise Kaset downloads the latest Safari build from the project's official GitHub release and checks it against the SHA-256 checksum GitHub publishes for it.
+#### From the App Store
+
+If the extension's Mac App Store app is installed on this Mac, it appears under **Installed Extensions** on its own, turned off, the way Safari lists extensions from installed apps. Kaset downloads nothing and copies nothing.
+
+1. Turn on the switch next to the extension.
 2. Review the access the extension asks for, then click **Turn On**.
 3. Restart Kaset to load it.
 
-The App Store keeps an App Store copy up to date; Kaset shows its current version and source, for example **Enabled · 6.1.6 · App Store**. If you delete the App Store app, the row says **App Store app not found** and the extension stops loading until you reinstall the app or remove the extension and install it again from GitHub. If an App Store update asks for different access, the extension turns off at the next launch and shows **Review Required**.
+Kaset looks for these apps whenever you open Settings › Extensions or switch back to Kaset, so an app you install while Settings is open shows up when you return. The App Store keeps the extension up to date; Kaset shows its current version and source, for example **Enabled · 6.1.6 · App Store**. To stop using it, turn it off. To remove it from the list, delete the App Store app: the row then says **App Store app not found**, the extension stops loading, and a remove button appears. If an App Store update asks for different access, the extension turns off at the next launch until you turn it on and review it again.
+
+#### From GitHub
+
+Extensions whose App Store app isn't installed are listed under **Available Extensions**.
+
+1. Click **Install**. Kaset downloads the latest Safari build from the project's official GitHub release and checks it against the SHA-256 checksum GitHub publishes for it.
+2. Review the access the extension asks for, then click **Turn On**.
+3. Restart Kaset to load it.
 
 For copies downloaded from GitHub, Kaset checks for new releases shortly after launch and then once a day. You can also click **Check for Updates** in the Installed Extensions header.
 
@@ -52,7 +62,7 @@ Useful official release pages:
 - uBlock Origin Lite: <https://github.com/uBlockOrigin/uBOL-home/releases>
 - SponsorBlock: <https://github.com/ajayyy/SponsorBlock/releases>
 
-> **Note:** Safari extensions from the Mac App Store are usually installed as apps. Kaset cannot add those apps directly. Kaset needs the extension folder itself.
+> **Note:** Apart from uBlock Origin Lite and SponsorBlock, Safari extensions from the Mac App Store are installed as apps that Kaset cannot add directly. Kaset needs the extension folder itself.
 
 #### Fallback: copy the extension from Chrome, Edge, or Brave
 

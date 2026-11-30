@@ -724,6 +724,7 @@
 "Extension Update Needs Review" = "Erweiterungsupdate muss geprüft werden";
 "%@ wants different access. Open Settings › Extensions to review the update." = "%@ möchte andere Zugriffsrechte. Öffne Einstellungen › Erweiterungen, um das Update zu prüfen.";
 "Available Extensions" = "Verfügbare Erweiterungen";
+"Downloaded from each project’s official GitHub releases and kept up to date automatically." = "Wird aus den offiziellen GitHub-Releases des jeweiligen Projekts geladen und automatisch aktualisiert.";
 "Extensions are up to date." = "Die Erweiterungen sind auf dem neuesten Stand.";
 "Install" = "Installieren";
 "Installing…" = "Wird installiert …";
@@ -732,6 +733,4 @@
 "Update this extension?" = "Diese Erweiterung aktualisieren?";
 "Updating…" = "Wird aktualisiert …";
 "Update" = "Aktualisieren";
-"Uses the App Store version when it’s installed on this Mac. Otherwise downloads the project’s official GitHub release and keeps it up to date." = "Verwendet die App Store-Version, wenn sie auf diesem Mac installiert ist. Andernfalls wird das offizielle GitHub-Release des Projekts geladen und aktuell gehalten.";
-"Uses the App Store version on this Mac." = "Verwendet die App Store-Version auf diesem Mac.";
 "App Store app not found" = "App Store-App nicht gefunden";
