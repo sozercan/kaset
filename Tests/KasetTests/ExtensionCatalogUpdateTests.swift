@@ -537,6 +537,71 @@ struct ExtensionCatalogUpdateTests {
         #expect(manager.allowsLoading(review.permissions, id: id))
     }
 
+    @Test("Approving a review for an update that has since been replaced is refused and changes nothing")
+    func supersededUpdateReviewIsRefused() async throws {
+        let root = try self.makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let provider = FakeExtensionReleaseProvider()
+        let (manager, id) = try await self.installApproved(in: root, provider: provider)
+        let before = try #require(manager.extensions.first)
+        try await provider.publish(
+            version: "2.0",
+            source: self.makeSource(in: root, version: "2.0", permissions: ["storage", "cookies"]),
+            for: self.catalogID
+        )
+        try await manager.checkForUpdates()
+        let staleReview = try await manager.updatePermissionReview(id: id)
+        try await provider.publish(
+            version: "3.0",
+            source: self.makeSource(in: root, version: "3.0", permissions: ["storage", "cookies"]),
+            for: self.catalogID
+        )
+        try await manager.checkForUpdates()
+
+        await #expect(throws: ExtensionConsentError.unavailable) {
+            try await manager.approveExtension(staleReview)
+        }
+
+        let ext = try #require(manager.extensions.first)
+        #expect(ext.version == "1.0")
+        #expect(ext.relativePath == before.relativePath)
+        #expect(ext.approvedPermissions == before.approvedPermissions)
+        #expect(ext.pendingUpdate?.version == "3.0")
+    }
+
+    @Test("Approving an update whose files changed after review is refused and discards the update")
+    func changedUpdateAfterReviewIsRefused() async throws {
+        let root = try self.makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let provider = FakeExtensionReleaseProvider()
+        let (manager, id) = try await self.installApproved(in: root, provider: provider)
+        let before = try #require(manager.extensions.first)
+        try await provider.publish(
+            version: "2.0",
+            source: self.makeSource(in: root, version: "2.0", permissions: ["storage", "cookies"]),
+            for: self.catalogID
+        )
+        try await manager.checkForUpdates()
+        let pending = try #require(manager.extensions.first?.pendingUpdate)
+        let review = try await manager.updatePermissionReview(id: id)
+        let manifestURL = self.managedURL(pending.relativePath, in: root).appendingPathComponent("manifest.json")
+        var manifest = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: manifestURL)) as? [String: Any])
+        manifest["permissions"] = ["storage", "cookies", "tabs"]
+        try JSONSerialization.data(withJSONObject: manifest, options: [.sortedKeys]).write(to: manifestURL)
+
+        await #expect(throws: ExtensionConsentError.accessChanged) {
+            try await manager.approveExtension(review)
+        }
+
+        let ext = try #require(manager.extensions.first)
+        #expect(ext.version == "1.0")
+        #expect(ext.relativePath == before.relativePath)
+        #expect(ext.approvedPermissions == before.approvedPermissions)
+        #expect(ext.pendingUpdate == nil)
+        #expect(!FileManager.default.fileExists(atPath: self.managedURL(pending.relativePath, in: root).path))
+        #expect(manager.resolvedURLs().map(\.id) == [id])
+    }
+
     @Test("A disabled extension takes an update with new access and asks for review when turned on")
     func disabledExtensionUpdateClearsApproval() async throws {
         let root = try self.makeRoot()
