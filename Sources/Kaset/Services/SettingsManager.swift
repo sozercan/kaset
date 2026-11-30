@@ -33,6 +33,7 @@ final class SettingsManager {
         static let ambientBackdropEnabled = "settings.ambientBackdropEnabled"
         static let ambientBackdropStyle = "settings.ambientBackdropStyle"
         static let popOutVideoOnNavigateAway = "settings.popOutVideoOnNavigateAway"
+        static let autoAdvanceShorts = "settings.autoAdvanceShorts"
         static let showYouTubeControlsOnVideo = "settings.showYouTubeControlsOnVideo"
         static let swipeToGoBackEnabled = "settings.swipeToGoBackEnabled"
         #if DEBUG
@@ -414,6 +415,12 @@ final class SettingsManager {
         }
     }
 
+    var autoAdvanceShorts: Bool {
+        didSet {
+            self.defaults.set(self.autoAdvanceShorts, forKey: Keys.autoAdvanceShorts)
+        }
+    }
+
     var swipeToGoBackEnabled: Bool {
         didSet {
             self.defaults.set(self.swipeToGoBackEnabled, forKey: Keys.swipeToGoBackEnabled)
@@ -527,6 +534,7 @@ final class SettingsManager {
         )
         self.ambientBackdropEnabled = defaults.object(forKey: Keys.ambientBackdropEnabled) as? Bool ?? true
         self.popOutVideoOnNavigateAway = defaults.object(forKey: Keys.popOutVideoOnNavigateAway) as? Bool ?? true
+        self.autoAdvanceShorts = defaults.object(forKey: Keys.autoAdvanceShorts) as? Bool ?? true
         self.showYouTubeControlsOnVideo = Self.loadShowYouTubeControlsOnVideo(from: defaults)
         self.swipeToGoBackEnabled = Self.loadSwipeToGoBackEnabled(from: defaults)
         #if DEBUG

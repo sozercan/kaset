@@ -58,6 +58,15 @@ final class YouTubeShortsViewModel {
         }
     }
 
+    func short(after videoId: String) -> YouTubeVideo? {
+        guard let index = self.shorts.firstIndex(where: { $0.videoId == videoId }) else {
+            return nil
+        }
+        let nextIndex = self.shorts.index(after: index)
+        guard self.shorts.indices.contains(nextIndex) else { return nil }
+        return self.shorts[nextIndex]
+    }
+
     func refresh() async {
         self.cancelLoad()
         self.loadingState = .idle

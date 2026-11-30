@@ -5,6 +5,7 @@ struct YouTubeShortsView: View {
 
     @Environment(AuthService.self) private var authService
     @Environment(YouTubePlayerService.self) private var youtubePlayer
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var currentShortId: String?
 
@@ -71,6 +72,10 @@ struct YouTubeShortsView: View {
             guard let shortId else { return }
             self.play(shortId: shortId)
         }
+        .onChange(of: self.youtubePlayer.lastVideoEnd) { _, end in
+            guard let end else { return }
+            self.advance(afterEnded: end.videoId)
+        }
         .accessibilityIdentifier(AccessibilityID.YouTubeContent.shortsPager)
     }
 
@@ -86,6 +91,18 @@ struct YouTubeShortsView: View {
         guard self.youtubePlayer.currentVideo?.videoId != short.videoId else { return }
         self.youtubePlayer.play(video: short, usesCookieFreeDataStore: self.authService.shouldUseCookieFreePlaybackDataStore)
         self.youtubePlayer.activeInlineVideoId = short.videoId
+    }
+
+    private func advance(afterEnded videoId: String) {
+        guard SettingsManager.shared.autoAdvanceShorts,
+              videoId == self.currentShortId,
+              self.youtubePlayer.currentVideo?.videoId == videoId,
+              self.youtubePlayer.surfaceLocation == .inline,
+              let next = self.viewModel.short(after: videoId)
+        else { return }
+        withAnimation(self.reduceMotion ? nil : .default) {
+            self.currentShortId = next.videoId
+        }
     }
 
     private func stopIfPlayingShort() {

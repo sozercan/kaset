@@ -37,6 +37,13 @@ struct YouTubeSettingsView: View {
             }
 
             Section {
+                Toggle(String(localized: "Auto-Advance Shorts"), isOn: self.$settings.autoAdvanceShorts)
+                    .help(String(localized: "Move to the next Short when the current one ends."))
+            } header: {
+                Text(String(localized: "Shorts"))
+            }
+
+            Section {
                 Toggle(String(localized: "Float on Top"), isOn: self.$settings.keepYouTubeVideoOnTop)
                     .help(String(localized: "Keep the video above standard windows on this Space."))
 

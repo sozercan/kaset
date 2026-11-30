@@ -713,3 +713,5 @@
 "Couldn't update YouTube search history." = "无法更新 YouTube 搜索记录。";
 "Swipe to Go Back" = "轻扫返回";
 "Swipe right on the trackpad to return to the previous page, using the Swipe between pages gesture from System Settings" = "使用“系统设置”中的“在页面之间轻扫”手势，在触控板上向右轻扫可返回上一页";
+"Auto-Advance Shorts" = "自动播放下一个 Shorts";
+"Move to the next Short when the current one ends." = "当前 Shorts 播放结束后转到下一个。";
