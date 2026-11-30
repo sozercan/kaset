@@ -489,6 +489,7 @@ private extension PlayerService {
             case .idle, .paused, .ended, .error:
                 break
             }
+            self.scheduleAutoplayStallRecoveryAfterUnexpectedPause()
         }
 
         if duration > 0, progress >= duration - 2, previousProgress < duration - 2 {
