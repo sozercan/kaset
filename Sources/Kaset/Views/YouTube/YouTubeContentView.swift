@@ -71,6 +71,10 @@ struct YouTubeContentView: View {
             self.youtubePlayer.watchRequest = nil
         }
 
+        if let current = self.youtubePlayer.currentVideo, current.isShort, current.videoId == video.videoId {
+            self.youtubePlayer.stop()
+        }
+
         let isPausedCurrentVideo = self.youtubePlayer.currentVideo?.videoId == video.videoId
             && !self.youtubePlayer.isPlaying
             && !self.youtubePlayer.isPlaybackLoading
