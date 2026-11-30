@@ -45,8 +45,9 @@ later), or when the user allows unsigned extensions, which Safari resets each ti
 
 - Safari users get the extension with Kaset and no second download, but until releases are signed
   with a Developer ID and notarized, Safari hides it unless the user allows unsigned extensions.
-- Chrome users install from source until the extension is published to the Chrome Web Store, which
-  is a manual step outside the release workflow.
+- Each GitHub release attaches the Chrome extension as a zip, versioned like the app. Until it is
+  published to the Chrome Web Store, a manual step outside the release workflow, Chrome users load
+  it unpacked with Developer mode on.
 - `Scripts/verify-release-app.sh` fails when the Safari extension is missing, has the wrong bundle
   identifier or extension point, or lacks `nativeMessaging`.
 - Playlists, channels, and Shorts aren't offered, because `URLHandler` doesn't start playback for

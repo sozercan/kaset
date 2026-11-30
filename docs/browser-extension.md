@@ -30,11 +30,14 @@ In Safari, the extension asks its containing Kaset build to open the link, so de
 
 The Chrome extension lives in [`BrowserExtension/`](../BrowserExtension/) and works in Chrome and other Chromium browsers such as Arc, Brave, and Edge.
 
-To install it from source:
+It isn't in the Chrome Web Store yet. Each [GitHub release](https://github.com/sozercan/kaset/releases/latest) attaches it as `open-in-kaset-chrome-vX.Y.Z.zip`. To install it:
 
-1. Open `chrome://extensions` and turn on **Developer mode**.
-2. Click **Load unpacked** and choose the `BrowserExtension` folder.
-3. Pin **Open in Kaset** from the extensions menu to keep its button in the toolbar.
+1. Download the zip from the release and unzip it into a folder you'll keep. Chrome loads the extension from that folder, so don't delete it.
+2. Open `chrome://extensions` and turn on **Developer mode**.
+3. Click **Load unpacked** and choose the unzipped folder, or the repository's `BrowserExtension` folder to run it from source.
+4. Pin **Open in Kaset** from the extensions menu to keep its button in the toolbar.
+
+To update, unzip the new release over the same folder and click the reload button on the extension's card in `chrome://extensions`.
 
 The first time you send a video, Chrome asks whether to open Kaset. Check **Always allow youtube.com to open links of this type** to skip the prompt next time.
 
@@ -55,6 +58,6 @@ The extension has no host permissions, reads no page content, and sends nothing 
 - `BrowserExtension/` is a Manifest V3 extension shared by both browsers. Chrome loads it as is.
 - `Scripts/build-app.sh` copies it into `Kaset.app/Contents/PlugIns/KasetSafariExtension.appex`, adds the `nativeMessaging` permission and a Safari minimum version to the copy's manifest, and builds the `KasetSafariExtension` target as the extension's native handler.
 - `background.js` checks its own manifest for `nativeMessaging`: Safari sends the `kaset://open` link to the native handler, which opens it with the containing app, and Chrome opens the link in the current tab.
-- To package the Chrome extension for the Chrome Web Store, zip the folder's contents: `cd BrowserExtension && zip -r ../.build/open-in-kaset-chrome.zip .`
+- `Scripts/package-chrome-extension.sh VERSION OUTPUT.zip` packages the Chrome extension with its manifest version set to the release version. The release workflow runs it and attaches the zip to the GitHub release; the same zip can be uploaded to the Chrome Web Store.
 
 See [ADR-0052](adr/0052-open-in-kaset-browser-extension.md) for the design.

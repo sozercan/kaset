@@ -261,11 +261,17 @@ jobs:
             TAG="release"
           fi
 
-          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "filename=kaset-$TAG.dmg" >> "$GITHUB_OUTPUT"
+          {
+            echo "tag=$TAG"
+            echo "filename=kaset-$TAG.dmg"
+            echo "chrome_extension=open-in-kaset-chrome-$TAG.zip"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Rename DMG
         run: mv kaset.dmg "${{ steps.artifact.outputs.filename }}"
+
+      - name: Package Chrome extension
+        run: Scripts/package-chrome-extension.sh "${{ steps.version.outputs.version }}" "${{ steps.artifact.outputs.chrome_extension }}"
 
       - name: Sign and notarize DMG
         env:
@@ -388,7 +394,7 @@ jobs:
             echo "is_prerelease=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Create GitHub release and upload DMG
+      - name: Create GitHub release and upload assets
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -396,6 +402,7 @@ jobs:
 
           TAG="${{ steps.artifact.outputs.tag }}"
           FILE="${{ steps.artifact.outputs.filename }}"
+          CHROME_EXTENSION="${{ steps.artifact.outputs.chrome_extension }}"
           TITLE="${TAG}"
           PRERELEASE_FLAG=""
 
@@ -405,9 +412,9 @@ jobs:
 
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "Release $TAG already exists, uploading asset instead"
-            gh release upload "$TAG" "$FILE" --clobber
+            gh release upload "$TAG" "$FILE" "$CHROME_EXTENSION" --clobber
           else
-            gh release create "$TAG" "$FILE" \
+            gh release create "$TAG" "$FILE" "$CHROME_EXTENSION" \
               --title "$TITLE" \
               --notes-file release_notes.md \
               $PRERELEASE_FLAG
