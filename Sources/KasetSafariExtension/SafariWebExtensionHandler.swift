@@ -14,8 +14,14 @@ final class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
 
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.activates = true
-        NSWorkspace.shared.open([url], withApplicationAt: Self.containingAppURL, configuration: configuration)
-        Self.complete(context, ok: true)
+        nonisolated(unsafe) let pendingContext = context
+        NSWorkspace.shared.open(
+            [url],
+            withApplicationAt: Self.containingAppURL,
+            configuration: configuration
+        ) { _, error in
+            Self.complete(pendingContext, ok: error == nil)
+        }
     }
 
     private static var containingAppURL: URL {

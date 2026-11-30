@@ -23,11 +23,13 @@ import re
 import sys
 
 path, version = sys.argv[1], sys.argv[2]
-match = re.match(r"\d+(?:\.\d+){0,3}", version)
-numeric = match.group(0) if match else "0.0.0"
-
 with open(path, encoding="utf-8") as handle:
     manifest = json.load(handle)
+
+match = re.match(r"\d+(?:\.\d+){0,3}", version)
+numeric = match.group(0) if match else manifest["version"]
+if not any(int(part) for part in numeric.split(".")):
+    numeric = manifest["version"]
 manifest["version"] = numeric
 if numeric != version:
     manifest["version_name"] = version

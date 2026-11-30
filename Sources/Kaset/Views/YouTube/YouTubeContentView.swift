@@ -71,10 +71,20 @@ struct YouTubeContentView: View {
             self.youtubePlayer.watchRequest = nil
         }
 
+        let isPausedCurrentVideo = self.youtubePlayer.currentVideo?.videoId == video.videoId
+            && !self.youtubePlayer.isPlaying
+            && !self.youtubePlayer.isPlaybackLoading
+
         if replacingPath {
             self.store.navigationPath = NavigationPath([YouTubeRoute.watch(video)])
         } else if self.youtubePlayer.activeInlineVideoId != video.videoId {
             self.store.navigationPath.append(YouTubeRoute.watch(video))
+        } else if self.youtubePlayer.surfaceLocation == .floating {
+            self.youtubePlayer.dockInline()
+        }
+
+        if isPausedCurrentVideo {
+            self.youtubePlayer.resume()
         }
     }
 
