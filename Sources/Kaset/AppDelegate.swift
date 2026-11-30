@@ -45,6 +45,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         self.registerForSleepWakeNotifications()
 
+        if !UITestConfig.isRunningUnitTests, !UITestConfig.isUITestMode {
+            ExtensionsManager.shared.startAutomaticUpdates()
+        }
+
         if SettingsManager.shared.appExperience.includesMusic {
             self.playerService?.restoreQueueFromPersistence()
         } else {

@@ -10,17 +10,32 @@ struct ExtensionsSettingsView: View {
     @State private var permissionReview: ExtensionPermissionReview?
     @State private var isReviewingPermissions = false
     @State private var extensionError: String?
+    @State private var updateCheckMessage: String?
 
     var body: some View {
         ScrollView {
             VStack(spacing: 20) {
                 CompatGlassContainer(spacing: 0) {
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(String(localized: "Installed Extensions"))
-                            .font(.headline)
-                            .padding(.horizontal, 16)
-                            .padding(.top, 16)
-                            .padding(.bottom, 8)
+                        HStack {
+                            Text(String(localized: "Installed Extensions"))
+                                .font(.headline)
+                            Spacer()
+                            if self.manager.extensions.contains(where: { $0.catalogID != nil }) {
+                                self.checkForUpdatesButton
+                            }
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.top, 16)
+                        .padding(.bottom, 8)
+
+                        if let updateCheckMessage {
+                            Text(updateCheckMessage)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .padding(.horizontal, 16)
+                                .padding(.bottom, 8)
+                        }
 
                         if self.manager.extensions.isEmpty {
                             HStack(spacing: 10) {
@@ -49,19 +64,84 @@ struct ExtensionsSettingsView: View {
                             }
                         }
 
-                        Button {
-                            Task { @MainActor in
-                                await self.presentOpenPanel()
+                        HStack(spacing: 20) {
+                            Button {
+                                Task { @MainActor in
+                                    await self.presentOpenPanel()
+                                }
+                            } label: {
+                                Label(String(localized: "Add Extension…"), systemImage: "plus.circle")
+                                    .foregroundStyle(.blue)
                             }
-                        } label: {
-                            Label(String(localized: "Add Extension…"), systemImage: "plus.circle")
-                                .foregroundStyle(.blue)
+
+                            Button {
+                                if let url = Self.appStoreExtensionsURL {
+                                    NSWorkspace.shared.open(url)
+                                }
+                            } label: {
+                                Label(String(localized: "Get Extensions"), systemImage: "arrow.up.forward.app")
+                                    .foregroundStyle(.blue)
+                            }
                         }
                         .buttonStyle(.plain)
                         .padding(.horizontal, 16)
                         .padding(.vertical, 12)
                     }
                     .compatGlass(in: .rect(cornerRadius: 14))
+                }
+
+                if !self.availableCatalogEntries.isEmpty {
+                    CompatGlassContainer(spacing: 0) {
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(String(localized: "Available Extensions"))
+                                .font(.headline)
+                                .padding(.horizontal, 16)
+                                .padding(.top, 16)
+                            Text(String(localized: "Downloaded from each project’s official GitHub releases and kept up to date automatically."))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .padding(.horizontal, 16)
+                                .padding(.top, 2)
+                                .padding(.bottom, 8)
+
+                            ForEach(self.availableCatalogEntries) { entry in
+                                self.catalogRow(entry)
+                                if entry.id != self.availableCatalogEntries.last?.id {
+                                    Divider()
+                                        .padding(.leading, 16)
+                                        .opacity(0.3)
+                                }
+                            }
+                        }
+                        .compatGlass(in: .rect(cornerRadius: 14))
+                    }
+                }
+
+                if !self.appStoreCatalogEntries.isEmpty {
+                    CompatGlassContainer(spacing: 0) {
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(String(localized: "On the App Store"))
+                                .font(.headline)
+                                .padding(.horizontal, 16)
+                                .padding(.top, 16)
+                            Text(String(localized: "Kaset adds these automatically after you install them."))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .padding(.horizontal, 16)
+                                .padding(.top, 2)
+                                .padding(.bottom, 8)
+
+                            ForEach(self.appStoreCatalogEntries) { entry in
+                                self.appStoreRow(entry)
+                                if entry.id != self.appStoreCatalogEntries.last?.id {
+                                    Divider()
+                                        .padding(.leading, 16)
+                                        .opacity(0.3)
+                                }
+                            }
+                        }
+                        .compatGlass(in: .rect(cornerRadius: 14))
+                    }
                 }
 
                 VStack(alignment: .leading, spacing: 6) {
@@ -88,6 +168,14 @@ struct ExtensionsSettingsView: View {
         }
         .frame(minWidth: 460, minHeight: 400)
         .navigationTitle(String(localized: "Extensions"))
+        .task {
+            await self.manager.syncAppStoreCopies()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            Task { @MainActor in
+                await self.manager.syncAppStoreCopies()
+            }
+        }
         .disabled(self.isReviewingPermissions)
         .alert(String(localized: "Extension Error"), isPresented: Binding(
             get: { self.extensionError != nil },
@@ -134,7 +222,7 @@ struct ExtensionsSettingsView: View {
                         try await self.manager.approveExtension(review)
                         self.permissionReview = nil
                         self.pendingChangeDescription = "\"\(review.name)\""
-                        self.showRestartAlert = true
+                        self.showRestartAlert = self.manager.extensions.first { $0.id == review.id }?.isEnabled == true
                     } catch {
                         self.permissionReview = nil
                         self.extensionError = error.localizedDescription
@@ -142,6 +230,131 @@ struct ExtensionsSettingsView: View {
                 }
             }
         }
+    }
+
+    private static let appStoreExtensionsURL = URL(string: "macappstore://apps.apple.com/story/id1377753262")
+
+    private var availableCatalogEntries: [ExtensionCatalogEntry] {
+        ExtensionCatalog.entries.filter { self.manager.installedExtension(catalogID: $0.id) == nil }
+    }
+
+    private var appStoreCatalogEntries: [ExtensionCatalogEntry] {
+        ExtensionCatalog.entries.filter { $0.appStoreURL != nil }
+    }
+
+    private func appStoreRow(_ entry: ExtensionCatalogEntry) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: "puzzlepiece.extension")
+                .foregroundStyle(.secondary)
+                .font(.title3)
+                .frame(width: 28)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: entry.name)
+                    .font(.body)
+                Text(entry.summary)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Spacer()
+
+            if self.manager.extensions.contains(where: {
+                $0.appStoreSource != nil && $0.appStoreSource == entry.appStore && !self.manager.unavailableAppStoreIDs.contains($0.id)
+            }) {
+                Text(String(localized: "Installed"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else if let appStoreURL = entry.appStoreURL {
+                Button(String(localized: "View in App Store")) {
+                    NSWorkspace.shared.open(appStoreURL)
+                }
+                .accessibilityLabel(Text(verbatim: "\(String(localized: "View in App Store")) \(entry.name)"))
+            }
+        }
+        .padding(.vertical, 12)
+        .padding(.horizontal, 16)
+    }
+
+    private var checkForUpdatesButton: some View {
+        Button {
+            Task { @MainActor in
+                self.updateCheckMessage = nil
+                do {
+                    let foundUpdates = try await self.manager.checkForUpdates()
+                    if !foundUpdates,
+                       !self.manager.extensions.contains(where: { $0.pendingUpdate != nil })
+                    {
+                        self.updateCheckMessage = String(localized: "Extensions are up to date.")
+                    }
+                } catch {
+                    self.extensionError = error.localizedDescription
+                }
+            }
+        } label: {
+            HStack(spacing: 6) {
+                if self.manager.isCheckingForUpdates {
+                    ProgressView().controlSize(.small)
+                }
+                Text(String(localized: "Check for Updates"))
+            }
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(.blue)
+        .disabled(self.manager.isCheckingForUpdates)
+    }
+
+    private func catalogRow(_ entry: ExtensionCatalogEntry) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: "puzzlepiece.extension")
+                .foregroundStyle(.secondary)
+                .font(.title3)
+                .frame(width: 28)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: entry.name)
+                    .font(.body)
+                Text(entry.summary)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                if let repositoryURL = entry.repositoryURL {
+                    Link(destination: repositoryURL) {
+                        Text(verbatim: "github.com/\(entry.repository)")
+                    }
+                    .font(.caption)
+                }
+            }
+
+            Spacer()
+
+            let isInstalling = self.manager.installingCatalogIDs.contains(entry.id)
+            Button {
+                Task { @MainActor in
+                    await self.installCatalogExtension(entry)
+                }
+            } label: {
+                HStack(spacing: 6) {
+                    if isInstalling {
+                        ProgressView().controlSize(.small)
+                    }
+                    Text(isInstalling ? String(localized: "Installing…") : String(localized: "Install"))
+                }
+            }
+            .disabled(isInstalling)
+            .accessibilityLabel(Text(verbatim: "\(String(localized: "Install")) \(entry.name)"))
+        }
+        .padding(.vertical, 12)
+        .padding(.horizontal, 16)
+    }
+
+    private func statusText(for ext: ManagedExtension) -> String {
+        if self.manager.unavailableAppStoreIDs.contains(ext.id) {
+            return String(localized: "App Store app not found")
+        }
+        let needsReview = ext.approvedPermissions == nil && ext.appStoreSource == nil
+        let status = needsReview ? String(localized: "Review Required") : String(localized: ext.isEnabled ? "Enabled" : "Disabled")
+        let parts = [status, ext.version, ext.appStoreSource == nil ? nil : "App Store"].compactMap(\.self)
+        return parts.joined(separator: " · ")
     }
 
     private func extensionRow(_ ext: ManagedExtension) -> some View {
@@ -154,9 +367,26 @@ struct ExtensionsSettingsView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(ext.name)
                     .font(.body)
-                Text(ext.approvedPermissions == nil ? String(localized: "Review Required") : String(localized: ext.isEnabled ? "Enabled" : "Disabled"))
+                Text(verbatim: self.statusText(for: ext))
                     .font(.caption)
                     .foregroundStyle(ext.isEnabled ? .green : .secondary)
+                if let pendingUpdate = ext.pendingUpdate {
+                    Button(String(localized: "Review Version \(pendingUpdate.version)…")) {
+                        Task { @MainActor in
+                            await self.reviewUpdate(id: ext.id)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+                } else if self.manager.updatedThisSession.contains(ext.id) {
+                    Button(String(localized: "Updated. Restart Kaset to apply.")) {
+                        self.restartApp()
+                    }
+                    .buttonStyle(.plain)
+                    .font(.caption)
+                    .foregroundStyle(.blue)
+                }
             }
 
             Spacer()
@@ -186,17 +416,23 @@ struct ExtensionsSettingsView: View {
                 .help(String(localized: "Configure extension"))
             }
 
-            Button(role: .destructive) {
-                self.manager.removeExtension(id: ext.id)
-                self.pendingChangeDescription = "Removing \"\(ext.name)\""
-                self.showRestartAlert = true
-            } label: {
-                Image(systemName: "trash")
-                    .foregroundStyle(.red)
+            if ext.appStoreSource == nil || self.manager.unavailableAppStoreIDs.contains(ext.id) {
+                Button(role: .destructive) {
+                    do {
+                        try self.manager.removeExtension(id: ext.id)
+                        self.pendingChangeDescription = "Removing \"\(ext.name)\""
+                        self.showRestartAlert = true
+                    } catch {
+                        self.extensionError = error.localizedDescription
+                    }
+                } label: {
+                    Image(systemName: "trash")
+                        .foregroundStyle(.red)
+                }
+                .buttonStyle(.plain)
+                .help(String(localized: "Remove extension"))
+                .accessibilityLabel("Remove \(ext.name)")
             }
-            .buttonStyle(.plain)
-            .help(String(localized: "Remove extension"))
-            .accessibilityLabel("Remove \(ext.name)")
         }
         .padding(.vertical, 12)
         .padding(.horizontal, 16)
@@ -224,6 +460,28 @@ struct ExtensionsSettingsView: View {
             let errorDesc = error.localizedDescription
             DiagnosticsLogger.extensions.error("Failed to add extension: \(errorDesc, privacy: .public)")
             self.extensionError = errorDesc
+        }
+    }
+
+    private func installCatalogExtension(_ entry: ExtensionCatalogEntry) async {
+        do {
+            let id = try await self.manager.installCatalogExtension(entry)
+            await self.reviewPermissions(id: id)
+        } catch is CancellationError {
+            return
+        } catch {
+            DiagnosticsLogger.extensions.error("Failed to install \(entry.name, privacy: .public): \(error.localizedDescription, privacy: .public)")
+            self.extensionError = error.localizedDescription
+        }
+    }
+
+    private func reviewUpdate(id: String) async {
+        self.isReviewingPermissions = true
+        defer { self.isReviewingPermissions = false }
+        do {
+            self.permissionReview = try await self.manager.updatePermissionReview(id: id)
+        } catch {
+            self.extensionError = error.localizedDescription
         }
     }
 
@@ -334,9 +592,9 @@ private struct ExtensionPermissionReviewView: View {
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 4) {
-                Text(String(localized: "Turn on this extension?"))
+                Text(self.review.updateVersion == nil ? String(localized: "Turn on this extension?") : String(localized: "Update this extension?"))
                     .font(.title3.weight(.semibold))
-                Text(self.review.name)
+                Text(verbatim: [self.review.name, self.review.updateVersion].compactMap(\.self).joined(separator: " · "))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
@@ -346,6 +604,13 @@ private struct ExtensionPermissionReviewView: View {
         }
         .padding(.horizontal, 24)
         .padding(.vertical, 20)
+    }
+
+    private var approveTitle: String {
+        if self.review.updateVersion != nil {
+            return self.isApproving ? String(localized: "Updating…") : String(localized: "Update")
+        }
+        return self.isApproving ? String(localized: "Turning On…") : String(localized: "Turn On")
     }
 
     private var privacyNotice: String {
@@ -469,7 +734,7 @@ private struct ExtensionPermissionReviewView: View {
                         if self.isApproving {
                             ProgressView().controlSize(.small)
                         }
-                        Text(self.isApproving ? String(localized: "Turning On…") : String(localized: "Turn On"))
+                        Text(self.approveTitle)
                     }
                 }
                 .compatGlassProminentButton()

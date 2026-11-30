@@ -6,6 +6,38 @@ Kaset can load browser extensions that work with Safari/WebKit. No extensions ar
 
 Open **Settings** (⌘,) and navigate to the **Extensions** tab.
 
+### uBlock Origin Lite and SponsorBlock
+
+Kaset supports these two extensions directly:
+
+| Extension | App Store app | GitHub releases |
+|---|---|---|
+| uBlock Origin Lite | uBlock Origin Lite | <https://github.com/uBlockOrigin/uBOL-home/releases> |
+| SponsorBlock | SponsorBlock | <https://github.com/ajayyy/SponsorBlock/releases> |
+
+#### From the App Store
+
+If the extension's Mac App Store app is installed on this Mac, it appears under **Installed Extensions** on its own, turned off, the way Safari lists extensions from installed apps. Kaset downloads nothing and copies nothing. The **On the App Store** section has a **View in App Store** button for each one and says **Installed** once Kaset has picked it up. **Get Extensions** opens the App Store's Safari extensions page, the same one Safari's **Browse Extensions** opens. Only these two App Store extensions show up in Kaset automatically; other Safari extensions from the App Store can't be added.
+
+1. Turn on the switch next to the extension.
+2. Review the access the extension asks for, then click **Turn On**.
+3. Restart Kaset to load it.
+
+Kaset looks for these apps whenever you open Settings › Extensions or switch back to Kaset, so an app you install while Settings is open shows up when you return. The App Store keeps the extension up to date; Kaset shows its current version and source, for example **Enabled · 6.1.6 · App Store**. To stop using it, turn it off. To remove it from the list, delete the App Store app: the row then says **App Store app not found**, the extension stops loading, and a remove button appears. If an App Store update asks for different access, the extension turns off at the next launch until you turn it on and review it again.
+
+#### From GitHub
+
+Extensions whose App Store app isn't installed are listed under **Available Extensions**.
+
+1. Click **Install**. Kaset downloads the latest Safari build from the project's official GitHub release and checks it against the SHA-256 checksum GitHub publishes for it.
+2. Review the access the extension asks for, then click **Turn On**.
+3. Restart Kaset to load it.
+
+For copies downloaded from GitHub, Kaset checks for new releases shortly after launch and then once a day. You can also click **Check for Updates** in the Installed Extensions header.
+
+- If the new version asks for the same access, Kaset installs it on its own. The row says **Updated. Restart Kaset to apply.** and the new version loads the next time Kaset starts. Your extension settings are kept.
+- If the new version asks for different access, Kaset keeps running the current version and shows **Review Version …** on the row. You also get a notification. The update is only used after you approve the new access.
+
 ### Adding an Extension
 
 1. Click the **+** button in the Extensions tab header.
@@ -15,9 +47,9 @@ Open **Settings** (⌘,) and navigate to the **Extensions** tab.
 
 > **Compatibility:** Use a Safari/WebKit version of an extension when one is available. Chrome versions can sometimes work, but not always.
 
-### Installing Common Extensions
+### Installing Other Extensions
 
-Kaset adds extension **folders**. It cannot install directly from the Safari App Store, Chrome Web Store, or a downloaded extension package. You need to choose a folder that contains a file named `manifest.json`.
+For extensions not in **Available Extensions**, Kaset adds extension **folders**. It cannot install directly from the Safari App Store, Chrome Web Store, or a downloaded extension package. You need to choose a folder that contains a file named `manifest.json`.
 
 Only use extensions from sources you trust.
 
@@ -30,7 +62,7 @@ Useful official release pages:
 - uBlock Origin Lite: <https://github.com/uBlockOrigin/uBOL-home/releases>
 - SponsorBlock: <https://github.com/ajayyy/SponsorBlock/releases>
 
-> **Note:** Safari extensions from the Mac App Store are usually installed as apps. Kaset cannot add those apps directly. Kaset needs the extension folder itself.
+> **Note:** Apart from uBlock Origin Lite and SponsorBlock, Safari extensions from the Mac App Store are installed as apps that Kaset cannot add directly. Kaset needs the extension folder itself.
 
 #### Fallback: copy the extension from Chrome, Edge, or Brave
 
@@ -65,10 +97,11 @@ Use this if you cannot find a Safari/WebKit version.
 
 ### What to expect
 
-- Extensions only affect Kaset. They do not change Safari, Chrome, or other browsers.
+- Extensions only affect Kaset. They do not change Safari, Chrome, or other browsers. Using an App Store copy in Kaset does not turn it on in Safari, and the reverse.
+- Extensions also run while you use Kaset signed out. Kaset plays signed-out sessions in a private web data store, and an extension you turn on is allowed there.
 - YouTube extensions usually affect the YouTube video player. They may not affect YouTube Music unless the extension supports `music.youtube.com`.
 - If an extension does not work, try a Safari/WebKit version if one exists.
-- Kaset copies the folder you choose. If the extension updates later, remove it from Kaset and add the newer version folder.
+- Kaset copies the folder you choose. If an extension you added from a folder updates later, remove it from Kaset and add the newer version folder. Extensions installed from **Available Extensions** update automatically.
 
 ### Enabling / Disabling an Extension
 
@@ -81,7 +114,7 @@ Click the **trash** icon next to any extension, then restart Kaset.
 ## Behind the Scenes
 
 - Kaset keeps its extension list in `~/Library/Application Support/Kaset/extensions.json`.
-- When you add an extension, Kaset copies that folder into `~/Library/Application Support/Kaset/ManagedExtensions/`.
+- When you add an extension, Kaset copies that folder into `~/Library/Application Support/Kaset/ManagedExtensions/`. App Store copies are read in place from the app in `/Applications` and are not copied.
 - Kaset loads enabled extensions when the app starts.
 - Extensions run inside Kaset's YouTube and YouTube Music web players.
 
@@ -89,9 +122,9 @@ Click the **trash** icon next to any extension, then restart Kaset.
 
 - **Manifest not found:** Make sure you selected the folder that contains `manifest.json`.
 - **Extension not loading:** Restart Kaset after adding or enabling it.
-- **Extension updates not appearing:** Remove the extension from Kaset, then add the newer version folder.
+- **Extension updates not appearing:** For an App Store copy, update the app in the App Store, then restart Kaset. For an extension downloaded from **Available Extensions**, click **Check for Updates**, then restart Kaset. For one added from a folder, remove it from Kaset, then add the newer version folder.
 - **Still stuck:** Open Console.app and filter by `com.sertacozercan.Kaset`, then look for `Extensions` or `WebKit` messages.
 
 ## Architecture
 
-See [ADR 0014](adr/0014-extensions.md) for the full architectural decision record.
+See [ADR 0014](adr/0014-extensions.md) for the full architectural decision record, and [ADR 0053](adr/0053-extension-catalog-updates.md) for one-click installs, App Store copies, and automatic updates.

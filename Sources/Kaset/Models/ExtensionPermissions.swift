@@ -100,6 +100,7 @@ struct ExtensionPermissionReview: Identifiable {
     let id: String
     let name: String
     let permissions: ExtensionPermissions
+    var updateVersion: String?
 }
 
 enum ExtensionConsentError: LocalizedError {
