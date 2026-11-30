@@ -28,6 +28,7 @@ struct YouTubeContentView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .environment(self.store)
         .onAppear {
+            self.handleWatchRequest(self.youtubePlayer.watchRequest, replacingPath: true)
             guard self.selection == .home, self.store.navigationPath.isEmpty else { return }
             self.store.home.refreshContinueWatching(forGeneration: self.youtubePlayer.watchActivityGeneration)
         }
@@ -36,6 +37,9 @@ struct YouTubeContentView: View {
         }
         .onChange(of: self.youtubePlayer.skipNavigationRequest) { _, request in
             self.handleSkipNavigationRequest(request)
+        }
+        .onChange(of: self.youtubePlayer.watchRequest) { _, request in
+            self.handleWatchRequest(request, replacingPath: false)
         }
         .onChange(of: self.selection) { _, newSelection in
             self.store.navigationPath = NavigationPath()
@@ -59,6 +63,19 @@ struct YouTubeContentView: View {
             self.youtubePlayer.consumeSkipNavigationRequest()
         }
         self.store.navigationPath.append(YouTubeRoute.watch(video))
+    }
+
+    private func handleWatchRequest(_ request: YouTubeVideo?, replacingPath: Bool) {
+        guard let video = request, self.selection != nil else { return }
+        defer {
+            self.youtubePlayer.watchRequest = nil
+        }
+
+        if replacingPath {
+            self.store.navigationPath = NavigationPath([YouTubeRoute.watch(video)])
+        } else if self.youtubePlayer.activeInlineVideoId != video.videoId {
+            self.store.navigationPath.append(YouTubeRoute.watch(video))
+        }
     }
 
     private func handlePopInRequest(_ request: YouTubeVideo?) {

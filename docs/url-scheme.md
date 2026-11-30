@@ -52,7 +52,7 @@ Kaset also recognizes common `music.youtube.com` URLs:
 
 ## Regular YouTube Links
 
-Regular YouTube watch links switch Kaset to the YouTube source and open the video in the floating YouTube player when they are delivered to Kaset. From Terminal, target the app explicitly so macOS does not hand the HTTPS URL to the default browser:
+Regular YouTube watch links switch Kaset to the YouTube source and open the video's watch page in the main window when they are delivered to Kaset. From Terminal, target the app explicitly so macOS does not hand the HTTPS URL to the default browser:
 
 ```bash
 open -a Kaset "https://www.youtube.com/watch?v=VIDEO_ID"

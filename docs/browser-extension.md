@@ -10,7 +10,7 @@ Open in Kaset sends the YouTube or YouTube Music video you are looking at in the
 | Right-click → Open in Kaset | Any of those pages | Same as the toolbar button |
 | Right-click → Open Link in Kaset | A link to any of those pages, on any site | Opens the linked video in Kaset; the current page keeps playing |
 
-`music.youtube.com` videos play as songs in YouTube Music mode. Other YouTube videos switch Kaset to YouTube mode and play in the floating player. On any other page, the toolbar button shows a `!` badge for a few seconds.
+`music.youtube.com` videos play as songs in YouTube Music mode. Other YouTube videos switch Kaset to YouTube mode and play on the video's watch page in the main window. On any other page, the toolbar button shows a `!` badge for a few seconds.
 
 Playlist pages, channels, Shorts, and the home feed aren't sent yet, because Kaset's URL routing starts playback only for single videos and songs.
 

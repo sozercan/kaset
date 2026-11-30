@@ -245,8 +245,17 @@ Handoff rules:
   playing-case pop-out is gated by the `popOutVideoOnNavigateAway` setting
   (Settings → YouTube, default on); when disabled, navigating away **stops**
   playback instead of opening the floating window. The setting gates only this
-  automatic hand-off — the player-bar PiP / Full-view buttons and the
-  `kaset://` URL scheme open the floating window regardless.
+  automatic hand-off — the player-bar PiP / Full-view buttons open the
+  floating window regardless.
+- **Incoming YouTube links** (`kaset://open`, `youtube.com/watch`,
+  `youtu.be`) switch to the YouTube source and open the video's watch view
+  in the main window through `YouTubePlayerService.watchRequest`. When the
+  YouTube content is already on screen, the watch view is pushed onto the
+  current stack, unless that video is already docked inline. When the link
+  arrives from Music or on launch, it replaces the YouTube stack instead:
+  every watch view in a restored stack runs its start-up task when it mounts,
+  so a restored watch view underneath would take playback back. Watch
+  destinations are keyed by video ID so a replaced stack gets a fresh view.
 - **Toggling to Music pauses the docked video in place** — no pop-out
   appears, and toggling back restores the same watch view (the YouTube
   drill-in path lives in `YouTubeViewModelStore`, which survives source

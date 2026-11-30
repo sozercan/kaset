@@ -33,6 +33,7 @@ private struct YouTubeRouteDestination: View {
         switch self.route {
         case let .watch(video):
             YouTubeWatchView(video: video, client: self.client)
+                .id(video.videoId)
         case let .channel(channelId):
             YouTubeChannelView(channelId: channelId, client: self.client)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

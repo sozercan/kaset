@@ -152,6 +152,8 @@ final class YouTubePlayerService {
 
     private(set) var popInRequest: YouTubeVideo?
 
+    var watchRequest: YouTubeVideo?
+
     private(set) var upNext: [YouTubeVideo] = []
 
     private(set) var chapters: [YouTubeChapter] = []
