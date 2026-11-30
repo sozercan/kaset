@@ -16,7 +16,7 @@ private actor FakeExtensionReleaseProvider: ExtensionReleaseProviding {
         guard let release = self.latest[entry.id],
               let url = URL(string: "https://github.com/test/\(entry.id)/\(release.version).zip")
         else { throw ExtensionReleaseError.releaseUnavailable }
-        return ExtensionRelease(version: release.version, assetURL: url, assetSize: 1, sha256: nil)
+        return ExtensionRelease(version: release.version, assetURL: url, assetSize: 1, sha256: "test-digest")
     }
 
     func download(_ release: ExtensionRelease) async throws -> DownloadedExtension {
@@ -389,6 +389,56 @@ struct ExtensionCatalogUpdateTests {
         #expect(manager.updatedThisSession.isEmpty)
     }
 
+    @Test("An older release is never installed as an update")
+    func olderReleaseIsIgnored() async throws {
+        let root = try self.makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let provider = FakeExtensionReleaseProvider()
+        let (manager, _) = try await self.installApproved(in: root, provider: provider, version: "6.1.7")
+        try await provider.publish(version: "6.1.6", source: self.makeSource(in: root, version: "6.1.6"), for: self.catalogID)
+
+        try await manager.checkForUpdates()
+
+        #expect(manager.extensions.first?.version == "6.1.7")
+        #expect(await provider.downloadCount == 1)
+        #expect(ExtensionsManager.isVersion("2026.1127.1828", newerThan: "2026.1126.2000"))
+        #expect(ExtensionsManager.isVersion("6.1.10", newerThan: "6.1.9"))
+        #expect(!ExtensionsManager.isVersion("6.1.7", newerThan: "6.1.7"))
+    }
+
+    @Test("A replacement update that cannot be saved keeps the previous pending update")
+    func unsavedReplacementKeepsPendingUpdate() async throws {
+        let root = try self.makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let provider = FakeExtensionReleaseProvider()
+        let (manager, _) = try await self.installApproved(in: root, provider: provider)
+        try await provider.publish(
+            version: "2.0",
+            source: self.makeSource(in: root, version: "2.0", permissions: ["storage", "cookies"]),
+            for: self.catalogID
+        )
+        try await manager.checkForUpdates()
+        let pending = try #require(manager.extensions.first?.pendingUpdate)
+        try await provider.publish(
+            version: "3.0",
+            source: self.makeSource(in: root, version: "3.0", permissions: ["storage", "cookies"]),
+            for: self.catalogID
+        )
+        let persistenceURL = self.persistenceURL(in: root)
+        try FileManager.default.removeItem(at: persistenceURL)
+        try FileManager.default.createDirectory(at: persistenceURL, withIntermediateDirectories: false)
+
+        await #expect(throws: (any Error).self) {
+            try await manager.checkForUpdates()
+        }
+
+        let ext = try #require(manager.extensions.first)
+        #expect(ext.pendingUpdate == pending)
+        #expect(FileManager.default.fileExists(atPath: self.managedURL(pending.relativePath, in: root).path))
+        let managed = try FileManager.default.contentsOfDirectory(atPath: root.appendingPathComponent("Kaset/ManagedExtensions").path)
+        #expect(Set(managed) == [ext.relativePath, pending.relativePath])
+    }
+
     @Test("An update requesting new access waits for review while the current version keeps running")
     func changedAccessUpdateNeedsReview() async throws {
         let root = try self.makeRoot()
@@ -512,7 +562,7 @@ struct ExtensionCatalogUpdateTests {
 
 @Suite(.tags(.service))
 struct GitHubExtensionReleaseClientTests {
-    @Test("Release selection skips drafts, prereleases, releases without a Safari build, and non-GitHub URLs")
+    @Test("Release selection skips drafts, prereleases, releases without a Safari build or SHA-256 digest, and non-GitHub URLs")
     func selectsLatestCompatibleRelease() throws {
         let json = """
         [
@@ -522,8 +572,14 @@ struct GitHubExtensionReleaseClientTests {
             {"name": "SafariExtension.zip", "browser_download_url": "https://github.com/a/b/4.0.zip", "size": 10}]},
           {"tag_name": "3.0", "draft": false, "prerelease": false, "assets": [
             {"name": "ChromeExtension.zip", "browser_download_url": "https://github.com/a/b/3.0.zip", "size": 10}]},
+          {"tag_name": "2.7", "draft": false, "prerelease": false, "assets": [
+            {"name": "SafariExtension.zip", "browser_download_url": "https://github.com/a/b/2.7.zip", "size": 10}]},
+          {"tag_name": "2.6", "draft": false, "prerelease": false, "assets": [
+            {"name": "SafariExtension.zip", "browser_download_url": "https://github.com/a/b/2.6.zip", "size": 10,
+             "digest": "md5:ABC123"}]},
           {"tag_name": "2.5", "draft": false, "prerelease": false, "assets": [
-            {"name": "SafariExtension.zip", "browser_download_url": "https://example.com/2.5.zip", "size": 10}]},
+            {"name": "SafariExtension.zip", "browser_download_url": "https://example.com/2.5.zip", "size": 10,
+             "digest": "sha256:ABC123"}]},
           {"tag_name": "2.0", "draft": false, "prerelease": false, "assets": [
             {"name": "SafariExtension.zip", "browser_download_url": "https://github.com/a/b/2.0.zip", "size": 42,
              "digest": "sha256:ABC123"}]}
@@ -537,6 +593,17 @@ struct GitHubExtensionReleaseClientTests {
             assetSize: 42,
             sha256: "ABC123"
         ))
+    }
+
+    @Test("Archive totals are read from zipinfo's summary line")
+    func archiveTotals() {
+        let totals = GitHubExtensionReleaseClient.archiveTotals(
+            fromZipInfo: "1012 files, 42067104 bytes uncompressed, 8888415 bytes compressed:  78.9%\n"
+        )
+        #expect(totals?.entries == 1012)
+        #expect(totals?.bytes == 42_067_104)
+        #expect(GitHubExtensionReleaseClient.archiveTotals(fromZipInfo: "1 file, 12 bytes uncompressed, 12 bytes compressed:  0.0%")?.entries == 1)
+        #expect(GitHubExtensionReleaseClient.archiveTotals(fromZipInfo: "Empty zipfile.") == nil)
     }
 
     @Test("Suffix matching finds the uBlock Origin Lite Safari asset")

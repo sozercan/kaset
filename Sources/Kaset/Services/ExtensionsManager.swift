@@ -568,8 +568,8 @@ final class ExtensionsManager {
     private func updateExtension(id: String, entry: ExtensionCatalogEntry) async throws {
         let release = try await self.releaseProvider.latestRelease(for: entry)
         guard let ext = self.extensions.first(where: { $0.id == id }),
-              release.version != ext.version,
-              release.version != ext.pendingUpdate?.version
+              Self.isVersion(release.version, newerThan: ext.version),
+              Self.isVersion(release.version, newerThan: ext.pendingUpdate?.version)
         else { return }
 
         let downloaded = try await self.releaseProvider.download(release)
@@ -594,32 +594,45 @@ final class ExtensionsManager {
             optionsPath: files.optionsPath,
             popupPath: files.popupPath
         )
-        let approved = self.extensions[index].approvedPermissions
-        if approved == nil || approved == permissions || !self.extensions[index].isEnabled {
-            let wasEnabled = self.extensions[index].isEnabled
+        let previous = self.extensions[index]
+        let approved = previous.approvedPermissions
+        let appliesNow = approved == nil || approved == permissions || !previous.isEnabled
+        if appliesNow {
             self.applyUpdate(update, at: index)
             if approved != permissions {
                 self.extensions[index].approvedPermissions = nil
             }
-            if wasEnabled {
+        } else {
+            self.extensions[index].pendingUpdate = update
+        }
+        do {
+            try self.persist()
+        } catch {
+            self.extensions[index] = previous
+            self.removeManagedDirectory(files.relativePath)
+            self.logger.error("Failed to save the \(entry.name) update: \(error.localizedDescription)")
+            throw error
+        }
+        if let stale = previous.pendingUpdate {
+            self.removeManagedDirectory(stale.relativePath)
+        }
+        if appliesNow {
+            if previous.isEnabled {
                 self.updatedThisSession.insert(id)
             }
             self.logger.info("Updated \(entry.name) to \(release.version)")
         } else {
-            if let stale = self.extensions[index].pendingUpdate {
-                self.removeManagedDirectory(stale.relativePath)
-            }
-            self.extensions[index].pendingUpdate = update
             self.logger.info("\(entry.name) \(release.version) requests different access and needs review")
-            self.notifyUpdateNeedsReview(name: self.extensions[index].name)
+            self.notifyUpdateNeedsReview(name: previous.name)
         }
-        self.save()
+    }
+
+    static func isVersion(_ candidate: String, newerThan current: String?) -> Bool {
+        guard let current else { return true }
+        return candidate.compare(current, options: .numeric) == .orderedDescending
     }
 
     private func applyUpdate(_ update: PendingExtensionUpdate, at index: Int) {
-        if let stale = self.extensions[index].pendingUpdate, stale.relativePath != update.relativePath {
-            self.removeManagedDirectory(stale.relativePath)
-        }
         self.extensions[index].relativePath = update.relativePath
         self.extensions[index].optionsPath = update.optionsPath
         self.extensions[index].popupPath = update.popupPath

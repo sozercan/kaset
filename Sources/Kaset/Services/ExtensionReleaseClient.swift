@@ -5,7 +5,7 @@ struct ExtensionRelease: Equatable, Sendable {
     let version: String
     let assetURL: URL
     let assetSize: Int
-    let sha256: String?
+    let sha256: String
 }
 
 struct DownloadedExtension: Sendable {
@@ -40,6 +40,8 @@ protocol ExtensionReleaseProviding: Sendable {
 
 struct GitHubExtensionReleaseClient: ExtensionReleaseProviding {
     static let maximumAssetSize = 64 * 1024 * 1024
+    static let maximumExtractedSize = 256 * 1024 * 1024
+    static let maximumArchiveEntries = 10000
 
     private let session: URLSession
 
@@ -56,7 +58,10 @@ struct GitHubExtensionReleaseClient: ExtensionReleaseProviding {
         request.timeoutInterval = 15
 
         let (data, response) = try await self.session.data(for: request)
-        guard (response as? HTTPURLResponse)?.statusCode == 200, let release = try Self.latestRelease(in: data, matching: entry.asset) else {
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else {
+            throw ExtensionReleaseError.downloadFailed
+        }
+        guard let release = try Self.latestRelease(in: data, matching: entry.asset) else {
             throw ExtensionReleaseError.releaseUnavailable
         }
         return release
@@ -81,7 +86,7 @@ struct GitHubExtensionReleaseClient: ExtensionReleaseProviding {
             try FileManager.default.moveItem(at: downloadedURL, to: archiveURL)
             let archive = try Data(contentsOf: archiveURL, options: .mappedIfSafe)
             guard archive.count <= Self.maximumAssetSize else { throw ExtensionReleaseError.downloadFailed }
-            if let expected = release.sha256, !Self.matchesSHA256(archive, expected: expected) {
+            if !Self.matchesSHA256(archive, expected: release.sha256) {
                 throw ExtensionReleaseError.checksumMismatch
             }
             let extractedURL = workDirectory.appendingPathComponent("extracted", isDirectory: true)
@@ -101,11 +106,10 @@ struct GitHubExtensionReleaseClient: ExtensionReleaseProviding {
         for release in releases where !release.draft && !release.prerelease {
             guard let match = release.assets.first(where: { asset.matches($0.name) }),
                   let url = URL(string: match.browserDownloadURL),
-                  url.scheme == "https", url.host == "github.com"
+                  url.scheme == "https", url.host == "github.com",
+                  let digest = match.digest, digest.hasPrefix("sha256:")
             else { continue }
-            let sha256 = match.digest.flatMap { digest in
-                digest.hasPrefix("sha256:") ? String(digest.dropFirst("sha256:".count)) : nil
-            }
+            let sha256 = String(digest.dropFirst("sha256:".count))
             return ExtensionRelease(version: release.tagName, assetURL: url, assetSize: match.size, sha256: sha256)
         }
         return nil
@@ -117,10 +121,36 @@ struct GitHubExtensionReleaseClient: ExtensionReleaseProviding {
     }
 
     static func extractZip(at archiveURL: URL, to destinationURL: URL) async throws {
+        let listing = try await Self.run("/usr/bin/zipinfo", arguments: ["-t", archiveURL.path], capturesOutput: true)
+        guard listing.status == 0,
+              let totals = Self.archiveTotals(fromZipInfo: listing.output),
+              totals.entries <= Self.maximumArchiveEntries,
+              totals.bytes <= Self.maximumExtractedSize
+        else { throw ExtensionReleaseError.invalidArchive }
+        let status = try await Self.run("/usr/bin/ditto", arguments: ["-x", "-k", archiveURL.path, destinationURL.path], capturesOutput: false).status
+        guard status == 0, !Self.containsSymbolicLink(in: destinationURL) else {
+            throw ExtensionReleaseError.invalidArchive
+        }
+    }
+
+    static func archiveTotals(fromZipInfo output: String) -> (entries: Int, bytes: Int)? {
+        guard let match = output.firstMatch(of: /(\d+) files?, (\d+) bytes uncompressed/),
+              let entries = Int(match.1),
+              let bytes = Int(match.2)
+        else { return nil }
+        return (entries, bytes)
+    }
+
+    private static func run(
+        _ executable: String,
+        arguments: [String],
+        capturesOutput: Bool
+    ) async throws -> (status: Int32, output: String) {
         let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
-        process.arguments = ["-x", "-k", archiveURL.path, destinationURL.path]
-        process.standardOutput = FileHandle.nullDevice
+        let output = Pipe()
+        process.executableURL = URL(fileURLWithPath: executable)
+        process.arguments = arguments
+        process.standardOutput = capturesOutput ? output : FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
         let status: Int32 = try await withCheckedThrowingContinuation { continuation in
             process.terminationHandler = { continuation.resume(returning: $0.terminationStatus) }
@@ -131,9 +161,8 @@ struct GitHubExtensionReleaseClient: ExtensionReleaseProviding {
                 continuation.resume(throwing: error)
             }
         }
-        guard status == 0, !Self.containsSymbolicLink(in: destinationURL) else {
-            throw ExtensionReleaseError.invalidArchive
-        }
+        let data = capturesOutput ? output.fileHandleForReading.readDataToEndOfFile() : Data()
+        return (status, String(bytes: data, encoding: .utf8) ?? "")
     }
 
     static func containsSymbolicLink(in directory: URL) -> Bool {

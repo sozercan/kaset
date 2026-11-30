@@ -167,7 +167,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ が異なるアクセスを求めています。「設定」›「機能拡張」でアップデートを確認してください。"
+            "value": "%@ が異なるアクセスを求めています。「設定」›「拡張機能」でアップデートを確認してください。"
           }
         },
         "ko": {
@@ -191,7 +191,7 @@
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ solicita um acesso diferente. Abra Ajustes › Extensões para revisar a atualização."
+            "value": "%@ solicita um acesso diferente. Abra Definições › Extensões para revisar a atualização."
           }
         },
         "ru": {
@@ -227,7 +227,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 要求不同的存取權限。請打開「設定」›「延伸功能」以審核此更新。"
+            "value": "%@ 要求不同的存取權限。請打開「設定」›「擴充功能」以審核此更新。"
           }
         }
       }
@@ -8691,7 +8691,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "利用可能な機能拡張"
+            "value": "利用可能な拡張機能"
           }
         },
         "ko": {
@@ -8751,7 +8751,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "可用的延伸功能"
+            "value": "可用的擴充功能"
           }
         }
       }
@@ -21744,7 +21744,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "機能拡張のアップデートの確認が必要です"
+            "value": "拡張機能のアップデートの確認が必要です"
           }
         },
         "ko": {
@@ -21804,7 +21804,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "延伸功能更新需要審核"
+            "value": "擴充功能更新需要審核"
           }
         }
       }
@@ -22068,7 +22068,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "機能拡張は最新です。"
+            "value": "拡張機能は最新です。"
           }
         },
         "ko": {
@@ -22128,7 +22128,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "延伸功能已是最新版本。"
+            "value": "擴充功能已是最新版本。"
           }
         }
       }
@@ -39886,7 +39886,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "この機能拡張の互換性のあるリリースが見つかりませんでした。"
+            "value": "この拡張機能の互換性のあるリリースが見つかりませんでした。"
           }
         },
         "ko": {
@@ -39946,7 +39946,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "找不到此延伸功能的相容版本。"
+            "value": "找不到此擴充功能的相容版本。"
           }
         }
       }
@@ -68683,7 +68683,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ダウンロードした機能拡張を開けませんでした。"
+            "value": "ダウンロードした拡張機能を開けませんでした。"
           }
         },
         "ko": {
@@ -68743,7 +68743,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "無法開啟下載的延伸功能。"
+            "value": "無法開啟下載的擴充功能。"
           }
         }
       }
@@ -68795,7 +68795,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ダウンロードした機能拡張が公開されているチェックサムと一致しませんでした。"
+            "value": "ダウンロードした拡張機能が公開されているチェックサムと一致しませんでした。"
           }
         },
         "ko": {
@@ -68855,7 +68855,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "下載的延伸功能與發布的總和檢查碼不符。"
+            "value": "下載的擴充功能與發布的總和檢查碼不符。"
           }
         }
       }
@@ -69228,7 +69228,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "機能拡張をダウンロードできませんでした。接続を確認して、もう一度お試しください。"
+            "value": "拡張機能をダウンロードできませんでした。接続を確認して、もう一度お試しください。"
           }
         },
         "ko": {
@@ -69288,7 +69288,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "無法下載此延伸功能。請檢查連線後再試一次。"
+            "value": "無法下載此擴充功能。請檢查連線後再試一次。"
           }
         }
       }
@@ -73003,7 +73003,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "この機能拡張をアップデートしますか？"
+            "value": "この拡張機能をアップデートしますか？"
           }
         },
         "ko": {
@@ -73063,7 +73063,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "要更新此延伸功能嗎？"
+            "value": "要更新此擴充功能嗎？"
           }
         }
       }

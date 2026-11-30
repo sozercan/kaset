@@ -259,7 +259,9 @@ struct ExtensionsSettingsView: View {
 
             Spacer()
 
-            if self.manager.extensions.contains(where: { $0.appStoreSource != nil && $0.appStoreSource == entry.appStore }) {
+            if self.manager.extensions.contains(where: {
+                $0.appStoreSource != nil && $0.appStoreSource == entry.appStore && !self.manager.unavailableAppStoreIDs.contains($0.id)
+            }) {
                 Text(String(localized: "Installed"))
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -278,9 +280,10 @@ struct ExtensionsSettingsView: View {
         Button {
             Task { @MainActor in
                 self.updateCheckMessage = nil
+                let updatedBefore = self.manager.updatedThisSession
                 do {
                     try await self.manager.checkForUpdates()
-                    if self.manager.updatedThisSession.isEmpty,
+                    if self.manager.updatedThisSession.isSubset(of: updatedBefore),
                        !self.manager.extensions.contains(where: { $0.pendingUpdate != nil })
                     {
                         self.updateCheckMessage = String(localized: "Extensions are up to date.")

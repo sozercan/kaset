@@ -725,7 +725,7 @@
 "The downloaded extension did not match its published checksum." = "A extensão baixada não corresponde à soma de verificação publicada.";
 "The downloaded extension could not be opened." = "Não foi possível abrir a extensão baixada.";
 "Extension Update Needs Review" = "A atualização da extensão precisa de revisão";
-"%@ wants different access. Open Settings › Extensions to review the update." = "%@ solicita um acesso diferente. Abra Ajustes › Extensões para revisar a atualização.";
+"%@ wants different access. Open Settings › Extensions to review the update." = "%@ solicita um acesso diferente. Abra Definições › Extensões para revisar a atualização.";
 "Available Extensions" = "Extensões disponíveis";
 "Downloaded from each project’s official GitHub releases and kept up to date automatically." = "Baixadas das versões oficiais do GitHub de cada projeto e mantidas atualizadas automaticamente.";
 "Extensions are up to date." = "As extensões estão atualizadas.";
