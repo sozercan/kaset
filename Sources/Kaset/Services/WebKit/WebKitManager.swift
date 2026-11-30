@@ -155,6 +155,13 @@ final class WebKitManager: NSObject, WebKitManagerProtocol {
     }
 
     @available(macOS 14.0, *)
+    static func makeExtensionContext(for webExtension: WKWebExtension, id: String) -> WKWebExtensionContext {
+        let context = WKWebExtensionContext(for: webExtension)
+        context.uniqueIdentifier = id
+        context.hasAccessToPrivateData = true
+        return context
+    }
+
     private func loadSingleExtension(at url: URL, id: String, manager: ExtensionsManager) async {
         do {
             let webExtension = try await WKWebExtension(resourceBaseURL: url)
@@ -162,9 +169,7 @@ final class WebKitManager: NSObject, WebKitManagerProtocol {
                 self.logger.warning("Extension requires permission review before loading: \(id)")
                 return
             }
-            let context = WKWebExtensionContext(for: webExtension)
-            context.uniqueIdentifier = id
-            context.hasAccessToPrivateData = true
+            let context = Self.makeExtensionContext(for: webExtension, id: id)
 
             self.extensionContexts[id] = context
 
