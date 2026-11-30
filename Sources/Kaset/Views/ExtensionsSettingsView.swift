@@ -280,10 +280,9 @@ struct ExtensionsSettingsView: View {
         Button {
             Task { @MainActor in
                 self.updateCheckMessage = nil
-                let updatedBefore = self.manager.updatedThisSession
                 do {
-                    try await self.manager.checkForUpdates()
-                    if self.manager.updatedThisSession.isSubset(of: updatedBefore),
+                    let foundUpdates = try await self.manager.checkForUpdates()
+                    if !foundUpdates,
                        !self.manager.extensions.contains(where: { $0.pendingUpdate != nil })
                     {
                         self.updateCheckMessage = String(localized: "Extensions are up to date.")

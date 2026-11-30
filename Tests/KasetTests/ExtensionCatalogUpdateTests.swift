@@ -431,6 +431,22 @@ struct ExtensionCatalogUpdateTests {
         #expect(manager.extensions.first?.appStoreSource == source)
     }
 
+    @Test("Each update check reports whether it found an update, even for an extension updated earlier")
+    func checkReportsItsOwnResult() async throws {
+        let root = try self.makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let provider = FakeExtensionReleaseProvider()
+        let (manager, _) = try await self.installApproved(in: root, provider: provider)
+        try await provider.publish(version: "2.0", source: self.makeSource(in: root, version: "2.0"), for: self.catalogID)
+
+        #expect(try await manager.checkForUpdates())
+        #expect(try await !manager.checkForUpdates())
+
+        try await provider.publish(version: "3.0", source: self.makeSource(in: root, version: "3.0"), for: self.catalogID)
+        #expect(try await manager.checkForUpdates())
+        #expect(manager.extensions.first?.version == "3.0")
+    }
+
     @Test("An older release is never installed as an update")
     func olderReleaseIsIgnored() async throws {
         let root = try self.makeRoot()

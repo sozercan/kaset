@@ -550,11 +550,13 @@ final class ExtensionsManager {
         }
     }
 
-    func checkForUpdates() async throws {
-        guard !self.isCheckingForUpdates else { return }
+    @discardableResult
+    func checkForUpdates() async throws -> Bool {
+        guard !self.isCheckingForUpdates else { return false }
         self.isCheckingForUpdates = true
         defer { self.isCheckingForUpdates = false }
 
+        let versionsBefore = self.installedVersions
         await self.syncAppStoreCopies()
         var firstError: (any Error)?
         let candidates = self.extensions.compactMap { ext -> (id: String, entry: ExtensionCatalogEntry)? in
@@ -573,6 +575,14 @@ final class ExtensionsManager {
         if let firstError {
             throw firstError
         }
+        return self.installedVersions != versionsBefore
+    }
+
+    private var installedVersions: [String: String] {
+        Dictionary(
+            self.extensions.map { ($0.id, "\($0.version ?? "")|\($0.pendingUpdate?.version ?? "")") },
+            uniquingKeysWith: { first, _ in first }
+        )
     }
 
     private func updateExtension(id: String, entry: ExtensionCatalogEntry) async throws {
