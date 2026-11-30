@@ -36,7 +36,7 @@ open "kaset://open?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DVIDEO_ID"
 
 Links that aren't `http` or `https`, including nested `kaset://` links, are ignored.
 
-> Current app routing starts playback for `kaset://play`, and for `kaset://open` links that resolve to a song or a YouTube video. Playlist, album, and artist parsing is available for navigation flows but is not exposed as a full external-routing UI yet.
+> Current app routing starts playback for `kaset://play`, and for `kaset://open` links that resolve to a song or a YouTube video. Song links switch Kaset to the YouTube Music source. Playlist, album, and artist parsing is available for navigation flows but is not exposed as a full external-routing UI yet.
 
 ## YouTube Music Web Links
 

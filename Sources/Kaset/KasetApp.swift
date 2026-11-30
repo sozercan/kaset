@@ -797,6 +797,10 @@ struct KasetApp: App {
         switch content {
         case let .song(videoId):
             DiagnosticsLogger.app.info("Playing song from URL: \(videoId)")
+            if self.settings.appSource == .video {
+                self.youtubePlayerService.prepareForSourceSwitch()
+            }
+            self.settings.appSource = .music
             let song = Song.placeholder(videoId: videoId)
             let intent = self.playerService.beginMusicPlaybackIntent()
             Task {
