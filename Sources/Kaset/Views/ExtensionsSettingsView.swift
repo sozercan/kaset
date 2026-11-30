@@ -64,13 +64,24 @@ struct ExtensionsSettingsView: View {
                             }
                         }
 
-                        Button {
-                            Task { @MainActor in
-                                await self.presentOpenPanel()
+                        HStack(spacing: 20) {
+                            Button {
+                                Task { @MainActor in
+                                    await self.presentOpenPanel()
+                                }
+                            } label: {
+                                Label(String(localized: "Add Extension…"), systemImage: "plus.circle")
+                                    .foregroundStyle(.blue)
                             }
-                        } label: {
-                            Label(String(localized: "Add Extension…"), systemImage: "plus.circle")
-                                .foregroundStyle(.blue)
+
+                            Button {
+                                if let url = Self.appStoreExtensionsURL {
+                                    NSWorkspace.shared.open(url)
+                                }
+                            } label: {
+                                Label(String(localized: "Get Extensions"), systemImage: "arrow.up.forward.app")
+                                    .foregroundStyle(.blue)
+                            }
                         }
                         .buttonStyle(.plain)
                         .padding(.horizontal, 16)
@@ -193,6 +204,8 @@ struct ExtensionsSettingsView: View {
             }
         }
     }
+
+    private static let appStoreExtensionsURL = URL(string: "macappstore://apps.apple.com/story/id1377753262")
 
     private var availableCatalogEntries: [ExtensionCatalogEntry] {
         ExtensionCatalog.entries.filter { self.manager.installedExtension(catalogID: $0.id) == nil }

@@ -17,7 +17,7 @@ Kaset supports these two extensions directly:
 
 #### From the App Store
 
-If the extension's Mac App Store app is installed on this Mac, it appears under **Installed Extensions** on its own, turned off, the way Safari lists extensions from installed apps. Kaset downloads nothing and copies nothing.
+If the extension's Mac App Store app is installed on this Mac, it appears under **Installed Extensions** on its own, turned off, the way Safari lists extensions from installed apps. Kaset downloads nothing and copies nothing. **Get Extensions** opens the App Store's Safari extensions page, the same one Safari's **Browse Extensions** opens. Only these two App Store extensions show up in Kaset automatically; other Safari extensions from the App Store can't be added.
 
 1. Turn on the switch next to the extension.
 2. Review the access the extension asks for, then click **Turn On**.
