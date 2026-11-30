@@ -87,3 +87,4 @@ What becomes easier or more difficult because of this change?
 | [0050](0050-single-now-playing-entry.md) | Single Now Playing entry | Accepted |
 | [0051](0051-trackpad-swipe-to-go-back.md) | Trackpad swipe to go back | Accepted |
 | [0052](0052-customizable-player-bar-controls.md) | Customizable player bar controls | Accepted |
+| [0053](0053-extension-catalog-updates.md) | One-click installs, App Store copies, and automatic updates for catalog extensions | Accepted |

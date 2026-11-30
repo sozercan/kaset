@@ -23,6 +23,22 @@ struct WebKitManagerTests {
         #expect(self.webKitManager.loadedExtensionCount == 0)
     }
 
+    @Test("Extension contexts can run in signed-out, non-persistent players")
+    func extensionContextsAccessPrivateData() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("WebKitManagerExtensionContext-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let manifest: [String: Any] = ["name": "Test", "version": "1.0", "manifest_version": 3]
+        try JSONSerialization.data(withJSONObject: manifest).write(to: directory.appendingPathComponent("manifest.json"))
+        let webExtension = try await WKWebExtension(resourceBaseURL: directory)
+
+        let context = WebKitManager.makeExtensionContext(for: webExtension, id: "test-extension")
+
+        #expect(context.hasAccessToPrivateData)
+        #expect(context.uniqueIdentifier == "test-extension")
+    }
+
     @Test("Create WebView configuration")
     func createWebViewConfiguration() {
         let configuration = self.webKitManager.createWebViewConfiguration()
