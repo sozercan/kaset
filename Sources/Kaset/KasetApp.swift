@@ -800,6 +800,7 @@ struct KasetApp: App {
             if self.settings.appSource == .video {
                 self.youtubePlayerService.prepareForSourceSwitch()
             }
+            self.youtubePlayerService.watchRequest = nil
             self.settings.appSource = .music
             let song = Song.placeholder(videoId: videoId)
             let intent = self.playerService.beginMusicPlaybackIntent()
