@@ -418,9 +418,13 @@ struct ExtensionsSettingsView: View {
 
             if ext.appStoreSource == nil || self.manager.unavailableAppStoreIDs.contains(ext.id) {
                 Button(role: .destructive) {
-                    self.manager.removeExtension(id: ext.id)
-                    self.pendingChangeDescription = "Removing \"\(ext.name)\""
-                    self.showRestartAlert = true
+                    do {
+                        try self.manager.removeExtension(id: ext.id)
+                        self.pendingChangeDescription = "Removing \"\(ext.name)\""
+                        self.showRestartAlert = true
+                    } catch {
+                        self.extensionError = error.localizedDescription
+                    }
                 } label: {
                     Image(systemName: "trash")
                         .foregroundStyle(.red)

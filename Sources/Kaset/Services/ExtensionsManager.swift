@@ -138,6 +138,13 @@ final class ExtensionsManager {
         for index in self.extensions.indices where self.extensions[index].approvedPermissions == nil {
             self.extensions[index].isEnabled = false
         }
+        for index in self.extensions.indices {
+            guard let pending = self.extensions[index].pendingUpdate,
+                  let url = self.managedURL(for: pending.relativePath),
+                  !FileManager.default.fileExists(atPath: url.path)
+            else { continue }
+            self.extensions[index].pendingUpdate = nil
+        }
         if let loaded, self.extensions != loaded {
             self.save()
         }
@@ -665,9 +672,15 @@ final class ExtensionsManager {
         guard let index = self.extensions.firstIndex(where: { $0.id == id }),
               let pending = self.extensions[index].pendingUpdate
         else { return }
-        self.removeManagedDirectory(pending.relativePath)
         self.extensions[index].pendingUpdate = nil
-        self.save()
+        do {
+            try self.persist()
+        } catch {
+            self.extensions[index].pendingUpdate = pending
+            self.logger.error("Failed to save discarding an extension update: \(error.localizedDescription)")
+            return
+        }
+        self.removeManagedDirectory(pending.relativePath)
     }
 
     private func notifyUpdateNeedsReview(name: String) {
@@ -679,18 +692,22 @@ final class ExtensionsManager {
         UNUserNotificationCenter.current().add(request)
     }
 
-    func removeExtension(id: String) {
+    func removeExtension(id: String) throws {
         guard let index = self.extensions.firstIndex(where: { $0.id == id }) else { return }
-        let ext = self.extensions[index]
+        let ext = self.extensions.remove(at: index)
+        do {
+            try self.persist()
+        } catch {
+            self.extensions.insert(ext, at: index)
+            self.logger.error("Failed to save removing \(ext.name): \(error.localizedDescription)")
+            throw error
+        }
         self.removeManagedDirectory(ext.relativePath)
         if let pending = ext.pendingUpdate {
             self.removeManagedDirectory(pending.relativePath)
         }
         self.updatedThisSession.remove(id)
         self.unavailableAppStoreIDs.remove(id)
-
-        self.extensions.remove(at: index)
-        self.save()
     }
 
     func disableExtension(id: String) {

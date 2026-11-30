@@ -343,7 +343,7 @@ struct ExtensionCatalogUpdateTests {
         let gitHubID = try await manager.installCatalogExtension(#require(ExtensionCatalog.entry(id: ExtensionCatalog.uBlockOriginLiteID)))
         let gitHubPath = try #require(manager.extensions.first { $0.id == gitHubID }?.relativePath)
 
-        manager.removeExtension(id: id)
+        try manager.removeExtension(id: id)
 
         #expect(manager.extensions.map(\.id) == [gitHubID])
         #expect(FileManager.default.fileExists(atPath: resources.appendingPathComponent("manifest.json").path))
@@ -602,6 +602,46 @@ struct ExtensionCatalogUpdateTests {
         #expect(manager.resolvedURLs().map(\.id) == [id])
     }
 
+    @Test("A pending update whose files are missing is dropped at launch and downloaded again")
+    func missingPendingUpdateIsRecovered() async throws {
+        let root = try self.makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let provider = FakeExtensionReleaseProvider()
+        let (manager, _) = try await self.installApproved(in: root, provider: provider)
+        try await provider.publish(
+            version: "2.0",
+            source: self.makeSource(in: root, version: "2.0", permissions: ["storage", "cookies"]),
+            for: self.catalogID
+        )
+        try await manager.checkForUpdates()
+        let pending = try #require(manager.extensions.first?.pendingUpdate)
+        try FileManager.default.removeItem(at: self.managedURL(pending.relativePath, in: root))
+
+        let relaunched = self.makeManager(in: root, provider: provider)
+        #expect(relaunched.extensions.first?.pendingUpdate == nil)
+
+        try await relaunched.checkForUpdates()
+        #expect(relaunched.extensions.first?.pendingUpdate?.version == "2.0")
+    }
+
+    @Test("Removing an extension that cannot be saved fails and keeps its files")
+    func unsavedRemovalKeepsExtension() async throws {
+        let root = try self.makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let provider = FakeExtensionReleaseProvider()
+        let (manager, id) = try await self.installApproved(in: root, provider: provider)
+        let path = try #require(manager.extensions.first?.relativePath)
+        let persistenceURL = self.persistenceURL(in: root)
+        try FileManager.default.removeItem(at: persistenceURL)
+        try FileManager.default.createDirectory(at: persistenceURL, withIntermediateDirectories: false)
+
+        #expect(throws: (any Error).self) {
+            try manager.removeExtension(id: id)
+        }
+        #expect(manager.extensions.map(\.id) == [id])
+        #expect(FileManager.default.fileExists(atPath: self.managedURL(path, in: root).path))
+    }
+
     @Test("A disabled extension takes an update with new access and asks for review when turned on")
     func disabledExtensionUpdateClearsApproval() async throws {
         let root = try self.makeRoot()
@@ -662,7 +702,7 @@ struct ExtensionCatalogUpdateTests {
         try await manager.checkForUpdates()
         let pendingPath = try #require(manager.extensions.first?.pendingUpdate?.relativePath)
 
-        manager.removeExtension(id: id)
+        try manager.removeExtension(id: id)
 
         #expect(!FileManager.default.fileExists(atPath: self.managedURL(pendingPath, in: root).path))
     }

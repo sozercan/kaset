@@ -502,7 +502,7 @@ struct ExtensionsManagerTests {
         let before = manager.extensions
 
         manager.disableExtension(id: "missing-id")
-        manager.removeExtension(id: "missing-id")
+        try manager.removeExtension(id: "missing-id")
 
         #expect(manager.extensions == before)
     }
@@ -531,7 +531,7 @@ struct ExtensionsManagerTests {
         let copiedURL = self.copiedExtensionURL(for: ext, in: rootDirectory)
         #expect(FileManager.default.fileExists(atPath: copiedURL.path))
 
-        manager.removeExtension(id: ext.id)
+        try manager.removeExtension(id: ext.id)
 
         #expect(manager.extensions.isEmpty)
         #expect(FileManager.default.fileExists(atPath: copiedURL.path) == false)
