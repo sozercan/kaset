@@ -29,6 +29,10 @@ APP_INTENTS_SWIFT_FLAGS=(
   -Xswiftc -Xfrontend -Xswiftc "$APP_INTENTS_PROTOCOLS"
 )
 APP_SHORTCUTS_CATALOG="$ROOT/Sources/Kaset/Resources/AppShortcuts.xcstrings"
+SAFARI_EXTENSION_NAME="KasetSafariExtension"
+SAFARI_EXTENSION_BUNDLE="$APP_BUNDLE/Contents/PlugIns/$SAFARI_EXTENSION_NAME.appex"
+SAFARI_MIN_VERSION="18.4"
+BROWSER_EXTENSION_SOURCE="$ROOT/BrowserExtension"
 
 ARCH_LIST=( ${ARCHES:-} )
 if [[ ${#ARCH_LIST[@]} -eq 0 ]]; then
@@ -394,6 +398,8 @@ for ARCH in "${ARCH_LIST[@]}"; do
   swift build -c "$CONF" --arch "$ARCH" --product "$APP_NAME" "${APP_INTENTS_SWIFT_FLAGS[@]}" "${SDK_LINKER_FLAGS[@]}"
   stage_arch_product "$APP_NAME" "$ARCH"
   stage_app_intents_const_values "$ARCH"
+  swift build -c "$CONF" --arch "$ARCH" --product "$SAFARI_EXTENSION_NAME" "${SDK_LINKER_FLAGS[@]}"
+  stage_arch_product "$SAFARI_EXTENSION_NAME" "$ARCH"
 done
 
 echo "📦 Creating app bundle..."
@@ -409,6 +415,70 @@ GIT_COMMIT=$(git rev-parse --short HEAD 2>/dev/null || echo "unknown")
 
 echo -n "APPL????" > "$APP_BUNDLE/Contents/PkgInfo"
 
+
+echo "🧭 Assembling Safari web extension..."
+mkdir -p "$SAFARI_EXTENSION_BUNDLE/Contents/MacOS" "$SAFARI_EXTENSION_BUNDLE/Contents/Resources"
+install_binary "$SAFARI_EXTENSION_NAME" "$SAFARI_EXTENSION_BUNDLE/Contents/MacOS/$SAFARI_EXTENSION_NAME"
+verify_linked_sdk_version "$SAFARI_EXTENSION_BUNDLE/Contents/MacOS/$SAFARI_EXTENSION_NAME" "$SDK_VERSION"
+cp -R "$BROWSER_EXTENSION_SOURCE/." "$SAFARI_EXTENSION_BUNDLE/Contents/Resources/"
+python3 - "$SAFARI_EXTENSION_BUNDLE/Contents/Resources/manifest.json" "$SAFARI_MIN_VERSION" <<'PY'
+import json
+import sys
+
+path, min_version = sys.argv[1], sys.argv[2]
+with open(path, encoding="utf-8") as handle:
+    manifest = json.load(handle)
+permissions = manifest.setdefault("permissions", [])
+if "nativeMessaging" not in permissions:
+    permissions.append("nativeMessaging")
+manifest["browser_specific_settings"] = {"safari": {"strict_min_version": min_version}}
+with open(path, "w", encoding="utf-8") as handle:
+    json.dump(manifest, handle, indent=2)
+    handle.write("\n")
+PY
+
+cat > "$SAFARI_EXTENSION_BUNDLE/Contents/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>${DEVELOPMENT_LOCALIZATION}</string>
+    <key>CFBundleExecutable</key>
+    <string>${SAFARI_EXTENSION_NAME}</string>
+    <key>CFBundleIdentifier</key>
+    <string>${BUNDLE_ID}.SafariExtension</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundleName</key>
+    <string>Open in Kaset</string>
+    <key>CFBundleDisplayName</key>
+    <string>Open in Kaset</string>
+    <key>CFBundlePackageType</key>
+    <string>XPC!</string>
+    <key>CFBundleShortVersionString</key>
+    <string>${MARKETING_VERSION}</string>
+    <key>CFBundleVersion</key>
+    <string>${BUILD_NUMBER}</string>
+    <key>CFBundleSupportedPlatforms</key>
+    <array>
+        <string>MacOSX</string>
+    </array>
+    <key>LSMinimumSystemVersion</key>
+    <string>${MIN_MACOS_VERSION}</string>
+    <key>NSHumanReadableCopyright</key>
+    <string>Copyright © 2025 Sertac Ozercan. All rights reserved.</string>
+    <key>NSExtension</key>
+    <dict>
+        <key>NSExtensionPointIdentifier</key>
+        <string>com.apple.Safari.web-extension</string>
+        <key>NSExtensionPrincipalClass</key>
+        <string>SafariWebExtensionHandler</string>
+    </dict>
+</dict>
+</plist>
+PLIST
+plutil -lint "$SAFARI_EXTENSION_BUNDLE/Contents/Info.plist" >/dev/null
 
 SDEF_PATH="$ROOT/Sources/Kaset/Resources/Kaset.sdef"
 if [[ -f "$SDEF_PATH" ]]; then
@@ -727,6 +797,9 @@ if [[ -d "$SPARKLE" ]]; then
   resign "$SPARKLE/Versions/B" 2>/dev/null || true
   resign "$SPARKLE"
 fi
+
+echo "  → Signing Safari web extension..."
+codesign "${CODESIGN_ARGS[@]}" --entitlements "$ROOT/KasetSafariExtension.entitlements" "$SAFARI_EXTENSION_BUNDLE"
 
 if [[ -f "$ROOT/Kaset.entitlements" ]]; then
   ENTITLEMENTS="$ROOT/Kaset.entitlements"

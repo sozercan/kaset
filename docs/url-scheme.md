@@ -26,7 +26,17 @@ open "kaset://play?v=VIDEO_ID"
 | `kaset://album?id=ALBUM_ID` | Music album |
 | `kaset://artist?id=CHANNEL_OR_LIBRARY_ARTIST_ID` | Music artist |
 
-> Current app routing starts playback for `kaset://play`. Playlist, album, and artist parsing is available for navigation flows but is not exposed as a full external-routing UI yet.
+### Open a Web Link
+
+`kaset://open?url=URL` takes a percent-encoded `http` or `https` link and routes it exactly as if Kaset had received the link itself, using the YouTube Music and YouTube rules below. The [Open in Kaset](browser-extension.md) browser extension uses this route, because a browser hands a custom-scheme link to Kaset without needing `open -a Kaset`.
+
+```bash
+open "kaset://open?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DVIDEO_ID"
+```
+
+Links that aren't `http` or `https`, including nested `kaset://` links, are ignored.
+
+> Current app routing starts playback for `kaset://play`, and for `kaset://open` links that resolve to a song or a YouTube video. Song links switch Kaset to the YouTube Music source. Playlist, album, and artist parsing is available for navigation flows but is not exposed as a full external-routing UI yet.
 
 ## YouTube Music Web Links
 
@@ -42,7 +52,7 @@ Kaset also recognizes common `music.youtube.com` URLs:
 
 ## Regular YouTube Links
 
-Regular YouTube watch links switch Kaset to the YouTube source and open the video in the floating YouTube player when they are delivered to Kaset. From Terminal, target the app explicitly so macOS does not hand the HTTPS URL to the default browser:
+Regular YouTube watch links switch Kaset to the YouTube source and open the video's watch page in the main window when they are delivered to Kaset. From Terminal, target the app explicitly so macOS does not hand the HTTPS URL to the default browser:
 
 ```bash
 open -a Kaset "https://www.youtube.com/watch?v=VIDEO_ID"
@@ -76,6 +86,7 @@ Use the "Open URLs" action with `kaset://play?v=VIDEO_ID`. For regular YouTube H
 
 ## See Also
 
+- [Open in Kaset](browser-extension.md) — Browser extension for Chrome and Safari
 - [YouTube Mode](youtube.md) — Regular YouTube source architecture and playback behavior
 - [Playback System](playback.md) — YouTube Music WebView playback
 - [AppleScript Support](applescript.md) — Automate playback with scripts, Raycast, Alfred, and Shortcuts

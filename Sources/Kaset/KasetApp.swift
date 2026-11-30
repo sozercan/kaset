@@ -797,6 +797,11 @@ struct KasetApp: App {
         switch content {
         case let .song(videoId):
             DiagnosticsLogger.app.info("Playing song from URL: \(videoId)")
+            if self.settings.appSource == .video {
+                self.youtubePlayerService.prepareForSourceSwitch()
+            }
+            self.youtubePlayerService.watchRequest = nil
+            self.settings.appSource = .music
             let song = Song.placeholder(videoId: videoId)
             let intent = self.playerService.beginMusicPlaybackIntent()
             Task {
@@ -806,11 +811,10 @@ struct KasetApp: App {
         case let .youtubeVideo(videoId):
             DiagnosticsLogger.app.info("Playing YouTube video from URL")
             self.settings.appSource = .video
-            self.youtubePlayerService.play(
-                video: YouTubeVideo(videoId: videoId, title: String(localized: "YouTube video")),
-                usesCookieFreeDataStore: self.authService.shouldUseCookieFreePlaybackDataStore
+            self.youtubePlayerService.watchRequest = YouTubeVideo(
+                videoId: videoId,
+                title: String(localized: "YouTube video")
             )
-            self.youtubePlayerService.popOutToWindow()
 
         case .playlist, .album, .artist:
             DiagnosticsLogger.app.info("URL scheme only supports song playback")

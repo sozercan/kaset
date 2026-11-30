@@ -66,6 +66,9 @@ enum URLHandler {
         let queryItems = components?.queryItems ?? []
 
         switch host {
+        case "open":
+            return self.parseWrappedWebURL(in: queryItems)
+
         case "play":
             if let videoId = Self.queryValue(for: "v", in: queryItems), !videoId.isEmpty {
                 return .song(videoId: videoId)
@@ -91,6 +94,16 @@ enum URLHandler {
         }
 
         return nil
+    }
+
+    private static func parseWrappedWebURL(in queryItems: [URLQueryItem]) -> ParsedContent? {
+        guard let value = queryValue(for: "url", in: queryItems),
+              let url = URL(string: value),
+              let scheme = url.scheme?.lowercased(),
+              scheme == "https" || scheme == "http"
+        else { return nil }
+
+        return self.parse(url)
     }
 
     private static func parseYouTubeMusicURL(_ url: URL) -> ParsedContent? {

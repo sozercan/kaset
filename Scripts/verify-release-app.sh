@@ -27,6 +27,7 @@ Checks:
   - sandbox entitlements include Sparkle's installer/status mach lookups
   - Sparkle Installer.xpc is embedded
   - App Intents metadata and App Shortcut phrases are embedded
+  - the Safari web extension is embedded with native messaging
   - codesign verification succeeds
   - optional Developer ID Application signing identity is used
 USAGE
@@ -98,6 +99,22 @@ if not app_shortcut_phrases.exists():
 assets_car = app_path / "Contents/Resources/Assets.car"
 if not assets_car.exists():
     errors.append(f"Compiled main asset catalog is missing at {assets_car}")
+
+safari_extension = app_path / "Contents/PlugIns/KasetSafariExtension.appex"
+safari_info_path = safari_extension / "Contents/Info.plist"
+safari_manifest_path = safari_extension / "Contents/Resources/manifest.json"
+if not safari_info_path.exists() or not safari_manifest_path.exists():
+    errors.append(f"Safari web extension is missing or incomplete at {safari_extension}")
+else:
+    with safari_info_path.open("rb") as handle:
+        safari_info = plistlib.load(handle)
+    if safari_info.get("CFBundleIdentifier") != f"{expected_bundle_id}.SafariExtension":
+        errors.append(f"Safari web extension bundle ID must be {expected_bundle_id}.SafariExtension")
+    if safari_info.get("NSExtension", {}).get("NSExtensionPointIdentifier") != "com.apple.Safari.web-extension":
+        errors.append("Safari web extension must use the com.apple.Safari.web-extension extension point")
+    safari_manifest = json.loads(safari_manifest_path.read_text(encoding="utf-8"))
+    if "nativeMessaging" not in safari_manifest.get("permissions", []):
+        errors.append("Safari web extension manifest must request nativeMessaging")
 
 if entitlements.get("com.apple.security.app-sandbox") is True:
     expected_mach_services = {
