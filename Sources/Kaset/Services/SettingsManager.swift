@@ -36,6 +36,8 @@ final class SettingsManager {
         static let autoAdvanceShorts = "settings.autoAdvanceShorts"
         static let showYouTubeControlsOnVideo = "settings.showYouTubeControlsOnVideo"
         static let swipeToGoBackEnabled = "settings.swipeToGoBackEnabled"
+        static let hiddenPlayerBarControls = "settings.hiddenPlayerBarControls"
+        static let hiddenYouTubePlayerBarControls = "settings.hiddenYouTubePlayerBarControls"
         #if DEBUG
             static let useLegacyMacOS15UI = "settings.debug.useLegacyMacOS15UI"
         #endif
@@ -427,6 +429,21 @@ final class SettingsManager {
         }
     }
 
+    var hiddenPlayerBarControls: Set<PlayerBarControl> {
+        didSet {
+            self.defaults.set(self.hiddenPlayerBarControls.map(\.rawValue).sorted(), forKey: Keys.hiddenPlayerBarControls)
+        }
+    }
+
+    var hiddenYouTubePlayerBarControls: Set<YouTubePlayerBarControl> {
+        didSet {
+            self.defaults.set(
+                self.hiddenYouTubePlayerBarControls.map(\.rawValue).sorted(),
+                forKey: Keys.hiddenYouTubePlayerBarControls
+            )
+        }
+    }
+
     var showYouTubeControlsOnVideo: Bool {
         didSet {
             self.defaults.set(self.showYouTubeControlsOnVideo, forKey: Keys.showYouTubeControlsOnVideo)
@@ -476,6 +493,14 @@ final class SettingsManager {
 
     static func loadSwipeToGoBackEnabled(from defaults: UserDefaults) -> Bool {
         defaults.object(forKey: Keys.swipeToGoBackEnabled) as? Bool ?? true
+    }
+
+    static func loadHiddenControls<Control: PlayerBarCustomizableControl>(
+        forKey key: String,
+        from defaults: UserDefaults
+    ) -> Set<Control> {
+        let rawValues = defaults.stringArray(forKey: key) ?? []
+        return Set(rawValues.compactMap(Control.init(rawValue:)))
     }
 
     static func loadAppearance(from defaults: UserDefaults) -> AppAppearance {
@@ -537,6 +562,11 @@ final class SettingsManager {
         self.autoAdvanceShorts = defaults.object(forKey: Keys.autoAdvanceShorts) as? Bool ?? true
         self.showYouTubeControlsOnVideo = Self.loadShowYouTubeControlsOnVideo(from: defaults)
         self.swipeToGoBackEnabled = Self.loadSwipeToGoBackEnabled(from: defaults)
+        self.hiddenPlayerBarControls = Self.loadHiddenControls(forKey: Keys.hiddenPlayerBarControls, from: defaults)
+        self.hiddenYouTubePlayerBarControls = Self.loadHiddenControls(
+            forKey: Keys.hiddenYouTubePlayerBarControls,
+            from: defaults
+        )
         #if DEBUG
             self.useLegacyMacOS15UI = defaults.object(forKey: Keys.useLegacyMacOS15UI) as? Bool ?? false
         #endif

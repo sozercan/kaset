@@ -228,4 +228,37 @@ final class VideoUITests: KasetUITestCase {
         )
         XCTAssertEqual(videoButton.value as? String ?? "", "Off")
     }
+
+    func testVideoKeyboardShortcutWorksWhenVideoButtonHidden() throws {
+        try self.skipVideoWindowAssertionsOnMacOS15()
+
+        self.app.launchArguments += ["-settings.hiddenPlayerBarControls", "(video)"]
+        launchWithMockPlayerWithVideo(isPlaying: true)
+
+        navigateToHome()
+
+        let miniPlayerButton = app.buttons[TestAccessibilityID.PlayerBar.miniPlayerButton]
+        XCTAssertTrue(waitForElement(miniPlayerButton, timeout: 10))
+        XCTAssertFalse(
+            app.buttons[TestAccessibilityID.PlayerBar.videoButton].exists,
+            "Video button should be hidden by the player bar customization"
+        )
+
+        let mainWindow = app.windows.firstMatch
+        XCTAssertTrue(waitForElement(mainWindow, timeout: 5))
+        mainWindow.click()
+        app.typeKey("v", modifierFlags: [.command, .shift])
+
+        let videoWindow = self.videoWindow
+        XCTAssertTrue(
+            waitForElement(videoWindow, timeout: 5),
+            "Shift+Command+V should open the video window while the Video button is hidden"
+        )
+
+        app.typeKey("v", modifierFlags: [.command, .shift])
+        XCTAssertTrue(
+            waitForElementToDisappear(videoWindow, timeout: 5),
+            "Shift+Command+V should close the video window while the Video button is hidden"
+        )
+    }
 }
