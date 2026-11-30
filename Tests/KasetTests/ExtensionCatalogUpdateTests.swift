@@ -389,6 +389,48 @@ struct ExtensionCatalogUpdateTests {
         #expect(manager.updatedThisSession.isEmpty)
     }
 
+    @Test("An install that cannot be saved fails, leaves nothing behind, and can be retried")
+    func unsavedInstallRollsBack() async throws {
+        let root = try self.makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let provider = FakeExtensionReleaseProvider()
+        try await provider.publish(version: "1.0", source: self.makeSource(in: root, version: "1.0"), for: self.catalogID)
+        let manager = self.makeManager(in: root, provider: provider)
+        let entry = try #require(ExtensionCatalog.entry(id: self.catalogID))
+        let persistenceURL = self.persistenceURL(in: root)
+        try FileManager.default.createDirectory(at: persistenceURL, withIntermediateDirectories: true)
+
+        await #expect(throws: (any Error).self) {
+            try await manager.installCatalogExtension(entry)
+        }
+        #expect(manager.extensions.isEmpty)
+        let managed = try FileManager.default.contentsOfDirectory(atPath: root.appendingPathComponent("Kaset/ManagedExtensions").path)
+        #expect(managed.isEmpty)
+
+        try FileManager.default.removeItem(at: persistenceURL)
+        let id = try await manager.installCatalogExtension(entry)
+        #expect(manager.extensions.map(\.id) == [id])
+    }
+
+    @Test("An App Store copy that cannot be saved is added on the next scan")
+    func unsavedAppStoreCopyIsRetried() async throws {
+        let root = try self.makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let appStore = FakeAppStoreExtensionLocator()
+        let source = try #require(ExtensionCatalog.entry(id: self.catalogID)?.appStore)
+        try appStore.install(self.makeSource(in: root, version: "6.1.6"), for: source)
+        let manager = self.makeManager(in: root, provider: FakeExtensionReleaseProvider(), appStore: appStore)
+        let persistenceURL = self.persistenceURL(in: root)
+        try FileManager.default.createDirectory(at: persistenceURL, withIntermediateDirectories: true)
+
+        await manager.syncAppStoreCopies()
+        #expect(manager.extensions.isEmpty)
+
+        try FileManager.default.removeItem(at: persistenceURL)
+        await manager.syncAppStoreCopies()
+        #expect(manager.extensions.first?.appStoreSource == source)
+    }
+
     @Test("An older release is never installed as an update")
     func olderReleaseIsIgnored() async throws {
         let root = try self.makeRoot()

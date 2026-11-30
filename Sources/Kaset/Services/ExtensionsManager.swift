@@ -321,10 +321,10 @@ final class ExtensionsManager {
     func addExtension(at url: URL) throws -> String {
         let files = try self.importFiles(from: url)
         let name = files.manifestName.hasPrefix("__MSG_") ? url.lastPathComponent : files.manifestName
-        return self.appendExtension(files: files, name: name, catalogID: nil, version: nil)
+        return try self.appendExtension(files: files, name: name, catalogID: nil, version: nil)
     }
 
-    private func appendExtension(files: ImportedExtensionFiles, name: String, catalogID: String?, version: String?) -> String {
+    private func appendExtension(files: ImportedExtensionFiles, name: String, catalogID: String?, version: String?) throws -> String {
         let entry = ManagedExtension(
             id: files.relativePath,
             name: name,
@@ -336,8 +336,7 @@ final class ExtensionsManager {
             catalogID: catalogID,
             version: version
         )
-        self.extensions.append(entry)
-        self.save()
+        try self.appendPersisted(entry)
         self.logger.info("Successfully installed extension: \(name)")
         return entry.id
     }
@@ -439,7 +438,7 @@ final class ExtensionsManager {
             self.removeManagedDirectory(files.relativePath)
             return existing.id
         }
-        return self.appendExtension(files: files, name: entry.name, catalogID: entry.id, version: release.version)
+        return try self.appendExtension(files: files, name: entry.name, catalogID: entry.id, version: release.version)
     }
 
     func syncAppStoreCopies() async {
@@ -477,11 +476,22 @@ final class ExtensionsManager {
             version: info.version,
             appStoreSource: source
         )
+        try self.appendPersisted(ext)
         self.appStoreResources[source] = resourcesURL
-        self.extensions.append(ext)
-        self.save()
         self.logger.info("Added the App Store copy of \(entry.name)")
         return ext.id
+    }
+
+    private func appendPersisted(_ ext: ManagedExtension) throws {
+        self.extensions.append(ext)
+        do {
+            try self.persist()
+        } catch {
+            self.extensions.removeAll { $0.id == ext.id }
+            self.removeManagedDirectory(ext.relativePath)
+            self.logger.error("Failed to save the extensions list: \(error.localizedDescription)")
+            throw error
+        }
     }
 
     private func applyAppStoreCopies(
