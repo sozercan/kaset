@@ -741,6 +741,7 @@ extension SingletonPlayerWebView {
             ) else { return }
             SingletonPlayerWebView.shared.syncAutoplayIntent(on: webView)
             self.playerService.syncWebQueue()
+            self.playerService.scheduleAutoplayStallRecovery()
             DiagnosticsLogger.player.info(
                 "Singleton WebView finished loading: \(webView.url?.absoluteString ?? "nil")"
             )

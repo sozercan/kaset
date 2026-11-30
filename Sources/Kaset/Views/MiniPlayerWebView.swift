@@ -973,8 +973,13 @@ final class SingletonPlayerWebView {
             delay: Self.routerNavigationFallbackDelay
         )
 
-        webView.evaluateJavaScript(routerScript) { [weak self] result, _ in
+        webView.evaluateJavaScript(routerScript) { [weak self] result, error in
             guard let self, let webView = self.webView else { return }
+            if let error {
+                self.logger.error("Router navigation script error: \(String(describing: error), privacy: .public)")
+            } else if !(result is Bool) {
+                self.logger.error("Router navigation script returned \(String(describing: result), privacy: .public)")
+            }
             guard self.loadGeneration == generation,
                   self.currentVideoId == videoId,
                   let pendingRouterNavigation = self.pendingRouterNavigation,

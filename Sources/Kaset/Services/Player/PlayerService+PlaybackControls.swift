@@ -357,6 +357,7 @@ extension PlayerService {
         let didStartPlayback = self.state != .playing
         let shouldRecordInteraction = !self.hasUserInteractedThisSession
 
+        self.cancelAutoplayStallRecovery()
         guard shouldHideMiniPlayer || didStartPlayback || shouldRecordInteraction else { return }
 
         self.showMiniPlayer = false

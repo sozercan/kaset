@@ -232,7 +232,7 @@ extension PlayerService {
             if self.injectedWebQueueVideoId == videoId {
                 self.injectedWebQueueVideoId = nil
             }
-            self.logger.warning("Web queue injection failed for \(videoId): \(reason ?? "unknown")")
+            self.logger.warning("Web queue injection failed for \(videoId): \(reason ?? "unknown", privacy: .public)")
             if reason == "queue-source-not-ready" {
                 self.scheduleWebQueueInjectionRetry(videoId: videoId)
             }
