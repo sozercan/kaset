@@ -297,7 +297,9 @@ unchanged.
 
 The Shorts surface is a vertical snap-paging player: opening it
 autoplays the first short (9:16 surface docked in the page), trackpad
-scrolling pages between shorts, and each page autoplays as it settles.
+scrolling pages between shorts, each page autoplays as it settles, and
+the pager moves to the next short when the playing one ends (the
+`autoAdvanceShorts` setting, on by default).
 A transparent overlay forwards scroll events past the WKWebView (which
 would otherwise swallow them). Shorts are detected in feeds (reel
 endpoints, `/shorts/` URLs, portrait lockups, shorts shelves), stripped

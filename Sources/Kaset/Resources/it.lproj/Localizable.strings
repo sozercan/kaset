@@ -268,6 +268,7 @@
 "Lounge" = "Lounge";
 "Lyrics" = "Testo";
 "Media Keys" = "Tasti multimediali";
+"Mini Player" = "Mini player";
 "Minimize" = "Riduci a icona";
 "Mix" = "Mix";
 "Mix tracks" = "Brani del mix";
@@ -433,7 +434,9 @@
 "Show a notification when a new track starts playing" = "Mostra una notifica quando inizia la riproduzione di un nuovo brano";
 "Show a soft color glow, drawn from the video, behind the player" = "Mostra dietro al player un leggero bagliore di colore ricavato dal video";
 "Show All" = "Mostra tutto";
+"Show All Controls" = "Mostra tutti i controlli";
 "Show Controls on Video" = "Mostra i controlli sul video";
+"Show in Player Bar" = "Mostra nella barra del player";
 "Show Large Artwork" = "Mostra grafica grande";
 "Show Lyrics" = "Mostra testo";
 "Show more comments" = "Mostra altri commenti";
@@ -714,3 +717,5 @@
 "Couldn't update YouTube search history." = "Impossibile aggiornare la cronologia delle ricerche di YouTube.";
 "Swipe to Go Back" = "Scorri per tornare indietro";
 "Swipe right on the trackpad to return to the previous page, using the Swipe between pages gesture from System Settings" = "Scorri verso destra sul trackpad per tornare alla pagina precedente, con il gesto «Scorri tra le pagine» di Impostazioni di Sistema";
+"Auto-Advance Shorts" = "Avanzamento automatico degli Shorts";
+"Move to the next Short when the current one ends." = "Passa allo Short successivo quando quello attuale finisce.";

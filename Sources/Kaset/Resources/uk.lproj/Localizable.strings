@@ -268,6 +268,7 @@
 "Lounge" = "Lounge";
 "Lyrics" = "Текст пісні";
 "Media Keys" = "Мультимедійні клавіші";
+"Mini Player" = "Мініпрогравач";
 "Minimize" = "Згорнути";
 "Mix" = "Mix";
 "Mix tracks" = "Треки міксу";
@@ -433,7 +434,9 @@
 "Show a notification when a new track starts playing" = "Показувати сповіщення, коли починає грати новий трек";
 "Show a soft color glow, drawn from the video, behind the player" = "Показувати за програвачем м’яке кольорове сяйво з відео";
 "Show All" = "Показати все";
+"Show All Controls" = "Показати всі елементи керування";
 "Show Controls on Video" = "Показувати елементи керування на відео";
+"Show in Player Bar" = "Показувати на панелі програвача";
 "Show Large Artwork" = "Показувати велику обкладинку";
 "Show Lyrics" = "Показати текст пісні";
 "Show more comments" = "Показати більше коментарів";
@@ -714,3 +717,5 @@
 "Couldn't update YouTube search history." = "Не вдалося оновити історію пошуку YouTube.";
 "Swipe to Go Back" = "Свайп для повернення назад";
 "Swipe right on the trackpad to return to the previous page, using the Swipe between pages gesture from System Settings" = "Змахніть праворуч на трекпеді, щоб повернутися на попередню сторінку, жестом «Змахування між сторінками» із Системних параметрів";
+"Auto-Advance Shorts" = "Автоматично перемикати Shorts";
+"Move to the next Short when the current one ends." = "Переходити до наступного Short, коли поточний закінчиться.";

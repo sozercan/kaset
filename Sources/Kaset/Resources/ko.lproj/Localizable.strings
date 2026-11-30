@@ -268,6 +268,7 @@
 "Lounge" = "라운지";
 "Lyrics" = "가사";
 "Media Keys" = "미디어 키";
+"Mini Player" = "미니 플레이어";
 "Minimize" = "최소화";
 "Mix" = "믹스";
 "Mix tracks" = "믹스 트랙";
@@ -433,7 +434,9 @@
 "Show a notification when a new track starts playing" = "새 트랙이 재생되기 시작하면 알림 표시";
 "Show a soft color glow, drawn from the video, behind the player" = "비디오에서 가져온 부드러운 색상 빛을 플레이어 뒤에 표시";
 "Show All" = "모두 표시";
+"Show All Controls" = "모든 컨트롤 표시";
 "Show Controls on Video" = "비디오 위에 컨트롤 표시";
+"Show in Player Bar" = "플레이어 바에 표시";
 "Show Large Artwork" = "큰 아트워크 표시";
 "Show Lyrics" = "가사 표시";
 "Show more comments" = "댓글 더 보기";
@@ -714,3 +717,5 @@
 "Couldn't update YouTube search history." = "YouTube 검색 기록을 업데이트할 수 없습니다.";
 "Swipe to Go Back" = "쓸어서 뒤로 가기";
 "Swipe right on the trackpad to return to the previous page, using the Swipe between pages gesture from System Settings" = "시스템 설정의 '페이지 간 쓸어넘기기' 제스처로 트랙패드에서 오른쪽으로 쓸어 이전 페이지로 돌아갑니다";
+"Auto-Advance Shorts" = "Shorts 자동 넘기기";
+"Move to the next Short when the current one ends." = "현재 Shorts가 끝나면 다음 Shorts로 이동합니다.";

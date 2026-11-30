@@ -268,6 +268,7 @@
 "Lounge" = "Lounge";
 "Lyrics" = "Текст";
 "Media Keys" = "Мультимедийные клавиши";
+"Mini Player" = "Мини-проигрыватель";
 "Minimize" = "Свернуть";
 "Mix" = "Микс";
 "Mix tracks" = "Треки микса";
@@ -433,7 +434,9 @@
 "Show a notification when a new track starts playing" = "Показывать уведомление, когда начинает играть новый трек";
 "Show a soft color glow, drawn from the video, behind the player" = "Показывать за проигрывателем мягкое цветное свечение из видео";
 "Show All" = "Показать все";
+"Show All Controls" = "Показать все элементы управления";
 "Show Controls on Video" = "Показывать элементы управления на видео";
+"Show in Player Bar" = "Показывать на панели проигрывателя";
 "Show Large Artwork" = "Показывать крупную обложку";
 "Show Lyrics" = "Показать текст";
 "Show more comments" = "Показать больше комментариев";
@@ -714,3 +717,5 @@
 "Couldn't update YouTube search history." = "Не удалось обновить историю поиска YouTube.";
 "Swipe to Go Back" = "Свайп для возврата назад";
 "Swipe right on the trackpad to return to the previous page, using the Swipe between pages gesture from System Settings" = "Смахните вправо по трекпаду, чтобы вернуться на предыдущую страницу, жестом «Смахивание между страницами» из Системных настроек";
+"Auto-Advance Shorts" = "Автоматически переключать Shorts";
+"Move to the next Short when the current one ends." = "Переходить к следующему Short, когда текущий закончится.";

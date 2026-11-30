@@ -60,4 +60,4 @@ The extension has no host permissions, reads no page content, and sends nothing 
 - `background.js` checks its own manifest for `nativeMessaging`: Safari sends the `kaset://open` link to the native handler, which opens it with the containing app, and Chrome opens the link in the current tab.
 - `Scripts/package-chrome-extension.sh VERSION OUTPUT.zip` packages the Chrome extension with its manifest version set to the release version. The release workflow runs it and attaches the zip to the GitHub release; the same zip can be uploaded to the Chrome Web Store.
 
-See [ADR-0052](adr/0052-open-in-kaset-browser-extension.md) for the design.
+See [ADR-0053](adr/0053-open-in-kaset-browser-extension.md) for the design.

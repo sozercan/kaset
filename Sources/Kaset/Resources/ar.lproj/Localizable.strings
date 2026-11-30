@@ -268,6 +268,7 @@
 "Lounge" = "لاونج";
 "Lyrics" = "كلمات الأغنية";
 "Media Keys" = "مفاتيح الوسائط";
+"Mini Player" = "المشغّل المصغّر";
 "Minimize" = "تصغير";
 "Mix" = "مزيج";
 "Mix tracks" = "مقاطع المزيج";
@@ -433,7 +434,9 @@
 "Show a notification when a new track starts playing" = "إظهار إشعار عند بدء تشغيل مقطع جديد";
 "Show a soft color glow, drawn from the video, behind the player" = "إظهار توهج لوني ناعم مستمد من الفيديو خلف المشغّل";
 "Show All" = "عرض الكل";
+"Show All Controls" = "إظهار كل عناصر التحكم";
 "Show Controls on Video" = "إظهار عناصر التحكم على الفيديو";
+"Show in Player Bar" = "إظهار في شريط المشغّل";
 "Show Large Artwork" = "إظهار العمل الفني الكبير";
 "Show Lyrics" = "إظهار الكلمات";
 "Show more comments" = "إظهار المزيد من التعليقات";
@@ -714,3 +717,5 @@
 "Couldn't update YouTube search history." = "تعذّر تحديث سجل البحث على YouTube.";
 "Swipe to Go Back" = "اسحب للرجوع";
 "Swipe right on the trackpad to return to the previous page, using the Swipe between pages gesture from System Settings" = "اسحب إلى اليمين على لوحة التتبع للعودة إلى الصفحة السابقة، باستخدام إيماءة التنقل بين الصفحات من إعدادات النظام";
+"Auto-Advance Shorts" = "التقدم التلقائي في Shorts";
+"Move to the next Short when the current one ends." = "الانتقال إلى المقطع القصير التالي عند انتهاء المقطع الحالي.";

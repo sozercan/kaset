@@ -18,6 +18,8 @@ struct PlayerBar: View { // swiftlint:disable:this type_body_length
 
     @Namespace private var playerNamespace
 
+    @State private var settings = SettingsManager.shared
+
     @State private var seekController = PlayerBarSeekController()
 
     @State private var volumeValue: Double = 1.0
@@ -48,7 +50,7 @@ struct PlayerBar: View { // swiftlint:disable:this type_body_length
                         .frame(height: 52)
 
                     self.playbackOptionsSection
-                        .frame(width: 142, height: 52)
+                        .frame(width: self.playbackOptionsWidth, height: 52)
                 }
             }
             .frame(maxWidth: .infinity)
@@ -60,6 +62,11 @@ struct PlayerBar: View { // swiftlint:disable:this type_body_length
         .padding(.bottom, 8)
         .background(alignment: .bottom) {
             self.playerAreaFade
+        }
+        .background {
+            if !self.isVisible(.video) {
+                self.hiddenVideoShortcut
+            }
         }
         .zIndex(1)
         .task(id: self.currentTitleIdentity) {
@@ -137,8 +144,7 @@ struct PlayerBar: View { // swiftlint:disable:this type_body_length
         }
     }
 
-    @ViewBuilder
-    private var thumbnailView: some View {
+    @ViewBuilder private var thumbnailView: some View {
         if let track = self.playerService.currentTrack {
             if self.canOpenCurrentAlbum {
                 Button {
@@ -323,43 +329,56 @@ struct PlayerBar: View { // swiftlint:disable:this type_body_length
         )
     }
 
-    @ViewBuilder
-    private var songActionButtons: some View {
-        if self.hasPersonalAccount {
+    @ViewBuilder private var songActionButtons: some View {
+        if self.hasPersonalAccount, self.isVisible(.like) || self.isVisible(.dislike) {
             HStack(spacing: 6) {
-                PlayerBarIconButton(
-                    action: self.likeCurrentTrack,
-                    isSelected: self.playerService.currentTrackLikeStatus == .like,
-                    accessibilityID: AccessibilityID.PlayerBar.likeButton,
-                    accessibilityLabel: String(localized: "Like"),
-                    accessibilityValue: self.playerService.currentTrackLikeStatus == .like ? String(localized: "Liked") : String(localized: "Not liked")
-                ) {
-                    Image(systemName: self.playerService.currentTrackLikeStatus == .like ? "hand.thumbsup.fill" : "hand.thumbsup")
-                        .font(.system(size: 16, weight: .regular))
-                        .frame(width: 10, height: 16)
-                        .foregroundStyle(self.playerService.currentTrackLikeStatus == .like ? Self.brandAccent : .primary)
-                        .contentTransition(.symbolEffect(.replace))
+                if self.isVisible(.like) {
+                    self.likeButton
                 }
-                .symbolEffect(.bounce, value: self.playerService.currentTrackLikeStatus == .like)
-                .disabled(self.playerService.currentTrack == nil)
-
-                PlayerBarIconButton(
-                    action: self.dislikeCurrentTrack,
-                    isSelected: self.playerService.currentTrackLikeStatus == .dislike,
-                    accessibilityID: AccessibilityID.PlayerBar.dislikeButton,
-                    accessibilityLabel: String(localized: "Dislike"),
-                    accessibilityValue: self.playerService.currentTrackLikeStatus == .dislike ? String(localized: "Disliked") : String(localized: "Not disliked")
-                ) {
-                    Image(systemName: self.playerService.currentTrackLikeStatus == .dislike ? "hand.thumbsdown.fill" : "hand.thumbsdown")
-                        .font(.system(size: 16, weight: .regular))
-                        .frame(width: 10, height: 16)
-                        .foregroundStyle(self.playerService.currentTrackLikeStatus == .dislike ? Self.brandAccent : .primary)
-                        .contentTransition(.symbolEffect(.replace))
+                if self.isVisible(.dislike) {
+                    self.dislikeButton
                 }
-                .symbolEffect(.bounce, value: self.playerService.currentTrackLikeStatus == .dislike)
-                .disabled(self.playerService.currentTrack == nil)
+            }
+            .contextMenu {
+                self.playerBarCustomizationMenu
             }
         }
+    }
+
+    private var likeButton: some View {
+        PlayerBarIconButton(
+            action: self.likeCurrentTrack,
+            isSelected: self.playerService.currentTrackLikeStatus == .like,
+            accessibilityID: AccessibilityID.PlayerBar.likeButton,
+            accessibilityLabel: String(localized: "Like"),
+            accessibilityValue: self.playerService.currentTrackLikeStatus == .like ? String(localized: "Liked") : String(localized: "Not liked")
+        ) {
+            Image(systemName: self.playerService.currentTrackLikeStatus == .like ? "hand.thumbsup.fill" : "hand.thumbsup")
+                .font(.system(size: 16, weight: .regular))
+                .frame(width: 10, height: 16)
+                .foregroundStyle(self.playerService.currentTrackLikeStatus == .like ? Self.brandAccent : .primary)
+                .contentTransition(.symbolEffect(.replace))
+        }
+        .symbolEffect(.bounce, value: self.playerService.currentTrackLikeStatus == .like)
+        .disabled(self.playerService.currentTrack == nil)
+    }
+
+    private var dislikeButton: some View {
+        PlayerBarIconButton(
+            action: self.dislikeCurrentTrack,
+            isSelected: self.playerService.currentTrackLikeStatus == .dislike,
+            accessibilityID: AccessibilityID.PlayerBar.dislikeButton,
+            accessibilityLabel: String(localized: "Dislike"),
+            accessibilityValue: self.playerService.currentTrackLikeStatus == .dislike ? String(localized: "Disliked") : String(localized: "Not disliked")
+        ) {
+            Image(systemName: self.playerService.currentTrackLikeStatus == .dislike ? "hand.thumbsdown.fill" : "hand.thumbsdown")
+                .font(.system(size: 16, weight: .regular))
+                .frame(width: 10, height: 16)
+                .foregroundStyle(self.playerService.currentTrackLikeStatus == .dislike ? Self.brandAccent : .primary)
+                .contentTransition(.symbolEffect(.replace))
+        }
+        .symbolEffect(.bounce, value: self.playerService.currentTrackLikeStatus == .dislike)
+        .disabled(self.playerService.currentTrack == nil)
     }
 
     private var progressSection: some View {
@@ -397,122 +416,171 @@ struct PlayerBar: View { // swiftlint:disable:this type_body_length
     private var progressActionButtons: some View {
         HStack(spacing: 6) {
             let segments = self.progressSegments
-            if !segments.isEmpty {
+            if !segments.isEmpty, self.isVisible(.mixTracks) {
                 PlayerBarMixTracksMenu(seekController: self.seekController, segments: segments)
             }
 
-            PlayerBarIconButton(
-                action: self.showAirPlayPicker,
-                isSelected: self.playerService.isAirPlayConnected,
-                accessibilityID: AccessibilityID.PlayerBar.airplayButton,
-                accessibilityLabel: self.playerService.isAirPlayConnected ? String(localized: "AirPlay Connected") : String(localized: "AirPlay")
-            ) {
-                Image(systemName: "airplayaudio")
-                    .font(.system(size: 16, weight: .regular))
-                    .frame(width: 10, height: 16)
-                    .foregroundStyle(self.playerService.isAirPlayConnected ? Self.brandAccent : .primary)
-                    .contentTransition(.symbolEffect(.replace))
+            if self.isVisible(.airPlay) {
+                self.airPlayButton
             }
-            .background {
-                AirPlayPickerAnchorView(anchor: self.airPlayAnchor)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-            }
-            .disabled(self.playerService.currentTrack == nil)
 
-            PlayerBarIconButton(
-                action: self.cycleShuffle,
-                isSelected: self.playerService.shuffleEnabled,
-                accessibilityID: AccessibilityID.PlayerBar.shuffleButton,
-                accessibilityLabel: String(localized: "Shuffle"),
-                accessibilityValue: self.shuffleAccessibilityValue
-            ) {
-                Image(systemName: "shuffle")
-                    .font(.system(size: 16, weight: .regular))
-                    .frame(width: 10, height: 16)
-                    .foregroundStyle(self.shuffleTint)
-                    .overlay(alignment: .topTrailing) {
-                        if self.playerService.shuffleMode == .smart {
-                            Image(systemName: "sparkles")
-                                .font(.system(size: 8, weight: .bold))
-                                .foregroundStyle(Self.brandAccent)
-                                .offset(x: 5, y: -5)
-                        }
+            if self.isVisible(.shuffle) {
+                self.shuffleButton
+            }
+
+            self.transportButtons
+
+            if self.isVisible(.repeat) {
+                self.repeatButton
+            }
+
+            if self.isVisible(.volume) {
+                self.volumeButton
+            }
+        }
+        .contextMenu {
+            self.playerBarCustomizationMenu
+        }
+    }
+
+    private var airPlayButton: some View {
+        PlayerBarIconButton(
+            action: self.showAirPlayPicker,
+            isSelected: self.playerService.isAirPlayConnected,
+            accessibilityID: AccessibilityID.PlayerBar.airplayButton,
+            accessibilityLabel: self.playerService.isAirPlayConnected ? String(localized: "AirPlay Connected") : String(localized: "AirPlay")
+        ) {
+            Image(systemName: "airplayaudio")
+                .font(.system(size: 16, weight: .regular))
+                .frame(width: 10, height: 16)
+                .foregroundStyle(self.playerService.isAirPlayConnected ? Self.brandAccent : .primary)
+                .contentTransition(.symbolEffect(.replace))
+        }
+        .background {
+            AirPlayPickerAnchorView(anchor: self.airPlayAnchor)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+        .disabled(self.playerService.currentTrack == nil)
+    }
+
+    private var shuffleButton: some View {
+        PlayerBarIconButton(
+            action: self.cycleShuffle,
+            isSelected: self.playerService.shuffleEnabled,
+            accessibilityID: AccessibilityID.PlayerBar.shuffleButton,
+            accessibilityLabel: String(localized: "Shuffle"),
+            accessibilityValue: self.shuffleAccessibilityValue
+        ) {
+            Image(systemName: "shuffle")
+                .font(.system(size: 16, weight: .regular))
+                .frame(width: 10, height: 16)
+                .foregroundStyle(self.shuffleTint)
+                .overlay(alignment: .topTrailing) {
+                    if self.playerService.shuffleMode == .smart {
+                        Image(systemName: "sparkles")
+                            .font(.system(size: 8, weight: .bold))
+                            .foregroundStyle(Self.brandAccent)
+                            .offset(x: 5, y: -5)
                     }
-                    .opacity(self.playerService.isApplyingSmartShuffle ? 0.5 : 1)
-                    .contentTransition(.symbolEffect(.replace))
+                }
+                .opacity(self.playerService.isApplyingSmartShuffle ? 0.5 : 1)
+                .contentTransition(.symbolEffect(.replace))
+        }
+        .disabled(self.playerService.currentTrack == nil)
+    }
+
+    private var transportButtons: some View {
+        HStack(spacing: 6) {
+            PlayerBarIconButton(
+                action: self.previousTrack,
+                accessibilityID: AccessibilityID.PlayerBar.previousButton,
+                accessibilityLabel: String(localized: "Previous track")
+            ) {
+                Image(systemName: "backward.fill")
+                    .font(.system(size: 13, weight: .regular))
+                    .frame(width: 8, height: 13)
+                    .foregroundStyle(.primary)
             }
-            .disabled(self.playerService.currentTrack == nil)
-
-            HStack(spacing: 6) {
-                PlayerBarIconButton(
-                    action: self.previousTrack,
-                    accessibilityID: AccessibilityID.PlayerBar.previousButton,
-                    accessibilityLabel: String(localized: "Previous track")
-                ) {
-                    Image(systemName: "backward.fill")
-                        .font(.system(size: 13, weight: .regular))
-                        .frame(width: 8, height: 13)
-                        .foregroundStyle(.primary)
-                }
-                .disabled(self.playerService.currentEpisode != nil)
-
-                PlayerBarIconButton(
-                    action: self.playPause,
-                    accessibilityID: AccessibilityID.PlayerBar.playPauseButton,
-                    accessibilityLabel: self.playerService.isPlaying ? String(localized: "Pause") : String(localized: "Play")
-                ) {
-                    Image(systemName: self.playerService.isPlaying ? "pause.fill" : "play.fill")
-                        .font(.system(size: 20, weight: .regular))
-                        .frame(width: 12, height: 20)
-                        .foregroundStyle(.primary)
-                        .contentTransition(.symbolEffect(.replace))
-                }
-                .compatGlassID("playPause", in: self.playerNamespace)
-
-                PlayerBarIconButton(
-                    action: self.nextTrack,
-                    accessibilityID: AccessibilityID.PlayerBar.nextButton,
-                    accessibilityLabel: String(localized: "Next track")
-                ) {
-                    Image(systemName: "forward.fill")
-                        .font(.system(size: 13, weight: .regular))
-                        .frame(width: 8, height: 13)
-                        .foregroundStyle(.primary)
-                }
-                .disabled(self.playerService.currentEpisode != nil)
-            }
+            .disabled(self.playerService.currentEpisode != nil)
 
             PlayerBarIconButton(
-                action: self.cycleRepeatMode,
-                isSelected: self.playerService.repeatMode != .off,
-                accessibilityID: AccessibilityID.PlayerBar.repeatButton,
-                accessibilityLabel: String(localized: "Repeat"),
-                accessibilityValue: self.repeatAccessibilityValue
+                action: self.playPause,
+                accessibilityID: AccessibilityID.PlayerBar.playPauseButton,
+                accessibilityLabel: self.playerService.isPlaying ? String(localized: "Pause") : String(localized: "Play")
             ) {
-                Image(systemName: self.repeatIconName)
-                    .font(.system(size: 16, weight: .regular))
-                    .frame(width: 12, height: 16)
-                    .foregroundStyle(self.playerService.repeatMode == .off ? .primary : Self.brandAccent)
-                    .contentTransition(.symbolEffect(.replace))
-            }
-            .disabled(self.playerService.currentTrack == nil)
-
-            PlayerBarIconButton(
-                action: self.toggleVolumePopover,
-                accessibilityLabel: String(localized: "Volume"),
-                accessibilityValue: "\(Int(self.displayedVolume * 100))%"
-            ) {
-                Image(systemName: self.volumeIcon)
-                    .font(.system(size: 15, weight: .regular))
-                    .frame(width: 10, height: 15)
+                Image(systemName: self.playerService.isPlaying ? "pause.fill" : "play.fill")
+                    .font(.system(size: 20, weight: .regular))
+                    .frame(width: 12, height: 20)
                     .foregroundStyle(.primary)
                     .contentTransition(.symbolEffect(.replace))
             }
-            .playerBarVolumeOverlay(isPresented: self.$showsVolumeOverlay) {
-                self.volumeOverlay
+            .compatGlassID("playPause", in: self.playerNamespace)
+
+            PlayerBarIconButton(
+                action: self.nextTrack,
+                accessibilityID: AccessibilityID.PlayerBar.nextButton,
+                accessibilityLabel: String(localized: "Next track")
+            ) {
+                Image(systemName: "forward.fill")
+                    .font(.system(size: 13, weight: .regular))
+                    .frame(width: 8, height: 13)
+                    .foregroundStyle(.primary)
+            }
+            .disabled(self.playerService.currentEpisode != nil)
+        }
+    }
+
+    private var repeatButton: some View {
+        PlayerBarIconButton(
+            action: self.cycleRepeatMode,
+            isSelected: self.playerService.repeatMode != .off,
+            accessibilityID: AccessibilityID.PlayerBar.repeatButton,
+            accessibilityLabel: String(localized: "Repeat"),
+            accessibilityValue: self.repeatAccessibilityValue
+        ) {
+            Image(systemName: self.repeatIconName)
+                .font(.system(size: 16, weight: .regular))
+                .frame(width: 12, height: 16)
+                .foregroundStyle(self.playerService.repeatMode == .off ? .primary : Self.brandAccent)
+                .contentTransition(.symbolEffect(.replace))
+        }
+        .disabled(self.playerService.currentTrack == nil)
+    }
+
+    private var volumeButton: some View {
+        PlayerBarIconButton(
+            action: self.toggleVolumePopover,
+            accessibilityLabel: String(localized: "Volume"),
+            accessibilityValue: "\(Int(self.displayedVolume * 100))%"
+        ) {
+            Image(systemName: self.volumeIcon)
+                .font(.system(size: 15, weight: .regular))
+                .frame(width: 10, height: 15)
+                .foregroundStyle(.primary)
+                .contentTransition(.symbolEffect(.replace))
+        }
+        .playerBarVolumeOverlay(isPresented: self.$showsVolumeOverlay) {
+            self.volumeOverlay
+        }
+    }
+
+    private var playerBarCustomizationMenu: some View {
+        PlayerBarCustomizationMenu(hiddenControls: self.$settings.hiddenPlayerBarControls) { control in
+            if control == .volume {
+                self.showsVolumeOverlay = false
             }
         }
+    }
+
+    private func isVisible(_ control: PlayerBarControl) -> Bool {
+        !self.settings.hiddenPlayerBarControls.contains(control)
+    }
+
+    private var playbackOptionsWidth: CGFloat {
+        PlayerBarLayout.playbackOptionsWidth(
+            visibleCount: PlayerBarControl.playbackOptions.count(where: self.isVisible)
+        )
     }
 
     private var volumeOverlay: some View {
@@ -584,15 +652,48 @@ struct PlayerBar: View { // swiftlint:disable:this type_body_length
         self.playerService.currentTrack?.videoId ?? "none"
     }
 
+    @ViewBuilder
     private var playbackOptionsSection: some View {
+        if PlayerBarControl.playbackOptions.contains(where: self.isVisible) {
+            self.playbackOptionsButtons
+        } else {
+            Color.clear
+                .accessibilityHidden(true)
+        }
+    }
+
+    private var playbackOptionsButtons: some View {
         HStack(spacing: 6) {
-            self.lyricsButton
-            self.queueButton
-            self.pictureButton
-            self.miniPlayerButton
+            if self.isVisible(.lyrics) {
+                self.lyricsButton
+            }
+            if self.isVisible(.queue) {
+                self.queueButton
+            }
+            if self.isVisible(.video) {
+                self.pictureButton
+            }
+            if self.isVisible(.miniPlayer) {
+                self.miniPlayerButton
+            }
         }
         .padding(.trailing, 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+        .contextMenu {
+            self.playerBarCustomizationMenu
+        }
+    }
+
+    private var hiddenVideoShortcut: some View {
+        Button(String(localized: "Video")) {
+            self.toggleVideo()
+        }
+        .keyboardShortcut("v", modifiers: [.command, .shift])
+        .buttonStyle(.plain)
+        .disabled(!self.canShowCurrentTrackVideo)
+        .opacity(0)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 
     private var lyricsButton: some View {
@@ -816,8 +917,7 @@ struct PlayerBar: View { // swiftlint:disable:this type_body_length
     }
 
     private func openCurrentArtist() {
-        guard self.canOpenCurrentArtist else { return }
-        guard !self.isResolvingArtist else { return }
+        guard self.canOpenCurrentArtist, !self.isResolvingArtist else { return }
         HapticService.toggle()
 
         if let artist = self.currentArtistTarget {
@@ -825,8 +925,7 @@ struct PlayerBar: View { // swiftlint:disable:this type_body_length
             return
         }
 
-        guard let query = self.currentArtistSearchName else { return }
-        guard let client = self.playerService.ytMusicClient else { return }
+        guard let query = self.currentArtistSearchName, let client = self.playerService.ytMusicClient else { return }
         let identity = self.currentTitleIdentity
 
         self.isResolvingArtist = true
@@ -843,8 +942,7 @@ struct PlayerBar: View { // swiftlint:disable:this type_body_length
     }
 
     private func openCurrentAlbum() {
-        guard self.canOpenCurrentAlbum else { return }
-        guard !self.isResolvingAlbum else { return }
+        guard self.canOpenCurrentAlbum, !self.isResolvingAlbum else { return }
         HapticService.toggle()
 
         if let album = self.currentAlbumTarget {

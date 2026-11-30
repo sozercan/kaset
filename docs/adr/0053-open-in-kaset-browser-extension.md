@@ -1,4 +1,4 @@
-# ADR-0052: Open in Kaset browser extension
+# ADR-0053: Open in Kaset browser extension
 
 ## Status
 
