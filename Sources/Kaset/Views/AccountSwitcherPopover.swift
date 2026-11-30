@@ -42,7 +42,7 @@ struct AccountSwitcherPopover: View {
             }
             .padding(8)
             .frame(minWidth: 288)
-            .compatGlass(interactive: true, in: .rect(cornerRadius: 14))
+            .compatGlass(in: .rect(cornerRadius: 14))
             .compatGlassID("accountSwitcherPopover", in: self.popoverNamespace)
         }
         .accessibilityIdentifier(AccessibilityID.AccountSwitcher.container)

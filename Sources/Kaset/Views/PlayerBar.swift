@@ -55,7 +55,7 @@ struct PlayerBar: View { // swiftlint:disable:this type_body_length
             }
             .frame(maxWidth: .infinity)
             .frame(height: 52)
-            .compatGlass(interactive: true, in: .capsule)
+            .compatGlass(in: .capsule)
             .compatGlassID("playerBar", in: self.playerNamespace)
         }
         .padding(.horizontal, 16)
