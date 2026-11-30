@@ -104,6 +104,8 @@ final class ExtensionsManager {
 
     @ObservationIgnored private var appStoreResources: [AppStoreExtensionSource: URL] = [:]
 
+    @ObservationIgnored private var hasUnreadableList = false
+
     @ObservationIgnored private var automaticUpdateTask: Task<Void, Never>?
 
     private static var defaultPersistenceURL: URL? {
@@ -132,6 +134,7 @@ final class ExtensionsManager {
         self.appStoreLocator = appStoreLocator
         let loaded = Self.load(from: persistenceURL)
         self.extensions = loaded ?? []
+        self.hasUnreadableList = loaded == nil && persistenceURL.map { FileManager.default.fileExists(atPath: $0.path) } == true
         for index in self.extensions.indices where self.extensions[index].approvedPermissions == nil {
             self.extensions[index].isEnabled = false
         }
@@ -183,6 +186,7 @@ final class ExtensionsManager {
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let data = try JSONEncoder().encode(self.extensions)
         try data.write(to: url, options: .atomic)
+        self.hasUnreadableList = false
     }
 
     func resolvedURLs() -> [(id: String, url: URL)] {
@@ -443,6 +447,7 @@ final class ExtensionsManager {
         let locator = self.appStoreLocator
         let found = await Task.detached { locator.resourcesURLs(for: sources) }.value
         self.applyAppStoreCopies(found, checked: Set(sources), markingUpdates: true)
+        guard !self.hasUnreadableList else { return }
         for entry in ExtensionCatalog.entries
             where self.installedExtension(catalogID: entry.id) == nil && !self.installingCatalogIDs.contains(entry.id)
         {

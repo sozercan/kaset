@@ -236,6 +236,24 @@ struct ExtensionCatalogUpdateTests {
         #expect(relaunched.extensions.first?.appStoreSource == nil)
     }
 
+    @Test("An unreadable extension list is not overwritten by automatic App Store discovery")
+    func syncLeavesUnreadableListAlone() async throws {
+        let root = try self.makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let persistenceURL = self.persistenceURL(in: root)
+        try FileManager.default.createDirectory(at: persistenceURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try "{ not valid json".write(to: persistenceURL, atomically: true, encoding: .utf8)
+        let appStore = FakeAppStoreExtensionLocator()
+        let source = try #require(ExtensionCatalog.entry(id: self.catalogID)?.appStore)
+        try appStore.install(self.makeSource(in: root, version: "6.1.6"), for: source)
+        let manager = self.makeManager(in: root, provider: FakeExtensionReleaseProvider(), appStore: appStore)
+
+        await manager.syncAppStoreCopies()
+
+        #expect(manager.extensions.isEmpty)
+        #expect(try String(contentsOf: persistenceURL, encoding: .utf8) == "{ not valid json")
+    }
+
     @Test("Launch skips the App Store lookup for copies that are turned off")
     func launchSkipsDisabledAppStoreCopies() async throws {
         let root = try self.makeRoot()
