@@ -268,6 +268,7 @@
 "Lounge" = "Lounge";
 "Lyrics" = "Sångtext";
 "Media Keys" = "Mediatangenter";
+"Mini Player" = "Minispelare";
 "Minimize" = "Minimera";
 "Mix" = "Mix";
 "Mix tracks" = "Mixspår";
@@ -433,7 +434,9 @@
 "Show a notification when a new track starts playing" = "Visa en avisering när ett nytt spår börjar spelas";
 "Show a soft color glow, drawn from the video, behind the player" = "Visa ett mjukt färgskimmer från videon bakom spelaren";
 "Show All" = "Visa alla";
+"Show All Controls" = "Visa alla reglage";
 "Show Controls on Video" = "Visa reglage på videon";
+"Show in Player Bar" = "Visa i spelarfältet";
 "Show Large Artwork" = "Visa stor omslagsbild";
 "Show Lyrics" = "Visa sångtext";
 "Show more comments" = "Visa fler kommentarer";
@@ -739,3 +742,5 @@
 "Kaset adds these automatically after you install them." = "Kaset lägger till dem automatiskt när du har installerat dem.";
 "View in App Store" = "Visa i App Store";
 "Installed" = "Installerad";
+"Auto-Advance Shorts" = "Gå vidare till nästa Short automatiskt";
+"Move to the next Short when the current one ends." = "Gå till nästa Short när den aktuella tar slut.";

@@ -53,15 +53,22 @@ struct YouTubePlayerBarTests {
 
     @Test("Options width tracks the buttons actually shown")
     func optionsWidthTracksShownButtons() {
-        let signedIn = YouTubePlayerBar.optionsWidth(showsFloatOnTopControl: false, showsWatchLaterControl: true)
-        let signedOut = YouTubePlayerBar.optionsWidth(showsFloatOnTopControl: false, showsWatchLaterControl: false)
-        let pinnedSignedIn = YouTubePlayerBar.optionsWidth(showsFloatOnTopControl: true, showsWatchLaterControl: true)
-        let pinnedSignedOut = YouTubePlayerBar.optionsWidth(showsFloatOnTopControl: true, showsWatchLaterControl: false)
+        func width(hidden: Set<YouTubePlayerBarControl> = [], floatOnTop: Bool = false, watchLater: Bool = true) -> CGFloat {
+            PlayerBarLayout.playbackOptionsWidth(visibleCount: YouTubePlayerBar.visibleOptionCount(
+                hiddenControls: hidden,
+                showsFloatOnTopControl: floatOnTop,
+                showsWatchLaterControl: watchLater
+            ))
+        }
 
+        let signedIn = width()
         #expect(signedIn == 244)
-        #expect(signedIn - signedOut == 34)
-        #expect(pinnedSignedIn - signedIn == 34)
-        #expect(pinnedSignedOut == signedIn)
+        #expect(signedIn - width(watchLater: false) == 34)
+        #expect(width(floatOnTop: true) - signedIn == 34)
+        #expect(width(floatOnTop: true, watchLater: false) == signedIn)
+        #expect(signedIn - width(hidden: [.captions, .playbackSpeed]) == 68)
+        #expect(width(hidden: [.watchLater], watchLater: true) == width(watchLater: false))
+        #expect(width(hidden: Set(YouTubePlayerBarControl.options)) == 2)
     }
 
     @Test("Detached controls stay visible while the volume overlay is presented")

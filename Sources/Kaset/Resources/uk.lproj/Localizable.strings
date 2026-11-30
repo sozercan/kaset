@@ -268,6 +268,7 @@
 "Lounge" = "Lounge";
 "Lyrics" = "Текст пісні";
 "Media Keys" = "Мультимедійні клавіші";
+"Mini Player" = "Мініпрогравач";
 "Minimize" = "Згорнути";
 "Mix" = "Mix";
 "Mix tracks" = "Треки міксу";
@@ -433,7 +434,9 @@
 "Show a notification when a new track starts playing" = "Показувати сповіщення, коли починає грати новий трек";
 "Show a soft color glow, drawn from the video, behind the player" = "Показувати за програвачем м’яке кольорове сяйво з відео";
 "Show All" = "Показати все";
+"Show All Controls" = "Показати всі елементи керування";
 "Show Controls on Video" = "Показувати елементи керування на відео";
+"Show in Player Bar" = "Показувати на панелі програвача";
 "Show Large Artwork" = "Показувати велику обкладинку";
 "Show Lyrics" = "Показати текст пісні";
 "Show more comments" = "Показати більше коментарів";
@@ -739,3 +742,5 @@
 "Kaset adds these automatically after you install them." = "Kaset додасть їх автоматично після встановлення.";
 "View in App Store" = "Переглянути в App Store";
 "Installed" = "Встановлено";
+"Auto-Advance Shorts" = "Автоматично перемикати Shorts";
+"Move to the next Short when the current one ends." = "Переходити до наступного Short, коли поточний закінчиться.";

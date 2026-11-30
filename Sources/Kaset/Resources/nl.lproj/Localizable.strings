@@ -268,6 +268,7 @@
 "Lounge" = "Lounge";
 "Lyrics" = "Songteksten";
 "Media Keys" = "Mediatoetsen";
+"Mini Player" = "Minispeler";
 "Minimize" = "Minimaliseer";
 "Mix" = "Mix";
 "Mix tracks" = "Mixtracks";
@@ -433,7 +434,9 @@
 "Show a notification when a new track starts playing" = "Toon een melding wanneer een nieuw nummer begint met afspelen";
 "Show a soft color glow, drawn from the video, behind the player" = "Een zachte kleurglans uit de video achter de speler tonen";
 "Show All" = "Toon alles";
+"Show All Controls" = "Alle bedieningselementen tonen";
 "Show Controls on Video" = "Bediening op video tonen";
+"Show in Player Bar" = "Tonen in spelerbalk";
 "Show Large Artwork" = "Grote illustratie tonen";
 "Show Lyrics" = "Toon songteksten";
 "Show more comments" = "Meer reacties tonen";
@@ -739,3 +742,5 @@
 "Kaset adds these automatically after you install them." = "Kaset voegt ze automatisch toe nadat je ze hebt geïnstalleerd.";
 "View in App Store" = "Bekijk in App Store";
 "Installed" = "Geïnstalleerd";
+"Auto-Advance Shorts" = "Shorts automatisch doorspelen";
+"Move to the next Short when the current one ends." = "Ga naar de volgende Short wanneer de huidige afloopt.";

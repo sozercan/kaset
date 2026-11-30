@@ -1,4 +1,4 @@
-# ADR 0052: One-Click Installs, App Store Copies, and Automatic Updates for Catalog Extensions
+# ADR 0053: One-Click Installs, App Store Copies, and Automatic Updates for Catalog Extensions
 
 **Date:** 2026-11-29
 **Status:** Accepted

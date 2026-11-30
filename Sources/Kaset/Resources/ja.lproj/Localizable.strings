@@ -271,6 +271,7 @@
 "Lounge" = "ラウンジ";
 "Lyrics" = "歌詞";
 "Media Keys" = "メディアキー";
+"Mini Player" = "ミニプレイヤー";
 "Minimize" = "最小化";
 "Mix" = "ミックス";
 "Mix tracks" = "ミックスのトラック";
@@ -442,7 +443,9 @@
 "Shorts" = "ショート";
 "Shorts from your feed appear here." = "フィードのショートがここに表示されます。";
 "Show All" = "すべて表示";
+"Show All Controls" = "すべてのコントロールを表示";
 "Show Controls on Video" = "動画上にコントロールを表示";
+"Show in Player Bar" = "プレイヤーバーに表示";
 "Show Large Artwork" = "大きなアートワークを表示";
 "Show Lyrics" = "歌詞を表示";
 "Show Now Playing Notifications" = "再生中の通知を表示";
@@ -737,3 +740,5 @@
 "Kaset adds these automatically after you install them." = "インストールすると、Kaset に自動的に追加されます。";
 "View in App Store" = "App Store で表示";
 "Installed" = "インストール済み";
+"Auto-Advance Shorts" = "ショートを自動で次へ";
+"Move to the next Short when the current one ends." = "再生中のショートが終わったら次のショートに移動します。";

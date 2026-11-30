@@ -127,4 +127,4 @@ Click the **trash** icon next to any extension, then restart Kaset.
 
 ## Architecture
 
-See [ADR 0014](adr/0014-extensions.md) for the full architectural decision record, and [ADR 0052](adr/0052-extension-catalog-updates.md) for one-click installs, App Store copies, and automatic updates.
+See [ADR 0014](adr/0014-extensions.md) for the full architectural decision record, and [ADR 0053](adr/0053-extension-catalog-updates.md) for one-click installs, App Store copies, and automatic updates.

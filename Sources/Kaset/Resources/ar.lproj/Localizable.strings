@@ -268,6 +268,7 @@
 "Lounge" = "لاونج";
 "Lyrics" = "كلمات الأغنية";
 "Media Keys" = "مفاتيح الوسائط";
+"Mini Player" = "المشغّل المصغّر";
 "Minimize" = "تصغير";
 "Mix" = "مزيج";
 "Mix tracks" = "مقاطع المزيج";
@@ -433,7 +434,9 @@
 "Show a notification when a new track starts playing" = "إظهار إشعار عند بدء تشغيل مقطع جديد";
 "Show a soft color glow, drawn from the video, behind the player" = "إظهار توهج لوني ناعم مستمد من الفيديو خلف المشغّل";
 "Show All" = "عرض الكل";
+"Show All Controls" = "إظهار كل عناصر التحكم";
 "Show Controls on Video" = "إظهار عناصر التحكم على الفيديو";
+"Show in Player Bar" = "إظهار في شريط المشغّل";
 "Show Large Artwork" = "إظهار العمل الفني الكبير";
 "Show Lyrics" = "إظهار الكلمات";
 "Show more comments" = "إظهار المزيد من التعليقات";
@@ -739,3 +742,5 @@
 "Kaset adds these automatically after you install them." = "يضيف Kaset هذه الإضافات تلقائيًا بعد تثبيتها.";
 "View in App Store" = "عرض في App Store";
 "Installed" = "مثبّتة";
+"Auto-Advance Shorts" = "التقدم التلقائي في Shorts";
+"Move to the next Short when the current one ends." = "الانتقال إلى المقطع القصير التالي عند انتهاء المقطع الحالي.";

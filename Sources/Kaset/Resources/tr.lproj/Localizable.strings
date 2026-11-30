@@ -268,6 +268,7 @@
 "Lounge" = "Lounge";
 "Lyrics" = "Şarkı Sözleri";
 "Media Keys" = "Medya Tuşları";
+"Mini Player" = "Mini oynatıcı";
 "Minimize" = "Küçült";
 "Mix" = "Mix";
 "Mix tracks" = "Miks parçaları";
@@ -433,7 +434,9 @@
 "Show a notification when a new track starts playing" = "Yeni bir parça çalmaya başladığında bildirim göster";
 "Show a soft color glow, drawn from the video, behind the player" = "Oynatıcının arkasında videodan alınan yumuşak bir renk parıltısı göster";
 "Show All" = "Tümünü Göster";
+"Show All Controls" = "Tüm Denetimleri Göster";
 "Show Controls on Video" = "Kontrolleri Videonun Üzerinde Göster";
+"Show in Player Bar" = "Oynatıcı Çubuğunda Göster";
 "Show Large Artwork" = "Büyük kapak görselini göster";
 "Show Lyrics" = "Şarkı Sözlerini Göster";
 "Show more comments" = "Daha fazla yorum göster";
@@ -739,3 +742,5 @@
 "Kaset adds these automatically after you install them." = "Yükledikten sonra Kaset bunları otomatik olarak ekler.";
 "View in App Store" = "App Store’da Görüntüle";
 "Installed" = "Yüklü";
+"Auto-Advance Shorts" = "Shorts'ları Otomatik İlerlet";
+"Move to the next Short when the current one ends." = "Geçerli Short bittiğinde sonrakine geç.";

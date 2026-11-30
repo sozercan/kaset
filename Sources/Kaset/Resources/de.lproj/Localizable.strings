@@ -268,6 +268,7 @@
 "Lounge" = "Lounge";
 "Lyrics" = "Songtext";
 "Media Keys" = "Medientasten";
+"Mini Player" = "Miniplayer";
 "Minimize" = "Minimieren";
 "Mix" = "Mix";
 "Mix tracks" = "Mix-Titel";
@@ -433,7 +434,9 @@
 "Show a notification when a new track starts playing" = "Eine Mitteilung anzeigen, wenn ein neuer Titel abgespielt wird";
 "Show a soft color glow, drawn from the video, behind the player" = "Einen weichen Farbschimmer aus dem Video hinter dem Player anzeigen";
 "Show All" = "Alle anzeigen";
+"Show All Controls" = "Alle Steuerelemente anzeigen";
 "Show Controls on Video" = "Steuerelemente auf dem Video anzeigen";
+"Show in Player Bar" = "In der Player-Leiste anzeigen";
 "Show Large Artwork" = "Großes Artwork anzeigen";
 "Show Lyrics" = "Songtext anzeigen";
 "Show more comments" = "Mehr Kommentare anzeigen";
@@ -739,3 +742,5 @@
 "Kaset adds these automatically after you install them." = "Kaset fügt sie automatisch hinzu, nachdem du sie installiert hast.";
 "View in App Store" = "Im App Store anzeigen";
 "Installed" = "Installiert";
+"Auto-Advance Shorts" = "Shorts automatisch weiterschalten";
+"Move to the next Short when the current one ends." = "Zum nächsten Short wechseln, wenn der aktuelle endet.";

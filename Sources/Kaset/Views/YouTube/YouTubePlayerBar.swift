@@ -4,18 +4,11 @@ struct YouTubePlayerBar: View {
     private static let brandAccent = PackageResourceLookup.brandAccent
     private static let fullVideoDetailsWidth: CGFloat = 294
     private static let compactVideoDetailsWidth: CGFloat = 141
-    private static let baseYouTubeOptionsWidth: CGFloat = 244
     private static let optionButtonSlotWidth: CGFloat = 28 + 6
 
     private static let baseHiddenVideoDetailsBreakpoint: CGFloat = 614
 
     private static let hiddenDetailsLeadingInset: CGFloat = 16
-
-    private struct ChapterProgressSpan {
-        let chapter: YouTubeChapter
-        let start: TimeInterval
-        let end: TimeInterval
-    }
 
     @Environment(AuthService.self) private var authService
     @Environment(YouTubePlayerService.self) private var youtubePlayer
@@ -166,52 +159,66 @@ struct YouTubePlayerBar: View {
                 .frame(maxWidth: .infinity, minHeight: 29, maxHeight: 29, alignment: .leading)
             }
 
-            if self.hasPersonalAccount {
+            if self.hasPersonalAccount, self.isVisible(.like) || self.isVisible(.dislike) {
                 HStack(spacing: 6) {
-                    PlayerBarIconButton(
-                        action: {
-                            Task {
-                                await self.youtubePlayer.toggleLike()
-                            }
-                        },
-                        isSelected: self.youtubePlayer.currentRating == .like,
-                        accessibilityID: AccessibilityID.YouTubeContent.watchLikeButton,
-                        accessibilityLabel: String(localized: "Like"),
-                        icon: {
-                            Image(systemName: self.youtubePlayer.currentRating == .like ? "hand.thumbsup.fill" : "hand.thumbsup")
-                                .font(.system(size: 16, weight: .regular))
-                                .frame(width: 10, height: 16)
-                                .foregroundStyle(self.youtubePlayer.currentRating == .like ? Self.brandAccent : .primary)
-                                .contentTransition(.symbolEffect(.replace))
-                        }
-                    )
-                    .symbolEffect(.bounce, value: self.youtubePlayer.currentRating == .like)
-                    .disabled(self.youtubePlayer.currentVideo == nil)
-
-                    PlayerBarIconButton(
-                        action: {
-                            Task {
-                                await self.youtubePlayer.toggleDislike()
-                            }
-                        },
-                        isSelected: self.youtubePlayer.currentRating == .dislike,
-                        accessibilityID: AccessibilityID.YouTubeContent.watchDislikeButton,
-                        accessibilityLabel: String(localized: "Dislike"),
-                        icon: {
-                            Image(systemName: self.youtubePlayer.currentRating == .dislike ? "hand.thumbsdown.fill" : "hand.thumbsdown")
-                                .font(.system(size: 16, weight: .regular))
-                                .frame(width: 10, height: 16)
-                                .foregroundStyle(self.youtubePlayer.currentRating == .dislike ? Self.brandAccent : .primary)
-                                .contentTransition(.symbolEffect(.replace))
-                        }
-                    )
-                    .symbolEffect(.bounce, value: self.youtubePlayer.currentRating == .dislike)
-                    .disabled(self.youtubePlayer.currentVideo == nil)
+                    if self.isVisible(.like) {
+                        self.likeButton
+                    }
+                    if self.isVisible(.dislike) {
+                        self.dislikeButton
+                    }
+                }
+                .contextMenu {
+                    self.playerBarCustomizationMenu
                 }
             }
         }
         .padding(.leading, 14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+
+    private var likeButton: some View {
+        PlayerBarIconButton(
+            action: {
+                Task {
+                    await self.youtubePlayer.toggleLike()
+                }
+            },
+            isSelected: self.youtubePlayer.currentRating == .like,
+            accessibilityID: AccessibilityID.YouTubeContent.watchLikeButton,
+            accessibilityLabel: String(localized: "Like"),
+            icon: {
+                Image(systemName: self.youtubePlayer.currentRating == .like ? "hand.thumbsup.fill" : "hand.thumbsup")
+                    .font(.system(size: 16, weight: .regular))
+                    .frame(width: 10, height: 16)
+                    .foregroundStyle(self.youtubePlayer.currentRating == .like ? Self.brandAccent : .primary)
+                    .contentTransition(.symbolEffect(.replace))
+            }
+        )
+        .symbolEffect(.bounce, value: self.youtubePlayer.currentRating == .like)
+        .disabled(self.youtubePlayer.currentVideo == nil)
+    }
+
+    private var dislikeButton: some View {
+        PlayerBarIconButton(
+            action: {
+                Task {
+                    await self.youtubePlayer.toggleDislike()
+                }
+            },
+            isSelected: self.youtubePlayer.currentRating == .dislike,
+            accessibilityID: AccessibilityID.YouTubeContent.watchDislikeButton,
+            accessibilityLabel: String(localized: "Dislike"),
+            icon: {
+                Image(systemName: self.youtubePlayer.currentRating == .dislike ? "hand.thumbsdown.fill" : "hand.thumbsdown")
+                    .font(.system(size: 16, weight: .regular))
+                    .frame(width: 10, height: 16)
+                    .foregroundStyle(self.youtubePlayer.currentRating == .dislike ? Self.brandAccent : .primary)
+                    .contentTransition(.symbolEffect(.replace))
+            }
+        )
+        .symbolEffect(.bounce, value: self.youtubePlayer.currentRating == .dislike)
+        .disabled(self.youtubePlayer.currentVideo == nil)
     }
 
     private var currentVideoGlowSources: [URL] {
@@ -280,7 +287,7 @@ struct YouTubePlayerBar: View {
 
     private var youtubeTransportControls: some View {
         HStack(spacing: 6) {
-            if !self.isLive {
+            if !self.isLive, self.isVisible(.seekBackward) {
                 self.youtubeSeekButton(isForward: false)
             }
 
@@ -302,25 +309,34 @@ struct YouTubePlayerBar: View {
             .compatGlassID("youtubePlayPause", in: self.playerNamespace)
             .disabled(self.youtubePlayer.currentVideo == nil)
 
-            if !self.isLive {
+            if !self.isLive, self.isVisible(.seekForward) {
                 self.youtubeSeekButton(isForward: true)
             }
 
-            PlayerBarIconButton(
-                action: self.toggleYouTubeVolumeOverlay,
-                accessibilityLabel: String(localized: "Volume"),
-                accessibilityValue: "\(Int(self.displayedVolume * 100))%",
-                icon: {
-                    Image(systemName: self.volumeIcon)
-                        .font(.system(size: 15, weight: .regular))
-                        .frame(width: 10, height: 15)
-                        .foregroundStyle(.primary)
-                        .contentTransition(.symbolEffect(.replace))
-                }
-            )
-            .playerBarVolumeOverlay(isPresented: self.$showsVolumeOverlay) {
-                self.youtubeVolumeOverlay
+            if self.isVisible(.volume) {
+                self.volumeButton
             }
+        }
+        .contextMenu {
+            self.playerBarCustomizationMenu
+        }
+    }
+
+    private var volumeButton: some View {
+        PlayerBarIconButton(
+            action: self.toggleYouTubeVolumeOverlay,
+            accessibilityLabel: String(localized: "Volume"),
+            accessibilityValue: "\(Int(self.displayedVolume * 100))%",
+            icon: {
+                Image(systemName: self.volumeIcon)
+                    .font(.system(size: 15, weight: .regular))
+                    .frame(width: 10, height: 15)
+                    .foregroundStyle(.primary)
+                    .contentTransition(.symbolEffect(.replace))
+            }
+        )
+        .playerBarVolumeOverlay(isPresented: self.$showsVolumeOverlay) {
+            self.youtubeVolumeOverlay
         }
     }
 
@@ -345,95 +361,138 @@ struct YouTubePlayerBar: View {
         .disabled(!self.canSeek)
     }
 
+    @ViewBuilder
     private var youtubeOptionsSection: some View {
+        if self.visibleOptionCount > 0 {
+            self.youtubeOptionButtons
+        } else {
+            Color.clear
+                .accessibilityHidden(true)
+        }
+    }
+
+    private var youtubeOptionButtons: some View {
         HStack(spacing: 6) {
-            PlayerBarIconButton(
-                action: self.openYouTubeFullView,
-                accessibilityID: AccessibilityID.YouTubeContent.watchFullView,
-                accessibilityLabel: self.youtubePlayer.isWindowFullscreen
-                    ? String(localized: "Exit full view")
-                    : String(localized: "Full view"),
-                icon: {
-                    Image(
-                        systemName: self.youtubePlayer.isWindowFullscreen
-                            ? "arrow.down.right.and.arrow.up.left"
-                            : "arrow.up.left.and.arrow.down.right"
-                    )
-                    .font(.system(size: 15, weight: .regular))
-                    .frame(width: 16, height: 16)
-                    .foregroundStyle(.primary)
-                }
-            )
-            .disabled(self.youtubePlayer.currentVideo == nil)
-
-            if self.hasPersonalAccount {
-                PlayerBarIconButton(
-                    action: {
-                        Task {
-                            await self.youtubePlayer.toggleWatchLater()
-                        }
-                    },
-                    isSelected: self.youtubePlayer.isInWatchLater,
-                    accessibilityID: AccessibilityID.YouTubeContent.watchLaterButton,
-                    accessibilityLabel: String(localized: "Add to Watch Later"),
-                    icon: {
-                        Image(systemName: self.youtubePlayer.isInWatchLater ? "clock.fill" : "clock")
-                            .font(.system(size: 15, weight: .regular))
-                            .frame(width: 16, height: 16)
-                            .foregroundStyle(self.youtubePlayer.isInWatchLater ? Self.brandAccent : .primary)
-                            .contentTransition(.symbolEffect(.replace))
-                    }
-                )
-                .symbolEffect(.bounce, value: self.youtubePlayer.isInWatchLater)
-                .disabled(self.youtubePlayer.currentVideo == nil)
+            if self.isVisible(.fullView) {
+                self.fullViewButton
             }
 
-            PlayerBarIconButton(
-                action: {
-                    HapticService.toggle()
-                    self.youtubePlayer.showAirPlayPicker(at: self.airPlayAnchor.screenPoint)
-                },
-                accessibilityLabel: String(localized: "AirPlay"),
-                icon: {
-                    Image(systemName: "airplayvideo")
-                        .font(.system(size: 16, weight: .regular))
-                        .frame(width: 10, height: 16)
-                        .foregroundStyle(.primary)
-                }
-            )
-            .background {
-                AirPlayPickerAnchorView(anchor: self.airPlayAnchor)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
+            if self.showsWatchLaterControl {
+                self.watchLaterButton
             }
-            .disabled(self.youtubePlayer.currentVideo == nil)
 
-            self.compactCaptionsMenu
-            self.compactPlaybackRateMenu
-            self.compactSettingsMenu
+            if self.isVisible(.airPlay) {
+                self.airPlayButton
+            }
+
+            if self.isVisible(.captions) {
+                self.compactCaptionsMenu
+            }
+
+            if self.isVisible(.playbackSpeed) {
+                self.compactPlaybackRateMenu
+            }
+
+            if self.isVisible(.videoSettings) {
+                self.compactSettingsMenu
+            }
 
             if self.showsFloatOnTopControl {
                 self.youtubeFloatOnTopButton
             }
 
-            PlayerBarIconButton(
-                action: self.toggleYouTubePictureInPicture,
-                isSelected: self.youtubePlayer.surfaceLocation == .floating,
-                accessibilityID: AccessibilityID.YouTubeContent.watchPictureInPicture,
-                accessibilityLabel: self.youtubePlayer.surfaceLocation == .floating
-                    ? String(localized: "Pop video back into Kaset")
-                    : String(localized: "Picture in Picture")
-            ) {
-                Image(systemName: self.youtubePlayer.surfaceLocation == .floating ? "pip.exit" : "pip.enter")
-                    .font(.system(size: 15, weight: .regular))
-                    .frame(width: 13, height: 14)
-                    .foregroundStyle(self.youtubePlayer.surfaceLocation == .floating ? Self.brandAccent : .primary)
-                    .contentTransition(.symbolEffect(.replace))
+            if self.isVisible(.pictureInPicture) {
+                self.pictureInPictureButton
             }
-            .disabled(self.youtubePlayer.currentVideo == nil || self.youtubePlayer.isWindowFullscreen)
         }
         .padding(.trailing, 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+        .contextMenu {
+            self.playerBarCustomizationMenu
+        }
+    }
+
+    private var fullViewButton: some View {
+        PlayerBarIconButton(
+            action: self.openYouTubeFullView,
+            accessibilityID: AccessibilityID.YouTubeContent.watchFullView,
+            accessibilityLabel: self.youtubePlayer.isWindowFullscreen
+                ? String(localized: "Exit full view")
+                : String(localized: "Full view"),
+            icon: {
+                Image(
+                    systemName: self.youtubePlayer.isWindowFullscreen
+                        ? "arrow.down.right.and.arrow.up.left"
+                        : "arrow.up.left.and.arrow.down.right"
+                )
+                .font(.system(size: 15, weight: .regular))
+                .frame(width: 16, height: 16)
+                .foregroundStyle(.primary)
+            }
+        )
+        .disabled(self.youtubePlayer.currentVideo == nil)
+    }
+
+    private var watchLaterButton: some View {
+        PlayerBarIconButton(
+            action: {
+                Task {
+                    await self.youtubePlayer.toggleWatchLater()
+                }
+            },
+            isSelected: self.youtubePlayer.isInWatchLater,
+            accessibilityID: AccessibilityID.YouTubeContent.watchLaterButton,
+            accessibilityLabel: String(localized: "Add to Watch Later"),
+            icon: {
+                Image(systemName: self.youtubePlayer.isInWatchLater ? "clock.fill" : "clock")
+                    .font(.system(size: 15, weight: .regular))
+                    .frame(width: 16, height: 16)
+                    .foregroundStyle(self.youtubePlayer.isInWatchLater ? Self.brandAccent : .primary)
+                    .contentTransition(.symbolEffect(.replace))
+            }
+        )
+        .symbolEffect(.bounce, value: self.youtubePlayer.isInWatchLater)
+        .disabled(self.youtubePlayer.currentVideo == nil)
+    }
+
+    private var airPlayButton: some View {
+        PlayerBarIconButton(
+            action: {
+                HapticService.toggle()
+                self.youtubePlayer.showAirPlayPicker(at: self.airPlayAnchor.screenPoint)
+            },
+            accessibilityLabel: String(localized: "AirPlay"),
+            icon: {
+                Image(systemName: "airplayvideo")
+                    .font(.system(size: 16, weight: .regular))
+                    .frame(width: 10, height: 16)
+                    .foregroundStyle(.primary)
+            }
+        )
+        .background {
+            AirPlayPickerAnchorView(anchor: self.airPlayAnchor)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+        .disabled(self.youtubePlayer.currentVideo == nil)
+    }
+
+    private var pictureInPictureButton: some View {
+        PlayerBarIconButton(
+            action: self.toggleYouTubePictureInPicture,
+            isSelected: self.youtubePlayer.surfaceLocation == .floating,
+            accessibilityID: AccessibilityID.YouTubeContent.watchPictureInPicture,
+            accessibilityLabel: self.youtubePlayer.surfaceLocation == .floating
+                ? String(localized: "Pop video back into Kaset")
+                : String(localized: "Picture in Picture")
+        ) {
+            Image(systemName: self.youtubePlayer.surfaceLocation == .floating ? "pip.exit" : "pip.enter")
+                .font(.system(size: 15, weight: .regular))
+                .frame(width: 13, height: 14)
+                .foregroundStyle(self.youtubePlayer.surfaceLocation == .floating ? Self.brandAccent : .primary)
+                .contentTransition(.symbolEffect(.replace))
+        }
+        .disabled(self.youtubePlayer.currentVideo == nil || self.youtubePlayer.isWindowFullscreen)
     }
 
     private var compactCaptionsMenu: some View {
@@ -624,59 +683,6 @@ struct YouTubePlayerBar: View {
         )
     }
 
-    static func chapterProgressSegments(
-        chapters: [YouTubeChapter],
-        duration: TimeInterval
-    ) -> [PlayerBarProgressSegment] {
-        guard duration.isFinite, duration > 0 else { return [] }
-
-        let sortedChapters = chapters
-            .filter { chapter in
-                chapter.startTime.isFinite
-                    && chapter.startTime >= 0
-                    && chapter.startTime < duration
-            }
-            .sorted { lhs, rhs in
-                if lhs.startTime != rhs.startTime {
-                    return lhs.startTime < rhs.startTime
-                }
-                return lhs.title < rhs.title
-            }
-
-        var uniqueChapters: [YouTubeChapter] = []
-        for chapter in sortedChapters where uniqueChapters.last?.startTime != chapter.startTime {
-            uniqueChapters.append(chapter)
-        }
-
-        let resolvedChapters: [ChapterProgressSpan] = uniqueChapters.enumerated().compactMap { index, chapter in
-            let start = chapter.startTime
-            let nextStart = uniqueChapters.indices.contains(index + 1)
-                ? uniqueChapters[index + 1].startTime
-                : duration
-            let upperBound = min(nextStart, duration)
-            let explicitEnd = chapter.endTime.flatMap { endTime in
-                endTime.isFinite && endTime > start ? endTime : nil
-            }
-            let end = min(explicitEnd ?? upperBound, upperBound)
-            guard end > start else { return nil }
-            return ChapterProgressSpan(chapter: chapter, start: start, end: end)
-        }
-
-        let count = resolvedChapters.count
-        return resolvedChapters.enumerated().map { index, resolved in
-            PlayerBarProgressSegment(
-                id: resolved.chapter.id,
-                start: resolved.start / duration,
-                end: resolved.end / duration,
-                index: index,
-                count: count,
-                title: resolved.chapter.title,
-                itemLabel: String(localized: "Chapter"),
-                rangeText: "\(Self.formatTime(resolved.start)) – \(Self.formatTime(resolved.end))"
-            )
-        }
-    }
-
     private var isLive: Bool {
         self.youtubePlayer.currentVideo?.isLive == true
     }
@@ -756,10 +762,15 @@ extension YouTubePlayerBar {
             + (showsFloatOnTopControl ? self.optionButtonSlotWidth : 0)
     }
 
-    static func optionsWidth(showsFloatOnTopControl: Bool, showsWatchLaterControl: Bool) -> CGFloat {
-        self.baseYouTubeOptionsWidth
-            + (showsFloatOnTopControl ? self.optionButtonSlotWidth : 0)
-            - (showsWatchLaterControl ? 0 : self.optionButtonSlotWidth)
+    static func visibleOptionCount(
+        hiddenControls: Set<YouTubePlayerBarControl>,
+        showsFloatOnTopControl: Bool,
+        showsWatchLaterControl: Bool
+    ) -> Int {
+        let visibleOptions = YouTubePlayerBarControl.options.count { control in
+            !hiddenControls.contains(control) && (control != .watchLater || showsWatchLaterControl)
+        }
+        return visibleOptions + (showsFloatOnTopControl ? 1 : 0)
     }
 }
 
@@ -770,18 +781,6 @@ private extension YouTubePlayerBar {
             guard let url, seen.insert(url).inserted else { return nil }
             return url
         }
-    }
-
-    static func formatTime(_ seconds: Double) -> String {
-        guard seconds.isFinite, seconds >= 0 else { return "0:00" }
-        let total = Int(seconds)
-        let hours = total / 3600
-        let mins = (total % 3600) / 60
-        let secs = total % 60
-        if hours > 0 {
-            return String(format: "%d:%02d:%02d", hours, mins, secs)
-        }
-        return String(format: "%d:%02d", mins, secs)
     }
 
     var hasPersonalAccount: Bool {
@@ -811,10 +810,31 @@ private extension YouTubePlayerBar {
     }
 
     var youtubeOptionsWidth: CGFloat {
-        Self.optionsWidth(
+        PlayerBarLayout.playbackOptionsWidth(visibleCount: self.visibleOptionCount)
+    }
+
+    var visibleOptionCount: Int {
+        Self.visibleOptionCount(
+            hiddenControls: self.settings.hiddenYouTubePlayerBarControls,
             showsFloatOnTopControl: self.showsFloatOnTopControl,
             showsWatchLaterControl: self.hasPersonalAccount
         )
+    }
+
+    var showsWatchLaterControl: Bool {
+        self.hasPersonalAccount && self.isVisible(.watchLater)
+    }
+
+    func isVisible(_ control: YouTubePlayerBarControl) -> Bool {
+        !self.settings.hiddenYouTubePlayerBarControls.contains(control)
+    }
+
+    var playerBarCustomizationMenu: some View {
+        PlayerBarCustomizationMenu(hiddenControls: self.$settings.hiddenYouTubePlayerBarControls) { control in
+            if control == .volume {
+                self.showsVolumeOverlay = false
+            }
+        }
     }
 
     var showsFloatOnTopControl: Bool {

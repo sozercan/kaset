@@ -275,6 +275,7 @@
 "Lounge" = "慵懶";
 "Lyrics" = "歌詞";
 "Media Keys" = "媒體鍵";
+"Mini Player" = "迷你播放器";
 "Minimize" = "縮到最小";
 "Mix" = "合輯";
 "Mix tracks" = "合輯曲目";
@@ -444,7 +445,9 @@
 "Shorts" = "Shorts";
 "Shorts from your feed appear here." = "你的動態中的 Shorts 會顯示在這裡。";
 "Show All" = "顯示全部";
+"Show All Controls" = "顯示所有控制項目";
 "Show Controls on Video" = "在影片上顯示控制項目";
+"Show in Player Bar" = "在播放列中顯示";
 "Show Large Artwork" = "顯示大尺寸封面";
 "Show Lyrics" = "顯示歌詞";
 "Show Now Playing Notifications" = "顯示正在播放通知";
@@ -738,3 +741,5 @@
 "Kaset adds these automatically after you install them." = "安裝後，Kaset 會自動加入。";
 "View in App Store" = "在 App Store 中檢視";
 "Installed" = "已安裝";
+"Auto-Advance Shorts" = "自動播放下一個 Shorts";
+"Move to the next Short when the current one ends." = "目前的 Shorts 播放結束後跳到下一個。";
