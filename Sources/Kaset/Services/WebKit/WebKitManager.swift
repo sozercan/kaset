@@ -164,6 +164,7 @@ final class WebKitManager: NSObject, WebKitManagerProtocol {
             }
             let context = WKWebExtensionContext(for: webExtension)
             context.uniqueIdentifier = id
+            context.hasAccessToPrivateData = true
 
             self.extensionContexts[id] = context
 
