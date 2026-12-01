@@ -105,6 +105,20 @@ struct NavigationSwipeTracker: Equatable {
 struct NavigationSwipeBackAction: @unchecked Sendable {
     let canGoBack: @MainActor () -> Bool
     let goBack: @MainActor () -> Void
+    let canGoForward: @MainActor () -> Bool
+    let goForward: @MainActor () -> Void
+
+    init(
+        canGoBack: @escaping @MainActor () -> Bool,
+        goBack: @escaping @MainActor () -> Void,
+        canGoForward: @escaping @MainActor () -> Bool = { false },
+        goForward: @escaping @MainActor () -> Void = {}
+    ) {
+        self.canGoBack = canGoBack
+        self.goBack = goBack
+        self.canGoForward = canGoForward
+        self.goForward = goForward
+    }
 }
 
 extension EnvironmentValues {
@@ -113,21 +127,19 @@ extension EnvironmentValues {
 }
 
 extension View {
-    func navigationSwipeBack(path: Binding<NavigationPath>) -> some View {
-        self.environment(
-            \.navigationSwipeBackAction,
-            NavigationSwipeBackAction(
-                canGoBack: { !path.wrappedValue.isEmpty },
-                goBack: {
-                    guard !path.wrappedValue.isEmpty else { return }
-                    path.wrappedValue.removeLast()
-                }
-            )
-        )
+    func navigationSwipeBack(path: Binding<NavigationPath>, resetID: AnyHashable? = nil) -> some View {
+        self.modifier(NavigationHistoryModifier(path: path, resetID: resetID))
     }
 
     func navigationSwipeBackTarget(_ action: NavigationSwipeBackAction?) -> some View {
         self.modifier(NavigationSwipeBackTargetModifier(action: action))
+    }
+
+    func navigationMouseForwardOverride(
+        isActive: Bool,
+        goForward: @escaping @MainActor () -> Void
+    ) -> some View {
+        self.modifier(NavigationMouseForwardOverrideModifier(isActive: isActive, goForward: goForward))
     }
 
     func swipeBackNavigationDestination<D: Hashable>(
@@ -135,6 +147,90 @@ extension View {
         @ViewBuilder destination: @escaping (D) -> some View
     ) -> some View {
         self.modifier(SwipeBackNavigationDestinationModifier(destination: destination))
+    }
+}
+
+private struct NavigationPathSyncState: Equatable {
+    let path: NavigationPath
+    let resetID: AnyHashable?
+}
+
+private struct NavigationHistoryModifier: ViewModifier {
+    @Binding var path: NavigationPath
+    let resetID: AnyHashable?
+
+    @Environment(\.navigationSwipeBackSuspended) private var isSuspended
+    @State private var historyController = NavigationPathHistoryController()
+
+    private var action: NavigationSwipeBackAction {
+        let pathBinding = self.$path
+        let controller = self.historyController
+        return NavigationSwipeBackAction(
+            canGoBack: { !pathBinding.wrappedValue.isEmpty },
+            goBack: { controller.goBack(path: pathBinding) },
+            canGoForward: { controller.canGoForward },
+            goForward: { controller.goForward(path: pathBinding) }
+        )
+    }
+
+    func body(content: Content) -> some View {
+        let action = self.action
+        content
+            .environment(\.navigationSwipeBackAction, action)
+            .background {
+                if !self.isSuspended {
+                    NavigationSwipeTarget(
+                        action: action,
+                        priority: .stackRoot,
+                        supportsSwipe: false,
+                        onProgress: { _ in }
+                    )
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                }
+            }
+            .onChange(
+                of: NavigationPathSyncState(path: self.path, resetID: self.resetID),
+                initial: true
+            ) { oldState, newState in
+                if oldState == newState {
+                    self.historyController.syncInitial(newState.path)
+                } else if oldState.resetID != newState.resetID {
+                    self.historyController.reset(to: newState.path)
+                } else {
+                    self.historyController.recordExternalChange(from: oldState.path, to: newState.path)
+                }
+            }
+    }
+}
+
+private struct NavigationMouseForwardOverrideModifier: ViewModifier {
+    let isActive: Bool
+    let goForward: @MainActor () -> Void
+
+    @Environment(\.navigationSwipeBackAction) private var swipeBackAction
+    @Environment(\.navigationSwipeBackSuspended) private var isSuspended
+
+    func body(content: Content) -> some View {
+        content.background {
+            if self.isActive, !self.isSuspended {
+                let backAction = self.swipeBackAction
+                let forwardAction = self.goForward
+                NavigationSwipeTarget(
+                    action: NavigationSwipeBackAction(
+                        canGoBack: { backAction?.canGoBack() ?? false },
+                        goBack: { backAction?.goBack() },
+                        canGoForward: { true },
+                        goForward: forwardAction
+                    ),
+                    priority: .presentedOverride,
+                    supportsSwipe: false,
+                    onProgress: { _ in }
+                )
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+        }
     }
 }
 
@@ -162,11 +258,12 @@ private struct NavigationSwipeBackTargetModifier: ViewModifier {
         content
             .environment(\.navigationSwipeBackAction, self.action)
             .background {
-                if let action = self.action, self.settings.swipeToGoBackEnabled, !self.isSuspended {
+                if let action = self.action, !self.isSuspended {
                     NavigationSwipeTarget(
-                        canGoBack: action.canGoBack,
-                        onProgress: { self.progress = $0 },
-                        onGoBack: action.goBack
+                        action: action,
+                        priority: .pushedPage,
+                        supportsSwipe: self.settings.swipeToGoBackEnabled,
+                        onProgress: { self.progress = $0 }
                     )
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
@@ -222,9 +319,10 @@ private struct NavigationSwipeIndicator: View {
 }
 
 private struct NavigationSwipeTarget: NSViewRepresentable {
-    let canGoBack: @MainActor () -> Bool
+    let action: NavigationSwipeBackAction
+    let priority: NavigationTargetPriority
+    let supportsSwipe: Bool
     let onProgress: @MainActor (CGFloat?) -> Void
-    let onGoBack: @MainActor () -> Void
 
     func makeNSView(context _: Context) -> NavigationSwipeTargetView {
         let view = NavigationSwipeTargetView(frame: .zero)
@@ -243,9 +341,17 @@ private struct NavigationSwipeTarget: NSViewRepresentable {
     }
 
     private func update(_ view: NavigationSwipeTargetView) {
-        view.canGoBack = self.canGoBack
+        let wasSwipeEnabled = view.supportsSwipe
+        view.canGoBack = self.action.canGoBack
+        view.onGoBack = self.action.goBack
+        view.canGoForward = self.action.canGoForward
+        view.onGoForward = self.action.goForward
+        view.priority = self.priority
+        view.supportsSwipe = self.supportsSwipe
         view.onProgress = self.onProgress
-        view.onGoBack = self.onGoBack
+        if wasSwipeEnabled, !self.supportsSwipe {
+            NavigationSwipeMonitor.shared.cancelSwipeIfActive(for: view)
+        }
     }
 }
 
@@ -254,19 +360,45 @@ final class NavigationSwipeTargetView: NSView {
     var canGoBack: (@MainActor () -> Bool)?
     var onProgress: (@MainActor (CGFloat?) -> Void)?
     var onGoBack: (@MainActor () -> Void)?
+    var canGoForward: (@MainActor () -> Bool)?
+    var onGoForward: (@MainActor () -> Void)?
+    var priority: NavigationTargetPriority = .pushedPage
+    var supportsSwipe = true
 
     override func hitTest(_: NSPoint) -> NSView? {
         nil
     }
 
-    func contains(_ event: NSEvent) -> Bool {
-        guard let window = self.window,
-              event.window === window,
+    func contains(window: NSWindow?, locationInWindow: NSPoint) -> Bool {
+        guard let viewWindow = self.window,
+              window === viewWindow,
               !self.isHiddenOrHasHiddenAncestor
         else {
             return false
         }
-        return self.bounds.contains(self.convert(event.locationInWindow, from: nil))
+        return self.bounds.contains(self.convert(locationInWindow, from: nil))
+    }
+
+    func contains(_ event: NSEvent) -> Bool {
+        self.contains(window: event.window, locationInWindow: event.locationInWindow)
+    }
+
+    func canNavigate(_ direction: NavigationDirection) -> Bool {
+        switch direction {
+        case .back:
+            self.canGoBack?() ?? false
+        case .forward:
+            self.canGoForward?() ?? false
+        }
+    }
+
+    func navigate(_ direction: NavigationDirection) {
+        switch direction {
+        case .back:
+            self.onGoBack?()
+        case .forward:
+            self.onGoForward?()
+        }
     }
 }
 
@@ -274,6 +406,7 @@ final class NavigationSwipeTargetView: NSView {
 final class NavigationSwipeMonitor {
     static let shared = NavigationSwipeMonitor()
 
+    private let installsEventMonitor: Bool
     private var targets: [WeakTarget] = []
     private var monitor: Any?
     private var tracker = NavigationSwipeTracker()
@@ -281,9 +414,14 @@ final class NavigationSwipeMonitor {
     private var swallowsMomentum = false
     private var contentSawGesture = false
     private var lastTrackedBack: ContinuousClock.Instant?
+    private var consumedMouseButtons: Set<Int> = []
 
     private struct WeakTarget {
         weak var view: NavigationSwipeTargetView?
+    }
+
+    init(installsEventMonitor: Bool = true) {
+        self.installsEventMonitor = installsEventMonitor
     }
 
     func register(_ view: NavigationSwipeTargetView) {
@@ -300,23 +438,80 @@ final class NavigationSwipeMonitor {
         }
     }
 
+    func cancelSwipeIfActive(for view: NavigationSwipeTargetView) {
+        guard self.activeTarget === view else { return }
+        self.cancelActiveSwipe()
+    }
+
     private func installIfNeeded() {
-        guard self.monitor == nil else { return }
-        self.monitor = NSEvent.addLocalMonitorForEvents(matching: [.scrollWheel, .swipe]) { [weak self] event in
+        guard self.installsEventMonitor, self.monitor == nil else { return }
+        self.monitor = NSEvent.addLocalMonitorForEvents(
+            matching: [.scrollWheel, .swipe, .otherMouseDown, .otherMouseUp]
+        ) { [weak self] event in
             guard let self else { return event }
             return self.handle(event) ? nil : event
         }
     }
 
-    private func handle(_ event: NSEvent) -> Bool {
+    func handle(_ event: NSEvent) -> Bool {
         switch event.type {
         case .swipe:
             self.handleThreeFingerSwipe(event)
         case .scrollWheel:
             self.handleScroll(event)
+        case .otherMouseDown:
+            self.handleOtherMouseDown(event)
+        case .otherMouseUp:
+            self.handleOtherMouseUp(event)
         default:
             false
         }
+    }
+
+    private func handleOtherMouseDown(_ event: NSEvent) -> Bool {
+        self.handleMouseDown(
+            buttonNumber: event.buttonNumber,
+            modifierFlags: event.modifierFlags,
+            window: event.window,
+            locationInWindow: event.locationInWindow
+        )
+    }
+
+    func handleMouseDown(
+        buttonNumber: Int,
+        modifierFlags: NSEvent.ModifierFlags,
+        window: NSWindow?,
+        locationInWindow: NSPoint
+    ) -> Bool {
+        guard let direction = NavigationMouseButton.direction(
+            buttonNumber: buttonNumber,
+            modifierFlags: modifierFlags
+        ),
+            let target = self.mouseTarget(in: window, locationInWindow: locationInWindow),
+            target.canNavigate(direction)
+        else {
+            return false
+        }
+        self.cancelActiveSwipe()
+        self.consumedMouseButtons.insert(buttonNumber)
+        target.navigate(direction)
+        return true
+    }
+
+    private func handleOtherMouseUp(_ event: NSEvent) -> Bool {
+        self.handleMouseUp(buttonNumber: event.buttonNumber)
+    }
+
+    func handleMouseUp(buttonNumber: Int) -> Bool {
+        self.consumedMouseButtons.remove(buttonNumber) != nil
+    }
+
+    private func cancelActiveSwipe() {
+        self.activeTarget?.onProgress?(nil)
+        self.activeTarget = nil
+        self.tracker = NavigationSwipeTracker()
+        self.swallowsMomentum = false
+        self.contentSawGesture = false
     }
 
     private func handleThreeFingerSwipe(_ event: NSEvent) -> Bool {
@@ -390,8 +585,30 @@ final class NavigationSwipeMonitor {
     private func target(for event: NSEvent, needsBack: Bool) -> NavigationSwipeTargetView? {
         self.targets
             .compactMap(\.view)
-            .filter { $0.contains(event) && (!needsBack || ($0.canGoBack?() ?? false)) }
+            .filter { $0.supportsSwipe && $0.contains(event) && (!needsBack || ($0.canGoBack?() ?? false)) }
             .min { $0.bounds.width * $0.bounds.height < $1.bounds.width * $1.bounds.height }
+    }
+
+    private func mouseTarget(in window: NSWindow?, locationInWindow: NSPoint) -> NavigationSwipeTargetView? {
+        guard let eventWindow = window,
+              eventWindow.attachedSheet == nil
+        else {
+            return nil
+        }
+        let activeViews = self.targets
+            .compactMap(\.view)
+            .filter { $0.window === eventWindow && !$0.isHiddenOrHasHiddenAncestor }
+        let candidates = activeViews.enumerated().map { index, view in
+            NavigationMouseTargetCandidate(
+                index: index,
+                priority: view.priority,
+                containsPointer: view.contains(window: eventWindow, locationInWindow: locationInWindow)
+            )
+        }
+        guard let preferredIndex = NavigationMouseTargetCandidate.preferredIndex(from: candidates) else {
+            return nil
+        }
+        return activeViews[preferredIndex]
     }
 
     private static func phase(of event: NSEvent) -> NavigationSwipeTracker.Phase? {
