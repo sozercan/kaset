@@ -244,7 +244,10 @@ struct MainWindow: View { // swiftlint:disable:this type_body_length
                 self.dismissWhatsNew(presentedWhatsNew)
             }
         }
-        .environment(\.navigationSwipeBackSuspended, self.isCommandBarPresented)
+        .environment(
+            \.navigationSwipeBackSuspended,
+            self.isCommandBarPresented || self.isShowingFullScreenPlayer
+        )
         .overlay {
             if self.supportsCommandBarUI, self.isCommandBarPresented {
                 ZStack {
@@ -779,7 +782,7 @@ struct MainWindow: View { // swiftlint:disable:this type_body_length
             .navigationDestinations(client: client)
         }
         .playerBarMusicNavigation(path: path)
-        .navigationSwipeBack(path: path)
+        .navigationSwipeBack(path: path, resetID: item.contentId)
         .environment(\.libraryViewModel, self.libraryViewModel)
         .environment(\.onPlaylistDeleted) {
             self.selectedSidebarPinnedItem = nil
