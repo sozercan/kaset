@@ -205,10 +205,6 @@ extension SingletonPlayerWebView {
         videoModeRemovalScript()
     }
 
-    static var videoModeRefreshScriptForTesting: String {
-        videoModeRefreshScript()
-    }
-
     // swiftlint:disable function_body_length
     private static func videoContainerScriptInPlace() -> String {
         """

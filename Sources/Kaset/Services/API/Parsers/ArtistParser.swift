@@ -398,17 +398,6 @@ enum ArtistParser { // swiftlint:disable:this type_body_length
         )
     }
 
-    private static func parseRelatedArtistFromTwoRowRenderer(
-        _ data: [String: Any],
-        browseId: String
-    ) -> Artist? {
-        guard let name = ParsingHelpers.extractTitle(from: data) else {
-            return nil
-        }
-        let thumbnailURL = ParsingHelpers.extractThumbnailURL(from: data)
-        return Artist(id: browseId, name: name, thumbnailURL: thumbnailURL)
-    }
-
     private static func parsePlaylistFromTwoRowRenderer(
         _ data: [String: Any],
         browseId: String

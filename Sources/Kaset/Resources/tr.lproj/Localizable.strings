@@ -494,7 +494,6 @@
 "The command bar stays available even if Apple Intelligence is off, with AI enhancing only the richer interpretations and summaries." = "Apple Intelligence kapalı olsa bile Komut Çubuğu kullanılabilir kalır; yapay zeka yalnızca daha zengin yorumları ve özetleri geliştirir.";
 "The equalizer activates as soon as you press play." = "Oynatmaya bastığınız anda ekolayzır etkinleşir.";
 "The equalizer activates as soon as you start playback." = "Oynatmaya başladığınız anda ekolayzır etkinleşir.";
-"The equalizer requires macOS 14.2 or later." = "Ekolayzır macOS 14.2 veya üstünü gerektirir.";
 "The system didn't report a valid audio format for Kaset's output. Try disabling the equalizer, starting playback, then enabling it again." = "Sistem Kaset'in çıkışı için geçerli bir ses biçimi bildirmedi. Ekolayzırı kapatıp oynatmayı başlatın, ardından yeniden açın.";
 "There aren't any lyrics available for this song." = "Bu şarkı için kullanılabilir şarkı sözü yok.";
 "This list is empty." = "Bu liste boş.";

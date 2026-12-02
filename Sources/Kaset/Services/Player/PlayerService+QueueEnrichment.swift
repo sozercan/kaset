@@ -125,10 +125,6 @@ extension PlayerService {
         }
     }
 
-    func songNeedsQueueMetadataEnrichment(_ song: Song) -> Bool {
-        Self.songNeedsQueueEnrichment(song)
-    }
-
     func identifySongsNeedingEnrichment() -> [(entryID: UUID, videoId: String)] {
         self.queueEntries.compactMap { entry in
             Self.songNeedsQueueEnrichment(entry.song)

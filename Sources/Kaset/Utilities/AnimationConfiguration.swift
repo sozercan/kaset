@@ -11,8 +11,6 @@ enum AppAnimation {
 
     static let spring = Animation.spring(response: 0.35, dampingFraction: 0.7)
 
-    static let bouncy = Animation.spring(response: 0.4, dampingFraction: 0.6)
-
     static let snappy = Animation.spring(response: 0.25, dampingFraction: 0.8)
 
     static let staggerDelay: Double = 0.05

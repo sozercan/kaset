@@ -1,6 +1,5 @@
 import SwiftUI
 
-@available(macOS 14.0, *)
 struct ErrorView: View {
     let title: String
     let message: String

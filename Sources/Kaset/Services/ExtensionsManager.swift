@@ -322,8 +322,6 @@ final class ExtensionsManager {
         self.save()
     }
 
-    func stopAllAccess() {}
-
     @discardableResult
     func addExtension(at url: URL) throws -> String {
         let files = try self.importFiles(from: url)

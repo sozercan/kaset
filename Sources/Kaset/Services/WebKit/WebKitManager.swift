@@ -70,14 +70,11 @@ final class WebKitManager: NSObject, WebKitManagerProtocol {
 
     private var extensionContexts: [String: WKWebExtensionContext] = [:]
 
-    #if compiler(>=5.9)
-        @ObservationIgnored
-        @available(macOS 15.4, *)
-        private lazy var webExtensionHost = KasetWebExtensionHost(
-            controller: self.webExtensionController,
-            logger: DiagnosticsLogger.extensions
-        )
-    #endif
+    @ObservationIgnored
+    private lazy var webExtensionHost = KasetWebExtensionHost(
+        controller: self.webExtensionController,
+        logger: DiagnosticsLogger.extensions
+    )
 
     private init(
         dataStore: WKWebsiteDataStore,
@@ -98,11 +95,7 @@ final class WebKitManager: NSObject, WebKitManagerProtocol {
 
         self.logger.info("WebKitManager initialized with persistent data store")
 
-        #if compiler(>=5.9)
-            if #available(macOS 14.0, *) {
-                self.webExtensionController.delegate = self
-            }
-        #endif
+        self.webExtensionController.delegate = self
 
         if loadsExtensions {
             Task { await self.loadExtensions() }
@@ -110,51 +103,27 @@ final class WebKitManager: NSObject, WebKitManagerProtocol {
     }
 
     var isExtensionLoaded: Bool {
-        #if compiler(>=5.9)
-            if #available(macOS 14.0, *) {
-                return !self.webExtensionController.extensionContexts.isEmpty
-            }
-        #endif
-        return false
+        !self.webExtensionController.extensionContexts.isEmpty
     }
 
     var loadedExtensionCount: Int {
-        #if compiler(>=5.9)
-            if #available(macOS 14.0, *) {
-                return self.webExtensionController.extensionContexts.count
-            }
-        #endif
-        return 0
-    }
-
-    var extensionVersion: String? {
-        #if compiler(>=5.9)
-            if #available(macOS 14.0, *) {
-                return self.webExtensionController.extensionContexts.first?.webExtension.version
-            }
-        #endif
-        return nil
+        self.webExtensionController.extensionContexts.count
     }
 
     func loadExtensions(using manager: ExtensionsManager = .shared) async {
-        #if compiler(>=5.9)
-            if #available(macOS 14.0, *) {
-                let resolvedURLs = manager.resolvedURLs()
-                guard !resolvedURLs.isEmpty else {
-                    self.logger.info("No enabled extensions to load")
-                    return
-                }
+        let resolvedURLs = manager.resolvedURLs()
+        guard !resolvedURLs.isEmpty else {
+            self.logger.info("No enabled extensions to load")
+            return
+        }
 
-                for (id, url) in resolvedURLs {
-                    await self.loadSingleExtension(at: url, id: id, manager: manager)
-                }
+        for (id, url) in resolvedURLs {
+            await self.loadSingleExtension(at: url, id: id, manager: manager)
+        }
 
-                self.logger.info("Loaded \(self.webExtensionController.extensionContexts.count) extension(s)")
-            }
-        #endif
+        self.logger.info("Loaded \(self.webExtensionController.extensionContexts.count) extension(s)")
     }
 
-    @available(macOS 14.0, *)
     static func makeExtensionContext(for webExtension: WKWebExtension, id: String) -> WKWebExtensionContext {
         let context = WKWebExtensionContext(for: webExtension)
         context.uniqueIdentifier = id
@@ -181,10 +150,8 @@ final class WebKitManager: NSObject, WebKitManagerProtocol {
                 context.setPermissionStatus(.grantedExplicitly, for: matchPattern)
             }
 
-            if #available(macOS 15.4, *) {
-                for matchPattern in Self.contentScriptMatchPatterns(from: webExtension.manifest) {
-                    context.setPermissionStatus(.grantedExplicitly, for: matchPattern)
-                }
+            for matchPattern in Self.contentScriptMatchPatterns(from: webExtension.manifest) {
+                context.setPermissionStatus(.grantedExplicitly, for: matchPattern)
             }
 
             try self.webExtensionController.load(context)
@@ -197,7 +164,6 @@ final class WebKitManager: NSObject, WebKitManagerProtocol {
         }
     }
 
-    @available(macOS 15.4, *)
     static func contentScriptMatchPatterns(from manifest: [AnyHashable: Any]) -> [WKWebExtension.MatchPattern] {
         guard let contentScripts = manifest["content_scripts"] as? [[String: Any]] else {
             return []
@@ -221,11 +187,7 @@ final class WebKitManager: NSObject, WebKitManagerProtocol {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = websiteDataStore ?? self.dataStore
 
-        #if compiler(>=5.9)
-            if #available(macOS 14.0, *) {
-                configuration.webExtensionController = self.webExtensionController
-            }
-        #endif
+        configuration.webExtensionController = self.webExtensionController
 
         configuration.preferences.isElementFullscreenEnabled = true
         configuration.mediaTypesRequiringUserActionForPlayback = []
@@ -236,59 +198,31 @@ final class WebKitManager: NSObject, WebKitManagerProtocol {
     }
 
     func registerExtensionHostWebView(_ webView: WKWebView, role: WebExtensionHostedWebViewRole) {
-        #if compiler(>=5.9)
-            if #available(macOS 15.4, *) {
-                self.webExtensionHost.register(webView: webView, role: role)
-            }
-        #endif
+        self.webExtensionHost.register(webView: webView, role: role)
     }
 
     func extensionHostWebViewWillNavigate(_ webView: WKWebView, to url: URL?) {
-        #if compiler(>=5.9)
-            if #available(macOS 15.4, *) {
-                self.webExtensionHost.noteNavigationStarted(for: webView, pendingURL: url)
-            }
-        #endif
+        self.webExtensionHost.noteNavigationStarted(for: webView, pendingURL: url)
     }
 
     func extensionHostWebViewDidStartNavigation(_ webView: WKWebView) {
-        #if compiler(>=5.9)
-            if #available(macOS 15.4, *) {
-                self.webExtensionHost.noteNavigationStarted(for: webView, pendingURL: nil)
-            }
-        #endif
+        self.webExtensionHost.noteNavigationStarted(for: webView, pendingURL: nil)
     }
 
     func extensionHostWebViewDidBecomeActive(_ webView: WKWebView) {
-        #if compiler(>=5.9)
-            if #available(macOS 15.4, *) {
-                self.webExtensionHost.noteBecameActive(webView: webView)
-            }
-        #endif
+        self.webExtensionHost.noteBecameActive(webView: webView)
     }
 
     func unregisterExtensionHostWebView(role: WebExtensionHostedWebViewRole) {
-        #if compiler(>=5.9)
-            if #available(macOS 15.4, *) {
-                self.webExtensionHost.unregister(role: role)
-            }
-        #endif
+        self.webExtensionHost.unregister(role: role)
     }
 
     func extensionHostWebViewDidFinishNavigation(_ webView: WKWebView) {
-        #if compiler(>=5.9)
-            if #available(macOS 15.4, *) {
-                self.webExtensionHost.noteNavigationFinished(for: webView)
-            }
-        #endif
+        self.webExtensionHost.noteNavigationFinished(for: webView)
     }
 
     func extensionHostWebViewDidFailNavigation(_ webView: WKWebView) {
-        #if compiler(>=5.9)
-            if #available(macOS 15.4, *) {
-                self.webExtensionHost.noteNavigationFailed(for: webView)
-            }
-        #endif
+        self.webExtensionHost.noteNavigationFailed(for: webView)
     }
 
     func createSessionSwitchWebViewConfiguration() -> WKWebViewConfiguration {
@@ -305,26 +239,21 @@ final class WebKitManager: NSObject, WebKitManagerProtocol {
     }
 
     func extensionPage(forExtensionId id: String) -> ExtensionPage? {
-        #if compiler(>=5.9)
-            if #available(macOS 14.0, *) {
-                guard let context = self.extensionContexts[id] else { return nil }
-                guard let configuration = context.webViewConfiguration else { return nil }
+        guard let context = self.extensionContexts[id] else { return nil }
+        guard let configuration = context.webViewConfiguration else { return nil }
 
-                if let optionsURL = context.optionsPageURL {
-                    return ExtensionPage(id: id, url: optionsURL, configuration: configuration)
-                }
+        if let optionsURL = context.optionsPageURL {
+            return ExtensionPage(id: id, url: optionsURL, configuration: configuration)
+        }
 
-                guard let managedExt = ExtensionsManager.shared.extensions.first(where: { $0.id == id }),
-                      let relativePath = managedExt.optionsPath ?? managedExt.popupPath,
-                      let fallbackURL = Self.extensionResourceURL(relativePath: relativePath, baseURL: context.baseURL)
-                else {
-                    return nil
-                }
+        guard let managedExt = ExtensionsManager.shared.extensions.first(where: { $0.id == id }),
+              let relativePath = managedExt.optionsPath ?? managedExt.popupPath,
+              let fallbackURL = Self.extensionResourceURL(relativePath: relativePath, baseURL: context.baseURL)
+        else {
+            return nil
+        }
 
-                return ExtensionPage(id: id, url: fallbackURL, configuration: configuration)
-            }
-        #endif
-        return nil
+        return ExtensionPage(id: id, url: fallbackURL, configuration: configuration)
     }
 
     func optionsPageURL(forExtensionId id: String) -> URL? {
@@ -332,21 +261,17 @@ final class WebKitManager: NSObject, WebKitManagerProtocol {
     }
 
     func optionsPageURL(forExtensionNamed name: String) -> URL? {
-        #if compiler(>=5.9)
-            if #available(macOS 14.0, *) {
-                self.logger.info("Looking for options page for extension: \(name)")
-                for context in self.webExtensionController.extensionContexts {
-                    let displayName = context.webExtension.displayName ?? ""
-                    self.logger.debug("Checking context: \(displayName)")
-                    if displayName == name {
-                        let url = context.optionsPageURL
-                        self.logger.info("Found options page URL: \(url?.absoluteString ?? "nil")")
-                        return url
-                    }
-                }
-                self.logger.warning("No extension found with display name: \(name)")
+        self.logger.info("Looking for options page for extension: \(name)")
+        for context in self.webExtensionController.extensionContexts {
+            let displayName = context.webExtension.displayName ?? ""
+            self.logger.debug("Checking context: \(displayName)")
+            if displayName == name {
+                let url = context.optionsPageURL
+                self.logger.info("Found options page URL: \(url?.absoluteString ?? "nil")")
+                return url
             }
-        #endif
+        }
+        self.logger.warning("No extension found with display name: \(name)")
         return nil
     }
 
@@ -550,32 +475,27 @@ final class WebKitManager: NSObject, WebKitManagerProtocol {
     }
 }
 
-#if compiler(>=5.9)
-    @available(macOS 14.0, *)
-    extension WebKitManager: WKWebExtensionControllerDelegate {
-        func webExtensionController(_: WKWebExtensionController, promptForPermissions _: Set<WKWebExtension.Permission>, in _: (any WKWebExtensionTab)?, for _: WKWebExtensionContext) async -> (Set<WKWebExtension.Permission>, Date?) {
-            ([], nil)
-        }
-
-        func webExtensionController(_: WKWebExtensionController, promptForPermissionMatchPatterns _: Set<WKWebExtension.MatchPattern>, in _: (any WKWebExtensionTab)?, for _: WKWebExtensionContext) async -> (Set<WKWebExtension.MatchPattern>, Date?) {
-            ([], nil)
-        }
-
-        func webExtensionController(_: WKWebExtensionController, promptForPermissionToAccess _: Set<URL>, in _: (any WKWebExtensionTab)?, for _: WKWebExtensionContext) async -> (Set<URL>, Date?) {
-            ([], nil)
-        }
-
-        @available(macOS 15.4, *)
-        func webExtensionController(_: WKWebExtensionController, openWindowsFor _: WKWebExtensionContext) -> [any WKWebExtensionWindow] {
-            self.webExtensionHost.openWindows
-        }
-
-        @available(macOS 15.4, *)
-        func webExtensionController(_: WKWebExtensionController, focusedWindowFor _: WKWebExtensionContext) -> (any WKWebExtensionWindow)? {
-            self.webExtensionHost.focusedWindow
-        }
+extension WebKitManager: WKWebExtensionControllerDelegate {
+    func webExtensionController(_: WKWebExtensionController, promptForPermissions _: Set<WKWebExtension.Permission>, in _: (any WKWebExtensionTab)?, for _: WKWebExtensionContext) async -> (Set<WKWebExtension.Permission>, Date?) {
+        ([], nil)
     }
-#endif
+
+    func webExtensionController(_: WKWebExtensionController, promptForPermissionMatchPatterns _: Set<WKWebExtension.MatchPattern>, in _: (any WKWebExtensionTab)?, for _: WKWebExtensionContext) async -> (Set<WKWebExtension.MatchPattern>, Date?) {
+        ([], nil)
+    }
+
+    func webExtensionController(_: WKWebExtensionController, promptForPermissionToAccess _: Set<URL>, in _: (any WKWebExtensionTab)?, for _: WKWebExtensionContext) async -> (Set<URL>, Date?) {
+        ([], nil)
+    }
+
+    func webExtensionController(_: WKWebExtensionController, openWindowsFor _: WKWebExtensionContext) -> [any WKWebExtensionWindow] {
+        self.webExtensionHost.openWindows
+    }
+
+    func webExtensionController(_: WKWebExtensionController, focusedWindowFor _: WKWebExtensionContext) -> (any WKWebExtensionWindow)? {
+        self.webExtensionHost.focusedWindow
+    }
+}
 
 enum SessionSwitchError: LocalizedError {
     case identityNotApplied(expectedBrandId: String?)

@@ -128,11 +128,6 @@ enum LibraryMutationActions {
         }
     }
 
-    static func cancelPendingLibraryMutations(for libraryViewModel: LibraryViewModel?) {
-        self.cancelPendingPlaylistMutations(for: libraryViewModel)
-        self.cancelPendingAlbumMutations(for: libraryViewModel)
-    }
-
     static func cancelAllPendingLibraryMutations() {
         self.accountBoundaryGeneration &+= 1
         self.cancelAllPendingPlaylistMutations()

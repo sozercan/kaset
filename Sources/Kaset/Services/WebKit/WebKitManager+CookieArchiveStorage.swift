@@ -54,14 +54,6 @@ struct CookieBackupTransaction: Sendable {
     fileprivate let commitFence: CookieBackupCommitFence
     fileprivate let previousLiveSnapshotFingerprint: Data?
 
-    var hadPreviousArchive: Bool {
-        self.rollbackState.archiveData != nil
-    }
-
-    var wasPreviouslyRestorable: Bool {
-        self.rollbackState.wasRestoreAllowed
-    }
-
     func loginCookiesBeforeAttempt() -> [HTTPCookie] {
         self.previousLoginCookies
     }

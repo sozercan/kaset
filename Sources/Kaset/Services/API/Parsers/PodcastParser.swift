@@ -605,26 +605,4 @@ enum PodcastParser {
     static func isPodcastShow(_ browseId: String) -> Bool {
         browseId.hasPrefix("MPSPP")
     }
-
-    static func isPodcastContent(_ data: [String: Any]) -> Bool {
-        if data["musicMultiRowListItemRenderer"] != nil {
-            return true
-        }
-
-        if let multiRow = data["musicMultiRowListItemRenderer"] as? [String: Any],
-           multiRow["playbackProgress"] != nil
-        {
-            return true
-        }
-
-        if let navigationEndpoint = data["navigationEndpoint"] as? [String: Any],
-           let browseEndpoint = navigationEndpoint["browseEndpoint"] as? [String: Any],
-           let browseId = browseEndpoint["browseId"] as? String,
-           browseId.hasPrefix("MPSPP")
-        {
-            return true
-        }
-
-        return false
-    }
 }
