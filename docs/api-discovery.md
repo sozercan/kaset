@@ -2266,7 +2266,7 @@ The `musicVideoType` field distinguishes between actual music videos and audio-o
 | Podcast Episode | `MUSIC_VIDEO_TYPE_PODCAST_EPISODE` | Audio podcast | ❌ No |
 
 All listed constants are parsed. `hasVideoContent` enables the video toggle
-only for `.omv`; `isSearchVideo` also includes `.ugc` and `.officialSourceMusic`.
+only for `.omv`.
 
 **Implementation**: The `MusicVideoType` enum and parsing are implemented in:
 

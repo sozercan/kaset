@@ -63,10 +63,6 @@ extension PlayerService {
         MusicPlaybackIntent(generation: self.musicPlaybackIntentGeneration)
     }
 
-    var playbackRequestGeneration: UInt64 {
-        self.musicPlaybackIntentGeneration
-    }
-
     @discardableResult
     func beginMusicPlaybackIntent(
         issuedAtMilliseconds: Double? = nil,

@@ -15,15 +15,6 @@ enum MusicVideoType: String, Codable {
         self == .omv
     }
 
-    var isSearchVideo: Bool {
-        switch self {
-        case .omv, .ugc, .officialSourceMusic:
-            true
-        case .atv, .podcastEpisode:
-            false
-        }
-    }
-
     var displayName: String {
         switch self {
         case .omv: "Official Music Video"

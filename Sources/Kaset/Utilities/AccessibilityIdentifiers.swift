@@ -110,7 +110,6 @@ enum AccessibilityID {
         static let searchField = "searchView.searchField"
         static let clearButton = "searchView.clearButton"
         static let suggestionsContainer = "searchView.suggestions"
-        static let resultsContainer = "searchView.results"
         static let emptyState = "searchView.emptyState"
         static let noResults = "searchView.noResults"
         static let loadingIndicator = "searchView.loading"
@@ -133,10 +132,6 @@ enum AccessibilityID {
         static let scrollView = "libraryView.scrollView"
         static let loadingIndicator = "libraryView.loading"
         static let emptyState = "libraryView.emptyState"
-
-        static func playlistRow(index: Int) -> String {
-            "libraryView.playlist.\(index)"
-        }
     }
 
     enum PlaylistDetail {
@@ -166,24 +161,12 @@ enum AccessibilityID {
         static let loadingIndicator = "exploreView.loading"
     }
 
-    enum LikedMusic {
-        static let container = "likedMusicView"
-        static let scrollView = "likedMusicView.scrollView"
-        static let loadingIndicator = "likedMusicView.loading"
-        static let emptyState = "likedMusicView.emptyState"
-
-        static func songRow(index: Int) -> String {
-            "likedMusicView.song.\(index)"
-        }
-    }
-
     enum History {
         static let scrollView = "historyView.scrollView"
     }
 
     enum VideoWindow {
         static let container = "videoWindow"
-        static let videoContent = "videoWindow.content"
     }
 }
 

@@ -494,7 +494,6 @@
 "The command bar stays available even if Apple Intelligence is off, with AI enhancing only the richer interpretations and summaries." = "La barra dei comandi resta disponibile anche se Apple Intelligence è disattivato, con l'IA che migliora solo le interpretazioni e i riepiloghi più ricchi.";
 "The equalizer activates as soon as you press play." = "L'equalizzatore si attiva non appena premi Riproduci.";
 "The equalizer activates as soon as you start playback." = "L'equalizzatore si attiva non appena avvii la riproduzione.";
-"The equalizer requires macOS 14.2 or later." = "L'equalizzatore richiede macOS 14.2 o versioni successive.";
 "The system didn't report a valid audio format for Kaset's output. Try disabling the equalizer, starting playback, then enabling it again." = "Il sistema non ha segnalato un formato audio valido per l'uscita di Kaset. Prova a disabilitare l'equalizzatore, avviare la riproduzione e poi riabilitarlo.";
 "There aren't any lyrics available for this song." = "Non ci sono testi disponibili per questo brano.";
 "This list is empty." = "Questo elenco è vuoto.";

@@ -494,7 +494,6 @@
 "The command bar stays available even if Apple Intelligence is off, with AI enhancing only the richer interpretations and summaries." = "Панель команд залишається доступною навіть коли Apple Intelligence вимкнено, а ШІ лише покращує змістовніші інтерпретації та підсумки.";
 "The equalizer activates as soon as you press play." = "Еквалайзер активується, щойно ви натиснете «Грати».";
 "The equalizer activates as soon as you start playback." = "Еквалайзер активується, щойно ви почнете відтворення.";
-"The equalizer requires macOS 14.2 or later." = "Еквалайзер потребує macOS 14.2 або новішої версії.";
 "The system didn't report a valid audio format for Kaset's output. Try disabling the equalizer, starting playback, then enabling it again." = "Система не повідомила дійсний аудіоформат для виходу Kaset. Спробуйте вимкнути еквалайзер, почати відтворення, а потім увімкнути його знову.";
 "There aren't any lyrics available for this song." = "Для цієї пісні немає доступного тексту.";
 "This list is empty." = "Цей список порожній.";

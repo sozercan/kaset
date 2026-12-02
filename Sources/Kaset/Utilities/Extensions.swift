@@ -31,15 +31,6 @@ extension View {
             self
         }
     }
-
-    @ViewBuilder
-    func ifLet<Value>(_ value: Value?, transform: (Self, Value) -> some View) -> some View {
-        if let value {
-            transform(self, value)
-        } else {
-            self
-        }
-    }
 }
 
 extension URL {

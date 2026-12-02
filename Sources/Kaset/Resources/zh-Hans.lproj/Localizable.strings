@@ -508,7 +508,6 @@
 "The command bar stays available even if Apple Intelligence is off, with AI enhancing only the richer interpretations and summaries." = "即使关闭 Apple Intelligence，命令栏依然可用；AI 只会增强更丰富的理解和摘要能力。";
 "The equalizer activates as soon as you press play." = "按下播放后均衡器即会启用。";
 "The equalizer activates as soon as you start playback." = "开始播放后均衡器即会启用。";
-"The equalizer requires macOS 14.2 or later." = "均衡器需要 macOS 14.2 或更高版本。";
 "The system didn't report a valid audio format for Kaset's output. Try disabling the equalizer, starting playback, then enabling it again." = "系统未报告 Kaset 输出的有效音频格式。请尝试关闭均衡器，开始播放后再重新启用。";
 "There aren't any lyrics available for this song." = "这首歌曲暂无可用的歌词。";
 "This Mac doesn't support Apple Intelligence. An Apple Silicon Mac is required." = "此 Mac 不支持 Apple Intelligence，需要搭载 Apple 芯片的 Mac。";

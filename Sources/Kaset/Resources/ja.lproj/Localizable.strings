@@ -507,7 +507,6 @@
 "The command bar stays available even if Apple Intelligence is off, with AI enhancing only the richer interpretations and summaries." = "Apple Intelligence がオフでもコマンドバーは利用でき、AI はより詳しい解釈と要約のみを強化します。";
 "The equalizer activates as soon as you press play." = "再生を押すと、イコライザがすぐに有効になります。";
 "The equalizer activates as soon as you start playback." = "再生を開始すると、イコライザがすぐに有効になります。";
-"The equalizer requires macOS 14.2 or later." = "イコライザには macOS 14.2 以降が必要です。";
 "The system didn't report a valid audio format for Kaset's output. Try disabling the equalizer, starting playback, then enabling it again." = "システムが Kaset の出力に有効なオーディオ形式を報告しませんでした。イコライザをオフにして再生を開始し、再度オンにしてみてください。";
 "There aren't any lyrics available for this song." = "この曲には利用できる歌詞がありません。";
 "This Mac doesn't support Apple Intelligence. An Apple Silicon Mac is required." = "この Mac は Apple Intelligence に対応していません。Apple Silicon Mac が必要です。";

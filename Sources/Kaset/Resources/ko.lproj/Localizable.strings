@@ -494,7 +494,6 @@
 "The command bar stays available even if Apple Intelligence is off, with AI enhancing only the richer interpretations and summaries." = "Apple Intelligence가 꺼져 있어도 명령 막대는 계속 사용할 수 있으며, AI는 더 풍부한 해석과 요약만 향상합니다.";
 "The equalizer activates as soon as you press play." = "재생을 시작하면 이퀄라이저가 바로 활성화됩니다.";
 "The equalizer activates as soon as you start playback." = "재생을 시작하면 이퀄라이저가 바로 활성화됩니다.";
-"The equalizer requires macOS 14.2 or later." = "이퀄라이저는 macOS 14.2 이상에서 지원됩니다.";
 "The system didn't report a valid audio format for Kaset's output. Try disabling the equalizer, starting playback, then enabling it again." = "Kaset 출력에 유효한 오디오 형식이 보고되지 않았습니다. 이퀄라이저를 끄고 재생을 시작한 후 다시 켜보세요.";
 "There aren't any lyrics available for this song." = "이 노래에 사용할 수 있는 가사가 없습니다.";
 "This list is empty." = "이 목록은 비어 있습니다.";

@@ -443,10 +443,6 @@ final class SearchViewModel {
         }
     }
 
-    private static func isAuthenticationError(_ error: any Error) -> Bool {
-        self.authenticationError(error) != nil
-    }
-
     private static func authenticationError(_ error: (any Error)?) -> YTMusicError? {
         guard let ytError = error as? YTMusicError, ytError.requiresReauth else { return nil }
         return ytError

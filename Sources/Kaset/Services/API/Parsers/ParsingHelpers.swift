@@ -611,20 +611,6 @@ enum ParsingHelpers {
         return Self.extractSongCount(from: subtitle)
     }
 
-    static func stripSongCountPattern(from text: String) -> String {
-        var result = text.replacingOccurrences(
-            of: #" • [\d,]+ (?:songs?|tracks?)"#,
-            with: "",
-            options: .regularExpression
-        )
-
-        if result.hasPrefix(" • ") {
-            result = String(result.dropFirst(3))
-        }
-
-        return result.trimmingCharacters(in: .whitespaces)
-    }
-
     static func extractSongCount(from text: String) -> Int? {
         let components = text.split(whereSeparator: \.isWhitespace)
         guard components.count >= 2 else { return nil }

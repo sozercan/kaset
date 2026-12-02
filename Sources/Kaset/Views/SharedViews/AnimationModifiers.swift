@@ -28,7 +28,6 @@ struct StaggeredAppearanceModifier: ViewModifier {
     var itemId: String?
 
     @State private var isVisible = false
-    @State private var hasCheckedCache = false
 
     private var delay: Double {
         AppAnimation.stagger(for: self.index)

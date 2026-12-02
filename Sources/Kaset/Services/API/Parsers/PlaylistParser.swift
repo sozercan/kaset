@@ -413,26 +413,6 @@ enum PlaylistParser {
         return token
     }
 
-    private static func extractPlaylistContinuationTokenFromContinuation(_ data: [String: Any]) -> String? {
-        guard let continuationContents = data["continuationContents"] as? [String: Any] else {
-            return nil
-        }
-
-        if let shelfContinuation = continuationContents["musicShelfContinuation"] as? [String: Any],
-           let token = Self.extractTokenFromRenderer(shelfContinuation)
-        {
-            return token
-        }
-
-        if let playlistShelfContinuation = continuationContents["musicPlaylistShelfContinuation"] as? [String: Any],
-           let token = Self.extractTokenFromRenderer(playlistShelfContinuation)
-        {
-            return token
-        }
-
-        return nil
-    }
-
     private static func parsePlaylistHeader(_ data: [String: Any]) -> HeaderData {
         var header = HeaderData()
 
@@ -971,29 +951,6 @@ enum PlaylistParser {
             thumbnailURL: thumbnailURL,
             trackCount: nil,
             author: ParsingHelpers.extractPlaylistAuthor(from: data),
-            canDelete: PlaylistEditability.canDeletePlaylist(from: data)
-        )
-    }
-
-    private static func parsePlaylistFromResponsiveRenderer(_ data: [String: Any]) -> Playlist? {
-        guard let navigationEndpoint = data["navigationEndpoint"] as? [String: Any],
-              let browseEndpoint = navigationEndpoint["browseEndpoint"] as? [String: Any],
-              let browseId = browseEndpoint["browseId"] as? String,
-              browseId.hasPrefix("VL") || browseId.hasPrefix("PL")
-        else {
-            return nil
-        }
-
-        let thumbnailURL = ParsingHelpers.extractThumbnailURL(from: data)
-        let title = ParsingHelpers.extractTitleFromFlexColumns(data) ?? "Unknown Playlist"
-
-        return Playlist(
-            id: browseId,
-            title: title,
-            description: nil,
-            thumbnailURL: thumbnailURL,
-            trackCount: nil,
-            author: ParsingHelpers.extractPlaylistAuthorFromFlexColumns(data),
             canDelete: PlaylistEditability.canDeletePlaylist(from: data)
         )
     }

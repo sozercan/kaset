@@ -46,15 +46,9 @@ final class ProcessTapHelper {
         case tapCreation(OSStatus)
         case permissionDenied
         case aggregateDeviceCreation
-        case unsupportedOS
     }
 
     func start() -> Result<Void, StartFailure> {
-        guard #available(macOS 14.2, *) else {
-            Self.logger.error("process tap requires macOS 14.2+")
-            return .failure(.unsupportedOS)
-        }
-
         guard self.tapID == kAudioObjectUnknown else {
             return .success(())
         }

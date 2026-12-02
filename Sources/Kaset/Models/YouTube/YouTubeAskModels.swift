@@ -31,10 +31,6 @@ struct YouTubeAskSuggestion: Identifiable, Sendable {
         init(rawValue: UUID = UUID()) {
             self.rawValue = rawValue
         }
-
-        var accessibilityIdentifierComponent: String {
-            self.rawValue.uuidString
-        }
     }
 
     let id: ID

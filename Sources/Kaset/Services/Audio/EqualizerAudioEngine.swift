@@ -407,8 +407,6 @@ final class EqualizerAudioEngine: EqualizerAudioEngineProtocol {
                 String(localized: "Open System Settings → Privacy & Security → Screen & System Audio Recording and enable Kaset, then toggle the equalizer on again.")
             case .tap(.aggregateDeviceCreation):
                 String(localized: "Couldn't create the equalizer audio device. Restarting Kaset usually fixes this.")
-            case .tap(.unsupportedOS):
-                String(localized: "The equalizer requires macOS 14.2 or later.")
             case .invalidTapFormat:
                 String(localized: "The system didn't report a valid audio format for Kaset's output. Try disabling the equalizer, starting playback, then enabling it again.")
             case let .ioProcInstall(status):
