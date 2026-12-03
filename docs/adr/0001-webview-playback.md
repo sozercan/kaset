@@ -15,7 +15,7 @@ Kaset needs to play YouTube Music content, including Premium-only tracks and for
 Direct streaming and AVPlayer approaches would have to reimplement YouTube's stream access outside its own client:
 
 - Deciphering stream signatures and the `n` parameter, which requires running YouTube's player JavaScript.
-- Minting proof-of-origin tokens through BotGuard attestation.
+- Minting proof-of-origin tokens through BotGuard attestation, which YouTube requires for some clients and formats.
 - Tracking streaming-protocol changes such as SABR.
 
 Open-source clients that do this break whenever YouTube changes any of these. The web player handles all of it, along with any content protection YouTube applies, without reverse engineering.
