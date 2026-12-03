@@ -137,6 +137,12 @@ final class MiniPlayerWindowController {
             name: NSWindow.willCloseNotification,
             object: window
         )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(self.windowWillMove),
+            name: NSWindow.willMoveNotification,
+            object: window
+        )
         for name in [NSWindow.didMiniaturizeNotification, NSWindow.didDeminiaturizeNotification] {
             NotificationCenter.default.addObserver(
                 self,
@@ -150,6 +156,25 @@ final class MiniPlayerWindowController {
     @objc private func windowMiniaturizationChanged(_ notification: Notification) {
         guard let window = notification.object as? NSWindow, window === self.window else { return }
         self.playerService?.isMiniPlayerMiniaturized = notification.name == NSWindow.didMiniaturizeNotification
+    }
+
+    @objc private func windowWillMove(_ notification: Notification) {
+        guard let window = notification.object as? NSWindow, window === self.window,
+              let targetFrame = self.animationTargetFrame
+        else { return }
+        let currentFrame = window.frame
+        let rebasedFrame = NSRect(
+            x: currentFrame.minX,
+            y: currentFrame.maxY - targetFrame.height,
+            width: targetFrame.width,
+            height: targetFrame.height
+        )
+        self.resizeGeneration &+= 1
+        self.animationTargetFrame = nil
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0
+            window.animator().setFrame(rebasedFrame, display: true)
+        }
     }
 
     @objc private func windowWillClose(_ notification: Notification) {
