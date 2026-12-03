@@ -106,6 +106,26 @@ struct NativePlaybackMetadataTests {
         #expect(self.playerService.currentTrack?.videoId == "radio-next")
         #expect(self.playerService.currentTrackLikeStatus == .like)
         #expect(self.playerService.currentTrackHasVideo)
+        #expect(self.playerService.queue[1].musicVideoType == .omv)
+        #expect(self.playerService.queue[1].feedbackTokens != nil)
+    }
+
+    @Test("Replaying a fetched queue entry keeps its video availability without another request")
+    func replayedQueueEntryKeepsFetchedVideoType() async {
+        let radioSong = TestFixtures.makeSong(id: "radio-repeat")
+        self.mockClient.songResponses["radio-repeat"] = Self.completeSong(id: "radio-repeat")
+        self.playerService.setQueue([TestFixtures.makeSong(id: "radio-first"), radioSong])
+        self.playerService.currentIndex = 0
+        self.playerService.currentTrack = self.playerService.queue.first
+
+        self.playerService.advanceQueueStateForNativeNavigation(to: 1)
+        await self.playerService.observedTrackMetadataFetchTask?.value
+        self.playerService.advanceQueueStateForNativeNavigation(to: 0)
+        self.playerService.advanceQueueStateForNativeNavigation(to: 1)
+
+        #expect(self.mockClient.getSongVideoIds == ["radio-repeat"])
+        #expect(self.playerService.currentTrack?.musicVideoType == .omv)
+        #expect(self.playerService.currentTrackHasVideo)
     }
 
     @Test("A native queue advance to a fully described entry makes no extra request")

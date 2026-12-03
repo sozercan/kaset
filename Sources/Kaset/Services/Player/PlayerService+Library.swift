@@ -634,6 +634,12 @@ extension PlayerService {
         if let resolvedLikeStatus {
             enrichedQueueSong.likeStatus = resolvedLikeStatus
         }
+        if let musicVideoType = response.musicVideoType {
+            enrichedQueueSong.musicVideoType = musicVideoType
+        }
+        if let hasVideo = response.hasVideo {
+            enrichedQueueSong.hasVideo = hasVideo
+        }
         if entryID == self.activePlaybackQueueEntryID {
             enrichedQueueSong.isInLibrary = self.currentTrackInLibrary
             enrichedQueueSong.feedbackTokens = self.currentTrackFeedbackTokens

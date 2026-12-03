@@ -71,8 +71,8 @@ struct SyncedLyricsPlaybackClock: Equatable {
         if isPlaying, let previous = self.anchor, previous.isPlaying, previous.videoId == videoId {
             let elapsed = instant - previous.instant
             let advanceMs = positionMs - previous.positionMs
-            if elapsed >= Self.stallDetectionInterval, abs(advanceMs) < Self.stallProgressToleranceMs {
-                isStalled = true
+            if abs(advanceMs) < Self.stallProgressToleranceMs {
+                isStalled = previous.isStalled || elapsed >= Self.stallDetectionInterval
             }
         }
         self.anchor = Anchor(

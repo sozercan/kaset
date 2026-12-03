@@ -121,6 +121,22 @@ struct SyncedLyricsTimelineTests {
         #expect(clock.positionMs(at: start + .milliseconds(3900)) == 30900)
     }
 
+    @Test("Closely spaced samples during a stall keep the position held")
+    func closelySpacedStalledSamplesStayStalled() {
+        let start = ContinuousClock.now
+        var clock = SyncedLyricsPlaybackClock()
+        clock.observe(progress: 30, isPlaying: true, rate: 1, videoId: "a", at: start)
+        clock.observe(progress: 30, isPlaying: true, rate: 1, videoId: "a", at: start + .milliseconds(1000))
+        clock.observe(progress: 30, isPlaying: true, rate: 1, videoId: "a", at: start + .milliseconds(1100))
+
+        #expect(clock.anchor?.isStalled == true)
+        #expect(clock.positionMs(at: start + .milliseconds(1400)) == 30000)
+        #expect(clock.delayUntilPosition(30100, from: start + .milliseconds(1100)) == nil)
+
+        clock.observe(progress: 30.5, isPlaying: true, rate: 1, videoId: "a", at: start + .milliseconds(1600))
+        #expect(clock.anchor?.isStalled == false)
+    }
+
     @Test("Seeks and track changes re-anchor without being mistaken for stalls")
     func seeksAndTrackChangesReanchor() {
         let start = ContinuousClock.now
