@@ -44,6 +44,7 @@ struct PlayerBarNavigationTests {
                     .navigationDestination(for: String.self) { ActionReader(label: $0, probe: probe) }
             }
             .playerBarMusicNavigation(path: store.binding)
+            .environment(PlayerService())
         ) { probe.actions["root"] != nil && probe.actions["pushed"] != nil }
         defer { window.close() }
 

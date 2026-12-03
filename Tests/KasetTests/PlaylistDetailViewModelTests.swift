@@ -1992,6 +1992,77 @@ struct PlaylistDetailViewModelTests {
         #expect(self.viewModel.playlistDetail?.title == "Test Playlist")
     }
 
+    @Test("Load keeps the unknown title when the page was opened without a title")
+    func loadKeepsUnknownTitleWhenOpenedWithoutTitle() async {
+        let mockClient = MockYTMusicClient()
+        let untitledPlaylist = Playlist(id: "VL-test-playlist", title: "", description: nil, thumbnailURL: nil, trackCount: nil)
+        let viewModel = PlaylistDetailViewModel(playlist: untitledPlaylist, client: mockClient)
+        mockClient.playlistDetails["VL-test-playlist"] = PlaylistDetail(
+            playlist: Playlist(id: "VL-test-playlist", title: "Unknown Playlist", description: nil, thumbnailURL: nil, trackCount: 3),
+            tracks: TestFixtures.makeSongs(count: 3),
+            duration: "10 min"
+        )
+
+        await viewModel.load()
+
+        #expect(viewModel.playlistDetail?.title == "Unknown Playlist")
+    }
+
+    @Test("Load names an untitled album page after the album its tracks share")
+    func loadNamesUntitledAlbumFromTracks() async {
+        let mockClient = MockYTMusicClient()
+        let albumID = "OLAK5uy_test123"
+        let viewModel = PlaylistDetailViewModel(
+            playlist: Playlist(id: albumID, title: "", description: nil, thumbnailURL: nil, trackCount: nil),
+            client: mockClient
+        )
+        let album = TestFixtures.makeAlbum(title: "Shared Album")
+        mockClient.playlistDetails[albumID] = PlaylistDetail(
+            playlist: Playlist(id: albumID, title: "Unknown Playlist", description: nil, thumbnailURL: nil, trackCount: 2),
+            tracks: TestFixtures.makeSongs(count: 2).map { Self.song($0, onAlbum: album) },
+            duration: nil
+        )
+
+        await viewModel.load()
+
+        #expect(viewModel.playlistDetail?.title == "Shared Album")
+    }
+
+    @Test("Load keeps the unknown title when an untitled album's tracks span albums")
+    func loadKeepsUnknownTitleWhenTracksSpanAlbums() async {
+        let mockClient = MockYTMusicClient()
+        let albumID = "OLAK5uy_test123"
+        let viewModel = PlaylistDetailViewModel(
+            playlist: Playlist(id: albumID, title: "", description: nil, thumbnailURL: nil, trackCount: nil),
+            client: mockClient
+        )
+        let songs = TestFixtures.makeSongs(count: 2)
+        mockClient.playlistDetails[albumID] = PlaylistDetail(
+            playlist: Playlist(id: albumID, title: "Unknown Playlist", description: nil, thumbnailURL: nil, trackCount: 2),
+            tracks: [
+                Self.song(songs[0], onAlbum: TestFixtures.makeAlbum(title: "First Album")),
+                Self.song(songs[1], onAlbum: TestFixtures.makeAlbum(title: "Second Album")),
+            ],
+            duration: nil
+        )
+
+        await viewModel.load()
+
+        #expect(viewModel.playlistDetail?.title == "Unknown Playlist")
+    }
+
+    private static func song(_ song: Song, onAlbum album: Album) -> Song {
+        Song(
+            id: song.id,
+            title: song.title,
+            artists: song.artists,
+            album: album,
+            duration: song.duration,
+            thumbnailURL: song.thumbnailURL,
+            videoId: song.videoId
+        )
+    }
+
     @Test("Load preserves fallback author metadata when detail omits author")
     func loadPreservesFallbackAuthorMetadata() async {
         let mockClient = MockYTMusicClient()

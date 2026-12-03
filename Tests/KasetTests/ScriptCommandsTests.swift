@@ -98,6 +98,56 @@ struct ScriptCommandsTests {
         PlayerService.shared = nil
     }
 
+    @Test("GetPlayerInfo reports the first artist channel ID and the album browse ID")
+    func getPlayerInfoIncludesNavigableIDs() throws {
+        let playerService = PlayerService()
+        playerService.currentTrack = Song(
+            id: "test-id",
+            title: "Test Song",
+            artists: [
+                Artist.inline(name: "Featured Artist"),
+                Artist(id: "MPLAUCtest123", name: "Library Artist"),
+                Artist(id: "UCother456", name: "Second Artist"),
+            ],
+            album: Album(id: "MPREb_test123", title: "Test Album", artists: nil, thumbnailURL: nil, year: nil, trackCount: nil),
+            videoId: "test-video-id"
+        )
+        PlayerService.shared = playerService
+        defer { PlayerService.shared = nil }
+
+        let trackInfo = try #require(self.currentTrackInfo())
+
+        #expect(trackInfo["artistId"] as? String == "UCtest123")
+        #expect(trackInfo["albumId"] as? String == "MPREb_test123")
+    }
+
+    @Test("GetPlayerInfo reports empty IDs when the track has no navigable artist or album")
+    func getPlayerInfoReportsEmptyIDsWithoutNavigableTargets() throws {
+        let playerService = PlayerService()
+        playerService.currentTrack = Song(
+            id: "test-id",
+            title: "Test Song",
+            artists: [Artist.inline(name: "Unknown")],
+            album: Album(id: "album-1", title: "Test Album", artists: nil, thumbnailURL: nil, year: nil, trackCount: nil),
+            videoId: "test-video-id"
+        )
+        PlayerService.shared = playerService
+        defer { PlayerService.shared = nil }
+
+        let trackInfo = try #require(self.currentTrackInfo())
+
+        #expect((trackInfo["artistId"] as? String)?.isEmpty == true)
+        #expect((trackInfo["albumId"] as? String)?.isEmpty == true)
+    }
+
+    func currentTrackInfo() -> [String: Any]? {
+        let result = GetPlayerInfoCommand().performDefaultImplementation() as? String
+        guard let data = result?.data(using: .utf8),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        else { return nil }
+        return json["currentTrack"] as? [String: Any]
+    }
+
     @Test("GetPlayerInfo returns correct repeat mode values")
     func getPlayerInfoReturnsCorrectRepeatMode() {
         let playerService = PlayerService()
@@ -465,6 +515,40 @@ struct ScriptCommandsTests {
         }
 
         PlayerService.shared = nil
+    }
+
+    @Test("GetPlayQueue reports each track's artist channel ID and album browse ID")
+    func getPlayQueueIncludesNavigableIDs() async throws {
+        let playerService = PlayerService()
+        await playerService.playQueue([
+            Song(
+                id: "song-1",
+                title: "Song 1",
+                artists: [Artist(id: "UCtest123", name: "Artist 1")],
+                album: Album(id: "OLAK5uy_test123", title: "Album 1", artists: nil, thumbnailURL: nil, year: nil, trackCount: nil),
+                videoId: "vid-1"
+            ),
+            Song(
+                id: "song-2",
+                title: "Song 2",
+                artists: [Artist.inline(name: "Artist 2")],
+                album: nil,
+                videoId: "vid-2"
+            ),
+        ], startingAt: 0)
+        PlayerService.shared = playerService
+        defer { PlayerService.shared = nil }
+
+        let result = GetPlayQueueCommand().performDefaultImplementation() as? String
+        let data = try #require(result?.data(using: .utf8))
+        let json = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let tracks = try #require(json["tracks"] as? [[String: Any]])
+
+        #expect(tracks.count == 2)
+        #expect(tracks[0]["artistId"] as? String == "UCtest123")
+        #expect(tracks[0]["albumId"] as? String == "OLAK5uy_test123")
+        #expect((tracks[1]["artistId"] as? String)?.isEmpty == true)
+        #expect((tracks[1]["albumId"] as? String)?.isEmpty == true)
     }
 
     @Test("GetPlayQueue reports no active queue row for detached playback")

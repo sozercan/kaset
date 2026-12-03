@@ -313,11 +313,21 @@ extension PlaylistDetailViewModel {
         )
     }
 
+    private static func sharedAlbumTitle(of tracks: [Song]) -> String? {
+        let titles = Set(tracks.compactMap(\.album?.title).filter { !$0.isEmpty })
+        return titles.count == 1 ? titles.first : nil
+    }
+
     private func detailByMergingOriginalPlaylistMetadata(into detail: PlaylistDetail) -> PlaylistDetail {
         let resolvedThumbnailURL = detail.thumbnailURL
             ?? self.playlist.thumbnailURL
             ?? detail.tracks.first?.thumbnailURL
-        let needsMerge = detail.title == "Unknown Playlist" && self.playlist.title != "Unknown Playlist"
+        let routeTitle = self.playlist.title.isEmpty || self.playlist.title == "Unknown Playlist"
+            ? nil
+            : self.playlist.title
+        let fallbackTitle = routeTitle ?? (detail.isAlbum ? Self.sharedAlbumTitle(of: detail.tracks) : nil)
+        let resolvedTitle = detail.title == "Unknown Playlist" ? fallbackTitle : nil
+        let needsMerge = resolvedTitle != nil
         let thumbnailMissing = detail.thumbnailURL == nil && resolvedThumbnailURL != nil
         guard needsMerge || thumbnailMissing else { return detail }
 
@@ -347,7 +357,7 @@ extension PlaylistDetailViewModel {
 
         let playlist = Playlist(
             id: self.playlist.id,
-            title: needsMerge ? self.playlist.title : detail.title,
+            title: resolvedTitle ?? detail.title,
             description: detail.description ?? self.playlist.description,
             thumbnailURL: resolvedThumbnailURL,
             trackCount: mergedTrackCount,

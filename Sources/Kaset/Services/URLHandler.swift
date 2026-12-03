@@ -11,6 +11,15 @@ enum URLHandler {
         case artist(id: String)
 
         case youtubeVideo(videoId: String)
+
+        var revealsMainWindow: Bool {
+            switch self {
+            case .song, .youtubeVideo:
+                true
+            case .playlist, .album, .artist:
+                false
+            }
+        }
     }
 
     static func parse(_ url: URL) -> ParsedContent? {

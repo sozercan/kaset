@@ -271,6 +271,17 @@ final class ToggleMuteCommand: NSScriptCommand {
     }
 }
 
+private extension Song {
+    var scriptingArtistId: String {
+        self.artists.lazy.compactMap(\.publicChannelId).first ?? ""
+    }
+
+    var scriptingAlbumId: String {
+        guard let album = self.album, album.hasNavigableId else { return "" }
+        return album.id
+    }
+}
+
 @objc(KasetGetPlayerInfoCommand)
 final class GetPlayerInfoCommand: NSScriptCommand {
     override func performDefaultImplementation() -> Any? {
@@ -311,7 +322,9 @@ final class GetPlayerInfoCommand: NSScriptCommand {
                 info["currentTrack"] = [
                     "name": track.title,
                     "artist": track.artistsDisplay,
+                    "artistId": track.scriptingArtistId,
                     "album": track.album?.title ?? "",
+                    "albumId": track.scriptingAlbumId,
                     "duration": track.duration ?? 0,
                     "videoId": track.videoId,
                     "artworkURL": track.thumbnailURL?.absoluteString ?? "",
@@ -386,7 +399,9 @@ final class GetPlayQueueCommand: NSScriptCommand {
                 [
                     "name": track.title,
                     "artist": track.artistsDisplay,
+                    "artistId": track.scriptingArtistId,
                     "album": track.album?.title ?? "",
+                    "albumId": track.scriptingAlbumId,
                     "duration": track.duration ?? 0,
                     "videoId": track.videoId,
                     "audioVideoId": track.preferredAudioVideoId,

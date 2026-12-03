@@ -39,10 +39,20 @@ enum PlayerBarCurrentRoute {
 
 private struct PlayerBarMusicNavigationModifier: ViewModifier {
     @Binding var navigationPath: NavigationPath
+    @Environment(PlayerService.self) private var playerService
 
     func body(content: Content) -> some View {
         content
             .environment(\.playerBarNavigationAction, .appending(to: self.$navigationPath))
+            .onChange(of: self.playerService.musicNavigationRequest, initial: true) { _, request in
+                guard let request, self.playerService.consumeMusicNavigationRequest(request) else { return }
+                switch request.destination {
+                case let .artist(artist):
+                    self.navigationPath.append(artist)
+                case let .album(album):
+                    self.navigationPath.append(album)
+                }
+            }
     }
 }
 

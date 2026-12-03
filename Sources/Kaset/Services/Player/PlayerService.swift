@@ -363,6 +363,18 @@ final class PlayerService: NSObject, PlayerServiceProtocol {
         return true
     }
 
+    private(set) var musicNavigationRequest: MusicNavigationRequest?
+
+    func requestMusicNavigation(to destination: MusicNavigationDestination) {
+        self.musicNavigationRequest = MusicNavigationRequest(id: UUID(), destination: destination)
+    }
+
+    func consumeMusicNavigationRequest(_ request: MusicNavigationRequest) -> Bool {
+        guard self.musicNavigationRequest == request else { return false }
+        self.musicNavigationRequest = nil
+        return true
+    }
+
     var queueDisplayMode: QueueDisplayMode = .popup
 
     var showQueue: Bool = false {

@@ -144,7 +144,9 @@ final class ArtistDetailViewModel {
     }
 
     private func mergedArtistDetail(_ detail: ArtistDetail) -> ArtistDetail {
-        let resolvedName = detail.name == "Unknown Artist" && self.artist.name != "Unknown Artist"
+        let resolvedName = detail.name == "Unknown Artist"
+            && !self.artist.name.isEmpty
+            && self.artist.name != "Unknown Artist"
             ? self.artist.name
             : detail.artist.name
         let resolvedThumbnailURL = detail.thumbnailURL ?? self.artist.thumbnailURL

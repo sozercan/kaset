@@ -413,6 +413,18 @@ struct MainWindow: View { // swiftlint:disable:this type_body_length
                     }
                 }
             }
+            .onChange(of: self.playerService.musicNavigationRequest, initial: true) { _, request in
+                guard request != nil, !self.showsMusicNavigationStack else { return }
+                self.navigationSelection = .home
+            }
+    }
+
+    private var showsMusicNavigationStack: Bool {
+        if self.selectedSidebarPinnedItem != nil {
+            return true
+        }
+        guard let item = self.navigationSelection else { return false }
+        return !self.requiresSignIn(item)
     }
 
     private func handleAccountScopeChange(oldAccountScope: String?, newAccountScope: String?) {
