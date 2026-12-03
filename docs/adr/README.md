@@ -89,3 +89,4 @@ What becomes easier or more difficult because of this change?
 | [0052](0052-customizable-player-bar-controls.md) | Customizable player bar controls | Accepted |
 | [0053](0053-extension-catalog-updates.md) | One-click installs, App Store copies, and automatic updates for catalog extensions | Accepted |
 | [0054](0054-open-in-kaset-browser-extension.md) | Open in Kaset browser extension | Accepted |
+| [0055](0055-open-album-and-artist-links.md) | Open album and artist links | Accepted |

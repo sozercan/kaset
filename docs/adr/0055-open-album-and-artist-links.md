@@ -1,0 +1,59 @@
+# ADR-0055: Open album and artist links
+
+## Status
+
+Accepted
+
+## Context
+
+`URLHandler` parses `kaset://album`, `kaset://artist`, and the matching `music.youtube.com` links
+(directly or wrapped in `kaset://open`), but Kaset only logged them and did nothing. Other apps,
+scripts, and Shortcuts could start a song in Kaset but couldn't show an album or artist.
+
+Each music tab, and each pinned sidebar item, owns its own `NavigationStack` path in `@State`, and
+only the selected tab's view exists. When a link arrives, the main window may be closed, Kaset may
+be showing YouTube, or the selected tab may be one without a stack, such as a tab that needs
+sign-in.
+
+`URLHandler` also labels any unrecognized `music.youtube.com/browse/…` page as an album, so a link
+to a page such as `FEmusic_home` would reach the album route.
+
+## Decision
+
+- The page opens on the current music tab's stack, the same way following an album or artist link
+  inside Kaset does, so Back returns to where the user was. Kaset switches to Home only when nothing
+  that can push the page is showing: no tab is selected, or the selected tab needs sign-in.
+- `KasetApp` turns the link into a `MusicNavigationDestination` and stores a
+  `MusicNavigationRequest` (a UUID and the destination) on `PlayerService`. It also switches to the
+  YouTube Music source and closes the full-screen player.
+- `.playerBarMusicNavigation(path:)`, which every music tab and pinned item already applies to its
+  stack, observes the request with `onChange(initial: true)`, consumes it, and appends the
+  destination to its path. Observing with `initial` lets a stack that appears after the link
+  arrived, such as after a source switch or when the window opens, still take it. Each tab applies
+  the modifier several times, so a request is consumed once by UUID, and a newer request
+  supersedes an older one.
+- The request lives on `PlayerService`, next to the existing `artistNavigationRequest` that the
+  full-screen player uses to open the current artist. A new environment object would crash any view
+  that lacks it, such as previews.
+- Only album IDs starting with `MPRE` or `OLAK` and artist IDs starting with `UC` or `MPLAUC` open a
+  page. Kaset ignores anything else.
+- A page opened from a link knows only its ID, so album and artist pages take their navigation
+  title from the loaded detail.
+- AppleScript gets no new command. `tell application "Kaset" to open location "kaset://…"` already
+  delivers the link to Kaset, including `https://music.youtube.com` links that a browser would
+  otherwise handle.
+
+## Consequences
+
+- Anything that can open a URL can show an album or artist page in Kaset, including Shortcuts,
+  AppleScript, and the command line.
+- Unless a link has to fall back to Home, it doesn't change the selected tab. A user on Charts
+  stays on Charts, with the page pushed on top.
+- A request waits until a stack takes it. If no music stack appears before the next link, the
+  newer request replaces it.
+- Playlist links are still parsed but ignored. Supporting them means adding a destination case,
+  because a playlist opens through the same `Playlist` route as an album.
+- The Open in Kaset browser extension (ADR-0054) still sends only videos. Sending album and channel
+  pages needs changes to the extension's URL patterns, not to Kaset.
+- Scripts still can't get the IDs of the current track's artist or album, because
+  `get player info` reports names only.
