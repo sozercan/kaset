@@ -707,50 +707,10 @@ struct MiniPlayerWindow: View {
     }
 
     private var queuePane: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 8) {
-                if self.playerService.queue.isEmpty {
-                    ContentUnavailableView(
-                        String(localized: "No Queue"),
-                        systemImage: "list.bullet",
-                        description: Text(String(localized: "Songs you play next will appear here."))
-                    )
-                    .foregroundStyle(.white.opacity(0.76))
-                    .frame(maxWidth: .infinity, minHeight: 210)
-                } else {
-                    ForEach(Array(self.playerService.queueEntries.enumerated()), id: \.element.id) { index, entry in
-                        let song = entry.song
-                        HStack(spacing: 7) {
-                            SongThumbnailView(song: song, size: 21, cornerRadius: 4)
-                            VStack(alignment: .leading, spacing: 2) {
-                                HStack(spacing: 4) {
-                                    Text(song.title)
-                                        .font(.system(size: 9, weight: index == self.playerService.activePlaybackQueueIndex ? .semibold : .regular))
-                                        .lineLimit(1)
-                                    if entry.source == .suggested {
-                                        Image(systemName: "sparkles")
-                                            .font(.system(size: 8, weight: .semibold))
-                                            .foregroundStyle(PackageResourceLookup.brandAccent)
-                                            .accessibilityLabel(Text(String(localized: "Suggested")))
-                                    }
-                                }
-                                Text(song.artistsDisplay)
-                                    .font(.system(size: 8))
-                                    .foregroundStyle(.white.opacity(0.58))
-                                    .lineLimit(1)
-                            }
-                            Spacer()
-                        }
-                        .foregroundStyle(.white.opacity(0.88))
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 5)
-                        .background(index == self.playerService.activePlaybackQueueIndex ? Color.white.opacity(0.12) : Color.clear, in: .rect(cornerRadius: 10))
-                    }
-                }
-            }
-            .padding(8)
-        }
-        .background(.white.opacity(0.07), in: .rect(cornerRadius: 12))
+        NowPlayingQueueView(style: .compact)
+            .padding(.top, 10)
+            .padding(.horizontal, 4)
+            .background(.white.opacity(0.07), in: .rect(cornerRadius: 12))
     }
 
     private var showsCommandPill: Bool {
