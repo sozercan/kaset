@@ -317,7 +317,9 @@ extension PlaylistDetailViewModel {
         let resolvedThumbnailURL = detail.thumbnailURL
             ?? self.playlist.thumbnailURL
             ?? detail.tracks.first?.thumbnailURL
-        let needsMerge = detail.title == "Unknown Playlist" && self.playlist.title != "Unknown Playlist"
+        let needsMerge = detail.title == "Unknown Playlist"
+            && !self.playlist.title.isEmpty
+            && self.playlist.title != "Unknown Playlist"
         let thumbnailMissing = detail.thumbnailURL == nil && resolvedThumbnailURL != nil
         guard needsMerge || thumbnailMissing else { return detail }
 

@@ -145,6 +145,23 @@ extension LibraryMutationSerialTests {
             #expect(viewModel.artistDetail?.orderedSections.map(\.title) == ["Singles & EPs", "Featured on", "Playlists on repeat", "Artists on repeat"])
         }
 
+        @Test("Load keeps the unknown name when the page was opened without a name")
+        func loadKeepsUnknownNameWhenOpenedWithoutName() async {
+            let viewModel = ArtistDetailViewModel(
+                artist: Artist(id: "UC-test-artist", name: ""),
+                client: self.mockClient,
+                libraryViewModel: self.libraryViewModel
+            )
+            self.mockClient.artistDetails["UC-test-artist"] = TestFixtures.makeArtistDetail(
+                artist: Artist(id: "UC-test-artist", name: "Unknown Artist"),
+                songCount: 3
+            )
+
+            await viewModel.load()
+
+            #expect(viewModel.artistDetail?.name == "Unknown Artist")
+        }
+
         @Test("Refresh clears detail and reloads")
         func refreshClearsDetailAndReloads() async {
             let artistDetail = TestFixtures.makeArtistDetail(

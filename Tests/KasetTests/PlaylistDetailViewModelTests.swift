@@ -1992,6 +1992,22 @@ struct PlaylistDetailViewModelTests {
         #expect(self.viewModel.playlistDetail?.title == "Test Playlist")
     }
 
+    @Test("Load keeps the unknown title when the page was opened without a title")
+    func loadKeepsUnknownTitleWhenOpenedWithoutTitle() async {
+        let mockClient = MockYTMusicClient()
+        let untitledPlaylist = Playlist(id: "VL-test-playlist", title: "", description: nil, thumbnailURL: nil, trackCount: nil)
+        let viewModel = PlaylistDetailViewModel(playlist: untitledPlaylist, client: mockClient)
+        mockClient.playlistDetails["VL-test-playlist"] = PlaylistDetail(
+            playlist: Playlist(id: "VL-test-playlist", title: "Unknown Playlist", description: nil, thumbnailURL: nil, trackCount: 3),
+            tracks: TestFixtures.makeSongs(count: 3),
+            duration: "10 min"
+        )
+
+        await viewModel.load()
+
+        #expect(viewModel.playlistDetail?.title == "Unknown Playlist")
+    }
+
     @Test("Load preserves fallback author metadata when detail omits author")
     func loadPreservesFallbackAuthorMetadata() async {
         let mockClient = MockYTMusicClient()
