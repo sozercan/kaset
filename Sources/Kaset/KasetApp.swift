@@ -156,6 +156,7 @@ struct KasetApp: App {
 
         let youtubePlayer = YouTubePlayerService(webKitManager: webkit)
         youtubePlayer.youtubeClient = youtubeClient
+        YouTubePlayerService.shared = youtubePlayer
         let arbiter = PlaybackArbiter(playerService: player, youtubePlayerService: youtubePlayer)
 
         _authService = State(initialValue: auth)

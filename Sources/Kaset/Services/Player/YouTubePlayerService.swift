@@ -56,6 +56,8 @@ extension YouTubeWatchWebView: YouTubeWatchPlaybackControlling {
 @MainActor
 @Observable
 final class YouTubePlayerService {
+    static var shared: YouTubePlayerService?
+
     private(set) var currentVideo: YouTubeVideo?
 
     private(set) var watchActivityGeneration = 0
@@ -252,6 +254,7 @@ final class YouTubePlayerService {
         self.watchActivityGeneration += 1
         self.currentWatchConcluded = false
         self.isIdentityReloadInFlight = false
+        self.isShowingAd = false
         self.resetPerVideoState()
         if let normalizedStartAt {
             self.pendingExplicitStartTarget = ExplicitStartTarget(
@@ -678,6 +681,7 @@ final class YouTubePlayerService {
         self.watchActivityGeneration += 1
         self.currentWatchConcluded = false
         self.isIdentityReloadInFlight = false
+        self.isShowingAd = false
         self.resetPerVideoState()
         self.beginPlaybackLoading()
         self.playbackController.prepare(
