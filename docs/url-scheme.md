@@ -82,6 +82,7 @@ open -a Kaset "https://www.youtube.com/watch?v=VIDEO_ID"
 ### From AppleScript
 
 ```applescript
+tell application "Kaset" to open location "kaset://artist?id=CHANNEL_ID"
 do shell script "open 'kaset://play?v=VIDEO_ID'"
 do shell script "open -a Kaset 'https://youtu.be/VIDEO_ID'"
 ```

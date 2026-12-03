@@ -47,6 +47,19 @@ tell application "Kaset" to play video "dQw4w9WgXcQ"
 
 For regular YouTube video links, use the URL routing documented in [URL Scheme and YouTube Links](url-scheme.md), for example `open -a Kaset "https://youtu.be/VIDEO_ID"`.
 
+### Open an album or artist page
+
+Send Kaset a link with `open location` to open that page in the current YouTube Music tab:
+
+```applescript
+tell application "Kaset"
+    open location "kaset://album?id=ALBUM_ID"
+    open location "kaset://artist?id=CHANNEL_ID"
+end tell
+```
+
+`music.youtube.com` album and artist links work too, for example `open location "https://music.youtube.com/channel/CHANNEL_ID"`. Addressing Kaset with `tell application` sends the link to Kaset even when another app handles that kind of link. See [Open Music Content](url-scheme.md#open-music-content) for which IDs are accepted.
+
 ### Get Player State
 
 ```applescript
