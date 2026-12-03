@@ -8,8 +8,8 @@ Implemented
 
 Users requested an equalizer comparable to Spotify's mobile EQ — six bands, presets, audible effect. Kaset's audio path makes this non-trivial:
 
-1. **DRM-protected playback in WKWebView**: per [ADR-0001](0001-webview-playback.md) the app delegates audio decode/playback to a hidden `WKWebView` so YouTube Music's Widevine DRM is honoured.
-2. **No Web Audio API access**: `AudioContext.createMediaElementSource()` returns a silent stub for DRM-protected `<video>` elements, so JavaScript-side EQ is impossible.
+1. **Playback in WKWebView**: per [ADR-0001](0001-webview-playback.md) the app delegates audio decode/playback to a hidden `WKWebView` running YouTube Music's own web player.
+2. **Web Audio API access depends on media protection**: `AudioContext.createMediaElementSource()` returns a silent stub for DRM-protected `<video>` elements. If the YouTube Music player uses protected media, JavaScript-side EQ is impossible. This ADR does not establish that premise.
 3. **No `AVAudioEngine` insertion point**: the audio is decoded by WebKit, never exposed to AVFoundation as an `AVPlayerItem`. There is no `audioMix` to attach.
 4. **Multi-process architecture**: WebKit moved media decode into the **`com.apple.WebKit.GPU`** XPC subprocess on macOS Sonoma+. The Kaset main process never touches the audio samples.
 

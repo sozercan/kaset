@@ -6,13 +6,21 @@ Accepted
 
 ## Context
 
-Kaset needs to play YouTube Music content, including Premium tracks with DRM protection. There are several approaches to consider:
+Kaset needs to play YouTube Music content, including Premium-only tracks and formats. There are several approaches to consider:
 
 1. **Direct audio streaming** - Download and play audio files directly
 2. **AVPlayer with HLS** - Use Apple's native player with streaming URLs
 3. **Hidden WebView** - Load YouTube Music in a WebView and control playback via JavaScript
 
-Direct streaming and AVPlayer approaches cannot handle DRM-protected content. YouTube Music Premium content uses Widevine DRM which requires a browser environment.
+Direct streaming and AVPlayer approaches would have to reimplement YouTube's stream access outside its own client:
+
+- Deciphering stream signatures and the `n` parameter, which requires running YouTube's player JavaScript.
+- Minting proof-of-origin tokens through BotGuard attestation, which YouTube requires for some clients and formats.
+- Tracking streaming-protocol changes such as SABR.
+
+Open-source clients that do this break whenever YouTube changes any of these. The web player handles all of it, along with any content protection YouTube applies, without reverse engineering.
+
+An earlier version of this ADR said Premium content uses Widevine DRM, which requires a browser environment. That was not the reason: WebKit does not implement Widevine, and its Encrypted Media Extensions support is FairPlay Streaming.
 
 ## Decision
 
@@ -28,7 +36,7 @@ Key implementation details:
 ## Consequences
 
 ### Positive
-- **DRM support** - Premium content plays correctly with user's subscription
+- **Premium support** - Premium content plays correctly with the user's subscription
 - **No reverse engineering** - Uses official web interface
 - **Feature parity** - Any content playable on web works in Kaset
 - **Authentication reuse** - Same cookies as browser login

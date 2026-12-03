@@ -685,7 +685,7 @@ User clicks Play
     │
     ▼
 ┌─────────────────────────────────────────────────┐
-│ WKWebView plays audio (DRM handled by WebKit)   │
+│ WKWebView plays audio (decoded by WebKit)       │
 │  → JS bridge sends STATE_UPDATE messages        │
 │  → PlayerService updates isPlaying, progress    │
 └─────────────────────────────────────────────────┘
