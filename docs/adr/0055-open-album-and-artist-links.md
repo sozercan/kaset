@@ -21,6 +21,9 @@ album or artist had to send people to the browser. A link is the cheapest surfac
 anything that can open a URL can use it without Kaset-specific code, and each existing integration
 gains a way to show a page without Kaset shipping UI for it.
 
+A script that reads what Kaset is playing had only names to work with: `get player info` and
+`get play queue` reported the artist and album as text, with no IDs to build a link from.
+
 Each music tab, and each pinned sidebar item, owns its own `NavigationStack` path in `@State`, and
 only the selected tab's view exists. When a link arrives, the main window may be closed, Kaset may
 be showing YouTube, or the selected tab may be one without a stack, such as a tab that needs
@@ -55,6 +58,10 @@ to a page such as `FEmusic_home` would reach the album route.
 - AppleScript gets no new command. `tell application "Kaset" to open location "kaset://…"` already
   delivers the link to Kaset, including `https://music.youtube.com` links that a browser would
   otherwise handle.
+- `get player info` and `get play queue` report `artistId` and `albumId` for each track: the
+  channel ID of the first credited artist that has one, and the album's browse ID. They are new
+  keys in the existing JSON rather than a new command, so current scripts keep working, and each is
+  an empty string when Kaset doesn't have it.
 
 ## Consequences
 
@@ -68,5 +75,6 @@ to a page such as `FEmusic_home` would reach the album route.
   because a playlist opens through the same `Playlist` route as an album.
 - The Open in Kaset browser extension (ADR-0054) still sends only videos. Sending album and channel
   pages needs changes to the extension's URL patterns, not to Kaset.
-- Scripts still can't get the IDs of the current track's artist or album, because
-  `get player info` reports names only.
+- A script can open the current track's artist or album page by passing the IDs from
+  `get player info` to these links. Tracks started by video ID and radio tracks carry no album, and
+  some tracks in an album's queue carry no artist ID, so scripts have to handle empty IDs.
