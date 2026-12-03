@@ -10,6 +10,17 @@ Accepted
 (directly or wrapped in `kaset://open`), but Kaset only logged them and did nothing. Other apps,
 scripts, and Shortcuts could start a song in Kaset but couldn't show an album or artist.
 
+Most of Kaset's integrations come from outside the app, built on its scripting surfaces: a Raycast
+extension on the AppleScript dictionary ([#41](https://github.com/sozercan/kaset/issues/41)),
+scripts and launchers ([#55](https://github.com/sozercan/kaset/issues/55),
+[#484](https://github.com/sozercan/kaset/issues/484)), the Open in Kaset browser extension
+([#596](https://github.com/sozercan/kaset/issues/596)), and the request in
+[#199](https://github.com/sozercan/kaset/issues/199) for Kaset to fit into the wider macOS
+ecosystem. Those surfaces could start playback but couldn't show anything, so a tool that found an
+album or artist had to send people to the browser. A link is the cheapest surface to adopt, because
+anything that can open a URL can use it without Kaset-specific code, and each existing integration
+gains a way to show a page without Kaset shipping UI for it.
+
 Each music tab, and each pinned sidebar item, owns its own `NavigationStack` path in `@State`, and
 only the selected tab's view exists. When a link arrives, the main window may be closed, Kaset may
 be showing YouTube, or the selected tab may be one without a stack, such as a tab that needs
