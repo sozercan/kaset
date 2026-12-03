@@ -1,5 +1,3 @@
-// swiftlint:disable file_length
-
 extension SingletonPlayerWebView {
     nonisolated static var eventTimestampFunctionJS: String {
         """
@@ -206,10 +204,7 @@ extension SingletonPlayerWebView {
             next: '.next-button.ytmusic-player-bar, .ytmusicPlayerControlsNextButton button',
             previous: '.previous-button.ytmusic-player-bar, .ytmusicPlayerControlsPreviousButton button',
             menu: '.middle-controls-buttons.ytmusic-player-bar ytmusic-menu-renderer button, '
-                + '.ytMusicMiniPlayerMenuButton button',
-            likeRenderer: 'ytmusic-like-button-renderer',
-            likeButton: 'like-button-view-model button',
-            dislikeButton: 'dislike-button-view-model button'
+                + '.ytMusicMiniPlayerMenuButton button'
         };
         function __kasetPlayerBar() {
             return document.querySelector('[slot="player-bar"]');
@@ -346,7 +341,6 @@ extension SingletonPlayerWebView {
                         window.__kasetAutoplayAttempts = 0;
                         window.__kasetAutoplayRetryScheduled = false;
                         enforceVolumeNow();
-                        restartLyricsPoll(false);
                     });
                     video.addEventListener('pause', stopPolling);
                     video.addEventListener('play', () => {
@@ -377,10 +371,7 @@ extension SingletonPlayerWebView {
                         stopPolling();
                     });
                     video.addEventListener('waiting', () => sendUpdate(true));
-                    video.addEventListener('seeked', () => {
-                        sendUpdate(true);
-                        restartLyricsPoll(true);
-                    });
+                    video.addEventListener('seeked', () => sendUpdate(true));
                     video.addEventListener('timeupdate', () => sendUpdate());
 
                     video.addEventListener('webkitcurrentplaybacktargetiswirelesschanged', () => {
@@ -607,111 +598,6 @@ extension SingletonPlayerWebView {
                 mediaIdentityCorrectionShouldAdvanceGeneration = false;
             }
 
-            let lyricsPollTimeoutId = null;
-            let lyricsPollActive = false;
-            let lyricsLineRanges = [];
-            let lastLyricsBucket = null;
-            const LYRICS_MAX_POLL_INTERVAL_MS = 250;
-            const LYRICS_MIN_POLL_INTERVAL_MS = 50;
-
-            function currentLyricsBucket(timeMs) {
-                if (!Array.isArray(lyricsLineRanges) || lyricsLineRanges.length === 0) {
-                    return { lineIndex: -1, bucket: -1, nextBoundaryMs: null };
-                }
-                for (let index = 0; index < lyricsLineRanges.length; index += 1) {
-                    const range = lyricsLineRanges[index];
-                    if (timeMs >= range.startMs && timeMs < range.endMs) {
-                        return { lineIndex: index, bucket: index, nextBoundaryMs: range.endMs };
-                    }
-                    if (timeMs < range.startMs) {
-                        return { lineIndex: -1, bucket: -(index + 1), nextBoundaryMs: range.startMs };
-                    }
-                }
-                return { lineIndex: -1, bucket: -(lyricsLineRanges.length + 1), nextBoundaryMs: null };
-            }
-
-            function sendLyricsLineUpdate(force) {
-                const v = document.querySelector('video');
-                if (!v) return null;
-                const timeMs = Math.floor((v.currentTime || 0) * 1000);
-                const bucket = currentLyricsBucket(timeMs);
-                if (!force && bucket.bucket === lastLyricsBucket) return bucket;
-                lastLyricsBucket = bucket.bucket;
-                bridge.postMessage({
-                    type: 'LYRICS_LINE',
-                    observerEpoch: observerEpoch,
-                    documentID: documentID,
-                    documentGeneration: window.__kasetDocumentGeneration,
-                    nativePlaybackGeneration: window.__kasetNativePlaybackGeneration || 0,
-                    lineIndex: bucket.lineIndex,
-                    bucket: bucket.bucket,
-                    timeMs: timeMs,
-                    isAd: isAdShowing()
-                });
-                return bucket;
-            }
-
-            function scheduleNextLyricsPoll(bucket) {
-                if (!lyricsPollActive || lyricsPollTimeoutId) return;
-                const v = document.querySelector('video');
-                const timeMs = v ? Math.floor((v.currentTime || 0) * 1000) : 0;
-                const nextBoundaryMs = bucket && typeof bucket.nextBoundaryMs === 'number'
-                    ? bucket.nextBoundaryMs
-                    : null;
-                const boundaryDelay = nextBoundaryMs === null
-                    ? null
-                    : nextBoundaryMs - timeMs + 1;
-                const minBoundaryDelay = v && (v.paused || v.playbackRate === 0)
-                    ? LYRICS_MIN_POLL_INTERVAL_MS
-                    : 0;
-                const delay = boundaryDelay === null
-                    ? LYRICS_MAX_POLL_INTERVAL_MS
-                    : Math.max(minBoundaryDelay, Math.min(LYRICS_MAX_POLL_INTERVAL_MS, boundaryDelay));
-                lyricsPollTimeoutId = setTimeout(() => {
-                    lyricsPollTimeoutId = null;
-                    const nextBucket = sendLyricsLineUpdate(false);
-                    scheduleNextLyricsPoll(nextBucket);
-                }, delay);
-            }
-
-
-            function restartLyricsPoll(force) {
-                if (!lyricsPollActive) return;
-                if (lyricsPollTimeoutId) {
-                    clearTimeout(lyricsPollTimeoutId);
-                    lyricsPollTimeoutId = null;
-                }
-                const bucket = sendLyricsLineUpdate(force);
-                scheduleNextLyricsPoll(bucket);
-            }
-
-            window.startLyricsPoll = function(lineRanges) {
-                lyricsPollActive = true;
-                if (lyricsPollTimeoutId) {
-                    clearTimeout(lyricsPollTimeoutId);
-                    lyricsPollTimeoutId = null;
-                }
-                const nextRanges = Array.isArray(lineRanges) ? lineRanges : [];
-                lyricsLineRanges.length = 0;
-                nextRanges.forEach(range => {
-                    if (!range || typeof range.startMs !== 'number' || typeof range.endMs !== 'number') return;
-                    if (!isFinite(range.startMs) || !isFinite(range.endMs)) return;
-                    lyricsLineRanges.push({ startMs: range.startMs, endMs: range.endMs });
-                });
-                lastLyricsBucket = null;
-                const bucket = sendLyricsLineUpdate(true);
-                scheduleNextLyricsPoll(bucket);
-            };
-
-            window.stopLyricsPoll = function() {
-                lyricsPollActive = false;
-                if (lyricsPollTimeoutId) {
-                    clearTimeout(lyricsPollTimeoutId);
-                    lyricsPollTimeoutId = null;
-                }
-                lastLyricsBucket = null;
-            };
-
             function startPolling() {
                 if (isPollingActive) return;
                 isPollingActive = true;
@@ -742,7 +628,7 @@ extension SingletonPlayerWebView {
                 observer.observe(playerBar, {
                     attributes: true, characterData: true,
                     childList: true, subtree: true,
-                    attributeFilter: ['title', 'aria-label', 'like-status', 'aria-pressed', 'value', 'aria-valuemax']
+                    attributeFilter: ['title', 'aria-label', 'aria-pressed', 'value', 'aria-valuemax']
                 });
                 sendUpdate(true);
             }
@@ -929,25 +815,6 @@ extension SingletonPlayerWebView {
                         thumbnailUrl = rawThumbSrc ? (thumbEl.src || rawThumbSrc) : '';
                     }
 
-                    let likeStatus = '';
-                    if (barTitle && barTitle === playerTitle) {
-                        const likeRenderer = __kasetPlayerBarElement('likeRenderer', playerBar);
-                        const likeButton = __kasetPlayerBarElement('likeButton', playerBar);
-                        const dislikeButton = __kasetPlayerBarElement('dislikeButton', playerBar);
-                        if (likeRenderer) {
-                            const status = likeRenderer.getAttribute('like-status');
-                            likeStatus = status === 'LIKE' || status === 'DISLIKE' ? status : 'INDIFFERENT';
-                        } else if (likeButton || dislikeButton) {
-                            if (likeButton && likeButton.getAttribute('aria-pressed') === 'true') {
-                                likeStatus = 'LIKE';
-                            } else if (dislikeButton && dislikeButton.getAttribute('aria-pressed') === 'true') {
-                                likeStatus = 'DISLIKE';
-                            } else {
-                                likeStatus = 'INDIFFERENT';
-                            }
-                        }
-                    }
-
                     const metadataChanged = title !== '' && (title !== lastTitle || artist !== lastArtist);
                     const videoIdChanged = videoId !== '' && videoId !== lastVideoId;
                     const trackChanged = !isAd && (metadataChanged || videoIdChanged);
@@ -958,17 +825,6 @@ extension SingletonPlayerWebView {
                         }
                         if (videoId !== '') {
                             lastVideoId = videoId;
-                        }
-                    }
-
-                    let hasVideo = false;
-
-                    const toggleButtons = document.querySelectorAll('tp-yt-paper-button, button, [role="button"]');
-                    for (const btn of toggleButtons) {
-                        const text = (btn.textContent || btn.innerText || '').trim().toLowerCase();
-                        if (text === 'video' || text === 'song') {
-                            hasVideo = true;
-                            break;
                         }
                     }
 
@@ -991,8 +847,9 @@ extension SingletonPlayerWebView {
                         documentID: documentID,
                         thumbnailUrl: thumbnailUrl,
                         trackChanged: trackChanged,
-                        likeStatus: likeStatus,
-                        hasVideo: hasVideo
+                        playbackRate: mediaElement && Number.isFinite(mediaElement.playbackRate)
+                            ? mediaElement.playbackRate
+                            : 1
                     });
                 } catch (e) {}
             }

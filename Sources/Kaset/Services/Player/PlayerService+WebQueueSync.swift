@@ -1273,6 +1273,7 @@ extension PlayerService {
         if let cachedStatus = self.songLikeStatusManager.status(for: resolvedVideoId) {
             self.currentTrackLikeStatus = cachedStatus
         }
+        self.scheduleObservedTrackMetadataFetchIfNeeded(queueOwner: .none)
 
         if videoIdChanged {
             self.clearWebQueueInjectionState()

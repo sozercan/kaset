@@ -79,6 +79,7 @@ extension PlayerService {
         self.setPlaybackStateVideoId(nil)
         self.currentLyricsLineIndex = nil
         self.currentLyricsDisplayTimeMs = nil
+        self.syncedLyricsTimeline.resetPlayback()
         self.duration = 0
         self.resetAdPlaybackState()
         self.showMiniPlayer = false
@@ -138,6 +139,7 @@ extension PlayerService {
         self.setPlaybackStateVideoId(nil)
         self.currentLyricsLineIndex = nil
         self.currentLyricsDisplayTimeMs = nil
+        self.syncedLyricsTimeline.resetPlayback()
         self.duration = 0
         self.resetAdPlaybackState()
         await SingletonPlayerWebView.shared.cancelPendingPlayback()

@@ -132,46 +132,33 @@ struct RedesignedPlayerBarObserverTests {
     }
 
     @Test(
-        "Reads like and dislike state from the redesigned bar's toggle buttons",
-        arguments: [
-            ("likePressed = 'true';", "LIKE"),
-            ("dislikePressed = 'true';", "DISLIKE"),
-            ("", "INDIFFERENT"),
-        ]
+        "State updates leave like and video availability to native metadata",
+        arguments: ["likePressed = 'true';", "dislikePressed = 'true';", ""]
     )
-    func likeStatusComesFromToggleButtons(overrides: String, expected: String) throws {
+    func stateUpdateOmitsPageLikeAndVideoState(overrides: String) throws {
         let (_, latest) = try Self.latestStateUpdate(
             setup: Self.redesignedLayoutSetup(overrides: overrides)
         )
 
-        #expect(latest["likeStatus"] as? String == expected)
-    }
-
-    @Test("Reports an unknown like state while the bar still shows the previous track")
-    func likeStatusIsUnknownWhileBarLags() throws {
-        let (_, latest) = try Self.latestStateUpdate(
-            setup: Self.redesignedLayoutSetup(overrides: "barTitle.textContent = 'Previous Song'; likePressed = 'true';")
-        )
-
-        #expect(latest["title"] as? String == "Redesigned Song")
-        #expect((latest["likeStatus"] as? String)?.isEmpty == true)
+        #expect(latest["likeStatus"] == nil)
+        #expect(latest["hasVideo"] == nil)
+        #expect(latest["playbackRate"] as? Double == 1)
     }
 
     @Test(
-        "Legacy layout reads like state from its player bar",
+        "Legacy layout reports playback state",
         arguments: [
-            ("likeRenderer = { getAttribute: function() { return 'LIKE'; } };", "LIKE"),
-            ("likeRenderer = { getAttribute: function() { return null; } };", "INDIFFERENT"),
-            ("", ""),
+            "likeRenderer = { getAttribute: function() { return 'LIKE'; } };",
+            "",
         ]
     )
-    func legacyLayoutReportsState(setup: String, expectedLikeStatus: String) throws {
+    func legacyLayoutReportsState(setup: String) throws {
         let (context, latest) = try Self.latestStateUpdate(setup: setup)
 
         #expect(latest["progress"] as? Double == 179)
         #expect(latest["videoId"] as? String == "v1")
         #expect(latest["title"] as? String == "v1")
-        #expect(latest["likeStatus"] as? String == expectedLikeStatus)
+        #expect(latest["likeStatus"] == nil)
         #expect(context.exception == nil)
     }
 }

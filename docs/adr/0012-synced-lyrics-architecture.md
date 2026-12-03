@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted
+Accepted. The "Playback Synchronization" section is superseded by
+[ADR-0055](0055-native-playback-signals.md).
 
 ## Context
 

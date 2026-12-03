@@ -112,7 +112,6 @@ extension SingletonPlayerWebView {
         private var lastAcceptedQueueEntryID: UUID?
         private var hasAcceptedQueueEntryBaseline = false
         private var lastAcceptedObservedVideoId: String?
-        private var pendingLikeStatusVideoId: String?
         private var lastHandledEndedObserverEpoch: Double?
         private var lastHandledEndedMediaGeneration: Int?
         private let playbackBridgeEvents = PlaybackBridgeEventQueue()
@@ -195,11 +194,6 @@ extension SingletonPlayerWebView {
                 )
             case "LYRICS_TIME":
                 self.handleLyricsTimeUpdate(
-                    body: body,
-                    documentGeneration: documentGeneration
-                )
-            case "LYRICS_LINE":
-                self.handleLyricsLineUpdate(
                     body: body,
                     documentGeneration: documentGeneration
                 )
@@ -442,39 +436,6 @@ extension SingletonPlayerWebView {
                     generation: documentGeneration
                 ) else { return }
                 self.playerService.currentTimeMs = Int(time * 1000)
-            }
-        }
-
-        private func handleLyricsLineUpdate(
-            body: [String: Any],
-            documentGeneration: UInt64
-        ) {
-            guard body["isAd"] as? Bool != true else { return }
-            let lineIndex = body["lineIndex"] as? Int ?? -1
-            let normalizedLineIndex = lineIndex >= 0 ? lineIndex : nil
-            let displayTimeMs = body["timeMs"] as? Int
-
-            Task { @MainActor in
-                guard SingletonPlayerWebView.shared.documentGeneration.accepts(
-                    generation: documentGeneration
-                ), self.playerService.currentLyricsLineIndex != normalizedLineIndex
-                    || self.playerService.currentLyricsDisplayTimeMs != displayTimeMs
-                else { return }
-                self.playerService.currentLyricsLineIndex = normalizedLineIndex
-                self.playerService.currentLyricsDisplayTimeMs = displayTimeMs
-            }
-        }
-
-        private static func likeStatus(from rawValue: String?) -> LikeStatus? {
-            switch rawValue {
-            case "LIKE":
-                .like
-            case "DISLIKE":
-                .dislike
-            case "INDIFFERENT":
-                .indifferent
-            default:
-                nil
             }
         }
 
@@ -784,10 +745,6 @@ extension SingletonPlayerWebView {
                     DiagnosticsLogger.player.debug("Volume apply result: \(resultString)")
                 }
 
-                if SingletonPlayerWebView.shared.isLyricsPollActive {
-                    SingletonPlayerWebView.shared.startLyricsPoll()
-                }
-
                 if SingletonPlayerWebView.shared.displayMode == .video {
                     SingletonPlayerWebView.shared.refreshVideoModeCSS()
                     SingletonPlayerWebView.shared.injectVideoModeCSS()
@@ -879,8 +836,7 @@ extension SingletonPlayerWebView.Coordinator {
         let artist = body["artist"] as? String ?? ""
         let thumbnailUrl = SingletonPlayerWebView.playbackBridgeThumbnailURLString(from: body["thumbnailUrl"])
         let trackChanged = body["trackChanged"] as? Bool ?? false
-        let likeStatus = Self.likeStatus(from: body["likeStatus"] as? String)
-        let hasVideo = body["hasVideo"] as? Bool ?? false
+        let playbackRate = SingletonPlayerWebView.finitePlaybackBridgeDouble(from: body["playbackRate"]) ?? 1
         let mediaGeneration = SingletonPlayerWebView.playbackBridgeInt(from: body["mediaGeneration"]) ?? 0
         let observerEpoch = SingletonPlayerWebView.finitePlaybackBridgeDouble(from: body["observerEpoch"]) ?? 0
         let playbackOccurrence = documentGeneration.flatMap {
@@ -942,6 +898,7 @@ extension SingletonPlayerWebView.Coordinator {
                     isAuthoritativeContent: false
                 )
                 self.playerService.updatePlaybackTransportState(isPlaying: isPlaying)
+                self.playerService.syncedLyricsTimeline.holdPosition(at: observationReceivedAt)
                 if !isPlaying, self.playerService.shouldResumeReadyAdDuringRestoration {
                     SingletonPlayerWebView.shared.resumeReadyAdvertisementIfPresent()
                 }
@@ -1094,8 +1051,6 @@ extension SingletonPlayerWebView.Coordinator {
 
         let acceptedVideoId = playbackVideoId
         let previousAcceptedVideoId = self.lastAcceptedObservedVideoId
-        let acceptedObservedVideoIdChanged = acceptedVideoId != nil
-            && acceptedVideoId != previousAcceptedVideoId
         let confirmedTrackTransition = WebPlaybackIdentityTransition.isConfirmed(
             observedVideoId: acceptedVideoId,
             lastAcceptedObservedVideoId: previousAcceptedVideoId,
@@ -1116,15 +1071,14 @@ extension SingletonPlayerWebView.Coordinator {
         self.lastAcceptedQueueEntryID = currentQueueEntryID
         self.hasAcceptedQueueEntryBaseline = true
 
-        self.playerService.updateVideoAvailability(hasVideo: hasVideo)
-        let logicalMatchesMedia = observedVideoId != nil && observedVideoId == playbackVideoId
-        if logicalMatchesMedia, acceptedObservedVideoIdChanged || trackChanged {
-            self.pendingLikeStatusVideoId = observedVideoId
-        }
-        if logicalMatchesMedia, let likeStatus, self.pendingLikeStatusVideoId == observedVideoId {
-            self.pendingLikeStatusVideoId = nil
-            self.playerService.updateLikeStatus(likeStatus)
-        }
+        self.playerService.syncedLyricsTimeline.observePlayback(
+            progress: progress,
+            isPlaying: isPlaying,
+            rate: playbackRate,
+            videoId: playbackVideoId,
+            at: observationReceivedAt
+        )
+        self.playerService.syncVideoAvailabilityWithCurrentTrack()
 
         self.closeVideoWindowAfterConfirmedTransitionIfNeeded(
             confirmedTrackTransition: confirmedTrackTransition,

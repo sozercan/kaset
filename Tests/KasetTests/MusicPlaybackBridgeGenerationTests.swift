@@ -680,8 +680,8 @@ struct MusicPlaybackBridgeGenerationTests {
             terminator: "});"
         )
 
-        #expect(self.occurrenceCount(of: "postMessage(", in: script) == 4)
-        #expect(payloads.count == 3)
+        #expect(self.occurrenceCount(of: "postMessage(", in: script) == 3)
+        #expect(payloads.count == 2)
         for payload in payloads {
             #expect(payload.contains("documentGeneration: window.__kasetDocumentGeneration"))
             if payload.contains("type: 'STATE_UPDATE'") {
@@ -691,15 +691,15 @@ struct MusicPlaybackBridgeGenerationTests {
             }
         }
 
-        for messageType in ["STATE_UPDATE", "LYRICS_LINE", "AIRPLAY_STATUS"] {
+        for messageType in ["STATE_UPDATE", "AIRPLAY_STATUS"] {
             #expect(payloads.contains { $0.contains("type: '\(messageType)'") })
         }
         #expect(script.contains("function trackEndedPayload(video)"))
         #expect(script.contains("type: 'TRACK_ENDED'"))
         #expect(script.contains("isAd: isAdShowing()"))
         #expect(script.contains("bridge.postMessage(payload)"))
-        let lyricsPayload = payloads.first { $0.contains("type: 'LYRICS_LINE'") }
-        #expect(lyricsPayload?.contains("isAd: isAdShowing()") == true)
+        #expect(!script.contains("LYRICS_LINE"))
+        #expect(!script.contains("startLyricsPoll"))
         let statePayload = payloads.first { $0.contains("type: 'STATE_UPDATE'") }
         #expect(statePayload?.contains("isAd: isAd") == true)
         #expect(statePayload?.contains("hasReadyMedia: hasReadyMedia") == true)

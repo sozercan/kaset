@@ -122,7 +122,7 @@ The grace period prevents the video from closing during the initial `trackChange
 
 ### Issue: Video Turns Off on Resize (FIXED)
 
-**Root Cause**: The `hasVideo` detection in the JavaScript observer became unreliable when video mode was active. When the video element was extracted from the DOM or the Song/Video toggle buttons were hidden by our CSS, the observer would report `hasVideo=false`. The `updateVideoAvailability` function would then auto-close the video window.
+**Root Cause**: The former `hasVideo` detection in the JavaScript observer became unreliable when video mode was active. When the video element was extracted from the DOM or the Song/Video toggle buttons were hidden by our CSS, the observer would report `hasVideo=false`. The `updateVideoAvailability` function would then auto-close the video window.
 
 **Solution**: Removed the auto-close behavior from `updateVideoAvailability`. The video window now only closes when:
 1. User explicitly closes it (red X button)
@@ -161,15 +161,16 @@ The `hasVideo` property is still updated and used to enable/disable the Video bu
 
 **Root Cause**: Not all songs have music videos available.
 
-**Solution**: `PlayerService.currentTrackHasVideo` tracks video availability using a hybrid detection approach. The Video button is only enabled when a video exists.
+**Solution**: `PlayerService.currentTrackHasVideo` tracks video availability from API metadata. The Video button is only enabled when a video exists.
 
 ## Video Detection
 
-Video availability is detected using a **hybrid approach** with two sources:
+Video availability comes only from API metadata; the WebView does not report it
+(see [ADR-0055](adr/0055-native-playback-signals.md)).
 
-### 1. API-Based Detection (Authoritative)
+### Source
 
-When `fetchSongMetadata` is called, the parser extracts `musicVideoType` from the YouTube Music API response:
+The `next` endpoint carries `musicVideoType` for each track:
 
 ```swift
 // Response path (next endpoint):
@@ -188,41 +189,27 @@ The `MusicVideoType` enum classifies content:
 
 Only Official Music Videos (OMV) have actual video content. ATV tracks show a static album art "video."
 
-**Files**:
-- [Sources/Kaset/Models/MusicVideoType.swift](../Sources/Kaset/Models/MusicVideoType.swift) — Enum definition with `hasVideoContent` property
-- [Sources/Kaset/Services/API/Parsers/SongMetadataParser.swift](../Sources/Kaset/Services/API/Parsers/SongMetadataParser.swift) — `parseMusicVideoType(from:)` method
-- [Sources/Kaset/Services/Player/PlayerService+Library.swift](../Sources/Kaset/Services/Player/PlayerService+Library.swift) — Calls `updateVideoAvailability(hasVideo:)` after parsing
-
-### 2. DOM-Based Detection (Fast Fallback)
-
-The JavaScript observer in the WebView provides immediate feedback before the API call completes:
-
-```javascript
-// Detects Song/Video toggle button
-const toggleButton = document.querySelector('#tab-renderer tp-yt-paper-tab:nth-child(2)');
-const hasVideo = toggleButton != null;
-```
-
-This is a **fallback** mechanism because:
-- DOM detection fires immediately when the WebView loads the page
-- API detection requires a network round-trip to the `next` endpoint
-- DOM detection can be unreliable when video mode CSS is injected
-
-**File**: [Sources/Kaset/Views/SingletonPlayerWebView+ObserverScript.swift](../Sources/Kaset/Views/SingletonPlayerWebView+ObserverScript.swift)
-
 ### Detection Flow
 
 ```
-Track starts playing
-    ├── DOM observer fires immediately
-    │   └── PlayerService.updateVideoAvailability() called (fast, may be inaccurate)
+Track becomes current
+    ├── Song already has musicVideoType (search, playlist, or an earlier next response)
+    │   └── currentTrackHasVideo follows it on the next accepted STATE_UPDATE
     │
-    └── fetchSongMetadata() completes
-        └── musicVideoType parsed
-            └── PlayerService.updateVideoAvailability() called (authoritative)
+    └── Song has no next-endpoint metadata (user play, radio advance, page autoplay)
+        └── fetchSongMetadata() once for that track
+            └── musicVideoType stored on currentTrack
+                └── updateVideoAvailability() and every later STATE_UPDATE agree
 ```
 
-The API-based detection overwrites any earlier DOM-based value, providing the correct authoritative result.
+`PlayerService.syncVideoAvailabilityWithCurrentTrack()` runs after each accepted
+state update, so a stale value from the previous track never survives a track change.
+
+**Files**:
+- [Sources/Kaset/Models/MusicVideoType.swift](../Sources/Kaset/Models/MusicVideoType.swift) — Enum definition with `hasVideoContent` property
+- [Sources/Kaset/Services/API/Parsers/SongMetadataParser.swift](../Sources/Kaset/Services/API/Parsers/SongMetadataParser.swift) — `parseMusicVideoType(from:)` method
+- [Sources/Kaset/Services/Player/PlayerService+NativeTrackMetadata.swift](../Sources/Kaset/Services/Player/PlayerService+NativeTrackMetadata.swift) — Native availability and the metadata follow-up
+- [Sources/Kaset/Services/Player/PlayerService+Library.swift](../Sources/Kaset/Services/Player/PlayerService+Library.swift) — `fetchSongMetadata` calls `updateVideoAvailability(hasVideo:)` after parsing
 
 ## Debugging
 

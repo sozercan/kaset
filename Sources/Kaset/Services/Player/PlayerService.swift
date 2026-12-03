@@ -418,6 +418,8 @@ final class PlayerService: NSObject, PlayerServiceProtocol {
     @ObservationIgnored var remoteMusicSkipQueueEntryID: UUID?
     @ObservationIgnored var remoteMusicSkipAdmittedAt: ContinuousClock.Instant?
     @ObservationIgnored var remoteMusicMetadataFollowUpTask: Task<Void, Never>?
+    @ObservationIgnored var observedTrackMetadataFetchTask: Task<Void, Never>?
+    @ObservationIgnored let syncedLyricsTimeline = SyncedLyricsTimeline()
     @ObservationIgnored var remoteMusicMetadataFollowUpGeneration: UInt64 = 0
     @ObservationIgnored var remoteMusicQueueFollowUpTask: Task<Void, Never>?
     @ObservationIgnored var remoteMusicQueueFollowUpGeneration: UInt64 = 0
@@ -482,6 +484,9 @@ final class PlayerService: NSObject, PlayerServiceProtocol {
 
     override init() {
         super.init()
+        self.syncedLyricsTimeline.onOutput = { [weak self] output in
+            self?.applySyncedLyricsOutput(output)
+        }
         self.observeNowPlayingLikeStatus()
         if UserDefaults.standard.object(forKey: Self.volumeKey) != nil {
             let savedVolume = UserDefaults.standard.double(forKey: Self.volumeKey)

@@ -947,6 +947,9 @@ extension PlayerService {
         }
 
         self.saveQueueForPersistence(syncWebQueue: false)
+        self.scheduleObservedTrackMetadataFetchIfNeeded(
+            queueOwner: self.activePlaybackQueueEntryID.map(MusicQueueMetadataOwner.entry) ?? .none
+        )
     }
 
     func seek(to time: TimeInterval) async {
@@ -1005,6 +1008,7 @@ extension PlayerService {
         if self.pendingPlayVideoId != nil {
             SingletonPlayerWebView.shared.seek(to: clampedTime)
             self.progress = clampedTime
+            self.syncedLyricsTimeline.seek(to: clampedTime)
         } else {
             await self.evaluatePlayerCommand("seekTo(\(clampedTime), true)")
         }
