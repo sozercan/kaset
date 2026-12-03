@@ -32,7 +32,7 @@ struct SyncedLyricsBucket: Equatable {
 
 struct SyncedLyricsPlaybackClock: Equatable {
     static let maximumExtrapolation: Duration = .milliseconds(1000)
-    static let stalledMaximumExtrapolation: Duration = .milliseconds(250)
+    static let stalledMaximumExtrapolation: Duration = .zero
     static let stallDetectionInterval: Duration = .milliseconds(150)
     static let stallProgressToleranceMs: Double = 5
     static let maximumRate: Double = 16

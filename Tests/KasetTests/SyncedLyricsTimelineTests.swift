@@ -108,7 +108,13 @@ struct SyncedLyricsTimelineTests {
         clock.observe(progress: 30, isPlaying: true, rate: 1, videoId: "a", at: start + .seconds(1))
 
         #expect(clock.anchor?.isStalled == true)
-        #expect(clock.positionMs(at: start + .seconds(3)) == 30250)
+        #expect(clock.positionMs(at: start + .seconds(3)) == 30000)
+        #expect(clock.delayUntilPosition(30100, from: start + .seconds(1)) == nil)
+
+        for sample in 2 ... 4 {
+            clock.observe(progress: 30, isPlaying: true, rate: 1, videoId: "a", at: start + .seconds(sample))
+            #expect(clock.positionMs(at: start + .seconds(sample) + .milliseconds(200)) == 30000)
+        }
 
         clock.observe(progress: 30.4, isPlaying: true, rate: 1, videoId: "a", at: start + .milliseconds(3400))
         #expect(clock.anchor?.isStalled == false)

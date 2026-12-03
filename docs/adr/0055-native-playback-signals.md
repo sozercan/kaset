@@ -58,7 +58,8 @@ WebKit's `pauseAllMediaPlayback(completionHandler:)`.
   `anchor + elapsed × rate`.
 - Extrapolation stops one second (the observer's forced update interval) after the last anchor.
   A playing anchor whose position has not moved more than 5 ms after at least 150 ms is treated as
-  a stall, and extrapolation from it stops after 250 ms. Seeks and media changes re-anchor without
+  a stall, and the position holds at that anchor until progress moves again, so repeated stalled
+  samples cannot flicker the highlight across a line boundary. Seeks and media changes re-anchor without
   counting as stalls. Paused anchors never advance, and an accepted ad sample holds the position
   where it is, matching the old poll, which ignored ad samples. `PlayerService.seek` re-anchors
   immediately so tapping a line does not wait for the page's `seeked` update.
