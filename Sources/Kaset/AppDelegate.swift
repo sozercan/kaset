@@ -31,6 +31,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillFinishLaunching(_: Notification) {
         SettingsManager.shared.appearance.apply()
+        self.installGetURLEventHandler()
+    }
+
+    func installGetURLEventHandler() {
+        NSAppleEventManager.shared().setEventHandler(
+            self,
+            andSelector: #selector(self.handleGetURLEvent(_:withReplyEvent:)),
+            forEventClass: AEEventClass(kInternetEventClass),
+            andEventID: AEEventID(kAEGetURL)
+        )
+    }
+
+    @objc func handleGetURLEvent(_ event: NSAppleEventDescriptor, withReplyEvent _: NSAppleEventDescriptor) {
+        guard let url = Self.url(fromGetURLEvent: event) else {
+            DiagnosticsLogger.app.warning("AppDelegate: ignoring URL event without a URL")
+            return
+        }
+        DiagnosticsLogger.app.info("AppDelegate: received URL event")
+        self.deliverOpenURLs([url])
+    }
+
+    static func url(fromGetURLEvent event: NSAppleEventDescriptor) -> URL? {
+        guard let value = event.paramDescriptor(forKeyword: AEKeyword(keyDirectObject))?.stringValue,
+              !value.isEmpty
+        else { return nil }
+        return URL(string: value)
     }
 
     func applicationDidFinishLaunching(_: Notification) {

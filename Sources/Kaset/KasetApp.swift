@@ -794,7 +794,9 @@ extension KasetApp {
             return
         }
 
-        self.showMainWindow()
+        if content.revealsMainWindow {
+            self.showMainWindow()
+        }
 
         switch content {
         case let .song(videoId):

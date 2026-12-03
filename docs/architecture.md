@@ -492,7 +492,7 @@ Parses YouTube Music URLs, regular YouTube watch links, and custom `kaset://` UR
 | `kaset://album?id=xxx` | `.album(id:)` |
 | `kaset://artist?id=xxx` | `.artist(id:)` |
 
-**Usage**: Custom-scheme URLs enter through `AppDelegate.application(_:open:)`. The app delegate buffers cold-launch deliveries until the SwiftUI scene subscribes, then posts `.kasetOpenURLs` for `KasetApp.handleIncomingURL` to parse and route. Music song links play through `PlayerService`; regular YouTube watch links switch to the YouTube source and open playback in the floating video window.
+**Usage**: URLs arrive as `GetURL` Apple Events, which `AppDelegate.handleGetURLEvent` receives directly so SwiftUI's scene routing doesn't close and reopen the main window (ADR-0055); `AppDelegate.application(_:open:)` feeds the same queue. The app delegate buffers cold-launch deliveries until the SwiftUI scene subscribes, then posts `.kasetOpenURLs` for `KasetApp.handleIncomingURL` to parse and route. Music song links play through `PlayerService`; regular YouTube watch links switch to the YouTube source and open playback in the floating video window. Album and artist links push the page onto the current music tab's stack without showing, moving, or resizing the window.
 
 ### ScriptCommands (AppleScript)
 

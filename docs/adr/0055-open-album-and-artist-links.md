@@ -29,11 +29,26 @@ only the selected tab's view exists. When a link arrives, the main window may be
 be showing YouTube, or the selected tab may be one without a stack, such as a tab that needs
 sign-in.
 
+Before a URL reached `AppDelegate.application(_:open:)`, SwiftUI's own handler for the `GetURL`
+Apple Event (`AppWindowsController.open`, then `activateWindowForExternalEvent`) closed the main
+window. `KasetApp.showMainWindow()` reopened it, so every link, even one Kaset ignores, played the
+window's close and open animations: the window blinked and grew back. The
+`handlesExternalEvents` modifiers that claim links for the existing window didn't prevent it, and
+neither did removing them.
+
 `URLHandler` also labels any unrecognized `music.youtube.com/browse/…` page as an album, so a link
 to a page such as `FEmusic_home` would reach the album route.
 
 ## Decision
 
+- `AppDelegate` installs its own handler for the `GetURL` Apple Event (`kInternetEventClass`,
+  `kAEGetURL`) in `applicationWillFinishLaunching`, replacing AppKit's, and feeds the URL into the
+  existing delivery queue. SwiftUI's scene routing never sees a link, so nothing closes or reopens
+  the window. `open location` from AppleScript, `open`, and `NSWorkspace.open` all send this event.
+- Album, artist, and playlist links don't show the main window or activate Kaset. The page is
+  pushed whether or not the window is visible, and its size, position, visibility, and miniaturized
+  state stay as they were. Song and YouTube video links still show the window, because they start
+  playback the user expects to see.
 - The page opens on the current music tab's stack, the same way following an album or artist link
   inside Kaset does, so Back returns to where the user was. Kaset switches to Home only when nothing
   that can push the page is showing: no tab is selected, or the selected tab needs sign-in.
@@ -75,6 +90,11 @@ to a page such as `FEmusic_home` would reach the album route.
   because a playlist opens through the same `Playlist` route as an album.
 - The Open in Kaset browser extension (ADR-0054) still sends only videos. Sending album and channel
   pages needs changes to the extension's URL patterns, not to Kaset.
+- A sender that activates Kaset still brings it forward, and Kaset's activation handling restores a
+  closed or minimized main window. `NSWorkspace.OpenConfiguration` activates by default, so a sender
+  that should leave Kaset where it is sets `activates = false` (or uses `open -g`).
+- Other scene-level external events, such as user activities, still go through SwiftUI's routing
+  and the `handlesExternalEvents` modifiers.
 - A script can open the current track's artist or album page by passing the IDs from
   `get player info` to these links. Tracks started by video ID and radio tracks carry no album, and
   some tracks in an album's queue carry no artist ID, so scripts have to handle empty IDs.
