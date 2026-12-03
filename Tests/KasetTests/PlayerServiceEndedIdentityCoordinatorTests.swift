@@ -121,34 +121,53 @@ extension PlayerServiceWebQueueSyncTests {
         }
     }
 
-    @Test("Web like state applies once, from the first update after a track change that reports it")
-    func webLikeStatusWaitsForPlayerBarToCatchUp() async throws {
+    @Test("Accepted state updates use native like and video metadata and anchor the lyrics clock")
+    func stateUpdateUsesNativeMetadataOverPageFields() async throws {
         self.playerService.setSongLikeStatusManager(SongLikeStatusManager())
         try await self.withEndedIdentityCoordinator(preparePendingHandoff: false) { coordinator, context, documentGeneration in
             #expect(self.playerService.currentTrackLikeStatus == .indifferent)
+            context.evaluateScript(
+                """
+                messages = [];
+                likeRenderer = { getAttribute: function() { return 'LIKE'; } };
+                video.currentTime = 42;
+                dispatch('waiting');
+                """
+            )
+            var state = try #require(context.evaluateScript(
+                "messages.filter(function(message) { return message.type === 'STATE_UPDATE'; }).slice(-1)[0]"
+            ).toDictionary() as? [String: Any])
+            #expect(state["likeStatus"] == nil)
+            #expect(state["hasVideo"] == nil)
+            state["likeStatus"] = "LIKE"
+            state["hasVideo"] = true
+            self.playerService.currentTrackHasVideo = true
 
-            for likeStatus in ["LIKE", "INDIFFERENT"] {
-                context.evaluateScript(
-                    """
-                    messages = [];
-                    likeRenderer = { getAttribute: function() { return '\(likeStatus)'; } };
-                    dispatch('waiting');
-                    """
-                )
-                let state = try #require(context.evaluateScript(
-                    "messages.filter(function(message) { return message.type === 'STATE_UPDATE'; }).slice(-1)[0]"
-                ).toDictionary() as? [String: Any])
-                #expect(state["trackChanged"] as? Bool == false)
-                #expect(state["likeStatus"] as? String == likeStatus)
-                coordinator.enqueueStateUpdateForTesting(
-                    body: state,
-                    observedVideoId: "v1",
-                    documentGeneration: documentGeneration
-                )
-                await coordinator.awaitPlaybackBridgeDrainForTesting()
-            }
+            coordinator.enqueueStateUpdateForTesting(
+                body: state,
+                observedVideoId: "v1",
+                documentGeneration: documentGeneration
+            )
+            await coordinator.awaitPlaybackBridgeDrainForTesting()
 
-            #expect(self.playerService.currentTrackLikeStatus == .like)
+            #expect(self.playerService.currentTrackLikeStatus == .indifferent)
+            #expect(!self.playerService.currentTrackHasVideo)
+            let anchor = try #require(self.playerService.syncedLyricsTimeline.clock.anchor)
+            #expect(anchor.positionMs == 42000)
+            #expect(anchor.isPlaying)
+            #expect(anchor.videoId == "v1")
+
+            var musicVideo = try #require(self.playerService.currentTrack)
+            musicVideo.musicVideoType = .omv
+            self.playerService.currentTrack = musicVideo
+            coordinator.enqueueStateUpdateForTesting(
+                body: state,
+                observedVideoId: "v1",
+                documentGeneration: documentGeneration
+            )
+            await coordinator.awaitPlaybackBridgeDrainForTesting()
+
+            #expect(self.playerService.currentTrackHasVideo)
         }
     }
 

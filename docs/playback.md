@@ -120,8 +120,15 @@ The observer script continuously reports:
 - The logical player `videoId` plus the media-bound `mediaVideoId`
 - `observerEpoch` and `mediaGeneration`, which identify one concrete media occurrence
 - Whether the observer thinks the track changed
-- Like status and lightweight video availability
+- The media element's `playbackRate`
 - Sanitized audio-quality diagnostics via `PLAYBACK_AUDIO_QUALITY_STATS`
+
+Like status and video availability are not read from the page. Swift derives them
+from the current track's API metadata, fetching it once for tracks that start
+without a user play call (native queue advances and page autoplay). Synced lyrics
+highlighting extrapolates from accepted `STATE_UPDATE` samples in
+`SyncedLyricsTimeline` instead of polling the page. See
+[ADR-0055](adr/0055-native-playback-signals.md).
 
 Progress and duration come from the `<video>` element so they remain bound to the
 reported media identity; the player-bar progress DOM is only a fallback. Swift

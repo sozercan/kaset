@@ -269,9 +269,10 @@ final class YouTubeWatchWebView {
         self.logger.info("Tearing down YouTube watch WebView")
         self.loadGeneration += 1
         self.currentVideoId = nil
-        webView.evaluateJavaScript(
-            "window.__kasetStopYTExtraction?.(); document.querySelector('video')?.pause()"
-        ) { _, _ in }
+        WebPlaybackMediaPause.tearDownPageMedia(
+            in: webView,
+            cleanupScript: "window.__kasetStopYTExtraction?.(); void 0;"
+        )
         if let blankURL {
             webView.load(URLRequest(url: blankURL))
         }
@@ -749,7 +750,10 @@ extension YouTubeWatchWebView {
 
     private func pauseSurvivingDocument(_ webView: WKWebView) {
         webView.stopLoading()
-        self.suppressSurvivingDocumentMedia(webView)
+        WebPlaybackMediaPause.pauseSurvivingDocumentMedia(
+            in: webView,
+            suppressionScript: WebPlaybackDocumentGeneration.mediaSuppressionScript
+        )
     }
 
     private func suppressSurvivingDocumentMedia(_ webView: WKWebView) {

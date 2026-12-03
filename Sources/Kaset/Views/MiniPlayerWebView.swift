@@ -546,10 +546,6 @@ final class SingletonPlayerWebView {
 
     var mediaControlReassertTimer: Timer?
 
-    var isLyricsPollActive = false
-
-    private var lastLyricsLineRanges: [[String: Int]] = []
-
     private init() {
         self.mediaControlUsesNextPrev = SettingsManager.shared.mediaControlStyle == .nextPreviousTrack
         self.playbackAudioQuality = SettingsManager.shared.playbackAudioQuality
@@ -672,23 +668,6 @@ final class SingletonPlayerWebView {
         webView.autoresizingMask = [.width, .height]
     }
 
-    func startLyricsPoll(lineRanges: [[String: Int]]) {
-        self.isLyricsPollActive = true
-        self.lastLyricsLineRanges = lineRanges
-        let jsonData = (try? JSONSerialization.data(withJSONObject: lineRanges)) ?? Data("[]".utf8)
-        let lineRangesJSON = String(data: jsonData, encoding: .utf8) ?? "[]"
-        self.webView?.evaluateJavaScript("if (window.startLyricsPoll) { window.startLyricsPoll(\(lineRangesJSON)); }")
-    }
-
-    func startLyricsPoll() {
-        self.startLyricsPoll(lineRanges: self.lastLyricsLineRanges)
-    }
-
-    func stopLyricsPoll() {
-        self.isLyricsPollActive = false
-        self.webView?.evaluateJavaScript("if (window.stopLyricsPoll) { window.stopLyricsPoll(); }")
-    }
-
     func tearDown() {
         self.coordinator?.playerService.updateAirPlayStatus(isConnected: false)
         let blankURL = self.beginBlankDocumentNavigation()
@@ -702,9 +681,9 @@ final class SingletonPlayerWebView {
         self.committedDocumentID = nil
         self.isDocumentNavigationInProgress = false
         self.currentVideoId = nil
-        webView.evaluateJavaScript(
-            "window.__kasetAirPlayNavigationRetry?.cancel(); document.querySelector('video')?.pause();",
-            completionHandler: nil
+        WebPlaybackMediaPause.tearDownPageMedia(
+            in: webView,
+            cleanupScript: "window.__kasetAirPlayNavigationRetry?.cancel(); void 0;"
         )
         if let blankURL {
             webView.load(URLRequest(url: blankURL))
@@ -1945,17 +1924,25 @@ extension SingletonPlayerWebView {
     }
 
     func pauseSurvivingDocument(_ webView: WKWebView?) {
-        webView?.stopLoading()
-        self.suppressSurvivingDocumentMedia(webView)
+        guard let webView else { return }
+        webView.stopLoading()
+        WebPlaybackMediaPause.pauseSurvivingDocumentMedia(
+            in: webView,
+            suppressionScript: Self.survivingDocumentSuppressionScript
+        )
     }
 
     func suppressSurvivingDocumentMedia(_ webView: WKWebView?) {
-        webView?.evaluateJavaScript("""
+        webView?.evaluateJavaScript(Self.survivingDocumentSuppressionScript, completionHandler: nil)
+    }
+
+    private static var survivingDocumentSuppressionScript: String {
+        """
             window.__kasetAutoplayPending = false;
             window.__kasetAutoplayAttempts = 0;
             window.__kasetAutoplayRetryScheduled = false;
             \(WebPlaybackDocumentGeneration.mediaSuppressionScript)
-        """, completionHandler: nil)
+        """
     }
 
     func handleDocumentNavigationFailure(

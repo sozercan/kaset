@@ -1,22 +1,6 @@
 import FoundationModels
 import SwiftUI
 
-@MainActor
-enum LyricsPollLease {
-    private static var holders = 0
-
-    static func acquire() {
-        self.holders += 1
-    }
-
-    static func release() {
-        self.holders = max(0, self.holders - 1)
-        if self.holders == 0 {
-            SingletonPlayerWebView.shared.stopLyricsPoll()
-        }
-    }
-}
-
 @available(macOS 26.0, *)
 struct LyricsView: View {
     @Environment(PlayerService.self) private var playerService
@@ -74,25 +58,25 @@ struct LyricsView: View {
             }
         }
         .onChange(of: self.syncedLyricsService.currentLyrics) { _, newLyrics in
-            self.updateLyricsPolling(for: newLyrics)
+            self.updateLyricsTimeline(for: newLyrics)
         }
         .onDisappear {
-            LyricsPollLease.release()
+            self.playerService.syncedLyricsTimeline.releaseLease()
         }
         .onAppear {
-            LyricsPollLease.acquire()
-            self.updateLyricsPolling(for: self.syncedLyricsService.currentLyrics)
+            self.playerService.syncedLyricsTimeline.acquireLease()
+            self.updateLyricsTimeline(for: self.syncedLyricsService.currentLyrics)
         }
         .accessibilityIdentifier(AccessibilityID.Lyrics.panel)
     }
 
-    private func updateLyricsPolling(for result: LyricResult) {
+    private func updateLyricsTimeline(for result: LyricResult) {
         if case let .synced(synced) = result {
             self.playerService.currentLyricsLineIndex = nil
             self.playerService.currentLyricsDisplayTimeMs = nil
-            SingletonPlayerWebView.shared.startLyricsPoll(lineRanges: synced.bridgeLineRanges)
+            self.playerService.syncedLyricsTimeline.start(lineRanges: synced.lineRanges)
         } else {
-            SingletonPlayerWebView.shared.stopLyricsPoll()
+            self.playerService.syncedLyricsTimeline.stop()
             self.playerService.currentLyricsLineIndex = nil
             self.playerService.currentLyricsDisplayTimeMs = nil
         }
