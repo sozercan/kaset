@@ -144,6 +144,50 @@ struct ScriptCommandsTests {
         PlayerService.shared = nil
     }
 
+    @Test("GetPlayerInfo reports only the video when Music is disabled")
+    func getPlayerInfoReportsVideoInVideoOnlyMode() {
+        let settings = SettingsManager.shared
+        let originalExperience = settings.appExperience
+        let originalSource = settings.appSource
+        PlayerService.shared = PlayerService()
+        let youtubePlayerService = YouTubePlayerService(
+            playbackController: MockYouTubeWatchPlaybackController(),
+            shouldPopOutOnNavigateAway: { false }
+        )
+        YouTubePlayerService.shared = youtubePlayerService
+        defer {
+            YouTubePlayerService.shared = nil
+            PlayerService.shared = nil
+            settings.appExperience = originalExperience
+            settings.appSource = originalSource
+        }
+
+        settings.appExperience = .videoOnly
+        let idleCommand = GetPlayerInfoCommand()
+        let idleResult = idleCommand.performDefaultImplementation() as? String
+        #expect(idleResult?.contains("Player not available") == true)
+        #expect(idleCommand.scriptErrorString?.contains("App Mode") == true)
+
+        youtubePlayerService.play(video: MockYouTubeClient.makeVideo(videoId: "content", title: "Content"))
+        youtubePlayerService.updatePlaybackState(.init(
+            isPlaying: true, progress: 2, duration: 15,
+            videoId: "content", title: nil, isAd: true
+        ))
+
+        let command = GetPlayerInfoCommand()
+        let result = command.performDefaultImplementation() as? String
+        let info = result?.data(using: .utf8).flatMap {
+            try? JSONSerialization.jsonObject(with: $0) as? [String: Any]
+        }
+        let video = info?["video"] as? [String: Any]
+        #expect(command.scriptErrorNumber == 0)
+        #expect(info.map { Array($0.keys) } == ["video"])
+        #expect(video?["videoId"] as? String == "content")
+        #expect(video?["title"] as? String == "Content")
+        #expect(video?["isAd"] as? Bool == true)
+        #expect(video?["isPlaying"] as? Bool == true)
+    }
+
     private func playerInfo() -> [String: Any]? {
         let result = GetPlayerInfoCommand().performDefaultImplementation() as? String
         guard let data = result?.data(using: .utf8) else { return nil }

@@ -276,6 +276,10 @@ final class GetPlayerInfoCommand: NSScriptCommand {
     override func performDefaultImplementation() -> Any? {
         let result = MainActor.assumeIsolated { () -> String in
             guard let playerService = getPlayerService() else {
+                if !SettingsManager.shared.appExperience.includesMusic, let video = Self.videoInfo() {
+                    logger.info("Executing getPlayerInfo command for video-only mode")
+                    return Self.json(["video": video])
+                }
                 logger.error("GetPlayerInfo command failed: PlayerService.shared is nil")
                 return "{\"error\": \"Player not available\"}"
             }
@@ -308,18 +312,8 @@ final class GetPlayerInfoCommand: NSScriptCommand {
                 "isAd": playerService.isShowingAd,
             ]
 
-            if let youtubePlayerService = YouTubePlayerService.shared,
-               let video = youtubePlayerService.currentVideo
-            {
-                info["video"] = [
-                    "isPlaying": youtubePlayerService.isPlaying,
-                    "isAd": youtubePlayerService.isShowingAd,
-                    "position": youtubePlayerService.progress,
-                    "duration": youtubePlayerService.duration,
-                    "videoId": video.videoId,
-                    "title": video.title,
-                    "channel": video.channelName ?? "",
-                ]
+            if let video = Self.videoInfo() {
+                info["video"] = video
             }
 
             if let track {
@@ -333,14 +327,7 @@ final class GetPlayerInfoCommand: NSScriptCommand {
                 ]
             }
 
-            if let data = try? JSONSerialization.data(withJSONObject: info, options: [.sortedKeys]),
-               let json = String(data: data, encoding: .utf8)
-            {
-                return json
-            }
-
-            logger.error("GetPlayerInfo command failed: JSON serialization error")
-            return "{}"
+            return Self.json(info)
         }
 
         if result.hasPrefix("{\"error\"") {
@@ -349,6 +336,33 @@ final class GetPlayerInfoCommand: NSScriptCommand {
         }
 
         return result
+    }
+
+    @MainActor
+    private static func videoInfo() -> [String: Any]? {
+        guard let youtubePlayerService = YouTubePlayerService.shared,
+              let video = youtubePlayerService.currentVideo
+        else { return nil }
+        return [
+            "isPlaying": youtubePlayerService.isPlaying,
+            "isAd": youtubePlayerService.isShowingAd,
+            "position": youtubePlayerService.progress,
+            "duration": youtubePlayerService.duration,
+            "videoId": video.videoId,
+            "title": video.title,
+            "channel": video.channelName ?? "",
+        ]
+    }
+
+    private static func json(_ info: [String: Any]) -> String {
+        if let data = try? JSONSerialization.data(withJSONObject: info, options: [.sortedKeys]),
+           let json = String(data: data, encoding: .utf8)
+        {
+            return json
+        }
+
+        logger.error("GetPlayerInfo command failed: JSON serialization error")
+        return "{}"
     }
 }
 
