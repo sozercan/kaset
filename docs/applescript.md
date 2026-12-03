@@ -84,13 +84,17 @@ Returns JSON with the current player state:
   "currentTrack": {
     "name": "Song Title",
     "artist": "Artist Name",
+    "artistId": "UC...",
     "album": "Album Name",
+    "albumId": "MPRE...",
     "duration": 180,
     "videoId": "dQw4w9WgXcQ",
     "artworkURL": "https://..."
   }
 }
 ```
+
+`artistId` is the channel ID of the first credited artist that has one, and `albumId` is the album's browse ID. Each is an empty string when Kaset doesn't have it: tracks started by video ID and radio tracks carry no album, and some tracks in an album's queue carry no artist ID. Pass them to the `kaset://artist?id=` and `kaset://album?id=` links in [URL Scheme and YouTube Links](url-scheme.md#open-music-content).
 
 ### Get Play Queue
 
@@ -109,7 +113,9 @@ Returns JSON with the current playing queue:
     {
       "name": "Song 1",
       "artist": "Artist 1",
+      "artistId": "UC...",
       "album": "Album 1",
+      "albumId": "MPRE...",
       "duration": 120,
       "videoId": "vid-1",
       "artworkURL": "https://..."
@@ -117,7 +123,9 @@ Returns JSON with the current playing queue:
     {
       "name": "Song 2",
       "artist": "Artist 2",
+      "artistId": "",
       "album": "",
+      "albumId": "",
       "duration": 180,
       "videoId": "vid-2",
       "artworkURL": ""
