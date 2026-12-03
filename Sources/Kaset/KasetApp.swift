@@ -785,7 +785,9 @@ struct KasetApp: App {
 
         self.handleParsedContent(content)
     }
+}
 
+extension KasetApp {
     private func handleParsedContent(_ content: URLHandler.ParsedContent) {
         guard self.settings.appExperience.allows(content) else {
             DiagnosticsLogger.app.info("Ignoring incoming URL disabled by app experience mode")
@@ -816,8 +818,21 @@ struct KasetApp: App {
                 title: String(localized: "YouTube video")
             )
 
-        case .playlist, .album, .artist:
-            DiagnosticsLogger.app.info("URL scheme only supports song playback")
+        case .album, .artist:
+            guard let destination = MusicNavigationDestination(content) else {
+                DiagnosticsLogger.app.warning("Ignoring URL with an unsupported album or artist ID")
+                return
+            }
+            DiagnosticsLogger.app.info("Opening music page from URL")
+            if self.settings.appSource == .video {
+                self.youtubePlayerService.prepareForSourceSwitch()
+            }
+            self.settings.appSource = .music
+            self.playerService.showFullScreenPlayer = false
+            self.playerService.requestMusicNavigation(to: destination)
+
+        case .playlist:
+            DiagnosticsLogger.app.info("URL scheme does not open playlists yet")
         }
     }
 }

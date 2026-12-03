@@ -12,7 +12,7 @@ Open in Kaset sends the YouTube or YouTube Music video you are looking at in the
 
 `music.youtube.com` videos play as songs in YouTube Music mode. Other YouTube videos switch Kaset to YouTube mode and play on the video's watch page in the main window. On any other page, the toolbar button shows a `!` badge for a few seconds.
 
-Playlist pages, channels, Shorts, and the home feed aren't sent yet, because Kaset's URL routing starts playback only for single videos and songs.
+Playlist pages, channels, Shorts, and the home feed aren't sent yet. Kaset can open YouTube Music album and artist links (see the [URL scheme](url-scheme.md#open-music-content)), but the extension doesn't send those pages yet.
 
 ## Safari
 

@@ -33,7 +33,7 @@ struct SimplePlaylistDetailView: View {
                 }
             }
         }
-        .navigationTitle(self.playlist.title)
+        .navigationTitle(self.viewModel.playlistDetail?.title ?? self.playlist.title)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if case .error = self.viewModel.loadingState {
             } else {

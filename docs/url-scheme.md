@@ -26,6 +26,10 @@ open "kaset://play?v=VIDEO_ID"
 | `kaset://album?id=ALBUM_ID` | Music album |
 | `kaset://artist?id=CHANNEL_OR_LIBRARY_ARTIST_ID` | Music artist |
 
+These routes apply to web links too, including links wrapped in `kaset://open`. Song links start playback. Album and artist links open that page in the current YouTube Music tab, the same as following a link inside Kaset, so Back returns to where you were. If the current tab can't show the page, such as a tab that needs sign-in, Kaset opens it from Home. Both switch Kaset to the YouTube Music source and close the full-screen player. Album IDs must start with `MPRE` or `OLAK`, and artist IDs with `UC` or `MPLAUC`; other IDs are ignored.
+
+> Playlist links are parsed but don't open anything yet.
+
 ### Open a Web Link
 
 `kaset://open?url=URL` takes a percent-encoded `http` or `https` link and routes it exactly as if Kaset had received the link itself, using the YouTube Music and YouTube rules below. The [Open in Kaset](browser-extension.md) browser extension uses this route, because a browser hands a custom-scheme link to Kaset without needing `open -a Kaset`.
@@ -35,8 +39,6 @@ open "kaset://open?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DVIDEO_ID"
 ```
 
 Links that aren't `http` or `https`, including nested `kaset://` links, are ignored.
-
-> Current app routing starts playback for `kaset://play`, and for `kaset://open` links that resolve to a song or a YouTube video. Song links switch Kaset to the YouTube Music source. Playlist, album, and artist parsing is available for navigation flows but is not exposed as a full external-routing UI yet.
 
 ## YouTube Music Web Links
 
@@ -68,6 +70,10 @@ Recognized hosts are `youtube.com`, `www.youtube.com`, `m.youtube.com`, and `you
 ```bash
 # Play a YouTube Music song
 open "kaset://play?v=VIDEO_ID"
+
+# Open an album or artist page
+open "kaset://album?id=ALBUM_ID"
+open "kaset://artist?id=CHANNEL_ID"
 
 # Open a regular YouTube video in YouTube mode
 open -a Kaset "https://www.youtube.com/watch?v=VIDEO_ID"

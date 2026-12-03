@@ -501,4 +501,27 @@ struct PlayerServiceTests {
         #expect(!self.playerService.consumeArtistNavigationRequest(first))
         #expect(self.playerService.artistNavigationRequest != nil)
     }
+
+    @Test("A music navigation request is consumed only once")
+    func musicNavigationRequestConsumedOnce() throws {
+        let artist = Artist(id: "UCtest123", name: "")
+        self.playerService.requestMusicNavigation(to: .artist(artist))
+        let request = try #require(self.playerService.musicNavigationRequest)
+
+        #expect(request.destination == .artist(artist))
+        #expect(self.playerService.consumeMusicNavigationRequest(request))
+        #expect(self.playerService.musicNavigationRequest == nil)
+        #expect(!self.playerService.consumeMusicNavigationRequest(request))
+    }
+
+    @Test("A superseded music navigation request cannot be consumed")
+    func supersededMusicNavigationRequestIsIgnored() throws {
+        let album = Playlist(id: "MPREb_test123", title: "", description: nil, thumbnailURL: nil, trackCount: nil)
+        self.playerService.requestMusicNavigation(to: .album(album))
+        let first = try #require(self.playerService.musicNavigationRequest)
+        self.playerService.requestMusicNavigation(to: .album(album))
+
+        #expect(!self.playerService.consumeMusicNavigationRequest(first))
+        #expect(self.playerService.musicNavigationRequest != nil)
+    }
 }
