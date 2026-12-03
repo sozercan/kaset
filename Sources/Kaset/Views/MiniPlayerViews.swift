@@ -113,7 +113,7 @@ struct MiniPlayerWindow: View {
         .onHover { hovering in
             self.isHovering = hovering
         }
-        .clipShape(.rect(cornerRadius: self.cornerRadius))
+        .clipShape(self.surfaceShape)
         .accessibilityIdentifier(AccessibilityID.MiniPlayer.container)
         .onChange(of: self.playerService.volume) { _, newValue in
             if !self.isAdjustingVolume {
@@ -125,21 +125,20 @@ struct MiniPlayerWindow: View {
         }
     }
 
-    private var cornerRadius: CGFloat {
-        switch self.playerService.miniPlayerPanel {
-        case .compact:
-            18
-        case .expanded, .lyrics:
-            22
+    private var surfaceShape: AnyShape {
+        if #available(macOS 26.0, *) {
+            AnyShape(ConcentricRectangle())
+        } else {
+            AnyShape(Rectangle())
         }
     }
 
     private var surface: some View {
-        RoundedRectangle(cornerRadius: self.cornerRadius, style: .continuous)
+        self.surfaceShape
             .fill(.black.opacity(self.playerService.miniPlayerPanel == .expanded ? 0.76 : 0.50))
-            .compatGlass(interactive: true, in: .rect(cornerRadius: self.cornerRadius))
+            .compatGlass(interactive: true, in: self.surfaceShape)
             .overlay {
-                RoundedRectangle(cornerRadius: self.cornerRadius, style: .continuous)
+                self.surfaceShape
                     .stroke(.white.opacity(0.20), lineWidth: 1)
             }
             .overlay {
@@ -152,11 +151,11 @@ struct MiniPlayerWindow: View {
                     startPoint: .top,
                     endPoint: .bottom
                 )
-                .clipShape(.rect(cornerRadius: self.cornerRadius))
+                .clipShape(self.surfaceShape)
                 .allowsHitTesting(false)
             }
             .overlay {
-                RoundedRectangle(cornerRadius: self.cornerRadius, style: .continuous)
+                self.surfaceShape
                     .stroke(
                         LinearGradient(
                             colors: [
@@ -171,9 +170,19 @@ struct MiniPlayerWindow: View {
             }
     }
 
-    @ViewBuilder
     private var panelBody: some View {
-        switch self.playerService.miniPlayerPanel {
+        let panel = self.playerService.miniPlayerPanel
+        let size = MiniPlayerWindowController.contentRect(for: panel).size
+        return Color.clear
+            .overlay(alignment: .top) {
+                self.panelContent(for: panel)
+                    .frame(width: size.width, height: size.height)
+            }
+    }
+
+    @ViewBuilder
+    private func panelContent(for panel: PlayerService.MiniPlayerPanel) -> some View {
+        switch panel {
         case .compact:
             self.compactBody
         case .expanded:
@@ -265,32 +274,8 @@ struct MiniPlayerWindow: View {
 
     private var lyricsBody: some View {
         VStack(spacing: 0) {
-            VStack(spacing: 7) {
-                HStack(spacing: 10) {
-                    self.artwork(size: 42, cornerRadius: 6)
-                        .overlay { WindowDragHandle() }
-
-                    VStack(alignment: .leading, spacing: 2) {
-                        self.titleText
-                            .font(.system(size: 13, weight: .semibold))
-                        self.artistText
-                            .font(.system(size: 10, weight: .medium))
-                            .opacity(0.8)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .overlay { WindowDragHandle() }
-
-                    self.hoverOnly {
-                        self.trackActionButtons
-                    }
-                }
-
-                MiniPlayerSeekSection(state: self.seekState)
-                self.transportControls(playSize: 25, sideSize: 16, spacing: 30)
-            }
-            .padding(.top, Self.Layout.headerTopInset)
-            .padding(.horizontal, 16)
-            .padding(.bottom, 12)
+            self.compactBody
+                .frame(height: MiniPlayerWindowController.contentRect(for: .compact).height)
 
             Group {
                 switch self.detailPane {

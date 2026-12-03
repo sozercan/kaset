@@ -9,6 +9,8 @@ final class MiniPlayerWindowController {
     private var hostingView: NSHostingView<AnyView>?
     private weak var playerService: PlayerService?
     private var isClosing = false
+    private var animationTargetFrame: NSRect?
+    private var resizeGeneration = 0
 
     private let frameAutosaveKey = "KasetMiniPlayerWindow"
 
@@ -51,15 +53,22 @@ final class MiniPlayerWindowController {
         }
 
         let hostingView = NSHostingView(rootView: AnyView(contentView))
+        hostingView.sizingOptions = []
+        hostingView.safeAreaRegions = []
         self.hostingView = hostingView
 
+        let initialContentRect = Self.contentRect(for: playerService.miniPlayerPanel)
         let window = NSWindow(
-            contentRect: Self.contentRect(for: playerService.miniPlayerPanel),
+            contentRect: initialContentRect,
             styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView],
             backing: .buffered,
             defer: false
         )
-        window.contentView = hostingView
+        let containerView = NSView(frame: initialContentRect)
+        hostingView.frame = containerView.bounds
+        hostingView.autoresizingMask = [.width, .height]
+        containerView.addSubview(hostingView)
+        window.contentView = containerView
         window.isReleasedWhenClosed = false
         window.title = "Mini Player"
         window.titlebarAppearsTransparent = true
@@ -128,6 +137,12 @@ final class MiniPlayerWindowController {
             name: NSWindow.willCloseNotification,
             object: window
         )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(self.windowWillMove),
+            name: NSWindow.willMoveNotification,
+            object: window
+        )
         for name in [NSWindow.didMiniaturizeNotification, NSWindow.didDeminiaturizeNotification] {
             NotificationCenter.default.addObserver(
                 self,
@@ -141,6 +156,25 @@ final class MiniPlayerWindowController {
     @objc private func windowMiniaturizationChanged(_ notification: Notification) {
         guard let window = notification.object as? NSWindow, window === self.window else { return }
         self.playerService?.isMiniPlayerMiniaturized = notification.name == NSWindow.didMiniaturizeNotification
+    }
+
+    @objc private func windowWillMove(_ notification: Notification) {
+        guard let window = notification.object as? NSWindow, window === self.window,
+              let targetFrame = self.animationTargetFrame
+        else { return }
+        let currentFrame = window.frame
+        let rebasedFrame = NSRect(
+            x: currentFrame.minX,
+            y: currentFrame.maxY - targetFrame.height,
+            width: targetFrame.width,
+            height: targetFrame.height
+        )
+        self.resizeGeneration &+= 1
+        self.animationTargetFrame = nil
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0
+            window.animator().setFrame(rebasedFrame, display: true)
+        }
     }
 
     @objc private func windowWillClose(_ notification: Notification) {
@@ -160,6 +194,7 @@ final class MiniPlayerWindowController {
             NotificationCenter.default.removeObserver(self, name: nil, object: window)
         }
         self.playerService?.isMiniPlayerMiniaturized = false
+        self.animationTargetFrame = nil
         self.window = nil
         self.hostingView = nil
         self.playerService = nil
@@ -172,7 +207,7 @@ final class MiniPlayerWindowController {
 
     private func applySize(for panel: PlayerService.MiniPlayerPanel, window: NSWindow, animated: Bool = false) {
         let size = Self.contentRect(for: panel).size
-        let currentFrame = window.frame
+        let currentFrame = self.animationTargetFrame ?? window.frame
         var nextFrame = currentFrame
         nextFrame.origin.y += currentFrame.height - size.height
         nextFrame.size = size
@@ -182,7 +217,24 @@ final class MiniPlayerWindowController {
         window.maxSize = lyricsSize
         window.contentMinSize = compactSize
         window.contentMaxSize = lyricsSize
-        window.setFrame(nextFrame, display: true, animate: animated)
+        self.resizeGeneration &+= 1
+        guard animated else {
+            self.animationTargetFrame = nil
+            window.setFrame(nextFrame, display: true)
+            return
+        }
+        let generation = self.resizeGeneration
+        self.animationTargetFrame = nextFrame
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = window.animationResizeTime(nextFrame)
+            context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            window.animator().setFrame(nextFrame, display: true)
+        } completionHandler: {
+            MainActor.assumeIsolated {
+                guard self.resizeGeneration == generation else { return }
+                self.animationTargetFrame = nil
+            }
+        }
     }
 
     private func positionAtDefaultLocation(window: NSWindow) {
@@ -198,7 +250,7 @@ final class MiniPlayerWindowController {
         )
     }
 
-    private static func contentRect(for panel: PlayerService.MiniPlayerPanel) -> NSRect {
+    static func contentRect(for panel: PlayerService.MiniPlayerPanel) -> NSRect {
         switch panel {
         case .compact:
             NSRect(x: 0, y: 0, width: 320, height: 184)
