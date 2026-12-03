@@ -48,6 +48,8 @@ to a page such as `FEmusic_home` would reach the album route.
   that lacks it, such as previews.
 - Only album IDs starting with `MPRE` or `OLAK` and artist IDs starting with `UC` or `MPLAUC` open a
   page. Kaset ignores anything else.
+- A playlist link with an `OLAK` ID opens the album page too, because YouTube Music's Share
+  button gives albums as `music.youtube.com/playlist?list=OLAK5uy_…`.
 - A page opened from a link knows only its ID, so album and artist pages take their navigation
   title from the loaded detail.
 - AppleScript gets no new command. `tell application "Kaset" to open location "kaset://…"` already
@@ -62,7 +64,7 @@ to a page such as `FEmusic_home` would reach the album route.
   stays on Charts, with the page pushed on top.
 - A request waits until a stack takes it. If no music stack appears before the next link, the
   newer request replaces it.
-- Playlist links are still parsed but ignored. Supporting them means adding a destination case,
+- Other playlist links are still parsed but ignored. Supporting them means adding a destination case,
   because a playlist opens through the same `Playlist` route as an album.
 - The Open in Kaset browser extension (ADR-0054) still sends only videos. Sending album and channel
   pages needs changes to the extension's URL patterns, not to Kaset.

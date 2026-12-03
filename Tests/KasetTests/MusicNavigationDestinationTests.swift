@@ -28,6 +28,8 @@ struct MusicNavigationDestinationTests {
         ("kaset://album?id=OLAK5uy_test123", "OLAK5uy_test123"),
         ("https://music.youtube.com/browse/MPREb_test123", "MPREb_test123"),
         ("kaset://open?url=https%3A%2F%2Fmusic.youtube.com%2Fbrowse%2FMPREb_test123", "MPREb_test123"),
+        ("https://music.youtube.com/playlist?list=OLAK5uy_test123", "OLAK5uy_test123"),
+        ("kaset://playlist?list=OLAK5uy_test123", "OLAK5uy_test123"),
     ])
     func albumURLs(urlString: String, expectedID: String) throws {
         let url = try #require(URL(string: urlString))
@@ -50,9 +52,10 @@ struct MusicNavigationDestinationTests {
         #expect(MusicNavigationDestination(content) == nil)
     }
 
-    @Test("Songs, playlists, and videos are not page destinations", arguments: [
+    @Test("Songs, non-album playlists, and videos are not page destinations", arguments: [
         URLHandler.ParsedContent.song(videoId: "dQw4w9WgXcQ"),
         .playlist(id: "PLtest123"),
+        .playlist(id: "RDCLAK5uy_test123"),
         .youtubeVideo(videoId: "dQw4w9WgXcQ"),
     ])
     func ignoresNonPageContent(content: URLHandler.ParsedContent) {

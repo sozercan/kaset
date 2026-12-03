@@ -28,7 +28,9 @@ open "kaset://play?v=VIDEO_ID"
 
 These routes apply to web links too, including links wrapped in `kaset://open`. Song links start playback. Album and artist links open that page in the current YouTube Music tab, the same as following a link inside Kaset, so Back returns to where you were. If the current tab can't show the page, such as a tab that needs sign-in, Kaset opens it from Home. Both switch Kaset to the YouTube Music source and close the full-screen player. Album IDs must start with `MPRE` or `OLAK`, and artist IDs with `UC` or `MPLAUC`; other IDs are ignored.
 
-> Playlist links are parsed but don't open anything yet.
+A playlist link whose ID starts with `OLAK` opens the album page, because YouTube Music shares albums as `https://music.youtube.com/playlist?list=OLAK5uy_…`.
+
+> Other playlist links are parsed but don't open anything yet.
 
 ### Open a Web Link
 
@@ -48,6 +50,7 @@ Kaset also recognizes common `music.youtube.com` URLs:
 |-----|----------------|
 | `https://music.youtube.com/watch?v=VIDEO_ID` | Song playback through YouTube Music |
 | `https://music.youtube.com/playlist?list=PLAYLIST_ID` | Music playlist |
+| `https://music.youtube.com/playlist?list=OLAK...` | Music album |
 | `https://music.youtube.com/browse/MPRE...` / `OLAK...` | Music album |
 | `https://music.youtube.com/channel/UC...` | Music artist |
 | `https://music.youtube.com/browse/MPLAUC...` | Library artist |

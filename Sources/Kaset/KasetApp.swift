@@ -818,9 +818,9 @@ extension KasetApp {
                 title: String(localized: "YouTube video")
             )
 
-        case .album, .artist:
+        case .album, .artist, .playlist:
             guard let destination = MusicNavigationDestination(content) else {
-                DiagnosticsLogger.app.warning("Ignoring URL with an unsupported album or artist ID")
+                DiagnosticsLogger.app.info("Ignoring URL that is not an album or artist page")
                 return
             }
             DiagnosticsLogger.app.info("Opening music page from URL")
@@ -830,9 +830,6 @@ extension KasetApp {
             self.settings.appSource = .music
             self.playerService.showFullScreenPlayer = false
             self.playerService.requestMusicNavigation(to: destination)
-
-        case .playlist:
-            DiagnosticsLogger.app.info("URL scheme does not open playlists yet")
         }
     }
 }

@@ -10,12 +10,12 @@ enum MusicNavigationDestination: Hashable {
             guard Artist.isNavigableId(id) else { return nil }
             self = .artist(Artist(id: id, name: ""))
 
-        case let .album(id):
+        case let .album(id), let .playlist(id):
             let album = Playlist(id: id, title: "", description: nil, thumbnailURL: nil, trackCount: nil)
             guard album.isAlbum else { return nil }
             self = .album(album)
 
-        case .song, .playlist, .youtubeVideo:
+        case .song, .youtubeVideo:
             return nil
         }
     }
