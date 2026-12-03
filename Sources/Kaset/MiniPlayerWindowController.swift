@@ -101,11 +101,6 @@ final class MiniPlayerWindowController {
         self.close()
     }
 
-    func returnToMainWindowFromUserAction() {
-        _ = self.playerService?.closeMiniPlayer(restoringMainWindow: true) ?? false
-        self.close()
-    }
-
     func miniaturizeFromUserAction() {
         self.window?.miniaturize(nil)
     }

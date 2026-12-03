@@ -328,29 +328,20 @@ struct MiniPlayerWindow: View {
     }
 
     private var hoverCommandPill: some View {
-        HStack(spacing: 11) {
-            self.hoverIconButton(
-                systemName: "macwindow",
-                accessibilityID: AccessibilityID.MiniPlayer.returnToKasetButton,
-                label: String(localized: "Return to Kaset")
-            ) {
-                MiniPlayerWindowController.shared.returnToMainWindowFromUserAction()
-            }
-
+        HStack(spacing: 2) {
             self.hoverIconButton(
                 systemName: self.panelToggleIcon,
                 accessibilityID: AccessibilityID.MiniPlayer.panelToggleButton,
-                label: self.panelToggleLabel,
-                isActive: self.playerService.miniPlayerPanel == .expanded
+                label: self.panelToggleLabel
             ) {
                 self.playerService.toggleMiniPlayerPanel()
             }
 
             self.hoverIconButton(
-                systemName: "quote.bubble",
+                systemName: self.isShowingLyricsPane ? "quote.bubble.fill" : "quote.bubble",
                 accessibilityID: AccessibilityID.MiniPlayer.lyricsButton,
                 label: String(localized: "Lyrics"),
-                isActive: self.playerService.miniPlayerPanel == .lyrics && self.detailPane == .lyrics
+                isActive: self.isShowingLyricsPane
             ) {
                 if self.playerService.miniPlayerPanel == .lyrics, self.detailPane == .lyrics {
                     self.playerService.miniPlayerPanel = .compact
@@ -376,31 +367,22 @@ struct MiniPlayerWindow: View {
 
             self.airPlayButton
 
-            self.hoverIconButton(systemName: self.volumeIcon, accessibilityID: AccessibilityID.MiniPlayer.volumeButton, label: String(localized: "Volume"), isActive: self.playerService.isMuted) {
+            self.hoverIconButton(systemName: self.volumeIcon, accessibilityID: AccessibilityID.MiniPlayer.volumeButton, label: String(localized: "Volume")) {
                 Task { await self.playerService.toggleMute() }
             }
         }
-        .font(.system(size: 14, weight: .semibold))
-        .foregroundStyle(.white.opacity(0.94))
-        .padding(.horizontal, 10)
-        .frame(height: 30)
-        .background(.black.opacity(0.18), in: .capsule)
-        .compatGlass(interactive: true, in: .capsule)
+        .padding(3)
+        .background(.black.opacity(0.28), in: .capsule)
+        .compatGlass(in: .capsule)
         .overlay {
             Capsule()
-                .stroke(
-                    LinearGradient(
-                        colors: [
-                            .white.opacity(0.42),
-                            .white.opacity(0.10),
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    ),
-                    lineWidth: 1
-                )
+                .strokeBorder(.white.opacity(0.14), lineWidth: 0.5)
         }
-        .shadow(color: .black.opacity(0.36), radius: 16, y: 6)
+        .shadow(color: .black.opacity(0.28), radius: 10, y: 4)
+    }
+
+    private var isShowingLyricsPane: Bool {
+        self.playerService.miniPlayerPanel == .lyrics && self.detailPane == .lyrics
     }
 
     private func hoverOnly(@ViewBuilder content: () -> some View) -> some View {
@@ -428,11 +410,9 @@ struct MiniPlayerWindow: View {
 
     private func hoverIconButton(systemName: String, accessibilityID: String, label: String, isActive: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            MiniPlayerGlassIconLabel(systemName: systemName, isActive: isActive, size: 22)
+            MiniPlayerGlassIconLabel(systemName: systemName, isActive: isActive, size: 26)
         }
         .buttonStyle(.plain)
-        .compatGlass(interactive: true, in: .circle)
-        .shadow(color: .black.opacity(0.46), radius: 7, y: 2)
         .accessibilityIdentifier(accessibilityID)
         .accessibilityLabel(label)
         .help(label)
@@ -441,8 +421,7 @@ struct MiniPlayerWindow: View {
 
     private func isEnabledWithoutTrack(accessibilityID: String) -> Bool {
         accessibilityID == AccessibilityID.MiniPlayer.volumeButton ||
-            accessibilityID == AccessibilityID.MiniPlayer.panelToggleButton ||
-            accessibilityID == AccessibilityID.MiniPlayer.returnToKasetButton
+            accessibilityID == AccessibilityID.MiniPlayer.panelToggleButton
     }
 
     private var airPlayButton: some View {
@@ -465,7 +444,7 @@ struct MiniPlayerWindow: View {
     @ViewBuilder
     private var trackActionButtons: some View {
         if self.hasPersonalAccount {
-            HStack(spacing: 5) {
+            HStack(spacing: 6) {
                 self.likeButton
                 self.moreMenu
             }
@@ -484,11 +463,15 @@ struct MiniPlayerWindow: View {
             guard self.hasPersonalAccount else { return }
             self.playerService.likeCurrentTrack()
         } label: {
-            MiniPlayerGlassIconLabel(systemName: isLiked ? "hand.thumbsup.fill" : "hand.thumbsup", isActive: isLiked, size: 23, fontSize: 12)
+            MiniPlayerGlassIconLabel(
+                systemName: isLiked ? "hand.thumbsup.fill" : "hand.thumbsup",
+                isActive: isLiked,
+                size: 26,
+                fontSize: 12,
+                restingFillOpacity: 0.10
+            )
         }
         .buttonStyle(.plain)
-        .compatGlass(interactive: true, in: .circle)
-        .shadow(color: .black.opacity(0.46), radius: 7, y: 2)
         .disabled(self.playerService.currentTrack == nil)
         .accessibilityIdentifier(AccessibilityID.MiniPlayer.likeButton)
         .accessibilityLabel(label)
@@ -518,12 +501,12 @@ struct MiniPlayerWindow: View {
             }
             .disabled(self.playerService.currentTrack == nil)
         } label: {
-            MiniPlayerGlassIconLabel(systemName: "ellipsis", isActive: false, size: 23, fontSize: 12)
+            MiniPlayerGlassIconLabel(systemName: "ellipsis", isActive: false, size: 26, fontSize: 12, restingFillOpacity: 0.10)
         }
         .menuStyle(.button)
+        .menuIndicator(.hidden)
         .buttonStyle(.plain)
-        .compatGlass(interactive: true, in: .circle)
-        .shadow(color: .black.opacity(0.46), radius: 7, y: 2)
+        .fixedSize()
         .accessibilityLabel(String(localized: "More"))
     }
 
