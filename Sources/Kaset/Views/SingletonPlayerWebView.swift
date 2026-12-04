@@ -181,7 +181,7 @@ final class SingletonPlayerWebView: NSObject, MusicWebPlaying {
         let controller = webView.configuration.userContentController
         controller.removeAllUserScripts()
         let bootstrap = MusicPageScript.bootstrap(load: self.player?.binding.load, preferences: self.preferences)
-        let startScripts = [bootstrap, WebPlaybackAudioOutput.script, MusicMediaSessionScript.wrapper]
+        let startScripts = [bootstrap, WebPlaybackAudioOutput.script, PlaybackIdlePromptScript.script, MusicMediaSessionScript.wrapper]
         let endScripts = [MusicMediaSessionScript.override, MusicMediaSessionScript.audioQuality, MusicObserverScript.source]
         for source in startScripts {
             controller.addUserScript(WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: true))
