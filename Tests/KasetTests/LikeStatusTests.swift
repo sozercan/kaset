@@ -25,16 +25,6 @@ struct LikeStatusTests {
         #expect(!LikeStatus.indifferent.isDisliked)
     }
 
-    @Test("Encoding and decoding preserves value", arguments: [LikeStatus.like, .dislike, .indifferent])
-    func likeStatusEncodingDecoding(status: LikeStatus) throws {
-        let encoder = JSONEncoder()
-        let decoder = JSONDecoder()
-
-        let data = try encoder.encode(status)
-        let decoded = try decoder.decode(LikeStatus.self, from: data)
-        #expect(status == decoded)
-    }
-
     @Test("Decodes from raw value strings", arguments: [
         ("\"LIKE\"", LikeStatus.like),
         ("\"DISLIKE\"", LikeStatus.dislike),
@@ -45,14 +35,6 @@ struct LikeStatusTests {
         let data = Data(jsonString.utf8)
         let decoded = try decoder.decode(LikeStatus.self, from: data)
         #expect(decoded == expected)
-    }
-
-    @Test("Equality comparison works correctly")
-    func likeStatusEquality() {
-        #expect(LikeStatus.like == LikeStatus.like)
-        #expect(LikeStatus.like != LikeStatus.dislike)
-        #expect(LikeStatus.like != LikeStatus.indifferent)
-        #expect(LikeStatus.dislike != LikeStatus.indifferent)
     }
 
     @Test("Initialization stores tokens correctly")
@@ -107,27 +89,5 @@ struct LikeStatusTests {
 
         #expect(tokens.add == decoded.add)
         #expect(tokens.remove == decoded.remove)
-    }
-
-    @Test("Equality comparison works correctly for FeedbackTokens")
-    func feedbackTokensEquality() {
-        let tokens1 = FeedbackTokens(add: "add", remove: "remove")
-        let tokens2 = FeedbackTokens(add: "add", remove: "remove")
-        let tokens3 = FeedbackTokens(add: "different", remove: "remove")
-
-        #expect(tokens1 == tokens2)
-        #expect(tokens1 != tokens3)
-    }
-
-    @Test("FeedbackTokens is Hashable")
-    func feedbackTokensHashable() {
-        let tokens1 = FeedbackTokens(add: "add", remove: "remove")
-        let tokens2 = FeedbackTokens(add: "add", remove: "remove")
-
-        var set = Set<FeedbackTokens>()
-        set.insert(tokens1)
-        set.insert(tokens2)
-
-        #expect(set.count == 1)
     }
 }

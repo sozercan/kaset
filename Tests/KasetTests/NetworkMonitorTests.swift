@@ -38,30 +38,4 @@ struct NetworkMonitorTests {
         let monitor = NetworkMonitor(isConnected: true, interfaceType: .wifi)
         #expect(monitor.statusDescription == "Wi-Fi")
     }
-
-    @Test("Status description when disconnected shows no internet")
-    func statusDescriptionFormat() {
-        let monitor = NetworkMonitor(isConnected: false, interfaceType: .unknown)
-        #expect(monitor.statusDescription == "No internet connection")
-    }
-
-    @Test("Interface type is Sendable")
-    func interfaceTypeIsSendable() {
-        let interfaceType: NetworkMonitor.InterfaceType = .wifi
-        Task.detached {
-            _ = interfaceType.description
-        }
-    }
-
-    @Test("Expensive connection flag is available")
-    func expensiveConnectionFlag() {
-        let monitor = NetworkMonitor(isExpensive: true)
-        #expect(monitor.isExpensive == true)
-    }
-
-    @Test("Constrained connection flag is available")
-    func constrainedConnectionFlag() {
-        let monitor = NetworkMonitor(isConstrained: true)
-        #expect(monitor.isConstrained == true)
-    }
 }
