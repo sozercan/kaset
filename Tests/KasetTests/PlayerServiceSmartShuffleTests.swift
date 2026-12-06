@@ -19,7 +19,7 @@ struct PlayerServiceSmartShuffleTests {
     let persistenceNamespace: String
 
     init() {
-        self.persistenceNamespace = "PlayerServiceSmartShuffleTests-\(UUID().uuidString)"
+        self.persistenceNamespace = "PlayerServiceSmartShuffleTests"
         self.mockClient = MockYTMusicClient()
         self.playerService = PlayerService()
         self.playerService.smartShuffleFeatureEnabled = { true }
@@ -80,7 +80,7 @@ struct PlayerServiceSmartShuffleTests {
             let client = MockYTMusicClient()
             let service = PlayerService()
             service.smartShuffleFeatureEnabled = { true }
-            service.useQueuePersistenceNamespaceForTesting("SmartShuffleConfigInjection-\(UUID().uuidString)")
+            service.useQueuePersistenceNamespaceForTesting("SmartShuffleConfigInjection")
             service.clearSavedQueue()
             service.setYTMusicClient(client)
             service.confirmPlaybackStarted()
