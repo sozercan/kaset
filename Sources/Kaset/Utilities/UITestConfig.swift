@@ -44,9 +44,11 @@ enum UITestConfig {
         #else
             explicitOverride = false
         #endif
+        let processName = ProcessInfo.processInfo.processName
         return Self.detectUnitTestHost(
             environment: ProcessInfo.processInfo.environment,
             hasXCTestCaseClass: NSClassFromString("XCTestCase") != nil,
+            processName: processName,
             explicitOverride: explicitOverride
         )
     }
@@ -54,6 +56,7 @@ enum UITestConfig {
     static func detectUnitTestHost(
         environment: [String: String],
         hasXCTestCaseClass: Bool,
+        processName: String = "",
         explicitOverride: Bool = false
     ) -> Bool {
         if explicitOverride {
@@ -64,6 +67,8 @@ enum UITestConfig {
             || environment["SWIFT_TESTING_ENABLED"] == "1"
             || environment["KASET_UNIT_TEST_HOST"] == "1"
             || hasXCTestCaseClass
+            || processName == "swiftpm-testing-helper"
+            || processName == "xctest"
     }
 
     #if DEBUG

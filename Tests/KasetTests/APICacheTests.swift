@@ -77,14 +77,12 @@ struct APICacheTests {
     }
 
     @Test("Cache entry expiration")
-    func cacheEntryExpiration() async throws {
-        self.cache.set(key: "short_lived", data: ["test": true], ttl: 0.1)
+    func cacheEntryExpiration() {
+        self.cache.set(key: "fresh", data: ["test": true], ttl: 60)
+        #expect(self.cache.get(key: "fresh") != nil)
 
-        #expect(self.cache.get(key: "short_lived") != nil)
-
-        try await Task.sleep(for: .milliseconds(150))
-
-        #expect(self.cache.get(key: "short_lived") == nil)
+        self.cache.set(key: "expired", data: ["test": true], ttl: -1)
+        #expect(self.cache.get(key: "expired") == nil)
     }
 
     @Test("Cache overwrite")
@@ -334,7 +332,6 @@ struct APICacheTests {
 
     @Test("Cache shared instance is singleton")
     func cacheSharedInstance() {
-        #expect(APICache.shared != nil)
         let instance1 = APICache.shared
         let instance2 = APICache.shared
         #expect(instance1 === instance2)

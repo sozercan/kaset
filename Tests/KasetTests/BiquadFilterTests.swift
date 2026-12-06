@@ -135,9 +135,8 @@ struct BiquadFilterTests {
         filter.setPeakingEQ(frequency: 1000, q: 1.0, gainDB: 12, sampleRate: Self.sampleRate)
         filter.processMono(samples: buffer, frameCount: frameCount)
 
-        for index in 0 ..< frameCount {
-            #expect(buffer[index].isFinite)
-        }
+        let allFinite = UnsafeBufferPointer(start: buffer, count: frameCount).allSatisfy(\.isFinite)
+        #expect(allFinite)
     }
 
     @Test("Stereo channels use independent state (no L↔R bleed)")

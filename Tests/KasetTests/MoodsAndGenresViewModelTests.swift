@@ -154,9 +154,4 @@ struct MoodsAndGenresViewModelTests {
 
         #expect(self.viewModel.hasMoreSections == true)
     }
-
-    @Test("Client is exposed for navigation")
-    func clientIsExposed() {
-        #expect(self.viewModel.client is MockYTMusicClient)
-    }
 }

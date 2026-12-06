@@ -24,7 +24,7 @@ struct AppIntentsBridgeTests {
     ) -> AppIntentsBridge {
         playerService.setSongLikeStatusManager(SongLikeStatusManager())
         let bridge = AppIntentsBridge()
-        bridge.startupTimeout = .milliseconds(300)
+        bridge.startupTimeout = .milliseconds(30)
         bridge.configure(
             playerService: playerService,
             client: client,
@@ -78,7 +78,7 @@ struct AppIntentsBridgeTests {
         let bridge = self.makeBridge(startupComplete: false)
         bridge.startupTimeout = .seconds(10)
         Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(50))
+            await Task.yield()
             bridge.markStartupComplete()
         }
 

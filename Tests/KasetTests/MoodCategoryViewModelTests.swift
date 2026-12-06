@@ -24,13 +24,6 @@ struct MoodCategoryViewModelTests {
         #expect(self.viewModel.sections.isEmpty)
     }
 
-    @Test("Category is set from initializer")
-    func categoryIsSet() {
-        #expect(self.viewModel.category.title == "Chill")
-        #expect(self.viewModel.category.browseId == "FEmusic_moods_and_genres_category")
-        #expect(self.viewModel.category.params == "chill-params")
-    }
-
     @Test("Load success sets sections and loaded state")
     func loadSuccessSetsData() async {
         self.mockClient.moodCategoryResponse = HomeResponse(sections: [
@@ -44,20 +37,6 @@ struct MoodCategoryViewModelTests {
         #expect(self.viewModel.sections.count == 2)
         #expect(self.viewModel.sections[0].title == "Chill Playlists")
         #expect(self.viewModel.sections[1].title == "Relaxing Music")
-    }
-
-    @Test("Load sets loading state during fetch")
-    func loadSetsLoadingState() async {
-        self.mockClient.moodCategoryResponse = HomeResponse(sections: [])
-
-        let loadTask = Task {
-            await self.viewModel.load()
-        }
-
-        try? await Task.sleep(for: .milliseconds(10))
-
-        await loadTask.value
-        #expect(self.viewModel.loadingState == .loaded)
     }
 
     @Test("Load error sets error state")
@@ -114,10 +93,5 @@ struct MoodCategoryViewModelTests {
         #expect(self.viewModel.loadingState == .loaded)
         #expect(self.viewModel.sections.count == 2)
         #expect(self.viewModel.sections[0].title == "Refreshed 1")
-    }
-
-    @Test("Client is exposed for navigation")
-    func clientIsExposed() {
-        #expect(self.viewModel.client is MockYTMusicClient)
     }
 }

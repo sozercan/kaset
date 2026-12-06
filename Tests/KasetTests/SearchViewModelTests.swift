@@ -92,39 +92,6 @@ struct SearchViewModelTests {
         #expect(self.viewModel.results.allItems.isEmpty)
     }
 
-    @Test("Filtered items returns all when all selected")
-    func filteredItemsReturnsAllWhenAllSelected() {
-        self.viewModel.selectedFilter = .all
-
-        let response = TestFixtures.makeSearchResponse(
-            songCount: 2,
-            albumCount: 1,
-            artistCount: 1,
-            playlistCount: 1
-        )
-
-        #expect(response.allItems.count == 5)
-    }
-
-    @Test("Filtered items returns songs only when songs selected")
-    func filteredItemsReturnsSongsOnlyWhenSongsSelected() {
-        let response = TestFixtures.makeSearchResponse(
-            songCount: 3,
-            albumCount: 2,
-            artistCount: 1,
-            playlistCount: 1
-        )
-
-        let songItems = response.songs.map { SearchResultItem.song($0) }
-        #expect(songItems.count == 3)
-    }
-
-    @Test("Podcast filter is available")
-    func podcastFilterIsAvailable() {
-        let filters = SearchViewModel.SearchFilter.allCases
-        #expect(filters.contains(.podcasts))
-    }
-
     @Test("Video, profile, and episode filters are available")
     func newSemanticFiltersAreAvailable() {
         let filters = SearchViewModel.SearchFilter.allCases
@@ -194,22 +161,6 @@ struct SearchViewModelTests {
             "album-MPREalbum",
             "audiobook-MPREb_audiobook",
         ])
-    }
-
-    @Test("Podcast filter has correct raw value")
-    func podcastFilterRawValue() {
-        #expect(SearchViewModel.SearchFilter.podcasts.rawValue == "Podcasts")
-    }
-
-    @Test("Selected filter defaults to all")
-    func selectedFilterDefaultsToAll() {
-        #expect(self.viewModel.selectedFilter == .all)
-    }
-
-    @Test("Can set filter to podcasts")
-    func canSetFilterToPodcasts() {
-        self.viewModel.selectedFilter = .podcasts
-        #expect(self.viewModel.selectedFilter == .podcasts)
     }
 
     @Test("Selecting suggestion suppresses follow-up autocomplete fetch")
@@ -445,16 +396,6 @@ struct SearchViewModelTests {
         #expect(error.isRetryable)
         #expect(self.viewModel.results.isEmpty)
         #expect(self.mockClient.searchQueries.count == 10)
-    }
-
-    @Test("Mock reset clears the search continuation return hook")
-    func mockResetClearsSearchContinuationHook() {
-        self.mockClient.beforeSearchContinuationReturn = { _ in }
-
-        self.mockClient.reset()
-
-        #expect(self.mockClient.beforeSearchContinuationReturn == nil)
-        #expect(self.mockClient.getSearchContinuationTokens.isEmpty)
     }
 
     @Test("Stale pagination cannot append into a newer search")

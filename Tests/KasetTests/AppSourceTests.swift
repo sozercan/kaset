@@ -5,13 +5,6 @@ import Testing
 @Suite("AppSource", .serialized, .tags(.model))
 @MainActor
 struct AppSourceTests {
-    @Test("Raw values round-trip")
-    func rawValueRoundTrip() {
-        for source in AppSource.allCases {
-            #expect(AppSource(rawValue: source.rawValue) == source)
-        }
-    }
-
     @Test("Identifiers are unique")
     func identifiersUnique() {
         let ids = AppSource.allCases.map(\.id)

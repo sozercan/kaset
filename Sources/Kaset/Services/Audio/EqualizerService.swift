@@ -61,9 +61,11 @@ final class EqualizerService {
     private static let encoder = JSONEncoder()
     private static let decoder = JSONDecoder()
     private static let persistDebounceInterval: Duration = .milliseconds(250)
-    private static let tapVerificationPollInterval: Duration = .seconds(2)
-    private static let tapVerificationProgressThreshold: TimeInterval = 8
     private static let maxScanRetries = 5
+
+    private let tapVerificationPollInterval: Duration
+    private let tapVerificationProgressThreshold: TimeInterval
+    private let retryStartDelay: Duration
 
     private var shouldRequestCapturePermissionOnNextStart: Bool = false
 
@@ -77,6 +79,9 @@ final class EqualizerService {
         hasCapturePermission: @escaping @MainActor () -> Bool = { CGPreflightScreenCaptureAccess() },
         requestCapturePermission: @escaping @MainActor () -> Bool = { CGRequestScreenCaptureAccess() },
         scanRetryInterval: Duration = .seconds(2),
+        tapVerificationPollInterval: Duration = .seconds(2),
+        tapVerificationProgressThreshold: TimeInterval = 8,
+        retryStartDelay: Duration = .milliseconds(500),
         defaults: UserDefaults = .standard
     ) {
         self.engine = engine
@@ -86,6 +91,9 @@ final class EqualizerService {
         self.hasCapturePermission = hasCapturePermission
         self.requestCapturePermission = requestCapturePermission
         self.scanRetryInterval = scanRetryInterval
+        self.tapVerificationPollInterval = tapVerificationPollInterval
+        self.tapVerificationProgressThreshold = tapVerificationProgressThreshold
+        self.retryStartDelay = retryStartDelay
         self.defaults = defaults
         self.settings = Self.loadPersistedSettings(from: defaults)
         self.syncEngine()
@@ -180,8 +188,9 @@ final class EqualizerService {
         self.scanRetryCount = 0
         self.scanRetryTask?.cancel()
         self.retryTask?.cancel()
+        let delay = self.retryStartDelay
         self.retryTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .milliseconds(500))
+            try? await Task.sleep(for: delay)
             guard let self, !Task.isCancelled,
                   self.settings.isEnabled, self.isFeatureAvailable(), !self.engine.isRunning
             else { return }
@@ -328,9 +337,11 @@ final class EqualizerService {
     private func scheduleTapVerification() {
         self.verificationTask?.cancel()
         let initialProgress = self.playbackProgress()
+        let pollInterval = self.tapVerificationPollInterval
+        let progressThreshold = self.tapVerificationProgressThreshold
         self.verificationTask = Task { @MainActor [weak self, initialProgress] in
             while true {
-                try? await Task.sleep(for: Self.tapVerificationPollInterval)
+                try? await Task.sleep(for: pollInterval)
                 guard let self, !Task.isCancelled,
                       self.engine.isRunning, self.settings.isEnabled
                 else { return }
@@ -340,7 +351,7 @@ final class EqualizerService {
                 guard self.isPlaybackActive() else { continue }
 
                 let progressedPlayback = max(0, self.playbackProgress() - initialProgress)
-                guard progressedPlayback >= Self.tapVerificationProgressThreshold else { continue }
+                guard progressedPlayback >= progressThreshold else { continue }
                 let progressedPlaybackString = String(format: "%.1f", progressedPlayback)
 
                 self.logger.warning(
