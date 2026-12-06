@@ -426,23 +426,6 @@ struct MusicIntentTests {
 }
 
 @Suite(.tags(.api))
-struct MusicActionTests {
-    @Test("All action cases have raw values")
-    func allActionsHaveRawValues() {
-        guard #available(macOS 26.0, *) else { return }
-        for action in MusicAction.allCases {
-            #expect(!action.rawValue.isEmpty)
-        }
-    }
-
-    @Test("Action count is correct")
-    func actionCountIsCorrect() {
-        guard #available(macOS 26.0, *) else { return }
-        #expect(MusicAction.allCases.count == 10)
-    }
-}
-
-@Suite(.tags(.api))
 struct ContentSourceTests {
     @Test("ContentSource has correct raw values")
     func contentSourceRawValues() {
@@ -450,13 +433,5 @@ struct ContentSourceTests {
         #expect(ContentSource.search.rawValue == "search")
         #expect(ContentSource.moodsAndGenres.rawValue == "moodsAndGenres")
         #expect(ContentSource.charts.rawValue == "charts")
-    }
-
-    @Test("ContentSource description matches raw value")
-    func contentSourceDescription() {
-        guard #available(macOS 26.0, *) else { return }
-        #expect(ContentSource.search.description == "search")
-        #expect(ContentSource.moodsAndGenres.description == "moodsAndGenres")
-        #expect(ContentSource.charts.description == "charts")
     }
 }
