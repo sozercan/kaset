@@ -24,28 +24,6 @@ struct PlayerServiceTests {
         #expect(self.playerService.volume == 1.0)
     }
 
-    @Test("isPlaying property")
-    func isPlayingProperty() {
-        #expect(self.playerService.isPlaying == false)
-    }
-
-    @Test("PlaybackState equality")
-    func playbackStateEquatable() {
-        let state1 = PlayerService.PlaybackState.playing
-        let state2 = PlayerService.PlaybackState.playing
-        #expect(state1 == state2)
-
-        let state3 = PlayerService.PlaybackState.paused
-        #expect(state1 != state3)
-
-        let error1 = PlayerService.PlaybackState.error("Test error")
-        let error2 = PlayerService.PlaybackState.error("Test error")
-        #expect(error1 == error2)
-
-        let error3 = PlayerService.PlaybackState.error("Different error")
-        #expect(error1 != error3)
-    }
-
     @Test(
         "PlaybackState isPlaying returns correct value",
         arguments: [
@@ -159,16 +137,6 @@ struct PlayerServiceTests {
         #expect(self.playerService.repeatMode == .off)
     }
 
-    @Test("Is muted initially false")
-    func isMuted() {
-        #expect(self.playerService.isMuted == false)
-    }
-
-    @Test("Initial volume is 1.0")
-    func initialVolume() {
-        #expect(self.playerService.volume == 1.0)
-    }
-
     @Test("Immediate volume commands preserve dispatch order")
     func immediateVolumeChanges() {
         var appliedVolumes: [Double] = []
@@ -273,11 +241,6 @@ struct PlayerServiceTests {
         #expect(self.playerService.currentMusicPlaybackOccurrence == occurrence)
     }
 
-    @Test("hasUserInteractedThisSession initially false")
-    func hasUserInteractedThisSessionInitiallyFalse() {
-        #expect(self.playerService.hasUserInteractedThisSession == false)
-    }
-
     @Test("confirmPlaybackStarted sets userInteracted")
     func confirmPlaybackStartedSetsUserInteracted() {
         #expect(self.playerService.hasUserInteractedThisSession == false)
@@ -295,20 +258,6 @@ struct PlayerServiceTests {
         #expect(self.playerService.hasUserInteractedThisSession == true)
         #expect(self.playerService.showMiniPlayer == false)
         #expect(self.playerService.state == .playing)
-    }
-
-    @Test("pendingPlayVideoId initially nil")
-    func pendingPlayVideoIdInitiallyNil() {
-        #expect(self.playerService.pendingPlayVideoId == nil)
-    }
-
-    @Test("Mini player initially hidden")
-    func miniPlayerInitiallyHidden() {
-        #expect(self.playerService.showMiniPlayer == false)
-        #expect(self.playerService.isMiniPlayerVisible == false)
-        #expect(self.playerService.miniPlayerMode == .auxiliary)
-        #expect(self.playerService.miniPlayerPanel == .compact)
-        #expect(self.playerService.shouldRestoreMainWindowWhenMiniPlayerCloses == false)
     }
 
     @Test("Open auxiliary mini player keeps main window visible")

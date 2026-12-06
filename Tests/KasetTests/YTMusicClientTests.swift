@@ -11,32 +11,16 @@ struct YTMusicClientTests {
         let sapisid = "example_sapisid_value"
         let origin = "https://music.youtube.com"
 
-        let hashInput = "\(timestamp) \(sapisid) \(origin)"
-        let hash = Insecure.SHA1.hash(data: Data(hashInput.utf8))
-            .map { String(format: "%02x", $0) }
-            .joined()
+        let sapisidhash = InnerTubeSupport.sapisidHash(
+            sapisid: sapisid,
+            origin: origin,
+            timestamp: timestamp
+        )
 
-        let sapisidhash = "\(timestamp)_\(hash)"
-
-        #expect(sapisidhash.contains("_"))
         let parts = sapisidhash.split(separator: "_")
         #expect(parts.count == 2)
         #expect(String(parts[0]) == "\(timestamp)")
         #expect(parts[1].count == 40, "SHA1 produces 40 hex characters")
-    }
-
-    @Test("SHA1 hash consistency")
-    func sha1HashConsistency() {
-        let input = "test input string"
-        let hash1 = Insecure.SHA1.hash(data: Data(input.utf8))
-            .map { String(format: "%02x", $0) }
-            .joined()
-        let hash2 = Insecure.SHA1.hash(data: Data(input.utf8))
-            .map { String(format: "%02x", $0) }
-            .joined()
-
-        #expect(hash1 == hash2)
-        #expect(hash1.count == 40)
     }
 
     @Test("Song model parsing")

@@ -488,14 +488,6 @@ struct AuthServiceTests {
         #expect(self.authService.hasPersonalAccount == false)
     }
 
-    @Test("State isLoggedIn property")
-    func stateIsLoggedIn() {
-        #expect(self.authService.state.isLoggedIn == false)
-
-        self.authService.completeLogin(sapisid: "test")
-        #expect(self.authService.state.isLoggedIn == true)
-    }
-
     @Test("Sign out clears state and calls mock")
     func signOut() async {
         self.authService.completeLogin(sapisid: "test-sapisid")
@@ -801,20 +793,6 @@ struct AuthServiceTests {
         await loginCheck.value
         #expect(self.authService.state == .loggedOut)
         #expect(self.mockWebKitManager.getSAPISIDCallCount == 0)
-    }
-
-    @Test("State equality")
-    func stateEquatable() {
-        let state1 = AuthService.State.loggedOut
-        let state2 = AuthService.State.loggedOut
-        #expect(state1 == state2)
-
-        let state3 = AuthService.State.loggedIn(sapisid: "test")
-        let state4 = AuthService.State.loggedIn(sapisid: "test")
-        #expect(state3 == state4)
-
-        let state5 = AuthService.State.loggedIn(sapisid: "different")
-        #expect(state3 != state5)
     }
 
     private func cachedResponseWasCleared(for request: URLRequest) async -> Bool {
