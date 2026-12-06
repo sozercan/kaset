@@ -72,7 +72,7 @@ final class NowPlayingTextExportService {
         guard contents != self.lastWrittenContents else { return }
 
         do {
-            try contents.write(to: target, atomically: true, encoding: .utf8)
+            try Self.write(contents, to: target)
             self.lastWrittenContents = contents
             self.lastWriteError = nil
         } catch {
@@ -106,6 +106,23 @@ final class NowPlayingTextExportService {
         case .loading: String(localized: "Loading", bundle: AppLocalization.bundle)
         case .idle, .ended, .error: String(localized: "Stopped", bundle: AppLocalization.bundle)
         }
+    }
+
+    static func fileExists(at url: URL) -> Bool {
+        FileManager.default.fileExists(atPath: url.path)
+    }
+
+    static func write(_ contents: String, to url: URL) throws {
+        let directory = url.deletingLastPathComponent()
+        if !FileManager.default.fileExists(atPath: directory.path) {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        }
+        try contents.write(to: url, atomically: true, encoding: .utf8)
+    }
+
+    static func createFileIfNeeded(at url: URL) throws {
+        guard !self.fileExists(at: url) else { return }
+        try self.write("", to: url)
     }
 
     private func resolvedTarget() -> URL? {

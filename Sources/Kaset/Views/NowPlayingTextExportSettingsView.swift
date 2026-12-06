@@ -78,6 +78,7 @@ struct NowPlayingTextExportSettingsView: View {
         guard panel.runModal() == .OK, let url = panel.url else { return }
 
         do {
+            try NowPlayingTextExportService.createFileIfNeeded(at: url)
             let bookmark = try url.bookmarkData(
                 options: .withSecurityScope,
                 includingResourceValuesForKeys: nil,

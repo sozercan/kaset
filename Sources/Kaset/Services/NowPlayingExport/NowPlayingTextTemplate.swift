@@ -22,7 +22,13 @@ enum NowPlayingTextTemplate {
         for (token, value) in Self.values(for: snapshot) {
             output = output.replacingOccurrences(of: token, with: value)
         }
-        return output.replacingOccurrences(of: "\\n", with: "\n")
+        output = output.replacingOccurrences(of: "\\n", with: "\n")
+        return Self.paddedForScrolling(output)
+    }
+
+    static func paddedForScrolling(_ text: String) -> String {
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return "" }
+        return " \(text) "
     }
 
     static func values(for snapshot: NowPlayingTrackSnapshot) -> [(String, String)] {

@@ -41,33 +41,33 @@ struct NowPlayingTextExportTests {
     @Test("Default template renders artist and title")
     func defaultTemplate() {
         let output = NowPlayingTextTemplate.render("", snapshot: self.makeSnapshot())
-        #expect(output == "Test Artist - Test Song")
+        #expect(output == " Test Artist - Test Song ")
     }
 
     @Test("All placeholders are substituted")
     func allPlaceholders() {
         let template = "{title}|{artist}|{album}|{duration}|{state}|{source}|{url}"
         let output = NowPlayingTextTemplate.render(template, snapshot: self.makeSnapshot())
-        #expect(output == "Test Song|Test Artist|Test Album|3:35|Playing|Music|https://music.youtube.com/watch?v=test-video-id")
+        #expect(output == " Test Song|Test Artist|Test Album|3:35|Playing|Music|https://music.youtube.com/watch?v=test-video-id ")
     }
 
     @Test("Unknown placeholders are left untouched")
     func unknownPlaceholder() {
         let output = NowPlayingTextTemplate.render("{title} {unknown}", snapshot: self.makeSnapshot())
-        #expect(output == "Test Song {unknown}")
+        #expect(output == " Test Song {unknown} ")
     }
 
     @Test("Literal backslash-n becomes a newline")
     func newlineEscape() {
         let output = NowPlayingTextTemplate.render("{artist}\\n{title}", snapshot: self.makeSnapshot())
-        #expect(output == "Test Artist\nTest Song")
+        #expect(output == " Test Artist\nTest Song ")
     }
 
     @Test("Missing album and artist render as empty strings")
     func emptyFields() {
         let snapshot = self.makeSnapshot(artist: "", album: "")
         let output = NowPlayingTextTemplate.render("{artist}|{album}", snapshot: snapshot)
-        #expect(output == "|")
+        #expect(output == " | ")
     }
 
     @Test("Duration formatting")
@@ -118,7 +118,7 @@ struct NowPlayingTextExportTests {
 
         settings.nowPlayingTextExportClearOnStop = false
         #expect(service.contents(for: nil).isEmpty)
-        #expect(service.contents(for: self.makeSnapshot()) == "Test Song")
+        #expect(service.contents(for: self.makeSnapshot()) == " Test Song ")
     }
 
     @Test("Playback state maps to readable text")
@@ -158,11 +158,34 @@ struct NowPlayingTextExportTests {
         service.refresh()
 
         #expect(FileManager.default.fileExists(atPath: fileURL.path))
-        #expect(try String(contentsOf: fileURL, encoding: .utf8) == "Artist A - Song A")
+        #expect(try String(contentsOf: fileURL, encoding: .utf8) == " Artist A - Song A ")
 
         player.currentTrack = TestFixtures.makeSong(id: "second", title: "Song B", artistName: "Artist B")
         service.writeNowPlayingFile()
-        #expect(try String(contentsOf: fileURL, encoding: .utf8) == "Artist B - Song B")
+        #expect(try String(contentsOf: fileURL, encoding: .utf8) == " Artist B - Song B ")
+    }
+
+    @Test("Rendered text is padded so scrolling overlays do not run words together")
+    func paddedForScrolling() {
+        #expect(NowPlayingTextTemplate.paddedForScrolling("Artist - Title") == " Artist - Title ")
+        #expect(NowPlayingTextTemplate.paddedForScrolling("").isEmpty)
+        #expect(NowPlayingTextTemplate.paddedForScrolling("\n").isEmpty)
+        #expect(NowPlayingTextTemplate.paddedForScrolling(" \n ").isEmpty)
+    }
+
+    @Test("Selecting a file that does not exist yet creates it")
+    func createsMissingFile() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("NowPlayingTextExportTests-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let fileURL = directory.appendingPathComponent("now-playing.txt")
+        #expect(!NowPlayingTextExportService.fileExists(at: fileURL))
+
+        try NowPlayingTextExportService.createFileIfNeeded(at: fileURL)
+
+        #expect(NowPlayingTextExportService.fileExists(at: fileURL))
+        #expect(try String(contentsOf: fileURL, encoding: .utf8).isEmpty)
     }
 
     @Test("Settings default to disabled with the default template")

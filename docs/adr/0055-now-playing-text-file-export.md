@@ -27,6 +27,12 @@ relaunch, a security-scoped bookmark, which the app already uses for local exten
   not rewrite the file on every observation callback.
 - `Clear the file when playback stops` defaults to on, writing an empty file so an overlay does not
   show a stale track. Turning it off keeps the last track.
+- Rendered text is padded with one leading and one trailing space. OBS text sources that scroll or
+  wrap run the last word of one pass into the first word of the next without it.
+- Choosing a destination creates the file when it does not exist, because the security-scoped
+  bookmark is only usable against an existing item; bookmarking a path that does not exist yet
+  produced a bookmark that never resolved. If the file is deleted after it was chosen, the bookmark
+  can no longer resolve, so the settings pane reports the failure and the file has to be chosen again.
 - Export is off by default and is configured in **Settings → Music → Now Playing Text File**, with a
   live preview.
 
