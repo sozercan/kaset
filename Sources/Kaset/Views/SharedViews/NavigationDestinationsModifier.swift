@@ -5,6 +5,7 @@ struct NavigationDestinationsModifier: ViewModifier {
     @Environment(\.libraryViewModel) private var libraryViewModel: LibraryViewModel?
     @Environment(\.usesLegacyMacOS15UI) private var usesLegacyMacOS15UI
     @Environment(\.navigationSwipeBackAction) private var swipeBackAction
+    @Environment(\.playerBarNavigationAction) private var playerBarNavigationAction
 
     // swiftlint:disable:next function_body_length
     func body(content: Content) -> some View {
@@ -69,6 +70,7 @@ struct NavigationDestinationsModifier: ViewModifier {
                     }
                 }
                 .navigationSwipeBackTarget(self.swipeBackAction)
+                .environment(\.playerBarNavigationAction, self.playerBarNavigationAction)
             }
             .navigationDestination(for: MoodCategory.self) { (category: MoodCategory) in
                 Group {
@@ -81,6 +83,7 @@ struct NavigationDestinationsModifier: ViewModifier {
                     .environment(\.libraryViewModel, self.libraryViewModel)
                 }
                 .navigationSwipeBackTarget(self.swipeBackAction)
+                .environment(\.playerBarNavigationAction, self.playerBarNavigationAction)
             }
             .navigationDestination(for: Artist.self) { artist in
                 Group {
@@ -95,6 +98,7 @@ struct NavigationDestinationsModifier: ViewModifier {
                     .environment(\.libraryViewModel, self.libraryViewModel)
                 }
                 .navigationSwipeBackTarget(self.swipeBackAction)
+                .environment(\.playerBarNavigationAction, self.playerBarNavigationAction)
             }
             .navigationDestination(for: TopSongsDestination.self) { destination in
                 Group {
@@ -104,6 +108,7 @@ struct NavigationDestinationsModifier: ViewModifier {
                     ))
                 }
                 .navigationSwipeBackTarget(self.swipeBackAction)
+                .environment(\.playerBarNavigationAction, self.playerBarNavigationAction)
             }
             .navigationDestination(for: PodcastShow.self) { [libraryViewModel] show in
                 Group {
@@ -111,6 +116,7 @@ struct NavigationDestinationsModifier: ViewModifier {
                         .environment(\.libraryViewModel, libraryViewModel)
                 }
                 .navigationSwipeBackTarget(self.swipeBackAction)
+                .environment(\.playerBarNavigationAction, self.playerBarNavigationAction)
             }
             .navigationDestination(for: ArtistSeeAllDestination.self) { destination in
                 Group {
@@ -130,6 +136,7 @@ struct NavigationDestinationsModifier: ViewModifier {
                     }
                 }
                 .navigationSwipeBackTarget(self.swipeBackAction)
+                .environment(\.playerBarNavigationAction, self.playerBarNavigationAction)
             }
     }
 }
