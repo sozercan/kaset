@@ -36,6 +36,7 @@ struct MoodCategoryDetailView: View {
     }
 
     @ViewBuilder
+
     private var contentView: some View {
         if self.viewModel.sections.isEmpty {
             ContentUnavailableView(
@@ -64,7 +65,7 @@ struct MoodCategoryDetailView: View {
         ) {
             Text(section.title)
                 .font(.title2)
-                .fontWeight(.semibold)
+                .fontWeight(.bold)
         } itemContent: { item in
             self.itemView(item)
         }

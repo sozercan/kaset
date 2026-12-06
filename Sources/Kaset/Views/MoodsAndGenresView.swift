@@ -54,6 +54,7 @@ struct MoodsAndGenresView: View {
     }
 
     @ViewBuilder
+
     private var contentView: some View {
         if self.viewModel.sections.isEmpty {
             VStack(spacing: 16) {
@@ -112,7 +113,7 @@ struct MoodsAndGenresView: View {
             header: {
                 Text(section.title)
                     .font(.title2)
-                    .fontWeight(.semibold)
+                    .fontWeight(.bold)
             }
         )
     }

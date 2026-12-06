@@ -84,7 +84,7 @@ struct PodcastsView: View {
         ) {
             Text(section.title)
                 .font(.title2)
-                .fontWeight(.semibold)
+                .fontWeight(.bold)
         } itemContent: { item in
             self.itemCard(item)
         }
@@ -374,7 +374,7 @@ struct PodcastShowView: View {
             HStack {
                 Text(String(localized: "Episodes"))
                     .font(.title2)
-                    .fontWeight(.semibold)
+                    .fontWeight(.bold)
 
                 Spacer()
 
