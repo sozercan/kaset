@@ -249,13 +249,13 @@ struct YouTubePlayerLoadingTimeoutTests {
         let controller = MockYouTubeWatchPlaybackController()
         let service = YouTubePlayerService(
             playbackController: controller,
-            playbackLoadingTimeout: .milliseconds(120)
+            playbackLoadingTimeout: .milliseconds(300)
         )
         service.play(video: MockYouTubeClient.makeVideo(videoId: "abc"))
 
-        try await Task.sleep(for: .milliseconds(70))
+        try await Task.sleep(for: .milliseconds(200))
         service.reloadCurrentVideoForIdentitySwitch()
-        try await Task.sleep(for: .milliseconds(65))
+        try await Task.sleep(for: .milliseconds(150))
 
         #expect(service.isPlaybackLoading)
 
