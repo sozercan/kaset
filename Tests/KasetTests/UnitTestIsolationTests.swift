@@ -17,6 +17,15 @@ struct UnitTestIsolationTests {
                 UITestConfig.detectUnitTestHost(
                     environment: [:],
                     hasXCTestCaseClass: false,
+                    processName: "swiftpm-testing-helper",
+                    explicitOverride: false
+                ) == true
+            )
+            #expect(
+                UITestConfig.detectUnitTestHost(
+                    environment: [:],
+                    hasXCTestCaseClass: false,
+                    processName: "Kaset",
                     explicitOverride: false
                 ) == false
             )
