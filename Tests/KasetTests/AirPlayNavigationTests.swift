@@ -67,7 +67,7 @@ struct AirPlayNavigationTests {
     @Test("Unconfirmed same-ID router recovery still falls back to a fresh document")
     func unconfirmedSameTrackRouterRecoveryTimesOut() async throws {
         let webView = RecordingPlaybackWebView()
-        let singleton = Self.makePlayer(webView: webView)
+        let singleton = Self.makePlayer(webView: webView, routerNavigationFallbackDelay: .milliseconds(25))
         defer { singleton.tearDown() }
         singleton.currentVideoId = "target"
 
@@ -75,9 +75,9 @@ struct AirPlayNavigationTests {
 
         #expect(singleton.isRouterNavigationPending(for: "target"))
         #expect(!webView.scripts.contains { $0.contains("location.replace") })
-        let deadline = ContinuousClock.now.advanced(by: .seconds(20))
+        let deadline = ContinuousClock.now.advanced(by: .seconds(2))
         while singleton.isRouterNavigationPending(for: "target"), ContinuousClock.now < deadline {
-            try await Task.sleep(for: .milliseconds(50))
+            try await Task.sleep(for: .milliseconds(5))
         }
 
         #expect(!singleton.isRouterNavigationPending(for: "target"))
@@ -167,12 +167,19 @@ struct AirPlayNavigationTests {
         #expect(!singleton.isRouterNavigationPending(for: "target"))
     }
 
-    private static func makePlayer(webView: WKWebView) -> SingletonPlayerWebView {
+    private static func makePlayer(
+        webView: WKWebView,
+        routerNavigationFallbackDelay: Duration = .seconds(15)
+    ) -> SingletonPlayerWebView {
         var document = WebPlaybackDocumentGeneration()
         let generation = document.beginNavigation()
         document.startNavigation(generation)
         document.commitNavigation(generation)
-        let singleton = SingletonPlayerWebView.makeTestInstance(webView: webView, documentGeneration: document)
+        let singleton = SingletonPlayerWebView.makeTestInstance(
+            webView: webView,
+            documentGeneration: document,
+            routerNavigationFallbackDelay: routerNavigationFallbackDelay
+        )
         singleton.pendingDocumentID = 1
         singleton.beginDocumentNavigation(nil, in: webView)
         singleton.commitDocumentNavigation(nil, webView: webView)

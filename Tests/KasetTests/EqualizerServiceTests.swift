@@ -31,9 +31,12 @@ struct EqualizerServiceTests {
         playbackProgress: @escaping @MainActor () -> TimeInterval = { 0 },
         hasCapturePermission: @escaping @MainActor () -> Bool = { true },
         requestCapturePermission: @escaping @MainActor () -> Bool = { true },
-        scanRetryInterval: Duration = .milliseconds(50)
+        scanRetryInterval: Duration = .milliseconds(10),
+        tapVerificationPollInterval: Duration = .milliseconds(20),
+        tapVerificationProgressThreshold: TimeInterval = 8,
+        retryStartDelay: Duration = .milliseconds(15)
     ) -> TestHarness {
-        let defaults = UserDefaults(suiteName: self.suiteName)!
+        let defaults = UserDefaults(suiteName: self.suiteName) ?? .standard
         defaults.removePersistentDomain(forName: self.suiteName)
         let mock = MockEqualizerAudioEngine(startResult: startResult)
         let service = EqualizerService(
@@ -43,6 +46,9 @@ struct EqualizerServiceTests {
             hasCapturePermission: hasCapturePermission,
             requestCapturePermission: requestCapturePermission,
             scanRetryInterval: scanRetryInterval,
+            tapVerificationPollInterval: tapVerificationPollInterval,
+            tapVerificationProgressThreshold: tapVerificationProgressThreshold,
+            retryStartDelay: retryStartDelay,
             defaults: defaults
         )
         return TestHarness(service: service, mock: mock, defaults: defaults)
@@ -58,7 +64,7 @@ struct EqualizerServiceTests {
             if condition() {
                 return true
             }
-            try? await Task.sleep(for: .milliseconds(25))
+            try? await Task.sleep(for: .milliseconds(5))
         }
         return false
     }
@@ -252,7 +258,8 @@ struct EqualizerServiceTests {
 
         mock.startResult = .success(())
         service.retryStartIfEnabled()
-        try? await Task.sleep(for: .milliseconds(700))
+        let didStart = await self.waitUntil { service.status == .active }
+        #expect(didStart)
         #expect(service.settings.isEnabled == true)
         #expect(service.status == .active)
     }
@@ -333,7 +340,7 @@ struct EqualizerServiceTests {
 
         let exhausted = await self.waitUntil { mock.startCallCount == 7 }
         #expect(exhausted)
-        try? await Task.sleep(for: .milliseconds(300))
+        try? await Task.sleep(for: .milliseconds(40))
         #expect(mock.startCallCount == 7)
         #expect(service.status == .standby)
     }
@@ -392,7 +399,7 @@ struct EqualizerServiceTests {
 
         playback.isPlaying = false
         let attemptsWhenStopped = mock.startCallCount
-        try? await Task.sleep(for: .milliseconds(300))
+        try? await Task.sleep(for: .milliseconds(40))
         #expect(mock.startCallCount == attemptsWhenStopped)
     }
 
@@ -405,7 +412,7 @@ struct EqualizerServiceTests {
         let baseline = mock.startCallCount
 
         service.retryStartIfEnabled()
-        try? await Task.sleep(for: .milliseconds(700))
+        try? await Task.sleep(for: .milliseconds(45))
         #expect(mock.startCallCount == baseline)
     }
 
@@ -491,7 +498,7 @@ struct EqualizerServiceTests {
         let baselineStopCount = mock.stopCallCount
 
         probe.progress = 1.5
-        try? await Task.sleep(for: .milliseconds(2300))
+        try? await Task.sleep(for: .milliseconds(60))
 
         #expect(mock.stopCallCount == baselineStopCount)
         #expect(service.status == .active)
@@ -513,7 +520,8 @@ struct EqualizerServiceTests {
         let baselineStopCount = mock.stopCallCount
 
         probe.progress = 8
-        try? await Task.sleep(for: .milliseconds(2300))
+        let inferred = await self.waitUntil { mock.stopCallCount > baselineStopCount }
+        #expect(inferred)
         #expect(mock.stopCallCount > baselineStopCount)
         #expect(service.settings.isEnabled == true)
         if case .permissionNeeded = service.status {

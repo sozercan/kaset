@@ -321,7 +321,8 @@ struct MiniPlayerWebView: NSViewRepresentable {
 @MainActor
 // swiftlint:disable:next type_body_length
 final class SingletonPlayerWebView {
-    private static let routerNavigationFallbackDelay: Duration = .seconds(15)
+    private static let defaultRouterNavigationFallbackDelay: Duration = .seconds(15)
+    private var routerNavigationFallbackDelay: Duration = SingletonPlayerWebView.defaultRouterNavigationFallbackDelay
 
     private struct PendingRouterNavigation {
         let videoId: String
@@ -438,11 +439,13 @@ final class SingletonPlayerWebView {
 
     static func makeTestInstance(
         webView: WKWebView? = nil,
-        documentGeneration: WebPlaybackDocumentGeneration = WebPlaybackDocumentGeneration()
+        documentGeneration: WebPlaybackDocumentGeneration = WebPlaybackDocumentGeneration(),
+        routerNavigationFallbackDelay: Duration = SingletonPlayerWebView.defaultRouterNavigationFallbackDelay
     ) -> SingletonPlayerWebView {
         let instance = SingletonPlayerWebView()
         instance.webView = webView
         instance.documentGeneration = documentGeneration
+        instance.routerNavigationFallbackDelay = routerNavigationFallbackDelay
         return instance
     }
 
@@ -963,14 +966,14 @@ final class SingletonPlayerWebView {
             generation: generation,
             fallbackDeadline: Self.transitionFallbackDeadline(
                 now: fallbackStartedAt,
-                initialFallbackDelay: Self.routerNavigationFallbackDelay
+                initialFallbackDelay: self.routerNavigationFallbackDelay
             )
         )
         self.scheduleRouterNavigationFallback(
             videoId: videoId,
             fallbackURL: fallbackURL,
             generation: generation,
-            delay: Self.routerNavigationFallbackDelay
+            delay: self.routerNavigationFallbackDelay
         )
 
         webView.evaluateJavaScript(routerScript) { [weak self] result, _ in
