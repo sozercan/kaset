@@ -118,7 +118,6 @@ struct PlaylistTrackRow<Menu: View>: View {
     }
 
     @ViewBuilder
-
     private var artistLinksView: some View {
         let artists = self.artists ?? []
 

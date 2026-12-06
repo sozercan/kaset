@@ -61,7 +61,6 @@ struct QueueView: View {
     }
 
     @ViewBuilder
-
     private var contentView: some View {
         if self.playerService.queue.isEmpty {
             self.emptyQueueView
@@ -205,7 +204,6 @@ private struct QueueRowView: View {
     }
 
     @ViewBuilder
-
     private var leadingIndicator: some View {
         if self.isCurrentTrack {
             Image(systemName: "waveform")

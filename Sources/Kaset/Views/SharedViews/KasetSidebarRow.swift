@@ -30,7 +30,6 @@ struct KasetSidebarRow: View {
     }
 
     @ViewBuilder
-
     private var selectionBackground: some View {
         if self.isSelected {
             RoundedRectangle(cornerRadius: 8, style: .continuous)

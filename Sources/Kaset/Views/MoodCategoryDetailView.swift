@@ -36,7 +36,6 @@ struct MoodCategoryDetailView: View {
     }
 
     @ViewBuilder
-
     private var contentView: some View {
         if self.viewModel.sections.isEmpty {
             ContentUnavailableView(
