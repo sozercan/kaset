@@ -86,6 +86,15 @@ struct HomeItemShelfViewTests {
         #expect(!shelf.containerView.isShowingArrow(.left))
     }
 
+    @Test("Arrows center on the artwork rather than the whole card")
+    func arrowsCenterOnArtwork() {
+        let shelf = Self.shelf(width: 640, layoutDirection: .leftToRight)
+        defer { shelf.removeObservers() }
+        let midY = HomeItemCell.artworkHeight / 2
+        #expect(shelf.containerView.arrow(.left).frame.midY == midY)
+        #expect(shelf.containerView.arrow(.right).frame.midY == midY)
+    }
+
     @Test("Paging follows reading direction and preserves its position through resize", arguments: [LayoutDirection.leftToRight, .rightToLeft])
     func pagingAndResize(layoutDirection: LayoutDirection) throws {
         let shelf = Self.shelf(width: 320, layoutDirection: layoutDirection)
