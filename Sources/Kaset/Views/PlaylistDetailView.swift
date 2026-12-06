@@ -128,10 +128,7 @@ struct PlaylistDetailView: View {
                 self.headerView(detail)
                     .padding(.bottom, 28)
 
-                self.trackRows(
-                    detail.tracks, isAlbum: detail.isAlbum, author: detail.author?.name,
-                    fallbackAlbum: fallbackAlbum
-                )
+                self.trackRows(detail, fallbackAlbum: fallbackAlbum)
             }
             .padding(.vertical, 24)
             .detailScrollContentInset()
@@ -225,19 +222,23 @@ struct PlaylistDetailView: View {
     }
 
     @ViewBuilder
-    private func trackRows(
-        _ tracks: [Song], isAlbum: Bool, author: String?, fallbackAlbum: Album? = nil
-    ) -> some View {
+    private func trackRows(_ detail: PlaylistDetail, fallbackAlbum: Album?) -> some View {
+        let tracks = detail.tracks
+        let albumArtistNames = detail.isAlbum ? self.headerArtists(for: detail).map(\.name) : []
         ForEach(Array(tracks.enumerated()), id: \.offset) { index, track in
             VStack(spacing: 0) {
                 self.trackRow(
-                    track, index: index, tracks: tracks, isAlbum: isAlbum, author: author,
+                    track, index: index, detail: detail,
+                    hidesArtists: detail.isAlbum && TrackArtistSubtitle.isRedundant(
+                        trackArtists: self.trackArtistNames(for: track, fallbackAuthor: detail.author?.name),
+                        albumArtists: albumArtistNames
+                    ),
                     fallbackAlbum: fallbackAlbum
                 )
 
                 if index < tracks.count - 1 {
                     Divider()
-                        .padding(.leading, isAlbum ? 40 : 96)
+                        .padding(.leading, detail.isAlbum ? 40 : 96)
                 }
             }
             .onAppear {
@@ -257,21 +258,21 @@ struct PlaylistDetailView: View {
     }
 
     private func trackRow(
-        _ track: Song, index: Int, tracks: [Song], isAlbum: Bool, author: String?,
-        fallbackAlbum: Album? = nil
+        _ track: Song, index: Int, detail: PlaylistDetail, hidesArtists: Bool, fallbackAlbum: Album?
     ) -> some View {
+        let author = detail.author?.name
         let play = {
             self.playTrackInQueue(
-                tracks: tracks, startingAt: index, fallbackArtist: author,
+                tracks: detail.tracks, startingAt: index, fallbackArtist: author,
                 fallbackAlbum: fallbackAlbum
             )
         }
         return PlaylistTrackRow(
             track: track,
             index: index,
-            isAlbum: isAlbum,
-            subtitle: self.trackArtistsDisplay(for: track, fallbackAuthor: author),
-            artists: self.trackArtists(for: track, fallbackAuthor: author),
+            isAlbum: detail.isAlbum,
+            subtitle: hidesArtists ? nil : self.trackArtistsDisplay(for: track, fallbackAuthor: author),
+            artists: hidesArtists ? nil : self.trackArtists(for: track, fallbackAuthor: author),
             allowsLikeActions: self.hasPersonalAccount,
             onPlay: play,
             menu: {
@@ -287,6 +288,14 @@ struct PlaylistDetailView: View {
         }
 
         return self.uniqueArtists(from: detail.tracks.flatMap(\.artists))
+    }
+
+    private func trackArtistNames(for track: Song, fallbackAuthor: String?) -> [String] {
+        let names = self.uniqueArtists(from: track.artists).map(\.name)
+        if !names.isEmpty {
+            return names
+        }
+        return self.cleanedArtistName(fallbackAuthor).map { [$0] } ?? []
     }
 
     private func trackArtistsDisplay(for track: Song, fallbackAuthor: String?) -> String? {
