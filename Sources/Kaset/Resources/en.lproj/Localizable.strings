@@ -116,3 +116,22 @@
 "This playlist cannot be edited." = "This playlist cannot be edited.";
 "Selected tracks cannot be removed from this playlist." = "Selected tracks cannot be removed from this playlist.";
 "Could not remove all suggested tracks from the playlist." = "Could not remove all suggested tracks from the playlist.";
+
+"Now Playing Text File" = "Now Playing Text File";
+"Write Now Playing to a Text File" = "Write Now Playing to a Text File";
+"File" = "File";
+"Choose File…" = "Choose File…";
+"Template" = "Template";
+"Preview" = "Preview";
+"Clear the file when playback stops" = "Clear the file when playback stops";
+"No file selected" = "No file selected";
+"Choose a text file to write to" = "Choose a text file to write to";
+"Paused" = "Paused";
+"Buffering" = "Buffering";
+"Loading" = "Loading";
+"Stopped" = "Stopped";
+"Keep a text file updated with the track that is playing, for OBS text sources" = "Keep a text file updated with the track that is playing, for OBS text sources";
+"Placeholders: {title}, {artist}, {album}, {duration}, {state}, {source}, {url}" = "Placeholders: {title}, {artist}, {album}, {duration}, {state}, {source}, {url}";
+"Write an empty file instead of leaving the last track in it when playback stops" = "Write an empty file instead of leaving the last track in it when playback stops";
+"Add the file to OBS as a Text source with \"Read from file\" enabled." = "Add the file to OBS as a Text source with \"Read from file\" enabled.";
+"Kaset updates this file whenever the track changes." = "Kaset updates this file whenever the track changes.";

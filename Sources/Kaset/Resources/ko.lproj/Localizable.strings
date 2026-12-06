@@ -744,3 +744,22 @@
 "Installed" = "설치됨";
 "Auto-Advance Shorts" = "Shorts 자동 넘기기";
 "Move to the next Short when the current one ends." = "현재 Shorts가 끝나면 다음 Shorts로 이동합니다.";
+
+"Now Playing Text File" = "재생 중 텍스트 파일";
+"Write Now Playing to a Text File" = "재생 중 정보를 텍스트 파일로 쓰기";
+"File" = "파일";
+"Choose File…" = "파일 선택…";
+"Template" = "템플릿";
+"Preview" = "미리보기";
+"Clear the file when playback stops" = "재생이 멈추면 파일 비우기";
+"No file selected" = "선택한 파일 없음";
+"Choose a text file to write to" = "기록할 텍스트 파일을 선택하세요";
+"Paused" = "일시정지됨";
+"Buffering" = "버퍼링 중";
+"Loading" = "불러오는 중";
+"Stopped" = "중지됨";
+"Keep a text file updated with the track that is playing, for OBS text sources" = "재생 중인 곡을 텍스트 파일로 유지하여 OBS 텍스트 소스에 사용합니다";
+"Placeholders: {title}, {artist}, {album}, {duration}, {state}, {source}, {url}" = "자리표시자: {title}, {artist}, {album}, {duration}, {state}, {source}, {url}";
+"Write an empty file instead of leaving the last track in it when playback stops" = "재생이 멈추면 마지막 곡을 남기지 않고 빈 파일을 씁니다";
+"Add the file to OBS as a Text source with \"Read from file\" enabled." = "OBS에서 \"파일에서 읽기\"를 켠 텍스트 소스로 파일을 추가하세요.";
+"Kaset updates this file whenever the track changes." = "Kaset은 곡이 바뀔 때마다 이 파일을 업데이트합니다.";

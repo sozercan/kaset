@@ -744,3 +744,22 @@
 "Installed" = "Yüklü";
 "Auto-Advance Shorts" = "Shorts'ları Otomatik İlerlet";
 "Move to the next Short when the current one ends." = "Geçerli Short bittiğinde sonrakine geç.";
+
+"Now Playing Text File" = "Şimdi Çalınan Metin Dosyası";
+"Write Now Playing to a Text File" = "Şimdi Çalınanı Metin Dosyasına Yaz";
+"File" = "Dosya";
+"Choose File…" = "Dosya Seç…";
+"Template" = "Şablon";
+"Preview" = "Önizleme";
+"Clear the file when playback stops" = "Oynatma durduğunda dosyayı temizle";
+"No file selected" = "Dosya seçilmedi";
+"Choose a text file to write to" = "Yazılacak bir metin dosyası seçin";
+"Paused" = "Duraklatıldı";
+"Buffering" = "Ara belleğe alınıyor";
+"Loading" = "Yükleniyor";
+"Stopped" = "Durduruldu";
+"Keep a text file updated with the track that is playing, for OBS text sources" = "Çalan parçayı OBS metin kaynakları için bir metin dosyasında güncel tutun";
+"Placeholders: {title}, {artist}, {album}, {duration}, {state}, {source}, {url}" = "Yer tutucular: {title}, {artist}, {album}, {duration}, {state}, {source}, {url}";
+"Write an empty file instead of leaving the last track in it when playback stops" = "Oynatma durduğunda son parçayı bırakmak yerine boş bir dosya yaz";
+"Add the file to OBS as a Text source with \"Read from file\" enabled." = "Dosyayı OBS'de \"Dosyadan oku\" açık bir Metin kaynağı olarak ekleyin.";
+"Kaset updates this file whenever the track changes." = "Kaset, parça değiştiğinde bu dosyayı günceller.";

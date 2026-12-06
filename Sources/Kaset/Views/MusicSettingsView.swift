@@ -66,6 +66,8 @@ struct MusicSettingsView: View {
                 Text(String(localized: "Audio"))
             }
 
+            NowPlayingTextExportSettingsView()
+
             Section {
                 Toggle("Enable Synced Lyrics", isOn: self.$settings.syncedLyricsEnabled)
                     .help(String(localized: "Fetch and display real-time synced lyrics when available"))

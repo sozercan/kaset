@@ -744,3 +744,22 @@
 "Installed" = "Установлено";
 "Auto-Advance Shorts" = "Автоматически переключать Shorts";
 "Move to the next Short when the current one ends." = "Переходить к следующему Short, когда текущий закончится.";
+
+"Now Playing Text File" = "Текстовый файл воспроизведения";
+"Write Now Playing to a Text File" = "Записывать воспроизведение в текстовый файл";
+"File" = "Файл";
+"Choose File…" = "Выбрать файл…";
+"Template" = "Шаблон";
+"Preview" = "Предпросмотр";
+"Clear the file when playback stops" = "Очищать файл при остановке воспроизведения";
+"No file selected" = "Файл не выбран";
+"Choose a text file to write to" = "Выберите текстовый файл для записи";
+"Paused" = "Пауза";
+"Buffering" = "Буферизация";
+"Loading" = "Загрузка";
+"Stopped" = "Остановлено";
+"Keep a text file updated with the track that is playing, for OBS text sources" = "Обновляйте текстовый файл с текущим треком для текстовых источников OBS";
+"Placeholders: {title}, {artist}, {album}, {duration}, {state}, {source}, {url}" = "Подстановки: {title}, {artist}, {album}, {duration}, {state}, {source}, {url}";
+"Write an empty file instead of leaving the last track in it when playback stops" = "Записывать пустой файл вместо последнего трека при остановке воспроизведения";
+"Add the file to OBS as a Text source with \"Read from file\" enabled." = "Добавьте файл в OBS как источник «Текст» с включённым чтением из файла.";
+"Kaset updates this file whenever the track changes." = "Kaset обновляет этот файл при каждой смене трека.";

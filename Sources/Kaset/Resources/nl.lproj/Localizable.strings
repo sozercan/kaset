@@ -744,3 +744,22 @@
 "Installed" = "Geïnstalleerd";
 "Auto-Advance Shorts" = "Shorts automatisch doorspelen";
 "Move to the next Short when the current one ends." = "Ga naar de volgende Short wanneer de huidige afloopt.";
+
+"Now Playing Text File" = "Tekstbestand voor nu spelend";
+"Write Now Playing to a Text File" = "Nu spelend naar tekstbestand schrijven";
+"File" = "Bestand";
+"Choose File…" = "Kies bestand…";
+"Template" = "Sjabloon";
+"Preview" = "Voorbeeld";
+"Clear the file when playback stops" = "Bestand leegmaken als afspelen stopt";
+"No file selected" = "Geen bestand gekozen";
+"Choose a text file to write to" = "Kies een tekstbestand om naar te schrijven";
+"Paused" = "Gepauzeerd";
+"Buffering" = "Bufferen";
+"Loading" = "Laden";
+"Stopped" = "Gestopt";
+"Keep a text file updated with the track that is playing, for OBS text sources" = "Houd een tekstbestand bij met het nummer dat speelt, voor OBS-tekstbronnen";
+"Placeholders: {title}, {artist}, {album}, {duration}, {state}, {source}, {url}" = "Plaatsaanduidingen: {title}, {artist}, {album}, {duration}, {state}, {source}, {url}";
+"Write an empty file instead of leaving the last track in it when playback stops" = "Schrijf een leeg bestand in plaats van het laatste nummer te laten staan als afspelen stopt";
+"Add the file to OBS as a Text source with \"Read from file\" enabled." = "Voeg het bestand in OBS toe als Tekstbron met \"Lezen uit bestand\" aan.";
+"Kaset updates this file whenever the track changes." = "Kaset werkt dit bestand bij wanneer het nummer verandert.";

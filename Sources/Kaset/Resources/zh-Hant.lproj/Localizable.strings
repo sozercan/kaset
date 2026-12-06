@@ -743,3 +743,22 @@
 "Installed" = "已安裝";
 "Auto-Advance Shorts" = "自動播放下一個 Shorts";
 "Move to the next Short when the current one ends." = "目前的 Shorts 播放結束後跳到下一個。";
+
+"Now Playing Text File" = "正在播放文字檔";
+"Write Now Playing to a Text File" = "將正在播放寫入文字檔";
+"File" = "檔案";
+"Choose File…" = "選擇檔案…";
+"Template" = "範本";
+"Preview" = "預覽";
+"Clear the file when playback stops" = "播放停止時清空檔案";
+"No file selected" = "未選擇檔案";
+"Choose a text file to write to" = "選擇要寫入的文字檔";
+"Paused" = "已暫停";
+"Buffering" = "緩衝中";
+"Loading" = "載入中";
+"Stopped" = "已停止";
+"Keep a text file updated with the track that is playing, for OBS text sources" = "讓文字檔保持為正在播放的曲目，供 OBS 文字源使用";
+"Placeholders: {title}, {artist}, {album}, {duration}, {state}, {source}, {url}" = "佔位符：{title}、{artist}、{album}、{duration}、{state}、{source}、{url}";
+"Write an empty file instead of leaving the last track in it when playback stops" = "播放停止時寫入空檔案，而不是保留最後一首曲目";
+"Add the file to OBS as a Text source with \"Read from file\" enabled." = "在 OBS 中將該檔案新增為文字源，並啟用「從檔案讀取」。";
+"Kaset updates this file whenever the track changes." = "每當曲目變更時，Kaset 都會更新此檔案。";

@@ -744,3 +744,22 @@
 "Installed" = "مثبّتة";
 "Auto-Advance Shorts" = "التقدم التلقائي في Shorts";
 "Move to the next Short when the current one ends." = "الانتقال إلى المقطع القصير التالي عند انتهاء المقطع الحالي.";
+
+"Now Playing Text File" = "ملف نصي لما يتم تشغيله";
+"Write Now Playing to a Text File" = "كتابة ما يتم تشغيله في ملف نصي";
+"File" = "ملف";
+"Choose File…" = "اختيار ملف…";
+"Template" = "قالب";
+"Preview" = "معاينة";
+"Clear the file when playback stops" = "إفراغ الملف عند إيقاف التشغيل";
+"No file selected" = "لم يتم اختيار ملف";
+"Choose a text file to write to" = "اختر ملفًا نصيًا للكتابة فيه";
+"Paused" = "متوقف مؤقتًا";
+"Buffering" = "جارٍ التخزين المؤقت";
+"Loading" = "جارٍ التحميل";
+"Stopped" = "متوقف";
+"Keep a text file updated with the track that is playing, for OBS text sources" = "أبقِ ملفًا نصيًا محدثًا بالمقطع الذي يتم تشغيله لمصادر النص في OBS";
+"Placeholders: {title}, {artist}, {album}, {duration}, {state}, {source}, {url}" = "العناصر النائبة: {title}, {artist}, {album}, {duration}, {state}, {source}, {url}";
+"Write an empty file instead of leaving the last track in it when playback stops" = "اكتب ملفًا فارغًا بدلًا من إبقاء المقطع الأخير عند إيقاف التشغيل";
+"Add the file to OBS as a Text source with \"Read from file\" enabled." = "أضف الملف في OBS كمصدر نص مع تفعيل \"القراءة من ملف\".";
+"Kaset updates this file whenever the track changes." = "يحدّث Kaset هذا الملف كلما تغيّر المقطع.";
