@@ -7,6 +7,7 @@ struct PlaylistTrackRow<Menu: View>: View {
     let isAlbum: Bool
     let subtitle: String?
     let artists: [Artist]?
+    var showsArtists = true
     let allowsLikeActions: Bool
     let onPlay: () -> Void
     @ViewBuilder let menu: () -> Menu
@@ -60,7 +61,7 @@ struct PlaylistTrackRow<Menu: View>: View {
                     }
                 }
                 .allowsHitTesting(false)
-                if let subtitle = self.subtitle {
+                if self.showsArtists, let subtitle = self.subtitle {
                     if self.hasNavigableArtists {
                         self.artistLinksView
                     } else {

@@ -224,7 +224,7 @@ struct PlaylistDetailView: View {
     @ViewBuilder
     private func trackRows(_ detail: PlaylistDetail, fallbackAlbum: Album?) -> some View {
         let tracks = detail.tracks
-        let albumArtistNames = detail.isAlbum ? self.headerArtists(for: detail).map(\.name) : []
+        let albumArtistNames = self.linkedAlbumArtistNames(for: detail)
         ForEach(Array(tracks.enumerated()), id: \.offset) { index, track in
             VStack(spacing: 0) {
                 self.trackRow(
@@ -271,8 +271,9 @@ struct PlaylistDetailView: View {
             track: track,
             index: index,
             isAlbum: detail.isAlbum,
-            subtitle: hidesArtists ? nil : self.trackArtistsDisplay(for: track, fallbackAuthor: author),
-            artists: hidesArtists ? nil : self.trackArtists(for: track, fallbackAuthor: author),
+            subtitle: self.trackArtistsDisplay(for: track, fallbackAuthor: author),
+            artists: self.trackArtists(for: track, fallbackAuthor: author),
+            showsArtists: !hidesArtists,
             allowsLikeActions: self.hasPersonalAccount,
             onPlay: play,
             menu: {
@@ -288,6 +289,11 @@ struct PlaylistDetailView: View {
         }
 
         return self.uniqueArtists(from: detail.tracks.flatMap(\.artists))
+    }
+
+    private func linkedAlbumArtistNames(for detail: PlaylistDetail) -> [String] {
+        guard detail.isAlbum, let author = self.cleanedArtist(detail.author), author.hasNavigableId else { return [] }
+        return [author.name]
     }
 
     private func trackArtistNames(for track: Song, fallbackAuthor: String?) -> [String] {
