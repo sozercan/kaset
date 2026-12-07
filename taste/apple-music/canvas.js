@@ -246,9 +246,11 @@ body{background:var(--canvas,#efefed);color:var(--canvas-ink,#6b6b68);font:13px/
       for (const it of items) it.mh = it.frame.offsetHeight
     }
     measure()
+    let packPending = false
     const ro = new ResizeObserver(() => {
       measure()
-      if (!moving) pack()
+      if (moving) packPending = true
+      else pack()
     })
     for (const it of items) ro.observe(it.frame)
 
@@ -377,6 +379,10 @@ body{background:var(--canvas,#efefed);color:var(--canvas-ink,#6b6b68);font:13px/
         if (moving && (it.x !== moving.ox || it.y !== moving.oy)) Object.assign(it, { moved: true, auto: false })
         place(it)
         moving = null
+        if (packPending) {
+          packPending = false
+          pack()
+        }
         save()
       }
       it.handle.addEventListener('pointermove', move)
