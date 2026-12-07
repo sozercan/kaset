@@ -25,22 +25,6 @@
 <script src="canvas.js"></script>
 </head>
 <body>
-<!--
-TASTE · Music for Mac
-Source:   Music.app 1.7.2 on macOS 27.2.1, dark appearance, default accent; window captures at 2x · 2026-12-06
-          Playing and light states read from the macOS 27 Music User Guide images (support.apple.com/guide/music).
-          Type sizes cross-checked against Music.app/Contents/Resources/TextStyles.plist. Pieces are at 1x points.
-          source.png is the reference: not committed, remove it before sharing.
-Feels:    quiet charcoal, content first; colour comes from artwork and one system accent; controls are neutral grey
-Rules:    - Ground #1e1e1e, sidebar and docked panels #252525, ink #ddd / #838383; hairlines #303030, never borders on cards
-          - Accent is the system accent (#007aff default) on links, sidebar glyphs and toggles only; it never fills a button
-          - Page title 34 bold, shelf head 17 bold, album title 28 bold over artist 28 regular in accent; list text 14
-          - Header actions: 36 tall, white 8% fill (#2f2f2f): circle shuffle, 129 wide Play capsule, circle add
-          - Lists: 46 rows, hairline from the title column to the edge; hover adds no fill, it reveals a gutter star
-          - Player: floating 52 capsule, transport left, LCD centre, lyrics/queue/AirPlay/volume right; toggles tint glyph only
-Swaps:    SF Pro → the system font stack: SF is licensed, and the stack renders it on Apple devices
-Avoid:    brand-coloured filled buttons, row hover fills, floating glass cards over content, uppercase kind labels
--->
 
 <template id="source" data-name="Source · Music for Mac, album page, 1163×785 pt window" data-w="720">
   <style>
@@ -360,7 +344,7 @@ Avoid:    brand-coloured filled buttons, row hover fills, floating glass cards o
     input { position: absolute; opacity: 0; }
     .check { color: var(--taste-accent); font-weight: 600; margin-left: 10px; visibility: hidden; }
     input:checked ~ .check { visibility: visible; }
-    input:focus-visible ~ .t { outline: 2px solid var(--taste-accent); outline-offset: 3px; border-radius: 3px; }
+    label:has(input:focus-visible) .t { outline: 2px solid var(--taste-accent); outline-offset: 3px; border-radius: 3px; }
     .acts { display: flex; gap: 10px; margin-top: 22px; }
     button { height: 36px; border: 0; border-radius: 18px; background: var(--taste-fill); color: var(--taste-ink); padding: 0 18px; font: 600 15px/1 var(--taste-sans); cursor: pointer; transition: background-color 120ms var(--taste-ease); }
     button:hover { background: #3a3a3a; }

@@ -1,21 +1,12 @@
-/* Taste canvas runtime. Content lives in index.html as <template data-name> items; do not edit
-   this file to add, rename or restyle items. Plain script, no build, works from file://.
-
-   Item:  <template id="stable-id" data-name="Readable name" data-w="640" [data-h="400"] [data-x data-y]>
-            <style>:host{…}</style> …markup…
-          </template>
-   Script for an item (optional, in a script tag after the templates):
-          taste.setup('stable-id', (root) => { …; return () => cleanup })
-   One item alone at 1:1 for screenshots: index.html?solo=stable-id */
 ;(() => {
   'use strict'
   const MIN_Z = 0.05
   const MAX_Z = 4
   const LIMIT = 1e6
-  const ROW = 3200 // widest a packed row gets
+  const ROW = 3200
   const GAP_X = 96
   const GAP_Y = 128
-  const BAR = 30 // label row height in screen px
+  const BAR = 30
   const setups = new Map()
   window.taste = { setup: (id, fn) => setups.set(String(id), fn) }
 
@@ -92,7 +83,7 @@ body{background:var(--canvas,#efefed);color:var(--canvas-ink,#6b6b68);font:13px/
   }
 
   function start(templates) {
-    const key = `taste-canvas:v2:${location.pathname}` // v2 keeps only pieces moved by hand
+    const key = `taste-canvas:v2:${location.pathname}`
     const ids = new Set()
     const items = []
     for (const tpl of templates) {
@@ -104,8 +95,6 @@ body{background:var(--canvas,#efefed);color:var(--canvas-ink,#6b6b68);font:13px/
       items.push({ tpl, id: tpl.id, name: tpl.dataset.name, w: clamp(num(tpl.dataset.w, 640), 40, 8000), h: tpl.dataset.h ? clamp(num(tpl.dataset.h), 40, 20000) : null, x: 0, y: 0, el: null, mh: 0 })
     }
 
-    // positions from source, else packed into rows in source order (earlier items never move).
-    // Heights are guessed now and packed again from real heights once the pieces have rendered.
     for (const it of items) {
       const sx = it.tpl.dataset.x
       const sy = it.tpl.dataset.y
@@ -114,9 +103,7 @@ body{background:var(--canvas,#efefed);color:var(--canvas-ink,#6b6b68);font:13px/
         it.y = +sy
       } else it.auto = true
     }
-    // A piece new since the layout was saved goes below the others, never on top of one.
-    // The rest pack like a wall, in order: each piece takes the highest free spot, so short and
-    // tall pieces fit together, in a block about as wide as a screen is to its height.
+
     const height = (it) => it.h ?? (it.mh || 480)
     const pack = () => {
       const auto = items.filter((it) => it.auto)
@@ -125,7 +112,7 @@ body{background:var(--canvas,#efefed);color:var(--canvas-ink,#6b6b68);font:13px/
       for (const it of items) if (!it.auto) top = Math.max(top, it.y + height(it) + GAP_Y)
       const area = auto.reduce((sum, it) => sum + (it.w + GAP_X) * (height(it) + GAP_Y), 0)
       const row = Math.min(ROW, Math.max(Math.sqrt(area * 1.6), ...auto.map((it) => it.w)))
-      let sky = [{ x0: 0, x1: Infinity, y: top }] // the lowest free y across x
+      let sky = [{ x0: 0, x1: Infinity, y: top }]
       for (const it of auto) {
         let best = null
         for (const seg of sky) {
@@ -154,7 +141,6 @@ body{background:var(--canvas,#efefed);color:var(--canvas-ink,#6b6b68);font:13px/
     }
     pack()
 
-    // saved layout: camera + positions for current ids only
     let saved = null
     try {
       const raw = localStorage.getItem(key)
@@ -179,7 +165,6 @@ body{background:var(--canvas,#efefed);color:var(--canvas-ink,#6b6b68);font:13px/
     const savedCam = saved && saved.cam && finite(saved.cam.x) && finite(saved.cam.y) && finite(saved.cam.z, MAX_Z) && saved.cam.z >= MIN_Z
     if (savedCam) Object.assign(cam, { x: saved.cam.x, y: saved.cam.y, z: saved.cam.z })
 
-    // DOM
     const viewport = document.createElement('div')
     viewport.className = 'tc-viewport'
     viewport.tabIndex = 0
@@ -187,7 +172,7 @@ body{background:var(--canvas,#efefed);color:var(--canvas-ink,#6b6b68);font:13px/
     const world = document.createElement('div')
     world.className = 'tc-world'
     viewport.append(world)
-    document.body.append(viewport) // in the page before pieces mount: a setup can measure its root
+    document.body.append(viewport)
     const live = document.createElement('div')
     live.className = 'tc-sr'
     live.setAttribute('aria-live', 'polite')
@@ -201,7 +186,7 @@ body{background:var(--canvas,#efefed);color:var(--canvas-ink,#6b6b68);font:13px/
       const el = document.createElement('section')
       el.className = 'tc-item'
       el.dataset.id = it.id
-      el.style.setProperty('--w', it.w + 'px') // a label never runs past its item, at any zoom
+      el.style.setProperty('--w', it.w + 'px')
       el.setAttribute('aria-label', it.name)
       const bar = document.createElement('div')
       bar.className = 'tc-bar'
@@ -257,7 +242,6 @@ body{background:var(--canvas,#efefed);color:var(--canvas-ink,#6b6b68);font:13px/
     btn('Reset', 'Reset view', reset)
     document.body.append(controls, live, help)
 
-    // measured bounds, refreshed together when any frame resizes
     const measure = () => {
       for (const it of items) it.mh = it.frame.offsetHeight
     }
@@ -265,7 +249,6 @@ body{background:var(--canvas,#efefed);color:var(--canvas-ink,#6b6b68);font:13px/
     const ro = new ResizeObserver(() => measure())
     for (const it of items) ro.observe(it.frame)
 
-    // camera: one transform write per frame, outside React-like state, never touching previews
     let frameReq = 0
     let lastZ = -1
     const write = () => {
@@ -318,7 +301,7 @@ body{background:var(--canvas,#efefed);color:var(--canvas-ink,#6b6b68);font:13px/
       const pad = 56
       const vw = viewport.clientWidth
       const vh = viewport.clientHeight
-      // the label row sits above each item at screen size: reserve it in screen px
+
       const z = clamp(Math.min((vw - pad * 2) / (b.x1 - b.x0), (vh - pad * 2 - BAR) / (b.y1 - b.y0), 1), MIN_Z, MAX_Z)
       const w = (b.x1 - b.x0) * z
       const h = (b.y1 - b.y0) * z + BAR
@@ -329,7 +312,6 @@ body{background:var(--canvas,#efefed);color:var(--canvas-ink,#6b6b68);font:13px/
       setCam(40 - b.x0, 72 - b.y0, 1)
     }
 
-    // saving: debounced, small, versioned
     let saveTimer = 0
     const flush = () => {
       clearTimeout(saveTimer)
@@ -350,7 +332,6 @@ body{background:var(--canvas,#efefed);color:var(--canvas-ink,#6b6b68);font:13px/
       it.el.style.transform = `translate(${it.x}px,${it.y}px)`
     }
 
-    // copying a name
     async function copy(it) {
       if (suppressClick) return
       try {
@@ -370,7 +351,6 @@ body{background:var(--canvas,#efefed);color:var(--canvas-ink,#6b6b68);font:13px/
       }
     }
 
-    // moving an item by its handle
     let moving = null
     function startMove(e, it) {
       if (e.button !== 0 || spaceHeld || panning) return
@@ -415,7 +395,6 @@ body{background:var(--canvas,#efefed);color:var(--canvas-ink,#6b6b68);font:13px/
       save()
     }
 
-    // gestures
     const deepActive = () => {
       let a = document.activeElement
       while (a && a.shadowRoot && a.shadowRoot.activeElement) a = a.shadowRoot.activeElement
@@ -457,7 +436,7 @@ body{background:var(--canvas,#efefed);color:var(--canvas-ink,#6b6b68);font:13px/
       const explicit = e.button === 1 || (e.button === 0 && spaceHeld)
       const empty = e.button === 0 && !inFrame(e) && !onChrome(e)
       if (!explicit && !empty) return
-      if (explicit) e.preventDefault() // no middle-click autoscroll, no text selection in previews
+      if (explicit) e.preventDefault()
       if (empty && !explicit) {
         if (document.activeElement !== viewport) viewport.focus({ preventScroll: true })
         e.preventDefault()
@@ -499,7 +478,6 @@ body{background:var(--canvas,#efefed);color:var(--canvas-ink,#6b6b68);font:13px/
       }
     }, true)
 
-    // touch: one finger on empty space pans, two fingers anywhere pan and pinch
     function touchDown(e) {
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY, empty: !inFrame(e) && !onChrome(e) })
       if (touches.size === 2) {
@@ -532,7 +510,6 @@ body{background:var(--canvas,#efefed);color:var(--canvas-ink,#6b6b68);font:13px/
       if (touches.size < 2) pinch = null
     }
 
-    // wheel: modified wheel and pinch zoom; otherwise nested scroll first, then pan
     const canScroll = (e, dx, dy) => {
       for (const n of e.composedPath()) {
         if (n === viewport || !(n instanceof Element)) {
@@ -560,11 +537,10 @@ body{background:var(--canvas,#efefed);color:var(--canvas-ink,#6b6b68);font:13px/
         return
       }
       if (inFrame(e) && canScroll(e, Math.abs(dx) > Math.abs(dy) ? dx : 0, Math.abs(dy) >= Math.abs(dx) ? dy : 0)) return
-      e.preventDefault() // also blocks the horizontal history swipe
+      e.preventDefault()
       pan(-dx, -dy)
     }, { passive: false })
 
-    // keyboard on the canvas itself
     viewport.addEventListener('keydown', (e) => {
       if (e.target !== viewport || e.metaKey || e.ctrlKey || e.altKey) return
       const s = e.shiftKey ? 240 : 60
@@ -587,7 +563,6 @@ body{background:var(--canvas,#efefed);color:var(--canvas-ink,#6b6b68);font:13px/
       f()
     })
 
-    // the viewport never scrolls natively; offscreen focus moves the camera instead
     const reveal = (el) => {
       const r = el.getBoundingClientRect()
       const vw = viewport.clientWidth
@@ -610,9 +585,8 @@ body{background:var(--canvas,#efefed);color:var(--canvas-ink,#6b6b68);font:13px/
       if (t instanceof Element && !panning && !moving) requestAnimationFrame(() => reveal(t))
     })
 
-    // first view
     write()
-    // once fonts and pieces have rendered: pack from real heights, then fit a first visit
+
     const ready = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()
     ready.then(() =>
       requestAnimationFrame(() =>
