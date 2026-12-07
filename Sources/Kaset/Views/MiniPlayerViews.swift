@@ -87,6 +87,7 @@ struct MiniPlayerWindow: View {
     @State private var seekState = MiniPlayerSeekState()
     @State private var volumeValue: Double = 1
     @State private var isAdjustingVolume = false
+    @State private var showsVolumeOverlay = false
     @State private var detailPane: DetailPane = .lyrics
     @State private var isHovering = false
     @State private var airPlayAnchor = AirPlayPickerAnchor()
@@ -120,8 +121,17 @@ struct MiniPlayerWindow: View {
                 self.volumeValue = newValue
             }
         }
+        .onChange(of: self.showsVolumeOverlay) { _, isPresented in
+            if !isPresented {
+                self.isAdjustingVolume = false
+                self.volumeValue = self.playerService.volume
+            }
+        }
         .onAppear {
             self.volumeValue = self.playerService.volume
+        }
+        .onDisappear {
+            self.showsVolumeOverlay = false
         }
     }
 
@@ -376,9 +386,7 @@ struct MiniPlayerWindow: View {
 
             self.airPlayButton
 
-            self.hoverIconButton(systemName: self.volumeIcon, accessibilityID: AccessibilityID.MiniPlayer.volumeButton, label: String(localized: "Volume"), isActive: self.playerService.isMuted) {
-                Task { await self.playerService.toggleMute() }
-            }
+            self.volumeButton
         }
         .font(.system(size: 14, weight: .semibold))
         .foregroundStyle(.white.opacity(0.94))
@@ -460,6 +468,36 @@ struct MiniPlayerWindow: View {
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
         }
+    }
+
+    private var volumeButton: some View {
+        self.hoverIconButton(
+            systemName: MiniPlayerVolumeControl.iconName(volume: self.displayedVolume),
+            accessibilityID: AccessibilityID.MiniPlayer.volumeButton,
+            label: String(localized: "Volume"),
+            isActive: self.playerService.isMuted
+        ) {
+            HapticService.toggle()
+            withAnimation(AppAnimation.quick) {
+                self.showsVolumeOverlay.toggle()
+            }
+        }
+        .accessibilityValue(MiniPlayerVolumeControl.accessibilityValue(volume: self.displayedVolume))
+        .playerBarVolumeOverlay(isPresented: self.$showsVolumeOverlay) {
+            MiniPlayerVolumeOverlay(
+                playerService: self.playerService,
+                volumeValue: self.$volumeValue,
+                isAdjustingVolume: self.$isAdjustingVolume
+            )
+        }
+    }
+
+    private var displayedVolume: Double {
+        MiniPlayerVolumeControl.displayedVolume(
+            isAdjusting: self.isAdjustingVolume,
+            sliderValue: self.volumeValue,
+            playerVolume: self.playerService.volume
+        )
     }
 
     @ViewBuilder
@@ -754,7 +792,11 @@ struct MiniPlayerWindow: View {
     }
 
     private var showsCommandPill: Bool {
-        self.isHovering || self.playerService.miniPlayerPanel == .expanded
+        MiniPlayerVolumeControl.showsCommandPill(
+            isHovering: self.isHovering,
+            panel: self.playerService.miniPlayerPanel,
+            isVolumeOverlayPresented: self.showsVolumeOverlay
+        )
     }
 
     private var panelToggleIcon: String {
@@ -775,17 +817,6 @@ struct MiniPlayerWindow: View {
             "repeat"
         case .one:
             "repeat.1"
-        }
-    }
-
-    private var volumeIcon: String {
-        let value = self.isAdjustingVolume ? self.volumeValue : self.playerService.volume
-        if value == 0 {
-            return "speaker.slash.fill"
-        } else if value < 0.5 {
-            return "speaker.wave.1.fill"
-        } else {
-            return "speaker.wave.2.fill"
         }
     }
 }

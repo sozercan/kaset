@@ -61,6 +61,7 @@ enum AccessibilityID {
         static let queueButton = "miniPlayer.queue"
         static let airplayButton = "miniPlayer.airplay"
         static let volumeButton = "miniPlayer.volumeButton"
+        static let volumeSlider = "miniPlayer.volumeSlider"
         static let seekSlider = "miniPlayer.seekSlider"
         static let trackTitle = "miniPlayer.trackTitle"
         static let trackArtist = "miniPlayer.trackArtist"
