@@ -52,23 +52,24 @@ final class NowPlayingTextExportService {
 
     func contents(for snapshot: NowPlayingTrackSnapshot?) -> String {
         guard self.settings.nowPlayingTextExportEnabled else { return "" }
-        guard let snapshot else {
-            return self.settings.nowPlayingTextExportClearOnStop ? "" : (self.lastWrittenContents ?? "")
-        }
+        guard let snapshot else { return "" }
         return NowPlayingTextTemplate.render(self.settings.nowPlayingTextExportTemplate, snapshot: snapshot)
     }
 
     func writeNowPlayingFile() {
+        guard self.settings.nowPlayingTextExportEnabled else { return }
+
+        let snapshot = self.currentSnapshot()
+        guard snapshot != nil || self.settings.nowPlayingTextExportClearOnStop else { return }
+
         guard let target = self.resolvedTarget() else {
             self.lastWrittenContents = nil
-            self.lastWriteError = self.settings.nowPlayingTextExportEnabled
-                ? String(localized: "Choose a text file to write to", bundle: AppLocalization.bundle)
-                : nil
+            self.lastWriteError = String(localized: "Choose a text file to write to", bundle: AppLocalization.bundle)
             return
         }
         defer { target.stopAccessingSecurityScopedResource() }
 
-        let contents = self.contents(for: self.currentSnapshot())
+        let contents = self.contents(for: snapshot)
         guard contents != self.lastWrittenContents else { return }
 
         do {
@@ -86,6 +87,9 @@ final class NowPlayingTextExportService {
         guard let player = self.playerService else { return nil }
         guard let track = player.currentTrack else { return nil }
         guard player.state != .idle else { return nil }
+        if player.state == .ended, self.settings.nowPlayingTextExportClearOnStop {
+            return nil
+        }
 
         return NowPlayingTrackSnapshot(
             title: track.title,
@@ -169,6 +173,7 @@ final class NowPlayingTextExportService {
             _ = self.playerService?.currentTrack?.title
             _ = self.playerService?.currentTrack?.artistsDisplay
             _ = self.playerService?.state
+            _ = self.playerService?.duration
             _ = self.settings.nowPlayingTextExportEnabled
             _ = self.settings.nowPlayingTextExportTemplate
             _ = self.settings.nowPlayingTextExportClearOnStop

@@ -121,12 +121,21 @@ struct NowPlayingTextExportTests {
         #expect(service.contents(for: self.makeSnapshot()) == " Test Song ")
     }
 
-    @Test("Playback state maps to readable text")
+    @Test("Playback state maps to the localized label for its key")
     func stateText() {
-        #expect(NowPlayingTextExportService.stateText(for: .playing) == "Playing")
-        #expect(NowPlayingTextExportService.stateText(for: .paused) == "Paused")
-        #expect(NowPlayingTextExportService.stateText(for: .idle) == "Stopped")
-        #expect(NowPlayingTextExportService.stateText(for: .ended) == "Stopped")
+        let cases: [(PlayerService.PlaybackState, String)] = [
+            (.playing, "Playing"),
+            (.paused, "Paused"),
+            (.buffering, "Buffering"),
+            (.loading, "Loading"),
+            (.idle, "Stopped"),
+            (.ended, "Stopped"),
+            (.error("boom"), "Stopped"),
+        ]
+        for (state, key) in cases {
+            let expected = String(localized: String.LocalizationValue(key), bundle: AppLocalization.bundle)
+            #expect(NowPlayingTextExportService.stateText(for: state) == expected)
+        }
     }
 
     @Test("Writing a selected file updates its contents on disk")
@@ -163,6 +172,96 @@ struct NowPlayingTextExportTests {
         player.currentTrack = TestFixtures.makeSong(id: "second", title: "Song B", artistName: "Artist B")
         service.writeNowPlayingFile()
         #expect(try String(contentsOf: fileURL, encoding: .utf8) == " Artist B - Song B ")
+    }
+
+    private struct FileService {
+        let service: NowPlayingTextExportService
+        let player: PlayerService
+        let fileURL: URL
+        let directory: URL
+    }
+
+    private func makeFileService(
+        template: String = "{artist} - {title}",
+        clearOnStop: Bool = true,
+        enabled: Bool = true,
+        initialContents: String = ""
+    ) throws -> FileService {
+        let settings = try self.makeSettings().settings
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("NowPlayingTextExportTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+
+        let fileURL = directory.appendingPathComponent("now-playing.txt")
+        try initialContents.write(to: fileURL, atomically: true, encoding: .utf8)
+
+        settings.nowPlayingTextExportEnabled = enabled
+        settings.nowPlayingTextExportClearOnStop = clearOnStop
+        settings.nowPlayingTextExportTemplate = template
+        settings.nowPlayingTextExportBookmark = try fileURL.bookmarkData(
+            options: .withSecurityScope,
+            includingResourceValuesForKeys: nil,
+            relativeTo: nil
+        )
+
+        let service = NowPlayingTextExportService(settings: settings)
+        let player = PlayerService()
+        player.currentTrack = TestFixtures.makeSong(title: "Song A", artistName: "Artist A")
+        player.state = .playing
+        service.configure(playerService: player)
+
+        return FileService(service: service, player: player, fileURL: fileURL, directory: directory)
+    }
+
+    @Test("A disabled export never touches the destination file")
+    func disabledExportDoesNotWrite() throws {
+        let fileService = try self.makeFileService(enabled: false, initialContents: "sentinel")
+        defer { try? FileManager.default.removeItem(at: fileService.directory) }
+
+        fileService.service.refresh()
+        fileService.service.writeNowPlayingFile()
+
+        #expect(try String(contentsOf: fileService.fileURL, encoding: .utf8) == "sentinel")
+    }
+
+    @Test("With clear-on-stop off an idle player leaves the last track in the file")
+    func idlePlayerKeepsFileWhenNotClearing() throws {
+        let fileService = try self.makeFileService(clearOnStop: false)
+        defer { try? FileManager.default.removeItem(at: fileService.directory) }
+
+        #expect(try String(contentsOf: fileService.fileURL, encoding: .utf8) == " Artist A - Song A ")
+
+        fileService.player.currentTrack = nil
+        fileService.service.refresh()
+
+        #expect(try String(contentsOf: fileService.fileURL, encoding: .utf8) == " Artist A - Song A ")
+    }
+
+    @Test("A finished track clears the file when clear-on-stop is on")
+    func finishedTrackClearsFile() throws {
+        let fileService = try self.makeFileService(clearOnStop: true)
+        defer { try? FileManager.default.removeItem(at: fileService.directory) }
+
+        #expect(try String(contentsOf: fileService.fileURL, encoding: .utf8) == " Artist A - Song A ")
+
+        fileService.player.markPlaybackEnded()
+        fileService.service.writeNowPlayingFile()
+
+        #expect(try String(contentsOf: fileService.fileURL, encoding: .utf8).isEmpty)
+    }
+
+    @Test("Metadata that looks like a placeholder is written literally")
+    func metadataIsNotReprocessed() {
+        let snapshot = self.makeSnapshot(title: "{artist}", artist: "Example", album: "")
+
+        #expect(NowPlayingTextTemplate.render("{title}", snapshot: snapshot) == " {artist} ")
+    }
+
+    @Test("Metadata containing a literal backslash-n is not turned into a newline")
+    func metadataBackslashIsLiteral() {
+        let snapshot = self.makeSnapshot(title: "A\\nB")
+
+        #expect(NowPlayingTextTemplate.render("{title}", snapshot: snapshot) == " A\\nB ")
     }
 
     @Test("Rendered text is padded so scrolling overlays do not run words together")

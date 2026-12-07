@@ -17,13 +17,40 @@ enum NowPlayingTextTemplate {
         let resolved = template.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             ? Self.defaultTemplate
             : template
+        let values = Dictionary(uniqueKeysWithValues: Self.values(for: snapshot))
 
-        var output = resolved
-        for (token, value) in Self.values(for: snapshot) {
-            output = output.replacingOccurrences(of: token, with: value)
+        var output = ""
+        var index = resolved.startIndex
+        while index < resolved.endIndex {
+            let character = resolved[index]
+
+            if character == "\\" {
+                let next = resolved.index(after: index)
+                if next < resolved.endIndex, resolved[next] == "n" {
+                    output.append("\n")
+                    index = resolved.index(after: next)
+                    continue
+                }
+            }
+
+            if character == "{", let token = Self.token(at: index, in: resolved, values: values) {
+                output += values[token] ?? ""
+                index = resolved.index(index, offsetBy: token.count)
+                continue
+            }
+
+            output.append(character)
+            index = resolved.index(after: index)
         }
-        output = output.replacingOccurrences(of: "\\n", with: "\n")
+
         return Self.paddedForScrolling(output)
+    }
+
+    private static func token(at index: String.Index, in template: String, values: [String: String]) -> String? {
+        let remainder = template[index...]
+        return values.keys
+            .filter { remainder.hasPrefix($0) }
+            .max { $0.count < $1.count }
     }
 
     static func paddedForScrolling(_ text: String) -> String {

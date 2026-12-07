@@ -44106,7 +44106,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "再生中のテキストファイル"
+            "value": "再生中の曲のテキストファイル"
           }
         },
         "ko": {
@@ -44142,7 +44142,7 @@
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Textfil för nu spelas"
+            "value": "Textfil för aktuell låt"
           }
         },
         "tr": {
@@ -44160,13 +44160,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在播放文本文件"
+            "value": "当前播放曲目文本文件"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在播放文字檔"
+            "value": "當前播放曲目文字檔"
           }
         }
       }
@@ -79533,7 +79533,7 @@
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Skriv nu spelas till en textfil"
+            "value": "Skriv aktuell låt till en textfil"
           }
         },
         "tr": {

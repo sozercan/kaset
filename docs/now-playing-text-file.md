@@ -36,14 +36,19 @@ Examples:
 - `{title}` for a minimal lower third
 - `{artist}\n{title}` for two lines
 
-Unknown placeholders are left as typed, so a template can keep literal braces.
+Unknown placeholders are left as typed, so a template can keep literal braces. Placeholders are
+only expanded in the template itself: track metadata that happens to look like `{title}` or `\n` is
+written exactly as it appears.
 
 ## Behavior
 
 - **Clear the file when playback stops** (on by default) writes an empty file when nothing is
-  playing, which removes a stale track from the overlay. Turn it off to keep the last track on
-  screen.
-- The template is not trimmed or wrapped, so newlines and spacing are yours to control.
+  playing or the track finishes, which removes a stale track from the overlay. Turn it off to keep
+  the last track on screen; while the player is idle or finished, the file is left untouched.
+- Nonempty output is padded with one space at each end, so `{title}` with the title `Song` writes
+  ` Song `. Scrolling overlays that loop the text then keep a gap between passes instead of running
+  the last word into the first. Empty output stays empty, with no padding. The template is otherwise
+  not trimmed or wrapped, so newlines and spacing are yours to control.
 - The write is best effort. If the file cannot be written, the Settings pane shows the error and the
   app keeps playing.
 - The destination is remembered as a security-scoped bookmark, so the setting survives relaunch under

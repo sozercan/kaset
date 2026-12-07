@@ -744,7 +744,7 @@
 "Auto-Advance Shorts" = "自動播放下一個 Shorts";
 "Move to the next Short when the current one ends." = "目前的 Shorts 播放結束後跳到下一個。";
 
-"Now Playing Text File" = "正在播放文字檔";
+"Now Playing Text File" = "當前播放曲目文字檔";
 "Write Now Playing to a Text File" = "將正在播放寫入文字檔";
 "File" = "檔案";
 "Choose File…" = "選擇檔案…";

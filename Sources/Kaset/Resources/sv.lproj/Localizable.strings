@@ -745,8 +745,8 @@
 "Auto-Advance Shorts" = "Gå vidare till nästa Short automatiskt";
 "Move to the next Short when the current one ends." = "Gå till nästa Short när den aktuella tar slut.";
 
-"Now Playing Text File" = "Textfil för nu spelas";
-"Write Now Playing to a Text File" = "Skriv nu spelas till en textfil";
+"Now Playing Text File" = "Textfil för aktuell låt";
+"Write Now Playing to a Text File" = "Skriv aktuell låt till en textfil";
 "File" = "Fil";
 "Choose File…" = "Välj fil…";
 "Template" = "Mall";

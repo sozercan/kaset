@@ -743,7 +743,7 @@
 "Auto-Advance Shorts" = "ショートを自動で次へ";
 "Move to the next Short when the current one ends." = "再生中のショートが終わったら次のショートに移動します。";
 
-"Now Playing Text File" = "再生中のテキストファイル";
+"Now Playing Text File" = "再生中の曲のテキストファイル";
 "Write Now Playing to a Text File" = "再生中をテキストファイルに書き出す";
 "File" = "ファイル";
 "Choose File…" = "ファイルを選択…";
