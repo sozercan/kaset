@@ -246,7 +246,10 @@ body{background:var(--canvas,#efefed);color:var(--canvas-ink,#6b6b68);font:13px/
       for (const it of items) it.mh = it.frame.offsetHeight
     }
     measure()
-    const ro = new ResizeObserver(() => measure())
+    const ro = new ResizeObserver(() => {
+      measure()
+      if (!moving) pack()
+    })
     for (const it of items) ro.observe(it.frame)
 
     let frameReq = 0
