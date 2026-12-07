@@ -370,7 +370,7 @@ struct SimpleLyricsView: View {
         if case let .synced(synced) = result {
             self.playerService.currentLyricsLineIndex = nil
             self.playerService.currentLyricsDisplayTimeMs = nil
-            self.playerService.syncedLyricsTimeline.start(lineRanges: synced.lineRanges)
+            self.playerService.startSyncedLyricsTimeline(lineRanges: synced.lineRanges)
         } else {
             self.playerService.syncedLyricsTimeline.stop()
             self.playerService.currentLyricsLineIndex = nil

@@ -206,6 +206,29 @@ struct SyncedLyricsTimelineTests {
         #expect(outputs.count == 4)
     }
 
+    @Test("Starting another track's lyrics ignores the previous track's position")
+    func startingNewTrackLyricsDropsStaleAnchor() {
+        let manualClock = ManualClock()
+        let timeline = SyncedLyricsTimeline(now: { manualClock.instant })
+        var outputs: [SyncedLyricsTimeline.Output] = []
+        timeline.onOutput = { outputs.append($0) }
+        defer { timeline.stop() }
+
+        timeline.observePlayback(progress: 1.5, isPlaying: true, rate: 1, videoId: "a", at: manualClock.instant)
+        timeline.start(lineRanges: Self.ranges, trackVideoIds: ["b", "b-audio"])
+
+        #expect(outputs.isEmpty)
+        #expect(timeline.clock.anchor == nil)
+        #expect(!timeline.isTickScheduled)
+
+        timeline.observePlayback(progress: 0.2, isPlaying: true, rate: 1, videoId: "b-audio", at: manualClock.instant)
+        #expect(outputs == [SyncedLyricsTimeline.Output(lineIndex: 0, displayTimeMs: 200)])
+
+        timeline.start(lineRanges: Self.ranges, trackVideoIds: ["b", "b-audio"])
+        #expect(timeline.clock.anchor?.videoId == "b-audio")
+        #expect(outputs.last == SyncedLyricsTimeline.Output(lineIndex: 0, displayTimeMs: 200))
+    }
+
     @Test("Ticks run only while lyrics are shown and playback advances")
     func ticksRunOnlyWhileActiveAndPlaying() {
         let manualClock = ManualClock()

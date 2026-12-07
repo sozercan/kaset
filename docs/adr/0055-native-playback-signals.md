@@ -62,7 +62,10 @@ WebKit's `pauseAllMediaPlayback(completionHandler:)`.
   samples cannot flicker the highlight across a line boundary. Seeks and media changes re-anchor without
   counting as stalls. Paused anchors never advance, and an accepted ad sample holds the position
   where it is, matching the old poll, which ignored ad samples. `PlayerService.seek` re-anchors
-  immediately so tapping a line does not wait for the page's `seeked` update.
+  immediately so tapping a line does not wait for the page's `seeked` update. Starting a track's
+  lyrics discards an anchor that belongs to a different video, so lyrics that load before the new
+  track's first update (for example during a pre-roll ad) show no highlight instead of the previous
+  track's position.
 - `SyncedLyricsTimeline` (owned by `PlayerService`) publishes `currentLyricsLineIndex` and
   `currentLyricsDisplayTimeMs` only when playback crosses a line or gap boundary, as the poll did.
   It schedules a single main-actor task for the next boundary, and only while a lyrics view holds a

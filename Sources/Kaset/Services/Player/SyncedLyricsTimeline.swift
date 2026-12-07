@@ -179,7 +179,13 @@ final class SyncedLyricsTimeline {
         }
     }
 
-    func start(lineRanges: [SyncedLyricLineRange]) {
+    func start(lineRanges: [SyncedLyricLineRange], trackVideoIds: Set<String> = []) {
+        if !trackVideoIds.isEmpty,
+           let anchorVideoId = self.clock.anchor?.videoId,
+           !trackVideoIds.contains(anchorVideoId)
+        {
+            self.clock.reset()
+        }
         self.isActive = true
         self.lineRanges = lineRanges
         self.lastBucket = nil

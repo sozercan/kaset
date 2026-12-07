@@ -34,4 +34,9 @@ extension PlayerService {
             self.currentLyricsDisplayTimeMs = output.displayTimeMs
         }
     }
+
+    func startSyncedLyricsTimeline(lineRanges: [SyncedLyricLineRange]) {
+        let trackVideoIds: Set<String> = self.currentTrack.map { [$0.videoId, $0.preferredAudioVideoId] } ?? []
+        self.syncedLyricsTimeline.start(lineRanges: lineRanges, trackVideoIds: trackVideoIds)
+    }
 }
