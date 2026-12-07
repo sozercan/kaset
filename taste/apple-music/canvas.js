@@ -353,7 +353,7 @@ body{background:var(--canvas,#efefed);color:var(--canvas-ink,#6b6b68);font:13px/
 
     let moving = null
     function startMove(e, it) {
-      if (e.button !== 0 || spaceHeld || panning) return
+      if (e.button !== 0 || spaceHeld || panning || moving) return
       e.preventDefault()
       e.stopPropagation()
       moving = { it, id: e.pointerId, sx: e.clientX, sy: e.clientY, ox: it.x, oy: it.y, req: 0 }

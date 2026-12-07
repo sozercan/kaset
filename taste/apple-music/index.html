@@ -31,8 +31,10 @@
     :host { display: block; background: var(--taste-ground); color: var(--taste-ink-soft); font: 12px/16px var(--taste-sans); }
     img { display: block; width: 100%; height: auto; }
     p { margin: 0; padding: 10px 14px; }
+    .missing { display: none; color: var(--taste-ink); }
   </style>
-  <img src="source.png" alt="Music for Mac showing an album page with sidebar, header, track list and floating player">
+  <img src="source.png" alt="Music for Mac showing an album page with sidebar, header, track list and floating player" onerror="this.parentNode.querySelector('.missing').style.display = 'block'; this.remove()">
+  <p class="missing">source.png isn't committed. Add a local window capture next to index.html to compare against it.</p>
   <p>source.png · 2326×1570 window capture (2x) of Music.app 1.7.2, macOS 27.2.1, dark, window inactive</p>
 </template>
 
