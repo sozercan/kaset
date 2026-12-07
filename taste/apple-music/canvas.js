@@ -32,8 +32,8 @@ body{background:var(--canvas,#efefed);color:var(--canvas-ink,#6b6b68);font:13px/
 .tc-handle{width:18px;height:18px;display:grid;place-items:center;opacity:.55}
 .tc-handle:hover,.tc-handle:focus-visible{opacity:1}
 .tc-handle svg{display:block}
-.tc-frame{position:relative;display:flex;flex-direction:column;background:#fff;box-shadow:0 0 0 1px var(--canvas-line,rgba(0,0,0,.08));overflow:hidden;container-type:inline-size} /* cqw in a piece = a share of its own width, in the canvas and alone */
-.tc-preview{flex:1 0 auto;min-height:0} /* nothing else: outer styles beat :host, items own their display */
+.tc-frame{position:relative;display:flex;flex-direction:column;background:#fff;box-shadow:0 0 0 1px var(--canvas-line,rgba(0,0,0,.08));overflow:hidden;container-type:inline-size}
+.tc-preview{flex:1 0 auto;min-height:0}
 .tc-controls{position:fixed;right:12px;bottom:12px;display:flex;gap:2px;padding:3px;border-radius:8px;background:var(--canvas-panel,rgba(255,255,255,.92));box-shadow:0 0 0 1px var(--canvas-line,rgba(0,0,0,.08));z-index:2}
 .tc-controls button{all:unset;cursor:default;min-width:28px;height:26px;padding:0 6px;box-sizing:border-box;text-align:center;border-radius:5px;font:12px/26px ui-sans-serif,system-ui,sans-serif;color:var(--canvas-ink-strong,#1f1f1e);font-variant-numeric:tabular-nums}
 .tc-controls button:hover{background:rgba(0,0,0,.05)}
