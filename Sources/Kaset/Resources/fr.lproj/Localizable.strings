@@ -744,3 +744,22 @@
 "Installed" = "Installée";
 "Auto-Advance Shorts" = "Enchaîner les Shorts automatiquement";
 "Move to the next Short when the current one ends." = "Passe au Short suivant lorsque celui en cours se termine.";
+
+"Now Playing Text File" = "Fichier texte de lecture";
+"Write Now Playing to a Text File" = "Écrire la lecture dans un fichier texte";
+"File" = "Fichier";
+"Choose File…" = "Choisir un fichier…";
+"Template" = "Modèle";
+"Preview" = "Aperçu";
+"Clear the file when playback stops" = "Vider le fichier à l'arrêt de la lecture";
+"No file selected" = "Aucun fichier sélectionné";
+"Choose a text file to write to" = "Choisissez un fichier texte d'écriture";
+"Paused" = "En pause";
+"Buffering" = "Mise en mémoire tampon";
+"Loading" = "Chargement";
+"Stopped" = "Arrêté";
+"Keep a text file updated with the track that is playing, for OBS text sources" = "Tenez à jour un fichier texte avec le morceau en cours, pour les sources texte d'OBS";
+"Placeholders: {title}, {artist}, {album}, {duration}, {state}, {source}, {url}" = "Variables : {title}, {artist}, {album}, {duration}, {state}, {source}, {url}";
+"Write an empty file instead of leaving the last track in it when playback stops" = "Écrire un fichier vide au lieu de laisser le dernier morceau à l'arrêt de la lecture";
+"Add the file to OBS as a Text source with \"Read from file\" enabled." = "Ajoutez le fichier dans OBS comme source texte avec « Lire depuis un fichier » activé.";
+"Kaset updates this file whenever the track changes." = "Kaset met ce fichier à jour à chaque changement de morceau.";

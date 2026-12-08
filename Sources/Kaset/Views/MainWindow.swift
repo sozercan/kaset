@@ -125,6 +125,7 @@ struct MainWindow: View { // swiftlint:disable:this type_body_length
         self.accountLifecycleContent
             .task {
                 NowPlayingManager.shared.configure(playerService: self.playerService)
+                NowPlayingTextExportService.shared.configure(playerService: self.playerService)
             }
             .task(id: self.accountService.currentAccount?.id) {
                 let accountId = self.accountService.currentAccount?.id

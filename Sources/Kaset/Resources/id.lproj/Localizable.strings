@@ -744,3 +744,22 @@
 "Installed" = "Terpasang";
 "Auto-Advance Shorts" = "Lanjutkan Shorts Otomatis";
 "Move to the next Short when the current one ends." = "Pindah ke Short berikutnya saat yang sedang diputar selesai.";
+
+"Now Playing Text File" = "Berkas Teks Sedang Diputar";
+"Write Now Playing to a Text File" = "Tulis Sedang Diputar ke Berkas Teks";
+"File" = "Berkas";
+"Choose File…" = "Pilih Berkas…";
+"Template" = "Templat";
+"Preview" = "Pratinjau";
+"Clear the file when playback stops" = "Kosongkan berkas saat pemutaran berhenti";
+"No file selected" = "Tidak ada berkas dipilih";
+"Choose a text file to write to" = "Pilih berkas teks untuk ditulis";
+"Paused" = "Dijeda";
+"Buffering" = "Menyangga";
+"Loading" = "Memuat";
+"Stopped" = "Dihentikan";
+"Keep a text file updated with the track that is playing, for OBS text sources" = "Perbarui berkas teks dengan trek yang diputar, untuk sumber teks OBS";
+"Placeholders: {title}, {artist}, {album}, {duration}, {state}, {source}, {url}" = "Placeholder: {title}, {artist}, {album}, {duration}, {state}, {source}, {url}";
+"Write an empty file instead of leaving the last track in it when playback stops" = "Tulis berkas kosong alih-alih menyisakan trek terakhir saat pemutaran berhenti";
+"Add the file to OBS as a Text source with \"Read from file\" enabled." = "Tambahkan berkas ke OBS sebagai sumber Teks dengan \"Baca dari berkas\" aktif.";
+"Kaset updates this file whenever the track changes." = "Kaset memperbarui berkas ini setiap kali trek berubah.";

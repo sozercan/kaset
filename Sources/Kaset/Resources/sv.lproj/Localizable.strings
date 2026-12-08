@@ -744,3 +744,22 @@
 "Installed" = "Installerad";
 "Auto-Advance Shorts" = "Gå vidare till nästa Short automatiskt";
 "Move to the next Short when the current one ends." = "Gå till nästa Short när den aktuella tar slut.";
+
+"Now Playing Text File" = "Textfil för aktuell låt";
+"Write Now Playing to a Text File" = "Skriv aktuell låt till en textfil";
+"File" = "Fil";
+"Choose File…" = "Välj fil…";
+"Template" = "Mall";
+"Preview" = "Förhandsgranska";
+"Clear the file when playback stops" = "Töm filen när uppspelningen stoppas";
+"No file selected" = "Ingen fil vald";
+"Choose a text file to write to" = "Välj en textfil att skriva till";
+"Paused" = "Pausad";
+"Buffering" = "Buffrar";
+"Loading" = "Läser in";
+"Stopped" = "Stoppad";
+"Keep a text file updated with the track that is playing, for OBS text sources" = "Håll en textfil uppdaterad med spåret som spelas, för OBS-textkällor";
+"Placeholders: {title}, {artist}, {album}, {duration}, {state}, {source}, {url}" = "Platshållare: {title}, {artist}, {album}, {duration}, {state}, {source}, {url}";
+"Write an empty file instead of leaving the last track in it when playback stops" = "Skriv en tom fil i stället för att lämna kvar det senaste spåret när uppspelningen stoppas";
+"Add the file to OBS as a Text source with \"Read from file\" enabled." = "Lägg till filen i OBS som en textkälla med \"Läs från fil\" aktiverat.";
+"Kaset updates this file whenever the track changes." = "Kaset uppdaterar filen när spåret byts.";

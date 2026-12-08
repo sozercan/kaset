@@ -742,3 +742,22 @@
 "Installed" = "インストール済み";
 "Auto-Advance Shorts" = "ショートを自動で次へ";
 "Move to the next Short when the current one ends." = "再生中のショートが終わったら次のショートに移動します。";
+
+"Now Playing Text File" = "再生中の曲のテキストファイル";
+"Write Now Playing to a Text File" = "再生中をテキストファイルに書き出す";
+"File" = "ファイル";
+"Choose File…" = "ファイルを選択…";
+"Template" = "テンプレート";
+"Preview" = "プレビュー";
+"Clear the file when playback stops" = "再生停止時にファイルを空にする";
+"No file selected" = "ファイルが選択されていません";
+"Choose a text file to write to" = "書き込み先のテキストファイルを選択してください";
+"Paused" = "一時停止中";
+"Buffering" = "バッファリング中";
+"Loading" = "読み込み中";
+"Stopped" = "停止中";
+"Keep a text file updated with the track that is playing, for OBS text sources" = "再生中の曲をテキストファイルに書き出し、OBS のテキストソースで使えるようにします";
+"Placeholders: {title}, {artist}, {album}, {duration}, {state}, {source}, {url}" = "プレースホルダ: {title}, {artist}, {album}, {duration}, {state}, {source}, {url}";
+"Write an empty file instead of leaving the last track in it when playback stops" = "再生停止時に最後の曲を残さず、空のファイルを書き込みます";
+"Add the file to OBS as a Text source with \"Read from file\" enabled." = "OBS で「ファイルから読み込む」を有効にしたテキストソースとして追加します。";
+"Kaset updates this file whenever the track changes." = "Kaset は曲が変わるたびにこのファイルを更新します。";

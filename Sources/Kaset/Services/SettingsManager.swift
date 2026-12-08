@@ -38,6 +38,10 @@ final class SettingsManager {
         static let swipeToGoBackEnabled = "settings.swipeToGoBackEnabled"
         static let hiddenPlayerBarControls = "settings.hiddenPlayerBarControls"
         static let hiddenYouTubePlayerBarControls = "settings.hiddenYouTubePlayerBarControls"
+        static let nowPlayingTextExportEnabled = "settings.nowPlayingTextExportEnabled"
+        static let nowPlayingTextExportPath = "settings.nowPlayingTextExportPath"
+        static let nowPlayingTextExportTemplate = "settings.nowPlayingTextExportTemplate"
+        static let nowPlayingTextExportClearOnStop = "settings.nowPlayingTextExportClearOnStop"
         #if DEBUG
             static let useLegacyMacOS15UI = "settings.debug.useLegacyMacOS15UI"
         #endif
@@ -450,6 +454,30 @@ final class SettingsManager {
         }
     }
 
+    var nowPlayingTextExportEnabled: Bool {
+        didSet {
+            self.defaults.set(self.nowPlayingTextExportEnabled, forKey: Keys.nowPlayingTextExportEnabled)
+        }
+    }
+
+    var nowPlayingTextExportClearOnStop: Bool {
+        didSet {
+            self.defaults.set(self.nowPlayingTextExportClearOnStop, forKey: Keys.nowPlayingTextExportClearOnStop)
+        }
+    }
+
+    var nowPlayingTextExportTemplate: String {
+        didSet {
+            self.defaults.set(self.nowPlayingTextExportTemplate, forKey: Keys.nowPlayingTextExportTemplate)
+        }
+    }
+
+    @ObservationIgnored var nowPlayingTextExportBookmark: Data? {
+        didSet {
+            self.defaults.set(self.nowPlayingTextExportBookmark, forKey: Keys.nowPlayingTextExportPath)
+        }
+    }
+
     var resolvedAmbientStyle: AmbientBackdropStyle {
         Self.resolveAmbientStyle(
             enabled: self.ambientBackdropEnabled,
@@ -516,16 +544,20 @@ final class SettingsManager {
         return experience.resolvedSource(for: stored)
     }
 
+    static func localizationApplier(for defaults: UserDefaults) -> (String?) -> Void {
+        { languageCode in
+            if defaults === UserDefaults.standard {
+                AppLocalization.setLanguage(languageCode)
+            }
+        }
+    }
+
     init(
         defaults: UserDefaults = .standard,
         applyLocalization: ((String?) -> Void)? = nil
     ) {
         self.defaults = defaults
-        self.applyLocalization = applyLocalization ?? { languageCode in
-            if defaults === UserDefaults.standard {
-                AppLocalization.setLanguage(languageCode)
-            }
-        }
+        self.applyLocalization = applyLocalization ?? Self.localizationApplier(for: defaults)
         self.appearance = Self.loadAppearance(from: defaults)
         self.showNowPlayingNotifications = defaults.object(forKey: Keys.showNowPlayingNotifications) as? Bool ?? true
         self.hapticFeedbackEnabled = defaults.object(forKey: Keys.hapticFeedbackEnabled) as? Bool ?? true
@@ -561,6 +593,10 @@ final class SettingsManager {
         self.popOutVideoOnNavigateAway = defaults.object(forKey: Keys.popOutVideoOnNavigateAway) as? Bool ?? true
         self.autoAdvanceShorts = defaults.object(forKey: Keys.autoAdvanceShorts) as? Bool ?? true
         self.showYouTubeControlsOnVideo = Self.loadShowYouTubeControlsOnVideo(from: defaults)
+        self.nowPlayingTextExportEnabled = defaults.object(forKey: Keys.nowPlayingTextExportEnabled) as? Bool ?? false
+        self.nowPlayingTextExportClearOnStop = defaults.object(forKey: Keys.nowPlayingTextExportClearOnStop) as? Bool ?? true
+        self.nowPlayingTextExportTemplate = defaults.string(forKey: Keys.nowPlayingTextExportTemplate) ?? NowPlayingTextTemplate.defaultTemplate
+        self.nowPlayingTextExportBookmark = defaults.data(forKey: Keys.nowPlayingTextExportPath)
         self.swipeToGoBackEnabled = Self.loadSwipeToGoBackEnabled(from: defaults)
         self.hiddenPlayerBarControls = Self.loadHiddenControls(forKey: Keys.hiddenPlayerBarControls, from: defaults)
         self.hiddenYouTubePlayerBarControls = Self.loadHiddenControls(
