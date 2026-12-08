@@ -235,6 +235,7 @@ struct PodcastShowView: View {
     @State private var isSubscribed: Bool = false
     @State private var isSubscribing: Bool = false
     @State private var showAllEpisodes = false
+    @State private var canReopenAllEpisodes = false
     @State private var subscriptionError: String?
 
     private let previewEpisodeCount = 5
@@ -278,6 +279,21 @@ struct PodcastShowView: View {
             )
             .navigationSwipeBackTarget(self.allEpisodesSwipeBackAction)
             .environment(\.playerBarNavigationAction, self.playerBarNavigationAction)
+        }
+        .navigationMouseForwardOverride(isActive: self.canReopenAllEpisodes) {
+            self.showAllEpisodes = true
+        }
+        .onChange(of: self.showAllEpisodes) { wasPresented, isPresented in
+            if wasPresented, !isPresented {
+                self.canReopenAllEpisodes = true
+            } else if isPresented {
+                self.canReopenAllEpisodes = false
+            }
+        }
+        .onDisappear {
+            if !self.showAllEpisodes {
+                self.canReopenAllEpisodes = false
+            }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             PlayerBar()

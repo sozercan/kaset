@@ -1301,6 +1301,28 @@ How a swipe is recognized:
 - Settings → General → Swipe to Go Back turns it off.
 - [ADR-0051](adr/0051-trackpad-swipe-to-go-back.md) records the design.
 
+### Mouse Back and Forward Navigation
+
+Multi-button mouse Back (button index 3) and Forward (button index 4) clicks are
+handled by the same app-wide `NavigationSwipeMonitor` alongside per-stack
+forward history (`Views/SharedViews/NavigationHistory.swift`):
+
+- `.navigationSwipeBack(path:resetID:)` owns a `NavigationPathHistoryController`
+  that snapshots `NavigationPath` before single-level pops (whether triggered by
+  mouse Back, trackpad swipe, or the toolbar Back button) and restores them on
+  mouse Forward. Pushing a new page, jumping multiple levels, or changing
+  `resetID` (such as switching pinned sidebar items) clears the forward stack.
+- Each stack mounts a `.stackRoot` target so mouse Forward works even at a
+  section root, while pushed pages keep `.pushedPage` targets mounted even when
+  Settings → General → Swipe to Go Back is disabled (only swipe recognition is
+  gated on that setting).
+- Mouse buttons route anywhere inside the active window (including over the
+  sidebar, toolbar, and player bar), ignore clicks when a sheet, the Command
+  Bar, or the full-screen music player is covering the window, and consume both
+  `otherMouseDown` and its paired `otherMouseUp` so events do not leak into
+  embedded WebViews.
+- [ADR-0055](adr/0055-mouse-back-forward-navigation.md) records the design.
+
 ### Sidebar
 
 **File**: `Sources/Kaset/Views/Sidebar.swift`

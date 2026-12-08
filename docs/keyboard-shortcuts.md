@@ -43,6 +43,13 @@ On a trackpad, swipe right to go back a page, as in a browser. The gesture
 follows "Swipe between pages" in System Settings → Trackpad (two or three
 fingers) and can be turned off in Settings → General → Swipe to Go Back.
 
+With a multi-button mouse, the standard Back (button 4 / index 3) and Forward
+(button 5 / index 4) thumb buttons navigate backward and forward within the
+active section's navigation history across both YouTube Music and YouTube,
+anywhere in the window. Forward history is populated whenever you go back via
+the mouse Back button, trackpad swipe, or toolbar Back button, and clears when
+you open a new destination.
+
 With macOS Keyboard navigation enabled, `Tab` moves between shelf cards and each
 song's Like/Unlike control. `⇧Tab` moves in reverse. `Return` or `Space` activates
 the focused card or toggles the focused Like/Unlike control.
