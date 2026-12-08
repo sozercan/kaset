@@ -26,6 +26,7 @@ extension PlaylistDetailView {
                 detail,
                 playableTracks: playableTracks,
                 fallbackAlbum: fallbackAlbum,
+                showsPlayTitle: true,
                 showsTitles: true
             )
             .fixedSize(horizontal: true, vertical: false)
@@ -34,6 +35,16 @@ extension PlaylistDetailView {
                 detail,
                 playableTracks: playableTracks,
                 fallbackAlbum: fallbackAlbum,
+                showsPlayTitle: true,
+                showsTitles: false
+            )
+            .fixedSize(horizontal: true, vertical: false)
+
+            self.headerActionButtons(
+                detail,
+                playableTracks: playableTracks,
+                fallbackAlbum: fallbackAlbum,
+                showsPlayTitle: false,
                 showsTitles: false
             )
         }
@@ -43,6 +54,7 @@ extension PlaylistDetailView {
         _ detail: PlaylistDetail,
         playableTracks: [Song],
         fallbackAlbum: Album,
+        showsPlayTitle: Bool,
         showsTitles: Bool
     ) -> some View {
         HStack(spacing: 16) {
@@ -50,6 +62,7 @@ extension PlaylistDetailView {
                 detail,
                 playableTracks: playableTracks,
                 fallbackAlbum: fallbackAlbum,
+                showsPlayTitle: showsPlayTitle,
                 showsTitles: showsTitles
             )
 
@@ -64,6 +77,7 @@ extension PlaylistDetailView {
         _ detail: PlaylistDetail,
         playableTracks: [Song],
         fallbackAlbum: Album,
+        showsPlayTitle: Bool,
         showsTitles: Bool
     ) -> some View {
         Button {
@@ -72,9 +86,10 @@ extension PlaylistDetailView {
                 fallbackAlbum: fallbackAlbum
             )
         } label: {
-            self.headerActionLabel(localized: "Play", systemImage: "play.fill", showsTitle: showsTitles)
+            self.headerActionLabel(localized: "Play", systemImage: "play.fill", showsTitle: showsPlayTitle)
+                .frame(minWidth: showsPlayTitle ? 96 : nil)
         }
-        .buttonStyle(.glassProminent)
+        .buttonStyle(.bordered)
         .controlSize(.large)
         .disabled(playableTracks.isEmpty)
 

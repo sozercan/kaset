@@ -256,7 +256,7 @@ struct ArtistDetailView: View { // swiftlint:disable:this type_body_length
             HStack {
                 Text(self.viewModel.artistDetail?.songsSectionTitle ?? String(localized: "Top songs"))
                     .font(.title2)
-                    .fontWeight(.semibold)
+                    .fontWeight(.bold)
 
                 Spacer()
 
@@ -824,7 +824,7 @@ struct ArtistDetailView: View { // swiftlint:disable:this type_body_length
         HStack {
             Text(LocalizedStringKey(title))
                 .font(.title2)
-                .fontWeight(.semibold)
+                .fontWeight(.bold)
 
             Spacer()
 

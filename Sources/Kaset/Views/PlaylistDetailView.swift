@@ -126,15 +126,9 @@ struct PlaylistDetailView: View {
         return ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 self.headerView(detail)
-                    .padding(.bottom, 24)
+                    .padding(.bottom, 28)
 
-                Divider()
-                    .padding(.bottom, 24)
-
-                self.trackRows(
-                    detail.tracks, isAlbum: detail.isAlbum, author: detail.author?.name,
-                    fallbackAlbum: fallbackAlbum
-                )
+                self.trackRows(detail, fallbackAlbum: fallbackAlbum)
             }
             .padding(.vertical, 24)
             .detailScrollContentInset()
@@ -144,8 +138,8 @@ struct PlaylistDetailView: View {
     }
 
     private func headerView(_ detail: PlaylistDetail) -> some View {
-        HStack(alignment: .top, spacing: 20) {
-            CachedAsyncImage(url: detail.thumbnailURL?.highQualityThumbnailURL, targetSize: CGSize(width: 180, height: 180)) { image in
+        HStack(alignment: .center, spacing: 28) {
+            CachedAsyncImage(url: detail.thumbnailURL?.highQualityThumbnailURL, targetSize: CGSize(width: 232, height: 232)) { image in
                 image
                     .resizable()
                     .scaledToFill()
@@ -158,29 +152,26 @@ struct PlaylistDetailView: View {
                             .foregroundStyle(.secondary)
                     }
             }
-            .frame(width: 180, height: 180)
-            .clipShape(.rect(cornerRadius: 8))
+            .frame(width: 232, height: 232)
+            .clipShape(.rect(cornerRadius: 10))
+            .shadow(color: .black.opacity(0.3), radius: 14, y: 6)
 
-            VStack(alignment: .leading, spacing: 8) {
-                Text(self.contentKindText(for: detail))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .textCase(.uppercase)
-
+            VStack(alignment: .leading, spacing: 0) {
                 Text(detail.title)
-                    .font(.title)
+                    .font(.largeTitle)
                     .fontWeight(.bold)
+                    .lineLimit(2)
 
                 self.headerAuthorView(detail)
 
                 Text(self.metadataText(for: detail))
-                    .font(.subheadline)
+                    .font(.body)
+                    .fontWeight(.semibold)
                     .foregroundStyle(.secondary)
-                    .padding(.top, 4)
-
-                Spacer(minLength: 24)
+                    .padding(.top, 6)
 
                 self.headerButtons(detail)
+                    .padding(.top, 24)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -195,19 +186,19 @@ struct PlaylistDetailView: View {
                 ForEach(Array(artists.enumerated()), id: \.offset) { index, artist in
                     if artist.hasNavigableId {
                         NavigationLink(value: artist) {
-                            HeaderArtistLinkLabel(name: artist.name)
+                            HeaderArtistLinkLabel(name: artist.name, usesAccent: detail.isAlbum)
                         }
                         .buttonStyle(.plain)
                     } else {
                         Text(artist.name)
-                            .font(.system(size: 16, weight: .semibold))
+                            .font(.largeTitle)
                             .foregroundStyle(.secondary)
                     }
 
                     if index < artists.count - 1 {
                         Text(verbatim: ", ")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(.secondary)
+                            .font(.largeTitle)
+                            .foregroundStyle(detail.isAlbum ? AnyShapeStyle(PackageResourceLookup.brandAccent) : AnyShapeStyle(.secondary))
                     }
                 }
             }
@@ -216,11 +207,11 @@ struct PlaylistDetailView: View {
     }
 
     private func metadataText(for detail: PlaylistDetail) -> String {
+        var parts = [self.contentKindText(for: detail), detail.trackCountDisplay]
         if let duration = detail.duration {
-            return "\(detail.trackCountDisplay) • \(duration)"
+            parts.append(duration)
         }
-
-        return detail.trackCountDisplay
+        return parts.joined(separator: " • ")
     }
 
     private func contentKindText(for detail: PlaylistDetail) -> String {
@@ -231,19 +222,23 @@ struct PlaylistDetailView: View {
     }
 
     @ViewBuilder
-    private func trackRows(
-        _ tracks: [Song], isAlbum: Bool, author: String?, fallbackAlbum: Album? = nil
-    ) -> some View {
+    private func trackRows(_ detail: PlaylistDetail, fallbackAlbum: Album?) -> some View {
+        let tracks = detail.tracks
+        let albumArtistNames = self.linkedAlbumArtistNames(for: detail)
         ForEach(Array(tracks.enumerated()), id: \.offset) { index, track in
             VStack(spacing: 0) {
                 self.trackRow(
-                    track, index: index, tracks: tracks, isAlbum: isAlbum, author: author,
+                    track, index: index, detail: detail,
+                    hidesArtists: detail.isAlbum && TrackArtistSubtitle.isRedundant(
+                        trackArtists: self.trackArtistNames(for: track, fallbackAuthor: detail.author?.name),
+                        albumArtists: albumArtistNames
+                    ),
                     fallbackAlbum: fallbackAlbum
                 )
 
                 if index < tracks.count - 1 {
                     Divider()
-                        .padding(.leading, isAlbum ? 40 : 96)
+                        .padding(.leading, detail.isAlbum ? 40 : 96)
                 }
             }
             .onAppear {
@@ -263,21 +258,22 @@ struct PlaylistDetailView: View {
     }
 
     private func trackRow(
-        _ track: Song, index: Int, tracks: [Song], isAlbum: Bool, author: String?,
-        fallbackAlbum: Album? = nil
+        _ track: Song, index: Int, detail: PlaylistDetail, hidesArtists: Bool, fallbackAlbum: Album?
     ) -> some View {
+        let author = detail.author?.name
         let play = {
             self.playTrackInQueue(
-                tracks: tracks, startingAt: index, fallbackArtist: author,
+                tracks: detail.tracks, startingAt: index, fallbackArtist: author,
                 fallbackAlbum: fallbackAlbum
             )
         }
         return PlaylistTrackRow(
             track: track,
             index: index,
-            isAlbum: isAlbum,
+            isAlbum: detail.isAlbum,
             subtitle: self.trackArtistsDisplay(for: track, fallbackAuthor: author),
             artists: self.trackArtists(for: track, fallbackAuthor: author),
+            showsArtists: !hidesArtists,
             allowsLikeActions: self.hasPersonalAccount,
             onPlay: play,
             menu: {
@@ -293,6 +289,19 @@ struct PlaylistDetailView: View {
         }
 
         return self.uniqueArtists(from: detail.tracks.flatMap(\.artists))
+    }
+
+    private func linkedAlbumArtistNames(for detail: PlaylistDetail) -> [String] {
+        guard detail.isAlbum, let author = self.cleanedArtist(detail.author), author.hasNavigableId else { return [] }
+        return [author.name]
+    }
+
+    private func trackArtistNames(for track: Song, fallbackAuthor: String?) -> [String] {
+        let names = self.uniqueArtists(from: track.artists).map(\.name)
+        if !names.isEmpty {
+            return names
+        }
+        return self.cleanedArtistName(fallbackAuthor).map { [$0] } ?? []
     }
 
     private func trackArtistsDisplay(for track: Song, fallbackAuthor: String?) -> String? {
@@ -716,17 +725,25 @@ struct PlaylistDetailView: View {
 
 private struct HeaderArtistLinkLabel: View {
     let name: String
+    let usesAccent: Bool
 
     @State private var isHovering = false
 
     var body: some View {
         Text(self.name)
-            .font(.system(size: 16, weight: .semibold))
-            .foregroundStyle(self.isHovering ? .primary : .secondary)
+            .font(.largeTitle)
+            .foregroundStyle(self.foregroundStyle)
             .animation(.easeInOut(duration: 0.15), value: self.isHovering)
             .onHover { hovering in
                 self.isHovering = hovering
             }
+    }
+
+    private var foregroundStyle: AnyShapeStyle {
+        if self.usesAccent {
+            return AnyShapeStyle(PackageResourceLookup.brandAccent.opacity(self.isHovering ? 0.75 : 1))
+        }
+        return self.isHovering ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary)
     }
 }
 

@@ -7,6 +7,7 @@ struct PlaylistTrackRow<Menu: View>: View {
     let isAlbum: Bool
     let subtitle: String?
     let artists: [Artist]?
+    var showsArtists = true
     let allowsLikeActions: Bool
     let onPlay: () -> Void
     @ViewBuilder let menu: () -> Menu
@@ -52,7 +53,7 @@ struct PlaylistTrackRow<Menu: View>: View {
                 HStack(spacing: 6) {
                     Text(self.track.title)
                         .font(.system(size: 14))
-                        .foregroundStyle(isCurrent ? .red : .primary)
+                        .foregroundStyle(.primary)
                         .lineLimit(1)
                         .accessibilityHidden(true)
                     if self.track.isExplicit == true {
@@ -60,7 +61,7 @@ struct PlaylistTrackRow<Menu: View>: View {
                     }
                 }
                 .allowsHitTesting(false)
-                if let subtitle = self.subtitle {
+                if self.showsArtists, let subtitle = self.subtitle {
                     if self.hasNavigableArtists {
                         self.artistLinksView
                     } else {
@@ -89,7 +90,7 @@ struct PlaylistTrackRow<Menu: View>: View {
                 .frame(width: 45, alignment: .trailing)
                 .allowsHitTesting(false)
         }
-        .padding(.vertical, 8)
+        .padding(.vertical, self.isAlbum ? 6 : 8)
         .padding(.horizontal, 4)
         .opacity(self.track.isPlayable ? 1 : 0.5)
     }
@@ -149,5 +150,13 @@ struct PlaylistTrackRow<Menu: View>: View {
 
             Spacer(minLength: 0)
         }
+    }
+}
+
+enum TrackArtistSubtitle {
+    static func isRedundant(trackArtists: [String], albumArtists: [String]) -> Bool {
+        let track = Set(trackArtists.map { $0.lowercased() })
+        let album = Set(albumArtists.map { $0.lowercased() })
+        return !track.isEmpty && track == album
     }
 }

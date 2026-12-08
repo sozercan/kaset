@@ -84,7 +84,7 @@ struct PodcastsView: View {
         ) {
             Text(section.title)
                 .font(.title2)
-                .fontWeight(.semibold)
+                .fontWeight(.bold)
         } itemContent: { item in
             self.itemCard(item)
         }
@@ -227,6 +227,7 @@ struct PodcastShowView: View {
     @Environment(PlayerService.self) private var playerService
     @Environment(FavoritesManager.self) private var favoritesManager
     @Environment(\.libraryViewModel) private var libraryViewModel: LibraryViewModel?
+    @Environment(\.playerBarNavigationAction) private var playerBarNavigationAction
 
     @State private var episodes: [PodcastEpisode] = []
     @State private var continuationToken: String?
@@ -276,6 +277,7 @@ struct PodcastShowView: View {
                 client: self.client
             )
             .navigationSwipeBackTarget(self.allEpisodesSwipeBackAction)
+            .environment(\.playerBarNavigationAction, self.playerBarNavigationAction)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             PlayerBar()
@@ -374,7 +376,7 @@ struct PodcastShowView: View {
             HStack {
                 Text(String(localized: "Episodes"))
                     .font(.title2)
-                    .fontWeight(.semibold)
+                    .fontWeight(.bold)
 
                 Spacer()
 

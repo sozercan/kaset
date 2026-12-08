@@ -117,7 +117,7 @@ struct HomeView: View {
             header: {
                 Text(section.title)
                     .font(.title2)
-                    .fontWeight(.semibold)
+                    .fontWeight(.bold)
             },
             contextMenu: { item, index in
                 self.contextMenuItems(for: item, in: section, at: index)

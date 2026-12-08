@@ -12,7 +12,7 @@ struct EqualizerView: NSViewRepresentable {
 
     var cornerRadius: CGFloat = 1.5
 
-    var color: Color = .red
+    var color: Color = PackageResourceLookup.brandAccent
 
     func makeNSView(context _: Context) -> EqualizerBarsView {
         EqualizerBarsView()
@@ -226,7 +226,7 @@ struct NowPlayingIndicator: View {
                     spacing: 2,
                     barWidth: 3,
                     cornerRadius: 1.5,
-                    color: .red
+                    color: PackageResourceLookup.brandAccent
                 )
             } else {
                 Image(systemName: "speaker.fill")
