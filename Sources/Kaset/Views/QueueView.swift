@@ -18,7 +18,7 @@ struct QueueView: View {
                 self.contentView
             }
             .frame(width: 280)
-            .compatGlass(interactive: true, in: .rect(cornerRadius: 20))
+            .compatGlass(in: .rect(cornerRadius: 20))
             .compatGlassID("queuePanel", in: self.queueNamespace)
         }
         .compatGlassTransition(.materialize)

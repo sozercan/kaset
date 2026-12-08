@@ -53,7 +53,7 @@ struct LyricsView: View {
                 self.contentView
             }
             .frame(width: self.preferredWidth)
-            .compatGlass(interactive: true, in: .rect(cornerRadius: 20), isEnabled: self.showsPanel)
+            .compatGlass(in: .rect(cornerRadius: 20), isEnabled: self.showsPanel)
             .compatGlassID("lyricsPanel", in: self.lyricsNamespace)
         }
         .compatGlassTransition(.materialize)
