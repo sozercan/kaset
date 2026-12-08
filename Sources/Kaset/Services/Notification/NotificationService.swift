@@ -6,6 +6,7 @@ import UserNotifications
 final class NotificationService {
     private let playerService: PlayerService
     private let settingsManager: SettingsManager
+    private let artworkProvider = NotificationArtworkProvider()
     private let logger = DiagnosticsLogger.notification
     private static let loadingResolutionCheckInterval: Duration = .milliseconds(10)
     private static let loadingResolutionMaxChecks = 50
@@ -205,6 +206,27 @@ final class NotificationService {
         content.title = track.title
         content.body = track.artistsDisplay.isEmpty ? "Unknown Artist" : track.artistsDisplay
         content.sound = nil
+
+        let generation = self.observationGeneration
+        let artworkFile = await self.artworkProvider.artworkFile(for: track)
+        defer {
+            if let artworkFile {
+                try? FileManager.default.removeItem(at: artworkFile)
+            }
+        }
+
+        guard self.isObserving(generation: generation),
+              self.playerService.currentTrack?.id == track.id,
+              self.settingsManager.showNowPlayingNotifications
+        else { return }
+
+        if let artworkFile {
+            do {
+                content.attachments = try [UNNotificationAttachment(identifier: "artwork", url: artworkFile)]
+            } catch {
+                self.logger.error("Failed to attach notification artwork: \(error.localizedDescription)")
+            }
+        }
 
         let request = UNNotificationRequest(
             identifier: "track-change-\(track.id)",
