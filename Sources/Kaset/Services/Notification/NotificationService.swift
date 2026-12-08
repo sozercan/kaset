@@ -6,20 +6,30 @@ import UserNotifications
 final class NotificationService {
     private let playerService: PlayerService
     private let settingsManager: SettingsManager
+    private let loadArtwork: @MainActor (Song) async -> URL?
+    private let deliverRequest: (@MainActor (UNNotificationRequest) async throws -> Void)?
     private let logger = DiagnosticsLogger.notification
     private static let loadingResolutionCheckInterval: Duration = .milliseconds(10)
     private static let loadingResolutionMaxChecks = 50
     private var isObservationActive = false
     private var observationGeneration = 0
+    private var latestNotificationAttempt = 0
     private var loadingResolutionTask: Task<Void, Never>?
     private var pendingLoadingTrackId: String?
     private var previousObservedTrackId: String?
     private var previousObservedIsPlaying = false
     private(set) var lastNotifiedTrackId: String?
 
-    init(playerService: PlayerService, settingsManager: SettingsManager = .shared) {
+    init(
+        playerService: PlayerService,
+        settingsManager: SettingsManager = .shared,
+        loadArtwork: @escaping @MainActor (Song) async -> URL? = { await NotificationArtworkProvider().artworkFile(for: $0) },
+        deliverRequest: (@MainActor (UNNotificationRequest) async throws -> Void)? = nil
+    ) {
         self.playerService = playerService
         self.settingsManager = settingsManager
+        self.loadArtwork = loadArtwork
+        self.deliverRequest = deliverRequest
         self.requestAuthorization()
         self.startObserving()
     }
@@ -194,8 +204,18 @@ final class NotificationService {
         self.clearLoadingResolutionCheck()
     }
 
+    private func forgetDiscardedTrack(_ trackId: String) {
+        if self.lastNotifiedTrackId == trackId {
+            self.lastNotifiedTrackId = nil
+        }
+        if self.previousObservedTrackId == trackId {
+            self.previousObservedTrackId = nil
+        }
+    }
+
     private func postTrackNotification(_ track: Song) async {
-        guard Bundle.main.bundleIdentifier != nil, !UITestConfig.isRunningUnitTests else { return }
+        guard self.deliverRequest != nil || (Bundle.main.bundleIdentifier != nil && !UITestConfig.isRunningUnitTests)
+        else { return }
         guard self.settingsManager.showNowPlayingNotifications else {
             self.logger.debug("Notifications disabled in settings, skipping: \(track.title)")
             return
@@ -206,6 +226,35 @@ final class NotificationService {
         content.body = track.artistsDisplay.isEmpty ? "Unknown Artist" : track.artistsDisplay
         content.sound = nil
 
+        let generation = self.observationGeneration
+        self.latestNotificationAttempt += 1
+        let attempt = self.latestNotificationAttempt
+        let artworkFile = await self.loadArtwork(track)
+        defer {
+            if let artworkFile {
+                try? FileManager.default.removeItem(at: artworkFile)
+            }
+        }
+
+        guard self.isObserving(generation: generation),
+              self.latestNotificationAttempt == attempt
+        else { return }
+
+        guard self.playerService.currentTrack?.id == track.id else {
+            self.forgetDiscardedTrack(track.id)
+            return
+        }
+
+        guard self.settingsManager.showNowPlayingNotifications else { return }
+
+        if let artworkFile {
+            do {
+                content.attachments = try [UNNotificationAttachment(identifier: "artwork", url: artworkFile)]
+            } catch {
+                self.logger.error("Failed to attach notification artwork: \(error.localizedDescription)")
+            }
+        }
+
         let request = UNNotificationRequest(
             identifier: "track-change-\(track.id)",
             content: content,
@@ -213,7 +262,11 @@ final class NotificationService {
         )
 
         do {
-            try await UNUserNotificationCenter.current().add(request)
+            if let deliverRequest = self.deliverRequest {
+                try await deliverRequest(request)
+            } else {
+                try await UNUserNotificationCenter.current().add(request)
+            }
             self.logger.debug("Posted notification for: \(track.title)")
         } catch {
             self.logger.error("Failed to post notification: \(error.localizedDescription)")

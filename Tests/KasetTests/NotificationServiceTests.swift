@@ -181,4 +181,72 @@ struct NotificationServiceTests {
         await self.waitForObservationDelivery(until: self.notificationService.lastNotifiedTrackId == "late-song")
         #expect(self.notificationService.lastNotifiedTrackId == "late-song")
     }
+
+    @Test("posts once when returning to a track whose artwork is still loading")
+    func postsOnceAfterReturningToTrack() async {
+        let gate = AsyncGate()
+        let playerService = PlayerService()
+        var delivered: [String] = []
+        var finishedLoads = 0
+        let service = NotificationService(
+            playerService: playerService,
+            loadArtwork: { _ in
+                await gate.wait()
+                finishedLoads += 1
+                return nil
+            },
+            deliverRequest: { delivered.append($0.content.title) }
+        )
+        defer { service.stopObserving() }
+
+        playerService.state = .playing
+        for id in ["A", "B", "A"] {
+            playerService.currentTrack = TestFixtures.makeSong(id: id, title: id)
+            await self.waitForObservationDelivery(until: service.lastNotifiedTrackId == id)
+        }
+        #expect(delivered.isEmpty)
+
+        await gate.open()
+        await self.waitForObservationDelivery(until: finishedLoads == 3)
+        await self.waitForObservationDelivery()
+
+        #expect(finishedLoads == 3)
+        #expect(delivered == ["A"])
+        #expect(service.lastNotifiedTrackId == "A")
+    }
+
+    @Test("notifies again after a discarded attempt", arguments: [
+        PlayerService.PlaybackState.playing, .loading, .paused,
+    ])
+    func notifiesAfterDiscardedAttempt(interveningState: PlayerService.PlaybackState) async {
+        let gate = AsyncGate()
+        let playerService = PlayerService()
+        var delivered: [String] = []
+        let service = NotificationService(
+            playerService: playerService,
+            loadArtwork: { _ in
+                await gate.wait()
+                return nil
+            },
+            deliverRequest: { delivered.append($0.content.title) }
+        )
+        defer { service.stopObserving() }
+
+        playerService.state = .playing
+        playerService.currentTrack = TestFixtures.makeSong(id: "A", title: "A")
+        await self.waitForObservationDelivery(until: service.lastNotifiedTrackId == "A")
+
+        playerService.state = interveningState
+        playerService.currentTrack = TestFixtures.makeSong(id: "B", title: "Loading...")
+        await self.waitForObservationDelivery()
+        await gate.open()
+        await self.waitForObservationDelivery(until: service.lastNotifiedTrackId == nil)
+        #expect(delivered.isEmpty)
+
+        playerService.currentTrack = TestFixtures.makeSong(id: "A", title: "A")
+        playerService.state = .playing
+        await self.waitForObservationDelivery(until: !delivered.isEmpty)
+
+        #expect(delivered == ["A"])
+    }
 }
