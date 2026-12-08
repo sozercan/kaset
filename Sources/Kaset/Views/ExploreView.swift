@@ -92,7 +92,7 @@ struct ExploreView: View {
             header: {
                 Text(section.title)
                     .font(.title2)
-                    .fontWeight(.semibold)
+                    .fontWeight(.bold)
             },
             contextMenu: { item, index in
                 HomeSectionItemContextMenu(

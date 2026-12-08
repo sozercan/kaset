@@ -21,7 +21,7 @@ struct LikeButton: View {
             } label: {
                 Image(systemName: isLiked ? "hand.thumbsup.fill" : "hand.thumbsup")
                     .font(.system(size: 13))
-                    .foregroundStyle(isLiked ? .red : .secondary)
+                    .foregroundStyle(isLiked ? PackageResourceLookup.brandAccent : .secondary)
                     .frame(width: 22, height: 22)
                     .contentShape(Rectangle())
             }

@@ -142,11 +142,13 @@ private struct SwipeBackNavigationDestinationModifier<D: Hashable, Destination: 
     let destination: (D) -> Destination
 
     @Environment(\.navigationSwipeBackAction) private var swipeBackAction
+    @Environment(\.playerBarNavigationAction) private var playerBarNavigationAction
 
     func body(content: Content) -> some View {
         content.navigationDestination(for: D.self) { value in
             self.destination(value)
                 .navigationSwipeBackTarget(self.swipeBackAction)
+                .environment(\.playerBarNavigationAction, self.playerBarNavigationAction)
         }
     }
 }

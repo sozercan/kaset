@@ -55,6 +55,32 @@ struct PlayerBarNavigationTests {
         #expect(store.path.count == 2)
     }
 
+    @Test("Pages pushed in a split view detail stack keep the player bar navigation")
+    func splitViewPushedPagesKeepNavigation() throws {
+        let store = PathStore()
+        let probe = ActionProbe()
+        let window = Self.host(
+            NavigationSplitView {
+                Text("sidebar")
+            } detail: {
+                NavigationStack(path: store.binding) {
+                    ActionReader(label: "root", probe: probe)
+                        .swipeBackNavigationDestination(for: String.self) { ActionReader(label: $0, probe: probe) }
+                        .playerBarMusicNavigation(path: store.binding)
+                }
+                .playerBarMusicNavigation(path: store.binding)
+            }
+        ) { probe.actions["root"] != nil }
+        defer { window.close() }
+
+        store.path.append("pushed")
+        Self.spin { probe.actions["pushed"] != nil }
+
+        let pushedAction = try #require(probe.actions["pushed"])
+        pushedAction.openArtist?(Self.artist)
+        #expect(store.path.count == 2)
+    }
+
     @Test("Only album pages report album IDs, including the loaded library alias")
     func albumIDsIncludeLibraryAlias() {
         let route = Self.playlist(id: Self.albumID)
@@ -118,15 +144,20 @@ struct PlayerBarNavigationTests {
         window.contentView = NSHostingView(rootView: view)
         window.orderFrontRegardless()
 
+        Self.spin(until: isReady)
+        return window
+    }
+
+    private static func spin(until isReady: () -> Bool) {
         let deadline = Date().addingTimeInterval(30)
         while !isReady(), Date() < deadline {
             RunLoop.main.run(until: Date().addingTimeInterval(0.01))
         }
-        return window
     }
 }
 
 @MainActor
+@Observable
 private final class PathStore {
     var path = NavigationPath()
 

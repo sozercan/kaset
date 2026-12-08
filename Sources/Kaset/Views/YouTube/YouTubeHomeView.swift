@@ -91,7 +91,7 @@ struct YouTubeHomeView: View {
         ) {
             Text(section.title)
                 .font(.title2)
-                .fontWeight(.semibold)
+                .fontWeight(.bold)
         } itemContent: { video in
             NavigationLink(value: YouTubeRoute.watch(video)) {
                 VideoCard(video: video)
@@ -109,7 +109,7 @@ struct YouTubeHomeView: View {
             if !self.viewModel.sections.isEmpty, !self.viewModel.videos.isEmpty {
                 Text("For you", comment: "YouTube home recommendation grid heading")
                     .font(.title2)
-                    .fontWeight(.semibold)
+                    .fontWeight(.bold)
                     .padding(.horizontal, DetailContentLayout.horizontalInset)
             }
 

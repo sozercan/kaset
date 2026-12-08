@@ -20,7 +20,7 @@ struct FavoritesSection: View {
         ) {
             Text(String(localized: "Favorites"))
                 .font(.title2)
-                .fontWeight(.semibold)
+                .fontWeight(.bold)
         } itemContent: { item in
             FavoriteItemCard(
                 item: item,

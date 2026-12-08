@@ -83,7 +83,7 @@ final class HomeItemShelfContainerView: NSView {
         super.layout()
         self.scrollView?.frame = self.bounds
         let size = Self.arrowSize
-        let y = (self.bounds.height - size) / 2
+        let y = (min(self.bounds.height, HomeItemCell.artworkHeight) - size) / 2
         self.leftArrow.frame = NSRect(x: self.contentInset + 4, y: y, width: size, height: size)
         self.rightArrow.frame = NSRect(x: self.bounds.width - self.contentInset - 4 - size, y: y, width: size, height: size)
     }

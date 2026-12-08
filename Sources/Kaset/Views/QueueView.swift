@@ -150,7 +150,7 @@ private struct QueueRowView: View {
                         Text(self.song.title)
                             .font(.system(size: 13, weight: self.isCurrentTrack ? .semibold : .regular))
                             .lineLimit(1)
-                            .foregroundStyle(self.isCurrentTrack ? .red : .primary)
+                            .foregroundStyle(.primary)
                         if self.song.isExplicit == true {
                             ExplicitBadge()
                         }
@@ -208,7 +208,7 @@ private struct QueueRowView: View {
         if self.isCurrentTrack {
             Image(systemName: "waveform")
                 .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(self.playerService.isPlaying ? AnyShapeStyle(.red) : AnyShapeStyle(.tertiary))
+                .foregroundStyle(self.playerService.isPlaying ? AnyShapeStyle(PackageResourceLookup.brandAccent) : AnyShapeStyle(.tertiary))
                 .symbolEffect(
                     .variableColor.iterative,
                     options: .repeating,
@@ -228,7 +228,7 @@ private struct QueueRowView: View {
 
     private var backgroundColor: Color {
         if self.isCurrentTrack {
-            return Color.red.opacity(0.1)
+            return PackageResourceLookup.brandAccent.opacity(0.1)
         } else if self.isHovering {
             return Color.primary.opacity(0.05)
         }
