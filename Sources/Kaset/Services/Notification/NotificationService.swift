@@ -12,6 +12,7 @@ final class NotificationService {
     private static let loadingResolutionMaxChecks = 50
     private var isObservationActive = false
     private var observationGeneration = 0
+    private var latestNotificationAttempt = 0
     private var loadingResolutionTask: Task<Void, Never>?
     private var pendingLoadingTrackId: String?
     private var previousObservedTrackId: String?
@@ -208,6 +209,8 @@ final class NotificationService {
         content.sound = nil
 
         let generation = self.observationGeneration
+        self.latestNotificationAttempt += 1
+        let attempt = self.latestNotificationAttempt
         let artworkFile = await self.artworkProvider.artworkFile(for: track)
         defer {
             if let artworkFile {
@@ -216,6 +219,7 @@ final class NotificationService {
         }
 
         guard self.isObserving(generation: generation),
+              self.latestNotificationAttempt == attempt,
               self.playerService.currentTrack?.id == track.id,
               self.settingsManager.showNowPlayingNotifications
         else { return }
