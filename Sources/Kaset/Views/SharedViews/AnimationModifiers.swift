@@ -97,57 +97,15 @@ extension View {
     }
 }
 
-struct PulseModifier: ViewModifier {
-    var minScale: CGFloat = 0.97
-    var maxScale: CGFloat = 1.0
-    var duration: Double = 1.0
-
-    private var shouldAnimate: Bool {
-        !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-    }
-
-    func body(content: Content) -> some View {
-        if self.shouldAnimate {
-            TimelineView(.animation) { timeline in
-                let elapsed = timeline.date.timeIntervalSinceReferenceDate
-                let phase = elapsed.truncatingRemainder(dividingBy: self.duration * 2)
-                let progress = phase / (self.duration * 2)
-                let scale = self.minScale + (self.maxScale - self.minScale) * (0.5 + 0.5 * sin(progress * 2 * .pi))
-                content
-                    .scaleEffect(scale)
-            }
-        } else {
-            content
-        }
-    }
-}
-
-extension View {
-    func pulse(
-        minScale: CGFloat = 0.97,
-        maxScale: CGFloat = 1.0,
-        duration: Double = 1.0
-    ) -> some View {
-        modifier(PulseModifier(minScale: minScale, maxScale: maxScale, duration: duration))
-    }
-}
-
 #Preview {
-    VStack(spacing: 24) {
-        VStack(alignment: .leading) {
-            ForEach(0 ..< 3, id: \.self) { index in
-                Text("Item \(index)")
-                    .padding()
-                    .background(.quaternary)
-                    .clipShape(.rect(cornerRadius: 8))
-                    .staggeredAppearance(index: index)
-            }
+    VStack(alignment: .leading) {
+        ForEach(0 ..< 3, id: \.self) { index in
+            Text("Item \(index)")
+                .padding()
+                .background(.quaternary)
+                .clipShape(.rect(cornerRadius: 8))
+                .staggeredAppearance(index: index)
         }
-
-        Circle()
-            .fill(.blue)
-            .frame(width: 50, height: 50)
-            .pulse()
     }
     .padding()
 }

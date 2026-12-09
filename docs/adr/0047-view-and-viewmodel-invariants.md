@@ -67,15 +67,16 @@ captures constraints not evident from the individual call sites.
 
 - Keep frequent scroll and playback updates out of broad view bodies. Shelf
   geometry is not observable; the shelf publishes derived overflow state. The
-  player bar and mini player own seek state but leave per-tick reads to the
-  timeline leaves. Share the mini-player seek hold across layouts and reconcile
-  it on fresh state rather than committing a cancelled gesture.
+  player bar owns its `SeekScrub` value but leaves per-tick reads to the
+  timeline leaves; `SeekSlider` owns its own. Reconcile a settling seek on fresh
+  progress and reset it on a new track rather than committing a cancelled
+  gesture.
 - Preserve the edge-to-edge scroll track and resting content inset from
   [ADR-0021](0021-liquid-glass-sidebar-slide-under.md). Keep autocomplete attached
   as an overlay of the search field; making it participate in the bar's layout
-  can materialize a second glass plate during updates. Keep the queue's AppKit
-  table out of a `GlassEffectContainer`: the drop gap and destination callbacks
-  require the regular material path.
+  can materialize a second glass plate during updates. Keep the reorderable
+  queue side panel on the regular material path, outside a
+  `GlassEffectContainer`.
 - Isolate nested Like controls with a borderless button. When the play button
   is instead a sibling/background, a plain Like button plus the row's existing
   hover state avoids an AppKit button and a second hover tracker in every row.

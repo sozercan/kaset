@@ -97,7 +97,6 @@ struct YouTubePlayerBar: View {
                     PlayerBarAdIndicator()
                 } else {
                     YouTubePlayerBarTimelineLane(
-                        accent: PackageResourceLookup.brandAccent,
                         markers: self.canSeek ? YouTubeChapterProgress.markers(chapters: self.youtubePlayer.options.chapters, duration: self.youtubePlayer.duration) : [],
                         segments: self.canSeek ? YouTubeChapterProgress.segments(chapters: self.youtubePlayer.options.chapters, duration: self.youtubePlayer.duration) : [],
                         isLive: self.isLive,

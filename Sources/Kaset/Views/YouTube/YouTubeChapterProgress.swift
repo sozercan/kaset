@@ -15,7 +15,7 @@ enum YouTubeChapterProgress {
                 id: chapter.id,
                 fraction: chapter.startTime / duration,
                 title: chapter.title,
-                subtitle: chapter.timeText ?? PlayerBarSeekController.formatTime(chapter.startTime)
+                subtitle: chapter.timeText ?? chapter.startTime.playbackClock
             )
         }
     }
@@ -32,7 +32,7 @@ enum YouTubeChapterProgress {
                 count: spans.count,
                 title: span.chapter.title,
                 itemLabel: String(localized: "Chapter"),
-                rangeText: "\(PlayerBarSeekController.formatTime(span.start)) – \(PlayerBarSeekController.formatTime(span.end))"
+                rangeText: "\(span.start.playbackClock) – \(span.end.playbackClock)"
             )
         }
     }

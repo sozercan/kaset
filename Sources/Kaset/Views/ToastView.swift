@@ -46,61 +46,37 @@ struct ToastView: View {
 
 struct AccountErrorToast: View {
     @Environment(AccountService.self) private var accountService
-
     @State private var isVisible = false
-    @State private var dismissTask: Task<Void, Never>?
-
-    private let autoDismissDelay: Duration = .seconds(4)
 
     var body: some View {
         Group {
-            if self.isVisible, let error = accountService.lastError {
-                ToastView(
-                    message: self.errorMessage(for: error),
-                    isError: true,
-                    onDismiss: { self.dismiss() }
-                )
-                .transition(.move(edge: .top).combined(with: .opacity))
+            if self.isVisible, let error = self.accountService.lastError {
+                ToastView(message: self.message(for: error), isError: true, onDismiss: self.dismiss)
+                    .transition(.move(edge: .top).combined(with: .opacity))
             }
         }
         .animation(.spring(duration: 0.3), value: self.isVisible)
-        .onChange(of: self.accountService.errorSequence) { _, _ in
-            if self.accountService.lastError != nil {
-                self.show()
-            }
+        .task(id: self.accountService.errorSequence) {
+            guard self.accountService.lastError != nil else { return }
+            self.isVisible = true
+            try? await Task.sleep(for: .seconds(4))
+            guard !Task.isCancelled else { return }
+            self.dismiss()
         }
     }
 
-    private func errorMessage(for error: Error) -> String {
+    private func message(for error: Error) -> String {
         if let ytError = error as? YTMusicError {
             return ytError.localizedDescription
         }
-        if self.accountService.lastErrorWasFetch {
-            return String(localized: "Failed to load accounts. Please try again.")
-        }
-        return String(localized: "Failed to switch account. Please try again.")
-    }
-
-    private func show() {
-        self.dismissTask?.cancel()
-
-        self.isVisible = true
-
-        self.dismissTask = Task {
-            try? await Task.sleep(for: self.autoDismissDelay)
-            if !Task.isCancelled {
-                await MainActor.run {
-                    self.dismiss()
-                }
-            }
-        }
+        return self.accountService.lastErrorWasFetch
+            ? String(localized: "Failed to load accounts. Please try again.")
+            : String(localized: "Failed to switch account. Please try again.")
     }
 
     private func dismiss() {
         self.isVisible = false
         self.accountService.clearError()
-        self.dismissTask?.cancel()
-        self.dismissTask = nil
     }
 }
 
@@ -111,10 +87,8 @@ extension AccessibilityID {
 }
 
 #Preview("Error Toast") {
-    ToastView(message: "Failed to switch account. Please try again.", isError: true) {
-        DiagnosticsLogger.ui.debug("Toast dismissed")
-    }
-    .padding()
+    ToastView(message: "Failed to switch account. Please try again.", isError: true)
+        .padding()
 }
 
 #Preview("Info Toast") {

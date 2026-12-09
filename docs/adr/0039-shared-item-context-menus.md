@@ -63,5 +63,7 @@ the shared menu, below a divider.
 - A new per-page difference in an existing entry should become a parameter on
   the shared type rather than a return to an inline menu.
 - Mood and genre category tiles arrive as playlists but get no menu.
-- Out of scope: the AppKit queue side panel menu, the sidebar's pinned-item
-  menu (reordering only), and YouTube (non-music) views.
+- Queue rows in the popup, side panel, and full-screen queue share
+  `SongContextMenu` plus Remove from Queue.
+- Out of scope: the sidebar's pinned-item menu (reordering only) and YouTube
+  (non-music) views.

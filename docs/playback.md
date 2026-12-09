@@ -19,7 +19,7 @@ Our solution: A **singleton WebView** that keeps the YouTube Music app shell ali
 | Component | File | Purpose |
 |-----------|------|---------|
 | `SingletonPlayerWebView` | `SingletonPlayerWebView.swift` | Owns the one-and-only WebView, router navigation, and the bridge |
-| `PersistentPlayerView` | `MiniPlayerViews.swift` | SwiftUI wrapper for the WebView |
+| `PersistentPlayerView` | `PersistentPlayerView.swift` | SwiftUI wrapper for the WebView |
 | `MusicPageScript`, `MusicObserverScript`, `MusicMediaSessionScript`, `MusicRouterScript`, `MusicQueueInjectionScript`, `MusicVideoModeScript` | `Services/WebKit/` | Injected page scripts |
 | `PlayerService` | `PlayerService.swift` | Observable playback state and the public playback API |
 | `MusicTransport` | `MusicTransport.swift` | Play, pause, seek, next/previous, track end, and loads |
