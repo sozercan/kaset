@@ -1656,7 +1656,7 @@ the response claims above come from the live probes.
 
 ## Using the API Explorer
 
-The SwiftPM `api-explorer` executable (`Sources/APIExplorer/main.swift`) provides comprehensive exploration of both public and authenticated API endpoints.
+The SwiftPM `api-explorer` executable (`Sources/APIExplorer/`; commands are declared in `CLI.swift` and `CLITables.swift`) provides comprehensive exploration of both public and authenticated API endpoints.
 
 ### Basic Usage
 
