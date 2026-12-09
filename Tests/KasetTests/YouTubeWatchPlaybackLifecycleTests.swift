@@ -23,7 +23,7 @@ struct YouTubeWatchPlaybackLifecycleTests {
         #expect(player.currentVideo?.videoId == video.videoId)
         #expect(player.surfaceLocation == .inline)
         #expect(player.activeInlineVideoId == video.videoId)
-        #expect(controller.loadedVideoIds == [video.videoId])
+        #expect(controller.loads.map(\.videoId) == [video.videoId])
     }
 
     @Test("Initial presentation adopts and docks the matching floating video")
@@ -46,7 +46,7 @@ struct YouTubeWatchPlaybackLifecycleTests {
 
         #expect(player.surfaceLocation == .inline)
         #expect(player.activeInlineVideoId == video.videoId)
-        #expect(controller.loadedVideoIds == [video.videoId])
+        #expect(controller.loads.map(\.videoId) == [video.videoId])
     }
 
     @Test("Account-scope refresh preserves a user-controlled floating surface")
@@ -86,8 +86,8 @@ struct YouTubeWatchPlaybackLifecycleTests {
         #expect(player.surfaceLocation == .floating)
         #expect(player.currentVideo?.videoId == video.videoId)
         #expect(player.upNext.map(\.videoId) == [related.videoId])
-        #expect(player.chapters == [chapter])
-        #expect(controller.loadedVideoIds == [video.videoId])
+        #expect(player.options.chapters == [chapter])
+        #expect(controller.loads.map(\.videoId) == [video.videoId])
     }
 
     @Test("Account-scope refresh cannot overwrite another video's companion data")
@@ -118,7 +118,7 @@ struct YouTubeWatchPlaybackLifecycleTests {
         )
         player.play(video: currentVideo)
         player.setUpNext([existingRelated])
-        player.setChapters([existingChapter])
+        player.options.setChapters([existingChapter])
         player.popOutToWindow()
 
         YouTubeWatchPlaybackLifecycle.synchronizeLoadedData(
@@ -136,7 +136,7 @@ struct YouTubeWatchPlaybackLifecycleTests {
 
         #expect(player.surfaceLocation == .floating)
         #expect(player.upNext.map(\.videoId) == [existingRelated.videoId])
-        #expect(player.chapters == [existingChapter])
-        #expect(controller.loadedVideoIds == [currentVideo.videoId])
+        #expect(player.options.chapters == [existingChapter])
+        #expect(controller.loads.map(\.videoId) == [currentVideo.videoId])
     }
 }

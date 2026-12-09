@@ -464,7 +464,7 @@ struct PlaybackAdDetectionTests {
             let player = YouTubePlayerService(playbackController: controller)
             defer { player.stop() }
             player.play(video: MockYouTubeClient.makeVideo(videoId: "content"))
-            player.updatePlaybackState(.init(
+            player.playback.update(.init(
                 isPlaying: true,
                 progress: 12,
                 duration: 180,
@@ -472,7 +472,7 @@ struct PlaybackAdDetectionTests {
                 videoId: "content",
                 boundVideoId: "content"
             ))
-            player.updatePlaybackState(.init(
+            player.playback.update(.init(
                 isPlaying: context.evaluateScript("lastState().isPlaying").toBool(),
                 progress: context.evaluateScript("lastState().progress").toDouble(),
                 duration: context.evaluateScript("lastState().duration").toDouble(),
@@ -487,10 +487,10 @@ struct PlaybackAdDetectionTests {
             #expect(currentVideoId == "content")
             #expect(isShowingAd)
             player.seek(to: 20)
-            let adSeeks = controller.seeks
+            let adSeeks = controller.log.filter { $0.hasPrefix("recoverySeek") }
             #expect(adSeeks.isEmpty)
             player.reloadCurrentVideoForIdentitySwitch()
-            let recoveryPositions = controller.reloadResumeSeconds
+            let recoveryPositions = controller.loads.dropFirst().map(\.resumeAt)
             #expect(recoveryPositions == [12])
         }
 
@@ -555,23 +555,19 @@ struct PlaybackAdDetectionTests {
     @Test("Recovery seeks wait for content when only the player API identifies an ad")
     func recoverySeekWaitsForContent() throws {
         let context = try self.makeContext(isMusic: false)
+        try self.installObserver(isMusic: false, in: context)
         try self.evaluate("moviePlayer.presentingType = 2; video.__kasetBoundVideoId = 'content';", in: context)
-        let script = YouTubeWatchWebView.seekWithRecoveryScript(
-            documentGeneration: 7,
-            target: 42,
-            videoIdLiteral: "'content'",
-            attemptID: 1
-        )
+        let script = YouTubeWatchCommandScripts.recoverySeek(token: 7, target: 42, videoId: "content")
 
         try self.evaluate(script, in: context)
 
         #expect(context.evaluateScript("video.currentTime").toDouble() == 12)
-        #expect(context.evaluateScript("window.__kasetPendingSeek").toDouble() == 42)
+        #expect(context.evaluateScript("window.__kasetSeek.target").toDouble() == 42)
     }
 
     private func installObserver(isMusic: Bool, in context: JSContext) throws {
         try self.evaluate(
-            isMusic ? SingletonPlayerWebView.observerScript : YouTubeWatchWebView.observerScript,
+            isMusic ? SingletonPlayerWebView.observerScript : YouTubeWatchObserverScript.source,
             in: context
         )
     }

@@ -36,7 +36,7 @@ struct YouTubeWatchView: View {
         guard self.youtubePlayer.currentVideo?.videoId == self.video.videoId else {
             return nil
         }
-        return self.youtubePlayer.storyboardSpec
+        return self.youtubePlayer.options.storyboardSpec
     }
 
     private var askAccountScope: [AnyHashable] {

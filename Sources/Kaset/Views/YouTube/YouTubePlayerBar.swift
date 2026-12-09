@@ -181,21 +181,21 @@ struct YouTubePlayerBar: View {
         PlayerBarIconButton(
             action: {
                 Task {
-                    await self.youtubePlayer.toggleLike()
+                    await self.youtubePlayer.options.toggleLike()
                 }
             },
-            isSelected: self.youtubePlayer.currentRating == .like,
+            isSelected: self.youtubePlayer.options.rating == .like,
             accessibilityID: AccessibilityID.YouTubeContent.watchLikeButton,
             accessibilityLabel: String(localized: "Like"),
             icon: {
-                Image(systemName: self.youtubePlayer.currentRating == .like ? "hand.thumbsup.fill" : "hand.thumbsup")
+                Image(systemName: self.youtubePlayer.options.rating == .like ? "hand.thumbsup.fill" : "hand.thumbsup")
                     .font(.system(size: 16, weight: .regular))
                     .frame(width: 10, height: 16)
-                    .foregroundStyle(self.youtubePlayer.currentRating == .like ? Self.brandAccent : .primary)
+                    .foregroundStyle(self.youtubePlayer.options.rating == .like ? Self.brandAccent : .primary)
                     .contentTransition(.symbolEffect(.replace))
             }
         )
-        .symbolEffect(.bounce, value: self.youtubePlayer.currentRating == .like)
+        .symbolEffect(.bounce, value: self.youtubePlayer.options.rating == .like)
         .disabled(self.youtubePlayer.currentVideo == nil)
     }
 
@@ -203,21 +203,21 @@ struct YouTubePlayerBar: View {
         PlayerBarIconButton(
             action: {
                 Task {
-                    await self.youtubePlayer.toggleDislike()
+                    await self.youtubePlayer.options.toggleDislike()
                 }
             },
-            isSelected: self.youtubePlayer.currentRating == .dislike,
+            isSelected: self.youtubePlayer.options.rating == .dislike,
             accessibilityID: AccessibilityID.YouTubeContent.watchDislikeButton,
             accessibilityLabel: String(localized: "Dislike"),
             icon: {
-                Image(systemName: self.youtubePlayer.currentRating == .dislike ? "hand.thumbsdown.fill" : "hand.thumbsdown")
+                Image(systemName: self.youtubePlayer.options.rating == .dislike ? "hand.thumbsdown.fill" : "hand.thumbsdown")
                     .font(.system(size: 16, weight: .regular))
                     .frame(width: 10, height: 16)
-                    .foregroundStyle(self.youtubePlayer.currentRating == .dislike ? Self.brandAccent : .primary)
+                    .foregroundStyle(self.youtubePlayer.options.rating == .dislike ? Self.brandAccent : .primary)
                     .contentTransition(.symbolEffect(.replace))
             }
         )
-        .symbolEffect(.bounce, value: self.youtubePlayer.currentRating == .dislike)
+        .symbolEffect(.bounce, value: self.youtubePlayer.options.rating == .dislike)
         .disabled(self.youtubePlayer.currentVideo == nil)
     }
 
@@ -437,21 +437,21 @@ struct YouTubePlayerBar: View {
         PlayerBarIconButton(
             action: {
                 Task {
-                    await self.youtubePlayer.toggleWatchLater()
+                    await self.youtubePlayer.options.toggleWatchLater()
                 }
             },
-            isSelected: self.youtubePlayer.isInWatchLater,
+            isSelected: self.youtubePlayer.options.isInWatchLater,
             accessibilityID: AccessibilityID.YouTubeContent.watchLaterButton,
             accessibilityLabel: String(localized: "Add to Watch Later"),
             icon: {
-                Image(systemName: self.youtubePlayer.isInWatchLater ? "clock.fill" : "clock")
+                Image(systemName: self.youtubePlayer.options.isInWatchLater ? "clock.fill" : "clock")
                     .font(.system(size: 15, weight: .regular))
                     .frame(width: 16, height: 16)
-                    .foregroundStyle(self.youtubePlayer.isInWatchLater ? Self.brandAccent : .primary)
+                    .foregroundStyle(self.youtubePlayer.options.isInWatchLater ? Self.brandAccent : .primary)
                     .contentTransition(.symbolEffect(.replace))
             }
         )
-        .symbolEffect(.bounce, value: self.youtubePlayer.isInWatchLater)
+        .symbolEffect(.bounce, value: self.youtubePlayer.options.isInWatchLater)
         .disabled(self.youtubePlayer.currentVideo == nil)
     }
 
@@ -497,14 +497,14 @@ struct YouTubePlayerBar: View {
 
     private var compactCaptionsMenu: some View {
         PlayerBarIconMenu(
-            isSelected: self.youtubePlayer.activeCaptionLanguageCode != nil,
+            isSelected: self.youtubePlayer.options.media.activeCaptionLanguageCode != nil,
             accessibilityID: AccessibilityID.YouTubeContent.captionsButton,
             accessibilityLabel: String(localized: "Closed captions")
         ) {
             Picker(String(localized: "Closed captions"), selection: self.captionSelection) {
                 Text("Off", comment: "Captions off menu item")
                     .tag(String?.none)
-                ForEach(self.youtubePlayer.captionTracks) { track in
+                ForEach(self.youtubePlayer.options.media.captionTracks) { track in
                     Text(track.displayName)
                         .tag(String?.some(track.languageCode))
                 }
@@ -512,10 +512,10 @@ struct YouTubePlayerBar: View {
             .pickerStyle(.inline)
             .labelsHidden()
         } icon: {
-            Image(systemName: self.youtubePlayer.activeCaptionLanguageCode == nil ? "captions.bubble" : "captions.bubble.fill")
+            Image(systemName: self.youtubePlayer.options.media.activeCaptionLanguageCode == nil ? "captions.bubble" : "captions.bubble.fill")
                 .font(.system(size: 16, weight: .regular))
                 .frame(width: 16, height: 16)
-                .foregroundStyle(self.youtubePlayer.activeCaptionLanguageCode == nil ? .primary : Self.brandAccent)
+                .foregroundStyle(self.youtubePlayer.options.media.activeCaptionLanguageCode == nil ? .primary : Self.brandAccent)
         }
         .disabled(self.youtubePlayer.currentVideo == nil)
     }
@@ -527,8 +527,8 @@ struct YouTubePlayerBar: View {
             accessibilityLabel: String(localized: "Playback speed")
         ) {
             Picker(String(localized: "Playback speed"), selection: self.playbackRateSelection) {
-                ForEach(YouTubePlayerService.playbackRateOptions, id: \.self) { rate in
-                    Text(verbatim: YouTubePlayerService.playbackRateDisplayName(rate))
+                ForEach(YouTubeVideoOptions.playbackRateOptions, id: \.self) { rate in
+                    Text(verbatim: YouTubeVideoOptions.playbackRateDisplayName(rate))
                         .tag(rate)
                 }
             }
@@ -548,9 +548,9 @@ struct YouTubePlayerBar: View {
             accessibilityID: AccessibilityID.YouTubeContent.qualityButton,
             accessibilityLabel: String(localized: "Video settings")
         ) {
-            if self.youtubePlayer.audioTracks.count > 1 {
+            if self.youtubePlayer.options.media.audioTracks.count > 1 {
                 Picker(String(localized: "Audio track"), selection: self.audioTrackSelection) {
-                    ForEach(self.youtubePlayer.audioTracks) { track in
+                    ForEach(self.youtubePlayer.options.media.audioTracks) { track in
                         Text(track.displayName).tag(track.id)
                     }
                 }
@@ -559,9 +559,9 @@ struct YouTubePlayerBar: View {
                 .accessibilityIdentifier(AccessibilityID.YouTubeContent.audioTrackMenu)
             }
 
-            if !self.youtubePlayer.qualityLevels.isEmpty {
+            if !self.youtubePlayer.options.media.qualityLevels.isEmpty {
                 Picker(String(localized: "Video quality"), selection: self.qualitySelection) {
-                    ForEach(self.youtubePlayer.qualityLevels, id: \.self) { level in
+                    ForEach(self.youtubePlayer.options.media.qualityLevels, id: \.self) { level in
                         Text(YouTubeQuality.displayName(for: level))
                             .tag(level)
                     }
@@ -574,20 +574,20 @@ struct YouTubePlayerBar: View {
                 .frame(width: 16, height: 16)
                 .foregroundStyle(.primary)
         }
-        .disabled(self.youtubePlayer.qualityLevels.isEmpty && self.youtubePlayer.audioTracks.count < 2)
+        .disabled(self.youtubePlayer.options.media.qualityLevels.isEmpty && self.youtubePlayer.options.media.audioTracks.count < 2)
     }
 
     private var audioTrackSelection: Binding<String> {
         Binding(
-            get: { self.youtubePlayer.activeAudioTrackID ?? "" },
+            get: { self.youtubePlayer.options.media.activeAudioTrackID ?? "" },
             set: { self.youtubePlayer.selectAudioTrack(id: $0) }
         )
     }
 
     private var captionSelection: Binding<String?> {
         Binding(
-            get: { self.youtubePlayer.activeCaptionLanguageCode },
-            set: { self.youtubePlayer.selectCaptionTrack(languageCode: $0) }
+            get: { self.youtubePlayer.options.media.activeCaptionLanguageCode },
+            set: { self.youtubePlayer.options.selectCaptionTrack(languageCode: $0) }
         )
     }
 
@@ -600,8 +600,8 @@ struct YouTubePlayerBar: View {
 
     private var qualitySelection: Binding<String> {
         Binding(
-            get: { self.youtubePlayer.userPinnedQuality ?? "auto" },
-            set: { self.youtubePlayer.selectQuality($0) }
+            get: { self.youtubePlayer.options.userPinnedQuality ?? "auto" },
+            set: { self.youtubePlayer.options.selectQuality($0) }
         )
     }
 
@@ -664,7 +664,7 @@ struct YouTubePlayerBar: View {
 
     private var chapterProgressMarkers: [PlayerBarProgressMarker] {
         guard self.canSeek else { return [] }
-        return self.youtubePlayer.chapters.compactMap { chapter in
+        return self.youtubePlayer.options.chapters.compactMap { chapter in
             guard chapter.startTime > 0, chapter.startTime < self.youtubePlayer.duration else { return nil }
             return PlayerBarProgressMarker(
                 id: chapter.id,
@@ -678,7 +678,7 @@ struct YouTubePlayerBar: View {
     private var chapterProgressSegments: [PlayerBarProgressSegment] {
         guard self.canSeek else { return [] }
         return Self.chapterProgressSegments(
-            chapters: self.youtubePlayer.chapters,
+            chapters: self.youtubePlayer.options.chapters,
             duration: self.youtubePlayer.duration
         )
     }
