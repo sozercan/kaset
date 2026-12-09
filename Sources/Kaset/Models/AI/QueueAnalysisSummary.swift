@@ -15,34 +15,20 @@ struct QueueAnalysisSummary: Equatable {
 
     @Guide(description: "A concise 3-5 sentence analysis of the queue's flow, taste, and momentum. Natural prose only.")
     let summary: String
-
-    var displayText: String {
-        self.summary.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
 }
 
 @available(macOS 26.0, *)
 extension QueueAnalysisSummary.PartiallyGenerated {
     var displayText: String? {
-        if let summary, !summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return summary.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = { (text: String?) in text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "" }
+        if !trimmed(self.summary).isEmpty {
+            return trimmed(self.summary)
         }
-
-        var parts: [String] = []
-
-        if let opening, !opening.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            parts.append(opening.trimmingCharacters(in: .whitespacesAndNewlines))
-        }
-
-        if let vibe, !vibe.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            parts.append("Vibe: \(vibe.trimmingCharacters(in: .whitespacesAndNewlines)).")
-        }
-
-        if let highlights, !highlights.isEmpty {
-            parts.append(highlights.joined(separator: ", "))
-        }
-
-        guard !parts.isEmpty else { return nil }
-        return parts.joined(separator: " ")
+        let parts = [
+            trimmed(self.opening),
+            trimmed(self.vibe).isEmpty ? "" : "Vibe: \(trimmed(self.vibe)).",
+            self.highlights?.joined(separator: ", ") ?? "",
+        ].filter { !$0.isEmpty }
+        return parts.isEmpty ? nil : parts.joined(separator: " ")
     }
 }

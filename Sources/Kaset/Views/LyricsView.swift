@@ -515,7 +515,7 @@ struct LyricsView: View {
                 self.logger.info("Generated lyrics explanation: mood=\(mood), themes=\(themes.joined(separator: ", "))")
             }
         } catch {
-            if let message = AIErrorHandler.handleAndMessage(error, context: "lyrics explanation") {
+            if let message = AIError.message(for: error, context: "lyrics explanation") {
                 self.explanationError = message
             }
         }
