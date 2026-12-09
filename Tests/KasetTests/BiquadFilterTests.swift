@@ -12,13 +12,14 @@ struct BiquadFilterTests {
         case highShelf(Float, Float)
 
         func make() -> BiquadFilter {
-            let filter = BiquadFilter()
-            switch self {
-            case .flat: break
-            case let .peaking(hz, gain): filter.setPeakingEQ(frequency: hz, q: 1, gainDB: gain, sampleRate: BiquadFilterTests.sampleRate)
-            case let .lowShelf(hz, gain): filter.setLowShelf(frequency: hz, slope: 0.71, gainDB: gain, sampleRate: BiquadFilterTests.sampleRate)
-            case let .highShelf(hz, gain): filter.setHighShelf(frequency: hz, slope: 0.71, gainDB: gain, sampleRate: BiquadFilterTests.sampleRate)
+            let (band, gain): (EQBand, Float) = switch self {
+            case .flat: (EQBand(frequencyHz: 1000, q: 1, type: .peaking), 0)
+            case let .peaking(hz, gain): (EQBand(frequencyHz: hz, q: 1, type: .peaking), gain)
+            case let .lowShelf(hz, gain): (EQBand(frequencyHz: hz, q: 0.71, type: .lowShelf), gain)
+            case let .highShelf(hz, gain): (EQBand(frequencyHz: hz, q: 0.71, type: .highShelf), gain)
             }
+            let filter = BiquadFilter(band: band)
+            filter.configure(gainDB: gain, sampleRate: BiquadFilterTests.sampleRate)
             return filter
         }
     }
@@ -87,24 +88,11 @@ struct BiquadFilterTests {
         #expect((stereo[0].suffix(1024).map(abs).max() ?? 0) > 1.5)
     }
 
-    @Test("A reserved triple-buffer slot survives writer wraparound")
-    func tripleBufferReservedSlot() {
-        let buffer = TripleBuffer(0)
-        buffer.publish(1)
-        let snapshot = buffer.read {
-            for value in 2 ... 7 {
-                buffer.publish(value)
-            }
-        }
-        #expect(snapshot == 1)
-        #expect(buffer.read() == 7)
-    }
-
     @Test("Filters publish the latest coefficients", arguments: [6, -6] as [Float])
     func filterPublishesLatestTargets(gain: Float) {
         let filter = Shape.peaking(1000, -gain).make()
-        filter.setPeakingEQ(frequency: 1000, q: 1, gainDB: gain, sampleRate: Self.sampleRate)
-        #expect(filter.targets.read() == Shape.peaking(1000, gain).make().targets.read())
+        filter.configure(gainDB: gain, sampleRate: Self.sampleRate)
+        #expect(filter.target.withLock { $0 } == Shape.peaking(1000, gain).make().target.withLock { $0 })
     }
 }
 
@@ -131,7 +119,7 @@ struct EqualizerRenderTests {
         }
         for _ in 0 ..< blocks {
             pointers.prefix(channels).forEach { $0.update(from: dry, count: frames) }
-            engine.performRender(inputBuffers: inList.unsafePointer, frameCount: UInt32(frames), outputBuffers: outList.unsafeMutablePointer)
+            engine.performRender(input: inList.unsafePointer, output: outList.unsafeMutablePointer, frameCount: frames)
         }
         return pointers.suffix(channels).map { output in (0 ..< frames).map { output[$0] - dry[$0] } }
     }
@@ -141,7 +129,7 @@ struct EqualizerRenderTests {
         let engine = EqualizerAudioEngine()
         let settings = Self.settings(enabled: false, gainDB: -6)
         engine.apply(settings: settings)
-        #expect(engine.parameters.read() == .init(preampLinear: powf(10, (settings.preampDB + settings.autoTrimDB) / 20), wetMixTarget: 0))
+        #expect(engine.parameters.withLock { $0 } == .init(preampLinear: powf(10, (settings.preampDB + settings.autoTrimDB) / 20), wetMixTarget: 0))
     }
 
     @Test("Disabled EQ crossfades to the dry signal", arguments: [1, 2])

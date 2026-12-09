@@ -7,35 +7,13 @@ import Testing
 struct EqualizerServiceTests {
     typealias StartFailure = EqualizerAudioEngine.StartFailure
 
-    struct StatusCase: Sendable, CustomTestStringConvertible {
-        let failure: StartFailure?
-        let expected: String
-        var testDescription: String {
-            "\(String(describing: self.failure)) → \(self.expected)"
-        }
-    }
-
-    nonisolated static let statusCases = [
-        StatusCase(failure: nil, expected: "active"),
-        StatusCase(failure: .tap(.noAudioSource), expected: "standby"),
-        StatusCase(failure: .tap(.tapCreation(-1)), expected: "permissionNeeded"),
-        StatusCase(failure: .tap(.permissionDenied), expected: "permissionNeeded"),
-        StatusCase(failure: .invalidTapFormat, expected: "error"),
+    nonisolated static let statusCases: [(StartFailure?, EqualizerService.Status)] = [
+        (nil, .active),
+        (.noAudioSource, .standby),
+        (.tapCreation(-1), .permissionNeeded),
+        (.permissionDenied, .permissionNeeded),
+        (.invalidTapFormat, .error(StartFailure.invalidTapFormat.userFacingMessage)),
     ]
-
-    private static func kind(_ status: EqualizerService.Status) -> String {
-        switch status {
-        case .off: "off"
-        case .active: "active"
-        case .standby: "standby"
-        case .permissionNeeded: "permissionNeeded"
-        case let .error(message): message == StartFailure.invalidTapFormat.userFacingMessage ? "error" : "unexpected"
-        }
-    }
-
-    private static func isPermissionNeeded(_ status: EqualizerService.Status) -> Bool {
-        self.kind(status) == "permissionNeeded"
-    }
 
     @Test("Edits replace, clamp, and mark presets as expected")
     func settingsEdits() {
@@ -64,14 +42,14 @@ struct EqualizerServiceTests {
     }
 
     @Test("Enabling maps each engine start result to a status", arguments: Self.statusCases)
-    func enablingReportsStatus(_ testCase: StatusCase) {
-        let harness = EqualizerHarness(testCase.failure.map { .failure($0) } ?? .success(()))
+    func enablingReportsStatus(failure: StartFailure?, expected: EqualizerService.Status) {
+        let harness = EqualizerHarness(failure)
         harness.service.apply(preset: .jazz)
         harness.service.setEnabled(true)
         #expect(harness.engine.startCallCount == 1)
         #expect(harness.service.settings.isEnabled)
-        #expect(Self.kind(harness.service.status) == testCase.expected)
-        #expect(harness.engine.lastAppliedSettings?.preset == (testCase.failure == nil ? .jazz : nil))
+        #expect(harness.service.status == expected)
+        #expect(harness.engine.lastAppliedSettings?.preset == (failure == nil ? .jazz : nil))
         harness.service.setEnabled(false)
         #expect(harness.service.status == .off)
         #expect(harness.engine.stopCallCount >= 1)
@@ -86,7 +64,7 @@ struct EqualizerServiceTests {
         #expect(harness.permissionRequests == 1)
         #expect(harness.engine.startCallCount == (granted ? 1 : 0))
         #expect(harness.service.settings.isEnabled)
-        #expect(granted ? harness.service.status == .active : Self.isPermissionNeeded(harness.service.status))
+        #expect(granted ? harness.service.status == .active : harness.service.status == .permissionNeeded)
     }
 
     @Test("Launching with a persisted enabled state never prompts")
@@ -94,16 +72,16 @@ struct EqualizerServiceTests {
         let harness = EqualizerHarness()
         harness.permission = false
         try harness.persist(EQSettings(isEnabled: true, preampDB: 0, bandGainsDB: [], preset: .flat))
-        #expect(Self.isPermissionNeeded(harness.service.status))
+        #expect(harness.service.status == .permissionNeeded)
         #expect(harness.permissionRequests == 0)
         #expect(harness.engine.startCallCount == 0)
     }
 
     @Test("Retrying after a permission failure starts the engine once")
     func retryAfterPermissionRestore() async {
-        let harness = EqualizerHarness(.failure(.tap(.tapCreation(-1))))
+        let harness = EqualizerHarness(.tapCreation(-1))
         harness.service.setEnabled(true)
-        harness.engine.startResult = .success(())
+        harness.engine.startFailure = nil
         for _ in 0 ..< 5 {
             harness.service.retryStartIfEnabled()
         }
@@ -122,7 +100,7 @@ struct EqualizerServiceTests {
 
     @Test("Rescans during playback stop after the retry limit")
     func rescansStopAfterLimit() async {
-        let harness = EqualizerHarness(.failure(.tap(.noAudioSource)), playing: true)
+        let harness = EqualizerHarness(.noAudioSource, playing: true)
         harness.service.setEnabled(true)
         harness.service.retryStartIfEnabled()
         #expect(await harness.waitUntil { harness.engine.startCallCount == 7 })
@@ -133,17 +111,17 @@ struct EqualizerServiceTests {
 
     @Test("A rescan starts the engine once WebKit's audio process appears")
     func rescanFindsAudioProcess() async {
-        let harness = EqualizerHarness(.failure(.tap(.noAudioSource)), playing: true)
+        let harness = EqualizerHarness(.noAudioSource, playing: true)
         harness.service.setEnabled(true)
         #expect(await harness.waitUntil { harness.engine.startCallCount >= 3 })
         #expect(harness.service.status == .standby)
-        harness.engine.startResult = .success(())
+        harness.engine.startFailure = nil
         #expect(await harness.waitUntil { harness.service.status == .active })
     }
 
     @Test("Rescans stop when playback stops")
     func rescansStopWithPlayback() async {
-        let harness = EqualizerHarness(.failure(.tap(.noAudioSource)), playing: true)
+        let harness = EqualizerHarness(.noAudioSource, playing: true)
         harness.service.setEnabled(true)
         #expect(await harness.waitUntil { harness.engine.startCallCount >= 2 })
         harness.playing = false
@@ -154,11 +132,11 @@ struct EqualizerServiceTests {
 
     @Test("A missed scan after permission is granted clears the permission warning")
     func missedScanClearsPermissionWarning() async {
-        let harness = EqualizerHarness(.failure(.tap(.noAudioSource)), playing: true)
+        let harness = EqualizerHarness(.noAudioSource, playing: true)
         harness.permission = false
         harness.grantOnRequest = false
         harness.service.setEnabled(true)
-        #expect(Self.isPermissionNeeded(harness.service.status))
+        #expect(harness.service.status == .permissionNeeded)
         harness.permission = true
         harness.service.retryStartIfEnabled()
         #expect(await harness.waitUntil { harness.engine.startCallCount >= 1 })
@@ -178,18 +156,17 @@ struct EqualizerServiceTests {
         }
         #expect(inferred == (progress >= 8))
         #expect(harness.service.settings.isEnabled)
-        #expect(inferred ? Self.isPermissionNeeded(harness.service.status) : harness.service.status == .active)
+        #expect(inferred ? harness.service.status == .permissionNeeded : harness.service.status == .active)
         harness.service.setEnabled(false)
     }
 
     @Test("Settings persist, including enabled intent after a permission failure")
-    func persistence() async {
-        let harness = EqualizerHarness(.failure(.tap(.tapCreation(-1))))
+    func persistence() {
+        let harness = EqualizerHarness(.tapCreation(-1))
         harness.service.apply(preset: .rock)
         harness.service.setPreamp(-2)
         harness.service.setGain(forBandAt: 1, to: 3.5)
         harness.service.setEnabled(true)
-        await harness.service.awaitPendingPersistence()
         let revived = harness.makeService(engine: MockEqualizerAudioEngine()).settings
         #expect(revived.preset == .custom)
         #expect(revived.preampDB == -2)
