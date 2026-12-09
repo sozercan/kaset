@@ -8,7 +8,7 @@ struct ExtensionAndLoginReadinessTests {
     @Test("Restart helper arguments avoid shell interpolation for special paths")
     func restartHelperArgumentsAreSafe() {
         let specialURL = URL(fileURLWithPath: "/Applications/Kaset's \"Beta\" $(id)/Kaset.app")
-        let args = ExtensionsSettingsView.restartHelperArguments(pid: 4242, bundleURL: specialURL)
+        let args = ExtensionsSettingsModel.restartHelperArguments(pid: 4242, bundleURL: specialURL)
 
         #expect(args.count == 5)
         #expect(args[0] == "-c")

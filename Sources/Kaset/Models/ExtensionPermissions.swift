@@ -14,6 +14,11 @@ struct ExtensionPermissions: Codable, Equatable {
         ).sorted()
     }
 
+    @MainActor
+    static func read(at url: URL) async throws -> ExtensionPermissions {
+        try await ExtensionPermissions(webExtension: WKWebExtension(resourceBaseURL: url))
+    }
+
     var requestsPageAccess: Bool {
         !self.websitePatterns.isEmpty || self.permissions.contains("activeTab") || self.permissions.contains("scripting")
     }
@@ -103,16 +108,28 @@ struct ExtensionPermissionReview: Identifiable {
     var updateVersion: String?
 }
 
-enum ExtensionConsentError: LocalizedError {
+enum ExtensionError: LocalizedError, Equatable {
+    case manifestMissing
+    case manifestUnreadable
+    case storageUnavailable
     case unavailable
     case accessChanged
+    case releaseUnavailable
+    case downloadFailed
+    case checksumMismatch
+    case invalidArchive
 
     var errorDescription: String? {
         switch self {
-        case .unavailable:
-            String(localized: "The extension could not be read. Remove it and add it again.")
-        case .accessChanged:
-            String(localized: "The extension's access changed. Review it again before enabling it.")
+        case .manifestMissing: "manifest.json not found in the selected folder."
+        case .manifestUnreadable: "Could not read or parse manifest.json."
+        case .storageUnavailable: "Could not determine the extensions storage location."
+        case .unavailable: String(localized: "The extension could not be read. Remove it and add it again.")
+        case .accessChanged: String(localized: "The extension's access changed. Review it again before enabling it.")
+        case .releaseUnavailable: String(localized: "No compatible release was found for this extension.")
+        case .downloadFailed: String(localized: "The extension could not be downloaded. Check your connection and try again.")
+        case .checksumMismatch: String(localized: "The downloaded extension did not match its published checksum.")
+        case .invalidArchive: String(localized: "The downloaded extension could not be opened.")
         }
     }
 }

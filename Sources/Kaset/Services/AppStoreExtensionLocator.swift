@@ -7,12 +7,8 @@ protocol AppStoreExtensionLocating: Sendable {
 }
 
 extension AppStoreExtensionLocating {
-    func resourcesURLs(for sources: [AppStoreExtensionSource]) -> [AppStoreExtensionSource: URL] {
-        var found: [AppStoreExtensionSource: URL] = [:]
-        for source in sources {
-            found[source] = self.resourcesURL(for: source)
-        }
-        return found
+    func resourcesURLs(for sources: [AppStoreExtensionSource]) -> [AppStoreExtensionSource: URL?] {
+        Dictionary(sources.map { ($0, self.resourcesURL(for: $0)) }) { first, _ in first }
     }
 }
 
