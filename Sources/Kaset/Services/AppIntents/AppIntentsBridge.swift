@@ -184,26 +184,41 @@ final class AppIntentsBridge {
         songs.first { $0.isPlayable && !$0.videoId.isEmpty }
     }
 
+    var knownPlaylists: [Playlist] {
+        let library = self.library.playablePlaylists.filter { !LikedMusicPlaylist.matches(id: $0.id) }
+        return self.isSignedIn ? [LikedMusicPlaylist.playlist] + library : library
+    }
+
     func searchSongs(matching query: String) async throws -> [Song] {
         try await self.search(query) { try await $0.search($1, filter: .songs).songs.filter(\.isPlayable) }
     }
 
-    func searchPlaylists(matching query: String) async throws -> [Playlist] {
-        try await self.search(query) { try await $0.search($1, filter: .playlists).playlists }
+    func playlists(matching query: String) async throws -> [Playlist] {
+        let found = try await self.search(query) { try await $0.search($1, filter: .playlists).playlists }
+        return Self.merge(self.knownPlaylists.filter { Self.title($0.title, matches: query) }, found, id: \.id)
     }
 
-    func searchAlbums(matching query: String) async throws -> [Album] {
-        try await self.search(query) { try await $0.search($1, filter: .albums).albums.filter(\.hasNavigableId) }
+    func albums(matching query: String) async throws -> [Album] {
+        let found = try await self.search(query) { try await $0.search($1, filter: .albums).albums.filter(\.hasNavigableId) }
+        let saved = self.library.playableAlbums.filter { Self.title($0.title, matches: query) || Self.title($0.artistsDisplay, matches: query) }
+        return Self.merge(saved, found, id: \.id)
     }
 
-    private func search<Item>(
-        _ query: String,
-        _ fetch: (any YTMusicClientProtocol, String) async throws -> [Item]
-    ) async throws -> [Item] {
+    private func search<Item>(_ query: String, _ fetch: (any YTMusicClientProtocol, String) async throws -> [Item]) async throws -> [Item] {
         let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard self.environment.isMusicEnabled(), !query.isEmpty, let client else { return [] }
         let results = try await fetch(client, query)
         return self.environment.isMusicEnabled() ? results : []
+    }
+
+    static func title(_ title: String, matches query: String) -> Bool {
+        let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        return !query.isEmpty && title.range(of: query, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+    }
+
+    private static func merge<Item>(_ preferred: [Item], _ others: [Item], id: (Item) -> String) -> [Item] {
+        var seen = Set(preferred.map(id))
+        return preferred + others.filter { seen.insert(id($0)).inserted }
     }
 
     func song(videoId: String) async -> Song? {

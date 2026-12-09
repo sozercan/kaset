@@ -1,16 +1,43 @@
 import Foundation
+import os
 
 final class BiquadFilter {
     struct Coefficients: Equatable {
-        var b0: Double
-        var b1: Double
-        var b2: Double
-        var a1: Double
-        var a2: Double
+        var b0: Double, b1: Double, b2: Double, a1: Double, a2: Double
 
-        static let identity = Self(b0: 1, b1: 0, b2: 0, a1: 0, a2: 0)
+        init() {
+            (self.b0, self.b1, self.b2, self.a1, self.a2) = (1, 0, 0, 0, 0)
+        }
 
-        fileprivate mutating func approach(_ target: Self, alpha: Double) {
+        init?(band: EQBand, gainDB: Float, sampleRate: Float) {
+            guard sampleRate > 0, band.frequencyHz > 0, band.q > 0 else { return nil }
+            let omega = 2 * Double.pi * Double(band.frequencyHz) / Double(sampleRate)
+            let (a, cosW, sinW) = (pow(10, Double(gainDB) / 40), cos(omega), sin(omega))
+            let raw = switch band.type {
+            case .peaking: Self.peaking(a: a, cosW: cosW, alpha: sinW / (2 * Double(band.q)))
+            case .lowShelf: Self.shelf(sign: 1, a: a, cosW: cosW, sinW: sinW, slope: Double(band.q))
+            case .highShelf: Self.shelf(sign: -1, a: a, cosW: cosW, sinW: sinW, slope: Double(band.q))
+            }
+            let a0 = raw[3]
+            guard a0.isFinite, abs(a0) > 1e-10 else { return nil }
+            (self.b0, self.b1, self.b2, self.a1, self.a2) = (raw[0] / a0, raw[1] / a0, raw[2] / a0, raw[4] / a0, raw[5] / a0)
+        }
+
+        private static func peaking(a: Double, cosW: Double, alpha: Double) -> [Double] {
+            [1 + alpha * a, -2 * cosW, 1 - alpha * a, 1 + alpha / a, -2 * cosW, 1 - alpha / a]
+        }
+
+        private static func shelf(sign: Double, a: Double, cosW: Double, sinW: Double, slope: Double) -> [Double] {
+            let alpha = sinW / 2 * sqrt((a + 1 / a) * (1 / min(slope, 1) - 1) + 2)
+            let (plus, minus, root) = (a + 1, sign * (a - 1), 2 * sqrt(a) * alpha)
+            return [
+                a * (plus - minus * cosW + root), 2 * a * (minus - plus * cosW), a * (plus - minus * cosW - root),
+                plus + minus * cosW + root, -2 * (minus + plus * cosW), plus + minus * cosW - root,
+            ]
+        }
+
+        fileprivate mutating func approach(_ target: Self) {
+            let alpha = 0.004
             self.b0 += (target.b0 - self.b0) * alpha
             self.b1 += (target.b1 - self.b1) * alpha
             self.b2 += (target.b2 - self.b2) * alpha
@@ -19,97 +46,42 @@ final class BiquadFilter {
         }
     }
 
-    private struct Delay {
-        var z1: Double = 0
-        var z2: Double = 0
+    let band: EQBand
+    let target = OSAllocatedUnfairLock(initialState: Coefficients())
+    private var current = Coefficients()
+    private var latest = Coefficients()
+    private var delays = [(0.0, 0.0), (0.0, 0.0)]
+
+    init(band: EQBand) {
+        self.band = band
     }
 
-    private static let smoothingAlpha: Double = 0.004
-
-    let targets = TripleBuffer(Coefficients.identity)
-    private var current = Coefficients.identity
-    private var left = Delay()
-    private var right = Delay()
-
-    private struct Terms {
-        let a: Double
-        let cosW: Double
-        let sinW: Double
-
-        init?(_ frequency: Float, _ gainDB: Float, _ sampleRate: Float) {
-            guard sampleRate > 0, frequency > 0 else { return nil }
-            let omega = 2 * Double.pi * Double(frequency) / Double(sampleRate)
-            self.a = pow(10, Double(gainDB) / 40)
-            self.cosW = cos(omega)
-            self.sinW = sin(omega)
-        }
-    }
-
-    func setPeakingEQ(frequency: Float, q: Float, gainDB: Float, sampleRate: Float) {
-        guard q > 0, let t = Terms(frequency, gainDB, sampleRate) else { return }
-        let alpha = t.sinW / (2 * Double(q))
-        self.install([1 + alpha * t.a, -2 * t.cosW, 1 - alpha * t.a, 1 + alpha / t.a, -2 * t.cosW, 1 - alpha / t.a])
-    }
-
-    func setLowShelf(frequency: Float, slope: Float, gainDB: Float, sampleRate: Float) {
-        self.setShelf(sign: 1, frequency: frequency, slope: slope, gainDB: gainDB, sampleRate: sampleRate)
-    }
-
-    func setHighShelf(frequency: Float, slope: Float, gainDB: Float, sampleRate: Float) {
-        self.setShelf(sign: -1, frequency: frequency, slope: slope, gainDB: gainDB, sampleRate: sampleRate)
+    func configure(gainDB: Float, sampleRate: Float) {
+        guard let coefficients = Coefficients(band: self.band, gainDB: gainDB, sampleRate: sampleRate) else { return }
+        self.target.withLock { $0 = coefficients }
     }
 
     func process(_ left: UnsafeMutablePointer<Float>, _ right: UnsafeMutablePointer<Float>?, frameCount: Int) {
-        let target = self.targets.read()
-        let end = Self.run(left, frameCount, from: self.current, toward: target, delay: &self.left)
+        self.latest = self.target.withLockIfAvailable { $0 } ?? self.latest
+        let end = self.run(left, frameCount, toward: self.latest, channel: 0)
         if let right {
-            _ = Self.run(right, frameCount, from: self.current, toward: target, delay: &self.right)
+            _ = self.run(right, frameCount, toward: self.latest, channel: 1)
         }
         self.current = end
     }
 
-    private static func run(
-        _ samples: UnsafeMutablePointer<Float>,
-        _ frameCount: Int,
-        from start: Coefficients,
-        toward target: Coefficients,
-        delay: inout Delay
-    ) -> Coefficients {
-        var c = start
-        var (z1, z2) = (delay.z1, delay.z2)
+    private func run(_ samples: UnsafeMutablePointer<Float>, _ frameCount: Int, toward target: Coefficients, channel: Int) -> Coefficients {
+        var c = self.current
+        var (z1, z2) = self.delays[channel]
         for index in 0 ..< frameCount {
-            c.approach(target, alpha: self.smoothingAlpha)
+            c.approach(target)
             let x = Double(samples[index])
             let y = c.b0 * x + z1
             z1 = c.b1 * x - c.a1 * y + z2
             z2 = c.b2 * x - c.a2 * y
             samples[index] = Float(y)
         }
-        delay = Delay(z1: z1, z2: z2)
+        self.delays[channel] = (z1, z2)
         return c
-    }
-
-    private func setShelf(sign: Double, frequency: Float, slope: Float, gainDB: Float, sampleRate: Float) {
-        guard slope > 0, let t = Terms(frequency, gainDB, sampleRate) else { return }
-        let a = t.a
-        let alpha = t.sinW / 2 * sqrt((a + 1 / a) * (1 / min(Double(slope), 1) - 1) + 2)
-        let plus = a + 1
-        let minus = sign * (a - 1)
-        let twoSqrtAAlpha = 2 * sqrt(a) * alpha
-        self.install([
-            a * (plus - minus * t.cosW + twoSqrtAAlpha),
-            2 * a * (minus - plus * t.cosW),
-            a * (plus - minus * t.cosW - twoSqrtAAlpha),
-            plus + minus * t.cosW + twoSqrtAAlpha,
-            -2 * (minus + plus * t.cosW),
-            plus + minus * t.cosW - twoSqrtAAlpha,
-        ])
-    }
-
-    private func install(_ raw: [Double]) {
-        let a0 = raw[3]
-        guard a0.isFinite, abs(a0) > 1e-10 else { return }
-        let scale = 1 / a0
-        self.targets.publish(Coefficients(b0: raw[0] * scale, b1: raw[1] * scale, b2: raw[2] * scale, a1: raw[4] * scale, a2: raw[5] * scale))
     }
 }

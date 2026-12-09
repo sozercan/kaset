@@ -1,9 +1,9 @@
 import Foundation
 
-protocol EqualizerAudioEngineProtocol: AnyObject {
+protocol EqualizerAudioOutput: AnyObject {
     var isRunning: Bool { get }
     var hasObservedAudio: Bool { get }
-    func start() -> Result<Void, EqualizerAudioEngine.StartFailure>
+    func start() throws(EqualizerAudioEngine.StartFailure)
     func stop()
     func apply(settings: EQSettings)
 }

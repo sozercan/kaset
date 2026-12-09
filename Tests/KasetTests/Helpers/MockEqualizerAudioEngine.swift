@@ -1,22 +1,24 @@
 import Foundation
 @testable import Kaset
 
-final class MockEqualizerAudioEngine: EqualizerAudioEngineProtocol {
-    var startResult: Result<Void, EqualizerAudioEngine.StartFailure>
+final class MockEqualizerAudioEngine: EqualizerAudioOutput {
+    var startFailure: EqualizerAudioEngine.StartFailure?
     var hasObservedAudio = true
     private(set) var isRunning = false
     private(set) var startCallCount = 0
     private(set) var stopCallCount = 0
     private(set) var lastAppliedSettings: EQSettings?
 
-    init(startResult: Result<Void, EqualizerAudioEngine.StartFailure> = .success(())) {
-        self.startResult = startResult
+    init(startFailure: EqualizerAudioEngine.StartFailure? = nil) {
+        self.startFailure = startFailure
     }
 
-    func start() -> Result<Void, EqualizerAudioEngine.StartFailure> {
+    func start() throws(EqualizerAudioEngine.StartFailure) {
         self.startCallCount += 1
-        self.isRunning = (try? self.startResult.get()) != nil
-        return self.startResult
+        self.isRunning = self.startFailure == nil
+        if let startFailure {
+            throw startFailure
+        }
     }
 
     func stop() {
@@ -37,13 +39,11 @@ final class EqualizerHarness {
     var grantOnRequest = true
     private(set) var permissionRequests = 0
     let engine: MockEqualizerAudioEngine
-    let defaults: UserDefaults
+    let defaults = UserDefaults(suiteName: "EqualizerHarness.\(UUID().uuidString)") ?? .standard
     private(set) lazy var service = self.makeService()
 
-    init(_ startResult: Result<Void, EqualizerAudioEngine.StartFailure> = .success(()), playing: Bool = false) {
-        let suite = "EqualizerHarness.\(UUID().uuidString)"
-        self.defaults = UserDefaults(suiteName: suite) ?? .standard
-        self.engine = MockEqualizerAudioEngine(startResult: startResult)
+    init(_ startFailure: EqualizerAudioEngine.StartFailure? = nil, playing: Bool = false) {
+        self.engine = MockEqualizerAudioEngine(startFailure: startFailure)
         self.playing = playing
     }
 
@@ -53,7 +53,11 @@ final class EqualizerHarness {
         options.playbackProgress = { [weak self] in self?.progress ?? 0 }
         options.isFeatureAvailable = { true }
         options.hasCapturePermission = { [weak self] in self?.permission ?? false }
-        options.requestCapturePermission = { [weak self] in self?.requestPermission() ?? false }
+        options.requestCapturePermission = { [weak self] in
+            self?.permissionRequests += 1
+            self?.permission = self?.grantOnRequest ?? false
+            return self?.grantOnRequest ?? false
+        }
         options.scanRetryInterval = .milliseconds(10)
         options.tapVerificationPollInterval = .milliseconds(20)
         options.retryStartDelay = .milliseconds(15)
@@ -73,11 +77,5 @@ final class EqualizerHarness {
             try? await Task.sleep(for: .milliseconds(5))
         }
         return false
-    }
-
-    private func requestPermission() -> Bool {
-        self.permissionRequests += 1
-        self.permission = self.grantOnRequest
-        return self.grantOnRequest
     }
 }

@@ -28,26 +28,21 @@ final class GitHubExtensionReleaseClientTests {
             release("2.0", digest: "sha256:ABC123"),
         ]
         let expected = try ExtensionRelease(version: "2.0", assetURL: #require(URL(string: "https://github.com/a/b/2.0.zip")), assetSize: 42, sha256: "ABC123")
-        #expect(GitHubExtensionReleaseClient.latestRelease(in: releases, matching: .exact("SafariExtension.zip")) == expected)
+        #expect(GitHubExtensionReleaseClient.latestRelease(in: releases, assetSuffix: "/SafariExtension.zip") == expected)
+        let suffixed: JSON = [release("1.1", name: "uBOLite_1.1.chromium.zip", digest: "sha256:ABC123"), release("1.0", name: "uBOLite_1.0.safari.zip", digest: "sha256:ABC123")]
+        #expect(GitHubExtensionReleaseClient.latestRelease(in: suffixed, assetSuffix: ".safari.zip")?.version == "1.0")
     }
 
-    @Test("Archive totals, suffix matching, checksums, and App Store links")
+    @Test("Archive totals and checksums")
     func helpers() {
         let totals = GitHubExtensionReleaseClient.archiveTotals(fromZipInfo: "1012 files, 42067104 bytes uncompressed, 8888415 bytes compressed:  78.9%\n")
         #expect(totals?.entries == 1012 && totals?.bytes == 42_067_104)
         #expect(GitHubExtensionReleaseClient.archiveTotals(fromZipInfo: "1 file, 12 bytes uncompressed, 12 bytes compressed:  0.0%")?.entries == 1)
         #expect(GitHubExtensionReleaseClient.archiveTotals(fromZipInfo: "Empty zipfile.") == nil)
 
-        let match = ExtensionCatalogEntry.AssetMatch.suffix(".safari.zip")
-        #expect(match.matches("uBOLite_2026.1127.1828.safari.zip") && !match.matches("uBOLite_2026.1127.1828.chromium.zip"))
-
         let digest = "59447e97991588ad7aef9713fb4e0f32ca7ed0465dd8a9de5887afbd6b04c2d8"
         #expect(GitHubExtensionReleaseClient.matchesSHA256(Data("kaset".utf8), expected: digest.uppercased()))
         #expect(!GitHubExtensionReleaseClient.matchesSHA256(Data("other".utf8), expected: digest))
-
-        for entry in ExtensionCatalog.entries {
-            #expect(entry.appStoreURL?.scheme == "macappstore" && entry.appStoreURL?.lastPathComponent == "id\(entry.appStoreID)")
-        }
     }
 
     @Test("Extraction finds manifest.json at the archive root or inside a single top-level folder", arguments: [false, true])

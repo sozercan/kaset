@@ -38,7 +38,7 @@ Single clock domain (aggregate device clock-masters off the system default outpu
 
 ### Process discovery
 
-`ProcessTapHelper` enumerates Core Audio's process-object list via `kAudioHardwarePropertyProcessObjectList`, filters to `com.apple.WebKit.GPU` / `com.apple.WebKit.WebContent`, and prefers entries whose parent PID matches Kaset. Tapping happens with `CATapMuteBehavior.mutedWhenTapped` so WebKit's direct output is silenced and only the EQ-processed render reaches the speakers.
+`ProcessTap` enumerates Core Audio's process-object list via `kAudioHardwarePropertyProcessObjectList`, filters to `com.apple.WebKit.GPU` / `com.apple.WebKit.WebContent`, and prefers entries whose parent PID matches Kaset. Tapping happens with `CATapMuteBehavior.mutedWhenTapped` so WebKit's direct output is silenced and only the EQ-processed render reaches the speakers.
 
 ### DSP
 
@@ -48,7 +48,7 @@ Single clock domain (aggregate device clock-masters off the system default outpu
 - **Headroom**: `EQSettings.autoTrimDB` subtracts 20% of the positive combined preamp and peak band gain. This preserves the character of boosted presets while reducing sustained limiter engagement, which can produce audible pumping.
 - **Envelope-follower limiter**: stereo-linked peak follower with fast attack (~0.5 ms) and slower release (~150 ms), gain-slew smoothed. Produces no harmonic distortion, unlike a memoryless `tanh` saturator, so ±12 dB slider extremes stay transparent.
 - **Bypass crossfade**: the I/O proc always runs the filter chain and then mixes wet vs. dry by a slewed factor — toggling the EQ never clicks and re-enable doesn't trigger filter-warm-up transients.
-- **Lock-free parameters**: filter targets and render parameters cross from the main thread to the I/O thread through one generic `TripleBuffer`; the reader reserves a slot and the writer never overwrites it. Mono and stereo share one render path: each channel replays the same coefficient trajectory with its own delay state.
+- **Non-blocking parameters**: filter targets and render parameters cross from the main thread to the I/O thread through `OSAllocatedUnfairLock`. The I/O thread only try-locks and keeps the previous value when the main thread holds the lock, so it never waits. Mono and stereo share one render path: each channel replays the same coefficient trajectory with its own delay state.
 
 Persist gains in `EQBand.defaultBands` order. Clamp them to the supported range and normalize the stored array length so older settings still load after a band-count change. Presets approximate Spotify's mobile EQ rather than matching every gain exactly: the filter widths differ, and values must stay inside the ±12 dB slider range. The picker starts with Flat and only exposes Custom when the active gains have been edited.
 
@@ -69,7 +69,7 @@ An earlier revision of this feature used a single duplex `AUHAL` (`kAudioUnitSub
 
 ## Consequences
 
-- New code lives under `Sources/Kaset/Models/` (`EQSettings`, `EQBand`, `EQPreset`), `Sources/Kaset/Services/Audio/` (`EqualizerService`, `EqualizerAudioEngine`, `ProcessTapHelper`, `BiquadFilter`), and `Sources/Kaset/Views/EqualizerSettingsView.swift`.
+- New code lives under `Sources/Kaset/Models/` (`EQSettings`, `EQBand`, `EQPreset`), `Sources/Kaset/Services/Audio/` (`EqualizerService`, `EqualizerAudioEngine`, `ProcessTap`, `BiquadFilter`), and `Sources/Kaset/Views/EqualizerSettingsView.swift`.
 - **Permission UX is intent-preserving.** `EQSettings.isEnabled` is the user's intent and persists across launches. The actual engine state is shown separately via the status row (Active / Waiting for playback / Permission needed / Engine error). When TCC permission for *Screen & System Audio Recording* is missing the toggle auto-disables and the status row offers a deep-link to the right System Settings pane; otherwise a transient launch-time tap failure (no playback yet) leaves the toggle on so the engine spins up automatically when playback starts.
 - **No additional latency** in the audio path — the HAL I/O proc delivers input and output in the same callback.
 - **Other macOS apps' audio is unaffected** — the tap targets only Kaset's WebKit subprocess.

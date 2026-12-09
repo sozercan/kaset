@@ -5,7 +5,6 @@ import UserNotifications
 @Observable
 final class ExtensionCatalogUpdater {
     static let shared = ExtensionCatalogUpdater()
-    static let automaticUpdateInterval: Duration = .seconds(24 * 60 * 60)
 
     private(set) var installingCatalogIDs: Set<String> = []
     private(set) var isCheckingForUpdates = false
@@ -13,7 +12,6 @@ final class ExtensionCatalogUpdater {
     @ObservationIgnored private let manager: ExtensionsManager
     @ObservationIgnored private let releases: any ExtensionReleaseProviding
     @ObservationIgnored private var automaticUpdates: Task<Void, Never>?
-    @ObservationIgnored private let logger = DiagnosticsLogger.extensions
 
     init(manager: ExtensionsManager = .shared, releases: any ExtensionReleaseProviding = GitHubExtensionReleaseClient()) {
         self.manager = manager
@@ -37,26 +35,20 @@ final class ExtensionCatalogUpdater {
             self.manager.store.removeFolder(folder.relativePath)
             return existing.id
         }
-        return try self.manager.append(ManagedExtension(name: entry.name, folder: folder, catalogID: entry.id, version: release.version))
-    }
-
-    private func download(_ release: ExtensionRelease) async throws -> ExtensionFolder {
-        let releases = self.releases
-        return try await self.manager.store.makeFolder { try await releases.download(release, to: $0) }
+        return try self.manager.append(ManagedExtension(id: folder.relativePath, name: entry.name, relativePath: folder.relativePath, catalogID: entry.id, version: release.version))
     }
 
     func syncAppStoreCopies() async {
-        let sources = ExtensionCatalog.entries.map(\.appStore)
         let locator = self.manager.appStore
-        let found = await Task.detached { locator.resourcesURLs(for: sources) }.value
+        let found = await Task.detached { locator.resourcesURLs(for: ExtensionCatalog.entries.map(\.appStore)) }.value
         self.manager.refreshAppStoreCopies(found, markingUpdates: true)
         guard !self.manager.listIsUnreadable else { return }
-        for entry in ExtensionCatalog.entries where self.manager.installedExtension(catalogID: entry.id) == nil {
-            guard !self.installingCatalogIDs.contains(entry.id), let url = found[entry.appStore].flatMap(\.self) else { continue }
+        for entry in ExtensionCatalog.entries where self.manager.installedExtension(catalogID: entry.id) == nil && !self.installingCatalogIDs.contains(entry.id) {
+            guard case let url?? = found[entry.appStore] else { continue }
             do {
                 try self.manager.addAppStoreCopy(of: entry, at: url)
             } catch {
-                self.logger.error("Failed to add the App Store copy of \(entry.name): \(error.localizedDescription)")
+                DiagnosticsLogger.extensions.error("Failed to add the App Store copy of \(entry.name): \(error.localizedDescription)")
             }
         }
     }
@@ -69,9 +61,9 @@ final class ExtensionCatalogUpdater {
                 do {
                     try await self.checkForUpdates()
                 } catch {
-                    self.logger.error("Automatic extension update check failed: \(error.localizedDescription)")
+                    DiagnosticsLogger.extensions.error("Automatic extension update check failed: \(error.localizedDescription)")
                 }
-                try? await Task.sleep(for: Self.automaticUpdateInterval)
+                try? await Task.sleep(for: .seconds(24 * 60 * 60))
             }
         }
     }
@@ -81,7 +73,7 @@ final class ExtensionCatalogUpdater {
         guard !self.isCheckingForUpdates else { return false }
         self.isCheckingForUpdates = true
         defer { self.isCheckingForUpdates = false }
-        let before = self.manager.extensions.map { [$0.id, $0.version, $0.pendingUpdate?.version] }
+        let before = self.manager.extensions
         await self.syncAppStoreCopies()
         var firstError: (any Error)?
         for ext in self.manager.extensions where ext.appStoreSource == nil {
@@ -89,41 +81,40 @@ final class ExtensionCatalogUpdater {
             do {
                 try await self.update(ext.id, from: entry)
             } catch {
-                self.logger.error("Failed to update \(entry.name): \(error.localizedDescription)")
+                DiagnosticsLogger.extensions.error("Failed to update \(entry.name): \(error.localizedDescription)")
                 firstError = firstError ?? error
             }
         }
         if let firstError {
             throw firstError
         }
-        return self.manager.extensions.map { [$0.id, $0.version, $0.pendingUpdate?.version] } != before
+        return self.manager.extensions.map { [$0.id, $0.version, $0.pendingUpdate?.version] } != before.map { [$0.id, $0.version, $0.pendingUpdate?.version] }
+    }
+
+    private func download(_ release: ExtensionRelease) async throws -> ExtensionFolder {
+        let releases = self.releases
+        return try await self.manager.store.makeFolder { try await releases.download(release, to: $0) }
     }
 
     private func update(_ id: String, from entry: ExtensionCatalogEntry) async throws {
         let release = try await self.releases.latestRelease(for: entry)
-        guard let ext = self.manager.installed(id: id),
-              release.isNewer(than: ext.version),
-              release.isNewer(than: ext.pendingUpdate?.version)
-        else { return }
+        guard let ext = self.manager.installed(id: id), release.isNewer(than: ext.version), release.isNewer(than: ext.pendingUpdate?.version) else { return }
         let folder = try await self.download(release)
-        let update = PendingExtensionUpdate(version: release.version, folder: folder)
         let permissions = try? await ExtensionPermissions.read(at: folder.url)
-        guard let current = self.manager.installed(id: id), let permissions else {
+        guard let permissions, let current = self.manager.installed(id: id) else {
             self.manager.store.removeFolder(folder.relativePath)
-            if permissions == nil {
-                throw ExtensionError.invalidArchive
-            }
+            guard permissions != nil else { throw ExtensionError.invalidArchive }
             return
         }
         let appliesNow = !current.isEnabled || current.approvedPermissions.map { $0 == permissions } ?? true
         do {
             try self.manager.commit(id) { ext in
-                guard appliesNow else {
-                    ext.pendingUpdate = update
-                    return
+                if appliesNow {
+                    (ext.relativePath, ext.version, ext.pendingUpdate) = (folder.relativePath, release.version, nil)
+                    ext.approvedPermissions = ext.approvedPermissions == permissions ? permissions : nil
+                } else {
+                    ext.pendingUpdate = ManagedExtension.Update(version: release.version, relativePath: folder.relativePath)
                 }
-                ext.apply(update)
-                ext.approvedPermissions = ext.approvedPermissions == permissions ? permissions : nil
             }
         } catch {
             self.manager.store.removeFolder(folder.relativePath)
@@ -131,13 +122,13 @@ final class ExtensionCatalogUpdater {
         }
         current.pendingUpdate.map { self.manager.store.removeFolder($0.relativePath) }
         if !appliesNow {
-            self.notifyUpdateNeedsReview(name: current.name)
+            Self.notifyUpdateNeedsReview(name: current.name)
         } else if current.isEnabled {
             self.manager.noteUpdated(id)
         }
     }
 
-    private func notifyUpdateNeedsReview(name: String) {
+    private static func notifyUpdateNeedsReview(name: String) {
         guard Bundle.main.bundleIdentifier != nil, !UITestConfig.isRunningUnitTests else { return }
         let content = UNMutableNotificationContent()
         content.title = String(localized: "Extension Update Needs Review")

@@ -14,7 +14,7 @@ Sources/
       ├── Models/       → Data types (Song, Playlist, Album, Artist, etc.)
       ├── Services/     → Business logic
       │   ├── API/      → YTMusicClient, YouTubeClient, Parsers/
-      │   ├── Audio/    → EqualizerService, EqualizerAudioEngine, ProcessTapHelper, BiquadFilter
+      │   ├── Audio/    → EqualizerService, EqualizerAudioEngine, ProcessTap, BiquadFilter
       │   ├── Auth/     → AuthService (login state machine)
       │   ├── Library/  → Library identity and optimistic reconciliation modules
       │   ├── Player/   → PlayerService, YouTubePlayerService, PlaybackArbiter, NowPlayingManager, queue metadata and album playback actions
@@ -418,7 +418,7 @@ Owns the equalizer feature's user-facing state and lifecycle. The actual DSP run
 
 **Persistence**: Every mutation triggers a JSON round-trip under the `settings.equalizer` UserDefaults key. The full settings shape (isEnabled, preampDB, bandGainsDB, preset) restores on next launch.
 
-**Engine seam**: `EqualizerAudioEngineProtocol` lets tests inject a no-op stub, and `EqualizerService.Options` injects playback, permission, and timing hooks, so `EqualizerServiceTests` can verify state transitions without touching Core Audio. Only `EqualizerService.shared` listens for default-output changes.
+**Engine seam**: `EqualizerAudioOutput` lets tests inject a no-op stub, and `EqualizerService.Options` injects playback, permission, and timing hooks, so `EqualizerServiceTests` can verify state transitions without touching Core Audio. Only `EqualizerService.shared` listens for default-output changes.
 
 > ⚠️ **Naming note**: `Sources/Kaset/Views/SharedViews/EqualizerView.swift` is unrelated — it's a small now-playing animation indicator (three bouncing bars). The settings UI is `EqualizerSettingsView`.
 

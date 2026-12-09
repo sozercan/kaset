@@ -21,7 +21,7 @@ final class ExtensionCatalogUpdaterTests {
 
         let ext = try #require(manager.extensions.first)
         #expect(manager.extensions.count == 1)
-        #expect([ext.name, ext.catalogID, ext.version, ext.optionsPath] == ["SponsorBlock", ExtensionCatalog.sponsorBlockID, "6.1.7", "options.html"])
+        #expect([ext.name, ext.catalogID, ext.version] == ["SponsorBlock", ExtensionCatalog.sponsorBlockID, "6.1.7"])
         #expect(!ext.isEnabled && ext.approvedPermissions == nil)
         #expect(self.fixture.exists(self.fixture.folder(ext.relativePath).appending(path: "manifest.json")))
         #expect(await self.fixture.releases.downloadCount == 1)
@@ -49,7 +49,7 @@ final class ExtensionCatalogUpdaterTests {
         let resources = try #require(app.resources)
         let ext = try #require(app.manager.extensions.first)
         #expect(ext.appStoreSource == self.fixture.entry.appStore)
-        #expect(ext.version == "6.1.6" && ext.optionsPath == "options.html" && ext.isEnabled)
+        #expect(ext.version == "6.1.6" && ext.isEnabled)
         #expect(app.manager.resolvedURLs().map(\.url) == [resources])
         #expect(await self.fixture.releases.downloadCount == 0)
         #expect(!self.fixture.exists(self.fixture.root.appending(path: "Kaset/ManagedExtensions")))
