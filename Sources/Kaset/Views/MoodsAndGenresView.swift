@@ -1,10 +1,14 @@
 import SwiftUI
 
 struct MoodsAndGenresView: View {
-    @State var viewModel: MoodsAndGenresViewModel
+    @State private var viewModel: PagedViewModel<HomeSection>
     @Environment(PlayerService.self) private var playerService
     @State private var navigationPath = NavigationPath()
     @State private var networkMonitor = NetworkMonitor.shared
+
+    init(viewModel: PagedViewModel<HomeSection>) {
+        self._viewModel = State(initialValue: viewModel)
+    }
 
     var body: some View {
         NavigationStack(path: self.$navigationPath) {
@@ -55,20 +59,20 @@ struct MoodsAndGenresView: View {
 
     @ViewBuilder
     private var contentView: some View {
-        if self.viewModel.sections.isEmpty {
+        if self.viewModel.items.isEmpty {
             VStack(spacing: 16) {
                 ContentUnavailableView(
                     "No Moods & Genres Available",
                     systemImage: "guitars",
                     description: Text(String(localized: "Content may not be available in your region."))
                 )
-                if self.viewModel.hasMoreSections || self.viewModel.loadingState == .loadingMore {
+                if self.viewModel.hasMore || self.viewModel.loadingState == .loadingMore {
                     LoadMoreFooter(
                         isLoading: self.viewModel.loadingState == .loadingMore,
                         title: "Load More",
                         loadingTitle: "Loading more...",
                         autoLoad: true,
-                        autoLoadTrigger: self.viewModel.sections.count
+                        autoLoadTrigger: self.viewModel.items.count
                     ) {
                         await self.viewModel.loadMore()
                     }
@@ -77,17 +81,17 @@ struct MoodsAndGenresView: View {
         } else {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 32) {
-                    ForEach(self.viewModel.sections) { section in
+                    ForEach(self.viewModel.items) { section in
                         self.sectionView(section)
                     }
 
-                    if self.viewModel.hasMoreSections || self.viewModel.loadingState == .loadingMore {
+                    if self.viewModel.hasMore || self.viewModel.loadingState == .loadingMore {
                         LoadMoreFooter(
                             isLoading: self.viewModel.loadingState == .loadingMore,
                             title: "Load More",
                             loadingTitle: "Loading more...",
                             autoLoad: true,
-                            autoLoadTrigger: self.viewModel.sections.count
+                            autoLoadTrigger: self.viewModel.items.count
                         ) {
                             await self.viewModel.loadMore()
                         }
@@ -160,7 +164,7 @@ struct MoodsAndGenresView: View {
 #Preview {
     let authService = AuthService()
     let client = YTMusicClient(authService: authService, webKitManager: .shared)
-    MoodsAndGenresView(viewModel: MoodsAndGenresViewModel(client: client))
+    MoodsAndGenresView(viewModel: PagedViewModel(feed: .moodsAndGenres, client: client))
         .environment(PlayerService())
         .environment(authService)
 }

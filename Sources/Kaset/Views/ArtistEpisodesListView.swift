@@ -1,8 +1,12 @@
 import SwiftUI
 
 struct ArtistEpisodesListView: View {
-    @State var viewModel: ArtistEpisodesListViewModel
+    @State private var viewModel: PagedViewModel<ArtistEpisode>
     @Environment(PlayerService.self) private var playerService
+
+    init(viewModel: PagedViewModel<ArtistEpisode>) {
+        self._viewModel = State(initialValue: viewModel)
+    }
 
     var body: some View {
         Group {
@@ -10,7 +14,7 @@ struct ArtistEpisodesListView: View {
             case .idle, .loading:
                 LoadingView(String(localized: "Loading..."))
             case .loaded, .loadingMore:
-                if self.viewModel.episodes.isEmpty {
+                if self.viewModel.items.isEmpty {
                     ErrorView(
                         title: String(localized: "Nothing to show"),
                         message: String(localized: "This list is empty.")
@@ -18,7 +22,7 @@ struct ArtistEpisodesListView: View {
                         Task { await self.viewModel.load() }
                     }
                 } else {
-                    self.listView(self.viewModel.episodes)
+                    self.listView(self.viewModel.items)
                 }
             case let .error(error):
                 ErrorView(error: error) {
@@ -26,7 +30,7 @@ struct ArtistEpisodesListView: View {
                 }
             }
         }
-        .navigationTitle(self.viewModel.destination.sectionTitle)
+        .navigationTitle(self.viewModel.title)
         .toolbarBackgroundVisibility(.hidden, for: .automatic)
         .topFade()
         .safeAreaInset(edge: .bottom, spacing: 0) {

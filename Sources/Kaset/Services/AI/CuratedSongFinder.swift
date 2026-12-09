@@ -8,7 +8,7 @@ struct CuratedSongFinder {
 
     func moodsAndGenres(matching terms: [String]) async -> [Song] {
         do {
-            let landing = try await self.client.getMoodsAndGenres()
+            let landing = try await HomeResponse(sections: self.client.sections(.moodsAndGenres).items)
             let exact = self.playlists(in: landing, matching: terms, exactly: true)
             let songs = try await self.firstSongs(from: exact, terms: terms, visited: [])
             if !songs.isEmpty {
@@ -29,7 +29,7 @@ struct CuratedSongFinder {
 
     func charts() async -> [Song] {
         do {
-            let sections = try await self.client.getCharts().sections
+            let sections = try await self.client.sections(.charts).items
             return sections.lazy.map(Self.songs).first { $0.count >= 5 }.map { Array($0.prefix(25)) } ?? []
         } catch {
             self.logger.error("Failed to fetch Charts: \(error.localizedDescription)")
@@ -53,7 +53,9 @@ struct CuratedSongFinder {
             return Array(tracks.prefix(25))
         }
         guard !visited.contains(category) else { return [] }
-        let response = try await self.client.getMoodCategory(browseId: category.browseId, params: category.params)
+        let response = try await HomeResponse(
+            sections: self.client.sections(.moodCategory(browseId: category.browseId, params: category.params)).items
+        )
         var seen: Set<String> = []
         let direct = response.sections.flatMap(Self.songs).filter { seen.insert($0.videoId).inserted }
         if !direct.isEmpty {

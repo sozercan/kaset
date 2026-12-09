@@ -1,13 +1,17 @@
 import SwiftUI
 
 struct ArtistDiscographyView: View {
-    @State var viewModel: ArtistDiscographyViewModel
+    @State private var viewModel: PagedViewModel<Album>
+
+    init(viewModel: PagedViewModel<Album>) {
+        self._viewModel = State(initialValue: viewModel)
+    }
 
     var body: some View {
         Group {
             switch self.viewModel.loadingState {
             case .idle, .loading:
-                if self.viewModel.albums.isEmpty {
+                if self.viewModel.items.isEmpty {
                     LoadingView(String(localized: "Loading discography..."))
                 } else {
                     self.gridView
@@ -20,7 +24,7 @@ struct ArtistDiscographyView: View {
                 }
             }
         }
-        .navigationTitle(self.viewModel.destination.sectionTitle)
+        .navigationTitle(self.viewModel.title)
         .toolbarBackgroundVisibility(.hidden, for: .automatic)
         .topFade()
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -41,7 +45,7 @@ struct ArtistDiscographyView: View {
                 columns: [GridItem(.adaptive(minimum: 160), spacing: 16)],
                 spacing: 20
             ) {
-                ForEach(self.viewModel.albums) { album in
+                ForEach(self.viewModel.items) { album in
                     NavigationLink(value: self.playlistFromAlbum(album)) {
                         self.albumCard(album)
                     }

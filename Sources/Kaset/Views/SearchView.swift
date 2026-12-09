@@ -182,14 +182,14 @@ struct SearchView: View {
     private var filterChips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                ForEach(SearchViewModel.SearchFilter.allCases) { filter in
+                ForEach(SearchFilter.chips) { filter in
                     self.filterChip(filter)
                 }
             }
         }
     }
 
-    private func filterChip(_ filter: SearchViewModel.SearchFilter) -> some View {
+    private func filterChip(_ filter: SearchFilter) -> some View {
         Button {
             withAnimation(AppAnimation.spring) {
                 self.viewModel.selectedFilter = filter

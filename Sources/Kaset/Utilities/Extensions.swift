@@ -61,3 +61,9 @@ extension Color {
         }
     }
 }
+
+extension String {
+    var nonEmpty: String? {
+        self.isEmpty ? nil : self
+    }
+}

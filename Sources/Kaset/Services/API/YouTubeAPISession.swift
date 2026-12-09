@@ -47,16 +47,17 @@ final class YouTubeAPISession {
         guard let ttl, let key = self.cacheKey(request, auth: auth) else {
             return try await Self.decode(self.data(for: request, auth: auth, retry: true))
         }
-        if !bypassCache, let cached = self.cache.getData(key: key) {
+        if !bypassCache, let cached = self.cache.get(key, as: Data.self) {
             return try await Self.decode(cached)
         }
         let writer = UUID()
         self.cacheWriters[key] = writer
+        let requestedAt = ContinuousClock.now
         let data = try await self.data(for: request, auth: auth, retry: true)
         let json = try await Self.decode(data)
         if self.cacheWriters[key] == writer {
             self.cacheWriters[key] = nil
-            self.cache.setData(key: key, data: data, ttl: ttl)
+            self.cache.set(key, data, ttl: ttl, requestedAt: requestedAt)
         }
         return json
     }

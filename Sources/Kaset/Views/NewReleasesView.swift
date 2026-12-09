@@ -1,10 +1,14 @@
 import SwiftUI
 
 struct NewReleasesView: View {
-    @State var viewModel: NewReleasesViewModel
+    @State private var viewModel: PagedViewModel<HomeSection>
     @Environment(PlayerService.self) private var playerService
     @State private var navigationPath = NavigationPath()
     @State private var networkMonitor = NetworkMonitor.shared
+
+    init(viewModel: PagedViewModel<HomeSection>) {
+        self._viewModel = State(initialValue: viewModel)
+    }
 
     var body: some View {
         NavigationStack(path: self.$navigationPath) {
@@ -56,17 +60,17 @@ struct NewReleasesView: View {
     private var contentView: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 32) {
-                ForEach(self.viewModel.sections) { section in
+                ForEach(self.viewModel.items) { section in
                     self.sectionView(section)
                 }
 
-                if self.viewModel.hasMoreSections || self.viewModel.loadingState == .loadingMore {
+                if self.viewModel.hasMore || self.viewModel.loadingState == .loadingMore {
                     LoadMoreFooter(
                         isLoading: self.viewModel.loadingState == .loadingMore,
                         title: "Load More",
                         loadingTitle: "Loading more...",
                         autoLoad: true,
-                        autoLoadTrigger: self.viewModel.sections.count
+                        autoLoadTrigger: self.viewModel.items.count
                     ) {
                         await self.viewModel.loadMore()
                     }
@@ -147,7 +151,7 @@ struct NewReleasesView: View {
 #Preview {
     let authService = AuthService()
     let client = YTMusicClient(authService: authService, webKitManager: .shared)
-    NewReleasesView(viewModel: NewReleasesViewModel(client: client))
+    NewReleasesView(viewModel: PagedViewModel(feed: .newReleases, client: client))
         .environment(PlayerService())
         .environment(authService)
 }

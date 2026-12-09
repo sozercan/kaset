@@ -94,7 +94,7 @@ struct CommandExecutorTests {
         let client = MockYTMusicClient()
         let player = MockPlayerService()
         let songs = (1 ... 6).map { Self.song("Hit \($0)", "hit-\($0)") }
-        client.chartsResponse = HomeResponse(sections: [
+        client.sectionResponses[.charts] = Page(items: [
             HomeSection(id: "short", title: "Short", items: [.song(Self.song("Lone", "lone"))]),
             HomeSection(id: "top", title: "Top songs", items: songs.map(HomeSectionItem.song)),
         ])

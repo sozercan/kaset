@@ -106,7 +106,7 @@ struct HistoryView: View {
                     .font(.title2)
                     .fontWeight(.bold)
 
-                let todayCount = self.viewModel.sections.first?.items.count ?? 0
+                let todayCount = self.viewModel.items.first?.items.count ?? 0
                 Text(String(localized: "\(todayCount) songs listened today"))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
@@ -123,7 +123,7 @@ struct HistoryView: View {
                     .padding(.horizontal, 24)
                     .padding(.bottom, 16)
 
-                ForEach(self.viewModel.sections) { section in
+                ForEach(self.viewModel.items) { section in
                     Text(section.title)
                         .font(.title3)
                         .fontWeight(.semibold)
@@ -148,13 +148,13 @@ struct HistoryView: View {
                     }
                 }
 
-                if self.viewModel.hasMoreSections || self.viewModel.loadingState == .loadingMore {
+                if self.viewModel.hasMore || self.viewModel.loadingState == .loadingMore {
                     LoadMoreFooter(
                         isLoading: self.viewModel.loadingState == .loadingMore || self.viewModel.isRefreshingHistory,
                         title: "Load More History",
                         loadingTitle: "Loading more history...",
                         autoLoad: true,
-                        autoLoadTrigger: self.viewModel.sections.count
+                        autoLoadTrigger: self.viewModel.items.count
                     ) {
                         await self.viewModel.loadMore()
                     }

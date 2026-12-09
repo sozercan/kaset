@@ -166,7 +166,7 @@ struct CommandExecutor {
         case .search:
             break
         }
-        let songs = try await self.client.searchSongs(query: query.text)
+        let songs = try await self.client.search(query.text, filter: .songs).songs
         return Found(songs: Array(songs.prefix(limit)), label: query.description.isEmpty ? nil : query.description)
     }
 

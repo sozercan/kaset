@@ -11,6 +11,15 @@ struct PodcastShow: Identifiable, Hashable, Codable {
     var hasNavigableId: Bool {
         self.id.hasPrefix("MPSPP")
     }
+
+    static func likePlaylistId(_ showId: String) throws -> String {
+        guard showId.hasPrefix("MPSPP") else { return showId }
+        let suffix = showId.dropFirst(5)
+        guard suffix.hasPrefix("L") else {
+            throw YTMusicError.invalidInput(suffix.isEmpty ? "Invalid podcast show ID: \(showId)" : "Invalid podcast show ID format: \(showId)")
+        }
+        return "P" + suffix
+    }
 }
 
 struct PodcastEpisode: Identifiable, Hashable {

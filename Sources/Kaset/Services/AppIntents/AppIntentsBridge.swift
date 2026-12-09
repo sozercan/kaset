@@ -157,7 +157,7 @@ final class AppIntentsBridge {
         guard !trimmed.isEmpty else { throw AppIntentsError.noResults(query: query) }
         let (playerService, client) = try await self.preparePlayback()
         let reservation = playerService.reserveMusicPlaybackIntent()
-        guard let song = try await Self.bestSong(in: client.searchSongs(query: trimmed)) else { throw AppIntentsError.noResults(query: trimmed) }
+        guard let song = try await Self.bestSong(in: client.search(trimmed, filter: .songs).songs) else { throw AppIntentsError.noResults(query: trimmed) }
         try self.requireMusic()
         guard let intent = playerService.claimMusicPlaybackIntent(reservation) else { throw AppIntentsError.playbackFailed(title: song.title) }
         await playerService.playWithRadio(song: song, intent: intent)
@@ -185,15 +185,15 @@ final class AppIntentsBridge {
     }
 
     func searchSongs(matching query: String) async throws -> [Song] {
-        try await self.search(query) { try await $0.searchSongs(query: $1).filter(\.isPlayable) }
+        try await self.search(query) { try await $0.search($1, filter: .songs).songs.filter(\.isPlayable) }
     }
 
     func searchPlaylists(matching query: String) async throws -> [Playlist] {
-        try await self.search(query) { try await $0.searchPlaylists(query: $1).playlists }
+        try await self.search(query) { try await $0.search($1, filter: .playlists).playlists }
     }
 
     func searchAlbums(matching query: String) async throws -> [Album] {
-        try await self.search(query) { try await $0.searchAlbums(query: $1).albums.filter(\.hasNavigableId) }
+        try await self.search(query) { try await $0.search($1, filter: .albums).albums.filter(\.hasNavigableId) }
     }
 
     private func search<Item>(

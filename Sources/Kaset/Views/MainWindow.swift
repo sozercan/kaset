@@ -68,12 +68,12 @@ struct MainWindow: View { // swiftlint:disable:this type_body_length
     @State private var accountResolutionFailOpenGeneration: UInt64?
     @State private var hasRenderedAuthenticatedContent = false
 
-    @State private var homeViewModel: HomeViewModel?
-    @State private var exploreViewModel: ExploreViewModel?
+    @State private var homeViewModel: PagedViewModel<HomeSection>?
+    @State private var exploreViewModel: PagedViewModel<HomeSection>?
     @State private var searchViewModel: SearchViewModel?
-    @State private var chartsViewModel: ChartsViewModel?
-    @State private var moodsAndGenresViewModel: MoodsAndGenresViewModel?
-    @State private var newReleasesViewModel: NewReleasesViewModel?
+    @State private var chartsViewModel: PagedViewModel<HomeSection>?
+    @State private var moodsAndGenresViewModel: PagedViewModel<HomeSection>?
+    @State private var newReleasesViewModel: PagedViewModel<HomeSection>?
     @State private var podcastsViewModel: PodcastsViewModel?
     @State private var likedMusicViewModel: PlaylistDetailViewModel?
     @State private var libraryViewModel: LibraryViewModel?
@@ -100,12 +100,12 @@ struct MainWindow: View { // swiftlint:disable:this type_body_length
         self.client = client
         self.youtubeClient = youtubeClient
         _youtubeStore = State(initialValue: YouTubeViewModelStore(client: youtubeClient))
-        _homeViewModel = State(initialValue: HomeViewModel(client: client))
-        _exploreViewModel = State(initialValue: ExploreViewModel(client: client))
+        _homeViewModel = State(initialValue: PagedViewModel(feed: .home, client: client))
+        _exploreViewModel = State(initialValue: PagedViewModel(feed: .explore, client: client))
         _searchViewModel = State(initialValue: SearchViewModel(client: client))
-        _chartsViewModel = State(initialValue: ChartsViewModel(client: client))
-        _moodsAndGenresViewModel = State(initialValue: MoodsAndGenresViewModel(client: client))
-        _newReleasesViewModel = State(initialValue: NewReleasesViewModel(client: client))
+        _chartsViewModel = State(initialValue: PagedViewModel(feed: .charts, client: client))
+        _moodsAndGenresViewModel = State(initialValue: PagedViewModel(feed: .moodsAndGenres, client: client))
+        _newReleasesViewModel = State(initialValue: PagedViewModel(feed: .newReleases, client: client))
         _podcastsViewModel = State(initialValue: PodcastsViewModel(client: client))
         _likedMusicViewModel = State(
             initialValue: PlaylistDetailViewModel(
@@ -912,12 +912,12 @@ struct MainWindow: View { // swiftlint:disable:this type_body_length
 
     private func rebuildMusicViewModels(accountId: String? = nil) {
         LibraryMutationActions.cancelAllPendingLibraryMutations()
-        self.homeViewModel = HomeViewModel(client: self.client)
-        self.exploreViewModel = ExploreViewModel(client: self.client)
+        self.homeViewModel = PagedViewModel(feed: .home, client: self.client)
+        self.exploreViewModel = PagedViewModel(feed: .explore, client: self.client)
         self.searchViewModel = SearchViewModel(client: self.client)
-        self.chartsViewModel = ChartsViewModel(client: self.client)
-        self.moodsAndGenresViewModel = MoodsAndGenresViewModel(client: self.client)
-        self.newReleasesViewModel = NewReleasesViewModel(client: self.client)
+        self.chartsViewModel = PagedViewModel(feed: .charts, client: self.client)
+        self.moodsAndGenresViewModel = PagedViewModel(feed: .moodsAndGenres, client: self.client)
+        self.newReleasesViewModel = PagedViewModel(feed: .newReleases, client: self.client)
         let podcastsViewModel = PodcastsViewModel(client: self.client)
         podcastsViewModel.configure(availabilityService: self.podcastsAvailability, accountId: accountId)
         self.podcastsViewModel = podcastsViewModel
