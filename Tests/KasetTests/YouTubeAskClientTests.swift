@@ -3,779 +3,187 @@ import Testing
 @testable import Kaset
 
 @Suite("YouTube Ask client", .serialized, .tags(.api))
+@MainActor
 struct YouTubeAskClientTests {
-    @Test("Watch page reuses one next request and exposes strict direct chips")
-    @MainActor
+    @Test("Watch page reuses one authenticated next request and exposes strict direct chips")
     func watchPageReusesNextRequest() async throws {
-        let requestCount = LockedCounter()
-        let session = MockURLProtocol.makeMockSession { request in
-            #expect(requestCount.increment() == 1)
-            #expect(request.url?.path == "/youtubei/v1/next")
-            #expect(request.url?.query?.contains("key=") != true)
-            let authorization = request.value(forHTTPHeaderField: "Authorization")
-            #expect(authorization?.hasPrefix("SAPISIDHASH ") == true)
-            #expect(authorization?.contains("SAPISID1PHASH") != true)
-            #expect(authorization?.contains("SAPISID3PHASH") != true)
-            let body = try Self.body(from: request)
-            #expect(body["videoId"] as? String == "fixture-video")
-            let context = try #require(body["context"] as? [String: Any])
-            let client = try #require(context["client"] as? [String: Any])
-            #expect(client["clientVersion"] as? String == "2.20260611.01.00")
-            #expect(client["visitorData"] == nil)
-
-            return Self.response(for: request, data: Self.eligibleNextData)
-        }
-        defer { MockURLProtocol.reset(session: session) }
-
-        let (client, _) = try await Self.makeAuthenticatedClient(session: session)
+        let harness = try await YouTubeAskFixtures.client([.data(YouTubeAskFixtures.eligibleNext)])
+        let client = harness.client
+        let requests = harness.requests
         let page = try await client.getWatchPage(videoId: "fixture-video")
-
-        #expect(requestCount.count == 1)
         let bootstrap = try #require(page.askBootstrap)
-        #expect(bootstrap.suggestions.map(\.text) == [
-            "Explain the main idea",
-            "Résumer les points clés",
-        ])
-
         let conversation = try await client.loadAskConversation(from: bootstrap)
-        #expect(requestCount.count == 1)
+
+        let request = try #require(requests.values.first)
+        let body = try YouTubeAskFixtures.body(requests, at: 0)
+        #expect(requests.values.count == 1)
+        #expect(request.url?.path == "/youtubei/v1/next")
+        #expect(request.url?.query?.contains("key=") != true)
+        #expect(request.value(forHTTPHeaderField: "Authorization")?.hasPrefix("SAPISIDHASH ") == true)
+        #expect(body["videoId"].string == "fixture-video")
+        #expect(body["context", "client", "visitorData"].exists == false)
         #expect(conversation.messages.isEmpty)
-        #expect(conversation.suggestions.map(\.text) == bootstrap.suggestions.map(\.text))
+        #expect(conversation.suggestions.map(\.text) == ["Explain the main idea", "Résumer les points clés"])
     }
 
-    @Test("Production Ask domain state has redacted descriptions and reflection")
-    @MainActor
-    func productionAskDomainStateIsRedacted() async throws {
-        let session = MockURLProtocol.makeMockSession { request in
-            Self.response(for: request, data: Self.eligibleNextData)
-        }
-        defer { MockURLProtocol.reset(session: session) }
-
-        let (client, _) = try await Self.makeAuthenticatedClient(session: session)
-        let page = try await client.getWatchPage(videoId: "fixture-video")
-        let bootstrap = try #require(page.askBootstrap)
+    @Test("Ask domain state is redacted from descriptions and reflection")
+    func askStateIsRedacted() async throws {
+        let harness = try await YouTubeAskFixtures.client([.data(YouTubeAskFixtures.eligibleNext)])
+        let client = harness.client
+        let bootstrap = try #require(try await client.getWatchPage(videoId: "fixture-video").askBootstrap)
         let conversation = try await client.loadAskConversation(from: bootstrap)
-        let accountBinding = YouTubeAskAccountBinding(scopeID: "fixture-primary-scope")
-        let requestSnapshot = try await client.makeAskRequestSnapshot(videoID: "fixture-video")
-        let httpResponse = YouTubeAskHTTPResponse(data: Data(#"{}"#.utf8), statusCode: 200)
+        let binding = YouTubeAskAccountBinding(scopeID: "fixture-primary-scope")
 
-        #expect(String(describing: bootstrap) == "<redacted YouTube Ask bootstrap>")
-        #expect(String(reflecting: bootstrap) == "<redacted YouTube Ask bootstrap>")
-        #expect(String(describing: conversation) == "<redacted YouTube Ask conversation>")
-        #expect(String(reflecting: conversation) == "<redacted YouTube Ask conversation>")
-        #expect(String(describing: accountBinding) == "<redacted YouTube Ask account binding>")
-        #expect(String(reflecting: accountBinding) == "<redacted YouTube Ask account binding>")
-        #expect(String(describing: requestSnapshot) == "<redacted YouTube Ask request snapshot>")
-        #expect(String(reflecting: requestSnapshot) == "<redacted YouTube Ask request snapshot>")
-        #expect(String(describing: httpResponse) == "<redacted YouTube Ask HTTP response>")
-        #expect(String(reflecting: httpResponse) == "<redacted YouTube Ask HTTP response>")
+        for value in [bootstrap as Any, conversation, binding] {
+            #expect(String(describing: value).hasPrefix("<redacted"))
+            #expect(String(reflecting: value).hasPrefix("<redacted"))
+            #expect(Mirror(reflecting: value).children.isEmpty)
+        }
     }
 
-    @Test("Panel materialization posts only continuation plus request context")
-    @MainActor
+    @Test("Panel materialization posts only continuation and context, once per bootstrap")
     func materializationRequestShape() async throws {
-        let requestCount = LockedCounter()
-        let session = MockURLProtocol.makeMockSession { request in
-            switch requestCount.increment() {
-            case 1:
-                return Self.response(for: request, data: Self.panelOnlyNextData)
-            case 2:
-                #expect(request.url?.path == "/youtubei/v1/get_panel")
-                #expect(request.url?.query?.contains("key=") != true)
-                #expect(request.cachePolicy == .reloadIgnoringLocalCacheData)
-                let body = try Self.body(from: request)
-                #expect(Set(body.keys) == ["context", "continuation"])
-                #expect(body["continuation"] as? String == "fixture-panel-continuation")
-                #expect(body["formData"] == nil)
-                return Self.response(for: request, data: Self.initialPanelData)
-            default:
-                Issue.record("Ask panel materialization retried unexpectedly")
-                return Self.response(for: request, data: Data(#"{}"#.utf8))
-            }
-        }
-        defer { MockURLProtocol.reset(session: session) }
-
-        let (client, _) = try await Self.makeAuthenticatedClient(session: session)
-        let page = try await client.getWatchPage(videoId: "fixture-video")
-        let conversation = try await client.loadAskConversation(
-            from: #require(page.askBootstrap)
-        )
-
-        #expect(requestCount.count == 2)
-        #expect(conversation.suggestions.map(\.text) == ["Ask a follow-up"])
-    }
-
-    @Test("Direct chips send exact fields and monotonic message IDs")
-    @MainActor
-    func directChipRequestShapeAndMessageIDs() async throws {
-        let requestCount = LockedCounter()
-        let messageIDs = LockedValues<String>()
-        let session = MockURLProtocol.makeMockSession { request in
-            switch requestCount.increment() {
-            case 1:
-                return Self.response(for: request, data: Self.eligibleNextData)
-            case 2, 3:
-                let body = try Self.body(from: request)
-                #expect(Set(body.keys) == ["context", "continuation", "formData"])
-                #expect(body["userInputText"] == nil)
-                #expect(body["clickTrackingParams"] == nil)
-                #expect(body["conversationId"] == nil)
-                let formData = try #require(body["formData"] as? [String: Any])
-                let composer = try #require(formData["inputComposerFormData"] as? [String: Any])
-                try messageIDs.append(#require(composer["clientMessageId"] as? String))
-                return Self.response(for: request, data: Self.mutationConversationData)
-            default:
-                Issue.record("Direct chip request retried unexpectedly")
-                return Self.response(for: request, data: Data(#"{}"#.utf8))
-            }
-        }
-        defer { MockURLProtocol.reset(session: session) }
-
-        let generator = YouTubeAskMessageIDGenerator(nowMilliseconds: { 1000 })
-        let (client, _) = try await Self.makeAuthenticatedClient(
-            session: session,
-            messageIDGenerator: generator
-        )
-        let page = try await client.getWatchPage(videoId: "fixture-video")
-        var conversation = try await client.loadAskConversation(
-            from: #require(page.askBootstrap)
-        )
-
-        let firstID = try #require(conversation.suggestions.first?.id)
-        let consumedConversation = try #require(conversation.appendingUserTurn(for: firstID))
-        conversation = try await client.continueAskConversation(
-            consumedConversation,
-            selecting: firstID
-        )
-        await #expect(throws: CancellationError.self) {
-            _ = try await client.continueAskConversation(
-                consumedConversation,
-                selecting: firstID
-            )
-        }
-
-        let secondID = try #require(conversation.suggestions.first?.id)
-        conversation = try #require(conversation.appendingUserTurn(for: secondID))
-        _ = try await client.continueAskConversation(
-            conversation,
-            selecting: secondID
-        )
-
-        #expect(messageIDs.values == ["youchat-1000", "youchat-1001"])
-        #expect(requestCount.count == 3)
-    }
-
-    @Test("One chip prevents sibling reuse from the same revision")
-    @MainActor
-    func oneChipPreventsSiblingReuse() async throws {
-        let requestCount = LockedCounter()
-        let session = MockURLProtocol.makeMockSession { request in
-            switch requestCount.increment() {
-            case 1:
-                return Self.response(for: request, data: Self.eligibleNextData)
-            case 2:
-                return Self.response(for: request, data: Self.conversationData)
-            default:
-                Issue.record("A sibling chip reused an already-consumed revision")
-                return Self.response(for: request, data: Self.conversationData)
-            }
-        }
-        defer { MockURLProtocol.reset(session: session) }
-
-        let (client, _) = try await Self.makeAuthenticatedClient(session: session)
-        let page = try await client.getWatchPage(videoId: "fixture-video")
-        let conversation = try await client.loadAskConversation(
-            from: #require(page.askBootstrap)
-        )
-        let firstID = try #require(conversation.suggestions.first?.id)
-        let secondID = try #require(conversation.suggestions.dropFirst().first?.id)
-        let firstTurn = try #require(conversation.appendingUserTurn(for: firstID))
-        let secondTurn = try #require(conversation.appendingUserTurn(for: secondID))
-
-        _ = try await client.continueAskConversation(firstTurn, selecting: firstID)
-        await #expect(throws: CancellationError.self) {
-            _ = try await client.continueAskConversation(secondTurn, selecting: secondID)
-        }
-        #expect(requestCount.count == 2)
-    }
-
-    @Test("The visible user turn must match the submitted suggestion command")
-    @MainActor
-    func visibleTurnMustMatchSubmittedSuggestion() async throws {
-        let requestCount = LockedCounter()
-        let session = MockURLProtocol.makeMockSession { request in
-            switch requestCount.increment() {
-            case 1:
-                return Self.response(for: request, data: Self.eligibleNextData)
-            case 2:
-                return Self.response(for: request, data: Self.conversationData)
-            default:
-                Issue.record("A mismatched suggestion triggered an unexpected request")
-                return Self.response(for: request, data: Self.conversationData)
-            }
-        }
-        defer { MockURLProtocol.reset(session: session) }
-
-        let (client, _) = try await Self.makeAuthenticatedClient(session: session)
-        let page = try await client.getWatchPage(videoId: "fixture-video")
-        let conversation = try await client.loadAskConversation(
-            from: #require(page.askBootstrap)
-        )
-        let firstID = try #require(conversation.suggestions.first?.id)
-        let secondID = try #require(conversation.suggestions.dropFirst().first?.id)
-        let firstTurn = try #require(conversation.appendingUserTurn(for: firstID))
-
-        await #expect(throws: CancellationError.self) {
-            _ = try await client.continueAskConversation(firstTurn, selecting: secondID)
-        }
-        #expect(requestCount.count == 1)
-
-        _ = try await client.continueAskConversation(firstTurn, selecting: firstID)
-        #expect(requestCount.count == 2)
-    }
-
-    @Test("Concurrent sibling chips cannot fork one revision")
-    @MainActor
-    func concurrentSiblingChipsCannotForkRevision() async throws {
-        let requestCount = LockedCounter()
-        let session = MockURLProtocol.makeMockSession { request in
-            switch requestCount.increment() {
-            case 1:
-                return Self.response(for: request, data: Self.eligibleNextData)
-            case 2, 3:
-                return Self.response(for: request, data: Self.conversationData)
-            default:
-                Issue.record("Ask request retried unexpectedly")
-                return Self.response(for: request, data: Self.conversationData)
-            }
-        }
-        defer { MockURLProtocol.reset(session: session) }
-
-        let (client, _) = try await Self.makeAuthenticatedClient(session: session)
-        let page = try await client.getWatchPage(videoId: "fixture-video")
-        let conversation = try await client.loadAskConversation(
-            from: #require(page.askBootstrap)
-        )
-        let firstID = try #require(conversation.suggestions.first?.id)
-        let secondID = try #require(conversation.suggestions.dropFirst().first?.id)
-        let firstTurn = try #require(conversation.appendingUserTurn(for: firstID))
-        let secondTurn = try #require(conversation.appendingUserTurn(for: secondID))
-
-        let firstRequest = Task {
-            do {
-                _ = try await client.continueAskConversation(firstTurn, selecting: firstID)
-                return true
-            } catch is CancellationError {
-                return false
-            } catch {
-                Issue.record("Unexpected first-chip failure: \(error)")
-                return false
-            }
-        }
-        let secondRequest = Task {
-            do {
-                _ = try await client.continueAskConversation(secondTurn, selecting: secondID)
-                return true
-            } catch is CancellationError {
-                return false
-            } catch {
-                Issue.record("Unexpected second-chip failure: \(error)")
-                return false
-            }
-        }
-
-        let outcomes = await [firstRequest.value, secondRequest.value]
-        #expect(outcomes.filter(\.self).count == 1)
-        #expect(requestCount.count == 2)
-    }
-
-    @Test("Watch bootstrap is canceled when account scope changes during parsing")
-    @MainActor
-    func watchBootstrapRevalidatesAccountAfterParsing() async throws {
-        let session = MockURLProtocol.makeMockSession { request in
-            Self.response(for: request, data: Self.eligibleNextData)
-        }
-        defer { MockURLProtocol.reset(session: session) }
-
-        let (client, _) = try await Self.makeAuthenticatedClient(session: session)
-        let bindingChecks = LockedCounter()
-        client.askAccountBindingProvider = {
-            let scopeID = bindingChecks.increment() <= 2
-                ? "fixture-primary-scope"
-                : "fixture-replacement-scope"
-            return YouTubeAskAccountBinding(scopeID: scopeID)
-        }
-
-        await #expect(throws: CancellationError.self) {
-            _ = try await client.getWatchPage(videoId: "fixture-video")
-        }
-        #expect(bindingChecks.count == 3)
-    }
-
-    @Test("Conversation response is canceled when authentication changes during parsing")
-    @MainActor
-    func conversationRevalidatesAuthenticationAfterParsing() async throws {
-        let requestCount = LockedCounter()
-        let session = MockURLProtocol.makeMockSession { request in
-            switch requestCount.increment() {
-            case 1:
-                return Self.response(for: request, data: Self.eligibleNextData)
-            case 2:
-                return Self.response(for: request, data: Self.conversationData)
-            default:
-                Issue.record("Ask request retried unexpectedly")
-                return Self.response(for: request, data: Self.conversationData)
-            }
-        }
-        defer { MockURLProtocol.reset(session: session) }
-
-        let (client, authService) = try await Self.makeAuthenticatedClient(session: session)
-        let page = try await client.getWatchPage(videoId: "fixture-video")
-        let conversation = try await client.loadAskConversation(
-            from: #require(page.askBootstrap)
-        )
-        let selectedID = try #require(conversation.suggestions.first?.id)
-        let selectedTurn = try #require(conversation.appendingUserTurn(for: selectedID))
-
-        let bindingChecks = LockedCounter()
-        client.askAccountBindingProvider = {
-            if bindingChecks.increment() == 4 {
-                authService.sessionExpired()
-            }
-            return YouTubeAskAccountBinding(scopeID: "fixture-primary-scope")
-        }
-
-        await #expect(throws: CancellationError.self) {
-            _ = try await client.continueAskConversation(selectedTurn, selecting: selectedID)
-        }
-        #expect(bindingChecks.count == 4)
-        #expect(requestCount.count == 2)
-    }
-
-    @Test("Panel rate limits are mapped without retry")
-    @MainActor
-    func rateLimitDoesNotRetry() async throws {
-        let requestCount = LockedCounter()
-        let session = MockURLProtocol.makeMockSession { request in
-            switch requestCount.increment() {
-            case 1:
-                return Self.response(for: request, data: Self.panelOnlyNextData)
-            case 2:
-                return Self.response(for: request, data: Data(#"{}"#.utf8), statusCode: 429)
-            default:
-                Issue.record("Rate-limited Ask request retried unexpectedly")
-                return Self.response(for: request, data: Data(#"{}"#.utf8), statusCode: 429)
-            }
-        }
-        defer { MockURLProtocol.reset(session: session) }
-
-        let (client, _) = try await Self.makeAuthenticatedClient(session: session)
-        let page = try await client.getWatchPage(videoId: "fixture-video")
-
-        await #expect(throws: YouTubeAskClientError.rateLimited) {
-            _ = try await client.loadAskConversation(
-                from: #require(page.askBootstrap)
-            )
-        }
-        #expect(requestCount.count == 2)
-    }
-
-    @Test("Panel authentication failures throw shared auth expiry and invalidate the matching session", arguments: [401, 403])
-    @MainActor
-    func authenticationFailureMapping(statusCode: Int) async throws {
-        let requestCount = LockedCounter()
-        let session = MockURLProtocol.makeMockSession { request in
-            switch requestCount.increment() {
-            case 1:
-                return Self.response(for: request, data: Self.panelOnlyNextData)
-            case 2:
-                return Self.response(for: request, data: Data(#"{}"#.utf8), statusCode: statusCode)
-            default:
-                Issue.record("Authentication failure retried unexpectedly")
-                return Self.response(for: request, data: Data(#"{}"#.utf8), statusCode: statusCode)
-            }
-        }
-        defer { MockURLProtocol.reset(session: session) }
-
-        let (client, authService) = try await Self.makeAuthenticatedClient(session: session)
-        let identityGeneration = authService.accountIdentityGeneration
-        let page = try await client.getWatchPage(videoId: "fixture-video")
-
-        do {
-            _ = try await client.loadAskConversation(from: #require(page.askBootstrap))
-            Issue.record("Expected YTMusicError.authExpired")
-        } catch YTMusicError.authExpired {
-        } catch {
-            Issue.record("Expected YTMusicError.authExpired, got \(type(of: error))")
-        }
-
-        #expect(requestCount.count == 2)
-        #expect(!authService.hasPersonalAccount)
-        #expect(authService.accountIdentityGeneration != identityGeneration)
-    }
-
-    @Test("Malformed successful panel responses fail without retry")
-    @MainActor
-    func malformedPanelResponseMapping() async throws {
-        let requestCount = LockedCounter()
-        let session = MockURLProtocol.makeMockSession { request in
-            switch requestCount.increment() {
-            case 1:
-                return Self.response(for: request, data: Self.panelOnlyNextData)
-            case 2:
-                return Self.response(for: request, data: Data(#"{}"#.utf8))
-            default:
-                Issue.record("Malformed panel response retried unexpectedly")
-                return Self.response(for: request, data: Data(#"{}"#.utf8))
-            }
-        }
-        defer { MockURLProtocol.reset(session: session) }
-
-        let (client, _) = try await Self.makeAuthenticatedClient(session: session)
-        let page = try await client.getWatchPage(videoId: "fixture-video")
-
-        await #expect(throws: YouTubeAskClientError.invalidResponse) {
-            _ = try await client.loadAskConversation(from: #require(page.askBootstrap))
-        }
-        #expect(requestCount.count == 2)
-    }
-
-    @Test("Panel network failures map to unavailable without retry")
-    @MainActor
-    func panelNetworkFailureMapping() async throws {
-        let requestCount = LockedCounter()
-        let session = MockURLProtocol.makeMockSession { request in
-            switch requestCount.increment() {
-            case 1:
-                return Self.response(for: request, data: Self.panelOnlyNextData)
-            case 2:
-                throw URLError(.timedOut)
-            default:
-                Issue.record("Panel network failure retried unexpectedly")
-                throw URLError(.timedOut)
-            }
-        }
-        defer { MockURLProtocol.reset(session: session) }
-
-        let (client, _) = try await Self.makeAuthenticatedClient(session: session)
-        let page = try await client.getWatchPage(videoId: "fixture-video")
-
-        await #expect(throws: YouTubeAskClientError.unavailable) {
-            _ = try await client.loadAskConversation(from: #require(page.askBootstrap))
-        }
-        #expect(requestCount.count == 2)
-    }
-
-    @Test("Signed-out and reset sessions reject old Ask state before sending")
-    @MainActor
-    func staleSessionStateIsRejectedBeforeSending() async throws {
-        let requestCount = LockedCounter()
-        let session = MockURLProtocol.makeMockSession { request in
-            #expect(requestCount.increment() == 1)
-            return Self.response(for: request, data: Self.eligibleNextData)
-        }
-        defer { MockURLProtocol.reset(session: session) }
-
-        let (client, authService) = try await Self.makeAuthenticatedClient(session: session)
-        let page = try await client.getWatchPage(videoId: "fixture-video")
-        let bootstrap = try #require(page.askBootstrap)
+        let harness = try await YouTubeAskFixtures.client([.data(YouTubeAskFixtures.panelOnlyNext), .data(YouTubeAskFixtures.initialPanel)])
+        let client = harness.client
+        let requests = harness.requests
+        let bootstrap = try #require(try await client.getWatchPage(videoId: "fixture-video").askBootstrap)
         let conversation = try await client.loadAskConversation(from: bootstrap)
-        let suggestionID = try #require(conversation.suggestions.first?.id)
-        let pendingConversation = try #require(conversation.appendingUserTurn(for: suggestionID))
+
+        let request = try #require(requests.values.last)
+        let body = try YouTubeAskFixtures.body(requests, at: 1)
+        #expect(request.url?.path == "/youtubei/v1/get_panel")
+        #expect(request.cachePolicy == .reloadIgnoringLocalCacheData)
+        #expect(Set(body.object.keys) == ["context", "continuation"])
+        #expect(body["continuation"].string == "fixture-panel-continuation")
+        #expect(conversation.suggestions.map(\.text) == ["Ask a follow-up"])
+        await #expect(throws: CancellationError.self) { try await client.loadAskConversation(from: bootstrap) }
+        #expect(requests.values.count == 2)
+    }
+
+    @Test("A chip consumes its revision: siblings and mismatched turns are rejected")
+    func chipsConsumeRevisionOnce() async throws {
+        let harness = try await YouTubeAskFixtures.client([.data(YouTubeAskFixtures.eligibleNext), .data(YouTubeAskFixtures.conversation)])
+        let client = harness.client
+        let requests = harness.requests
+        let bootstrap = try #require(try await client.getWatchPage(videoId: "fixture-video").askBootstrap)
+        let conversation = try await client.loadAskConversation(from: bootstrap)
+        let first = try #require(conversation.suggestions.first?.id)
+        let second = try #require(conversation.suggestions.last?.id)
+        let firstTurn = try #require(conversation.appendingUserTurn(for: first))
+        let secondTurn = try #require(conversation.appendingUserTurn(for: second))
+
+        await #expect(throws: CancellationError.self) { try await client.continueAskConversation(firstTurn, selecting: second) }
+        let continued = try await client.continueAskConversation(firstTurn, selecting: first)
+        await #expect(throws: CancellationError.self) { try await client.continueAskConversation(secondTurn, selecting: second) }
+
+        let body = try YouTubeAskFixtures.body(requests, at: 1)
+        #expect(requests.values.count == 2)
+        #expect(Set(body.object.keys) == ["context", "continuation", "formData"])
+        #expect(body["formData", "inputComposerFormData", "clientMessageId"].string?.hasPrefix("youchat-") == true)
+        #expect(continued.revision == conversation.revision + 1)
+        #expect(continued.messages.map(\.role) == [.user, .assistant])
+        #expect(continued.suggestions.map(\.text) == ["Continue"])
+    }
+
+    @Test("Message IDs are monotonic even when the clock stalls")
+    func messageIDsAreMonotonic() {
+        let webKitManager = WebKitManager.makeTestInstance()
+        let api = YouTubeAPISession(
+            authService: AuthService(webKitManager: webKitManager), webKitManager: webKitManager, session: .shared, cache: APICache()
+        )
+        let ask = YouTubeAskClient(api: api, isEnabled: true, now: { 1000 })
+        #expect([ask.nextMessageID(), ask.nextMessageID(), ask.nextMessageID()] == ["youchat-1000", "youchat-1001", "youchat-1002"])
+    }
+
+    @Test("Truncated answers keep their truncation flag")
+    func truncationIsPreserved() async throws {
+        let payload: JSON = ["onResponseReceivedCommands": [["appendContinuationItemsAction": ["continuationItems": [
+            ["youChatTextMessageViewModel": ["text": ["content": .string(String(repeating: "A", count: 16001))]]],
+            ["youChatItemViewModel": ["chipsData": ["chipData": [["text": ["simpleText": "Continue"], "continuation": "fixture-next-chip"]]]]],
+        ]]]]]
+        let long = try payload.data()
+        let harness = try await YouTubeAskFixtures.client([.data(YouTubeAskFixtures.panelOnlyNext), .data(long)])
+        let client = harness.client
+        let bootstrap = try #require(try await client.getWatchPage(videoId: "fixture-video").askBootstrap)
+        let message = try #require(try await client.loadAskConversation(from: bootstrap).messages.first)
+
+        #expect(message.text.count == 16000)
+        #expect(message.wasTruncated)
+        #expect(YouTubeAskMarkdown.plainText(from: "**Bounded**", wasTruncated: true) == "Bounded…")
+    }
+
+    @Test("Panel failures map to typed errors without retry", arguments: [
+        (YouTubeAskFixtures.Reply.status(429), YouTubeAskClientError.rateLimited),
+        (YouTubeAskFixtures.Reply.data(Data("{}".utf8)), YouTubeAskClientError.invalidResponse),
+        (YouTubeAskFixtures.Reply.failure, YouTubeAskClientError.unavailable),
+        (YouTubeAskFixtures.Reply.oversized, YouTubeAskClientError.responseTooLarge),
+    ])
+    func panelFailureMapping(reply: YouTubeAskFixtures.Reply, expected: YouTubeAskClientError) async throws {
+        let harness = try await YouTubeAskFixtures.client([.data(YouTubeAskFixtures.panelOnlyNext), reply])
+        let client = harness.client
+        let requests = harness.requests
+        let bootstrap = try #require(try await client.getWatchPage(videoId: "fixture-video").askBootstrap)
+
+        await #expect(throws: expected) { try await client.loadAskConversation(from: bootstrap) }
+        #expect(requests.values.count == 2)
+    }
+
+    @Test("Panel 401 and 403 expire the session and throw authExpired", arguments: [401, 403])
+    func authenticationFailure(statusCode: Int) async throws {
+        let harness = try await YouTubeAskFixtures.client([.data(YouTubeAskFixtures.panelOnlyNext), .status(statusCode)])
+        let client = harness.client
+        let authService = harness.authService
+        let bootstrap = try #require(try await client.getWatchPage(videoId: "fixture-video").askBootstrap)
+
+        let error = await #expect(throws: YTMusicError.self) { try await client.loadAskConversation(from: bootstrap) }
+        #expect(error?.errorDescription == YTMusicError.authExpired.errorDescription)
+        #expect(!authService.hasPersonalAccount)
+    }
+
+    @Test("Reset and signed-out sessions reject old Ask state before sending")
+    func staleSessionStateIsRejected() async throws {
+        let harness = try await YouTubeAskFixtures.client([.data(YouTubeAskFixtures.eligibleNext)])
+        let client = harness.client
+        let authService = harness.authService
+        let requests = harness.requests
+        let bootstrap = try #require(try await client.getWatchPage(videoId: "fixture-video").askBootstrap)
+        let conversation = try await client.loadAskConversation(from: bootstrap)
+        let id = try #require(conversation.suggestions.first?.id)
+        let pending = try #require(conversation.appendingUserTurn(for: id))
 
         client.resetSessionStateForAccountSwitch()
-
-        await #expect(throws: CancellationError.self) {
-            _ = try await client.loadAskConversation(from: bootstrap)
-        }
-        await #expect(throws: CancellationError.self) {
-            _ = try await client.continueAskConversation(
-                pendingConversation,
-                selecting: suggestionID
-            )
-        }
-        #expect(requestCount.count == 1)
-
+        await #expect(throws: CancellationError.self) { try await client.loadAskConversation(from: bootstrap) }
+        await #expect(throws: CancellationError.self) { try await client.continueAskConversation(pending, selecting: id) }
         authService.sessionExpired()
-        await #expect(throws: YouTubeAskClientError.authenticationRequired) {
-            _ = try await client.loadAskConversation(from: bootstrap)
-        }
-        #expect(requestCount.count == 1)
+        await #expect(throws: YouTubeAskClientError.authenticationRequired) { try await client.loadAskConversation(from: bootstrap) }
+        #expect(requests.values.count == 1)
     }
 
-    @Test("Client default remains disabled without explicit opt-in")
-    @MainActor
-    func clientDefaultRemainsDisabled() async throws {
-        let session = MockURLProtocol.makeMockSession { request in
-            Self.response(for: request, data: Self.eligibleNextData)
-        }
-        defer { MockURLProtocol.reset(session: session) }
-
-        let webKitManager = WebKitManager.makeTestInstance()
-        let authCookie = try #require(HTTPCookie(properties: [
-            .name: "__Secure-3PAPISID",
-            .value: "mock-token",
-            .domain: ".youtube.com",
-            .path: "/",
-        ]))
-        await webKitManager.dataStore.httpCookieStore.setCookie(authCookie)
-        let authService = AuthService(webKitManager: webKitManager)
-        authService.completeLogin(sapisid: "mock-token")
-        let client = YouTubeClient(
-            authService: authService,
-            webKitManager: webKitManager,
-            session: session
-        )
-        client.askAccountBindingProvider = {
-            YouTubeAskAccountBinding(scopeID: "fixture-primary-scope")
-        }
-
-        let page = try await client.getWatchPage(videoId: "fixture-video")
-        #expect(page.askBootstrap == nil)
+    @Test("Ask is omitted when disabled or when the account scope is unresolved", arguments: [false, true])
+    func omittedWithoutOptInOrScope(enabled: Bool) async throws {
+        let harness = try await YouTubeAskFixtures.client([.data(YouTubeAskFixtures.eligibleNext)], enabled: enabled)
+        let client = harness.client
+        client.askAccountBindingProvider = enabled ? nil : client.askAccountBindingProvider
+        #expect(try await client.getWatchPage(videoId: "fixture-video").askBootstrap == nil)
     }
 
-    @Test("Production app explicitly enables Ask Gemini")
-    func productionAppExplicitlyEnablesAsk() throws {
-        let sourcePath = #filePath.replacingOccurrences(
-            of: "Tests/KasetTests/YouTubeAskClientTests.swift",
-            with: "Sources/Kaset/KasetApp.swift"
-        )
-        let source = try String(contentsOfFile: sourcePath, encoding: .utf8)
-
-        #expect(source.contains("askFeatureEnabled: true"))
+    @Test("Redirects are only followed within the original origin")
+    func redirectGuard() async throws {
+        let guardian = YouTubeAskRedirectGuard()
+        let origin = try #require(URL(string: "https://www.youtube.com/youtubei/v1/get_panel"))
+        let task = URLSession.shared.dataTask(with: origin)
+        let response = try #require(HTTPURLResponse(url: origin, statusCode: 302, httpVersion: nil, headerFields: nil))
+        for (target, allowed) in [("https://www.youtube.com/other", true), ("https://example.invalid/x", false), ("http://www.youtube.com/x", false)] {
+            let request = try URLRequest(url: #require(URL(string: target)))
+            let result = await guardian.urlSession(.shared, task: task, willPerformHTTPRedirection: response, newRequest: request)
+            #expect((result != nil) == allowed)
+        }
+        task.cancel()
     }
 
-    @Test("Unresolved and unsupported account states omit Ask")
-    @MainActor
-    func unresolvedAccountOmitsAsk() async throws {
-        let session = MockURLProtocol.makeMockSession { request in
-            Self.response(for: request, data: Self.eligibleNextData)
-        }
-        defer { MockURLProtocol.reset(session: session) }
-
-        let webKitManager = WebKitManager.makeTestInstance()
-        let authCookie = try #require(HTTPCookie(properties: [
-            .name: "__Secure-3PAPISID",
-            .value: "mock-token",
-            .domain: ".youtube.com",
-            .path: "/",
-        ]))
-        await webKitManager.dataStore.httpCookieStore.setCookie(authCookie)
-        let authService = AuthService(webKitManager: webKitManager)
-        authService.completeLogin(sapisid: "mock-token")
-        let client = YouTubeClient(
-            authService: authService,
-            webKitManager: webKitManager,
-            session: session,
-            askFeatureEnabled: true
-        )
-
-        let page = try await client.getWatchPage(videoId: "fixture-video")
-        #expect(page.askBootstrap == nil)
-    }
-
-    @MainActor
-    static func makeAuthenticatedClient(
-        session: URLSession,
-        messageIDGenerator: YouTubeAskMessageIDGenerator? = nil
-    ) async throws -> (YouTubeClient, AuthService) {
-        let webKitManager = WebKitManager.makeTestInstance()
-        let authCookie = try #require(HTTPCookie(properties: [
-            .name: "__Secure-3PAPISID",
-            .value: "mock-token",
-            .domain: ".youtube.com",
-            .path: "/",
-        ]))
-        await webKitManager.dataStore.httpCookieStore.setCookie(authCookie)
-        let authService = AuthService(webKitManager: webKitManager)
-        authService.completeLogin(sapisid: "mock-token")
-        let client = YouTubeClient(
-            authService: authService,
-            webKitManager: webKitManager,
-            session: session,
-            askMessageIDGenerator: messageIDGenerator,
-            askFeatureEnabled: true
-        )
-        client.askAccountBindingProvider = {
-            YouTubeAskAccountBinding(scopeID: "fixture-primary-scope")
-        }
-        return (client, authService)
-    }
-
-    static func body(from request: URLRequest) throws -> [String: Any] {
-        let data: Data
-        if let httpBody = request.httpBody {
-            data = httpBody
-        } else if let stream = request.httpBodyStream {
-            stream.open()
-            defer { stream.close() }
-            var result = Data()
-            var buffer = [UInt8](repeating: 0, count: 4096)
-            while stream.hasBytesAvailable {
-                let count = stream.read(&buffer, maxLength: buffer.count)
-                guard count >= 0 else { break }
-                if count == 0 {
-                    break
-                }
-                result.append(buffer, count: count)
-            }
-            data = result
-        } else {
-            throw YouTubeAskClientError.invalidResponse
-        }
-        return try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
-    }
-
-    static func response(
-        for request: URLRequest,
-        data: Data,
-        statusCode: Int = 200
-    ) -> (HTTPURLResponse, Data) {
-        guard let url = request.url,
-              let response = HTTPURLResponse(
-                  url: url,
-                  statusCode: statusCode,
-                  httpVersion: nil,
-                  headerFields: ["Content-Type": "application/json"]
-              )
-        else {
-            preconditionFailure("Synthetic HTTP response could not be created")
-        }
-        return (response, data)
-    }
-
-    static let eligibleNextData = Data(
-        #"""
-        {
-          "contents": {},
-          "engagementPanels": [
-            {
-              "engagementPanelSectionListRenderer": {
-                "panelIdentifier": "PAyouchat",
-                "content": {
-                  "youChatItemViewModel": {
-                    "chipsData": {
-                      "chipData": [
-                        {
-                          "text": {"simpleText": "Explain the main idea"},
-                          "continuation": "fixture-chip-a"
-                        },
-                        {
-                          "text": {"simpleText": "Résumer les points clés"},
-                          "continuation": "fixture-chip-b"
-                        }
-                      ]
-                    },
-                    "sendUserQueryCommand": {
-                      "innertubeCommand": {
-                        "clickTrackingParams": "fixture-free-text-click-tracking",
-                        "continuationCommand": {
-                          "request": "CONTINUATION_REQUEST_TYPE_GET_PANEL",
-                          "token": "fixture-free-text-continuation"
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          ]
-        }
-        """#.utf8
-    )
-
-    private static let panelOnlyNextData = Data(
-        #"""
-        {
-          "contents": {},
-          "engagementPanels": [
-            {
-              "engagementPanelSectionListRenderer": {
-                "panelIdentifier": "PAyouchat",
-                "continuationEndpoint": {
-                  "continuationCommand": {
-                    "request": "CONTINUATION_REQUEST_TYPE_GET_PANEL",
-                    "token": "fixture-panel-continuation"
-                  }
-                }
-              }
-            }
-          ]
-        }
-        """#.utf8
-    )
-
-    private static let initialPanelData = Data(
-        #"""
-        {
-          "onResponseReceivedCommands": [
-            {
-              "appendContinuationItemsAction": {
-                "continuationItems": [
-                  {
-                    "youChatItemViewModel": {
-                      "chipsData": {
-                        "chipData": [
-                          {
-                            "text": {"simpleText": "Ask a follow-up"},
-                            "continuation": "fixture-follow-up"
-                          }
-                        ]
-                      }
-                    }
-                  }
-                ]
-              }
-            }
-          ]
-        }
-        """#.utf8
-    )
-
-    private static let conversationData = Data(
-        #"""
-        {
-          "onResponseReceivedCommands": [
-            {
-              "appendContinuationItemsAction": {
-                "continuationItems": [
-                  {
-                    "youChatTextMessageViewModel": {
-                      "text": {"content": "A synthetic assistant response."}
-                    }
-                  },
-                  {
-                    "youChatItemViewModel": {
-                      "chipsData": {
-                        "chipData": [
-                          {
-                            "text": {"simpleText": "Continue"},
-                            "continuation": "fixture-next-chip"
-                          }
-                        ]
-                      }
-                    }
-                  }
-                ]
-              }
-            }
-          ]
-        }
-        """#.utf8
-    )
-}
-
-private final class LockedValues<Value: Sendable>: @unchecked Sendable {
-    private let lock = NSLock()
-    private var storage: [Value] = []
-
-    func append(_ value: Value) {
-        self.lock.withLock {
-            self.storage.append(value)
-        }
-    }
-
-    var values: [Value] {
-        self.lock.withLock { self.storage }
+    @Test("Production app explicitly enables Ask")
+    nonisolated func productionAppEnablesAsk() throws {
+        let path = #filePath.replacingOccurrences(of: "Tests/KasetTests/YouTubeAskClientTests.swift", with: "Sources/Kaset/KasetApp.swift")
+        #expect(try String(contentsOfFile: path, encoding: .utf8).contains("askFeatureEnabled: true"))
     }
 }

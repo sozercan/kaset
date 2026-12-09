@@ -4,7 +4,7 @@ struct YouTubeSearchView: View {
     @Bindable var viewModel: YouTubeSearchViewModel
     @FocusState private var isSearchFieldFocused: Bool
     @State private var showsHistoryFailure = false
-    @State private var activationCount = 0
+    @State private var activation = UUID()
 
     private static let manageHistoryURL = URL(string: "https://myactivity.google.com/product/youtube")
 
@@ -39,12 +39,12 @@ struct YouTubeSearchView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .navigationTitle(Text("Search", comment: "YouTube search title"))
-        .task(id: HistoryRefreshKey(isIdle: self.isIdle, activationCount: self.activationCount)) {
+        .task(id: HistoryRefreshKey(isIdle: self.isIdle, activation: self.activation)) {
             guard self.isIdle else { return }
             await self.viewModel.loadAccountSearchHistory()
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            self.activationCount += 1
+            self.activation = UUID()
         }
         .overlay(alignment: .top) {
             if self.showsHistoryFailure {
@@ -55,7 +55,7 @@ struct YouTubeSearchView: View {
                     self.showsHistoryFailure = false
                 }
                 .padding(.top, 12)
-                .task(id: self.viewModel.searchHistoryFailureCount) {
+                .task(id: self.viewModel.searchHistoryFailure) {
                     try? await Task.sleep(for: .seconds(4))
                     guard !Task.isCancelled else { return }
                     self.showsHistoryFailure = false
@@ -64,14 +64,14 @@ struct YouTubeSearchView: View {
             }
         }
         .animation(.spring(duration: 0.3), value: self.showsHistoryFailure)
-        .onChange(of: self.viewModel.searchHistoryFailureCount) { _, _ in
+        .onChange(of: self.viewModel.searchHistoryFailure) { _, _ in
             self.showsHistoryFailure = true
         }
     }
 
     private struct HistoryRefreshKey: Equatable {
         let isIdle: Bool
-        let activationCount: Int
+        let activation: UUID
     }
 
     private var isIdle: Bool {
@@ -277,11 +277,11 @@ struct YouTubeSearchView: View {
                     }
                 }
 
-                if self.viewModel.results.continuation != nil {
+                if self.viewModel.results.next != nil {
                     ProgressView()
                         .controlSize(.small)
                         .frame(maxWidth: .infinity)
-                        .task(id: self.viewModel.results.continuation) {
+                        .task(id: self.viewModel.results.next) {
                             await self.viewModel.loadMore()
                         }
                 }

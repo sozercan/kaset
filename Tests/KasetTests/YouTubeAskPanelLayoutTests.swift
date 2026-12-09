@@ -8,15 +8,9 @@ struct YouTubeAskPanelLayoutTests {
     @Test("Short chip content remains compact like the Music command bar")
     func shortChipContentUsesIntrinsicHeight() async throws {
         let client = MockYouTubeClient()
-        client.askConversation = YouTubeAskConversation.testing(suggestions: [
-            "Summarize the video",
-            "Recommend related content",
-        ])
+        client.askConversation = YouTubeAskFixtures.conversation(["Summarize the video", "Recommend related content"])
         let viewModel = YouTubeAskViewModel(videoID: "fixture-video", client: client)
-        viewModel.seed(YouTubeAskBootstrap.testing(suggestions: [
-            "Summarize the video",
-            "Recommend related content",
-        ]))
+        viewModel.seed(YouTubeAskFixtures.bootstrap(["Summarize the video", "Recommend related content"]))
         viewModel.setExpanded(true)
 
         for _ in 0 ..< 100 where viewModel.activity != .idle || viewModel.suggestions.isEmpty {
@@ -42,15 +36,12 @@ struct YouTubeAskPanelLayoutTests {
         let client = MockYouTubeClient()
         let longReply = Array(repeating: "A detailed generated response that remains selectable.", count: 80)
             .joined(separator: "\n\n")
-        client.askConversation = YouTubeAskConversation.testing(
-            messages: [
-                YouTubeAskMessage(role: .user, text: "Summarize the video"),
-                YouTubeAskMessage(role: .assistant, text: longReply),
-            ],
-            suggestions: ["Ask a follow-up"]
-        )
+        client.askConversation = YouTubeAskFixtures.conversation(["Ask a follow-up"], messages: [
+            YouTubeAskMessage(role: .user, text: "Summarize the video"),
+            YouTubeAskMessage(role: .assistant, text: longReply),
+        ])
         let viewModel = YouTubeAskViewModel(videoID: "fixture-video", client: client)
-        viewModel.seed(YouTubeAskBootstrap.testing(suggestions: ["Summarize the video"]))
+        viewModel.seed(YouTubeAskFixtures.bootstrap(["Summarize the video"]))
         viewModel.setExpanded(true)
 
         for _ in 0 ..< 100 where viewModel.activity != .idle || viewModel.messages.isEmpty {
@@ -83,10 +74,7 @@ struct YouTubeAskPanelLayoutTests {
             "Ask about a detail",
         ]
         let viewModel = YouTubeAskViewModel(videoID: "fixture-video", client: client)
-        viewModel.seed(YouTubeAskBootstrap.testing(
-            suggestions: suggestions,
-            allowsFreeText: true
-        ))
+        viewModel.seed(YouTubeAskFixtures.bootstrap(suggestions, freeText: true))
         viewModel.setExpanded(true)
 
         for _ in 0 ..< 100 where viewModel.activity != .idle || !viewModel.acceptsFreeTextInput {
