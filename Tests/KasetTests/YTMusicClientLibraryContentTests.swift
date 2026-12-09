@@ -719,7 +719,7 @@ private extension YTMusicClientLibraryRequestTests {
     static func makeAuthenticatedClient(session: URLSession) async throws -> YTMusicClient {
         let webKitManager = WebKitManager.makeTestInstance()
         let cookie = try #require(HTTPCookie(properties: [
-            .name: WebKitManager.fallbackAuthCookieName,
+            .name: "SAPISID",
             .value: "test-cookie",
             .domain: ".youtube.com",
             .path: "/",

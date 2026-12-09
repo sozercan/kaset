@@ -1,61 +1,22 @@
 import Foundation
 
 @MainActor
-protocol WebKitManagerProtocol: AnyObject, Sendable {
-    func getAllCookies() async -> [HTTPCookie]
-
-    func getCookies(for domain: String) async -> [HTTPCookie]
-
-    func cookieHeader(for domain: String) async -> String?
-
+protocol WebKitManagerProtocol: AnyObject {
     func getSAPISID() async -> String?
-
-    func hasAuthCookies() async -> Bool
-
-    @discardableResult
-    func invalidateAuthCookieRestoration() -> Bool
-
-    @discardableResult
-    func clearAuthCookies() async -> Bool
-
-    @discardableResult
-    func clearAllData() async -> Bool
-
-    func forceBackupCookies() async -> Bool
-
-    var loginCookieBackupSetupRequiresCleanup: Bool { get }
-
-    func beginLoginCookieBackup() async -> CookieBackupTransaction?
-
-    func clearLiveLoginCookies(for transaction: CookieBackupTransaction) async -> Bool
-
-    func refreshLoginCookieBackup(_ transaction: CookieBackupTransaction) async -> Bool
-
-    func isLoginCookieBackupActive(_ transaction: CookieBackupTransaction) async -> Bool
-
-    func hasLoginCookieSnapshotChanged(_ transaction: CookieBackupTransaction) async -> Bool
-
-    @discardableResult
-    func commitLoginCookieBackup(
-        _ transaction: CookieBackupTransaction
-    ) async -> String?
-
-    @discardableResult
-    func finalizeLoginCookieBackup(
-        _ transaction: CookieBackupTransaction
-    ) async -> String?
-
-    func prepareLoginCookieBackupRollback(
-        _ transaction: CookieBackupTransaction
-    ) async -> Bool
-
-    func rollbackLoginCookieBackup(
-        _ transaction: CookieBackupTransaction
-    ) async -> CookieBackupRollbackResult
 
     func waitForInitialCookieRestore() async -> CookieRestoreResult
 
-    func logAuthCookies() async
+    func invalidateAuthCookieRestoration() async -> Bool
+
+    func clearAllData() async -> Bool
+
+    func beginLogin(clearingSession: Bool) async -> Bool
+
+    func readyLoginSession() async -> String?
+
+    func commitLogin() async -> String?
+
+    func cancelLogin() async -> Bool
 
     func switchSessionIdentity(to signinURL: URL, expectedBrandId: String?) async throws
 }
@@ -226,55 +187,6 @@ extension YTMusicClientProtocol {
     func getPlaylistContinuation(token: String) async throws -> PlaylistContinuationResponse {
         try await self.getPlaylistContinuation(token: token, requiresAuth: false)
     }
-}
-
-struct LoginAttemptID: Equatable, Sendable {
-    let rawValue: UInt64
-}
-
-@MainActor
-protocol AuthServiceProtocol: AnyObject, Sendable {
-    var state: AuthService.State { get }
-
-    var needsReauth: Bool { get set }
-
-    var activeLoginAttemptID: LoginAttemptID? { get }
-
-    var loginCleanupRequired: Bool { get }
-
-    var isLoginCleanupInProgress: Bool { get }
-
-    var signOutSequence: UInt64 { get }
-
-    func setLoginCleanupRequired(_ required: Bool)
-
-    func startLogin()
-
-    func checkLoginStatus() async
-
-    func sessionExpired()
-
-    @discardableResult
-    func signOut() async -> Bool
-
-    func completeLoginAfterDraining(
-        expectedAttemptID: LoginAttemptID,
-        persistBeforeCommit: @escaping @MainActor @Sendable () async -> String?,
-        persistFinalSession: @escaping @MainActor @Sendable () async -> String?,
-        willPublishLogin: @escaping @MainActor @Sendable () -> Void
-    ) async -> Bool
-
-    func resolveLoginRollbackAfterDraining(
-        expectedAttemptID: LoginAttemptID?,
-        prepareRollback: @escaping @MainActor @Sendable () async -> Bool,
-        rollback: @escaping @MainActor @Sendable (_ forceCleanup: Bool) async -> CookieBackupRollbackResult
-    ) async -> CookieBackupRollbackResult
-
-    func clearFailedLoginAfterDraining(
-        expectedAttemptID: LoginAttemptID,
-        expectedSignOutSequence: UInt64,
-        clearCookies: @escaping @MainActor @Sendable () async -> Bool
-    ) async -> Bool?
 }
 
 @MainActor

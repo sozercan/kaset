@@ -1317,7 +1317,7 @@ final class YTMusicClient: YTMusicClientProtocol {
             authPolicy: .required,
             allowGuestAuthentication: allowGuestMode
         )
-        let response = AccountsListParser.parse(data)
+        let response = AccountsListParser.parse(JSON(any: data))
 
         self.logger.info("Accounts list loaded: \(response.accounts.count) accounts")
         return response

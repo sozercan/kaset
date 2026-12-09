@@ -3,318 +3,70 @@ import Foundation
 
 @MainActor
 final class MockWebKitManager: WebKitManagerProtocol {
-    var allCookies: [HTTPCookie] = []
     var sapisidValue: String?
     var getSAPISIDGate: (@Sendable () async -> Void)?
-    var clearAuthCookiesGate: (@Sendable () async -> Void)?
-    var clearAllDataGate: (@Sendable () async -> Void)?
-    var forceBackupCookiesGate: (@Sendable () async -> Void)?
-    var finalizeLoginCookieBackupGate: (@Sendable () async -> Void)?
-    var invalidateAuthCookieRestorationResult = true
-    var clearAuthCookiesResult = true
+    var waitForInitialCookieRestoreResult = CookieRestoreResult.ready
+    var invalidateResult = true
     var clearAllDataResult = true
-    var forceBackupCookiesResult = true
-    var forceBackupCookiesResults: [Bool] = []
-    var beginLoginCookieBackupResult = true
-    var commitLoginCookieBackupResult = true
-    var finalizeLoginCookieBackupResult = true
-    var loginCookieSessionValue = "candidate-session"
-    var loginCookieSessionValues: [String] = []
-    var loginCookieSnapshotChanged = true
-    var rollbackLoginCookieBackupResult: CookieBackupRollbackResult = .rolledBack
-    var loginCookieBackupSetupRequiresCleanup = false
-    var waitForInitialCookieRestoreResult: CookieRestoreResult = .ready
-    var waitForInitialCookieRestoreGate: (@Sendable () async -> Void)?
-
-    var switchSessionIdentityError: Error?
-
-    var switchSessionIdentityErrorQueue: [Error?] = []
-
-    var switchSessionIdentityGate: (@Sendable () async -> Void)?
-
-    var switchSessionIdentityGateQueue: [(@Sendable () async -> Void)?] = []
-
-    private(set) var switchSessionIdentityURLs: [URL] = []
-
-    private(set) var getAllCookiesCalled = false
-    private(set) var getCookiesForDomainCalled = false
-    private(set) var getCookiesForDomains: [String] = []
-    private(set) var cookieHeaderCalled = false
-    private(set) var getSAPISIDCalled = false
-    private(set) var getSAPISIDCallCount = 0
-    private(set) var hasAuthCookiesCalled = false
-    private(set) var invalidateAuthCookieRestorationCalled = false
-    private(set) var clearAuthCookiesCalled = false
-    private(set) var clearAllDataCalled = false
-    private(set) var forceBackupCookiesCalled = false
-    private(set) var forceBackupCookiesCallCount = 0
-    private(set) var beginLoginCookieBackupCallCount = 0
-    private(set) var refreshLoginCookieBackupCallCount = 0
-    private(set) var commitLoginCookieBackupCallCount = 0
-    private(set) var finalizeLoginCookieBackupCallCount = 0
-    private(set) var rollbackLoginCookieBackupCallCount = 0
-    private var nextCookieBackupTransactionID: UInt64 = 0
-    private var activeCookieBackupTransaction: CookieBackupTransaction?
-    private(set) var waitForInitialCookieRestoreCalled = false
-    private(set) var waitForInitialCookieRestoreCallCount = 0
-    private(set) var logAuthCookiesCalled = false
-    private(set) var switchSessionIdentityCalled = false
-    private(set) var switchSessionIdentityCallCount = 0
-    private(set) var switchSessionIdentityExpectedBrandIds: [String?] = []
-    private(set) var switchSessionIdentityCompletedBrandIds: [String?] = []
-    private(set) var callSequence: [String] = []
-
-    func getAllCookies() async -> [HTTPCookie] {
-        self.getAllCookiesCalled = true
-        return self.allCookies
-    }
-
-    func getCookies(for domain: String) async -> [HTTPCookie] {
-        self.getCookiesForDomainCalled = true
-        self.getCookiesForDomains.append(domain)
-        return self.allCookies.filter { cookie in
-            domain.hasSuffix(cookie.domain) || cookie.domain.hasSuffix(domain)
-        }
-    }
-
-    func cookieHeader(for domain: String) async -> String? {
-        self.cookieHeaderCalled = true
-        let cookies = await getCookies(for: domain)
-        guard !cookies.isEmpty else { return nil }
-        let headerFields = HTTPCookie.requestHeaderFields(with: cookies)
-        return headerFields["Cookie"]
-    }
+    var clearAllDataGate: (@Sendable () async -> Void)?
+    var beginLoginResult = true
+    var loginSessionValue: String? = "candidate-session"
+    var commitLoginResult = true
+    var cancelLoginResult = true
+    var switchErrors: [(any Error)?] = []
+    var switchGate: (@Sendable () async -> Void)?
+    private(set) var calls: [String] = []
+    private(set) var switchedBrandIds: [String?] = []
 
     func getSAPISID() async -> String? {
-        self.getSAPISIDCalled = true
-        self.getSAPISIDCallCount += 1
-        self.callSequence.append("getSAPISID")
         await self.getSAPISIDGate?()
         return self.sapisidValue
     }
 
-    func hasAuthCookies() async -> Bool {
-        self.hasAuthCookiesCalled = true
-        return self.sapisidValue != nil
+    func waitForInitialCookieRestore() async -> CookieRestoreResult {
+        self.waitForInitialCookieRestoreResult
     }
 
-    @discardableResult
-    func invalidateAuthCookieRestoration() -> Bool {
-        self.invalidateAuthCookieRestorationCalled = true
-        self.callSequence.append("invalidateAuthCookieRestoration")
-        return self.invalidateAuthCookieRestorationResult
+    func invalidateAuthCookieRestoration() async -> Bool {
+        self.calls.append("invalidate")
+        return self.invalidateResult
     }
 
-    @discardableResult
-    func clearAuthCookies() async -> Bool {
-        self.clearAuthCookiesCalled = true
-        self.callSequence.append("clearAuthCookies")
-        await self.clearAuthCookiesGate?()
-        self.sapisidValue = nil
-        self.activeCookieBackupTransaction = nil
-        self.allCookies.removeAll(where: KeychainCookieStorage.isAuthCookie)
-        self.loginCookieBackupSetupRequiresCleanup = !self.clearAuthCookiesResult
-        return self.clearAuthCookiesResult
-    }
-
-    @discardableResult
     func clearAllData() async -> Bool {
-        self.clearAllDataCalled = true
-        self.callSequence.append("clearAllData")
+        self.calls.append("clearAllData")
         await self.clearAllDataGate?()
-        self.allCookies = []
-        self.sapisidValue = nil
-        self.activeCookieBackupTransaction = nil
-        self.loginCookieBackupSetupRequiresCleanup = !self.clearAllDataResult
+        if self.clearAllDataResult {
+            self.sapisidValue = nil
+        }
         return self.clearAllDataResult
     }
 
-    func forceBackupCookies() async -> Bool {
-        self.forceBackupCookiesCalled = true
-        self.forceBackupCookiesCallCount += 1
-        self.callSequence.append("forceBackupCookies")
-        await self.forceBackupCookiesGate?()
-        if !self.forceBackupCookiesResults.isEmpty {
-            return self.forceBackupCookiesResults.removeFirst()
-        }
-        return self.forceBackupCookiesResult
+    func beginLogin(clearingSession: Bool) async -> Bool {
+        self.calls.append(clearingSession ? "beginLogin(clearing)" : "beginLogin")
+        return self.beginLoginResult
     }
 
-    func beginLoginCookieBackup() async -> CookieBackupTransaction? {
-        self.beginLoginCookieBackupCallCount += 1
-        self.callSequence.append("beginLoginCookieBackup")
-        guard self.beginLoginCookieBackupResult else { return nil }
-        self.nextCookieBackupTransactionID &+= 1
-        let transaction = CookieBackupTransaction.testing(id: self.nextCookieBackupTransactionID)
-        self.activeCookieBackupTransaction = transaction
-        return transaction
+    func readyLoginSession() async -> String? {
+        self.loginSessionValue
     }
 
-    func isLoginCookieBackupActive(_ transaction: CookieBackupTransaction) async -> Bool {
-        self.activeCookieBackupTransaction?.matches(transaction) == true
+    func commitLogin() async -> String? {
+        self.calls.append("commitLogin")
+        guard self.commitLoginResult, let loginSessionValue else { return nil }
+        self.sapisidValue = loginSessionValue
+        return loginSessionValue
     }
 
-    func hasLoginCookieSnapshotChanged(_ transaction: CookieBackupTransaction) async -> Bool {
-        self.activeCookieBackupTransaction?.matches(transaction) == true
-            && self.loginCookieSnapshotChanged
+    func cancelLogin() async -> Bool {
+        self.calls.append("cancelLogin")
+        return self.cancelLoginResult
     }
 
-    func clearLiveLoginCookies(for transaction: CookieBackupTransaction) async -> Bool {
-        self.callSequence.append("clearLiveLoginCookies")
-        guard self.activeCookieBackupTransaction?.matches(transaction) == true else { return false }
-        self.sapisidValue = nil
-        self.allCookies.removeAll(where: KeychainCookieStorage.isLoginSessionCookie)
-        return true
-    }
-
-    func refreshLoginCookieBackup(_: CookieBackupTransaction) async -> Bool {
-        self.refreshLoginCookieBackupCallCount += 1
-        self.callSequence.append("refreshLoginCookieBackup")
-        return await self.forceBackupCookies()
-    }
-
-    func commitLoginCookieBackup(
-        _ transaction: CookieBackupTransaction
-    ) async -> String? {
-        self.commitLoginCookieBackupCallCount += 1
-        self.callSequence.append("commitLoginCookieBackup")
-        guard await self.refreshLoginCookieBackup(transaction),
-              self.commitLoginCookieBackupResult
-        else { return nil }
-        if !self.loginCookieSessionValues.isEmpty {
-            return self.loginCookieSessionValues.removeFirst()
-        }
-        return self.loginCookieSessionValue
-    }
-
-    func finalizeLoginCookieBackup(
-        _: CookieBackupTransaction
-    ) async -> String? {
-        self.finalizeLoginCookieBackupCallCount += 1
-        self.callSequence.append("finalizeLoginCookieBackup")
-        await self.finalizeLoginCookieBackupGate?()
-        guard self.finalizeLoginCookieBackupResult else { return nil }
-        let finalSessionValue: String = if !self.loginCookieSessionValues.isEmpty {
-            self.loginCookieSessionValues.removeFirst()
-        } else {
-            self.loginCookieSessionValue
-        }
-        guard self.loginCookieSnapshotChanged else { return nil }
-        self.activeCookieBackupTransaction = nil
-        return finalSessionValue
-    }
-
-    func prepareLoginCookieBackupRollback(
-        _: CookieBackupTransaction
-    ) async -> Bool {
-        self.callSequence.append("prepareLoginCookieBackupRollback")
-        return true
-    }
-
-    func rollbackLoginCookieBackup(
-        _: CookieBackupTransaction
-    ) async -> CookieBackupRollbackResult {
-        self.rollbackLoginCookieBackupCallCount += 1
-        self.callSequence.append("rollbackLoginCookieBackup")
-        if self.rollbackLoginCookieBackupResult != .failed {
-            self.activeCookieBackupTransaction = nil
-        }
-        return self.rollbackLoginCookieBackupResult
-    }
-
-    func waitForInitialCookieRestore() async -> CookieRestoreResult {
-        self.waitForInitialCookieRestoreCalled = true
-        self.waitForInitialCookieRestoreCallCount += 1
-        self.callSequence.append("waitForInitialCookieRestore")
-        await self.waitForInitialCookieRestoreGate?()
-        return self.waitForInitialCookieRestoreResult
-    }
-
-    func logAuthCookies() async {
-        self.logAuthCookiesCalled = true
-    }
-
-    func switchSessionIdentity(to signinURL: URL, expectedBrandId: String?) async throws {
-        self.switchSessionIdentityCalled = true
-        self.switchSessionIdentityCallCount += 1
-        self.switchSessionIdentityExpectedBrandIds.append(expectedBrandId)
-        self.switchSessionIdentityURLs.append(signinURL)
-        self.callSequence.append("switchSessionIdentity")
-
-        let gate = if !self.switchSessionIdentityGateQueue.isEmpty {
-            self.switchSessionIdentityGateQueue.removeFirst()
-        } else {
-            self.switchSessionIdentityGate
-        }
-        if let gate {
-            await gate()
-            try Task.checkCancellation()
-        }
-
-        if !self.switchSessionIdentityErrorQueue.isEmpty {
-            if let scripted = self.switchSessionIdentityErrorQueue.removeFirst() {
-                throw scripted
-            }
-        } else if let error = self.switchSessionIdentityError {
+    func switchSessionIdentity(to _: URL, expectedBrandId: String?) async throws {
+        self.switchedBrandIds.append(expectedBrandId)
+        await self.switchGate?()
+        if !self.switchErrors.isEmpty, let error = self.switchErrors.removeFirst() {
             throw error
         }
-
-        self.switchSessionIdentityCompletedBrandIds.append(expectedBrandId)
-    }
-
-    func reset() {
-        self.getAllCookiesCalled = false
-        self.getCookiesForDomainCalled = false
-        self.getCookiesForDomains = []
-        self.cookieHeaderCalled = false
-        self.getSAPISIDCalled = false
-        self.getSAPISIDCallCount = 0
-        self.getSAPISIDGate = nil
-        self.hasAuthCookiesCalled = false
-        self.invalidateAuthCookieRestorationCalled = false
-        self.invalidateAuthCookieRestorationResult = true
-        self.clearAuthCookiesCalled = false
-        self.clearAuthCookiesGate = nil
-        self.clearAuthCookiesResult = true
-        self.clearAllDataCalled = false
-        self.clearAllDataGate = nil
-        self.clearAllDataResult = true
-        self.forceBackupCookiesCalled = false
-        self.forceBackupCookiesCallCount = 0
-        self.forceBackupCookiesGate = nil
-        self.finalizeLoginCookieBackupGate = nil
-        self.forceBackupCookiesResult = true
-        self.forceBackupCookiesResults = []
-        self.beginLoginCookieBackupResult = true
-        self.commitLoginCookieBackupResult = true
-        self.finalizeLoginCookieBackupResult = true
-        self.loginCookieSessionValue = "candidate-session"
-        self.loginCookieSessionValues = []
-        self.rollbackLoginCookieBackupResult = .rolledBack
-        self.loginCookieBackupSetupRequiresCleanup = false
-        self.waitForInitialCookieRestoreResult = .ready
-        self.waitForInitialCookieRestoreGate = nil
-        self.beginLoginCookieBackupCallCount = 0
-        self.refreshLoginCookieBackupCallCount = 0
-        self.commitLoginCookieBackupCallCount = 0
-        self.finalizeLoginCookieBackupCallCount = 0
-        self.rollbackLoginCookieBackupCallCount = 0
-        self.nextCookieBackupTransactionID = 0
-        self.activeCookieBackupTransaction = nil
-        self.waitForInitialCookieRestoreCalled = false
-        self.waitForInitialCookieRestoreCallCount = 0
-        self.logAuthCookiesCalled = false
-        self.switchSessionIdentityCalled = false
-        self.switchSessionIdentityCallCount = 0
-        self.switchSessionIdentityExpectedBrandIds = []
-        self.switchSessionIdentityCompletedBrandIds = []
-        self.switchSessionIdentityError = nil
-        self.switchSessionIdentityErrorQueue = []
-        self.switchSessionIdentityGate = nil
-        self.switchSessionIdentityGateQueue = []
-        self.switchSessionIdentityURLs = []
-        self.callSequence = []
-        self.allCookies = []
-        self.sapisidValue = nil
     }
 }
