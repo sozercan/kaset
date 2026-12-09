@@ -195,7 +195,7 @@ final class AppIntentsBridge {
         guard !trimmedQuery.isEmpty else { throw AppIntentsError.noResults(query: query) }
         let (playerService, client) = try await self.preparePlayback()
         let reservation = playerService.reserveMusicPlaybackIntent()
-        guard let song = try await Self.bestSong(in: client.searchSongs(query: trimmedQuery)) else {
+        guard let song = try await Self.bestSong(in: client.search(trimmedQuery, filter: .songs).songs) else {
             throw AppIntentsError.noResults(query: trimmedQuery)
         }
         guard self.isMusicEnabled() else {
@@ -249,7 +249,7 @@ final class AppIntentsBridge {
         guard self.isMusicEnabled() else { return [] }
         let trimmedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedQuery.isEmpty, let client else { return [] }
-        let songs = try await client.searchSongs(query: trimmedQuery)
+        let songs = try await client.search(trimmedQuery, filter: .songs).songs
         guard self.isMusicEnabled() else { return [] }
         return songs.filter(\.isPlayable)
     }
@@ -258,7 +258,7 @@ final class AppIntentsBridge {
         guard self.isMusicEnabled() else { return [] }
         let trimmedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedQuery.isEmpty, let client else { return [] }
-        let results = try await client.searchPlaylists(query: trimmedQuery)
+        let results = try await client.search(trimmedQuery, filter: .playlists)
         guard self.isMusicEnabled() else { return [] }
         return results.playlists
     }
@@ -267,7 +267,7 @@ final class AppIntentsBridge {
         guard self.isMusicEnabled() else { return [] }
         let trimmedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedQuery.isEmpty, let client else { return [] }
-        let results = try await client.searchAlbums(query: trimmedQuery)
+        let results = try await client.search(trimmedQuery, filter: .albums)
         guard self.isMusicEnabled() else { return [] }
         return results.albums.filter(\.hasNavigableId)
     }

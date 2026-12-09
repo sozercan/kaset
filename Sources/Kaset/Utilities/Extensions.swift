@@ -58,6 +58,10 @@ extension URL {
 }
 
 extension String {
+    var nonEmpty: String? {
+        self.isEmpty ? nil : self
+    }
+
     func truncated(to length: Int, trailing: String = "…") -> String {
         if count > length {
             return String(prefix(length)) + trailing

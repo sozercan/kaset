@@ -112,8 +112,8 @@ struct LibraryView: View {
             }
             .swipeBackNavigationDestination(for: TopSongsDestination.self) { destination in
                 TopSongsView(
-                    viewModel: TopSongsViewModel(
-                        destination: destination,
+                    viewModel: PagedViewModel(
+                        topSongs: destination,
                         client: self.viewModel.client
                     )
                 )

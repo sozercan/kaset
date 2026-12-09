@@ -20,7 +20,7 @@ struct NavigationDestinationsModifier: ViewModifier {
                                 title: playlist.title
                             )
                             MoodCategoryDetailView(
-                                viewModel: MoodCategoryViewModel(
+                                viewModel: PagedViewModel(
                                     category: category,
                                     client: self.client
                                 )
@@ -75,7 +75,7 @@ struct NavigationDestinationsModifier: ViewModifier {
             .navigationDestination(for: MoodCategory.self) { (category: MoodCategory) in
                 Group {
                     MoodCategoryDetailView(
-                        viewModel: MoodCategoryViewModel(
+                        viewModel: PagedViewModel(
                             category: category,
                             client: self.client
                         )
@@ -102,8 +102,8 @@ struct NavigationDestinationsModifier: ViewModifier {
             }
             .navigationDestination(for: TopSongsDestination.self) { destination in
                 Group {
-                    TopSongsView(viewModel: TopSongsViewModel(
-                        destination: destination,
+                    TopSongsView(viewModel: PagedViewModel(
+                        topSongs: destination,
                         client: self.client
                     ))
                 }
@@ -122,13 +122,13 @@ struct NavigationDestinationsModifier: ViewModifier {
                 Group {
                     switch destination.endpoint.pageType {
                     case .discography:
-                        ArtistDiscographyView(viewModel: ArtistDiscographyViewModel(
-                            destination: destination,
+                        ArtistDiscographyView(viewModel: PagedViewModel(
+                            discography: destination,
                             client: self.client
                         ))
                     case .artist:
-                        ArtistEpisodesListView(viewModel: ArtistEpisodesListViewModel(
-                            destination: destination,
+                        ArtistEpisodesListView(viewModel: PagedViewModel(
+                            episodes: destination,
                             client: self.client
                         ))
                     case .playlist:

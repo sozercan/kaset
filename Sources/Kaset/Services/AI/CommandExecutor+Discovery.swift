@@ -12,7 +12,7 @@ extension CommandExecutor {
         groundingQuery: String
     ) async -> [Song]? {
         do {
-            let response = try await self.client.getMoodsAndGenres()
+            let response = try await HomeResponse(sections: self.client.sections(.moodsAndGenres).items)
             let searchTerms = self.buildSearchTerms(from: intent, groundingQuery: groundingQuery)
             self.logger.info("Searching Moods & Genres with terms: \(searchTerms)")
 
@@ -60,9 +60,8 @@ extension CommandExecutor {
 
             var visitedCategories = visitedCategories
             visitedCategories.insert(category)
-            let response = try await self.client.getMoodCategory(
-                browseId: category.browseId,
-                params: category.params
+            let response = try await HomeResponse(
+                sections: self.client.sections(.moodCategory(browseId: category.browseId, params: category.params)).items
             )
             return try await self.resolveSongs(
                 fromMoodCategory: response,
@@ -232,7 +231,7 @@ extension CommandExecutor {
 
     func findSongsFromCharts() async -> [Song]? {
         do {
-            let response = try await self.client.getCharts()
+            let response = try await HomeResponse(sections: self.client.sections(.charts).items)
 
             for section in response.sections {
                 let songs = section.items.compactMap { item -> Song? in

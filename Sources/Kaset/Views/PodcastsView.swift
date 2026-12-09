@@ -56,17 +56,17 @@ struct PodcastsView: View {
     private var contentView: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 32) {
-                ForEach(self.viewModel.sections) { section in
+                ForEach(self.viewModel.items) { section in
                     self.sectionView(section)
                 }
 
-                if self.viewModel.hasMoreSections || self.viewModel.loadingState == .loadingMore {
+                if self.viewModel.hasMore || self.viewModel.loadingState == .loadingMore {
                     LoadMoreFooter(
                         isLoading: self.viewModel.loadingState == .loadingMore,
                         title: "Load More",
                         loadingTitle: "Loading more...",
                         autoLoad: true,
-                        autoLoadTrigger: self.viewModel.sections.count
+                        autoLoadTrigger: self.viewModel.items.count
                     ) {
                         await self.viewModel.loadMore()
                     }

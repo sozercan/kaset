@@ -1,15 +1,19 @@
 import SwiftUI
 
 struct TopSongsView: View {
-    @State var viewModel: TopSongsViewModel
+    @State private var viewModel: PagedViewModel<Song>
     @Environment(PlayerService.self) private var playerService
     @Environment(AuthService.self) private var authService
+
+    init(viewModel: PagedViewModel<Song>) {
+        self._viewModel = State(initialValue: viewModel)
+    }
 
     var body: some View {
         Group {
             switch self.viewModel.loadingState {
             case .idle, .loading:
-                if self.viewModel.songs.isEmpty {
+                if self.viewModel.items.isEmpty {
                     LoadingView(String(localized: "Loading songs..."))
                 } else {
                     self.songsListView
@@ -50,10 +54,10 @@ struct TopSongsView: View {
     private var songsListView: some View {
         ScrollView {
             LazyVStack(spacing: 0) {
-                ForEach(Array(self.viewModel.songs.enumerated()), id: \.offset) { index, song in
+                ForEach(Array(self.viewModel.items.enumerated()), id: \.offset) { index, song in
                     self.songRow(song, index: index)
 
-                    if index < self.viewModel.songs.count - 1 {
+                    if index < self.viewModel.items.count - 1 {
                         Divider()
                             .padding(.leading, 56)
                     }
@@ -125,7 +129,7 @@ struct TopSongsView: View {
 
     private func playSongInQueue(startingAt index: Int) {
         Task {
-            await self.playerService.playQueue(self.viewModel.songs, startingAt: index)
+            await self.playerService.playQueue(self.viewModel.items, startingAt: index)
         }
     }
 }
@@ -151,7 +155,7 @@ struct TopSongsView: View {
     )
     let authService = AuthService()
     let client = YTMusicClient(authService: authService, webKitManager: .shared)
-    TopSongsView(viewModel: TopSongsViewModel(destination: destination, client: client))
+    TopSongsView(viewModel: PagedViewModel(topSongs: destination, client: client))
         .environment(PlayerService())
         .environment(authService)
         .environment(FavoritesManager.shared)

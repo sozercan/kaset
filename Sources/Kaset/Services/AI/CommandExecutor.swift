@@ -412,7 +412,7 @@ struct CommandExecutor {
         playbackIntent: MusicPlaybackIntent
     ) async -> Outcome {
         do {
-            let allSongs = try await self.client.searchSongs(query: query)
+            let allSongs = try await self.client.search(query, filter: .songs).songs
             guard self.commandStillOwnsPlayback(playbackIntent) else { return .ignored }
             let songs = Array(allSongs.prefix(20))
 
@@ -445,7 +445,7 @@ struct CommandExecutor {
         ownership: QueueCommandOwnership
     ) async -> Outcome {
         do {
-            let allSongs = try await self.client.searchSongs(query: query)
+            let allSongs = try await self.client.search(query, filter: .songs).songs
             guard self.commandStillOwnsQueue(ownership) else { return .ignored }
             let songs = Array(allSongs.prefix(10))
 

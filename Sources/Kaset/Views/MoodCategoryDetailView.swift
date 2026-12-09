@@ -1,14 +1,18 @@
 import SwiftUI
 
 struct MoodCategoryDetailView: View {
-    @State var viewModel: MoodCategoryViewModel
+    @State private var viewModel: PagedViewModel<HomeSection>
     @Environment(PlayerService.self) private var playerService
+
+    init(viewModel: PagedViewModel<HomeSection>) {
+        self._viewModel = State(initialValue: viewModel)
+    }
 
     var body: some View {
         Group {
             switch self.viewModel.loadingState {
             case .idle, .loading:
-                LoadingView("Loading \(self.viewModel.category.title)...")
+                LoadingView("Loading \(self.viewModel.title)...")
             case .loaded, .loadingMore:
                 self.contentView
             case let .error(error):
@@ -17,7 +21,7 @@ struct MoodCategoryDetailView: View {
                 }
             }
         }
-        .navigationTitle(self.viewModel.category.title)
+        .navigationTitle(self.viewModel.title)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if case .error = self.viewModel.loadingState {} else {
                 PlayerBar()
@@ -37,7 +41,7 @@ struct MoodCategoryDetailView: View {
 
     @ViewBuilder
     private var contentView: some View {
-        if self.viewModel.sections.isEmpty {
+        if self.viewModel.items.isEmpty {
             ContentUnavailableView(
                 "No Content Available",
                 systemImage: "music.note",
@@ -46,7 +50,7 @@ struct MoodCategoryDetailView: View {
         } else {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 32) {
-                    ForEach(self.viewModel.sections) { section in
+                    ForEach(self.viewModel.items) { section in
                         self.sectionView(section)
                     }
                 }

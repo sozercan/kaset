@@ -439,14 +439,14 @@ extension LibraryMutationSerialTests {
             self.mockClient.libraryArtists = [artist]
             self.mockClient.shouldAutoUpdateArtistLibraryOnMutation = false
             self.mockClient.onGetLibraryContent = {
-                APICache.shared.set(key: "browse:stale-library", data: ["stale": true], ttl: 300)
+                APICache.shared.set("browse:stale-library", ["stale": true] as JSON, ttl: 300)
             }
 
             await self.libraryViewModel.load()
             self.mockClient.reset()
             self.mockClient.shouldAutoUpdateArtistLibraryOnMutation = false
             self.mockClient.onGetLibraryContent = {
-                APICache.shared.set(key: "browse:stale-library", data: ["stale": true], ttl: 300)
+                APICache.shared.set("browse:stale-library", ["stale": true] as JSON, ttl: 300)
             }
 
             try await SongActionsHelper.unsubscribeFromArtist(
@@ -457,7 +457,7 @@ extension LibraryMutationSerialTests {
             )
             await self.awaitArtistReconciliation()
 
-            #expect(APICache.shared.get(key: "browse:stale-library") == nil)
+            #expect(APICache.shared.get("browse:stale-library", as: JSON.self) == nil)
         }
 
         @Test("unsubscribeFromArtist clears URL cache before refreshing library")

@@ -112,13 +112,7 @@ final class YouTubeClient: YouTubeClientProtocol { // swiftlint:disable:this typ
 
     private func homeBundle(forceRefresh: Bool) async throws -> YouTubeHomeBundle {
         let homeBody: [String: Any] = ["browseId": "FEwhat_to_watch"]
-        let cacheGeneration = self.cache.generation
-        let cacheWriteTicket = self.cache.prepareWrite(cacheGeneration: cacheGeneration)
-        defer {
-            if let cacheWriteTicket {
-                self.cache.finishWrite(cacheWriteTicket)
-            }
-        }
+        let requestedAt = ContinuousClock.now
         let homeAuth = try await self.buildRequestHeaders(authPolicy: .optional)
         let cacheKey = self.homeDataCacheKey(body: homeBody, authenticated: homeAuth.authenticated)
 
@@ -131,10 +125,6 @@ final class YouTubeClient: YouTubeClientProtocol { // swiftlint:disable:this typ
             return bundle
         }
 
-        let cacheWrite = cacheKey.flatMap { key in
-            cacheWriteTicket.flatMap { self.cache.beginWrite(for: key, ticket: $0) }
-        }
-
         let data = try await self.requestData("browse", body: homeBody, requestAuth: homeAuth)
         let bundle = try await Self.parseHomeBundle(from: data)
         try self.validateAuthIdentity(
@@ -144,15 +134,9 @@ final class YouTubeClient: YouTubeClientProtocol { // swiftlint:disable:this typ
         try Task.checkCancellation()
 
         if let cacheKey,
-           cacheKey == self.homeDataCacheKey(body: homeBody, authenticated: homeAuth.authenticated),
-           let cacheWrite
+           cacheKey == self.homeDataCacheKey(body: homeBody, authenticated: homeAuth.authenticated)
         {
-            self.cache.setDataIfCurrent(
-                key: cacheKey,
-                data: data,
-                ttl: APICache.TTL.home,
-                reservation: cacheWrite
-            )
+            self.cache.set(cacheKey, data, ttl: APICache.TTL.home, requestedAt: requestedAt)
         }
         return bundle
     }
@@ -858,15 +842,7 @@ final class YouTubeClient: YouTubeClientProtocol { // swiftlint:disable:this typ
         bypassCache: Bool = false,
         authPolicy explicitAuthPolicy: RequestAuthPolicy? = nil
     ) async throws -> [String: Any] {
-        let cacheGeneration = self.cache.generation
-        let cacheWriteTicket = ttl.flatMap { _ in
-            self.cache.prepareWrite(cacheGeneration: cacheGeneration)
-        }
-        defer {
-            if let cacheWriteTicket {
-                self.cache.finishWrite(cacheWriteTicket)
-            }
-        }
+        let requestedAt = ContinuousClock.now
         let authPolicy = explicitAuthPolicy ?? self.authPolicy(forEndpoint: endpoint, body: body)
         let requestAuth = try await self.buildRequestHeaders(authPolicy: authPolicy)
 
@@ -879,13 +855,9 @@ final class YouTubeClient: YouTubeClientProtocol { // swiftlint:disable:this typ
             ttl: ttl,
             authenticated: requestAuth.authenticated
         )
-        if let cacheKey, !bypassCache, let cached = self.cache.get(key: cacheKey) {
+        if let cacheKey, !bypassCache, let cached = self.cache.get(cacheKey, as: JSON.self)?.object.mapValues(\.any) {
             self.logger.debug("Cache hit for \(Self.cachePrefix)\(endpoint)")
             return cached
-        }
-
-        let cacheWrite = cacheKey.flatMap { key in
-            cacheWriteTicket.flatMap { self.cache.beginWrite(for: key, ticket: $0) }
         }
 
         let json: [String: Any] = if retry {
@@ -908,13 +880,8 @@ final class YouTubeClient: YouTubeClientProtocol { // swiftlint:disable:this typ
             )
         }
 
-        if let ttl, let cacheKey, let cacheWrite {
-            self.cache.setIfCurrent(
-                key: cacheKey,
-                data: json,
-                ttl: ttl,
-                reservation: cacheWrite
-            )
+        if let ttl, let cacheKey {
+            self.cache.set(cacheKey, JSON(any: json), ttl: ttl, requestedAt: requestedAt)
         }
 
         return json
@@ -935,16 +902,16 @@ final class YouTubeClient: YouTubeClientProtocol { // swiftlint:disable:this typ
     ) -> String? {
         guard ttl != nil else { return nil }
         if !authenticated {
-            return APICache.stableCacheKey(endpoint: endpoint, body: body, brandId: "guest")
+            return APICache.key(endpoint: endpoint, body: JSON(any: body), scope: "guest")
         }
 
         let brandId = self.brandIdProvider?() ?? ""
         let scopeIdentity = self.accountCacheIdentityProvider?().flatMap { $0.isEmpty ? nil : $0 }
             ?? Self.pendingAccountScope
-        return APICache.stableCacheKey(
+        return APICache.key(
             endpoint: endpoint,
-            body: body,
-            brandId: Self.cacheScope(accountIdentity: scopeIdentity, brandId: brandId)
+            body: JSON(any: body),
+            scope: Self.cacheScope(accountIdentity: scopeIdentity, brandId: brandId)
         )
     }
 
@@ -997,7 +964,7 @@ final class YouTubeClient: YouTubeClientProtocol { // swiftlint:disable:this typ
     }
 
     private func cachedHomeData(key: String) -> Data? {
-        if let cached = self.cache.getData(key: key) {
+        if let cached = self.cache.get(key, as: Data.self) {
             self.logger.debug("Cache hit (data) for \(Self.cachePrefix)browse")
             return cached
         }

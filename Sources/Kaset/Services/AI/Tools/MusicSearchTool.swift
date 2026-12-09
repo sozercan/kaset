@@ -33,7 +33,7 @@ struct MusicSearchTool: Tool {
     func call(arguments: Arguments) async throws -> String {
         self.logger.info("MusicSearchTool searching for: \(arguments.query)")
 
-        let response = try await client.search(query: arguments.query)
+        let response = try await client.search(arguments.query, filter: .all)
 
         var results: [String] = []
 

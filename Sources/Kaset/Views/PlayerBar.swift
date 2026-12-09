@@ -995,7 +995,7 @@ struct PlayerBar: View { // swiftlint:disable:this type_body_length
         guard let query = self.trimmedNonEmpty(name) else { return nil }
 
         do {
-            let response = try await client.searchArtists(query: query)
+            let response = try await client.search(query, filter: .artists)
             return response.artists.first { artist in
                 artist.hasNavigableId && self.matchesSearchResultTitle(artist.name, query: query)
             }
@@ -1015,7 +1015,7 @@ struct PlayerBar: View { // swiftlint:disable:this type_body_length
         do {
             guard let query = self.searchQuery(parts: [track.title, self.primaryArtistName(in: track)]) else { return nil }
 
-            let response = try await client.searchSongsWithPagination(query: query)
+            let response = try await client.search(query, filter: .songs)
             let matchedSong = response.songs.first { $0.videoId == track.videoId }
                 ?? response.songs.first { song in
                     self.matchesSearchResultTitle(song.title, query: track.title)
@@ -1040,7 +1040,7 @@ struct PlayerBar: View { // swiftlint:disable:this type_body_length
         else { return nil }
 
         do {
-            let response = try await client.searchAlbums(query: query)
+            let response = try await client.search(query, filter: .albums)
             guard let album = response.albums.first(where: { album in
                 album.hasNavigableId
                     && self.matchesSearchResultTitle(album.title, query: title)

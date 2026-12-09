@@ -1309,7 +1309,7 @@ struct PlayerServiceLibraryTests { // swiftlint:disable:this type_body_length
     @Test("fetchSongMetadata applies parsed co-artists to the track and owning queue")
     func fetchSongMetadataAppliesParsedArtistsToOwningQueue() async {
         let videoId = "mixed-api-byline"
-        let fetchedArtists = SongMetadataParser.parseArtists(from: [
+        let fetchedArtists = MusicItemParser.bylineArtists([
             "longBylineText": [
                 "runs": [
                     [
@@ -1354,7 +1354,7 @@ struct PlayerServiceLibraryTests { // swiftlint:disable:this type_body_length
     @Test("fetchSongMetadata replaces a WebView placeholder with an unlinked API artist")
     func fetchSongMetadataAppliesUnlinkedAPIArtistToOwningQueue() async {
         let videoId = "unlinked-api-byline"
-        let fetchedArtists = SongMetadataParser.parseArtists(from: [
+        let fetchedArtists = MusicItemParser.bylineArtists([
             "longBylineText": [
                 "runs": [
                     ["text": "Uploaded Artist"],

@@ -165,7 +165,7 @@ struct LibraryViewModelTests {
         await self.viewModel.load()
 
         #expect(self.mockClient.getLibraryContentCalled == true)
-        #expect(self.mockClient.getLibraryPlaylistsCalled == false)
+        #expect(self.mockClient.getLibraryContentCallCount == 1)
         #expect(self.viewModel.loadingState == .loaded)
         #expect(self.viewModel.playlists.count == 2)
         #expect(self.viewModel.playlists[0].title == "Playlist 1")
@@ -191,7 +191,7 @@ struct LibraryViewModelTests {
         await self.viewModel.load()
 
         #expect(self.mockClient.getLibraryContentCalled == true)
-        #expect(self.mockClient.getLibraryPlaylistsCalled == false)
+        #expect(self.mockClient.getLibraryContentCallCount == 1)
         if case .error = self.viewModel.loadingState {
         } else {
             Issue.record("Expected error state")

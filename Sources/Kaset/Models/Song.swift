@@ -216,7 +216,7 @@ extension Song {
         }
 
         self.isPlayable = true
-        self.isExplicit = ParsingHelpers.extractIsExplicit(from: data)
+        self.isExplicit = JSON(any: data).isExplicit
     }
 
     private static func parseDuration(_ string: String) -> TimeInterval? {

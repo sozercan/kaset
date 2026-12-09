@@ -348,7 +348,7 @@ struct AuthServiceTests {
     @Test("Logged-in users can enter and exit guest mode")
     func loggedInGuestModeToggle() async {
         self.authService.completeLogin(sapisid: "test-sapisid")
-        let cacheGeneration = APICache.shared.generation
+        CacheProbe.plant()
 
         await self.authService.enterGuestMode()
         #expect(SongLikeStatusManager.shared.activeAccountID == SongLikeStatusManager.guestAccountID)
@@ -357,10 +357,10 @@ struct AuthServiceTests {
         #expect(self.authService.hasPersonalAccount == false)
         #expect(self.authService.shouldPersistGuestPlaybackState == true)
         #expect(self.authService.shouldUseCookieFreePlaybackDataStore == true)
-        #expect(APICache.shared.generation == cacheGeneration &+ 1)
+        #expect(CacheProbe.wasCleared())
 
         await self.authService.enterGuestMode()
-        #expect(APICache.shared.generation == cacheGeneration &+ 1)
+        #expect(!CacheProbe.wasCleared())
 
         await self.authService.exitGuestMode()
         #expect(SongLikeStatusManager.shared.activeAccountID != SongLikeStatusManager.guestAccountID)
@@ -368,10 +368,10 @@ struct AuthServiceTests {
         #expect(self.authService.isGuestModeEnabled == false)
         #expect(self.authService.hasPersonalAccount == true)
         #expect(self.authService.shouldUseCookieFreePlaybackDataStore == false)
-        #expect(APICache.shared.generation == cacheGeneration &+ 2)
+        #expect(CacheProbe.wasCleared())
 
         await self.authService.exitGuestMode()
-        #expect(APICache.shared.generation == cacheGeneration &+ 2)
+        #expect(!CacheProbe.wasCleared())
     }
 
     @Test("Guest mode boundaries prepare account-scoped work before state changes")

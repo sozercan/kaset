@@ -345,13 +345,13 @@ struct SettingsManagerTests {
         }
 
         manager.contentLanguage = .english
-        APICache.shared.set(key: "browse:test-home", data: ["title": "Home"], ttl: 60)
+        APICache.shared.set("browse:test-home", ["title": "Home"] as JSON, ttl: 60)
 
-        #expect(APICache.shared.get(key: "browse:test-home") != nil)
+        #expect(APICache.shared.get("browse:test-home", as: JSON.self) != nil)
 
         manager.contentLanguage = .korean
 
-        #expect(APICache.shared.get(key: "browse:test-home") == nil)
+        #expect(APICache.shared.get("browse:test-home", as: JSON.self) == nil)
         #expect(AppLocalization.bundle.localizedString(forKey: "Home", value: nil, table: nil) == "홈")
     }
 
