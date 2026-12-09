@@ -108,9 +108,6 @@ struct YouTubePlayerBar: View {
                 width: 57,
                 height: 32,
                 cornerRadius: 6,
-                glowSources: self.currentVideoGlowSources,
-                glowIdentity: self.currentVideoGlowIdentity,
-                glowTargetSize: CGSize(width: 64, height: 36),
                 showsHoverOverlay: false
             ) {
                 CachedAsyncImage(
@@ -221,23 +218,6 @@ struct YouTubePlayerBar: View {
         .disabled(self.youtubePlayer.currentVideo == nil)
     }
 
-    private var currentVideoGlowSources: [URL] {
-        guard let video = self.youtubePlayer.currentVideo else { return [] }
-        return self.uniqueURLs([
-            self.fallbackThumbnailURL(for: video.videoId),
-            video.thumbnailURL,
-        ])
-    }
-
-    private var currentVideoGlowIdentity: String? {
-        guard let video = self.youtubePlayer.currentVideo else { return nil }
-        return video.videoId
-    }
-
-    private func fallbackThumbnailURL(for videoId: String) -> URL? {
-        URL(string: "https://i.ytimg.com/vi/\(videoId)/mqdefault.jpg")
-    }
-
     private var currentTitleIdentity: String {
         [
             self.youtubePlayer.currentVideo?.id ?? "none",
@@ -267,7 +247,6 @@ struct YouTubePlayerBar: View {
                     PlayerBarAdIndicator()
                 } else {
                     YouTubePlayerBarTimelineLane(
-                        accent: Self.brandAccent,
                         markers: self.chapterProgressMarkers,
                         segments: self.chapterProgressSegments,
                         isLive: self.isLive,
@@ -775,14 +754,6 @@ extension YouTubePlayerBar {
 }
 
 private extension YouTubePlayerBar {
-    func uniqueURLs(_ urls: [URL?]) -> [URL] {
-        var seen = Set<URL>()
-        return urls.compactMap { url in
-            guard let url, seen.insert(url).inserted else { return nil }
-            return url
-        }
-    }
-
     var hasPersonalAccount: Bool {
         self.authService.hasPersonalAccount
     }

@@ -948,22 +948,19 @@ ForEach(Array(chartItems.enumerated()), id: \.element.id) { index, item in
 Playback progress changes on every bridge tick. Observation invalidates exactly the views that read a property, and `.onChange(of:)` counts as a read, so keep progress reads in small leaf views instead of in a player bar or window body:
 
 ```swift
-// In PlayerBar: owns the seek state but never reads progress or the
-// controller's properties in body, so ticks skip song info, artwork, and buttons.
-@State private var seekController = PlayerBarSeekController()
+// In PlayerBarTransport: owns the scrub state but never reads progress in body,
+// so ticks skip song info, artwork, and buttons.
+@State private var scrub = SeekScrub.idle
 
-PlayerBarTimelineLane(seekController: seekController, segments: segments, accent: accent)
+PlayerBarMusicTimeline(scrub: $scrub, segments: segments)
 
-// In PlayerBarTimelineLane: the only player bar view that reads progress
-.onChange(of: playerService.progress) { _, newValue in
-    seekController.progressDidChange(newValue, duration: playerService.duration)
-}
+// In PlayerBarMusicTimeline: the only player bar view that reads progress
+PlayerBarProgressLane(scrub: $scrub, progress: playerService.progress, duration: playerService.duration, ...)
 ```
 
-- `PlayerBarTimelineLane`, `MiniPlayerSeekSection`, and `YouTubePlayerBarTimelineLane` are the only player views that read progress. Don't add progress reads to `PlayerBar`, `MiniPlayerWindow`, or `YouTubePlayerBar`.
+- `PlayerBarMusicTimeline`, `PlayerBarMixTracksMenu`, `SeekSlider`, and `YouTubePlayerBarTimelineLane` are the only player views that read progress. Don't add progress reads to `PlayerBar`, `MiniPlayerWindow`, `FullScreenPlayerView`, or `YouTubePlayerBar`.
 - Compute values that don't depend on progress, such as mix segments, in the parent and pass them in.
-- Cache formatted time strings and rebuild them only when the displayed second changes (`PlayerBarSeekController.progressDidChange`).
-- On an `@Observable` class, calling a mutating method on a stored struct notifies observers even when nothing changes. On per-tick paths, mutate a copy and assign it back only if it differs (see `PlayerBarSeekController.reconcileHold`).
+- `SeekScrub` is a value-type state (`idle`, `scrubbing`, `settling`). Per-tick reconciliation assigns it back only when it changes (`seekScrubbing(_:progress:identity:canSeek:)`), so a steady tick never invalidates the views that own it.
 
 #### Task Cancellation
 
