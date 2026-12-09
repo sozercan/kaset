@@ -43,7 +43,11 @@ final class YouTubeSearchHistoryClient {
 
     func remove(_ query: String) async throws {
         guard self.isAvailable else { throw YTMusicError.notAuthenticated }
-        let token = if let cached = self.currentToken { cached.value } else { try await self.freshToken() }
+        let token = if let cached = self.currentToken {
+            cached.value
+        } else {
+            try await self.freshToken()
+        }
         _ = try await self.get("/complete/deleteitems", query: [("client", "youtube"), ("delq", query), ("tok", token)])
     }
 

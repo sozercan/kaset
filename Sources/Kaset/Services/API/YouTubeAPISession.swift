@@ -188,7 +188,7 @@ final class YouTubeAPISession {
         guard let path = request.url?.lastPathComponent, let body = request.httpBody.flatMap({ String(data: $0, encoding: .utf8) }) else {
             return nil
         }
-        let scope: String = if auth.isAuthenticated {
+        let scope = if auth.isAuthenticated {
             "account=\(self.accountCacheIdentityProvider?().flatMap { $0.isEmpty ? nil : $0 } ?? "pending");brand=\(self.brandIdProvider?().flatMap { $0.isEmpty ? nil : $0 } ?? "primary")"
         } else {
             "guest"

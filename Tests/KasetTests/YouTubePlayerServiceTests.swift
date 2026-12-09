@@ -325,16 +325,16 @@ struct YouTubePlayerServiceTests {
         }
         var endedVideoId: String?
         self.sut.onVideoEnded = { endedVideoId = $0 }
-        let activityBefore = self.sut.watchActivityGeneration
-        let conclusionBefore = self.sut.watchConclusionGeneration
+        let activityBefore = self.sut.watchActivity
+        let conclusionBefore = self.sut.watchConclusion
 
         self.sut.seekForward()
 
         #expect(self.sut.progress == 100)
         #expect(self.sut.isPlaying == false)
         #expect(endedVideoId == "abc")
-        #expect(self.sut.watchActivityGeneration == activityBefore + 1)
-        #expect(self.sut.watchConclusionGeneration == conclusionBefore + 1)
+        #expect(self.sut.watchActivity != activityBefore)
+        #expect(self.sut.watchConclusion != conclusionBefore)
         #expect(self.controller.cancelPendingRecoverySeekCount == 1)
         #expect(self.controller.markCurrentPlaybackOccurrenceEndedCount == 1)
         #expect(self.controller.commandLog.first == "cancelPendingRecoverySeek")
@@ -862,14 +862,14 @@ struct YouTubePlayerServiceTests {
             videoId: "b", title: "B", isAd: false
         ))
         #expect(self.sut.currentVideo?.videoId == "b")
-        let conclusionBefore = self.sut.watchConclusionGeneration
+        let conclusionBefore = self.sut.watchConclusion
 
         let didAcceptStaleEnd = self.sut.handleVideoEnded(videoId: "a")
-        #expect(self.sut.watchConclusionGeneration == conclusionBefore)
+        #expect(self.sut.watchConclusion == conclusionBefore)
         #expect(!didAcceptStaleEnd)
 
         self.sut.handleVideoEnded(videoId: "b")
-        #expect(self.sut.watchConclusionGeneration == conclusionBefore + 1)
+        #expect(self.sut.watchConclusion != conclusionBefore)
     }
 
     @Test("An ended event while an ad is showing does not conclude the watch")
@@ -880,17 +880,17 @@ struct YouTubePlayerServiceTests {
             videoId: "a", title: nil, isAd: true
         ))
         #expect(self.sut.isShowingAd)
-        let conclusionBefore = self.sut.watchConclusionGeneration
+        let conclusionBefore = self.sut.watchConclusion
 
         self.sut.handleVideoEnded(videoId: "a")
-        #expect(self.sut.watchConclusionGeneration == conclusionBefore)
+        #expect(self.sut.watchConclusion == conclusionBefore)
 
         self.sut.updatePlaybackState(.init(
             isPlaying: true, progress: 100, duration: 120,
             videoId: "a", title: nil, isAd: false
         ))
         self.sut.handleVideoEnded(videoId: "a")
-        #expect(self.sut.watchConclusionGeneration == conclusionBefore + 1)
+        #expect(self.sut.watchConclusion != conclusionBefore)
     }
 
     @Test("A post-roll ad cannot revive a concluded watch")
@@ -1260,46 +1260,53 @@ extension YouTubePlayerServiceTests {
 
         #expect(self.sut.currentVideo?.videoId == "b")
         #expect(successorLoaded.value)
-        #expect(client.watchNextCallCount == 2)
+        #expect(client.getWatchNextCallCount == 2)
         #expect(self.controller.loadedVideoIds == ["a", "b"])
         #expect(self.controller.playCount == 0)
     }
 
-    @Test("Watch-activity generation advances on every watch-state change and survives stop")
-    func watchActivityGenerationTracksEveryChange() async {
-        #expect(self.sut.watchActivityGeneration == 0)
-        #expect(self.sut.watchConclusionGeneration == 0)
+    @Test("Watch activity changes on every watch-state change and survives stop")
+    func watchActivityTracksEveryChange() async {
+        #expect(self.sut.watchActivity == nil)
+        #expect(self.sut.watchConclusion == nil)
 
         self.sut.play(video: MockYouTubeClient.makeVideo(videoId: "a"))
-        #expect(self.sut.watchActivityGeneration == 1)
-        #expect(self.sut.watchConclusionGeneration == 0)
+        let firstActivity = self.sut.watchActivity
+        #expect(firstActivity != nil)
+        #expect(self.sut.watchConclusion == nil)
 
         self.sut.setUpNext([MockYouTubeClient.makeVideo(videoId: "b")])
         await self.sut.skipForward()
+        let secondActivity = self.sut.watchActivity
+        let firstConclusion = self.sut.watchConclusion
         #expect(self.sut.currentVideo?.videoId == "b")
-        #expect(self.sut.watchActivityGeneration == 2)
-        #expect(self.sut.watchConclusionGeneration == 1)
+        #expect(secondActivity != firstActivity)
+        #expect(firstConclusion != nil)
 
         self.sut.updatePlaybackState(.init(
             isPlaying: true, progress: 5, duration: 60,
             videoId: "c", title: "Drifted", isAd: false
         ))
+        let thirdActivity = self.sut.watchActivity
+        let secondConclusion = self.sut.watchConclusion
         #expect(self.sut.currentVideo?.videoId == "c")
-        #expect(self.sut.watchActivityGeneration == 3)
-        #expect(self.sut.watchConclusionGeneration == 2)
+        #expect(thirdActivity != secondActivity)
+        #expect(secondConclusion != firstConclusion)
 
         self.sut.updatePlaybackState(.init(
             isPlaying: true, progress: 58, duration: 60,
             videoId: "c", title: nil, isAd: false
         ))
         self.sut.handleVideoEnded(videoId: "c")
-        #expect(self.sut.watchActivityGeneration == 4)
-        #expect(self.sut.watchConclusionGeneration == 3)
+        let finalActivity = self.sut.watchActivity
+        let finalConclusion = self.sut.watchConclusion
+        #expect(finalActivity != thirdActivity)
+        #expect(finalConclusion != secondConclusion)
 
         self.sut.stop()
         #expect(self.sut.currentVideo == nil)
-        #expect(self.sut.watchActivityGeneration == 4)
-        #expect(self.sut.watchConclusionGeneration == 3)
+        #expect(self.sut.watchActivity == finalActivity)
+        #expect(self.sut.watchConclusion == finalConclusion)
     }
 
     @Test("Closing the window right after a finish does not double-signal the conclusion")
@@ -1310,12 +1317,12 @@ extension YouTubePlayerServiceTests {
             videoId: "a", title: nil, isAd: false
         ))
         self.sut.handleVideoEnded(videoId: "a")
-        let activityAfterFinish = self.sut.watchActivityGeneration
-        let conclusionAfterFinish = self.sut.watchConclusionGeneration
+        let activityAfterFinish = self.sut.watchActivity
+        let conclusionAfterFinish = self.sut.watchConclusion
 
         self.sut.stop()
-        #expect(self.sut.watchActivityGeneration == activityAfterFinish)
-        #expect(self.sut.watchConclusionGeneration == conclusionAfterFinish)
+        #expect(self.sut.watchActivity == activityAfterFinish)
+        #expect(self.sut.watchConclusion == conclusionAfterFinish)
     }
 
     @Test("Auto-advance drift right after a finish does not double-signal the conclusion")
@@ -1326,8 +1333,8 @@ extension YouTubePlayerServiceTests {
             videoId: "a", title: nil, isAd: false
         ))
         self.sut.handleVideoEnded(videoId: "a")
-        let conclusionAfterFinish = self.sut.watchConclusionGeneration
-        let activityAfterFinish = self.sut.watchActivityGeneration
+        let conclusionAfterFinish = self.sut.watchConclusion
+        let activityAfterFinish = self.sut.watchActivity
 
         self.sut.updatePlaybackState(.init(
             isPlaying: true, progress: 0, duration: 200,
@@ -1335,11 +1342,11 @@ extension YouTubePlayerServiceTests {
             title: "Next", isAd: false
         ))
         #expect(self.sut.currentVideo?.videoId == "b")
-        #expect(self.sut.watchConclusionGeneration == conclusionAfterFinish)
-        #expect(self.sut.watchActivityGeneration == activityAfterFinish + 1)
+        #expect(self.sut.watchConclusion == conclusionAfterFinish)
+        #expect(self.sut.watchActivity != activityAfterFinish)
 
         self.sut.handleVideoEnded(videoId: "b")
-        #expect(self.sut.watchConclusionGeneration == conclusionAfterFinish + 1)
+        #expect(self.sut.watchConclusion != conclusionAfterFinish)
     }
 
     @Test("Replaying a finished video lets its later stop signal the new partial watch")
@@ -1350,7 +1357,7 @@ extension YouTubePlayerServiceTests {
             videoId: "a", title: nil, isAd: false
         ))
         self.sut.handleVideoEnded(videoId: "a")
-        let conclusionAfterFinish = self.sut.watchConclusionGeneration
+        let conclusionAfterFinish = self.sut.watchConclusion
 
         self.sut.updatePlaybackState(.init(
             isPlaying: true, progress: 8, duration: 120,
@@ -1358,33 +1365,32 @@ extension YouTubePlayerServiceTests {
         ))
 
         self.sut.stop()
-        #expect(self.sut.watchConclusionGeneration == conclusionAfterFinish + 1)
+        #expect(self.sut.watchConclusion != conclusionAfterFinish)
     }
 
-    @Test("Stopping a video with accrued progress advances both generations")
+    @Test("Stopping a video with accrued progress signals activity and conclusion")
     func stopWithProgressAdvancesGeneration() {
         self.sut.play(video: MockYouTubeClient.makeVideo(videoId: "a"))
-        #expect(self.sut.watchActivityGeneration == 1)
-        #expect(self.sut.watchConclusionGeneration == 0)
+        let activity = self.sut.watchActivity
+        #expect(self.sut.watchConclusion == nil)
         self.sut.updatePlaybackState(.init(
             isPlaying: true, progress: 42, duration: 120,
             videoId: "a", title: nil, isAd: false
         ))
 
         self.sut.stop()
-        #expect(self.sut.watchActivityGeneration == 2)
-        #expect(self.sut.watchConclusionGeneration == 1)
+        #expect(self.sut.watchActivity != activity)
+        #expect(self.sut.watchConclusion != nil)
     }
 
-    @Test("Stopping a video with no progress does not advance either generation")
+    @Test("Stopping a video with no progress signals nothing")
     func stopWithoutProgressDoesNotAdvance() {
         self.sut.play(video: MockYouTubeClient.makeVideo(videoId: "a"))
-        #expect(self.sut.watchActivityGeneration == 1)
-        #expect(self.sut.watchConclusionGeneration == 0)
+        let activity = self.sut.watchActivity
 
         self.sut.stop()
-        #expect(self.sut.watchActivityGeneration == 1)
-        #expect(self.sut.watchConclusionGeneration == 0)
+        #expect(self.sut.watchActivity == activity)
+        #expect(self.sut.watchConclusion == nil)
     }
 
     @Test("Volume changes forward to the playback controller")
@@ -1407,7 +1413,7 @@ extension YouTubePlayerServiceTests {
 
         await self.sut.toggleDislike()
         #expect(self.sut.currentRating == YouTubeRating.none)
-        #expect(client.ratedVideos.map(\.videoId) == ["abc", "abc", "abc"])
+        #expect(client.calls("rate") == ["rate(abc,like)", "rate(abc,dislike)", "rate(abc,none)"])
 
         await self.sut.toggleLike()
         self.sut.play(video: MockYouTubeClient.makeVideo(videoId: "xyz"))
@@ -1543,11 +1549,11 @@ extension YouTubePlayerServiceTests {
 
         await self.sut.toggleWatchLater()
         #expect(self.sut.isInWatchLater)
-        #expect(client.watchLaterAdds == ["abc"])
+        #expect(client.calls("watchLater") == ["watchLater(true,abc)"])
 
         await self.sut.toggleWatchLater()
         #expect(self.sut.isInWatchLater == false)
-        #expect(client.watchLaterRemovals == ["abc"])
+        #expect(client.calls("watchLater") == ["watchLater(true,abc)", "watchLater(false,abc)"])
 
         await self.sut.toggleWatchLater()
         self.sut.play(video: MockYouTubeClient.makeVideo(videoId: "xyz"))

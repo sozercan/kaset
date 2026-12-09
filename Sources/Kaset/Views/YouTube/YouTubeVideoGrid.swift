@@ -5,7 +5,7 @@ struct YouTubeVideoGrid: View {
 
     let videos: [YouTubeVideo]
     var next: String?
-    var loadMore: () async -> Void = {}
+    var loadMore: (() async -> Void)?
 
     var body: some View {
         LazyVGrid(columns: Self.columns, spacing: 20) {
@@ -15,10 +15,10 @@ struct YouTubeVideoGrid: View {
                 }
                 .buttonStyle(.interactiveCard)
             }
-            if let next {
+            if let next, let loadMore {
                 ProgressView()
                     .controlSize(.small)
-                    .task(id: next) { await self.loadMore() }
+                    .task(id: next) { await loadMore() }
             }
         }
     }

@@ -165,7 +165,7 @@ final class YouTubeAskClient {
 
     private func send(_ request: URLRequest, binding: YouTubeAskBinding) async throws -> YouTubeAskParsedConversation {
         try self.validate(binding)
-        let (data, status) = try await Self.load(request, session: self.transport)
+        let (data, status) = try await YouTubeAskTransfer.load(request, session: self.transport)
         try self.validate(binding)
         switch status {
         case 200 ... 299:
@@ -180,68 +180,8 @@ final class YouTubeAskClient {
         default:
             throw YouTubeAskClientError.unavailable
         }
-        let parsed = try await Self.parse(data)
+        let parsed = try await YouTubeAskTransfer.parse(data)
         try self.validate(binding)
         return parsed
-    }
-
-    private nonisolated static func parse(_ data: Data) async throws -> YouTubeAskParsedConversation {
-        do {
-            return try await Task.detached(priority: .userInitiated) {
-                try YouTubeAskParser.parseConversation(from: YouTubeAskWireDecoder.decode(data))
-            }.value
-        } catch is CancellationError {
-            throw CancellationError()
-        } catch YouTubeAskCoreError.responseTooLarge {
-            throw YouTubeAskClientError.responseTooLarge
-        } catch {
-            throw YouTubeAskClientError.invalidResponse
-        }
-    }
-
-    private nonisolated static func load(_ request: URLRequest, session: URLSession) async throws -> (Data, Int) {
-        let limit = YouTubeAskLimits.maximumResponseBytes
-        do {
-            let (bytes, response) = try await session.bytes(for: request)
-            guard let http = response as? HTTPURLResponse else { throw YouTubeAskClientError.invalidResponse }
-            guard http.expectedContentLength <= Int64(limit) else {
-                bytes.task.cancel()
-                throw YouTubeAskClientError.responseTooLarge
-            }
-            var data = Data()
-            for try await byte in bytes {
-                guard data.count < limit else {
-                    bytes.task.cancel()
-                    throw YouTubeAskClientError.responseTooLarge
-                }
-                data.append(byte)
-            }
-            return (data, http.statusCode)
-        } catch let error as YouTubeAskClientError {
-            throw error
-        } catch let error as URLError where error.code == .cancelled {
-            throw CancellationError()
-        } catch is CancellationError {
-            throw CancellationError()
-        } catch {
-            throw YouTubeAskClientError.unavailable
-        }
-    }
-}
-
-private final class YouTubeAskRedirectGuard: NSObject, URLSessionTaskDelegate, Sendable {
-    func urlSession(
-        _: URLSession, task: URLSessionTask, willPerformHTTPRedirection _: HTTPURLResponse, newRequest request: URLRequest
-    ) async -> URLRequest? {
-        guard let origin = task.originalRequest?.url, let target = request.url, Self.origin(origin) == Self.origin(target) else {
-            return nil
-        }
-        return request
-    }
-
-    private static func origin(_ url: URL) -> [String] {
-        let scheme = url.scheme?.lowercased() ?? ""
-        let port = url.port ?? (scheme == "https" ? 443 : scheme == "http" ? 80 : -1)
-        return [scheme, url.host?.lowercased() ?? "", String(port)]
     }
 }

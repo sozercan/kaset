@@ -42,7 +42,7 @@ final class YouTubeViewModelStore {
             }
             async let channels = client.getSubscribedChannels()
             let page = try await client.getFeed(.subscriptions, forceRefresh: false)
-            return ((await (try? channels) ?? [], page.items), page.next)
+            return await (((try? channels) ?? [], page.items), page.next)
         }, merge: { ($0.channels, YouTubeFeedParser.unique($0.videos + $1.videos)) })
     }
 

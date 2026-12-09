@@ -44,7 +44,7 @@ struct YouTubeWatchView: View {
             self.authService.accountIdentityGeneration,
             self.authService.hasPersonalAccount,
             self.accountService.currentAccountScopeID,
-            self.accountService.currentAccount.map { $0.isPrimary },
+            self.accountService.currentAccount.map(\.isPrimary),
             self.accountService.verifiedIdentitySequence,
         ]
     }
@@ -388,7 +388,7 @@ struct YouTubeWatchView: View {
                 LazyVStack(alignment: .leading, spacing: 10) {
                     ForEach(self.viewModel.data.related) { related in
                         NavigationLink(value: YouTubeRoute.watch(related)) {
-                            RelatedVideoRow(video: related)
+                            YouTubeRelatedVideoRow(video: related)
                         }
                         .buttonStyle(.interactiveRow)
                     }
@@ -575,7 +575,7 @@ struct YouTubeChaptersSection: View {
                             Button {
                                 self.seekToChapter(chapter)
                             } label: {
-                                ChapterCard(chapter: chapter, isActive: self.isActiveChapter(chapter))
+                                YouTubeChapterCard(chapter: chapter, isActive: self.isActiveChapter(chapter))
                             }
                             .buttonStyle(.interactiveRow)
                             .accessibilityLabel(
@@ -591,111 +591,4 @@ struct YouTubeChaptersSection: View {
         }
         .accessibilityIdentifier(AccessibilityID.YouTubeContent.chaptersSection)
     }
-}
-
-private struct ChapterCard: View {
-    let chapter: YouTubeChapter
-    let isActive: Bool
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            self.thumbnail
-                .frame(width: 160, height: 90)
-                .clipShape(.rect(cornerRadius: 8))
-
-            VStack(alignment: .leading, spacing: 3) {
-                Text(self.chapter.title)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.primary)
-                    .lineLimit(2, reservesSpace: true)
-                    .multilineTextAlignment(.leading)
-
-                Text(self.chapter.timeText ?? Self.formatTime(self.chapter.startTime))
-                    .font(.caption)
-                    .foregroundStyle(self.isActive ? YouTubeWatchView.brandAccent : .secondary)
-            }
-        }
-        .padding(8)
-        .frame(width: 176, alignment: .leading)
-        .background(self.isActive ? YouTubeWatchView.brandAccent.opacity(0.14) : Color.secondary.opacity(0.08), in: .rect(cornerRadius: 12))
-        .contentShape(.rect(cornerRadius: 10))
-    }
-
-    private var thumbnail: some View {
-        CachedAsyncImage(
-            url: self.chapter.thumbnailURL,
-            targetSize: CGSize(width: 192, height: 108)
-        ) { image in
-            image
-                .resizable()
-                .scaledToFill()
-        } placeholder: {
-            Rectangle()
-                .fill(.quaternary)
-                .overlay {
-                    Image(systemName: "text.append")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                }
-        }
-    }
-
-    private static func formatTime(_ seconds: TimeInterval) -> String {
-        let totalSeconds = max(0, Int(seconds.rounded(.down)))
-        let hours = totalSeconds / 3600
-        let minutes = (totalSeconds % 3600) / 60
-        let seconds = totalSeconds % 60
-
-        if hours > 0 {
-            return String(format: "%d:%02d:%02d", hours, minutes, seconds)
-        }
-        return String(format: "%d:%02d", minutes, seconds)
-    }
-}
-
-private struct RelatedVideoRow: View {
-    let video: YouTubeVideo
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 10) {
-            VideoThumbnailView(video: self.video)
-                .frame(width: 140)
-
-            VStack(alignment: .leading, spacing: 3) {
-                Text(self.video.title)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.primary)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
-
-                if let channelName = self.video.channelName {
-                    Text(channelName)
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-
-                if let viewCountText = self.video.viewCountText {
-                    Text(viewCountText)
-                        .font(.system(size: 11))
-                        .foregroundStyle(.tertiary)
-                        .lineLimit(1)
-                }
-            }
-
-            Spacer(minLength: 0)
-        }
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
-    }
-}
-
-extension AccessibilityID.YouTubeContent {
-    static let watchSurface = "youtubeContent.watchSurface"
-    static let chaptersSection = "youtubeContent.chaptersSection"
-    static let commentsSection = "youtubeContent.commentsSection"
-    static let commentField = "youtubeContent.commentField"
-    static let commentPostButton = "youtubeContent.commentPostButton"
-    static let subscribeButton = "youtubeContent.subscribeButton"
-    static let watchMoveHere = "youtubeContent.watchMoveHere"
 }

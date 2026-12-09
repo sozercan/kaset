@@ -40,7 +40,8 @@ final class YouTubeCommentsModel {
 
     func loadMore() async {
         if let loadTask {
-            return await loadTask.value
+            await loadTask.value
+            return
         }
         guard let token = self.next else {
             self.didLoadInitialPage = true

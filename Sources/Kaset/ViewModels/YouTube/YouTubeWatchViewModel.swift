@@ -30,7 +30,8 @@ final class YouTubeWatchViewModel {
             self.scope = scope
         }
         if self.loadingState == .loaded {
-            return await self.comments.loadInitialPageIfNeeded()
+            await self.comments.loadInitialPageIfNeeded()
+            return
         }
         self.loadTask?.cancel()
         self.ask.cancelAndDiscard()

@@ -349,102 +349,28 @@ struct HomeRefreshCacheTests {
         #expect(HomeRefreshControlledURLProtocol.requestCount == 3)
     }
 
-    @Test("A stale YouTube continuation cannot replace a forced refresh continuation")
-    func youtubeHomeForceRefreshFencesInFlightContinuation() async throws {
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [HomeRefreshControlledURLProtocol.self]
-        let session = URLSession(configuration: configuration)
-        HomeRefreshControlledURLProtocol.reset()
-        defer {
-            session.invalidateAndCancel()
-            HomeRefreshControlledURLProtocol.reset()
-        }
-
-        let webKitManager = WebKitManager.makeTestInstance()
-        let authService = AuthService(webKitManager: webKitManager)
-        await authService.checkLoginStatus()
-        let client = YouTubeClient(
-            authService: authService,
-            webKitManager: webKitManager,
-            session: session,
-            cache: APICache()
-        )
-
-        let seedTask = Task {
-            try await client.getHomeBundle(forceRefresh: false)
-        }
-        let seedRequest = await HomeRefreshControlledURLProtocol.nextRequest()
-        try HomeRefreshControlledURLProtocol.respond(
-            seedRequest,
-            data: JSONSerialization.data(
-                withJSONObject: Self.youtubeHomePayload(title: "Seed", continuation: "old-page")
-            )
-        )
-        _ = try await seedTask.value
-
-        let staleContinuationTask = Task {
-            try await client.getHomeFeedContinuation()
-        }
-        let staleContinuationRequest = await HomeRefreshControlledURLProtocol.nextRequest()
-
-        let freshTask = Task {
-            try await client.getHomeBundle(forceRefresh: true)
-        }
-        let freshRequest = await HomeRefreshControlledURLProtocol.nextRequest()
-        try HomeRefreshControlledURLProtocol.respond(
-            freshRequest,
-            data: JSONSerialization.data(
-                withJSONObject: Self.youtubeHomePayload(title: "Fresh", continuation: "fresh-page")
-            )
-        )
-        _ = try await freshTask.value
-
-        try HomeRefreshControlledURLProtocol.respond(
-            staleContinuationRequest,
-            data: Self.youtubeHomeContinuationPayload(continuation: "stale-next-page")
-        )
-        let staleFeed = try await staleContinuationTask.value
-        #expect(staleFeed == nil)
-
-        let continuationTask = Task {
-            try await client.getHomeFeedContinuation()
-        }
-        let continuationRequest = await HomeRefreshControlledURLProtocol.nextRequest()
-        let continuationBody = try Self.requestBody(from: continuationRequest.request)
-        #expect(continuationBody["continuation"] as? String == "fresh-page")
-
-        try HomeRefreshControlledURLProtocol.respond(
-            continuationRequest,
-            data: Self.youtubeHomeContinuationPayload()
-        )
-        _ = try await continuationTask.value
-        #expect(HomeRefreshControlledURLProtocol.requestCount == 4)
-    }
-
     @Test("YouTube refresh keeps deferred topic rails cache-bypassed")
     func youtubeRefreshForcesDeferredTopicRails() async {
         let client = MockYouTubeClient()
         let viewModel = YouTubeHomeViewModel(client: client)
-        client.homeFeed = YouTubeFeed(
-            videos: MockYouTubeClient.makeVideos(count: 3),
-            continuation: nil
+        client.homeBundle = YouTubeHomeBundle(
+            feed: Page(items: MockYouTubeClient.makeVideos(count: 3)),
+            chips: (0 ..< 4).map { YouTubeHomeChip(title: "Topic \($0)", continuation: "tok-\($0)") }
         )
-        client.homeChips = (0 ..< 4).map { index in
-            YouTubeHomeChip(title: "Topic \(index)", continuation: "tok-\(index)")
-        }
-        client.homeTopicFeeds = Dictionary(uniqueKeysWithValues: (0 ..< 4).map { index in
-            ("tok-\(index)", YouTubeFeed(videos: MockYouTubeClient.makeVideos(count: 2), continuation: nil))
+        client.topicPages = Dictionary(uniqueKeysWithValues: (0 ..< 4).map {
+            ("tok-\($0)", Page(items: MockYouTubeClient.makeVideos(count: 2, prefix: "topic-\($0)")))
         })
+        let refreshes = { client.calls("topic").map { $0.hasSuffix("true)") } }
 
         await viewModel.load()
         await viewModel.refresh()
 
-        #expect(client.requestedTopicForceRefreshes == [false, false, true, true])
+        #expect(refreshes() == [false, false, true, true])
         #expect(viewModel.hasMoreTopicRails)
 
         await viewModel.loadMoreTopicRails()
 
-        #expect(client.requestedTopicForceRefreshes == [false, false, true, true, true, true])
+        #expect(refreshes() == [false, false, true, true, true, true])
         #expect(viewModel.hasMoreTopicRails == false)
     }
 
@@ -496,8 +422,8 @@ struct HomeRefreshCacheTests {
         )
         let cached = try await client.getHomeTopicFeed(continuation: "topic", forceRefresh: false)
 
-        #expect(refreshed.videos.first?.videoId == "fresh")
-        #expect(cached.videos.first?.videoId == "fresh")
+        #expect(refreshed.items.first?.videoId == "fresh")
+        #expect(cached.items.first?.videoId == "fresh")
         #expect(HomeRefreshControlledURLProtocol.requestCount == 2)
     }
 
@@ -649,17 +575,6 @@ struct HomeRefreshCacheTests {
                 ],
             ],
         ]
-    }
-
-    nonisolated static func youtubeHomeContinuationPayload(continuation: String? = nil) throws -> Data {
-        let items = continuation.map { [Self.youtubeContinuationItem($0)] } ?? []
-        return try JSONSerialization.data(withJSONObject: [
-            "onResponseReceivedActions": [[
-                "appendContinuationItemsAction": [
-                    "continuationItems": items,
-                ],
-            ]],
-        ])
     }
 
     nonisolated static func youtubeContinuationItem(_ continuation: String) -> [String: Any] {

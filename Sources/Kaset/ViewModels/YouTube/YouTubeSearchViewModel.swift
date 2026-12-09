@@ -66,7 +66,10 @@ final class YouTubeSearchViewModel {
     }
 
     func search() async {
-        guard let context = self.context else { return self.reset() }
+        guard let context = self.context else {
+            self.reset()
+            return
+        }
         self.historyStore.record(context.query)
         self.recentSearches = self.historyStore.entries
         self.historyLoadedAt = nil
@@ -145,7 +148,8 @@ final class YouTubeSearchViewModel {
                 return
             }
             DiagnosticsLogger.api.error("Removing YouTube search history entry failed: \(error.localizedDescription)")
-            return self.restore(accountEntry, at: index)
+            self.restore(accountEntry, at: index)
+            return
         }
         switch await self.loadHistory(force: true) {
         case .loaded where self.accountSearchHistory.contains(where: matches):

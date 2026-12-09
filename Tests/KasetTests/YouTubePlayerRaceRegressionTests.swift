@@ -64,12 +64,12 @@ struct YouTubePlayerRaceRegressionTests {
             videoId: "a",
             playbackOccurrence: endedOccurrence
         ))
+        let firstConclusion = self.sut.watchConclusion
 
         self.sut.resume()
         self.sut.seek(to: 10)
 
-        #expect(endedCount == 2)
-        #expect(self.sut.watchConclusionGeneration == 2)
+        #expect(endedCount == 2 && firstConclusion != nil && self.sut.watchConclusion != firstConclusion)
         #expect(self.controller.markCurrentPlaybackOccurrenceEndedCount == 1)
         #expect(!self.sut.handleVideoEnded(
             videoId: "a",

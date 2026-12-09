@@ -9,7 +9,9 @@ final class MockUITestYouTubeClient: YouTubeClientProtocol {
         self.isAskGeminiEligible = isAskGeminiEligible
     }
 
-    func resetSessionStateForAccountSwitch() {}
+    func resetSessionStateForAccountSwitch() {
+        DiagnosticsLogger.api.debug("UI test YouTube session reset")
+    }
 
     func getHomeBundle(forceRefresh _: Bool) async throws -> YouTubeHomeBundle {
         YouTubeHomeBundle(
@@ -93,9 +95,17 @@ final class MockUITestYouTubeClient: YouTubeClientProtocol {
         )
     }
 
-    func postComment(text _: String, createCommentParams _: String) async throws {}
-    func postCommentReply(text _: String, createReplyParams _: String) async throws {}
-    func performCommentAction(_: String) async throws {}
+    func postComment(text _: String, createCommentParams _: String) async throws {
+        try Task.checkCancellation()
+    }
+
+    func postCommentReply(text _: String, createReplyParams _: String) async throws {
+        try Task.checkCancellation()
+    }
+
+    func performCommentAction(_: String) async throws {
+        try Task.checkCancellation()
+    }
 
     func getChannel(channelId: String) async throws -> YouTubeChannelDetail {
         var channel = Self.channel
@@ -116,16 +126,29 @@ final class MockUITestYouTubeClient: YouTubeClientProtocol {
         [Self.playlist]
     }
 
-    func rateVideo(videoId _: String, rating _: YouTubeRating) async throws {}
-    func setSubscribed(_: Bool, channelId _: String) async throws {}
-    func setWatchLater(_: Bool, videoId _: String) async throws {}
-    func sendFeedback(token _: String) async throws {}
+    func rateVideo(videoId _: String, rating _: YouTubeRating) async throws {
+        try Task.checkCancellation()
+    }
+
+    func setSubscribed(_: Bool, channelId _: String) async throws {
+        try Task.checkCancellation()
+    }
+
+    func setWatchLater(_: Bool, videoId _: String) async throws {
+        try Task.checkCancellation()
+    }
+
+    func sendFeedback(token _: String) async throws {
+        try Task.checkCancellation()
+    }
 
     func getSearchHistory() async throws -> [String] {
         []
     }
 
-    func removeSearchHistoryEntry(query _: String) async throws {}
+    func removeSearchHistoryEntry(query _: String) async throws {
+        try Task.checkCancellation()
+    }
 
     private func reply(to conversation: YouTubeAskConversation, text: String) -> YouTubeAskConversation {
         YouTubeAskConversation(

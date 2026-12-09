@@ -79,7 +79,10 @@ final class YouTubeHomeViewModel {
         guard self.hasMoreTopicRails, !self.isLoadingTopicRails, self.loadTask == nil else { return }
         self.isLoadingTopicRails = true
         await self.own(\.pageTask) {
-            while self.hasMoreTopicRails, !Task.isCancelled, !(await self.loadTopicBatch(preservingFailures: true)) {}
+            var loaded = false
+            while !loaded, self.hasMoreTopicRails, !Task.isCancelled {
+                loaded = await self.loadTopicBatch(preservingFailures: true)
+            }
             self.isLoadingTopicRails = false
         }
     }
@@ -157,7 +160,8 @@ final class YouTubeHomeViewModel {
 
     private func load(forceRefresh: Bool) async {
         if let loadTask {
-            return await loadTask.value
+            await loadTask.value
+            return
         }
         guard self.loadingState != .loaded, self.loadingState != .loadingMore else { return }
         await self.own(\.loadTask) { await self.performLoad(forceRefresh: forceRefresh) }
@@ -250,9 +254,9 @@ final class YouTubeHomeViewModel {
     }
 
     private func reflect(_ activity: UUID) async {
-        guard (try? await Task.sleep(for: self.refreshDelays.first)) != nil else { return }
+        guard await (try? Task.sleep(for: self.refreshDelays.first)) != nil else { return }
         var outcome = await self.rebuildContinueWatching()
-        if outcome != .updated, (try? await Task.sleep(for: self.refreshDelays.retry)) != nil {
+        if outcome != .updated, await (try? Task.sleep(for: self.refreshDelays.retry)) != nil {
             outcome = await self.rebuildContinueWatching()
         }
         guard !Task.isCancelled, outcome != .failed else { return }
