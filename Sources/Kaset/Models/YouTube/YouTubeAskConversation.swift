@@ -1,54 +1,6 @@
 import Foundation
 import YouTubeAskCore
 
-protocol YouTubeAskRedacted: CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {}
-
-extension YouTubeAskRedacted {
-    var description: String {
-        "<redacted \(type(of: self))>"
-    }
-
-    var debugDescription: String {
-        self.description
-    }
-
-    var customMirror: Mirror {
-        Mirror(reflecting: self.description)
-    }
-}
-
-struct YouTubeAskAccountBinding: Equatable, Sendable, YouTubeAskRedacted {
-    fileprivate let scopeID: String
-
-    init(scopeID: String) {
-        self.scopeID = scopeID
-    }
-}
-
-struct YouTubeAskBinding: Equatable, Sendable, YouTubeAskRedacted {
-    let videoID: String
-    let authenticationGeneration: UInt64
-    let account: YouTubeAskAccountBinding
-    let session: UUID
-}
-
-struct YouTubeAskSuggestion: Identifiable, Sendable {
-    let id: UUID
-    let text: String
-}
-
-struct YouTubeAskMessage: Identifiable, Sendable {
-    enum Role: Sendable {
-        case user
-        case assistant
-    }
-
-    var id = UUID()
-    let role: Role
-    let text: String
-    var wasTruncated = false
-}
-
 struct YouTubeAskConversation: Identifiable, Sendable, YouTubeAskRedacted {
     private enum Pending: Equatable {
         case none
@@ -180,36 +132,4 @@ struct YouTubeAskConversation: Identifiable, Sendable, YouTubeAskRedacted {
             freeTextCommand: self.freeTextCommand, pending: pending
         )
     }
-}
-
-struct YouTubeAskBootstrap: Sendable, YouTubeAskRedacted {
-    let conversation: YouTubeAskConversation
-    let panelCommand: YouTubeAskOpaqueCommand?
-
-    var requiresPanelMaterialization: Bool {
-        self.panelCommand != nil && (self.conversation.suggestions.isEmpty || !self.conversation.hasFreeTextCommand)
-    }
-
-    init(parsed: YouTubeAskParsedBootstrap, binding: YouTubeAskBinding) {
-        self.conversation = YouTubeAskConversation(
-            suggestions: parsed.suggestions, freeTextCommand: parsed.freeTextCommand, binding: binding
-        )
-        self.panelCommand = parsed.panelCommand
-    }
-}
-
-enum YouTubeAskClientError: Error, Equatable, Sendable {
-    case authenticationRequired
-    case sessionChanged
-    case rateLimited
-    case responseTooLarge
-    case invalidResponse
-    case unavailable
-}
-
-enum YouTubeAskPresentationError: Equatable, Sendable {
-    case authentication
-    case rateLimited
-    case preparation
-    case restartRequired
 }
