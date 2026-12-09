@@ -5,6 +5,7 @@ import Foundation
 final class MockWebKitManager: WebKitManagerProtocol {
     var allCookies: [HTTPCookie] = []
     var sapisidValue: String?
+    var getAllCookiesGate: (@MainActor () async -> Void)?
     var getSAPISIDGate: (@Sendable () async -> Void)?
     var clearAuthCookiesGate: (@Sendable () async -> Void)?
     var clearAllDataGate: (@Sendable () async -> Void)?
@@ -66,6 +67,7 @@ final class MockWebKitManager: WebKitManagerProtocol {
 
     func getAllCookies() async -> [HTTPCookie] {
         self.getAllCookiesCalled = true
+        await self.getAllCookiesGate?()
         return self.allCookies
     }
 

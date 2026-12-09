@@ -78,6 +78,57 @@ struct ExtensionAndLoginReadinessTests {
         webKitManager.getSAPISIDGate = nil
     }
 
+    enum ConfirmingReadOutcome: CaseIterable {
+        case unchanged, replaced, cancelled
+    }
+
+    @Test("Login readiness rechecks the attempt after the confirming cookie read", arguments: ConfirmingReadOutcome.allCases)
+    func confirmingCookieRead(outcome: ConfirmingReadOutcome) async throws {
+        let manager = MockWebKitManager()
+        let auth = AuthService(webKitManager: manager)
+        auth.startLogin()
+        let attemptID = try #require(auth.activeLoginAttemptID)
+        let backup = await manager.beginLoginCookieBackup()
+        let transaction = try #require(backup)
+        manager.sapisidValue = "test-cookie"
+        manager.allCookies = try ["SAPISID", "SID"].map { name in
+            try #require(HTTPCookie(properties: [.domain: ".youtube.com", .path: "/", .name: name, .value: "test-cookie"]))
+        }
+        let entered = AsyncGate()
+        let release = AsyncGate()
+        var reads = 0
+        manager.getAllCookiesGate = {
+            reads += 1
+            if reads == 2 {
+                await entered.open()
+                await release.wait()
+            }
+        }
+        let observer = LoginCookieReadinessObserver(webKitManager: manager, authService: auth)
+        let task = Task {
+            await observer.waitUntilReady(
+                expectedAttemptID: attemptID,
+                transaction: transaction,
+                timeout: .seconds(2),
+                pollInterval: .milliseconds(5)
+            )
+        }
+        await entered.wait()
+        switch outcome {
+        case .unchanged:
+            break
+        case .replaced:
+            auth.cancelLoginIfNeeded(expectedAttemptID: attemptID)
+            auth.startLogin()
+            #expect(auth.activeLoginAttemptID != attemptID)
+        case .cancelled:
+            task.cancel()
+        }
+        await release.open()
+        let ready = await task.value
+        #expect(ready == (outcome == .unchanged))
+    }
+
     @Test("Login cookie readiness handles gated attempt replacement, cancellation, and unchanged-baseline timeout")
     func loginCookieReadinessInterruptionAndTimeout() async throws {
         let webKitManager = MockWebKitManager()
