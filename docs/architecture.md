@@ -842,7 +842,7 @@ SwiftUI modifier to hide AI features when unavailable:
 .requiresIntelligence()  // Hides view if Apple Intelligence unavailable
 ```
 
-Checks `FoundationModelsService.shared.isAvailable` and applies opacity/disabled state.
+Renders the view only when `FoundationModelsService.shared.isAvailable`.
 
 ### RetryPolicy
 
@@ -1052,15 +1052,13 @@ User Input (natural language)
 ┌─────────────────────────────────────────────────┐
 │ LanguageModelSession                            │
 │  → Parse input to @Generable type               │
-│  → Call tools for grounded data                 │
 │  → Return structured response                   │
 └─────────────────────────────────────────────────┘
     │
     ▼
 ┌─────────────────────────────────────────────────┐
 │ Execute Action                                  │
-│  → MusicIntent → PlayerService                  │
-│  → QueueIntent → PlayerService queue methods    │
+│  → MusicIntent → CommandExecutor → PlayerService│
 │  → LyricsSummary → Display in UI                │
 └─────────────────────────────────────────────────┘
 ```
@@ -1070,62 +1068,28 @@ User Input (natural language)
 | Component | Location | Purpose |
 |-----------|----------|---------|
 | `FoundationModelsService` | `Sources/Kaset/Services/AI/` | Singleton managing AI availability and sessions |
-| `@Generable` Models | `Sources/Kaset/Models/AI/` | Type-safe structured outputs (`MusicIntent`, `LyricsSummary`, etc.) |
-| Tools | `Sources/Kaset/Services/AI/Tools/` | Ground AI responses in real catalog data |
-| `AIErrorHandler` | `Sources/Kaset/Services/AI/` | User-friendly error messages |
-| `RequiresIntelligenceModifier` | `Sources/Kaset/Utilities/` | Hide AI features when unavailable |
-
-### AI Tools
-
-Tools ground AI responses in real data from the YouTube Music catalog, preventing hallucination.
-
-**MusicSearchTool** (`Sources/Kaset/Services/AI/Tools/MusicSearchTool.swift`)
-
-Searches the YouTube Music catalog for songs, artists, and albums:
-
-```swift
-@Generable
-struct MusicSearchResult {
-    let songs: [SongResult]
-    let artists: [ArtistResult]
-    let albums: [AlbumResult]
-}
-```
-
-**QueueTool** (`Sources/Kaset/Services/AI/Tools/QueueTool.swift`)
-
-Provides access to the current playback queue for AI-driven queue management:
-
-- Returns current queue contents
-- Used by `QueueIntent` for natural language queue manipulation
-- Enables commands like "remove duplicates" or "play upbeat songs next"
-
-### @Generable Models
-
-Type-safe structured outputs for AI responses:
-
-| Model | File | Purpose |
-|-------|------|---------|
-| `MusicIntent` | `Sources/Kaset/Models/AI/MusicIntent.swift` | Parsed user commands (play, pause, search, etc.) |
-| `LyricsSummary` | `Sources/Kaset/Models/AI/LyricsSummary.swift` | Lyrics explanation with themes and mood |
-| `PlaylistChanges` | `Sources/Kaset/Models/AI/PlaylistChanges.swift` | Queue refinement operations |
+| `@Generable` Models | `Sources/Kaset/Models/AI/` | Type-safe structured outputs (`CommandBarParseResult`, `QueueAnalysisSummary`, `LyricsSummary`, `PlaylistChanges`) |
+| `MusicIntent` | `Sources/Kaset/Models/AI/` | Typed command union executed by `CommandExecutor` |
+| `CommandIntentParser` / `MusicQueryResolver` | `Sources/Kaset/Services/AI/` | Local parsing and grounded query building |
+| `AIError` | `Sources/Kaset/Services/AI/` | Error mapping, user messages, and fallback eligibility |
+| `requiresIntelligence()` | `Sources/Kaset/Utilities/` | Hide AI features when unavailable |
 
 ### AI Features
 
 | Feature | Trigger | Model Used |
 |---------|---------|------------|
-| Command Bar | ⌘K | `MusicIntent`, `MusicQuery` |
+| Command Bar | ⌘K | `CommandBarParseResult` → `MusicIntent` |
+| Queue Analysis | "What's in my queue?" in command bar | `QueueAnalysisSummary` |
 | Lyrics Explanation | "Explain" button in lyrics view | `LyricsSummary` |
-| Queue Management | Natural language in command bar | `QueueIntent` |
-| Queue Refinement | Refine button in queue view | `QueueChanges` |
+| Playlist Refinement | Refine button in playlist view | `PlaylistChanges` |
 
 ### Best Practices
 
 1. **Token Limit**: 4,096 tokens per session. Chunk large playlists, truncate long lyrics.
 2. **Streaming**: Use `streamResponse` for long-form content (lyrics explanation).
-3. **Tools**: Always use tools to ground responses in real data—prevents hallucination.
+3. **Grounding**: Validate model output against the user's words before acting on it (`IntentGrounder`).
 4. **Graceful Degradation**: Use `.requiresIntelligence()` modifier to hide unavailable features.
-5. **Error Handling**: Use `AIErrorHandler` for user-friendly messages.
+5. **Error Handling**: Use `AIError` for user-friendly messages.
 
 ## UI Components
 
@@ -1166,7 +1130,7 @@ Right sidebar panel displaying song lyrics:
 
 Spotlight-style command palette triggered by ⌘K:
 
-- Natural language input parsed via `MusicIntent`
+- Natural language input parsed locally or via `CommandBarParseResult` into a `MusicIntent`
 - Shows suggestions and action previews
 - Supports commands: play, pause, skip, search, queue management
 - Floating overlay with glass effect

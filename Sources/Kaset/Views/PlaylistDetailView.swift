@@ -579,7 +579,7 @@ struct PlaylistDetailView: View {
                 )
             }
         } catch {
-            if let message = AIErrorHandler.handleAndMessage(error, context: "playlist refinement") {
+            if let message = AIError.message(for: error, context: "playlist refinement") {
                 self.refineError = message
             }
         }
