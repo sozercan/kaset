@@ -183,7 +183,7 @@ struct YouTubeAskClientTests {
 
     @Test("Production app explicitly enables Ask")
     nonisolated func productionAppEnablesAsk() throws {
-        let path = #filePath.replacingOccurrences(of: "Tests/KasetTests/YouTubeAskClientTests.swift", with: "Sources/Kaset/KasetApp.swift")
+        let path = #filePath.replacingOccurrences(of: "Tests/KasetTests/YouTubeAskClientTests.swift", with: "Sources/Kaset/AppServices.swift")
         #expect(try String(contentsOfFile: path, encoding: .utf8).contains("askFeatureEnabled: true"))
     }
 }

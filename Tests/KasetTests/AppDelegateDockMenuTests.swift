@@ -2,142 +2,65 @@ import AppKit
 import Testing
 @testable import Kaset
 
-@Suite("Dock menu Like item", .serialized)
+@Suite("Dock menu", .serialized)
 @MainActor
 struct AppDelegateDockMenuTests {
-    private func loggedInPlayer() -> PlayerService {
-        let authService = AuthService(webKitManager: MockWebKitManager())
-        authService.completeLogin(sapisid: "test-sapisid")
-        let player = PlayerService()
-        player.setAuthService(authService)
-        return player
-    }
-
     init() {
         SongLikeStatusManager.shared.clearCache()
         SongLikeStatusManager.shared.setActiveAccountID(nil)
     }
 
-    private func waitUntil(_ condition: @escaping @MainActor () -> Bool) async {
-        for _ in 0 ..< 20 {
-            if condition() {
-                return
-            }
-            try? await Task.sleep(for: .milliseconds(50))
+    private func delegate(signedIn: Bool = true, status: LikeStatus? = nil) -> (AppDelegate, PlayerService) {
+        let player = PlayerService()
+        if signedIn {
+            let auth = AuthService(webKitManager: MockWebKitManager())
+            auth.completeLogin(sapisid: "test-sapisid")
+            player.setAuthService(auth)
         }
+        if let status {
+            player.currentTrack = TestFixtures.makeSong(id: "v1")
+            player.currentTrackLikeStatus = status
+        }
+        let delegate = AppDelegate()
+        delegate.playerService = player
+        return (delegate, player)
     }
 
     private func likeItem(_ delegate: AppDelegate) -> NSMenuItem? {
-        let menu = delegate.applicationDockMenu(NSApplication.shared)
-        return menu?.items.first { $0.action == NSSelectorFromString("dockMenuToggleLike") }
+        delegate.applicationDockMenu(NSApplication.shared)?.items.first { $0.action == NSSelectorFromString("dockMenuToggleLike") }
     }
 
-    @Test("Disabled and reads 'Like' for a live player with no current track")
-    func disabledWithNoTrack() {
-        let delegate = AppDelegate()
-        let player = self.loggedInPlayer()
-        delegate.playerService = player
-        #expect(player.currentTrack == nil)
-
-        let item = self.likeItem(delegate)
-
-        #expect(item?.title == "Like")
-        #expect(item?.isEnabled == false)
+    @Test(
+        "Like item title and enablement follow the current track and account",
+        arguments: [(true, nil), (true, .indifferent), (false, .indifferent), (true, .like)] as [(Bool, LikeStatus?)]
+    )
+    func likeItemState(signedIn: Bool, status: LikeStatus?) {
+        let (delegate, player) = self.delegate(signedIn: signedIn, status: status)
+        let item = withExtendedLifetime(player) { self.likeItem(delegate) }
+        #expect(item?.title == (signedIn && status == .like ? "Unlike" : "Like"))
+        #expect(item?.isEnabled == (signedIn && status != nil))
     }
 
-    @Test("Reads 'Like' and is enabled for an unliked current track")
-    func likeForUnlikedTrack() {
-        let delegate = AppDelegate()
-        let player = self.loggedInPlayer()
-        player.currentTrack = TestFixtures.makeSong(id: "v1")
-        player.currentTrackLikeStatus = .indifferent
-        delegate.playerService = player
+    @Test("Triggering the Like item toggles the like state", arguments: [(LikeStatus.indifferent, LikeStatus.like), (.like, .indifferent)])
+    func togglesLike(from initial: LikeStatus, to expected: LikeStatus) async throws {
+        let (delegate, player) = self.delegate(status: initial)
+        let item = try #require(self.likeItem(delegate))
+        #expect(item.target === delegate)
 
-        let item = self.likeItem(delegate)
+        _ = try delegate.perform(#require(item.action))
 
-        #expect(item?.title == "Like")
-        #expect(item?.isEnabled == true)
-    }
-
-    @Test("Like item is disabled for a guest current track")
-    func likeDisabledForGuestTrack() {
-        let delegate = AppDelegate()
-        let player = PlayerService()
-        player.currentTrack = TestFixtures.makeSong(id: "v1")
-        player.currentTrackLikeStatus = .indifferent
-        delegate.playerService = player
-
-        let item = self.likeItem(delegate)
-
-        #expect(item?.title == "Like")
-        #expect(item?.isEnabled == false)
-    }
-
-    @Test("Reads 'Unlike' for an already-liked current track")
-    func unlikeForLikedTrack() {
-        let delegate = AppDelegate()
-        let player = self.loggedInPlayer()
-        player.currentTrack = TestFixtures.makeSong(id: "v1")
-        player.currentTrackLikeStatus = .like
-        delegate.playerService = player
-
-        let item = self.likeItem(delegate)
-
-        #expect(item?.title == "Unlike")
-        #expect(item?.isEnabled == true)
-    }
-
-    @Test("Triggering the item toggles the like state via likeCurrentTrack()")
-    func triggeringItemTogglesLike() async {
-        let delegate = AppDelegate()
-        let player = self.loggedInPlayer()
-        player.currentTrack = TestFixtures.makeSong(id: "v1")
-        player.currentTrackLikeStatus = .indifferent
-        delegate.playerService = player
-
-        let item = self.likeItem(delegate)
-        #expect(item?.target === delegate)
-
-        guard let action = item?.action else {
-            Issue.record("Like item has no action wired")
-            return
+        for _ in 0 ..< 20 where player.currentTrackLikeStatus != expected {
+            try? await Task.sleep(for: .milliseconds(50))
         }
-        _ = delegate.perform(action)
-
-        await self.waitUntil { player.currentTrackLikeStatus == .like }
-        #expect(player.currentTrackLikeStatus == .like)
+        #expect(player.currentTrackLikeStatus == expected)
     }
 
-    @Test("Triggering the item un-likes an already-liked track")
-    func triggeringItemUnlikesLikedTrack() async {
-        let delegate = AppDelegate()
-        let player = self.loggedInPlayer()
-        player.currentTrack = TestFixtures.makeSong(id: "v1")
-        player.currentTrackLikeStatus = .like
-        delegate.playerService = player
-
-        let item = self.likeItem(delegate)
-        guard let action = item?.action else {
-            Issue.record("Like item has no action wired")
-            return
-        }
-        _ = delegate.perform(action)
-
-        await self.waitUntil { player.currentTrackLikeStatus == .indifferent }
-        #expect(player.currentTrackLikeStatus == .indifferent)
-    }
-
-    @Test("Transport items stay enabled even with no current track")
-    func transportItemsEnabledWithNoTrack() {
-        let delegate = AppDelegate()
-        let player = self.loggedInPlayer()
-        delegate.playerService = player
-        #expect(player.currentTrack == nil)
-
+    @Test("Transport items stay enabled with no current track")
+    func transportItemsEnabled() {
+        let (delegate, _) = self.delegate()
         let menu = delegate.applicationDockMenu(NSApplication.shared)
         for title in ["Play/Pause", "Next Track", "Previous Track"] {
-            let item = menu?.items.first { $0.title == title }
-            #expect(item?.isEnabled == true, "\(title) should remain enabled under autoenablesItems = false")
+            #expect(menu?.items.first { $0.title == title }?.isEnabled == true)
         }
     }
 }

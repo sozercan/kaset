@@ -3,7 +3,6 @@ import SwiftUI
 struct QueueView: View {
     @Environment(PlayerService.self) private var playerService
     @Environment(AuthService.self) private var authService
-    @Environment(\.showCommandBar) private var showCommandBar
 
     @Namespace private var queueNamespace
 
