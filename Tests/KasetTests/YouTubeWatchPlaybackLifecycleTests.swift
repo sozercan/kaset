@@ -4,139 +4,101 @@ import Testing
 @Suite("YouTube watch playback lifecycle", .serialized)
 @MainActor
 struct YouTubeWatchPlaybackLifecycleTests {
-    @Test("Initial presentation starts a new video inline")
-    func initialPresentationStartsInline() {
-        let controller = MockYouTubeWatchPlaybackController()
-        let player = YouTubePlayerService(
-            playbackController: controller,
+    private let controller = MockYouTubeWatchPlaybackController()
+    private let player: YouTubePlayerService
+    private let video = MockYouTubeClient.makeVideo(videoId: "video-a")
+
+    init() {
+        self.player = YouTubePlayerService(
+            playbackController: self.controller,
             shouldPopOutOnNavigateAway: { true }
         )
-        let video = MockYouTubeClient.makeVideo(videoId: "video-a")
+    }
 
-        YouTubeWatchPlaybackLifecycle.presentSurface(
-            video: video,
-            player: player,
-            usesCookieFreeDataStore: false,
-            data: .empty
-        )
+    @Test("Initial presentation starts a new video inline")
+    func initialPresentationStartsInline() {
+        self.present()
 
-        #expect(player.currentVideo?.videoId == video.videoId)
-        #expect(player.surfaceLocation == .inline)
-        #expect(player.activeInlineVideoId == video.videoId)
-        #expect(controller.loads.map(\.videoId) == [video.videoId])
+        #expect(self.player.currentVideo?.videoId == self.video.videoId)
+        #expect(self.player.surfaceLocation == .inline)
+        #expect(self.player.activeInlineVideoId == self.video.videoId)
+        #expect(self.controller.loads.map(\.videoId) == [self.video.videoId])
     }
 
     @Test("Initial presentation adopts and docks the matching floating video")
     func initialPresentationAdoptsMatchingFloatingVideo() {
-        let controller = MockYouTubeWatchPlaybackController()
-        let player = YouTubePlayerService(
-            playbackController: controller,
-            shouldPopOutOnNavigateAway: { true }
-        )
-        let video = MockYouTubeClient.makeVideo(videoId: "video-a")
-        player.play(video: video)
-        player.popOutToWindow()
+        self.player.play(video: self.video)
+        self.player.popOutToWindow()
 
-        YouTubeWatchPlaybackLifecycle.presentSurface(
-            video: video,
-            player: player,
-            usesCookieFreeDataStore: false,
-            data: .empty
-        )
+        self.present()
 
-        #expect(player.surfaceLocation == .inline)
-        #expect(player.activeInlineVideoId == video.videoId)
-        #expect(controller.loads.map(\.videoId) == [video.videoId])
+        #expect(self.player.surfaceLocation == .inline)
+        #expect(self.player.activeInlineVideoId == self.video.videoId)
+        #expect(self.controller.loads.map(\.videoId) == [self.video.videoId])
     }
 
     @Test("Account-scope refresh preserves a user-controlled floating surface")
     func accountScopeRefreshPreservesFloatingSurface() {
-        let controller = MockYouTubeWatchPlaybackController()
-        let player = YouTubePlayerService(
-            playbackController: controller,
-            shouldPopOutOnNavigateAway: { true }
-        )
-        let video = MockYouTubeClient.makeVideo(videoId: "video-a")
         let related = MockYouTubeClient.makeVideo(videoId: "video-b")
-        let chapter = YouTubeChapter(
-            videoId: video.videoId,
-            title: "Chapter",
-            startTime: 10,
-            endTime: 20,
-            timeText: "0:10",
-            thumbnailURL: nil
-        )
-        player.play(video: video)
-        player.activeInlineVideoId = video.videoId
-        player.popOutToWindow()
+        let chapter = Self.chapter(videoId: self.video.videoId, title: "Chapter")
+        self.player.play(video: self.video)
+        self.player.activeInlineVideoId = self.video.videoId
+        self.player.popOutToWindow()
 
         YouTubeWatchPlaybackLifecycle.synchronizeLoadedData(
-            videoId: video.videoId,
-            player: player,
-            data: WatchNextData(
-                videoTitle: nil,
-                viewCountText: nil,
-                publishedText: nil,
-                channel: nil,
-                related: [related],
-                chapters: [chapter]
-            )
+            videoId: self.video.videoId,
+            player: self.player,
+            data: WatchNextData(related: [related], chapters: [chapter])
         )
 
-        #expect(player.surfaceLocation == .floating)
-        #expect(player.currentVideo?.videoId == video.videoId)
-        #expect(player.upNext.map(\.videoId) == [related.videoId])
-        #expect(player.options.chapters == [chapter])
-        #expect(controller.loads.map(\.videoId) == [video.videoId])
+        #expect(self.player.surfaceLocation == .floating)
+        #expect(self.player.currentVideo?.videoId == self.video.videoId)
+        #expect(self.player.upNext.map(\.videoId) == [related.videoId])
+        #expect(self.player.options.chapters == [chapter])
+        #expect(self.controller.loads.map(\.videoId) == [self.video.videoId])
     }
 
     @Test("Account-scope refresh cannot overwrite another video's companion data")
     func accountScopeRefreshDoesNotOverwriteAnotherVideo() {
-        let controller = MockYouTubeWatchPlaybackController()
-        let player = YouTubePlayerService(
-            playbackController: controller,
-            shouldPopOutOnNavigateAway: { true }
-        )
-        let currentVideo = MockYouTubeClient.makeVideo(videoId: "video-a")
         let existingRelated = MockYouTubeClient.makeVideo(videoId: "video-b")
-        let replacementRelated = MockYouTubeClient.makeVideo(videoId: "video-c")
-        let existingChapter = YouTubeChapter(
-            videoId: currentVideo.videoId,
-            title: "Existing",
-            startTime: 0,
-            endTime: 10,
-            timeText: "0:00",
-            thumbnailURL: nil
-        )
-        let replacementChapter = YouTubeChapter(
+        let existingChapter = Self.chapter(videoId: self.video.videoId, title: "Existing")
+        self.player.play(video: self.video)
+        self.player.setUpNext([existingRelated])
+        self.player.options.setChapters([existingChapter])
+        self.player.popOutToWindow()
+
+        YouTubeWatchPlaybackLifecycle.synchronizeLoadedData(
             videoId: "other-video",
-            title: "Replacement",
+            player: self.player,
+            data: WatchNextData(
+                related: [MockYouTubeClient.makeVideo(videoId: "video-c")],
+                chapters: [Self.chapter(videoId: "other-video", title: "Replacement")]
+            )
+        )
+
+        #expect(self.player.surfaceLocation == .floating)
+        #expect(self.player.upNext.map(\.videoId) == [existingRelated.videoId])
+        #expect(self.player.options.chapters == [existingChapter])
+        #expect(self.controller.loads.map(\.videoId) == [self.video.videoId])
+    }
+
+    private func present() {
+        YouTubeWatchPlaybackLifecycle.presentSurface(
+            video: self.video,
+            player: self.player,
+            usesCookieFreeDataStore: false,
+            data: .empty
+        )
+    }
+
+    private static func chapter(videoId: String, title: String) -> YouTubeChapter {
+        YouTubeChapter(
+            videoId: videoId,
+            title: title,
             startTime: 10,
             endTime: 20,
             timeText: "0:10",
             thumbnailURL: nil
         )
-        player.play(video: currentVideo)
-        player.setUpNext([existingRelated])
-        player.options.setChapters([existingChapter])
-        player.popOutToWindow()
-
-        YouTubeWatchPlaybackLifecycle.synchronizeLoadedData(
-            videoId: "other-video",
-            player: player,
-            data: WatchNextData(
-                videoTitle: nil,
-                viewCountText: nil,
-                publishedText: nil,
-                channel: nil,
-                related: [replacementRelated],
-                chapters: [replacementChapter]
-            )
-        )
-
-        #expect(player.surfaceLocation == .floating)
-        #expect(player.upNext.map(\.videoId) == [existingRelated.videoId])
-        #expect(player.options.chapters == [existingChapter])
-        #expect(controller.loads.map(\.videoId) == [currentVideo.videoId])
     }
 }

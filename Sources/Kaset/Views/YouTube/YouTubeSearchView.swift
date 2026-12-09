@@ -6,8 +6,6 @@ struct YouTubeSearchView: View {
     @State private var showsHistoryFailure = false
     @State private var activation = UUID()
 
-    private static let manageHistoryURL = URL(string: "https://myactivity.google.com/product/youtube")
-
     var body: some View {
         VStack(spacing: 0) {
             self.searchHeader
@@ -32,7 +30,7 @@ struct YouTubeSearchView: View {
                     if self.viewModel.results.isEmpty {
                         ContentUnavailableView.search(text: self.viewModel.query)
                     } else {
-                        self.resultsList
+                        YouTubeSearchResultsList(viewModel: self.viewModel)
                     }
                 }
             }
@@ -48,19 +46,7 @@ struct YouTubeSearchView: View {
         }
         .overlay(alignment: .top) {
             if self.showsHistoryFailure {
-                ToastView(
-                    message: String(localized: "Couldn't update YouTube search history."),
-                    isError: true
-                ) {
-                    self.showsHistoryFailure = false
-                }
-                .padding(.top, 12)
-                .task(id: self.viewModel.searchHistoryFailure) {
-                    try? await Task.sleep(for: .seconds(4))
-                    guard !Task.isCancelled else { return }
-                    self.showsHistoryFailure = false
-                }
-                .transition(.move(edge: .top).combined(with: .opacity))
+                self.historyFailureToast
             }
         }
         .animation(.spring(duration: 0.3), value: self.showsHistoryFailure)
@@ -81,39 +67,25 @@ struct YouTubeSearchView: View {
         return false
     }
 
+    private var historyFailureToast: some View {
+        ToastView(
+            message: String(localized: "Couldn't update YouTube search history."),
+            isError: true
+        ) {
+            self.showsHistoryFailure = false
+        }
+        .padding(.top, 12)
+        .task(id: self.viewModel.searchHistoryFailure) {
+            try? await Task.sleep(for: .seconds(4))
+            guard !Task.isCancelled else { return }
+            self.showsHistoryFailure = false
+        }
+        .transition(.move(edge: .top).combined(with: .opacity))
+    }
+
     private var searchHeader: some View {
         VStack(spacing: 10) {
-            HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass")
-                    .foregroundStyle(.secondary)
-
-                TextField(
-                    String(localized: "Search YouTube"),
-                    text: self.$viewModel.query
-                )
-                .textFieldStyle(.plain)
-                .focused(self.$isSearchFieldFocused)
-                .onSubmit {
-                    Task {
-                        await self.viewModel.search()
-                    }
-                }
-                .accessibilityIdentifier(AccessibilityID.YouTubeContent.searchField)
-
-                if !self.viewModel.query.isEmpty {
-                    Button {
-                        self.viewModel.query = ""
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(.secondary)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(String(localized: "Clear search"))
-                }
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .background(.quaternary.opacity(0.5), in: Capsule())
+            self.searchField
 
             Picker(String(localized: "Filter"), selection: self.$viewModel.selectedFilter) {
                 ForEach(YouTubeSearchFilter.allCases) { filter in
@@ -129,173 +101,58 @@ struct YouTubeSearchView: View {
         .padding(.bottom, 12)
     }
 
-    @ViewBuilder private var idleContent: some View {
-        let recent = self.viewModel.visibleRecentSearches
-        let account = self.viewModel.visibleAccountSearchHistory
-        if recent.isEmpty, account.isEmpty, !self.viewModel.isLoadingAccountSearchHistory {
-            self.emptyState
-        } else {
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 2) {
-                    if !recent.isEmpty {
-                        self.historyHeader(String(localized: "Recent searches")) {
-                            Button(String(localized: "Clear")) {
-                                self.viewModel.clearRecentSearches()
-                            }
-                            .buttonStyle(.borderless)
-                            .accessibilityIdentifier(AccessibilityID.YouTubeContent.clearRecentSearches)
-                        }
-                        ForEach(recent, id: \.self) { entry in
-                            self.historyRow(entry, systemImage: "clock.arrow.circlepath") {
-                                self.viewModel.removeRecentSearch(entry)
-                            }
-                        }
-                    }
+    private var searchField: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(.secondary)
 
-                    if !self.viewModel.accountSearchHistory.isEmpty || self.viewModel.isLoadingAccountSearchHistory {
-                        self.historyHeader(String(localized: "YouTube search history")) {
-                            if self.viewModel.isLoadingAccountSearchHistory {
-                                ProgressView()
-                                    .controlSize(.small)
-                            } else if let url = Self.manageHistoryURL {
-                                Link(String(localized: "Manage"), destination: url)
-                                    .help(String(localized: "Review and delete YouTube search history in your Google Account"))
-                                    .environment(\.openURL, OpenURLAction { url in
-                                        self.viewModel.markAccountSearchHistoryStale()
-                                        return .systemAction(url)
-                                    })
-                            }
-                        }
-                        .padding(.top, recent.isEmpty ? 0 : 12)
-                        ForEach(account, id: \.self) { entry in
-                            self.historyRow(entry, systemImage: "magnifyingglass") {
-                                Task {
-                                    await self.viewModel.removeAccountSearchHistoryEntry(entry)
-                                }
-                            }
-                        }
-                    }
+            TextField(
+                String(localized: "Search YouTube"),
+                text: self.$viewModel.query
+            )
+            .textFieldStyle(.plain)
+            .focused(self.$isSearchFieldFocused)
+            .onSubmit {
+                Task {
+                    await self.viewModel.search()
                 }
-                .padding(.horizontal, 20)
-                .padding(.bottom, 20)
             }
-            .accessibilityIdentifier(AccessibilityID.YouTubeContent.searchHistory)
+            .accessibilityIdentifier(AccessibilityID.YouTubeContent.searchField)
+
+            if !self.viewModel.query.isEmpty {
+                Button {
+                    self.viewModel.query = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(String(localized: "Clear search"))
+            }
         }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(.quaternary.opacity(0.5), in: Capsule())
     }
 
-    private func historyHeader(
-        _ title: String,
-        @ViewBuilder accessory: () -> some View
-    ) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(title)
-                .font(.title3.bold())
-            Spacer()
-            accessory()
-        }
-        .padding(.top, 8)
-        .padding(.bottom, 4)
-    }
-
-    private func historyRow(_ entry: String, systemImage: String, remove: @escaping () -> Void) -> some View {
-        HStack(spacing: 6) {
-            Button {
+    @ViewBuilder private var idleContent: some View {
+        if self.viewModel.visibleRecentSearches.isEmpty,
+           self.viewModel.visibleAccountSearchHistory.isEmpty,
+           !self.viewModel.isLoadingAccountSearchHistory
+        {
+            ContentUnavailableView {
+                Label(String(localized: "Search YouTube"), systemImage: "magnifyingglass")
+            } description: {
+                Text("Find videos, channels, and playlists.", comment: "YouTube search empty state")
+            }
+        } else {
+            YouTubeSearchHistoryList(viewModel: self.viewModel) { entry in
                 self.isSearchFieldFocused = false
                 Task {
                     await self.viewModel.search(historyEntry: entry)
                 }
-            } label: {
-                HStack(spacing: 10) {
-                    Image(systemName: systemImage)
-                        .foregroundStyle(.secondary)
-                        .frame(width: 18)
-                    Text(entry)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                    Spacer(minLength: 0)
-                }
-                .padding(.vertical, 6)
-                .contentShape(Rectangle())
             }
-            .buttonStyle(.interactiveRow)
-
-            Button(action: remove) {
-                Image(systemName: "xmark")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 24, height: 24)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .help(String(localized: "Remove from search history"))
-            .accessibilityLabel(String(localized: "Remove “\(entry)” from search history"))
         }
-    }
-
-    private var emptyState: some View {
-        ContentUnavailableView {
-            Label(String(localized: "Search YouTube"), systemImage: "magnifyingglass")
-        } description: {
-            Text("Find videos, channels, and playlists.", comment: "YouTube search empty state")
-        }
-    }
-
-    private var resultsList: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 12) {
-                if !self.viewModel.results.channels.isEmpty {
-                    self.sectionHeader(String(localized: "Channels"))
-                    ForEach(self.viewModel.results.channels) { channel in
-                        NavigationLink(value: YouTubeRoute.channel(channelId: channel.channelId)) {
-                            ChannelRowView(channel: channel)
-                        }
-                        .buttonStyle(.interactiveRow)
-                    }
-                }
-
-                if !self.viewModel.results.videos.isEmpty {
-                    if self.viewModel.selectedFilter == .all {
-                        self.sectionHeader(String(localized: "Videos"))
-                    }
-                    ForEach(self.viewModel.results.videos) { video in
-                        NavigationLink(value: YouTubeRoute.watch(video)) {
-                            VideoRowView(video: video)
-                        }
-                        .buttonStyle(.interactiveRow)
-                    }
-                }
-
-                if !self.viewModel.results.playlists.isEmpty {
-                    if self.viewModel.selectedFilter == .all {
-                        self.sectionHeader(String(localized: "Playlists"))
-                    }
-                    ForEach(self.viewModel.results.playlists) { playlist in
-                        NavigationLink(value: YouTubeRoute.playlist(playlistId: playlist.playlistId)) {
-                            YouTubePlaylistRowView(playlist: playlist)
-                        }
-                        .buttonStyle(.interactiveRow)
-                    }
-                }
-
-                if self.viewModel.results.next != nil {
-                    ProgressView()
-                        .controlSize(.small)
-                        .frame(maxWidth: .infinity)
-                        .task(id: self.viewModel.results.next) {
-                            await self.viewModel.loadMore()
-                        }
-                }
-            }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 20)
-        }
-        .accessibilityIdentifier(AccessibilityID.YouTubeContent.searchResults)
-    }
-
-    private func sectionHeader(_ title: String) -> some View {
-        Text(title)
-            .font(.title3.bold())
-            .padding(.top, 8)
     }
 }
 
