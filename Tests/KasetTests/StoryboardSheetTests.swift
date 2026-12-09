@@ -112,6 +112,7 @@ struct StoryboardSheetTests {
 }
 
 @Suite(.tags(.model))
+@MainActor
 struct AmbientBackdropStyleTests {
     @Test("userSelectableCases excludes off and lists the three visible styles")
     func userSelectableExcludesOff() {
@@ -127,25 +128,20 @@ struct AmbientBackdropStyleTests {
         }
     }
 
-    @Test("Default ambient style favors the steady low-energy glow")
-    func defaultAmbientStyleIsSteady() {
-        #expect(SettingsManager.defaultAmbientBackdropStyle == .soft)
-    }
+    @Test("Ambient style defaults to the steady glow and resolves from stored preferences")
+    func resolvedAmbientStyle() throws {
+        let isolated = try IsolatedSettings()
+        defer { isolated.tearDown() }
+        let manager = isolated.make()
+        #expect(manager.resolvedAmbientStyle == .soft)
 
-    @Test("Resolved ambient style only reflects stored user preference")
-    func resolvedAmbientStyleReflectsStoredPreference() {
-        #expect(SettingsManager.resolveAmbientStyle(
-            enabled: false,
-            preferredStyle: .live
-        ) == .off)
-        #expect(SettingsManager.resolveAmbientStyle(
-            enabled: true,
-            preferredStyle: .live
-        ) == .live)
-        #expect(SettingsManager.resolveAmbientStyle(
-            enabled: true,
-            preferredStyle: .glow
-        ) == .glow)
+        manager.ambientBackdropStyle = .live
+        #expect(manager.resolvedAmbientStyle == .live)
+        manager.ambientBackdropEnabled = false
+        #expect(manager.resolvedAmbientStyle == .off)
+
+        isolated.set(AmbientBackdropStyle.off.rawValue, .ambientBackdropStyle)
+        #expect(isolated.make().ambientBackdropStyle == .soft)
     }
 
     @Test("Ambient rendering downgrades live for Reduce Motion or Low Power Mode")

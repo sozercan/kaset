@@ -4,43 +4,28 @@ import Testing
 @testable import Kaset
 
 @MainActor
-@Suite(.tags(.model))
+@Suite(.serialized, .tags(.model))
 struct LiquidGlassCompatTests {
     @Test("CompatGlassContainer with default spacing matches explicit zero")
     func compatGlassContainerDefaultSpacing() {
-        let defaultContainer = CompatGlassContainer { Text("a") }
-        let explicit = CompatGlassContainer(spacing: 0) { Text("a") }
-        #expect(defaultContainer.spacing == explicit.spacing)
-    }
-
-    @Test("legacy macOS 15 UI override disables macOS 26-only UI capabilities")
-    func legacyUIOverrideDisablesModernUICapabilities() {
-        #expect(PlatformCapabilities.supportsCommandBar(usesLegacyMacOS15UI: true) == false)
-        #expect(PlatformCapabilities.supportsFoundationModels(usesLegacyMacOS15UI: true) == false)
+        #expect(CompatGlassContainer { Text("a") }.spacing == CompatGlassContainer(spacing: 0) { Text("a") }.spacing)
     }
 
     #if DEBUG
-        @Test("debug legacy macOS 15 UI setting persists")
-        func debugLegacyUISettingPersists() {
-            let settings = SettingsManager.shared
-            let key = SettingsManager.Keys.useLegacyMacOS15UI
-            let originalSetting = settings.useLegacyMacOS15UI
-            let originalDefaultsValue = UserDefaults.standard.object(forKey: key)
+        @Test("Debug legacy macOS 15 UI setting persists and disables the command bar")
+        func legacyUIOverride() throws {
+            let isolated = try IsolatedSettings()
+            defer { isolated.tearDown() }
+            let manager = isolated.make()
+            manager.useLegacyMacOS15UI = true
+            #expect(isolated.defaults.bool(forKey: "settings.debug.useLegacyMacOS15UI"))
+            #expect(isolated.make().useLegacyMacOS15UI)
 
-            defer {
-                settings.useLegacyMacOS15UI = originalSetting
-                if let originalDefaultsValue {
-                    UserDefaults.standard.set(originalDefaultsValue, forKey: key)
-                } else {
-                    UserDefaults.standard.removeObject(forKey: key)
-                }
-            }
-
-            settings.useLegacyMacOS15UI = true
-            #expect(UserDefaults.standard.bool(forKey: key))
-
-            settings.useLegacyMacOS15UI = false
-            #expect(UserDefaults.standard.bool(forKey: key) == false)
+            let shared = SettingsManager.shared
+            let original = shared.useLegacyMacOS15UI
+            defer { shared.useLegacyMacOS15UI = original }
+            shared.useLegacyMacOS15UI = true
+            #expect(!MainWindowModel.platformSupportsCommandBar)
         }
     #endif
 }

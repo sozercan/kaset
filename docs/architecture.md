@@ -490,7 +490,7 @@ Parses YouTube Music URLs, regular YouTube watch links, and custom `kaset://` UR
 | `kaset://album?id=xxx` | `.album(id:)` |
 | `kaset://artist?id=xxx` | `.artist(id:)` |
 
-**Usage**: Custom-scheme URLs enter through `AppDelegate.application(_:open:)`. The app delegate buffers cold-launch deliveries until the SwiftUI scene subscribes, then posts `.kasetOpenURLs` for `KasetApp.handleIncomingURL` to parse and route. Music song links play through `PlayerService`; regular YouTube watch links switch to the YouTube source and open playback in the floating video window.
+**Usage**: Custom-scheme URLs enter through `AppDelegate.application(_:open:)`. The app delegate queues URLs until startup completes and `KasetApp` installs `AppDelegate.urlHandler`, then hands each URL to `KasetApp.open(_:)` to parse and route. Music song links play through `PlayerService`; regular YouTube watch links switch to the YouTube source and open playback in the floating video window.
 
 ### ScriptCommands (AppleScript)
 
@@ -1131,7 +1131,7 @@ Spotlight-style command palette triggered by ⌘K:
 - Supports commands: play, pause, skip, search, queue management
 - Floating overlay with glass effect
 
-**Trigger**: `@Environment(\.showCommandBar)` environment key.
+**Trigger**: `MainWindowModel.presentCommandBar()`, which sets `isCommandBarPresented`.
 
 ### ToastView
 
