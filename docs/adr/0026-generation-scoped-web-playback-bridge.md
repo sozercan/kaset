@@ -109,6 +109,29 @@ The gate deliberately does **not** require the observed video ID to match the
 requested video ID. Same-document drift remains visible to existing queue and
 YouTube SPA reconciliation.
 
+### Amendment: regular YouTube watch bridge
+
+The regular YouTube watch WebView no longer reserves and commits generations in
+a shared counter. Each explicit load creates one `YouTubeWatchDocument` value
+holding a random 53-bit token, the requested video, a navigation stage
+(`requested`, `intermediary`, `validated`, `committed`, `finished`) and any
+one-shot resume seek. Replacing or discarding that value is the invalidation.
+The coordinator compares the token in bridge payloads with the current
+document by value, and accepts messages only after its own watch response is
+validated and committed, from the main frame of `https://www.youtube.com` on
+the delegate's own WebView. The navigation-chain, intermediary, rebinding and
+response-validation rules above are unchanged and still use the shared
+`WebPlaybackDocumentGeneration` helpers.
+
+Native playback state is one phase enum (`idle`, `loading`, `live`,
+`deferred`) plus one intent enum (`play`, `stalled`, `resume`, `pause`).
+Activity, conclusion and media-occurrence tokens are gone. The loading timeout
+and related-video lookups are owned `Task`s that are cancelled rather than
+fenced by generations. Remote commands are admitted by an event-time intent
+clock. Recovery seeks are owned by the observer script: it binds the target to
+the reported video, retries at most three times, guards against snap-back, and
+posts a single `SEEK_RESULT` with the document token.
+
 ## Consequences
 
 - Late events from an outgoing or replaced document cannot overwrite a newer
