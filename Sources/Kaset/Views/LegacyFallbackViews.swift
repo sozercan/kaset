@@ -391,7 +391,6 @@ struct SimpleLyricsView: View {
             await self.syncedLyricsService.fetchLyrics(for: info)
         } else {
             self.syncedLyricsService.currentLyrics = .unavailable
-            self.syncedLyricsService.activeProvider = nil
         }
 
         guard self.lastLoadedVideoId == videoId else { return }

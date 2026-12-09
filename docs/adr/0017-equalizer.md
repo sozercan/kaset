@@ -48,6 +48,7 @@ Single clock domain (aggregate device clock-masters off the system default outpu
 - **Headroom**: `EQSettings.autoTrimDB` subtracts 20% of the positive combined preamp and peak band gain. This preserves the character of boosted presets while reducing sustained limiter engagement, which can produce audible pumping.
 - **Envelope-follower limiter**: stereo-linked peak follower with fast attack (~0.5 ms) and slower release (~150 ms), gain-slew smoothed. Produces no harmonic distortion, unlike a memoryless `tanh` saturator, so ±12 dB slider extremes stay transparent.
 - **Bypass crossfade**: the I/O proc always runs the filter chain and then mixes wet vs. dry by a slewed factor — toggling the EQ never clicks and re-enable doesn't trigger filter-warm-up transients.
+- **Lock-free parameters**: filter targets and render parameters cross from the main thread to the I/O thread through one generic `TripleBuffer`; the reader reserves a slot and the writer never overwrites it. Mono and stereo share one render path: each channel replays the same coefficient trajectory with its own delay state.
 
 Persist gains in `EQBand.defaultBands` order. Clamp them to the supported range and normalize the stored array length so older settings still load after a band-count change. Presets approximate Spotify's mobile EQ rather than matching every gain exactly: the filter widths differ, and values must stay inside the ±12 dB slider range. The picker starts with Flat and only exposes Custom when the active gains have been edited.
 
@@ -64,7 +65,7 @@ An earlier revision of this feature used a single duplex `AUHAL` (`kAudioUnitSub
 
 - `Info.plist`: `NSAudioCaptureUsageDescription` (TCC prompt for the process tap).
 - `Kaset.entitlements`: `com.apple.security.device.audio-input` (sandbox capability for audio capture in the presence of `app-sandbox`).
-- macOS 14.2+ runtime check inside `ProcessTapHelper.start()`.
+- macOS 14.2+ for process taps, covered by the macOS 15.4 deployment target.
 
 ## Consequences
 

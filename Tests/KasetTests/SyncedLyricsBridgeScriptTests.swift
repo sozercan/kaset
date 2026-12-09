@@ -7,9 +7,9 @@ struct SyncedLyricsBridgeScriptTests {
     @Test("Synced lyrics display bucket follows current line")
     func displayBucketFollowsCurrentLine() {
         let lyrics = SyncedLyrics(lines: [
-            SyncedLyricLine(timeInMs: 0, duration: 1000, text: "A", words: nil),
-            SyncedLyricLine(timeInMs: 1000, duration: 1000, text: "B", words: nil),
-            SyncedLyricLine(timeInMs: 2000, duration: 1000, text: "C", words: nil),
+            SyncedLyricLine(timeInMs: 0, duration: 1000, text: "A"),
+            SyncedLyricLine(timeInMs: 1000, duration: 1000, text: "B"),
+            SyncedLyricLine(timeInMs: 2000, duration: 1000, text: "C"),
         ], source: "Test")
 
         #expect(lyrics.displayBucket(at: -1) == -1)
@@ -21,23 +21,23 @@ struct SyncedLyricsBridgeScriptTests {
         #expect(lyrics.bridgeLineRanges[0] == ["startMs": 0, "endMs": 1000])
 
         let zeroDuration = SyncedLyrics(lines: [
-            SyncedLyricLine(timeInMs: 0, duration: 0, text: "A", words: nil),
-            SyncedLyricLine(timeInMs: 1000, duration: 0, text: "B", words: nil),
+            SyncedLyricLine(timeInMs: 0, duration: 0, text: "A"),
+            SyncedLyricLine(timeInMs: 1000, duration: 0, text: "B"),
         ], source: "Test")
         #expect(zeroDuration.bridgeLineRanges[0] == ["startMs": 0, "endMs": 1000])
         #expect(zeroDuration.displayBucket(at: 500) == 0)
         #expect(zeroDuration.displayBucket(at: 1000) == 1)
 
         let gapped = SyncedLyrics(lines: [
-            SyncedLyricLine(timeInMs: 0, duration: 500, text: "A", words: nil),
-            SyncedLyricLine(timeInMs: 1000, duration: 500, text: "B", words: nil),
+            SyncedLyricLine(timeInMs: 0, duration: 500, text: "A"),
+            SyncedLyricLine(timeInMs: 1000, duration: 500, text: "B"),
         ], source: "Test")
         #expect(gapped.displayBucket(at: 750) == -2)
         #expect(gapped.displayBucket(at: 1750) == -3)
 
         let overlapping = SyncedLyrics(lines: [
-            SyncedLyricLine(timeInMs: 0, duration: 3000, text: "A", words: nil),
-            SyncedLyricLine(timeInMs: 2000, duration: 1000, text: "B", words: nil),
+            SyncedLyricLine(timeInMs: 0, duration: 3000, text: "A"),
+            SyncedLyricLine(timeInMs: 2000, duration: 1000, text: "B"),
         ], source: "Test")
         #expect(overlapping.bridgeLineRanges[0] == ["startMs": 0, "endMs": 2000])
         #expect(overlapping.displayBucket(at: 2500) == 1)

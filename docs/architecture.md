@@ -397,11 +397,10 @@ Owns the equalizer feature's user-facing state and lifecycle. The actual DSP run
 |----------|------|-------------|
 | `settings` | `EQSettings` | Active band gains, preamp, preset, enabled flag — persisted as JSON in UserDefaults |
 | `status` | `Status` | Computed engine status (`off` / `active` / `standby` / `permissionNeeded` / `error`) surfaced to the settings UI |
-| `lastFailure` | `StartFailure?` | Last raw engine failure; the UI reads it via `status` rather than directly |
 
 **Persistence**: Every mutation triggers a JSON round-trip under the `settings.equalizer` UserDefaults key. The full settings shape (isEnabled, preampDB, bandGainsDB, preset) restores on next launch.
 
-**Engine seam**: `EqualizerAudioEngineProtocol` lets tests inject a no-op stub so `EqualizerServiceTests` can verify state transitions without touching Core Audio.
+**Engine seam**: `EqualizerAudioEngineProtocol` lets tests inject a no-op stub, and `EqualizerService.Options` injects playback, permission, and timing hooks, so `EqualizerServiceTests` can verify state transitions without touching Core Audio. Only `EqualizerService.shared` listens for default-output changes.
 
 > ⚠️ **Naming note**: `Sources/Kaset/Views/SharedViews/EqualizerView.swift` is unrelated — it's a small now-playing animation indicator (three bouncing bars). The settings UI is `EqualizerSettingsView`.
 
@@ -414,14 +413,14 @@ Coordinates synced and plain lyrics resolution for the current track:
 | Property | Type | Description |
 |----------|------|-------------|
 | `currentLyrics` | `LyricResult` | Currently displayed `.synced`, `.plain`, or `.unavailable` lyrics |
-| `activeProvider` | `String?` | Provider/source label surfaced in the lyrics UI |
-| `isLoading` | `Bool` | Whether synced provider search is currently running |
+| `isLoading` | `Bool` | Whether a provider search or the plain lyrics fallback is running |
 
 **Key Behaviors**:
 - Searches all registered `LyricsProvider` implementations concurrently using `LyricsSearchInfo`
 - Ships with `LRCLibProvider` as the default synced lyrics source and parses LRC payloads with `LRCParser`
 - Caches results in memory by `videoId` and can upgrade cached plain lyrics when synced lyrics become available later
-- Uses `fetchGeneration` to ignore stale async completions when the user changes tracks quickly
+- Ignores stale async completions by comparing request identity when the user changes tracks quickly
+- `load(_:client:)` falls back to plain YouTube Music lyrics when providers return nothing
 - Preserves plain lyrics fallback state until a higher-quality synced result is resolved
 
 **Related Files**:
