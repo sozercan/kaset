@@ -1159,7 +1159,8 @@ Reusable components used across the app:
 | `LoadingView` | Skeleton loading states |
 | `SkeletonView` | Shimmer placeholder for loading content |
 | `EqualizerView` | Animated bars for "now playing" indicator |
-| `HomeSectionItemCard` | Card component for carousel items |
+| `HomeItemShelfSection` | Native AppKit shelf of `HomeSectionItem` cards (ADR-0038) |
+| `MediaCard` | SwiftUI artwork card for album, artist, playlist, episode, and podcast shelves |
 | `InteractiveCardStyle` | Hover/press effects for cards |
 | `NavigationDestinationsModifier` | Centralized navigation destination handling |
 | `ShareContextMenu` | Context menu for sharing content |
@@ -1209,7 +1210,7 @@ GlassEffectContainer(spacing: 0) {
 The `PlayerBar` must be added to **every navigable view** via `safeAreaInset`:
 
 ```swift
-// In HomeView, LibraryView, SearchView, PlaylistDetailView
+// In MusicRootStack, LibraryView, PlaylistDetailView
 .safeAreaInset(edge: .bottom, spacing: 0) {
     PlayerBar()
 }
