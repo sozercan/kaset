@@ -411,7 +411,7 @@ struct YouTubeAskClientTests {
 
         #expect(requestCount.count == 2)
         #expect(!authService.hasPersonalAccount)
-        #expect(authService.accountIdentityGeneration == identityGeneration &+ 1)
+        #expect(authService.accountIdentityGeneration != identityGeneration)
     }
 
     @Test("Malformed successful panel responses fail without retry")

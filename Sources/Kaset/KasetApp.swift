@@ -262,16 +262,16 @@ struct KasetApp: App {
                 .task(id: startupState) {
                     guard let startupState else { return }
                     DiagnosticsLogger.app.info("KasetApp: Root task started")
-                    let signOutSequence = self.authService.signOutSequence
+                    let didSignOut = self.authService.didSignOut
                     guard await self.authService.checkLoginStatusForStartup(
                         expectedState: startupState
                     ), !Task.isCancelled,
                     self.authService.startupState == startupState,
-                    self.authService.signOutSequence == signOutSequence
+                    self.authService.didSignOut == didSignOut
                     else { return }
                     DiagnosticsLogger.app.info("KasetApp: Login status check complete")
                     if !self.didCompleteStartupPlaybackCleanup {
-                        if self.authService.signOutSequence > 0 {
+                        if self.authService.didSignOut {
                             self.playerService.clearPlaybackForSignOut()
                             self.youtubePlayerService.stop()
                         } else if self.authService.state.isLoggedIn {

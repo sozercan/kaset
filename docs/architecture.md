@@ -38,7 +38,7 @@ All major services have protocol definitions for testability:
 ```swift
 // Sources/Kaset/Services/Protocols.swift
 protocol YTMusicClientProtocol: Sendable { ... }
-protocol AuthServiceProtocol { ... }
+protocol WebKitManagerProtocol { ... }
 protocol PlayerServiceProtocol { ... }
 
 // Sources/Kaset/Services/YouTubeProtocols.swift
@@ -83,17 +83,20 @@ Ask Gemini uses a route-owned, memory-only state machine. Visible messages and l
 Manages WebKit infrastructure for the app:
 
 - Owns a persistent `WKWebsiteDataStore` for runtime cookie storage
-- Backs up auth cookies to **macOS Keychain** for persistence across app updates
-- Provides cookie access via `getAllCookies()`
-- Observes cookie changes via `WKHTTPCookieStoreObserver`
+- `AuthCookieJar` restores, backs up, and clears auth cookies through one state enum (`restoring`, `settled`, `login`, `clearing`)
+- `CookieArchive` decides restoration from the restore policy and sign-out tombstone; `CredentialStore` maps it to the Keychain in release builds and `cookies.dat` in debug builds
+- Observes cookie changes via `WKHTTPCookieStoreObserver` and backs up five seconds after the last change
 - Creates WebView configurations with shared data store
 
 ```swift
 @MainActor @Observable
-final class WebKitManager {
-    static let shared = WebKitManager()
+final class WebKitManager: WebKitManagerProtocol {
+    static let shared: WebKitManager
 
-    func getAllCookies() async -> [HTTPCookie]
+    func authMaterial(for domain: String) async -> AuthMaterial
+    func beginLogin(clearingSession: Bool) async -> Bool
+    func commitLogin() async -> String?
+    func cancelLogin() async -> Bool
     func createWebViewConfiguration() -> WKWebViewConfiguration
 }
 ```
@@ -102,7 +105,7 @@ final class WebKitManager {
 
 **File**: `Sources/Kaset/Services/Auth/AuthService.swift`
 
-Manages authentication state:
+Manages authentication state. One `AuthPhase` enum (`initializing`, `restoreUnavailable`, `cleanupRequired`, `signedOut`, `signingIn`, `signedIn`) is the source of truth; `state` projects it for views:
 
 | State | Description |
 |-------|-------------|
@@ -112,7 +115,7 @@ Manages authentication state:
 
 **Key Methods**:
 - `checkLoginStatus()` — Checks cookies for valid session
-- `startLogin()` — Presents login sheet
+- `startLogin()`, `prepareLogin()`, `completeLoginIfReady()` — Run one login attempt; nothing durable changes until commit
 - `sessionExpired()` — Handles 401/403 from API
 - Authentication-boundary cleanup — Account session mutations are fenced and drained before sign-out or reauthentication clears/samples shared WebKit cookies
 

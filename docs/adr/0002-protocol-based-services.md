@@ -35,7 +35,7 @@ final class HomeViewModel {
 
 ### Protocols Introduced
 - `YTMusicClientProtocol` - API operations
-- `AuthServiceProtocol` - Authentication state
+- `WebKitManagerProtocol` - Cookie session and identity switching
 - `PlayerServiceProtocol` - Playback control
 
 ## Consequences
