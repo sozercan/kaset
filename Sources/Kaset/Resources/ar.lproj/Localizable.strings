@@ -65,7 +65,6 @@
 "Calculating..." = "جارٍ الحساب...";
 "Cancel" = "إلغاء";
 "Category" = "الفئة";
-"Change your system language to English or another supported language." = "غيّر لغة النظام إلى الإنجليزية أو لغة مدعومة أخرى.";
 "Channels" = "القنوات";
 "Chapter" = "الفصل";
 "Chapters" = "الفصول";
@@ -163,7 +162,6 @@
 "Failed to load accounts" = "فشل تحميل الحسابات";
 "Failed to load accounts. Please try again." = "فشل تحميل الحسابات. يرجى المحاولة مرة أخرى.";
 "Failed to switch account. Please try again." = "فشل تبديل الحساب. يرجى المحاولة مرة أخرى.";
-"Fans might also like" = "قد يعجب المعجبين أيضًا";
 "Fashion & Beauty" = "الموضة والجمال";
 "Favorites" = "المفضلة";
 "Featured playlists" = "قوائم تشغيل مميزة";
@@ -226,7 +224,6 @@
 "Keep the mini player visible above other windows" = "الإبقاء على المشغّل المصغّر ظاهرًا فوق النوافذ الأخرى";
 "Keep the video above standard windows on this Space." = "أبقِ الفيديو فوق النوافذ العادية على سطح المكتب هذا.";
 "Language" = "اللغة";
-"Language Not Supported" = "اللغة غير مدعومة";
 "Last checked: %@" = "آخر فحص: %@";
 "Last Used" = "آخر استخدام";
 "Later" = "لاحقًا";
@@ -397,7 +394,6 @@
 "Remove from Playlist" = "إزالة من قائمة التشغيل";
 "Remove from Queue" = "إزالة من قائمة الانتظار";
 "Remove from Sidebar" = "إزالة من الشريط الجانبي";
-"Remove Like" = "إزالة الإعجاب";
 "Repeat" = "تكرار";
 "Repeat All" = "تكرار الكل";
 "Repeat Off" = "إيقاف التكرار";
@@ -469,7 +465,6 @@
 "Songs" = "أغاني";
 "songs" = "أغانٍ";
 "Songs you like will appear here" = "الأغاني التي تعجبك ستظهر هنا";
-"Songs you play next will appear here." = "ستظهر هنا الأغاني التي ستشغّلها بعد ذلك.";
 "Spoken Word" = "كلمة منطوقة";
 "Sports" = "الرياضة";
 "Start Radio" = "بدء الراديو";
@@ -493,8 +488,6 @@
 "Tap to retry" = "انقر لإعادة المحاولة";
 "The command bar stays available even if Apple Intelligence is off, with AI enhancing only the richer interpretations and summaries." = "يبقى شريط الأوامر متاحًا حتى إذا كان Apple Intelligence متوقفًا، حيث يعزّز الذكاء الاصطناعي فقط التفسيرات والملخصات الأكثر ثراءً.";
 "The equalizer activates as soon as you press play." = "سيتم تفعيل المعادل فور بدء التشغيل.";
-"The equalizer activates as soon as you start playback." = "سيتم تفعيل المعادل فور بدء التشغيل.";
-"The equalizer requires macOS 14.2 or later." = "يتطلب المعادل macOS 14.2 أو أحدث.";
 "The system didn't report a valid audio format for Kaset's output. Try disabling the equalizer, starting playback, then enabling it again." = "لم يُبلّغ النظام عن تنسيق صوت صالح لإخراج Kaset. حاول إيقاف المعادل وبدء التشغيل ثم إعادة تشغيله.";
 "There aren't any lyrics available for this song." = "لا تتوفر كلمات لهذه الأغنية.";
 "This list is empty." = "هذه القائمة فارغة.";
@@ -508,7 +501,6 @@
 "Try Again" = "حاول مرة أخرى";
 "Try commands like:" = "جرّب أوامر مثل:";
 "Try searching for something else" = "حاول البحث عن شيء آخر";
-"Unable to determine availability" = "تعذّر تحديد التوفر";
 "Unable to load artist" = "تعذّر تحميل الفنان";
 "Unable to load content" = "تعذّر تحميل المحتوى";
 "Unable to load playlist" = "تعذّر تحميل قائمة التشغيل";

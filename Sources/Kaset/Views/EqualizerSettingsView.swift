@@ -132,7 +132,7 @@ private struct StatusStyle {
             self.subtitle = String(localized: "The equalizer activates as soon as you press play.")
         case .permissionNeeded:
             (self.icon, self.color, self.title) = ("lock.shield", .orange, String(localized: "Permission needed"))
-            self.subtitle = String(localized: "Open System Settings → Privacy & Security → Screen & System Audio Recording and enable Kaset, then retry playback or toggle the equalizer off and on.")
+            self.subtitle = String(localized: "Open System Settings → Privacy & Security → Screen & System Audio Recording and enable Kaset, then toggle the equalizer on again.")
         case let .error(message):
             (self.icon, self.color, self.title, self.subtitle) = ("exclamationmark.triangle.fill", .red, String(localized: "Engine error"), message)
         }
