@@ -1,0 +1,337 @@
+import Foundation
+
+@MainActor
+final class MusicTransport {
+    struct Item: Equatable {
+        let song: Song
+        let entryID: UUID?
+        let episode: ArtistEpisode?
+    }
+
+    private unowned let player: PlayerService
+    private var backStack: [UUID] = []
+    private var metadataTask: Task<Void, Never>?
+
+    init(player: PlayerService) {
+        self.player = player
+    }
+
+    func play(videoId: String) async {
+        self.player.beginMusicPlaybackIntent()
+        self.start(Item(song: .placeholder(videoId: videoId), entryID: nil, episode: nil))
+    }
+
+    func play(song: Song) async {
+        self.player.beginMusicPlaybackIntent()
+        let current = self.player.playbackQueue.current
+        let ownsEntry = current?.song.id == song.id && current?.song.videoId == song.videoId
+        self.start(Item(song: song, entryID: ownsEntry ? current?.id : nil, episode: nil))
+    }
+
+    func playEpisode(_ episode: ArtistEpisode, intent: MusicPlaybackIntent) async {
+        guard self.player.acceptsMusicPlaybackIntent(intent) else { return }
+        self.player.queueLoader.cancelPendingWork()
+        self.player.playbackQueue = PlaybackQueue()
+        self.player.renewQueueContext()
+        self.backStack.removeAll()
+        let song = Song(
+            id: episode.videoId, title: episode.title, artists: [], album: nil,
+            duration: nil, thumbnailURL: episode.thumbnailURL, videoId: episode.videoId
+        )
+        self.start(Item(song: song, entryID: nil, episode: episode))
+    }
+
+    func playEntry(_ id: UUID?, intent: MusicPlaybackIntent) async {
+        guard self.player.acceptsMusicPlaybackIntent(intent), let id, let entry = self.player.playbackQueue.entry(id: id) else { return }
+        self.start(Item(song: entry.song, entryID: id, episode: nil))
+        await self.player.queueLoader.queueDidAdvance(intent: intent)
+    }
+
+    func start(_ item: Item, at startAt: TimeInterval? = nil, playing: Bool = true) {
+        let player = self.player
+        if case let .loaded(load) = player.binding, load.videoId == item.song.videoId,
+           player.playingEntryID == item.entryID, player.currentEpisode == item.episode
+        {
+            if let startAt {
+                self.seekLoaded(to: startAt)
+            }
+            if playing {
+                self.resume()
+            } else {
+                self.pause()
+            }
+            return
+        }
+        self.begin(item)
+        self.issueLoad(at: startAt ?? 0, playing: playing)
+    }
+
+    func adopt(_ entry: QueueEntry, token: String) {
+        guard let current = self.player.playingEntryID else { return }
+        self.backStack.append(current)
+        self.begin(Item(song: entry.song, entryID: entry.id, episode: nil))
+        self.player.binding = .loaded(MusicWebLoad(videoId: entry.song.videoId, startAt: 0, wantsPlayback: true, token: token))
+        self.player.state = .playing
+        self.afterTrackChange()
+        Task { [player = self.player] in await player.queueLoader.queueDidAdvance(intent: player.currentMusicPlaybackIntent) }
+    }
+
+    func present(_ item: Item, progress: TimeInterval, duration: TimeInterval, ended: Bool) {
+        let player = self.player
+        self.begin(item)
+        player.duration = max(duration, item.song.duration ?? 0)
+        player.progress = player.duration > 0 ? min(max(progress, 0), player.duration) : max(progress, 0)
+        player.binding = .deferred(resumeAt: player.progress)
+        player.state = ended ? .ended : .paused
+        player.nowPlayingTracklistProvider?.update(track: item.song, duration: duration)
+        player.webPlayer.pause()
+        self.afterTrackChange()
+    }
+
+    func reload(at position: TimeInterval, playing: Bool) {
+        guard self.player.currentTrack != nil else { return }
+        self.issueLoad(at: position, playing: playing)
+    }
+
+    func clearBackStack() {
+        self.backStack.removeAll()
+    }
+
+    func resume() {
+        let player = self.player
+        switch player.binding {
+        case .idle:
+            return
+        case let .deferred(resumeAt):
+            self.issueLoad(at: player.state == .ended ? 0 : resumeAt, playing: true)
+        case .loading:
+            player.binding = player.binding.settingPlayback(true)
+            player.state = .loading
+        case .loaded:
+            if player.state == .ended {
+                player.webPlayer.seek(to: 0)
+                player.progress = 0
+            }
+            player.binding = player.binding.settingPlayback(true)
+            player.webPlayer.play()
+        }
+    }
+
+    func pause() {
+        let player = self.player
+        player.binding = player.binding.settingPlayback(false)
+        if player.state != .ended, player.state != .idle {
+            player.state = .paused
+        }
+        player.webPlayer.pause()
+    }
+
+    func playPause() async {
+        if self.player.binding.wantsPlayback {
+            self.pause()
+        } else {
+            self.resume()
+        }
+    }
+
+    func seek(to time: TimeInterval) async {
+        let player = self.player
+        if player.currentTrack != nil, player.duration > 0, time >= player.duration - 0.5 {
+            await self.trackEnded()
+            return
+        }
+        switch player.binding {
+        case .idle:
+            return
+        case .deferred:
+            player.binding = .deferred(resumeAt: time)
+        case var .loading(load):
+            load.startAt = time
+            player.binding = .loading(load)
+        case .loaded:
+            self.seekLoaded(to: time)
+            return
+        }
+        player.progress = time
+        player.session.save()
+    }
+
+    func setVolume(_ value: Double) {
+        self.player.volume = min(1, max(0, value))
+        self.player.webPlayer.setVolume(self.player.volume)
+        self.player.session.savePreferences()
+    }
+
+    func toggleMute() {
+        if self.player.isMuted {
+            self.setVolume(self.player.volumeBeforeMute > 0 ? self.player.volumeBeforeMute : 1)
+        } else {
+            self.player.volumeBeforeMute = self.player.volume > 0 ? self.player.volume : 1
+            self.setVolume(0)
+        }
+    }
+
+    func next() async {
+        let intent = self.player.beginMusicPlaybackIntent()
+        await self.advance(intent: intent, fromUser: true)
+    }
+
+    func previous() async {
+        let player = self.player
+        let intent = player.beginMusicPlaybackIntent()
+        guard player.progress <= 3 else {
+            await self.seek(to: 0)
+            return
+        }
+        while let id = self.backStack.popLast() {
+            if player.playbackQueue.entry(id: id) != nil {
+                await self.playEntry(id, intent: intent)
+                return
+            }
+        }
+        let index = player.activePlaybackQueueIndex ?? player.currentIndex
+        guard player.queueEntryIDOwningCurrentPlayback != nil, let entry = player.queueEntries[safe: index - 1] else {
+            await self.seek(to: 0)
+            return
+        }
+        self.start(Item(song: entry.song, entryID: entry.id, episode: nil))
+    }
+
+    func trackEnded() async {
+        let player = self.player
+        if player.repeatMode == .one, player.currentTrack != nil {
+            self.restartInPlace()
+            return
+        }
+        guard player.queueEntryIDOwningCurrentPlayback != nil else {
+            self.markEnded()
+            return
+        }
+        await self.advance(intent: player.currentMusicPlaybackIntent, fromUser: false)
+    }
+
+    func markEnded() {
+        let player = self.player
+        player.binding = player.binding.settingPlayback(false)
+        player.state = .ended
+        player.progress = player.duration
+        player.webPlayer.pause()
+        player.session.save()
+    }
+
+    func stop() {
+        let player = self.player
+        player.beginMusicPlaybackIntent()
+        self.metadataTask?.cancel()
+        player.webPlayer.pause()
+        player.binding = .idle
+        player.state = .idle
+        player.currentTrack = nil
+        player.currentEpisode = nil
+        player.playingEntryID = nil
+        player.progress = 0
+        player.duration = 0
+        player.isShowingAd = false
+        player.webSync.reset()
+        player.library.trackDidChange(nil)
+        player.nowPlayingTracklistProvider?.update(track: nil, duration: 0)
+    }
+}
+
+private extension MusicTransport {
+    func advance(intent: MusicPlaybackIntent, fromUser: Bool) async {
+        let player = self.player
+        let ownsQueue = player.queueEntryIDOwningCurrentPlayback != nil || player.hasNoLoadedMusicPlayback
+        if ownsQueue, !player.playbackQueue.isEmpty {
+            await self.advanceInQueue(intent: intent)
+            return
+        }
+        guard fromUser, player.currentEpisode == nil, player.playbackQueue.isEmpty, let track = player.currentTrack else {
+            if !fromUser {
+                self.markEnded()
+            }
+            return
+        }
+        guard await player.queueLoader.loadRadio(seed: track, intent: intent), player.acceptsMusicPlaybackIntent(intent) else { return }
+        await self.advanceInQueue(intent: intent)
+    }
+
+    func advanceInQueue(intent: MusicPlaybackIntent) async {
+        let player = self.player
+        let wraps = player.repeatMode == .all
+        let source = player.activePlaybackQueueIndex ?? player.currentIndex
+        var target = player.hasNoLoadedMusicPlayback ? source : player.playbackQueue.index(after: source, wrapping: wraps)
+        if target == nil, await player.queueLoader.fetchMixContinuation(intent: intent) {
+            target = player.playbackQueue.index(after: source, wrapping: wraps)
+        }
+        guard player.acceptsMusicPlaybackIntent(intent) else { return }
+        guard let target, let entry = player.queueEntries[safe: target] else {
+            self.markEnded()
+            return
+        }
+        if let current = player.playingEntryID {
+            self.backStack.append(current)
+        }
+        self.start(Item(song: entry.song, entryID: entry.id, episode: nil))
+        await player.queueLoader.queueDidAdvance(intent: intent)
+    }
+
+    func restartInPlace() {
+        let player = self.player
+        player.state = .playing
+        player.progress = 0
+        player.binding = player.binding.settingPlayback(true)
+        player.webPlayer.seek(to: 0)
+        player.webPlayer.play()
+    }
+
+    func seekLoaded(to time: TimeInterval) {
+        self.player.webPlayer.seek(to: time)
+        self.player.progress = time
+        if self.player.state == .ended {
+            self.player.state = .paused
+        }
+    }
+
+    func begin(_ item: Item) {
+        let player = self.player
+        player.currentTrack = item.song
+        player.currentEpisode = item.episode
+        player.playingEntryID = item.entryID
+        if let id = item.entryID, let index = player.playbackQueue.index(of: id) {
+            player.playbackQueue.select(index)
+        }
+        player.progress = 0
+        player.duration = item.song.duration ?? 0
+        player.isShowingAd = false
+        player.currentLyricsLineIndex = nil
+        player.currentLyricsDisplayTimeMs = nil
+        player.updateVideoAvailability(hasVideo: item.song.hasVideo ?? false)
+        player.library.trackDidChange(item.song)
+        player.presentation.trackDidChange()
+        player.nowPlayingTracklistProvider?.update(track: item.song, duration: 0)
+    }
+
+    func issueLoad(at startAt: TimeInterval, playing: Bool) {
+        let player = self.player
+        guard let videoId = player.currentTrack?.videoId else { return }
+        let load = MusicWebLoad(videoId: videoId, startAt: startAt, wantsPlayback: playing)
+        player.binding = .loading(load)
+        player.progress = startAt
+        player.state = playing ? .loading : .paused
+        player.webSync.reset()
+        player.webPlayer.load(load)
+        self.afterTrackChange()
+    }
+
+    func afterTrackChange() {
+        let player = self.player
+        self.metadataTask?.cancel()
+        if let videoId = player.currentTrack?.videoId, player.currentTrack?.feedbackTokens == nil {
+            self.metadataTask = Task { [player] in
+                await player.library.fetchSongMetadata(videoId: videoId)
+            }
+        }
+        player.session.save()
+    }
+}

@@ -38,7 +38,7 @@ struct QueueTests {
     @Test("Sanitized responses keep diagnostic keys and redact every value and unknown key")
     func sanitizedResponseHidesValues() throws {
         let sanitized = try Queue.sanitized(JSON(data: Data(Self.response.utf8))).data(pretty: true)
-        let text = String(decoding: sanitized, as: UTF8.self)
+        let text = try #require(String(bytes: sanitized, encoding: .utf8))
         #expect(text.contains("\"playlistPanelRenderer\""))
         #expect(text.contains("\"videoId\""))
         #expect(!text.contains("test-"))

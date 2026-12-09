@@ -59,7 +59,8 @@ struct AppIntentsBridgeTests {
         #expect(NowPlayingManager.hasTransportTarget(player: loaded, routesToYouTubeVideo: false))
 
         let restored = PlayerService()
-        restored.pendingPlayVideoId = "restored"
+        restored.currentTrack = TestFixtures.makeSong(id: "restored")
+        restored.binding = .deferred(resumeAt: 0)
         #expect(NowPlayingManager.hasTransportTarget(player: restored, routesToYouTubeVideo: false))
     }
 

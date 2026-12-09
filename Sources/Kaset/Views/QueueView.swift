@@ -46,7 +46,7 @@ struct QueueView: View {
             }
 
             Button {
-                self.playerService.toggleQueueDisplayMode()
+                self.playerService.presentation.toggleQueueDisplayMode()
             } label: {
                 Label(String(localized: "Edit"), systemImage: "square.and.pencil")
                     .font(.system(size: 12))
@@ -102,7 +102,7 @@ struct QueueView: View {
                         allowsLikeActions: self.authService.hasPersonalAccount,
                         playerService: self.playerService,
                         onRemove: {
-                            self.playerService.removeFromQueue(entryIDs: [entry.id])
+                            self.playerService.queueEditor.removeFromQueue(entryIDs: [entry.id])
                         },
                         onTap: {
                             let reservation = self.playerService.reserveMusicPlaybackIntent()

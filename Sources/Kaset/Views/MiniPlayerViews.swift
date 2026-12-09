@@ -28,14 +28,6 @@ struct PersistentPlayerView: NSViewRepresentable {
         webView.autoresizingMask = [.width, .height]
         container.addSubview(webView)
 
-        if let videoId = self.videoId,
-           self.playerService.shouldAutoloadPendingVideo,
-           SingletonPlayerWebView.shared.currentVideoId != videoId
-        {
-            self.logger.info("Initial hidden load for videoId: \(videoId)")
-            SingletonPlayerWebView.shared.loadVideo(videoId: videoId)
-        }
-
         return container
     }
 
@@ -55,13 +47,6 @@ struct PersistentPlayerView: NSViewRepresentable {
         }
 
         webView.frame = container.bounds
-
-        if let videoId = self.videoId,
-           self.playerService.shouldAutoloadPendingVideo,
-           SingletonPlayerWebView.shared.currentVideoId != videoId
-        {
-            SingletonPlayerWebView.shared.loadVideo(videoId: videoId)
-        }
     }
 }
 
@@ -322,7 +307,7 @@ struct MiniPlayerWindow: View {
                 MiniPlayerWindowController.shared.miniaturizeFromUserAction()
             }
             self.trafficButton(color: .green, accessibilityLabel: self.expandCollapseLabel, accessibilityID: AccessibilityID.MiniPlayer.expandButton) {
-                self.playerService.toggleMiniPlayerPanel()
+                self.playerService.presentation.toggleMiniPlayerPanel()
             }
         }
     }
@@ -343,7 +328,7 @@ struct MiniPlayerWindow: View {
                 label: self.panelToggleLabel,
                 isActive: self.playerService.miniPlayerPanel == .expanded
             ) {
-                self.playerService.toggleMiniPlayerPanel()
+                self.playerService.presentation.toggleMiniPlayerPanel()
             }
 
             self.hoverIconButton(
@@ -499,7 +484,7 @@ struct MiniPlayerWindow: View {
     private var moreMenu: some View {
         Menu {
             Button {
-                self.playerService.toggleLibraryStatus()
+                self.playerService.library.toggleLibraryStatus()
             } label: {
                 Label(
                     self.playerService.currentTrackInLibrary ? "Remove from Library" : "Add to Library",

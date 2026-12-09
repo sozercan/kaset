@@ -121,7 +121,7 @@ struct PlaylistDetailHeader: View {
         self.button(String(localized: "Play"), "play.fill", showsTitle: showsPlayTitle, minWidth: showsPlayTitle ? 96 : nil, action: self.onPlay)
             .disabled(tracks.isEmpty)
         self.button(String(localized: "Play Next"), "text.insert", showsTitle: showsTitles) {
-            self.playerService.insertNextInQueue(tracks)
+            self.playerService.queueEditor.insertNextInQueue(tracks)
         }
         .disabled(tracks.isEmpty)
         self.button(String(localized: "Add to Queue"), "text.append", showsTitle: showsTitles) {

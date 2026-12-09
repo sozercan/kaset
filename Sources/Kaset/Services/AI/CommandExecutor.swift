@@ -12,7 +12,7 @@ struct CommandExecutor {
 
     private enum Ownership {
         case playback(MusicPlaybackIntent)
-        case queue(Int)
+        case queue(UUID)
         case unowned
     }
 
@@ -70,8 +70,8 @@ struct CommandExecutor {
     private func ownership(for intent: MusicIntent, reservation: MusicPlaybackReservation) -> Ownership? {
         switch intent {
         case .queue where !self.playerService.queue.isEmpty:
-            let generation = reservation.queueMutationGeneration
-            return self.playerService.acceptsQueueMutation(generation) ? .queue(generation) : nil
+            let mutation = reservation.queueMutation
+            return self.playerService.acceptsQueueMutation(mutation) ? .queue(mutation) : nil
         case .control(.like), .control(.dislike):
             return self.playerService.acceptsMusicPlaybackReservation(reservation) ? .unowned : nil
         case .search, .inspectQueue:
@@ -85,7 +85,7 @@ struct CommandExecutor {
         guard !Task.isCancelled else { return false }
         return switch ownership {
         case let .playback(intent): self.playerService.acceptsMusicPlaybackIntent(intent)
-        case let .queue(generation): self.playerService.acceptsQueueMutation(generation)
+        case let .queue(mutation): self.playerService.acceptsQueueMutation(mutation)
         case .unowned: false
         }
     }

@@ -116,13 +116,13 @@ enum ScriptAction: String, CaseIterable, Sendable {
         let start = try arguments.optionalInteger("startingAt", default: 1, "Starting index must be an integer.")
         let offset = try ScriptArguments.offset(start, count: videoIDs.count, "The list contains \(videoIDs.count) videos.")
         let player = try self.player()
-        guard let queue = player.installQueue(
+        guard let queue = player.queueLoader.installQueue(
             videoIDs.map(Song.placeholder(videoId:)),
             startingAt: offset,
             deferringSmartShuffleFill: false,
             intent: player.beginMusicPlaybackIntent()
         ) else { return }
-        try self.spawn { _ = await $0.startInstalledQueue(queue) }
+        try self.spawn { _ = await $0.queueLoader.startInstalledQueue(queue) }
     }
 
     @MainActor
@@ -131,7 +131,7 @@ enum ScriptAction: String, CaseIterable, Sendable {
         let playNext = try arguments.optionalBool("next", "The next parameter must be a boolean.")
         let player = try self.player()
         if playNext {
-            player.insertNextInQueue(songs)
+            player.queueEditor.insertNextInQueue(songs)
         } else {
             player.appendToQueue(songs)
         }
@@ -148,7 +148,7 @@ enum ScriptAction: String, CaseIterable, Sendable {
             }
             throw ScriptCommandError(number: Int(errAEEventFailed), message: "Cannot remove the video that is playing.")
         }
-        player.removeFromQueue(entryIDs: removable)
+        player.queueEditor.removeFromQueue(entryIDs: removable)
     }
 
     @MainActor

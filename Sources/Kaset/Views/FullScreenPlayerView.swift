@@ -180,7 +180,7 @@ struct FullScreenPlayerView: View {
             client: self.playerService.ytMusicClient,
             libraryToggle: SongLibraryToggle(
                 isInLibrary: self.playerService.currentTrackInLibrary,
-                toggle: { self.playerService.toggleLibraryStatus() }
+                toggle: { self.playerService.library.toggleLibraryStatus() }
             ),
             showsGoToArtist: true,
             showsGoToAlbum: false,
@@ -271,7 +271,7 @@ struct FullScreenPlayerView: View {
             ) {
                 HapticService.toggle()
                 self.close()
-                _ = self.playerService.toggleMiniPlayer(mode: .switchFromMainWindow)
+                _ = self.playerService.presentation.toggleMiniPlayer(mode: .switchFromMainWindow)
             }
         }
         .padding(.horizontal, 2)
@@ -376,7 +376,7 @@ struct FullScreenPlayerView: View {
 
     private func openArtist() {
         self.close()
-        self.playerService.requestArtistNavigation()
+        self.playerService.presentation.requestArtistNavigation()
     }
 
     private func close() {

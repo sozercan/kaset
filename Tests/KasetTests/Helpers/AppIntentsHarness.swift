@@ -50,6 +50,5 @@ enum AppIntentsHarness {
 
     static func resetSingletonPlayer() {
         SingletonPlayerWebView.shared.tearDown()
-        SingletonPlayerWebView.shared.currentVideoId = nil
     }
 }

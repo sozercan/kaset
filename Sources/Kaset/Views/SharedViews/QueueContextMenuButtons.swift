@@ -10,7 +10,7 @@ struct QueueContextMenuButtons: View {
     }
 
     init(song: Song, playerService: PlayerService) {
-        self.playNext = { playerService.insertNextInQueue([song]) }
+        self.playNext = { playerService.queueEditor.insertNextInQueue([song]) }
         self.addToQueue = { playerService.appendToQueue([song]) }
     }
 

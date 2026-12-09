@@ -225,10 +225,10 @@ struct PlaylistDetailView: View {
             ) else { return }
             await self.viewModel.loadAllRemaining()
             await self.viewModel.waitForTrackRemovalToFinish()
-            guard self.playerService.isCurrentQueueLoad(loadGeneration) else { return }
+            guard self.playerService.queueLoader.isCurrentQueueLoad(loadGeneration) else { return }
             let fullTracks = self.playableTracks(self.viewModel.playlistDetail?.tracks ?? [], detail: detail)
-            self.playerService.appendOriginalTracks(PlaylistPlaybackActions.remainingTracks(after: initial, in: fullTracks))
-            await self.playerService.endQueueLoading(loadGeneration)
+            self.playerService.queueLoader.appendOriginalTracks(PlaylistPlaybackActions.remainingTracks(after: initial, in: fullTracks))
+            await self.playerService.queueLoader.endQueueLoading(loadGeneration)
         }
     }
 }

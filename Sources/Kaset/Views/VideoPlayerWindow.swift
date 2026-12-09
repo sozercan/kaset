@@ -40,13 +40,6 @@ struct VideoWebViewContainer: NSViewRepresentable {
         )
         SingletonPlayerWebView.shared.ensureInHierarchy(container: container)
         SingletonPlayerWebView.shared.updateDisplayMode(.video)
-
-        if let videoId = self.videoId,
-           self.playerService.shouldAutoloadPendingVideo,
-           SingletonPlayerWebView.shared.currentVideoId != videoId
-        {
-            SingletonPlayerWebView.shared.loadVideo(videoId: videoId)
-        }
     }
 }
 

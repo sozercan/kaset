@@ -130,13 +130,7 @@ final class ScriptCommandsTests {
         for (index, id) in ["first", "second", "third"].enumerated() {
             self.run(PlayVideoCommand(), id as NSString)
             #expect(await self.waitUntil { player.currentTrack?.videoId == id && client.getRadioQueueVideoIds.count == index + 1 })
-            #expect(player.pendingPlayVideoId == id && player.queue.map(\.videoId) == [id] && !player.showMiniPlayer)
-            if index == 0 {
-                player.miniPlayerDismissed()
-            } else {
-                player.confirmPlaybackStarted()
-            }
-            #expect(!player.showMiniPlayer)
+            #expect(player.pendingPlayVideoId == id && player.queue.map(\.videoId) == [id] && !player.isMiniPlayerVisible)
         }
         #expect(client.getRadioQueueVideoIds == ["first", "second", "third"])
     }

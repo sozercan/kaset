@@ -31,7 +31,7 @@ struct SongActionsHelperTests {
         )
         self.mockClient.songResponses[song.videoId] = song
 
-        await playerService.addToLibrary(song: song).value
+        await playerService.library.addToLibrary(song: song).value
         try? await Task.sleep(for: .milliseconds(25))
 
         #expect(playerService.currentTrack == nil)

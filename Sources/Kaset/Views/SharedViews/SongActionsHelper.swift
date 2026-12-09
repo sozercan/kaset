@@ -101,7 +101,7 @@ enum SongActionsHelper {
         playerService: PlayerService,
         onConfirm: (() -> Void)? = nil
     ) {
-        let owner = playerService.currentAccountMutationOwner
+        let owner = playerService.library.accountMutationOwner
         let alert = Self.warning(
             "Delete “\(playlist.title)”?",
             "This permanently deletes the playlist from YouTube Music. You can only delete playlists you created."

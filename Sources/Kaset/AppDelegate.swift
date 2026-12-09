@@ -50,14 +50,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         if SettingsManager.shared.appExperience.includesMusic {
-            self.playerService?.restoreQueueFromPersistence()
+            self.playerService?.session.restore()
         } else {
-            self.playerService?.loadPersistedPlaybackSessionOwnerScopeWithoutRestoring()
+            self.playerService?.session.loadOwnerScopeWithoutRestoring()
         }
     }
 
     func applicationWillTerminate(_: Notification) {
-        self.playerService?.saveQueueForPersistence()
+        self.playerService?.session.save()
         DiagnosticsLogger.player.info("Application will terminate - saved queue for persistence")
     }
 
@@ -69,7 +69,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.isPreparingTermination = true
         Task { @MainActor in
             await scrobblingCoordinator.prepareForTermination()
-            self.playerService?.saveQueueForPersistence()
+            self.playerService?.session.save()
             application.reply(toApplicationShouldTerminate: true)
         }
         return .terminateLater
@@ -108,11 +108,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidResignActive(_: Notification) {
-        SingletonPlayerWebView.shared.beginBackgroundMediaControlReassertion()
+        SingletonPlayerWebView.shared.reassertMediaControlOverride()
     }
 
     func applicationDidBecomeActive(_: Notification) {
-        SingletonPlayerWebView.shared.endBackgroundMediaControlReassertion()
         SingletonPlayerWebView.shared.reassertMediaControlOverride()
         if self.isSwitchedToMiniPlayer {
             if #available(macOS 26.0, *) {
@@ -175,7 +174,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         menu.addItem(.separator())
 
-        let canMutateAccount = self.playerService?.canPerformAccountMutation == true
+        let canMutateAccount = self.playerService?.library.canPerformAccountMutation == true
         let isLiked = canMutateAccount && self.playerService?.currentTrackLikeStatus == .like
         let likeItem = NSMenuItem(
             title: isLiked ? String(localized: "Unlike") : String(localized: "Like"),

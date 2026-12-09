@@ -165,7 +165,7 @@ struct Sidebar: View {
 
     private func presentCreatePlaylistDialog() {
         guard !self.isCreatingPlaylist else { return }
-        let owner = self.playerService.currentAccountMutationOwner
+        let owner = self.playerService.library.accountMutationOwner
 
         SongActionsHelper.presentCreatePlaylistDialog(
             informativeText: "Create a new playlist.",

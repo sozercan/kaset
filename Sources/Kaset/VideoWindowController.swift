@@ -23,7 +23,7 @@ final class VideoWindowController {
     ) {
         self.playerService = playerService
 
-        playerService.videoWindowDidOpen()
+        playerService.presentation.videoWindowDidOpen()
 
         if let existingWindow = self.window {
             self.isClosing = false
@@ -113,7 +113,7 @@ final class VideoWindowController {
     }
 
     private func performCleanup() {
-        self.playerService?.videoWindowDidClose()
+        self.playerService?.presentation.videoWindowDidClose()
 
         SingletonPlayerWebView.shared.updateDisplayMode(.hidden)
 

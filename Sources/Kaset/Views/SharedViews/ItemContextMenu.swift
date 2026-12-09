@@ -180,7 +180,7 @@ struct ItemContextMenu: View {
     private func setPlaylist(_ playlist: Playlist, inLibrary: Bool, client: any YTMusicClientProtocol) {
         guard !self.isUpdatingLibrary else { return }
         self.isUpdatingLibrary = true
-        let owner = self.playerService.currentAccountMutationOwner
+        let owner = self.playerService.library.accountMutationOwner
         Task {
             defer { self.isUpdatingLibrary = false }
             do {

@@ -27,7 +27,7 @@ struct SongContextMenu: View {
             Divider()
         }
         Button {
-            let intent = self.playerService.beginRadioPlaybackIntent(for: self.song, queueEntryID: self.queueEntryID)
+            let intent = self.playerService.beginMusicPlaybackIntent()
             Task { await self.playerService.startRadio(song: self.song, queueEntryID: self.queueEntryID, intent: intent) }
         } label: {
             Label(String(localized: "Start Radio"), systemImage: "dot.radiowaves.left.and.right")
@@ -74,7 +74,7 @@ struct SongContextMenu: View {
             if let libraryToggle {
                 libraryToggle.toggle()
             } else {
-                self.playerService.addToLibrary(song: self.song)
+                self.playerService.library.addToLibrary(song: self.song)
             }
         } label: {
             Label(
