@@ -2,7 +2,7 @@ import SwiftUI
 
 struct CommentThread: View {
     let comment: YouTubeComment
-    let viewModel: YouTubeWatchViewModel
+    let comments: YouTubeCommentsModel
     let allowsActions: Bool
     let replyAuthor: (name: String, avatarURL: URL?)?
 
@@ -21,7 +21,7 @@ struct CommentThread: View {
                     self.showsReplies.toggle()
                     if self.showsReplies {
                         Task {
-                            await self.viewModel.loadReplies(for: self.comment)
+                            await self.comments.loadReplies(for: self.comment)
                         }
                     }
                 } label: {
@@ -39,11 +39,11 @@ struct CommentThread: View {
             }
 
             if self.showsReplies {
-                if self.viewModel.loadingReplies.contains(self.comment.id) {
+                if self.comments.loadingReplies.contains(self.comment.id) {
                     ProgressView()
                         .controlSize(.small)
                         .padding(.leading, Self.replyIndent)
-                } else if let replies = self.viewModel.repliesByComment[self.comment.id] {
+                } else if let replies = self.comments.replies[self.comment.id] {
                     LazyVStack(alignment: .leading, spacing: 12) {
                         ForEach(replies) { reply in
                             self.rowWithReplyField(for: reply)
@@ -52,7 +52,7 @@ struct CommentThread: View {
                     .padding(.leading, Self.replyIndent)
                 }
             } else {
-                let confirmed = self.viewModel.confirmedPostedReplies(inThread: self.comment.id)
+                let confirmed = self.comments.confirmedPostedReplies(inThread: self.comment.id)
                 if !confirmed.isEmpty {
                     LazyVStack(alignment: .leading, spacing: 12) {
                         ForEach(confirmed) { reply in
@@ -63,7 +63,7 @@ struct CommentThread: View {
                 }
             }
 
-            if let posted = self.viewModel.postedReplies[self.comment.id], !posted.isEmpty {
+            if let posted = self.comments.postedReplies[self.comment.id], !posted.isEmpty {
                 LazyVStack(alignment: .leading, spacing: 12) {
                     ForEach(posted) { reply in
                         self.row(for: reply)
@@ -74,7 +74,7 @@ struct CommentThread: View {
             }
         }
         .animation(.easeOut(duration: 0.2), value: self.replyTarget?.id)
-        .animation(.easeOut(duration: 0.2), value: self.viewModel.postedReplies[self.comment.id]?.count)
+        .animation(.easeOut(duration: 0.2), value: self.comments.postedReplies[self.comment.id]?.count)
     }
 
     private func rowWithReplyField(for comment: YouTubeComment) -> some View {
@@ -99,20 +99,20 @@ struct CommentThread: View {
     private func row(for comment: YouTubeComment) -> some View {
         CommentRow(
             comment: comment,
-            isLiked: self.viewModel.likedComments.contains(comment.id),
-            isDisliked: self.viewModel.dislikedComments.contains(comment.id),
+            isLiked: self.comments.liked.contains(comment.id),
+            isDisliked: self.comments.disliked.contains(comment.id),
             isReplying: self.replyTarget?.id == comment.id,
             onLike: {
                 Task {
-                    await self.viewModel.likeComment(comment)
+                    await self.comments.toggleLike(comment)
                 }
             },
             onDislike: {
                 Task {
-                    await self.viewModel.dislikeComment(comment)
+                    await self.comments.toggleDislike(comment)
                 }
             },
-            onReply: comment.replyParams == nil ? nil : {
+            onReply: comment.actions.replyParams == nil ? nil : {
                 self.startReply(to: comment)
             },
             allowsActions: self.allowsActions,
@@ -121,7 +121,7 @@ struct CommentThread: View {
     }
 
     private var isPostingReply: Bool {
-        self.viewModel.postingReplyThreads.contains(self.comment.id)
+        self.comments.postingReplyThreads.contains(self.comment.id)
     }
 
     private var canPostReply: Bool {
@@ -149,7 +149,7 @@ struct CommentThread: View {
         guard let target = self.replyTarget, self.canPostReply else { return }
         let draft = self.replyDraft
         Task {
-            let posted = await self.viewModel.postReply(
+            let posted = await self.comments.postReply(
                 text: draft,
                 to: target,
                 inThread: self.comment,
@@ -308,7 +308,7 @@ private struct CommentRow: View {
                         .foregroundStyle(self.isLiked ? AnyShapeStyle(.red) : AnyShapeStyle(.tertiary))
                     }
                     .buttonStyle(.plain)
-                    .disabled(!self.allowsActions || self.comment.likeAction == nil)
+                    .disabled(!self.allowsActions || self.comment.actions.like == nil)
                     .accessibilityLabel(String(localized: "Like comment"))
 
                     Button(action: self.onDislike) {
@@ -317,7 +317,7 @@ private struct CommentRow: View {
                             .foregroundStyle(self.isDisliked ? AnyShapeStyle(.red) : AnyShapeStyle(.tertiary))
                     }
                     .buttonStyle(.plain)
-                    .disabled(!self.allowsActions || self.comment.dislikeAction == nil)
+                    .disabled(!self.allowsActions || self.comment.actions.dislike == nil)
                     .accessibilityLabel(String(localized: "Dislike comment"))
 
                     if let onReply = self.onReply {

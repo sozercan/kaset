@@ -1,19 +1,5 @@
 import Foundation
 
-struct YouTubeFeed {
-    let videos: [YouTubeVideo]
-    let shorts: [YouTubeVideo]
-    let continuation: String?
-
-    init(videos: [YouTubeVideo], shorts: [YouTubeVideo] = [], continuation: String?) {
-        self.videos = videos
-        self.shorts = shorts
-        self.continuation = continuation
-    }
-
-    static let empty = YouTubeFeed(videos: [], continuation: nil)
-}
-
 struct YouTubeHomeSection: Identifiable {
     enum Kind: Hashable {
         case continueWatching
@@ -23,38 +9,39 @@ struct YouTubeHomeSection: Identifiable {
 
     let id: String
     let title: String
-    let videos: [YouTubeVideo]
+    var videos: [YouTubeVideo]
     let kind: Kind
 }
 
-extension YouTubeHomeSection {
-    func replacingVideos(_ videos: [YouTubeVideo]) -> YouTubeHomeSection {
-        YouTubeHomeSection(id: self.id, title: self.title, videos: videos, kind: self.kind)
-    }
-}
-
 struct YouTubeHomeChip: Identifiable {
+    let title: String
+    let continuation: String
+
     var id: String {
         self.title
     }
-
-    let title: String
-    let continuation: String
 }
 
 struct YouTubeHomeBundle {
-    let feed: YouTubeFeed
-    let chips: [YouTubeHomeChip]
-    let shelves: [YouTubeHomeSection]
+    var feed: Page<YouTubeVideo>
+    var shorts: [YouTubeVideo] = []
+    var chips: [YouTubeHomeChip] = []
+    var shelves: [YouTubeHomeSection] = []
+}
+
+enum YouTubeBrowseFeed: Hashable {
+    case destination(YouTubeDestination)
+    case subscriptions
+    case history
 }
 
 struct YouTubeChapter: Identifiable, Hashable {
     let videoId: String?
     let title: String
     let startTime: TimeInterval
-    let endTime: TimeInterval?
-    let timeText: String?
-    let thumbnailURL: URL?
+    var endTime: TimeInterval?
+    var timeText: String?
+    var thumbnailURL: URL?
 
     var id: String {
         "\(self.videoId ?? "")-\(Int((self.startTime * 1000).rounded()))-\(self.title)"
@@ -62,20 +49,22 @@ struct YouTubeChapter: Identifiable, Hashable {
 }
 
 struct YouTubeSearchResponse {
-    var videos: [YouTubeVideo]
-    var channels: [YouTubeChannel]
-    var playlists: [YouTubePlaylist]
-    var continuation: String?
+    var videos: [YouTubeVideo] = []
+    var channels: [YouTubeChannel] = []
+    var playlists: [YouTubePlaylist] = []
+    var next: String?
 
-    static let empty = YouTubeSearchResponse(
-        videos: [],
-        channels: [],
-        playlists: [],
-        continuation: nil
-    )
+    static let empty = YouTubeSearchResponse()
 
     var isEmpty: Bool {
         self.videos.isEmpty && self.channels.isEmpty && self.playlists.isEmpty
+    }
+
+    mutating func append(_ page: YouTubeSearchResponse) {
+        self.videos += page.videos.filter { video in !self.videos.contains { $0.videoId == video.videoId } }
+        self.channels += page.channels.filter { channel in !self.channels.contains { $0.channelId == channel.channelId } }
+        self.playlists += page.playlists.filter { playlist in !self.playlists.contains { $0.playlistId == playlist.playlistId } }
+        self.next = page.next
     }
 }
 
@@ -91,71 +80,40 @@ enum YouTubeSearchFilter: String, CaseIterable, Identifiable {
 
     var displayName: String {
         switch self {
-        case .all:
-            String(localized: "All")
-        case .videos:
-            String(localized: "Videos")
-        case .channels:
-            String(localized: "Channels")
-        case .playlists:
-            String(localized: "Playlists")
+        case .all: String(localized: "All")
+        case .videos: String(localized: "Videos")
+        case .channels: String(localized: "Channels")
+        case .playlists: String(localized: "Playlists")
         }
     }
 
     var params: String? {
         switch self {
-        case .all:
-            nil
-        case .videos:
-            "EgIQAQ=="
-        case .channels:
-            "EgIQAg=="
-        case .playlists:
-            "EgIQAw=="
+        case .all: nil
+        case .videos: "EgIQAQ=="
+        case .channels: "EgIQAg=="
+        case .playlists: "EgIQAw=="
         }
     }
 }
 
 struct WatchNextData {
-    let videoTitle: String?
-    let viewCountText: String?
-    let publishedText: String?
-    let channel: YouTubeChannel?
-    let related: [YouTubeVideo]
-    let chapters: [YouTubeChapter]
-    let descriptionText: String?
-    var isSubscribed: Bool?
+    var videoTitle: String?
+    var viewCountText: String?
+    var publishedText: String?
+    var channel: YouTubeChannel?
+    var related: [YouTubeVideo] = []
+    var chapters: [YouTubeChapter] = []
+    var descriptionText: String?
+    var isSubscribed = false
     var commentsContinuation: String?
 
-    init(
-        videoTitle: String?,
-        viewCountText: String?,
-        publishedText: String?,
-        channel: YouTubeChannel?,
-        related: [YouTubeVideo],
-        chapters: [YouTubeChapter] = [],
-        descriptionText: String? = nil,
-        isSubscribed: Bool? = nil,
-        commentsContinuation: String? = nil
-    ) {
-        self.videoTitle = videoTitle
-        self.viewCountText = viewCountText
-        self.publishedText = publishedText
-        self.channel = channel
-        self.related = related
-        self.chapters = chapters
-        self.descriptionText = descriptionText
-        self.isSubscribed = isSubscribed
-        self.commentsContinuation = commentsContinuation
-    }
+    static let empty = WatchNextData()
+}
 
-    static let empty = WatchNextData(
-        videoTitle: nil,
-        viewCountText: nil,
-        publishedText: nil,
-        channel: nil,
-        related: []
-    )
+struct YouTubeWatchPage {
+    let data: WatchNextData
+    let askBootstrap: YouTubeAskBootstrap?
 }
 
 enum YouTubeDestination: String, CaseIterable, Identifiable {
@@ -187,60 +145,30 @@ enum YouTubeDestination: String, CaseIterable, Identifiable {
 }
 
 struct YouTubeComment: Identifiable, Hashable {
+    struct Actions: Hashable {
+        var like: String?
+        var unlike: String?
+        var dislike: String?
+        var undislike: String?
+        var replyParams: String?
+        var replyMention: String?
+    }
+
     let id: String
     let author: String
-    let authorAvatarURL: URL?
+    var authorAvatarURL: URL?
     let text: String
-    let publishedText: String?
-    let likeCountText: String?
+    var publishedText: String?
+    var likeCountText: String?
     var authorChannelId: String?
-    var likeAction: String?
-    var unlikeAction: String?
-    var dislikeAction: String?
-    var undislikeAction: String?
+    var actions = Actions()
     var repliesContinuation: String?
-    var replyParams: String?
-    var replyMention: String?
-
-    init(
-        id: String,
-        author: String,
-        authorAvatarURL: URL?,
-        text: String,
-        publishedText: String?,
-        likeCountText: String?,
-        authorChannelId: String? = nil,
-        likeAction: String? = nil,
-        unlikeAction: String? = nil,
-        dislikeAction: String? = nil,
-        undislikeAction: String? = nil,
-        repliesContinuation: String? = nil,
-        replyParams: String? = nil,
-        replyMention: String? = nil
-    ) {
-        self.id = id
-        self.author = author
-        self.authorAvatarURL = authorAvatarURL
-        self.text = text
-        self.publishedText = publishedText
-        self.likeCountText = likeCountText
-        self.authorChannelId = authorChannelId
-        self.likeAction = likeAction
-        self.unlikeAction = unlikeAction
-        self.dislikeAction = dislikeAction
-        self.undislikeAction = undislikeAction
-        self.repliesContinuation = repliesContinuation
-        self.replyParams = replyParams
-        self.replyMention = replyMention
-    }
 }
 
 struct YouTubeCommentsPage {
-    let comments: [YouTubeComment]
-    let continuation: String?
-    let createCommentParams: String?
-
-    static let empty = YouTubeCommentsPage(comments: [], continuation: nil, createCommentParams: nil)
+    var comments: [YouTubeComment] = []
+    var next: String?
+    var createCommentParams: String?
 }
 
 struct YouTubeCaptionTrack: Identifiable, Hashable {

@@ -4,650 +4,121 @@ import Observation
 @MainActor
 @Observable
 final class YouTubeHomeViewModel {
+    private enum RailRefresh {
+        case updated
+        case unchanged
+        case failed
+    }
+
     private(set) var loadingState: LoadingState = .idle
-
-    private(set) var sections: [YouTubeHomeSection] = []
-
-    private(set) var videos: [YouTubeVideo] = []
-
-    private(set) var hasMoreVideos = true
-
-    private(set) var paginationCursorGeneration = 0
-
-    private(set) var hasMoreTopicRails = false
-
     private(set) var isLoadingTopicRails = false
-
     private(set) var lastDismissal: YouTubeFeedbackDismissal?
-
-    private(set) var feedbackFailureCount = 0
-
-    private var dismissals = YouTubeFeedbackDismissals()
-
-    private var feedbackInFlightVideoIDs: Set<String> = []
-
+    private(set) var feedbackFailure: UUID?
     private(set) var isUndoingDismissal = false
-
+    private(set) var next: String?
+    private var allSections: [YouTubeHomeSection] = []
+    private var allVideos: [YouTubeVideo] = []
     private var shelfVideoIDs: Set<String> = []
-
-    private var pendingTopicChips: [YouTubeHomeChip] = []
-
-    private var pendingTopicChipsForceRefresh = false
-
-    private static let continueWatchingRange = 1 ... 95
-
-    private static let continueWatchingCap = 20
-    private static let guestFallbackRailCap = 20
-    private static let topicRailCap = 8
-    private static let initialTopicRailBatchSize = 2
-
-    private static let guestFallbackDestinations: [YouTubeDestination] = [
-        .news,
-        .sports,
-        .gaming,
-        .learning,
-    ]
-
-    private static let maxEmptyContinuationPages = 5
-
-    static var continueWatchingRefreshDelay: Duration = .seconds(3)
-
-    static var continueWatchingRefreshRetryDelay: Duration = .seconds(2)
-
-    var continueWatchingRefreshDelayOverride: Duration?
-    var continueWatchingRefreshRetryDelayOverride: Duration?
-
-    private var loadGeneration = 0
-
-    private var loadTask: Task<Void, Never>?
-
-    private var lastReflectedGeneration = 0
-
-    private var pendingGeneration: Int?
-
-    private var isStreamingInitialRails = false
-
-    private var continueWatchingRefreshTask: Task<Void, Never>?
-
-    private var inFlightRefreshGeneration: Int?
-
-    private var seenContinuationTokens: Set<String> = []
-
+    private var seenTokens: Set<String> = []
+    private var pendingChips: [YouTubeHomeChip] = []
+    private var forceRefreshTopics = false
+    private var dismissals: [YouTubeFeedbackDismissal] = []
+    private var feedbackInFlight: Set<String> = []
+    private var requestedActivity: UUID?
+    private var reflectedActivity: UUID?
+    @ObservationIgnored private var loadTask: Task<Void, Never>?
+    @ObservationIgnored private var pageTask: Task<Void, Never>?
+    @ObservationIgnored private var railTask: Task<Void, Never>?
     let client: any YouTubeClientProtocol
-    private let logger = DiagnosticsLogger.api
+    private let refreshDelays: (first: Duration, retry: Duration)
 
-    init(
-        client: any YouTubeClientProtocol,
-        continueWatchingRefreshDelay: Duration? = nil,
-        continueWatchingRefreshRetryDelay: Duration? = nil
-    ) {
+    init(client: any YouTubeClientProtocol, refreshDelays: (first: Duration, retry: Duration) = (.seconds(3), .seconds(2))) {
         self.client = client
-        self.continueWatchingRefreshDelayOverride = continueWatchingRefreshDelay
-        self.continueWatchingRefreshRetryDelayOverride = continueWatchingRefreshRetryDelay
+        self.refreshDelays = refreshDelays
+    }
+
+    var hasMoreVideos: Bool {
+        self.next != nil
+    }
+
+    var hasMoreTopicRails: Bool {
+        !self.pendingChips.isEmpty
+    }
+
+    var videos: [YouTubeVideo] {
+        self.allVideos.filter { !self.isDismissed($0) }
+    }
+
+    var sections: [YouTubeHomeSection] {
+        self.allSections.compactMap { section in
+            guard section.kind != .continueWatching else { return section }
+            var section = section
+            section.videos.removeAll(where: self.isDismissed)
+            return section.videos.isEmpty ? nil : section
+        }
     }
 
     func load() async {
         await self.load(forceRefresh: false)
     }
 
-    private func load(forceRefresh: Bool) async {
-        if case .loaded = self.loadingState {
-            return
-        }
-        if let existing = self.loadTask {
-            await existing.value
-            return
-        }
-        self.loadGeneration += 1
-        let token = self.loadGeneration
-        let task = Task { await self.performLoad(token: token, forceRefresh: forceRefresh) }
-        self.loadTask = task
-        await task.value
-    }
-
-    private func performLoad(token: Int, forceRefresh: Bool) async {
-        defer {
-            if self.loadGeneration == token {
-                self.loadTask = nil
-                self.isStreamingInitialRails = false
-            }
-        }
-        let generation = token
-        self.loadingState = .loading
-        do {
-            let bundle = try await client.getHomeBundle(forceRefresh: forceRefresh)
-
-            let shelves = bundle.shelves
-
-            try Task.checkCancellation()
-            guard generation == self.loadGeneration else { return }
-            self.pendingTopicChips = []
-            self.pendingTopicChipsForceRefresh = false
-            self.hasMoreTopicRails = false
-            self.isLoadingTopicRails = false
-
-            self.shelfVideoIDs = Set(shelves.flatMap { section in section.videos.map(\.videoId) })
-            let gridVideos = bundle.feed.videos.filter { !self.shelfVideoIDs.contains($0.videoId) }
-
-            self.videos = self.dismissals.filteredAppending(gridVideos, to: [])
-            self.seenContinuationTokens = []
-            if let initialContinuation = bundle.feed.continuation {
-                self.seenContinuationTokens.insert(initialContinuation)
-            }
-            self.hasMoreVideos = self.client.hasMoreHomeFeed
-            let gridReady = !gridVideos.isEmpty
-            if gridReady {
-                self.loadingState = .loaded
-            }
-
-            if !shelves.isEmpty {
-                self.sections = self.dismissals.filteredReplacing(shelves)
-                if !gridReady {
-                    self.loadingState = .loaded
-                }
-            }
-
-            let cappedChips = Array(bundle.chips.prefix(Self.topicRailCap))
-            let initialChips = Array(cappedChips.prefix(Self.initialTopicRailBatchSize))
-            self.pendingTopicChips = Array(cappedChips.dropFirst(initialChips.count))
-            self.pendingTopicChipsForceRefresh = forceRefresh && !self.pendingTopicChips.isEmpty
-
-            let mayNeedGuestFallback = gridVideos.isEmpty && shelves.isEmpty
-
-            guard generation == self.loadGeneration else { return }
-            self.isStreamingInitialRails = true
-            await self.streamTopicRails(
-                chips: initialChips,
-                shelves: shelves,
-                gridReady: gridReady,
-                generation: generation,
-                forceRefresh: forceRefresh
-            )
-            if generation == self.loadGeneration {
-                self.isStreamingInitialRails = false
-            }
-
-            if try await self.settleInitialEmptyHomeIfNeeded(
-                mayNeedGuestFallback: mayNeedGuestFallback,
-                gridReady: gridReady,
-                generation: generation
-            ) {
-                return
-            }
-
-            if let pending = self.pendingGeneration {
-                self.pendingGeneration = nil
-                self.refreshContinueWatching(forGeneration: pending)
-            }
-        } catch {
-            guard generation == self.loadGeneration else { return }
-            if error is CancellationError {
-                self.loadingState = .idle
-                return
-            }
-            self.logger.error("Failed to load YouTube home feed: \(error.localizedDescription)")
-            self.loadingState = .error(LoadingError(from: error))
-        }
-    }
-
-    private func settleInitialEmptyHomeIfNeeded(
-        mayNeedGuestFallback: Bool,
-        gridReady: Bool,
-        generation: Int
-    ) async throws -> Bool {
-        try Task.checkCancellation()
-        guard generation == self.loadGeneration else { return true }
-
-        self.hasMoreTopicRails = !self.pendingTopicChips.isEmpty
-        while mayNeedGuestFallback, self.sections.isEmpty, !self.pendingTopicChips.isEmpty {
-            await self.loadNextTopicRailBatch(
-                generation: generation,
-                gridReady: gridReady,
-                batchSize: Self.initialTopicRailBatchSize,
-                preserveOnFailure: false
-            )
-            try Task.checkCancellation()
-            guard generation == self.loadGeneration else { return true }
-        }
-
-        self.hasMoreTopicRails = !self.pendingTopicChips.isEmpty
-        if mayNeedGuestFallback, self.sections.isEmpty, self.pendingTopicChips.isEmpty {
-            await self.loadGuestFallbackRails(generation: generation)
-            return true
-        }
-
-        if !gridReady, self.loadingState == .loading {
-            self.loadingState = .loaded
-        }
-        return false
-    }
-
-    private func loadGuestFallbackRails(generation: Int) async {
-        self.logger.info("YouTube home returned empty recommendations; loading public guest fallback rails")
-
-        let guestFallbackRailCap = Self.guestFallbackRailCap
-        var slots = [YouTubeHomeSection?](repeating: nil, count: Self.guestFallbackDestinations.count)
-        await withTaskGroup(of: (Int, YouTubeHomeSection?).self) { group in
-            for (index, destination) in Self.guestFallbackDestinations.enumerated() {
-                group.addTask { [client] in
-                    do {
-                        let feed = try await client.getDestinationFeed(destination)
-                        let videos = Array(feed.videos.prefix(guestFallbackRailCap))
-                        guard !videos.isEmpty else { return (index, nil) }
-                        return (
-                            index,
-                            YouTubeHomeSection(
-                                id: "guest-\(destination.rawValue)",
-                                title: destination.displayName,
-                                videos: videos,
-                                kind: .shelf
-                            )
-                        )
-                    } catch {
-                        return (index, nil)
-                    }
-                }
-            }
-
-            for await (index, section) in group {
-                guard generation == self.loadGeneration else { return }
-                slots[index] = section
-                let resolved = slots.compactMap(\.self)
-                if !resolved.isEmpty {
-                    self.sections = self.dismissals.filteredReplacing(resolved)
-                    self.loadingState = .loaded
-                }
-            }
-        }
-
-        guard generation == self.loadGeneration else { return }
-        self.hasMoreVideos = false
-        if self.loadingState == .loading {
-            self.loadingState = .loaded
-        }
-    }
-
-    private func streamTopicRails(
-        chips: [YouTubeHomeChip],
-        shelves: [YouTubeHomeSection],
-        gridReady: Bool,
-        generation: Int,
-        forceRefresh: Bool
-    ) async {
-        var topicSlot = [YouTubeHomeSection?](repeating: nil, count: chips.count)
-        var continueWatchingRail: YouTubeHomeSection?
-
-        func publish() {
-            guard generation == self.loadGeneration else { return }
-            var next: [YouTubeHomeSection] = []
-            if let continueWatchingRail {
-                next.append(continueWatchingRail)
-            }
-            next.append(contentsOf: shelves)
-            next.append(contentsOf: topicSlot.compactMap(\.self))
-            self.sections = self.dismissals.filteredReplacing(next)
-            if !gridReady, !next.isEmpty, self.loadingState == .loading {
-                self.loadingState = .loaded
-            }
-        }
-
-        await withTaskGroup(of: (Int, YouTubeHomeSection?).self) { group in
-            group.addTask {
-                await (-1, self.continueWatchingSection(forceRefresh: forceRefresh))
-            }
-            for (index, chip) in chips.enumerated() {
-                group.addTask {
-                    await (index, self.topicSection(for: chip, forceRefresh: forceRefresh))
-                }
-            }
-            for await (index, section) in group {
-                if index == -1 {
-                    continueWatchingRail = section
-                } else {
-                    topicSlot[index] = section
-                }
-                publish()
-            }
-        }
-    }
-
-    @discardableResult
-    private func loadNextTopicRailBatch(
-        generation: Int,
-        gridReady: Bool,
-        batchSize: Int,
-        preserveOnFailure: Bool
-    ) async -> TopicBatchLoadOutcome {
-        guard generation == self.loadGeneration, !self.pendingTopicChips.isEmpty else { return .stale }
-
-        let batch = Array(self.pendingTopicChips.prefix(batchSize))
-        self.pendingTopicChips.removeFirst(batch.count)
-        self.hasMoreTopicRails = !self.pendingTopicChips.isEmpty
-
-        let forceRefresh = self.pendingTopicChipsForceRefresh
-        let result = await self.topicSections(for: batch, forceRefresh: forceRefresh)
-        guard generation == self.loadGeneration else { return .stale }
-
-        if preserveOnFailure, !result.failedChips.isEmpty {
-            self.pendingTopicChips.append(contentsOf: result.failedChips)
-        }
-        self.hasMoreTopicRails = !self.pendingTopicChips.isEmpty
-        if self.pendingTopicChips.isEmpty {
-            self.pendingTopicChipsForceRefresh = false
-        }
-
-        guard !result.sections.isEmpty else {
-            return preserveOnFailure && !result.failedChips.isEmpty ? .failed : .empty
-        }
-
-        self.sections.append(contentsOf: self.dismissals.filteredAppending(result.sections, to: self.sections))
-        if !gridReady, self.loadingState == .loading {
-            self.loadingState = .loaded
-        }
-        return .appended
-    }
-
-    private func topicSections(
-        for chips: [YouTubeHomeChip],
-        forceRefresh: Bool
-    ) async -> TopicBatchFetchResult {
-        var slots = [TopicFetchOutcome?](repeating: nil, count: chips.count)
-        await withTaskGroup(of: (Int, TopicFetchOutcome).self) { group in
-            for (index, chip) in chips.enumerated() {
-                group.addTask {
-                    await (index, self.topicFetchOutcome(for: chip, forceRefresh: forceRefresh))
-                }
-            }
-            for await (index, outcome) in group {
-                slots[index] = outcome
-            }
-        }
-
-        var sections: [YouTubeHomeSection] = []
-        var failedChips: [YouTubeHomeChip] = []
-        for (index, outcome) in slots.enumerated() {
-            guard let outcome else { continue }
-            switch outcome {
-            case let .section(section):
-                sections.append(section)
-            case .empty:
-                break
-            case .failed:
-                failedChips.append(chips[index])
-            }
-        }
-        return TopicBatchFetchResult(sections: sections, failedChips: failedChips)
-    }
-
     func refresh() async {
-        self.loadTask?.cancel()
-        self.loadTask = nil
-        if let inFlight = self.inFlightRefreshGeneration {
-            self.pendingGeneration = max(self.pendingGeneration ?? 0, inFlight)
-            self.inFlightRefreshGeneration = nil
-        }
-        self.continueWatchingRefreshTask?.cancel()
-        self.continueWatchingRefreshTask = nil
+        self.cancelLoad()
         self.loadingState = .idle
-        self.videos = []
-        self.sections = []
-        self.shelfVideoIDs = []
-        self.pendingTopicChips = []
-        self.pendingTopicChipsForceRefresh = false
-        self.hasMoreTopicRails = false
-        self.isLoadingTopicRails = false
         await self.load(forceRefresh: true)
     }
 
     func cancelLoad() {
-        self.loadTask?.cancel()
-        self.loadTask = nil
-        self.continueWatchingRefreshTask?.cancel()
-        self.continueWatchingRefreshTask = nil
-        self.pendingGeneration = nil
-        self.inFlightRefreshGeneration = nil
-        self.pendingTopicChips = []
-        self.pendingTopicChipsForceRefresh = false
-        self.hasMoreTopicRails = false
+        [self.loadTask, self.pageTask, self.railTask].forEach { $0?.cancel() }
+        (self.loadTask, self.pageTask, self.railTask) = (nil, nil, nil)
+        (self.allSections, self.allVideos, self.pendingChips, self.next) = ([], [], [], nil)
         self.isLoadingTopicRails = false
     }
 
     func loadMoreTopicRails() async {
-        guard self.hasMoreTopicRails, !self.isLoadingTopicRails, !self.isStreamingInitialRails else { return }
-
-        let generation = self.loadGeneration
+        guard self.hasMoreTopicRails, !self.isLoadingTopicRails, self.loadTask == nil else { return }
         self.isLoadingTopicRails = true
-        defer {
-            if generation == self.loadGeneration {
-                self.isLoadingTopicRails = false
-            }
+        await self.own(\.pageTask) {
+            while self.hasMoreTopicRails, !Task.isCancelled, !(await self.loadTopicBatch(preservingFailures: true)) {}
+            self.isLoadingTopicRails = false
         }
-
-        var outcome: TopicBatchLoadOutcome = .empty
-        repeat {
-            outcome = await self.loadNextTopicRailBatch(
-                generation: generation,
-                gridReady: !self.videos.isEmpty,
-                batchSize: Self.initialTopicRailBatchSize,
-                preserveOnFailure: true
-            )
-        } while generation == self.loadGeneration && outcome == .empty && self.hasMoreTopicRails
     }
 
     func loadMore() async {
-        guard self.loadingState == .loaded, self.hasMoreVideos else { return }
-
+        guard self.loadingState == .loaded, let token = self.next, self.pageTask == nil else { return }
         self.loadingState = .loadingMore
-        do {
-            var didAdvanceCursor = false
-            for _ in 0 ..< Self.maxEmptyContinuationPages {
-                guard let feed = try await client.getHomeFeedContinuation() else {
-                    self.hasMoreVideos = false
-                    break
-                }
-                var existing = Set(self.videos.map(\.videoId))
-                let page = feed.videos.filter { video in
-                    !self.shelfVideoIDs.contains(video.videoId) && existing.insert(video.videoId).inserted
-                }
-                let newVideos = self.dismissals.filteredAppending(page, to: self.videos)
-                self.videos.append(contentsOf: newVideos)
-
-                if let token = feed.continuation {
-                    if !self.seenContinuationTokens.insert(token).inserted {
-                        self.hasMoreVideos = false
-                        break
-                    }
-                    didAdvanceCursor = true
-                }
-
-                self.hasMoreVideos = self.client.hasMoreHomeFeed
-                if !newVideos.isEmpty || !self.hasMoreVideos {
-                    break
-                }
-            }
-            if didAdvanceCursor, self.hasMoreVideos {
-                self.paginationCursorGeneration &+= 1
-            }
+        await self.own(\.pageTask) {
+            await self.loadGridPages(from: token)
             self.loadingState = .loaded
-        } catch {
-            if error is CancellationError {
-                self.loadingState = .loaded
-                return
-            }
-            self.logger.error("Failed to load more YouTube home feed: \(error.localizedDescription)")
-            self.loadingState = .loaded
-            self.hasMoreVideos = false
         }
     }
 
-    private func continueWatchingSection(forceRefresh: Bool) async -> YouTubeHomeSection? {
-        try? await self.fetchContinueWatchingSection(forceRefresh: forceRefresh)
-    }
-
-    private func fetchContinueWatchingSection(forceRefresh: Bool) async throws -> YouTubeHomeSection? {
-        let history = try await self.client.getHistory(forceRefresh: forceRefresh)
-        var seen = Set<String>()
-        let resumable = history.videos.filter { video in
-            guard let percent = video.watchedPercent,
-                  Self.continueWatchingRange.contains(percent),
-                  !video.isShort,
-                  !video.isLive
-            else {
-                return false
-            }
-            return seen.insert(video.videoId).inserted
-        }
-        .prefix(Self.continueWatchingCap)
-
-        guard !resumable.isEmpty else { return nil }
-        return YouTubeHomeSection(
-            id: "continue-watching",
-            title: String(localized: "Continue Watching", comment: "YouTube home rail of partially-watched videos"),
-            videos: Array(resumable),
-            kind: .continueWatching
-        )
-    }
-
-    private enum RailRefreshOutcome {
-        case updated
-        case unchanged
-        case failed
-    }
-
-    func refreshContinueWatching(forGeneration generation: Int) {
-        guard generation > self.lastReflectedGeneration else { return }
-
-        let canRebuildInPlace: Bool = switch self.loadingState {
-        case .loaded, .loadingMore:
-            !self.isStreamingInitialRails
-        case .idle, .loading, .error:
-            false
-        }
-        guard canRebuildInPlace else {
-            self.pendingGeneration = max(self.pendingGeneration ?? 0, generation)
-            return
-        }
-
-        self.continueWatchingRefreshTask?.cancel()
-        self.inFlightRefreshGeneration = generation
-        self.continueWatchingRefreshTask = Task { [weak self] in
-            await self?.performContinueWatchingRefresh(targetGeneration: generation)
-        }
-    }
-
-    private func performContinueWatchingRefresh(targetGeneration: Int) async {
-        defer {
-            if self.inFlightRefreshGeneration == targetGeneration {
-                self.inFlightRefreshGeneration = nil
-            }
-        }
-        do {
-            try await Task.sleep(for: self.continueWatchingRefreshDelayOverride ?? Self.continueWatchingRefreshDelay)
-        } catch {
-            return
-        }
-
-        var outcome = await self.rebuildContinueWatchingRail()
-        if !Task.isCancelled, outcome != .updated {
-            do {
-                try await Task.sleep(for: self.continueWatchingRefreshRetryDelayOverride ?? Self.continueWatchingRefreshRetryDelay)
-                if !Task.isCancelled {
-                    outcome = await self.rebuildContinueWatchingRail()
-                }
-            } catch {}
-        }
-
-        guard !Task.isCancelled, outcome == .updated || outcome == .unchanged else { return }
-        self.lastReflectedGeneration = max(self.lastReflectedGeneration, targetGeneration)
-    }
-
-    @discardableResult
-    private func rebuildContinueWatchingRail() async -> RailRefreshOutcome {
-        switch self.loadingState {
-        case .loaded, .loadingMore:
-            break
-        case .idle, .loading, .error:
-            return .unchanged
-        }
-
-        let fresh: YouTubeHomeSection?
-        do {
-            fresh = try await self.fetchContinueWatchingSection(forceRefresh: true)
-        } catch {
-            if !(error is CancellationError) {
-                self.logger.error("Continue Watching refresh failed: \(error.localizedDescription)")
-            }
-            return .failed
-        }
-        guard !Task.isCancelled else { return .unchanged }
-
-        let existing = self.sections.first { $0.kind == .continueWatching }
-        if existing.map(Self.railIdentity) == fresh.map(Self.railIdentity) {
-            return .unchanged
-        }
-
-        var rebuilt = self.sections.filter { $0.kind != .continueWatching }
-        if let fresh {
-            rebuilt.insert(fresh, at: 0)
-        }
-        self.sections = self.dismissals.filteredReplacing(rebuilt)
-        return .updated
-    }
-
-    private static func railIdentity(_ section: YouTubeHomeSection) -> [String] {
-        section.videos.map { video in "\(video.videoId):\(video.watchedPercent ?? 0)" }
+    func refreshContinueWatching(for activity: UUID?) {
+        guard let activity, activity != self.reflectedActivity else { return }
+        self.requestedActivity = activity
+        guard self.loadTask == nil, self.loadingState == .loaded || self.loadingState == .loadingMore else { return }
+        self.railTask?.cancel()
+        self.railTask = Task { await self.reflect(activity) }
     }
 
     func sendFeedback(_ action: YouTubeFeedbackAction, for video: YouTubeVideo) async {
-        guard self.feedbackInFlightVideoIDs.insert(video.videoId).inserted else { return }
-        defer { self.feedbackInFlightVideoIDs.remove(video.videoId) }
-
-        do {
-            try await self.client.sendFeedback(token: action.feedbackToken)
-        } catch {
-            if !(error is CancellationError) {
-                self.logger.error("YouTube feedback failed: \(error.localizedDescription)")
-                self.feedbackFailureCount += 1
-            }
-            return
-        }
-
-        var videos = self.videos
-        var sections = self.sections
-        self.lastDismissal = self.dismissals.dismiss(action, for: video, videos: &videos, sections: &sections)
-        self.videos = videos
-        self.sections = sections
+        guard self.feedbackInFlight.insert(video.videoId).inserted else { return }
+        defer { self.feedbackInFlight.remove(video.videoId) }
+        guard await self.send(action.feedbackToken) else { return }
+        let dismissal = YouTubeFeedbackDismissal(action: action, video: video)
+        self.dismissals.append(dismissal)
+        self.lastDismissal = dismissal
     }
 
     func undoLastDismissal(id: YouTubeFeedbackDismissal.ID? = nil) async {
-        guard !self.isUndoingDismissal,
-              let dismissal = self.lastDismissal,
-              id == nil || dismissal.id == id,
+        guard !self.isUndoingDismissal, let dismissal = self.lastDismissal, id == nil || dismissal.id == id,
               let undoToken = dismissal.action.undoToken
-        else {
-            return
-        }
+        else { return }
         self.isUndoingDismissal = true
         defer { self.isUndoingDismissal = false }
-
-        do {
-            try await self.client.sendFeedback(token: undoToken)
-        } catch {
-            if !(error is CancellationError) {
-                self.logger.error("YouTube feedback undo failed: \(error.localizedDescription)")
-                self.feedbackFailureCount += 1
-            }
-            return
-        }
-        if self.lastDismissal?.id == dismissal.id {
-            self.lastDismissal = nil
-        }
-
-        var videos = self.videos
-        var sections = self.sections
-        self.dismissals.undo(dismissal, videos: &videos, sections: &sections)
-        self.videos = videos
-        self.sections = sections
+        guard await self.send(undoToken) else { return }
+        self.clearLastDismissal(id: dismissal.id)
+        self.dismissals.removeAll { $0.id == dismissal.id }
     }
 
     func clearLastDismissal(id: YouTubeFeedbackDismissal.ID) {
@@ -656,56 +127,152 @@ final class YouTubeHomeViewModel {
         }
     }
 
-    private enum TopicFetchOutcome {
-        case section(YouTubeHomeSection)
-        case empty
-        case failed
+    private func isDismissed(_ video: YouTubeVideo) -> Bool {
+        self.dismissals.contains { $0.matches(video) }
     }
 
-    private struct TopicBatchFetchResult {
-        let sections: [YouTubeHomeSection]
-        let failedChips: [YouTubeHomeChip]
-    }
-
-    private enum TopicBatchLoadOutcome {
-        case appended
-        case empty
-        case failed
-        case stale
-    }
-
-    private func topicFetchOutcome(
-        for chip: YouTubeHomeChip,
-        forceRefresh: Bool = false
-    ) async -> TopicFetchOutcome {
+    private func send(_ token: String) async -> Bool {
         do {
-            let feed = try await self.client.getHomeTopicFeed(
-                continuation: chip.continuation,
-                forceRefresh: forceRefresh
-            )
-            guard !feed.videos.isEmpty else { return .empty }
-            return .section(
-                YouTubeHomeSection(
-                    id: "topic-\(chip.title)",
-                    title: chip.title,
-                    videos: feed.videos,
-                    kind: .topic
-                )
-            )
+            try await self.client.sendFeedback(token: token)
+            return true
         } catch {
             if !(error is CancellationError) {
-                self.logger.error("Topic rail '\(chip.title)' unavailable: \(error.localizedDescription)")
+                DiagnosticsLogger.api.error("YouTube feedback failed: \(error.localizedDescription)")
+                self.feedbackFailure = UUID()
             }
-            return .failed
+            return false
         }
     }
 
-    private func topicSection(for chip: YouTubeHomeChip, forceRefresh: Bool) async -> YouTubeHomeSection? {
-        switch await self.topicFetchOutcome(for: chip, forceRefresh: forceRefresh) {
-        case let .section(section):
-            section
-        case .empty, .failed:
-            nil
+    private func own(_ slot: ReferenceWritableKeyPath<YouTubeHomeViewModel, Task<Void, Never>?>, _ work: @escaping @MainActor () async -> Void) async {
+        let task = Task {
+            await work()
+            if !Task.isCancelled {
+                self[keyPath: slot] = nil
+            }
         }
+        self[keyPath: slot] = task
+        await task.value
+    }
+
+    private func load(forceRefresh: Bool) async {
+        if let loadTask {
+            return await loadTask.value
+        }
+        guard self.loadingState != .loaded, self.loadingState != .loadingMore else { return }
+        await self.own(\.loadTask) { await self.performLoad(forceRefresh: forceRefresh) }
+        if let requested = self.requestedActivity {
+            self.refreshContinueWatching(for: requested)
+        }
+    }
+
+    private func performLoad(forceRefresh: Bool) async {
+        self.loadingState = .loading
+        let bundle: YouTubeHomeBundle
+        do {
+            bundle = try await self.client.getHomeBundle(forceRefresh: forceRefresh)
+        } catch {
+            guard !Task.isCancelled else { return }
+            DiagnosticsLogger.api.error("Failed to load YouTube home feed: \(error.localizedDescription)")
+            self.loadingState = error is CancellationError ? .idle : .error(LoadingError(from: error))
+            return
+        }
+        guard !Task.isCancelled else { return }
+        self.shelfVideoIDs = Set(bundle.shelves.flatMap { $0.videos.map(\.videoId) })
+        self.allVideos = bundle.feed.items.filter { !self.shelfVideoIDs.contains($0.videoId) }
+        self.next = bundle.feed.next
+        self.seenTokens = Set([bundle.feed.next].compactMap(\.self))
+        self.allSections = bundle.shelves
+        if !self.allVideos.isEmpty || !bundle.shelves.isEmpty {
+            self.loadingState = .loaded
+        }
+        await self.loadInitialRails(bundle, forceRefresh: forceRefresh)
+        guard !Task.isCancelled else { return }
+        if self.allVideos.isEmpty, bundle.shelves.isEmpty {
+            await self.fillEmptyHome()
+        }
+        guard !Task.isCancelled else { return }
+        self.loadingState = .loaded
+    }
+
+    private func loadInitialRails(_ bundle: YouTubeHomeBundle, forceRefresh: Bool) async {
+        let chips = Array(bundle.chips.prefix(YouTubeHomeRails.topicCap))
+        async let continueWatching = try? YouTubeHomeRails.continueWatching(self.client, forceRefresh: forceRefresh)
+        let topics = await YouTubeHomeRails.topics(self.client, Array(chips.prefix(YouTubeHomeRails.batchSize)), forceRefresh: forceRefresh)
+        let rail = await continueWatching
+        guard !Task.isCancelled else { return }
+        self.allSections = [rail].compactMap(\.self) + bundle.shelves + topics.sections
+        self.pendingChips = Array(chips.dropFirst(YouTubeHomeRails.batchSize))
+        self.forceRefreshTopics = forceRefresh && !self.pendingChips.isEmpty
+    }
+
+    private func fillEmptyHome() async {
+        while self.sections.isEmpty, self.hasMoreTopicRails, !Task.isCancelled {
+            _ = await self.loadTopicBatch(preservingFailures: false)
+        }
+        guard self.sections.isEmpty, !Task.isCancelled else { return }
+        DiagnosticsLogger.api.info("YouTube home returned empty recommendations; loading public guest fallback rails")
+        self.allSections = await YouTubeHomeRails.guestFallback(self.client)
+        self.next = nil
+    }
+
+    private func loadTopicBatch(preservingFailures: Bool) async -> Bool {
+        let batch = Array(self.pendingChips.prefix(YouTubeHomeRails.batchSize))
+        self.pendingChips.removeFirst(batch.count)
+        let result = await YouTubeHomeRails.topics(self.client, batch, forceRefresh: self.forceRefreshTopics)
+        guard !Task.isCancelled else { return true }
+        if preservingFailures {
+            self.pendingChips += result.failed
+        }
+        self.forceRefreshTopics = self.forceRefreshTopics && !self.pendingChips.isEmpty
+        self.allSections += result.sections
+        return !result.sections.isEmpty || (preservingFailures && !result.failed.isEmpty)
+    }
+
+    private func loadGridPages(from token: String) async {
+        var token = token
+        do {
+            for _ in 0 ..< 5 {
+                let page = try await self.client.getFeedContinuation(continuation: token)
+                guard !Task.isCancelled else { return }
+                var known = self.shelfVideoIDs.union(self.allVideos.map(\.videoId))
+                let fresh = page.items.filter { known.insert($0.videoId).inserted }
+                self.allVideos += fresh
+                self.next = page.next.flatMap { self.seenTokens.insert($0).inserted ? $0 : nil }
+                guard let next = self.next, fresh.allSatisfy(self.isDismissed) else { return }
+                token = next
+            }
+        } catch {
+            guard !(error is CancellationError) else { return }
+            DiagnosticsLogger.api.error("Failed to load more YouTube home feed: \(error.localizedDescription)")
+            self.next = nil
+        }
+    }
+
+    private func reflect(_ activity: UUID) async {
+        guard (try? await Task.sleep(for: self.refreshDelays.first)) != nil else { return }
+        var outcome = await self.rebuildContinueWatching()
+        if outcome != .updated, (try? await Task.sleep(for: self.refreshDelays.retry)) != nil {
+            outcome = await self.rebuildContinueWatching()
+        }
+        guard !Task.isCancelled, outcome != .failed else { return }
+        self.reflectedActivity = activity
+    }
+
+    private func rebuildContinueWatching() async -> RailRefresh {
+        guard !Task.isCancelled, self.loadingState == .loaded || self.loadingState == .loadingMore else { return .unchanged }
+        let fresh: YouTubeHomeSection?
+        do {
+            fresh = try await YouTubeHomeRails.continueWatching(self.client, forceRefresh: true)
+        } catch {
+            return Task.isCancelled ? .unchanged : .failed
+        }
+        guard !Task.isCancelled else { return .unchanged }
+        let identity = { (section: YouTubeHomeSection) in section.videos.map { "\($0.videoId):\($0.watchedPercent ?? 0)" } }
+        guard self.allSections.first(where: { $0.kind == .continueWatching }).map(identity) != fresh.map(identity) else {
+            return .unchanged
+        }
+        self.allSections = [fresh].compactMap(\.self) + self.allSections.filter { $0.kind != .continueWatching }
+        return .updated
     }
 }

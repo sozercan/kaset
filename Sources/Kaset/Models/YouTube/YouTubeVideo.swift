@@ -1,48 +1,77 @@
 import Foundation
 
 struct YouTubeVideo: Identifiable, Hashable {
-    let videoId: String
-    let title: String
-    let channelName: String?
-    let channelId: String?
-    let lengthText: String?
-    let viewCountText: String?
-    let publishedText: String?
-    let thumbnailURL: URL?
-    let isLive: Bool
-    let isShort: Bool
-    let watchedPercent: Int?
-    let feedbackActions: [YouTubeFeedbackAction]
+    var videoId: String
+    var title: String
+    var channelName: String?
+    var channelId: String?
+    var lengthText: String?
+    var viewCountText: String?
+    var publishedText: String?
+    var thumbnailURL: URL?
+    var isLive = false
+    var isShort = false
+    var watchedPercent: Int?
+    var feedbackActions: [YouTubeFeedbackAction] = []
 
     var id: String {
         self.videoId
     }
+}
 
-    init(
-        videoId: String,
-        title: String,
-        channelName: String? = nil,
-        channelId: String? = nil,
-        lengthText: String? = nil,
-        viewCountText: String? = nil,
-        publishedText: String? = nil,
-        thumbnailURL: URL? = nil,
-        isLive: Bool = false,
-        isShort: Bool = false,
-        watchedPercent: Int? = nil,
-        feedbackActions: [YouTubeFeedbackAction] = []
-    ) {
-        self.videoId = videoId
-        self.title = title
-        self.channelName = channelName
-        self.channelId = channelId
-        self.lengthText = lengthText
-        self.viewCountText = viewCountText
-        self.publishedText = publishedText
-        self.thumbnailURL = thumbnailURL
-        self.isLive = isLive
-        self.isShort = isShort
-        self.watchedPercent = watchedPercent
-        self.feedbackActions = feedbackActions
+struct YouTubeChannel: Identifiable, Hashable {
+    var channelId: String
+    var name: String
+    var handle: String?
+    var subscriberCountText: String?
+    var descriptionSnippet: String?
+    var thumbnailURL: URL?
+
+    var id: String {
+        self.channelId
+    }
+}
+
+struct YouTubePlaylist: Identifiable, Hashable {
+    var playlistId: String
+    var title: String
+    var channelName: String?
+    var videoCountText: String?
+    var thumbnailURL: URL?
+    var firstVideoId: String?
+
+    var id: String {
+        self.playlistId
+    }
+}
+
+struct YouTubeChannelDetail: Hashable {
+    let channel: YouTubeChannel
+    let videos: [YouTubeVideo]
+}
+
+struct YouTubePlaylistDetail: Hashable {
+    let playlist: YouTubePlaylist
+    let videos: [YouTubeVideo]
+}
+
+struct YouTubeFeedbackAction: Hashable {
+    enum Kind: Hashable {
+        case notInterested
+        case dontRecommendChannel
+    }
+
+    let kind: Kind
+    let title: String
+    let feedbackToken: String
+    let undoToken: String?
+    let confirmationText: String?
+    let undoTitle: String?
+
+    var systemImage: String {
+        switch self.kind {
+        case .notInterested: "eye.slash"
+        case .dontRecommendChannel: "person.crop.circle.badge.minus"
+        }
     }
 }

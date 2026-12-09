@@ -39,14 +39,14 @@ struct YouTubeWatchView: View {
         return self.youtubePlayer.storyboardSpec
     }
 
-    private var askAccountScope: YouTubeAskAccountScopeObservation {
-        YouTubeAskAccountScopeObservation(
-            authenticationGeneration: self.authService.accountIdentityGeneration,
-            hasPersonalAccount: self.authService.hasPersonalAccount,
-            accountScopeID: self.accountService.currentAccountScopeID,
-            isPrimaryAccount: self.accountService.currentAccount?.isPrimary,
-            verifiedIdentitySequence: self.accountService.verifiedIdentitySequence
-        )
+    private var askAccountScope: [AnyHashable] {
+        [
+            self.authService.accountIdentityGeneration,
+            self.authService.hasPersonalAccount,
+            self.accountService.currentAccountScopeID,
+            self.accountService.currentAccount.map { $0.isPrimary },
+            self.accountService.verifiedIdentitySequence,
+        ]
     }
 
     var body: some View {
@@ -114,8 +114,7 @@ struct YouTubeWatchView: View {
             self.startOrAdoptPlayback()
         }
         .task(id: self.askAccountScope) {
-            let accountScope = self.askAccountScope
-            await self.viewModel.load(accountScope: accountScope)
+            await self.viewModel.load(scope: self.askAccountScope)
             YouTubeWatchPlaybackLifecycle.synchronizeLoadedData(
                 videoId: self.video.videoId,
                 player: self.youtubePlayer,
@@ -405,16 +404,16 @@ struct YouTubeWatchView: View {
 
             self.commentComposer
 
-            if self.viewModel.comments.isEmpty, !self.viewModel.isLoadingComments {
+            if self.viewModel.comments.comments.isEmpty, !self.viewModel.comments.isLoading {
                 Text("No comments yet.", comment: "Empty comments section")
                     .font(.callout)
                     .foregroundStyle(.secondary)
             } else {
                 LazyVStack(alignment: .leading, spacing: 16) {
-                    ForEach(self.viewModel.comments) { comment in
+                    ForEach(self.viewModel.comments.comments) { comment in
                         CommentThread(
                             comment: comment,
-                            viewModel: self.viewModel,
+                            comments: self.viewModel.comments,
                             allowsActions: self.hasPersonalAccount,
                             replyAuthor: self.replyAuthor
                         )
@@ -422,14 +421,14 @@ struct YouTubeWatchView: View {
                 }
             }
 
-            if self.viewModel.isLoadingComments {
+            if self.viewModel.comments.isLoading {
                 ProgressView()
                     .controlSize(.small)
                     .frame(maxWidth: .infinity)
-            } else if self.viewModel.canLoadMoreComments {
+            } else if self.viewModel.comments.next != nil {
                 Button {
                     Task {
-                        await self.viewModel.loadMoreComments()
+                        await self.viewModel.comments.loadMore()
                     }
                 } label: {
                     Text("Show more comments", comment: "Load more comments button")
@@ -449,7 +448,7 @@ struct YouTubeWatchView: View {
     private var commentComposer: some View {
         HStack(spacing: 10) {
             TextField(
-                self.hasPersonalAccount && self.viewModel.canComment
+                self.hasPersonalAccount && self.viewModel.comments.canComment
                     ? String(localized: "Add a comment…")
                     : String(localized: "Sign in to comment"),
                 text: self.$commentDraft
@@ -458,7 +457,7 @@ struct YouTubeWatchView: View {
             .padding(.horizontal, 12)
             .frame(height: 30)
             .background(.quaternary.opacity(0.5), in: Capsule())
-            .disabled(!self.hasPersonalAccount || !self.viewModel.canComment)
+            .disabled(!self.hasPersonalAccount || !self.viewModel.comments.canComment)
             .onSubmit {
                 self.submitComment()
             }
@@ -468,7 +467,7 @@ struct YouTubeWatchView: View {
                 self.submitComment()
             } label: {
                 Group {
-                    if self.viewModel.isPostingComment {
+                    if self.viewModel.comments.isPosting {
                         ProgressView()
                             .controlSize(.small)
                     } else {
@@ -480,7 +479,7 @@ struct YouTubeWatchView: View {
                 .foregroundStyle(self.hasCommentDraft ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
                 .compatGlass(
                     interactive: true,
-                    tint: self.hasCommentDraft && self.viewModel.canComment ? Self.brandAccent : nil,
+                    tint: self.hasCommentDraft && self.viewModel.comments.canComment ? Self.brandAccent : nil,
                     in: Circle()
                 )
                 .contentShape(Circle())
@@ -488,8 +487,8 @@ struct YouTubeWatchView: View {
             .buttonStyle(.plain)
             .disabled(
                 !self.hasPersonalAccount
-                    || !self.viewModel.canComment
-                    || self.viewModel.isPostingComment
+                    || !self.viewModel.comments.canComment
+                    || self.viewModel.comments.isPosting
                     || self.commentDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             )
             .accessibilityLabel(String(localized: "Post comment"))
@@ -514,7 +513,7 @@ struct YouTubeWatchView: View {
     private func submitComment() {
         let draft = self.commentDraft
         Task {
-            if await self.viewModel.postComment(text: draft) {
+            if await self.viewModel.comments.post(text: draft) {
                 self.commentDraft = ""
             }
         }

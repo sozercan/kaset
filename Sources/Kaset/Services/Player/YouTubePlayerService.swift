@@ -58,9 +58,9 @@ extension YouTubeWatchWebView: YouTubeWatchPlaybackControlling {
 final class YouTubePlayerService {
     private(set) var currentVideo: YouTubeVideo?
 
-    private(set) var watchActivityGeneration = 0
+    private(set) var watchActivity: UUID?
 
-    private(set) var watchConclusionGeneration = 0
+    private(set) var watchConclusion: UUID?
 
     private(set) var lastVideoEnd: YouTubeVideoEnd?
 
@@ -249,7 +249,7 @@ final class YouTubePlayerService {
         self.desiredPlaybackIntent = .playing
         self.isExplicitPauseIntentActive = false
         self.isAwaitingResumeConfirmation = false
-        self.watchActivityGeneration += 1
+        self.watchActivity = UUID()
         self.currentWatchConcluded = false
         self.isIdentityReloadInFlight = false
         self.resetPerVideoState()
@@ -564,7 +564,7 @@ final class YouTubePlayerService {
         self.logger.info("YouTubePlayer: stop")
         if self.currentVideo != nil, self.progress > 0 {
             if self.signalWatchConclusion() {
-                self.watchActivityGeneration += 1
+                self.watchActivity = UUID()
             }
         }
         self.currentVideo = nil
@@ -675,7 +675,7 @@ final class YouTubePlayerService {
         self.desiredPlaybackIntent = .playing
         self.isExplicitPauseIntentActive = false
         self.signalWatchConclusion()
-        self.watchActivityGeneration += 1
+        self.watchActivity = UUID()
         self.currentWatchConcluded = false
         self.isIdentityReloadInFlight = false
         self.resetPerVideoState()
@@ -770,11 +770,7 @@ final class YouTubePlayerService {
         let wasInWatchLater = self.isInWatchLater
         self.isInWatchLater = !wasInWatchLater
         do {
-            if wasInWatchLater {
-                try await client.removeFromWatchLater(videoId: video.videoId)
-            } else {
-                try await client.addToWatchLater(videoId: video.videoId)
-            }
+            try await client.setWatchLater(!wasInWatchLater, videoId: video.videoId)
             HapticService.toggle()
         } catch {
             self.logger.error("Failed to edit Watch Later: \(error.localizedDescription)")
@@ -1249,7 +1245,7 @@ extension YouTubePlayerService {
             self.lastNonAdContentVideoId = videoId
         }
         self.signalWatchConclusion()
-        self.watchActivityGeneration += 1
+        self.watchActivity = UUID()
         self.currentWatchConcluded = false
         YouTubeWatchWebView.shared.currentVideoId = videoId
         if shouldRepointDriftedVideo {
@@ -1393,7 +1389,7 @@ extension YouTubePlayerService {
         self.pendingUserSeekTarget = nil
         self.finishPlaybackLoading()
         if self.signalWatchConclusion() {
-            self.watchActivityGeneration += 1
+            self.watchActivity = UUID()
             if !isNativeTerminal, let endedVideoId = videoId ?? self.currentVideo?.videoId {
                 self.lastVideoEnd = YouTubeVideoEnd(
                     videoId: endedVideoId,
@@ -1415,7 +1411,7 @@ extension YouTubePlayerService {
     @discardableResult
     private func signalWatchConclusion() -> Bool {
         guard !self.currentWatchConcluded else { return false }
-        self.watchConclusionGeneration += 1
+        self.watchConclusion = UUID()
         self.currentWatchConcluded = true
         return true
     }

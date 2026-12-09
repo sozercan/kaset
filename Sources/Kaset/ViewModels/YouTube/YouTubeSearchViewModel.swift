@@ -4,102 +4,50 @@ import Observation
 @MainActor
 @Observable
 final class YouTubeSearchViewModel {
-    private(set) var loadingState: LoadingState = .idle
-
-    var query: String = "" {
-        didSet {
-            self.handleQueryChange(from: oldValue)
-        }
+    private struct Context: Equatable {
+        let query: String
+        let filter: YouTubeSearchFilter
     }
 
+    private enum HistoryLoad {
+        case loaded
+        case failed
+        case superseded
+    }
+
+    private(set) var loadingState: LoadingState = .idle
     private(set) var results: YouTubeSearchResponse = .empty
+    private(set) var recentSearches: [String]
+    private(set) var accountSearchHistory: [String] = []
+    private(set) var isLoadingAccountSearchHistory = false
+    private(set) var searchHistoryFailure: UUID?
+    var query = "" {
+        didSet { self.queryChanged(from: oldValue) }
+    }
 
     var selectedFilter: YouTubeSearchFilter = .all {
         didSet {
             guard oldValue != self.selectedFilter else { return }
-            self.handleFilterChange()
+            guard let context = self.context else { return self.reset() }
+            self.results = .empty
+            self.resultsContext = nil
+            _ = self.start(context)
         }
     }
 
-    private(set) var recentSearches: [String]
-
-    private(set) var accountSearchHistory: [String] = []
-
-    private(set) var isLoadingAccountSearchHistory = false
-
-    private(set) var searchHistoryFailureCount = 0
-
-    @ObservationIgnored private var searchTask: Task<Void, Never>?
-    @ObservationIgnored private var paginationTask: Task<Void, Never>?
-    @ObservationIgnored private var accountHistoryTask: Task<AccountHistoryLoadResult, Never>?
-    @ObservationIgnored private var pendingAccountRemovals: [String] = []
-    @ObservationIgnored private var accountHistoryLoadID = 0
-    @ObservationIgnored private var accountHistoryLoadedAt: Date?
-    @ObservationIgnored private var accountHistoryGeneration = 0
-
-    private var searchGeneration = 0
-    private var activeSearchRequest: SearchRequest?
-    private var activePaginationRequest: PaginationRequest?
-    private var publishedSearchContext: SearchContext?
-    private var publishedSearchGeneration: Int?
-
+    @ObservationIgnored private var searchTask: (context: Context, task: Task<Void, Never>)?
+    @ObservationIgnored private var pageTask: Task<Void, Never>?
+    @ObservationIgnored private var historyTask: Task<HistoryLoad, Never>?
+    @ObservationIgnored private var pendingRemovals: [String] = []
+    @ObservationIgnored private var historyLoadedAt: Date?
+    private var resultsContext: Context?
     let client: any YouTubeClientProtocol
     private let historyStore: YouTubeSearchHistoryStore
-    private let logger = DiagnosticsLogger.api
 
-    private static let accountHistoryLifetime: TimeInterval = 60
-
-    init(
-        client: any YouTubeClientProtocol,
-        historyStore: YouTubeSearchHistoryStore = YouTubeSearchHistoryStore()
-    ) {
+    init(client: any YouTubeClientProtocol, historyStore: YouTubeSearchHistoryStore = YouTubeSearchHistoryStore()) {
         self.client = client
         self.historyStore = historyStore
         self.recentSearches = historyStore.entries
-    }
-
-    func search() async {
-        guard let context = self.currentSearchContext else {
-            self.resetForEmptyQuery()
-            return
-        }
-
-        self.historyStore.record(context.query)
-        self.recentSearches = self.historyStore.entries
-        self.accountHistoryLoadedAt = nil
-
-        let start = self.startSearch(for: context, resetResults: false)
-        if start.didCreate {
-            await self.awaitStartedSearch(start)
-        } else {
-            await start.task.value
-        }
-    }
-
-    func cancelSearch() {
-        self.invalidateInFlightSearch()
-        self.resetForEmptyQuery()
-        self.accountHistoryTask?.cancel()
-        self.accountHistoryTask = nil
-        self.accountHistoryLoadID += 1
-        self.isLoadingAccountSearchHistory = false
-    }
-
-    func loadMore() async {
-        guard self.loadingState == .loaded,
-              let continuation = self.results.continuation,
-              let context = self.publishedSearchContext,
-              let generation = self.publishedSearchGeneration,
-              self.isCurrentPublishedSearch(context: context, generation: generation)
-        else { return }
-
-        let request = PaginationRequest(context: context, generation: generation, continuation: continuation)
-        let start = self.startPagination(request)
-        if start.didCreate {
-            await self.awaitStartedPagination(start)
-        } else {
-            await start.task.value
-        }
     }
 
     var visibleRecentSearches: [String] {
@@ -107,11 +55,22 @@ final class YouTubeSearchViewModel {
     }
 
     var visibleAccountSearchHistory: [String] {
-        let recent = self.recentSearches
-        let accountOnly = self.accountSearchHistory.filter { entry in
-            !recent.contains { YouTubeSearchHistoryStore.matches($0, entry) }
-        }
-        return self.matchingQuery(accountOnly)
+        self.matchingQuery(self.accountSearchHistory.filter { entry in
+            !self.recentSearches.contains { YouTubeSearchHistoryStore.matches($0, entry) }
+        })
+    }
+
+    private var context: Context? {
+        let query = self.query.trimmingCharacters(in: .whitespacesAndNewlines)
+        return query.isEmpty ? nil : Context(query: query, filter: self.selectedFilter)
+    }
+
+    func search() async {
+        guard let context = self.context else { return self.reset() }
+        self.historyStore.record(context.query)
+        self.recentSearches = self.historyStore.entries
+        self.historyLoadedAt = nil
+        await self.start(context).value
     }
 
     func search(historyEntry: String) async {
@@ -119,44 +78,31 @@ final class YouTubeSearchViewModel {
         await self.search()
     }
 
-    @discardableResult
-    func loadAccountSearchHistory(force: Bool = false) async -> Bool {
-        await self.loadAccountSearchHistoryResult(force: force) == .loaded
-    }
-
-    private enum AccountHistoryLoadResult {
-        case loaded
-        case failed
-        case superseded
-    }
-
-    private func loadAccountSearchHistoryResult(force: Bool) async -> AccountHistoryLoadResult {
-        while let accountHistoryTask {
-            let result = await accountHistoryTask.value
-            guard force else { return result }
-        }
-        if !force,
-           let loadedAt = self.accountHistoryLoadedAt,
-           Date().timeIntervalSince(loadedAt) < Self.accountHistoryLifetime
-        {
-            return .loaded
-        }
-
-        self.accountHistoryLoadID += 1
-        let loadID = self.accountHistoryLoadID
+    func loadMore() async {
+        guard self.loadingState == .loaded, let token = self.results.next, self.resultsContext == self.context, self.pageTask == nil else { return }
+        self.loadingState = .loadingMore
         let task = Task {
-            await self.performAccountHistoryLoad(loadID: loadID)
+            do {
+                let more = try await self.client.getSearchContinuation(continuation: token)
+                guard !Task.isCancelled else { return }
+                self.results.append(more)
+            } catch {
+                guard !Task.isCancelled else { return }
+                if !(error is CancellationError) {
+                    DiagnosticsLogger.api.error("YouTube search continuation failed: \(error.localizedDescription)")
+                    self.results.next = nil
+                }
+            }
+            self.loadingState = .loaded
+            self.pageTask = nil
         }
-        self.accountHistoryTask = task
-        return await task.value
+        self.pageTask = task
+        await task.value
     }
 
-    func markAccountSearchHistoryStale() {
-        self.accountHistoryTask?.cancel()
-        self.accountHistoryTask = nil
-        self.accountHistoryLoadID += 1
-        self.isLoadingAccountSearchHistory = false
-        self.accountHistoryLoadedAt = nil
+    func cancelSearch() {
+        self.reset()
+        self.markAccountSearchHistoryStale()
     }
 
     func removeRecentSearch(_ entry: String) {
@@ -164,324 +110,144 @@ final class YouTubeSearchViewModel {
         self.recentSearches = self.historyStore.entries
     }
 
-    func removeAccountSearchHistoryEntry(_ entry: String) async {
-        guard let accountEntry = self.accountSearchHistory.first(where: {
-            YouTubeSearchHistoryStore.matches($0, entry)
-        }) else {
-            return
-        }
-        await self.removeAccountEntry(accountEntry)
-    }
-
-    private func removeAccountEntry(_ accountEntry: String) async {
-        let matchesEntry: (String) -> Bool = { YouTubeSearchHistoryStore.matches($0, accountEntry) }
-        let previousIndex = self.accountSearchHistory.firstIndex(where: matchesEntry) ?? 0
-        self.accountHistoryGeneration += 1
-        self.accountSearchHistory.removeAll(where: matchesEntry)
-        self.pendingAccountRemovals.append(accountEntry)
-        do {
-            try await self.client.removeSearchHistoryEntry(query: accountEntry)
-            self.settlePendingRemoval(accountEntry)
-        } catch {
-            self.settlePendingRemoval(accountEntry)
-            if error is CancellationError {
-                self.accountHistoryLoadedAt = nil
-                return
-            }
-            self.logger.error("Removing YouTube search history entry failed: \(error.localizedDescription)")
-            self.restoreAccountEntry(accountEntry, at: previousIndex)
-            self.searchHistoryFailureCount += 1
-            return
-        }
-
-        switch await self.loadAccountSearchHistoryResult(force: true) {
-        case .loaded:
-            if self.accountSearchHistory.contains(where: matchesEntry) {
-                self.searchHistoryFailureCount += 1
-            }
-        case .failed:
-            self.accountHistoryLoadedAt = nil
-            self.restoreAccountEntry(accountEntry, at: previousIndex)
-            self.searchHistoryFailureCount += 1
-        case .superseded:
-            self.accountHistoryLoadedAt = nil
-        }
-    }
-
-    private func restoreAccountEntry(_ accountEntry: String, at previousIndex: Int) {
-        guard !self.accountSearchHistory.contains(where: { YouTubeSearchHistoryStore.matches($0, accountEntry) }) else {
-            return
-        }
-        self.accountSearchHistory.insert(accountEntry, at: min(previousIndex, self.accountSearchHistory.count))
-    }
-
-    private func settlePendingRemoval(_ accountEntry: String) {
-        if let index = self.pendingAccountRemovals.firstIndex(of: accountEntry) {
-            self.pendingAccountRemovals.remove(at: index)
-        }
-    }
-
     func clearRecentSearches() {
         self.historyStore.clear()
         self.recentSearches = []
     }
 
-    private func performAccountHistoryLoad(loadID: Int) async -> AccountHistoryLoadResult {
-        guard self.accountHistoryLoadID == loadID else { return .superseded }
-        defer {
-            if self.accountHistoryLoadID == loadID {
-                self.accountHistoryTask = nil
-                self.isLoadingAccountSearchHistory = false
+    @discardableResult
+    func loadAccountSearchHistory(force: Bool = false) async -> Bool {
+        await self.loadHistory(force: force) == .loaded
+    }
+
+    func markAccountSearchHistoryStale() {
+        self.historyTask?.cancel()
+        self.historyTask = nil
+        self.isLoadingAccountSearchHistory = false
+        self.historyLoadedAt = nil
+    }
+
+    func removeAccountSearchHistoryEntry(_ entry: String) async {
+        guard let accountEntry = self.accountSearchHistory.first(where: { YouTubeSearchHistoryStore.matches($0, entry) }) else { return }
+        let matches: (String) -> Bool = { YouTubeSearchHistoryStore.matches($0, accountEntry) }
+        let index = self.accountSearchHistory.firstIndex(where: matches) ?? 0
+        self.historyTask?.cancel()
+        self.historyTask = nil
+        self.accountSearchHistory.removeAll(where: matches)
+        self.pendingRemovals.append(accountEntry)
+        do {
+            try await self.client.removeSearchHistoryEntry(query: accountEntry)
+            self.pendingRemovals.removeAll { $0 == accountEntry }
+        } catch {
+            self.pendingRemovals.removeAll { $0 == accountEntry }
+            guard !(error is CancellationError) else {
+                self.historyLoadedAt = nil
+                return
             }
+            DiagnosticsLogger.api.error("Removing YouTube search history entry failed: \(error.localizedDescription)")
+            return self.restore(accountEntry, at: index)
         }
-        if self.accountHistoryLoadedAt == nil, self.accountSearchHistory.isEmpty {
+        switch await self.loadHistory(force: true) {
+        case .loaded where self.accountSearchHistory.contains(where: matches):
+            self.searchHistoryFailure = UUID()
+        case .loaded:
+            break
+        case .failed:
+            self.historyLoadedAt = nil
+            self.restore(accountEntry, at: index)
+        case .superseded:
+            self.historyLoadedAt = nil
+        }
+    }
+
+    private func restore(_ entry: String, at index: Int) {
+        if !self.accountSearchHistory.contains(where: { YouTubeSearchHistoryStore.matches($0, entry) }) {
+            self.accountSearchHistory.insert(entry, at: min(index, self.accountSearchHistory.count))
+        }
+        self.searchHistoryFailure = UUID()
+    }
+
+    private func loadHistory(force: Bool) async -> HistoryLoad {
+        while let task = self.historyTask {
+            let result = await task.value
+            guard force else { return result }
+        }
+        if !force, let loadedAt = self.historyLoadedAt, Date().timeIntervalSince(loadedAt) < 60 {
+            return .loaded
+        }
+        if self.historyLoadedAt == nil, self.accountSearchHistory.isEmpty {
             self.isLoadingAccountSearchHistory = true
         }
+        let task = Task { await self.fetchHistory() }
+        self.historyTask = task
+        return await task.value
+    }
 
-        let generation = self.accountHistoryGeneration
+    private func fetchHistory() async -> HistoryLoad {
+        let result: HistoryLoad
         do {
             let history = try await self.client.getSearchHistory()
-            guard generation == self.accountHistoryGeneration, self.accountHistoryLoadID == loadID else {
-                return .superseded
-            }
+            guard !Task.isCancelled else { return .superseded }
             self.accountSearchHistory = history.filter { entry in
-                !self.pendingAccountRemovals.contains { YouTubeSearchHistoryStore.matches($0, entry) }
+                !self.pendingRemovals.contains { YouTubeSearchHistoryStore.matches($0, entry) }
             }
-            self.accountHistoryLoadedAt = Date()
-            return .loaded
+            self.historyLoadedAt = Date()
+            result = .loaded
         } catch {
-            if error is CancellationError {
-                return .superseded
-            }
-            self.logger.error("Loading YouTube search history failed: \(error.localizedDescription)")
-            return .failed
+            guard !Task.isCancelled, !(error is CancellationError) else { return .superseded }
+            DiagnosticsLogger.api.error("Loading YouTube search history failed: \(error.localizedDescription)")
+            result = .failed
         }
+        self.historyTask = nil
+        self.isLoadingAccountSearchHistory = false
+        return result
     }
 
-    private func matchingQuery(_ entries: [String]) -> [String] {
-        let typed = Self.normalizedQuery(self.query)
-        guard !typed.isEmpty else { return entries }
-        return entries.filter { $0.localizedCaseInsensitiveContains(typed) }
-    }
-
-    private var currentSearchContext: SearchContext? {
-        let query = Self.normalizedQuery(self.query)
-        guard !query.isEmpty else { return nil }
-        return SearchContext(query: query, filter: self.selectedFilter)
-    }
-
-    private static func normalizedQuery(_ query: String) -> String {
-        query.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    private func handleQueryChange(from oldValue: String) {
-        let oldQuery = Self.normalizedQuery(oldValue)
-        let newQuery = Self.normalizedQuery(self.query)
-        guard oldQuery != newQuery else { return }
-
-        self.invalidateInFlightSearch()
-
-        if newQuery.isEmpty {
-            self.resetForEmptyQuery()
-        } else if self.publishedSearchContext?.query != newQuery {
-            self.results = .empty
-            self.loadingState = .idle
-            self.publishedSearchContext = nil
-            self.publishedSearchGeneration = nil
+    private func start(_ context: Context) -> Task<Void, Never> {
+        if let searchTask, searchTask.context == context {
+            return searchTask.task
         }
-    }
-
-    private func handleFilterChange() {
-        guard let context = self.currentSearchContext else {
-            self.invalidateInFlightSearch()
-            self.resetForEmptyQuery()
-            return
-        }
-
-        _ = self.startSearch(for: context, resetResults: true)
-    }
-
-    private func startSearch(for context: SearchContext, resetResults: Bool) -> StartedSearch {
-        if let searchTask, let activeSearchRequest, activeSearchRequest.context == context {
-            return StartedSearch(task: searchTask, request: activeSearchRequest, didCreate: false)
-        }
-
-        self.invalidateInFlightSearch()
-        if resetResults {
-            self.results = .empty
-            self.publishedSearchContext = nil
-            self.publishedSearchGeneration = nil
-        }
+        self.cancelInFlight()
         self.loadingState = .loading
-
-        let request = SearchRequest(context: context, generation: self.searchGeneration)
-        self.activeSearchRequest = request
         let task = Task {
-            await self.performSearch(request)
-        }
-        self.searchTask = task
-        return StartedSearch(task: task, request: request, didCreate: true)
-    }
-
-    private func awaitStartedSearch(_ start: StartedSearch) async {
-        await start.task.value
-    }
-
-    private func performSearch(_ request: SearchRequest) async {
-        defer {
-            if self.activeSearchRequest == request {
-                self.activeSearchRequest = nil
-                self.searchTask = nil
+            do {
+                let results = try await self.client.search(query: context.query, filter: context.filter)
+                guard !Task.isCancelled else { return }
+                (self.results, self.resultsContext, self.loadingState) = (results, context, .loaded)
+            } catch {
+                guard !Task.isCancelled else { return }
+                DiagnosticsLogger.api.error("YouTube search failed: \(error.localizedDescription)")
+                self.loadingState = error is CancellationError ? .idle : .error(LoadingError(from: error))
             }
+            self.searchTask = nil
         }
-
-        do {
-            let results = try await client.search(query: request.context.query, filter: request.context.filter)
-            guard self.isCurrentSearch(request), !Task.isCancelled else { return }
-
-            self.results = results
-            self.publishedSearchContext = request.context
-            self.publishedSearchGeneration = request.generation
-            self.loadingState = .loaded
-        } catch {
-            if error is CancellationError {
-                return
-            }
-            guard self.isCurrentSearch(request), !Task.isCancelled else { return }
-            self.logger.error("YouTube search failed: \(error.localizedDescription)")
-            self.loadingState = .error(LoadingError(from: error))
-        }
-    }
-
-    private func startPagination(_ request: PaginationRequest) -> StartedPagination {
-        if let paginationTask, self.activePaginationRequest == request {
-            return StartedPagination(task: paginationTask, request: request, didCreate: false)
-        }
-
-        self.loadingState = .loadingMore
-        let task = Task {
-            await self.performLoadMore(request)
-        }
-        self.activePaginationRequest = request
-        self.paginationTask = task
-        return StartedPagination(task: task, request: request, didCreate: true)
-    }
-
-    private func awaitStartedPagination(_ start: StartedPagination) async {
-        await start.task.value
-    }
-
-    private func performLoadMore(_ request: PaginationRequest) async {
-        defer {
-            if self.activePaginationRequest == request || self.activePaginationRequest == nil {
-                self.activePaginationRequest = nil
-                self.paginationTask = nil
-            }
-        }
-
-        do {
-            if let more = try await client.getSearchContinuation(continuation: request.continuation) {
-                guard self.isCurrentPagination(request) else { return }
-                guard !Task.isCancelled else {
-                    self.loadingState = .loaded
-                    return
-                }
-
-                let existingVideos = Set(self.results.videos.map(\.videoId))
-                self.results.videos.append(
-                    contentsOf: more.videos.filter { !existingVideos.contains($0.videoId) }
-                )
-                let existingChannels = Set(self.results.channels.map(\.channelId))
-                self.results.channels.append(
-                    contentsOf: more.channels.filter { !existingChannels.contains($0.channelId) }
-                )
-                let existingPlaylists = Set(self.results.playlists.map(\.playlistId))
-                self.results.playlists.append(
-                    contentsOf: more.playlists.filter { !existingPlaylists.contains($0.playlistId) }
-                )
-                self.results.continuation = more.continuation
-            } else {
-                guard self.isCurrentPagination(request) else { return }
-                self.results.continuation = nil
-            }
-            guard self.isCurrentPagination(request) else { return }
-            self.loadingState = .loaded
-        } catch {
-            guard self.isCurrentPagination(request) else { return }
-            if error is CancellationError {
-                self.loadingState = .loaded
-                return
-            }
-            self.logger.error("YouTube search continuation failed: \(error.localizedDescription)")
-            self.loadingState = .loaded
-            self.results.continuation = nil
-        }
-    }
-
-    private func invalidateInFlightSearch() {
-        self.searchGeneration += 1
-        self.searchTask?.cancel()
-        self.searchTask = nil
-        self.activeSearchRequest = nil
-        _ = self.cancelInFlightPagination()
-    }
-
-    private func cancelInFlightPagination() -> Task<Void, Never>? {
-        let task = self.paginationTask
-        task?.cancel()
-        self.activePaginationRequest = nil
+        self.searchTask = (context, task)
         return task
     }
 
-    private func resetForEmptyQuery() {
-        self.results = .empty
-        self.loadingState = .idle
-        self.publishedSearchContext = nil
-        self.publishedSearchGeneration = nil
+    private func queryChanged(from oldValue: String) {
+        let old = oldValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard old != self.context?.query ?? "" else { return }
+        self.cancelInFlight()
+        if self.context == nil || self.resultsContext?.query != self.context?.query {
+            self.reset()
+        }
     }
 
-    private func isCurrentSearch(_ request: SearchRequest) -> Bool {
-        self.activeSearchRequest == request &&
-            self.searchGeneration == request.generation &&
-            self.currentSearchContext == request.context
+    private func cancelInFlight() {
+        self.searchTask?.task.cancel()
+        self.searchTask = nil
+        self.pageTask?.cancel()
+        self.pageTask = nil
     }
 
-    private func isCurrentPublishedSearch(context: SearchContext, generation: Int) -> Bool {
-        self.searchGeneration == generation &&
-            self.publishedSearchGeneration == generation &&
-            self.publishedSearchContext == context &&
-            self.currentSearchContext == context
+    private func reset() {
+        self.cancelInFlight()
+        (self.results, self.resultsContext, self.loadingState) = (.empty, nil, .idle)
     }
 
-    private func isCurrentPagination(_ request: PaginationRequest) -> Bool {
-        self.isCurrentPublishedSearch(context: request.context, generation: request.generation)
+    private func matchingQuery(_ entries: [String]) -> [String] {
+        let typed = self.query.trimmingCharacters(in: .whitespacesAndNewlines)
+        return typed.isEmpty ? entries : entries.filter { $0.localizedCaseInsensitiveContains(typed) }
     }
-}
-
-private struct SearchContext: Equatable {
-    let query: String
-    let filter: YouTubeSearchFilter
-}
-
-private struct SearchRequest: Equatable {
-    let context: SearchContext
-    let generation: Int
-}
-
-private struct PaginationRequest: Equatable {
-    let context: SearchContext
-    let generation: Int
-    let continuation: String
-}
-
-private struct StartedSearch {
-    let task: Task<Void, Never>
-    let request: SearchRequest
-    let didCreate: Bool
-}
-
-private struct StartedPagination {
-    let task: Task<Void, Never>
-    let request: PaginationRequest
-    let didCreate: Bool
 }
