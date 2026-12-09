@@ -396,7 +396,7 @@ struct QueueListControllerRepresentable: NSViewControllerRepresentable {
             let manager = self.favoritesManager
             let canMutateFavorites = MainActor.assumeIsolated { manager.canMutate }
             if self.allowsLikeActions, canMutateFavorites {
-                let isPinned = MainActor.assumeIsolated { manager.isPinned(song: song) }
+                let isPinned = MainActor.assumeIsolated { manager.isPinned(contentId: song.videoId) }
 
                 let favoritesItem = NSMenuItem(
                     title: isPinned ? "Remove from Favorites" : "Add to Favorites",
@@ -444,7 +444,7 @@ struct QueueListControllerRepresentable: NSViewControllerRepresentable {
             let manager = self.favoritesManager
             MainActor.assumeIsolated {
                 guard manager.canMutate else { return }
-                manager.toggle(song: song)
+                manager.toggle(.from(song))
             }
         }
 

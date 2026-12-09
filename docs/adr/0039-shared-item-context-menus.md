@@ -15,11 +15,14 @@ shelves, podcast episodes) had no menu at all.
 
 ## Decision
 
-`SharedViews/ItemContextMenus.swift` defines one menu per item type:
-`SongContextMenu`, `AlbumContextMenu`, `PlaylistContextMenu`,
-`ArtistContextMenu`, `PodcastShowContextMenu` and `EpisodeContextMenu`, plus
-`HomeSectionItemContextMenu` and `SearchResultItemContextMenu` to dispatch on
-the item enums. Pages call these instead of assembling entries.
+`ContextMenuItem` is one enum over every menu-bearing item kind (song, album,
+audiobook, playlist, artist, podcast show, episode), built from
+`HomeSectionItem`, `SearchResultItem` or `FavoriteItem`. `ItemContextMenu`
+switches on it once and delegates songs to `SongContextMenu`. The per-type
+names (`AlbumContextMenu`, `PlaylistContextMenu`, `ArtistContextMenu`,
+`PodcastShowContextMenu`, `EpisodeContextMenu`, `HomeSectionItemContextMenu`,
+`SearchResultItemContextMenu`) are typealiases of `ItemContextMenu` with
+matching initializers. Pages call these instead of assembling entries.
 
 The entries are the union of what any page offered for that type, in the order
 most pages already used. Albums, and playlists that can be quick-played, have a

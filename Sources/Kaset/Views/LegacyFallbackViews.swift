@@ -51,13 +51,6 @@ struct SimplePlaylistDetailView: View {
         .refreshable {
             await self.viewModel.refresh()
         }
-        .onChange(of: self.likeStatusManager.lastLikeEventBatch) { _, batch in
-            guard let batch, batch.accountID == self.likeStatusManager.activeAccountID else { return }
-            for event in batch.events {
-                guard LikedMusicPlaylist.matches(id: self.playlist.id) else { return }
-                self.viewModel.handleLikeStatusChange(event)
-            }
-        }
     }
 
     private func content(_ detail: PlaylistDetail) -> some View {

@@ -49,7 +49,7 @@ extension LibraryMutationSerialTests {
             let target = songs[targetIndex]
             self.mockClient.songResponses[target.videoId] = target
 
-            await SongActionsHelper.addToLibrary(target, playerService: playerService).value
+            await playerService.addToLibrary(song: target).value
 
             #expect(self.mockClient.editSongLibraryStatusTokens == [["mock-add"]])
             #expect(playerService.currentTrack?.videoId == songs[0].videoId)
@@ -78,7 +78,7 @@ extension LibraryMutationSerialTests {
                 await releaseMetadata.wait()
             }
 
-            let task = SongActionsHelper.addToLibrary(song, playerService: playerService)
+            let task = playerService.addToLibrary(song: song)
             await metadataStarted.wait()
             playerService.clearPlaybackForSignOut()
             await releaseMetadata.open()
@@ -107,7 +107,7 @@ extension LibraryMutationSerialTests {
                 await releaseMetadata.wait()
             }
 
-            let task = SongActionsHelper.addToLibrary(song, playerService: playerService)
+            let task = playerService.addToLibrary(song: song)
             await metadataStarted.wait()
             playerService.toggleLibraryStatus()
             await releaseMetadata.open()
@@ -136,7 +136,7 @@ extension LibraryMutationSerialTests {
             self.mockClient.songResponses[song.videoId] = song
             self.mockClient.editSongLibraryStatusErrors = [YTMusicError.networkError(underlying: URLError(.notConnectedToInternet))]
 
-            await SongActionsHelper.addToLibrary(song, playerService: playerService).value
+            await playerService.addToLibrary(song: song).value
 
             #expect(self.mockClient.editSongLibraryStatusCalled)
             #expect(!playerService.currentTrackInLibrary)
@@ -164,7 +164,7 @@ extension LibraryMutationSerialTests {
 
             playerService.toggleLibraryStatus()
             await removalStarted.wait()
-            let save = SongActionsHelper.addToLibrary(song, playerService: playerService)
+            let save = playerService.addToLibrary(song: song)
             await releaseRemoval.open()
             await save.value
 
@@ -197,7 +197,7 @@ extension LibraryMutationSerialTests {
 
             let metadata = Task { await playerService.fetchSongMetadata(videoId: current.videoId) }
             await metadataStarted.wait()
-            await SongActionsHelper.addToLibrary(saved, playerService: playerService).value
+            await playerService.addToLibrary(song: saved).value
             await releaseMetadata.open()
             await metadata.value
 
@@ -225,7 +225,7 @@ extension LibraryMutationSerialTests {
             #expect(removed)
             #expect(!playerService.currentTrackInLibrary)
 
-            await SongActionsHelper.addToLibrary(song, playerService: playerService).value
+            await playerService.addToLibrary(song: song).value
 
             #expect(self.mockClient.appliedEditSongLibraryStatusTokens == [["mock-remove"], ["mock-add"]])
             #expect(playerService.currentTrackInLibrary)
@@ -248,7 +248,7 @@ extension LibraryMutationSerialTests {
             let row = Song(id: saved.id, title: saved.title, artists: [], videoId: saved.videoId)
             self.mockClient.shouldThrowError = URLError(.notConnectedToInternet)
 
-            await SongActionsHelper.addToLibrary(row, playerService: playerService).value
+            await playerService.addToLibrary(song: row).value
 
             #expect(!self.mockClient.editSongLibraryStatusCalled)
             #expect(playerService.queue[1].isInLibrary == true)
@@ -266,8 +266,8 @@ extension LibraryMutationSerialTests {
             )
             self.mockClient.songResponses[song.videoId] = song
 
-            await SongActionsHelper.addToLibrary(song, playerService: playerService).value
-            await SongActionsHelper.addToLibrary(song, playerService: playerService).value
+            await playerService.addToLibrary(song: song).value
+            await playerService.addToLibrary(song: song).value
 
             #expect(self.mockClient.appliedEditSongLibraryStatusTokens == [["mock-add"], ["mock-add"]])
         }

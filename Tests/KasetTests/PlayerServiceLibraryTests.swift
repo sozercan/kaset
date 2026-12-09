@@ -105,7 +105,7 @@ struct PlayerServiceLibraryTests { // swiftlint:disable:this type_body_length
         let song = TestFixtures.makeSong(id: "stale-like-cache-video")
         self.playerService.currentTrack = song
         self.playerService.currentTrackLikeStatus = .indifferent
-        self.playerService.songLikeStatusManager.setCachedStatus(.like, for: song.videoId)
+        self.playerService.songLikeStatusManager.setStatus(.like, for: song.videoId)
         self.mockClient.shouldThrowError = YTMusicError.networkError(underlying: URLError(.notConnectedToInternet))
 
         self.playerService.likeCurrentTrack()
@@ -216,7 +216,6 @@ struct PlayerServiceLibraryTests { // swiftlint:disable:this type_body_length
         self.playerService.currentTrack = song
         self.playerService.currentTrackLikeStatus = .like
         manager.setStatus(.like, for: song.videoId)
-        let snapshot = manager.beginLikedMusicRequest()
         let metadataStarted = AsyncGate()
         let releaseMetadata = AsyncGate()
         self.mockClient.songResponses[song.videoId] = Song(
@@ -243,7 +242,6 @@ struct PlayerServiceLibraryTests { // swiftlint:disable:this type_body_length
 
         await releaseMetadata.open()
         await metadataTask.value
-        manager.finishLikedMusicRequest(snapshot)
 
         #expect(self.playerService.currentTrackLikeStatus == .indifferent)
         #expect(self.playerService.currentTrack?.likeStatus == .indifferent)
@@ -728,15 +726,19 @@ struct PlayerServiceLibraryTests { // swiftlint:disable:this type_body_length
     }
 
     @Test("Identity re-verification can keep the like request scope")
-    func identityReverificationCanKeepLikeRequestScope() {
+    func identityReverificationCanKeepLikeRequestScope() async {
         let manager = self.playerService.songLikeStatusManager
-        let initialScope = manager.requestScopeGeneration
+        let gate = AsyncGate()
+        self.mockClient.beforeRateSongReturn = { _, _ in await gate.wait() }
+        let rating = manager.enqueueRating(TestFixtures.makeSong(id: "identity-scope-probe"), status: .like, client: self.mockClient)
 
         self.playerService.reloadCurrentTrackForIdentitySwitch(invalidatesLikeSession: false)
-        #expect(manager.requestScopeGeneration == initialScope)
+        #expect(manager.hasPendingRating(for: "identity-scope-probe"))
 
         self.playerService.reloadCurrentTrackForIdentitySwitch()
-        #expect(manager.requestScopeGeneration == initialScope &+ 1)
+        #expect(!manager.hasPendingRating(for: "identity-scope-probe"))
+        await gate.open()
+        _ = await rating.value
     }
 
     @Test("Metadata cannot replace rollback state while a library mutation is pending")

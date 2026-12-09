@@ -307,15 +307,12 @@ struct AuthServiceTests {
         let manager = SongLikeStatusManager.shared
         let videoId = "session-expiry-cached-like"
         manager.setStatus(.like, for: videoId)
-        let requestSnapshot = manager.beginLikedMusicRequest()
 
         #expect(manager.status(for: videoId) == .like)
-        #expect(manager.matchesCurrentScope(requestSnapshot))
 
         self.authService.sessionExpired()
 
         #expect(manager.status(for: videoId) == nil)
-        #expect(manager.matchesCurrentScope(requestSnapshot) == false)
     }
 
     @Test("Guest mode transitions clear URL cache")

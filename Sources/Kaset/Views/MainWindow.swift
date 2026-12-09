@@ -165,18 +165,14 @@ struct MainWindow: View { // swiftlint:disable:this type_body_length
                     {
                         self.playerService.currentTrackLikeStatus = event.status
                     }
-
-                    if self.navigationSelection != .likedMusic {
-                        self.likedMusicViewModel?.handleLikeStatusChange(event)
-                    }
                 }
             }
             .onChange(of: self.appIntentsLibrary, initial: true) { _, library in
                 guard let library else { return }
                 AppIntentsBridge.shared.updateLibrary(library)
             }
-            .onChange(of: self.libraryViewModel?.currentAccountScopeGeneration) { oldGeneration, _ in
-                guard oldGeneration != nil else { return }
+            .onChange(of: self.libraryViewModel?.currentAccountScope) { oldScope, _ in
+                guard oldScope != nil else { return }
                 AppIntentsBridge.shared.updateLibrary(.empty)
             }
     }
@@ -329,7 +325,7 @@ struct MainWindow: View { // swiftlint:disable:this type_body_length
                 navigationSelection: self.$navigationSelection,
                 selectedPinnedItem: self.$selectedSidebarPinnedItem,
                 navigationPaths: self.$pinnedNavigationPaths,
-                committedRemovalGenerations: self.sidebarPinnedItemsManager.committedRemovalGenerations
+                pinnedContentIds: Set(self.sidebarPinnedItemsManager.items.map(\.contentId))
             ))
             .onChange(of: self.authService.state) { oldState, newState in
                 self.handleAuthStateChange(oldState: oldState, newState: newState)
@@ -1033,7 +1029,7 @@ private struct PinnedNavigationPathLifecycleModifier: ViewModifier {
     @Binding var navigationSelection: NavigationItem?
     @Binding var selectedPinnedItem: SidebarPinnedItem?
     @Binding var navigationPaths: [String: NavigationPath]
-    let committedRemovalGenerations: [String: UInt]
+    let pinnedContentIds: Set<String>
 
     func body(content: Content) -> some View {
         content
@@ -1046,8 +1042,8 @@ private struct PinnedNavigationPathLifecycleModifier: ViewModifier {
                 guard oldContentId != newContentId, let oldContentId else { return }
                 self.navigationPaths.removeValue(forKey: oldContentId)
             }
-            .onChange(of: self.committedRemovalGenerations) { oldValue, newValue in
-                for (contentId, generation) in newValue where oldValue[contentId] != generation {
+            .onChange(of: self.pinnedContentIds) { oldValue, newValue in
+                for contentId in oldValue.subtracting(newValue) {
                     self.navigationPaths.removeValue(forKey: contentId)
                 }
             }

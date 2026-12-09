@@ -390,7 +390,7 @@ extension PlayerService {
     func observeNowPlayingLikeStatus() {
         withObservationTracking {
             _ = self.currentTrack?.videoId
-            _ = self.songLikeStatusManager.cacheGeneration
+            _ = self.songLikeStatusManager.statuses
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in
                 self?.refreshCurrentTrackLikeStatusFromCache()
