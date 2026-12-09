@@ -68,7 +68,7 @@ YouTube view models follow the same pattern with `YouTubeClientProtocol` and liv
 
 ### Library State Reconciliation
 
-`LibraryViewModel` owns observable Library UI state, while `LibraryContentReconciler` owns optimistic add/remove reconciliation for eventually-consistent YouTube Music Library responses. `LibraryMutationActions` owns mutation orchestration: calling YouTube Music, invalidating stale caches, applying optimistic state, and scheduling delayed reconciliation when backend snapshots lag. This keeps pending mutation stabilization rules behind small Library interfaces instead of spreading them across view models and action helpers.
+`LibraryViewModel` owns observable Library UI state: the last backend snapshot plus one `OptimisticOverlay` per content kind, which records pending adds and removals by identity and drops each one once an authoritative refresh reflects it. `LibraryMutationActions` owns mutation orchestration: calling YouTube Music, invalidating stale caches, applying optimistic state to every model registered with `LibraryMutationBroadcaster`, scheduling one delayed refresh, and cancelling tracked work at account boundaries (see ADR-0031). `SongLikeStatusManager` uses the same overlay to show pending likes in Liked Music.
 
 ### YouTube Ask State Boundary
 
@@ -338,7 +338,7 @@ Manages user-curated Favorites section on Home view:
 - **Scope**: SHA-256-derived from a local canonical owner UUID plus the selected primary/brand account ID; guest is separate
 - **Owner identity**: A local owner UUID is bound to hashed auth and email fingerprints in `UserDefaults` plus an atomic Application Support backup manifest; raw credentials and email are never persisted, while account IDs remain only for scope derivation and migration bookkeeping
 - **Format**: JSON-encoded `[FavoriteItem]`
-- **Writes**: Debounced async; flushed before account switch
+- **Writes**: Atomic and synchronous on every mutation
 - **Account discovery**: Credential aliases remain inactive until a matching email corroborates the owner in the current auth generation; staged prepare/commit/finalize migration reconciles auth and email fingerprints, and persisted pending-finalization records resume interrupted cleanup
 - **Reads**: Deferred until account discovery selects a scope; signed-out state has no persistence target
 - **Upgrade**: Old shared `favorites.json` is claimed by the first resolved scope, and every prior `favorites-<accountId>.json` file in the verified account list is atomically claimed by its corresponding opaque scope so interrupted cleanup cannot replay it into another user
@@ -449,10 +449,10 @@ Caches and syncs like/dislike status for songs:
 |--------|-------------|
 | `status(for:)` | Get cached status for video ID or Song |
 | `isLiked(_:)` | Check if song is liked |
-| `setStatus(_:for:)` | Update cache (optimistic update) |
-| `rate(_:status:)` | Sync rating with YouTube Music API |
+| `setStatus(_:for:)` | Update cache from a server response (ignored while a rating is pending) |
+| `enqueueRating(_:status:...)` | Apply optimistically and send the rating after any earlier one for the same song |
 
-**Optimistic Updates**: Updates cache immediately, rolls back on API failure.
+**Optimistic Updates**: Updates cache immediately, rolls back on API failure or session invalidation.
 
 ### URLHandler
 
@@ -1148,7 +1148,7 @@ Reusable components used across the app:
 | `InteractiveCardStyle` | Hover/press effects for cards |
 | `NavigationDestinationsModifier` | Centralized navigation destination handling |
 | `ShareContextMenu` | Context menu for sharing content |
-| `StartRadioContextMenu` | Context menu for starting radio/mix |
+| `ItemContextMenu` / `SongContextMenu` | Shared per-item context menus (ADR-0039) |
 | `FavoritesSection` | Horizontal scrolling favorites row |
 | `FavoritesContextMenu` | Context menu for favorites management |
 | `SongActionsHelper` | Common song action handlers |

@@ -19,7 +19,6 @@ extension LibraryMutationSerialTests {
                 client: self.mockClient,
                 libraryViewModel: self.libraryViewModel
             )
-            SongActionsHelper.artistLibraryReconciliationRetryDelays = [.milliseconds(1), .milliseconds(1)]
         }
 
         private func awaitArtistReconciliation(refreshes expectedRefreshCount: Int = 1) async {
@@ -270,7 +269,7 @@ extension LibraryMutationSerialTests {
             #expect(self.mockClient.subscribeToArtistIds.first == "UC-channel-123")
             #expect(self.mockClient.getLibraryContentCalled == true)
             #expect(self.viewModel.artistDetail?.isSubscribed == true)
-            #expect(self.libraryViewModel.libraryArtistIds == Set(["UC-channel-123"]))
+            #expect(Set(self.libraryViewModel.artists.map(\.id)) == Set(["UC-channel-123"]))
             #expect(self.libraryViewModel.isInLibrary(artistId: "UC-channel-123") == true)
             #expect(self.libraryViewModel.artists.first?.id == "UC-channel-123")
         }
@@ -325,7 +324,7 @@ extension LibraryMutationSerialTests {
             #expect(self.mockClient.unsubscribeFromArtistIds.first == "UC-channel-123")
             #expect(self.mockClient.getLibraryContentCalled == true)
             #expect(self.viewModel.artistDetail?.isSubscribed == false)
-            #expect(self.libraryViewModel.libraryArtistIds.isEmpty)
+            #expect(self.libraryViewModel.artists.isEmpty)
             #expect(self.libraryViewModel.isInLibrary(artistId: "UC-channel-123") == false)
             #expect(self.libraryViewModel.artists.isEmpty)
         }

@@ -249,6 +249,6 @@ struct Sidebar: View {
         .frame(width: 220)
         .environment(authService)
         .environment(PlayerService())
-        .environment(SidebarPinnedItemsManager(skipLoad: true))
+        .environment(SidebarPinnedItemsManager(fileURL: nil))
         .environment(PodcastsAvailabilityService())
 }

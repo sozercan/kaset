@@ -1439,7 +1439,7 @@ by, and Music metadata provided by.
 
 Kaset's [Song model](../Sources/Kaset/Models/Song.swift),
 [SongMetadataParser](../Sources/Kaset/Services/API/Parsers/SongMetadataParser.swift),
-and [song context menus](../Sources/Kaset/Views/SharedViews/SongContextMenus.swift)
+and [song context menus](../Sources/Kaset/Views/SharedViews/SongContextMenu.swift)
 do not expose credits. The browse ID comes from navigation and cannot be
 constructed from the video ID. Credit titles can be localized or unfamiliar;
 the observed four roles are not an exhaustive schema. Credits require a

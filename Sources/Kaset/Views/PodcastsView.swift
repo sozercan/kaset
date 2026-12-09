@@ -312,7 +312,7 @@ struct PodcastShowView: View {
             .frame(width: 180, height: 180)
             .clipShape(RoundedRectangle(cornerRadius: 12))
             .contextMenu {
-                FavoritesContextMenu.menuItem(for: self.show, manager: self.favoritesManager)
+                FavoritesContextMenu(item: .podcastShow(self.show))
             }
 
             VStack(alignment: .leading, spacing: 8) {
