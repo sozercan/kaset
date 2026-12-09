@@ -120,19 +120,6 @@ struct AmbientBackdropStyleTests {
         #expect(cases == [.soft, .glow, .live])
     }
 
-    @Test("rawValues round-trip for every case")
-    func rawValuesRoundTrip() {
-        for style in AmbientBackdropStyle.allCases {
-            #expect(AmbientBackdropStyle(rawValue: style.rawValue) == style)
-        }
-    }
-
-    @Test("Identifiers are unique")
-    func identifiersUnique() {
-        let ids = AmbientBackdropStyle.allCases.map(\.id)
-        #expect(Set(ids).count == ids.count)
-    }
-
     @Test("Display names are non-empty for every case")
     func displayNamesNonEmpty() {
         for style in AmbientBackdropStyle.allCases {

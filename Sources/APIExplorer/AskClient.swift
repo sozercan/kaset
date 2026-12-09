@@ -124,7 +124,7 @@ enum Ask {
             visited += 1
             switch value {
             case let .object(object):
-                if case let .bool(state)? = object["responseContext"]?.objectValue?["mainAppWebResponseContext"]?.objectValue?["loggedOut"] {
+                if case let .bool(state)? = object["responseContext"]?["mainAppWebResponseContext"]?["loggedOut"] {
                     states.insert(state)
                 }
                 object.values.forEach { walk($0, depth: depth + 1) }

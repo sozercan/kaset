@@ -5,16 +5,11 @@ import SwiftUI
 final class VideoWindowController {
     static let shared = VideoWindowController()
 
+    private static let frameAutosaveKey = "KasetVideoWindow"
+
     private var window: NSWindow?
-    private var hostingView: NSHostingView<AnyView>?
-
     private weak var playerService: PlayerService?
-
     private var isClosing = false
-
-    private let frameAutosaveKey = "KasetVideoWindow"
-
-    private init() {}
 
     func show(
         playerService: PlayerService,
@@ -37,35 +32,20 @@ final class VideoWindowController {
             .environment(webKitManager)
             .environment(authService)
 
-        let hostingView = NSHostingView(rootView: AnyView(contentView))
-        self.hostingView = hostingView
-
-        let defaultRect = NSRect(x: 0, y: 0, width: 480, height: 270)
-        let window = NSWindow(
-            contentRect: defaultRect,
+        let window = DetachedVideoWindow.make(
+            contentView: NSHostingView(rootView: contentView),
+            contentSize: NSSize(width: 480, height: 270),
             styleMask: [.titled, .closable, .resizable, .fullSizeContentView],
-            backing: .buffered,
-            defer: false
+            title: "Video",
+            identifier: AccessibilityID.VideoWindow.container
         )
-
-        window.contentView = hostingView
-        window.isReleasedWhenClosed = false
-        window.title = "Video"
-        window.titlebarAppearsTransparent = true
-        window.titleVisibility = .hidden
-        window.isMovableByWindowBackground = true
         window.level = .normal
         window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         window.aspectRatio = NSSize(width: 16, height: 9)
         window.minSize = NSSize(width: 160, height: 90)
-        window.backgroundColor = .black
-
-        window.setFrameAutosaveName(self.frameAutosaveKey)
-
-        window.identifier = NSUserInterfaceItemIdentifier(AccessibilityID.VideoWindow.container)
-
-        if !window.setFrameUsingName(self.frameAutosaveKey) {
-            self.positionAtDefaultLocation(window: window)
+        window.setFrameAutosaveName(Self.frameAutosaveKey)
+        if !window.setFrameUsingName(Self.frameAutosaveKey) {
+            DetachedVideoWindow.positionAtDefaultLocation(window)
         }
 
         window.orderFront(nil)
@@ -83,17 +63,11 @@ final class VideoWindowController {
     }
 
     func close() {
-        guard !self.isClosing else { return }
-        guard let window = self.window else { return }
-
+        guard !self.isClosing, let window = self.window else { return }
         self.isClosing = true
-
         NotificationCenter.default.removeObserver(self, name: NSWindow.willCloseNotification, object: window)
-
-        window.saveFrame(usingName: self.frameAutosaveKey)
-
+        window.saveFrame(usingName: Self.frameAutosaveKey)
         self.performCleanup()
-
         window.close()
     }
 
@@ -102,7 +76,7 @@ final class VideoWindowController {
         self.isClosing = true
 
         if let window = notification.object as? NSWindow {
-            window.saveFrame(usingName: self.frameAutosaveKey)
+            window.saveFrame(usingName: Self.frameAutosaveKey)
         }
 
         self.performCleanup()
@@ -114,26 +88,8 @@ final class VideoWindowController {
 
     private func performCleanup() {
         self.playerService?.presentation.videoWindowDidClose()
-
         SingletonPlayerWebView.shared.updateDisplayMode(.hidden)
-
         self.window = nil
-        self.hostingView = nil
-
         self.isClosing = false
-    }
-
-    private func positionAtDefaultLocation(window: NSWindow) {
-        guard let screen = NSScreen.main else { return }
-        let screenFrame = screen.visibleFrame
-        let windowSize = window.frame.size
-        let padding: CGFloat = 40
-
-        let origin = NSPoint(
-            x: screenFrame.maxX - windowSize.width - padding,
-            y: screenFrame.maxY - windowSize.height - padding
-        )
-
-        window.setFrameOrigin(origin)
     }
 }
