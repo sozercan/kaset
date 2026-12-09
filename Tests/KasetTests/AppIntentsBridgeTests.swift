@@ -55,7 +55,6 @@ struct AppIntentsBridgeTests {
 
     private func resetSingletonPlayer() {
         SingletonPlayerWebView.shared.tearDown()
-        SingletonPlayerWebView.shared.currentVideoId = nil
     }
 
     @Test("Not ready before configuration, startup, or while auth initializes")
@@ -136,7 +135,8 @@ struct AppIntentsBridgeTests {
         #expect(NowPlayingManager.hasTransportTarget(player: loaded, routesToYouTubeVideo: false))
 
         let restored = PlayerService()
-        restored.pendingPlayVideoId = "restored"
+        restored.currentTrack = TestFixtures.makeSong(id: "restored")
+        restored.binding = .deferred(resumeAt: 0)
         #expect(NowPlayingManager.hasTransportTarget(player: restored, routesToYouTubeVideo: false))
     }
 

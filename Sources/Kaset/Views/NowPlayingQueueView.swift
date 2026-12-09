@@ -69,7 +69,7 @@ struct NowPlayingQueueView: View {
                             position: Self.position(of: index, currentIndex: currentIndex),
                             isPlaying: self.playerService.isPlaying,
                             onPlay: { self.play(entry) },
-                            onRemove: { self.playerService.removeFromQueue(entryIDs: [entry.id]) }
+                            onRemove: { self.playerService.queueEditor.removeFromQueue(entryIDs: [entry.id]) }
                         )
                         .id(entry.id)
                     }

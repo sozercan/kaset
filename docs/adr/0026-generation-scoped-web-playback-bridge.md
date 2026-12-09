@@ -2,7 +2,9 @@
 
 ## Status
 
-Accepted
+Accepted. Amended for YouTube Music by the load-token bridge described in
+"Amendment: YouTube Music load tokens" below; the document-generation design
+remains in force for regular YouTube.
 
 ## Context
 
@@ -126,3 +128,31 @@ YouTube SPA reconciliation.
   ended callbacks are rejected at the script boundary in this increment.
 - Any new script that posts to a playback message handler must include the
   document generation or its messages will be rejected by design.
+
+## Amendment: YouTube Music load tokens
+
+The YouTube Music player replaced document generations with a per-load token,
+which keeps the same guarantee with less state.
+
+- Every explicit music load creates a `MusicWebLoad` with a fresh random token,
+  the requested video, its start position, and whether playback is wanted.
+  `PlayerService.binding` (`idle`, `deferred`, `loading`, `loaded`) is the only
+  record of which load the page is allowed to report for.
+- The token reaches the page as `window.__kasetLoad = {token, playing}` through
+  the document-start bootstrap for full loads, or through the router script for
+  in-page navigation. Every state and ended message carries it.
+- `SingletonPlayerWebView` accepts a message only from its current WebView's
+  main frame on `https://music.youtube.com`. `MusicWebSync` then ignores state
+  and ended events whose token is not the current load's token. A load is
+  confirmed only when a matching state reports the requested video with ready
+  media.
+- Main-frame navigations that Kaset did not start are cancelled, except
+  fragment-only changes. While Kaset's own navigation is in progress, the music
+  origin and the trusted consent and sign-in intermediaries are allowed.
+- Navigation failure, teardown, and content-process termination are handled by
+  moving the binding (to `deferred` for retry, or by reloading at the last
+  content position), not by tracking navigation objects.
+
+Late events from an outgoing document carry the previous token and are
+dropped. Same-document drift to a different video under the current token still
+reaches native reconciliation.

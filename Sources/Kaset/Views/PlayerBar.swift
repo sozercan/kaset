@@ -76,7 +76,7 @@ struct PlayerBar: View { // swiftlint:disable:this type_body_length
             self.seekController.clearHold(playerService: self.playerService)
         }
         .onChange(of: self.playerService.artistNavigationRequest) { _, request in
-            guard let request, self.playerService.consumeArtistNavigationRequest(request) else { return }
+            guard let request, self.playerService.presentation.consumeArtistNavigationRequest(request) else { return }
             self.openCurrentArtist()
         }
         .onChange(of: self.playerService.isShowingAd) { _, isShowingAd in
@@ -773,7 +773,7 @@ struct PlayerBar: View { // swiftlint:disable:this type_body_length
         return PlayerBarIconButton(
             action: {
                 HapticService.toggle()
-                _ = player.toggleMiniPlayer(mode: .switchFromMainWindow)
+                _ = player.presentation.toggleMiniPlayer(mode: .switchFromMainWindow)
             },
             isSelected: self.playerService.isMiniPlayerVisible,
             accessibilityID: AccessibilityID.PlayerBar.miniPlayerButton,
@@ -811,7 +811,7 @@ struct PlayerBar: View { // swiftlint:disable:this type_body_length
             client: self.playerService.ytMusicClient,
             libraryToggle: SongLibraryToggle(
                 isInLibrary: self.playerService.currentTrackInLibrary,
-                toggle: { self.playerService.toggleLibraryStatus() }
+                toggle: { self.playerService.library.toggleLibraryStatus() }
             ),
             showsGoToArtist: self.showsGoToArtist(for: track),
             showsGoToAlbum: self.showsGoToAlbum(for: track),

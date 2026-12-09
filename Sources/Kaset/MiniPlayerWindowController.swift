@@ -97,12 +97,12 @@ final class MiniPlayerWindowController {
     }
 
     func closeFromUserAction() {
-        _ = self.playerService?.closeMiniPlayer() ?? false
+        _ = self.playerService?.presentation.closeMiniPlayer() ?? false
         self.close()
     }
 
     func returnToMainWindowFromUserAction() {
-        _ = self.playerService?.closeMiniPlayer(restoringMainWindow: true) ?? false
+        _ = self.playerService?.presentation.closeMiniPlayer(restoringMainWindow: true) ?? false
         self.close()
     }
 
@@ -151,7 +151,7 @@ final class MiniPlayerWindowController {
             window.saveFrame(usingName: self.frameAutosaveKey)
         }
 
-        _ = self.playerService?.closeMiniPlayer() ?? false
+        _ = self.playerService?.presentation.closeMiniPlayer() ?? false
         self.performCleanup()
     }
 

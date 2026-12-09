@@ -117,7 +117,7 @@ struct CommandExecutorTests {
             videoId: "replacement"
         )
         await playerService.playQueue([replacement], startingAt: 0)
-        let replacementEntryIDs = playerService.queueEntryIDs
+        let replacementEntryIDs = playerService.queueEntries.map(\.id)
         client.songsSearchResponse = SearchResponse(
             items: [.song(self.makeSong(title: "Stale", artist: "Artist", videoId: "stale"))]
         )
@@ -129,7 +129,7 @@ struct CommandExecutorTests {
 
         #expect(outcome == .ignored)
         #expect(playerService.queue == [replacement])
-        #expect(playerService.queueEntryIDs == replacementEntryIDs)
+        #expect(playerService.queueEntries.map(\.id) == replacementEntryIDs)
         #expect(client.searchQueries.isEmpty)
     }
 
@@ -168,12 +168,12 @@ struct CommandExecutorTests {
             videoId: "replacement"
         )
         await playerService.playQueue([replacement], startingAt: 0)
-        let replacementEntryIDs = playerService.queueEntryIDs
+        let replacementEntryIDs = playerService.queueEntries.map(\.id)
         await releaseSearch.open()
         let outcome = await commandTask.value
 
         #expect(outcome == .ignored)
         #expect(playerService.queue == [replacement])
-        #expect(playerService.queueEntryIDs == replacementEntryIDs)
+        #expect(playerService.queueEntries.map(\.id) == replacementEntryIDs)
     }
 }

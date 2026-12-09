@@ -493,7 +493,7 @@ final class PlayVideosCommand: NSScriptCommand {
 
         logger.info("Executing play videos command with \(videoIds.count) videos starting at \(startingAt)")
         let installedQueue = MainActor.assumeIsolated {
-            playerService.installQueue(
+            playerService.queueLoader.installQueue(
                 videoIds.map(Song.placeholder(videoId:)),
                 startingAt: zeroBasedIndex,
                 deferringSmartShuffleFill: false,
@@ -503,7 +503,7 @@ final class PlayVideosCommand: NSScriptCommand {
         guard let installedQueue else { return nil }
         Task { @MainActor in
             guard SettingsManager.shared.appExperience.includesMusic else { return }
-            await playerService.startInstalledQueue(installedQueue)
+            await playerService.queueLoader.startInstalledQueue(installedQueue)
         }
         return nil
     }
@@ -537,7 +537,7 @@ final class AddToQueueCommand: NSScriptCommand {
         MainActor.assumeIsolated {
             let songs = videoIds.map(Song.placeholder(videoId:))
             if playNext {
-                playerService.insertNextInQueue(songs)
+                playerService.queueEditor.insertNextInQueue(songs)
             } else {
                 playerService.appendToQueue(songs)
             }
@@ -583,7 +583,7 @@ final class RemoveFromQueueCommand: NSScriptCommand {
                 }
             }
             guard !entryIDs.isEmpty else { return matchesPlayingEntry ? .onlyPlaying : .notFound }
-            playerService.removeFromQueue(entryIDs: entryIDs)
+            playerService.queueEditor.removeFromQueue(entryIDs: entryIDs)
             return .removed
         }
 

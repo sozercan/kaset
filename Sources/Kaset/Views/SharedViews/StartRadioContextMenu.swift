@@ -4,7 +4,7 @@ import SwiftUI
 enum StartRadioContextMenu {
     static func menuItem(for song: Song, queueEntryID: UUID? = nil, playerService: PlayerService) -> some View {
         Button {
-            let intent = playerService.beginRadioPlaybackIntent(for: song, queueEntryID: queueEntryID)
+            let intent = playerService.beginMusicPlaybackIntent()
             Task {
                 await playerService.startRadio(song: song, queueEntryID: queueEntryID, intent: intent)
             }

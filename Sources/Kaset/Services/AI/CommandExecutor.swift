@@ -5,7 +5,7 @@ import Foundation
 struct CommandExecutor {
     private struct QueueCommandOwnership {
         let playbackIntent: MusicPlaybackIntent?
-        let queueGeneration: Int?
+        let queueGeneration: UUID?
     }
 
     private struct ResolvedContentRequest {
@@ -125,10 +125,10 @@ struct CommandExecutor {
     ) async -> Outcome {
         guard !Task.isCancelled else { return .ignored }
         let playbackIntent: MusicPlaybackIntent?
-        let queueGeneration: Int?
+        let queueGeneration: UUID?
         if request.isQueueRequest, !self.playerService.queue.isEmpty {
             playbackIntent = nil
-            let submittedQueueGeneration = reservation?.queueMutationGeneration
+            let submittedQueueGeneration = reservation?.queueMutation
                 ?? self.playerService.reserveQueueMutation()
             guard self.playerService.acceptsQueueMutation(submittedQueueGeneration) else {
                 return .ignored

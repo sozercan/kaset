@@ -43,7 +43,7 @@ enum SongActionsHelper {
 
     @discardableResult
     static func addToLibrary(_ song: Song, playerService: PlayerService) -> Task<Void, Never> {
-        playerService.addToLibrary(song: song)
+        playerService.library.addToLibrary(song: song)
     }
 
     static func addSongToPlaylist(
@@ -159,7 +159,7 @@ enum SongActionsHelper {
         playerService: PlayerService,
         onConfirm: (() -> Void)? = nil
     ) {
-        let owner = playerService.currentAccountMutationOwner
+        let owner = playerService.library.accountMutationOwner
         let alert = NSAlert()
         alert.messageText = "Delete “\(playlist.title)”?"
         alert.informativeText = "This permanently deletes the playlist from YouTube Music. You can only delete playlists you created."
@@ -415,7 +415,7 @@ enum SongActionsHelper {
     }
 
     static func addToQueueNext(_ song: Song, playerService: PlayerService) {
-        playerService.insertNextInQueue([song])
+        playerService.queueEditor.insertNextInQueue([song])
         DiagnosticsLogger.ui.info("Added song to play next: \(song.title)")
     }
 
@@ -437,7 +437,7 @@ enum SongActionsHelper {
         )
         guard !preparedSongs.isEmpty else { return }
 
-        playerService.insertNextInQueue(preparedSongs)
+        playerService.queueEditor.insertNextInQueue(preparedSongs)
         DiagnosticsLogger.ui.info("Added \(preparedSongs.count) songs to play next")
     }
 

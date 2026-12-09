@@ -140,22 +140,22 @@ struct AppSourceTests {
     func experienceTeardownPreservesSavedSessionAcrossRepeatedSaves() {
         let player = PlayerService()
         let song = TestFixtures.makeSong(id: "preserve-session-song")
-        player.setQueue([song])
-        player.saveQueueForPersistence()
+        player.playbackQueue = PlaybackQueue(songs: [song])
+        player.session.save()
         player.progress = 47
         defer {
-            player.clearPlaybackForSignOut()
+            player.session.clearPlaybackForSignOut()
         }
 
-        player.tearDownForExperienceChange()
-        #expect(player.preservesSavedSessionWhileDisabled)
+        player.session.tearDownForExperienceChange()
+        #expect(player.session.preservesSavedSessionWhileDisabled)
         #expect(player.queue.isEmpty)
 
-        player.saveQueueForPersistence()
-        player.saveQueueForPersistence()
+        player.session.save()
+        player.session.save()
 
-        player.resumeAfterExperienceChange()
-        #expect(!player.preservesSavedSessionWhileDisabled)
+        player.session.resumeAfterExperienceChange()
+        #expect(!player.session.preservesSavedSessionWhileDisabled)
         #expect(player.queue.map(\.videoId) == ["preserve-session-song"])
         #expect(player.progress == 47)
     }
@@ -164,14 +164,14 @@ struct AppSourceTests {
     func signOutClearsSavedSessionAfterExperienceTeardown() {
         let player = PlayerService()
         let song = TestFixtures.makeSong(id: "signout-after-teardown")
-        player.setQueue([song])
-        player.saveQueueForPersistence()
+        player.playbackQueue = PlaybackQueue(songs: [song])
+        player.session.save()
 
-        player.tearDownForExperienceChange()
-        player.clearPlaybackForSignOut()
+        player.session.tearDownForExperienceChange()
+        player.session.clearPlaybackForSignOut()
 
         let restored = PlayerService()
-        #expect(!restored.restoreQueueFromPersistence())
+        #expect(!restored.session.restore())
         #expect(restored.queue.isEmpty)
     }
 
@@ -179,20 +179,20 @@ struct AppSourceTests {
     func disabledMusicStartupPreservesGuestOwnerScope() {
         let player = PlayerService()
         let song = TestFixtures.makeSong(id: "guest-session-song")
-        player.setQueue([song])
-        player.saveQueueForPersistence(ownerScopeOverride: PlayerService.playbackSessionScopeGuest)
+        player.playbackQueue = PlaybackQueue(songs: [song])
+        player.session.save(ownerScope: PersistedPlaybackSession.guestScope)
         defer {
-            player.clearPlaybackForSignOut()
+            player.session.clearPlaybackForSignOut()
         }
 
         let startupPlayer = PlayerService()
-        startupPlayer.loadPersistedPlaybackSessionOwnerScopeWithoutRestoring()
-        #expect(startupPlayer.preservesSavedSessionWhileDisabled)
+        startupPlayer.session.loadOwnerScopeWithoutRestoring()
+        #expect(startupPlayer.session.preservesSavedSessionWhileDisabled)
         #expect(startupPlayer.queue.isEmpty)
-        #expect(startupPlayer.restoredPlaybackSessionOwnerScope == PlayerService.playbackSessionScopeGuest)
+        #expect(startupPlayer.session.restoredOwnerScope == PersistedPlaybackSession.guestScope)
 
-        startupPlayer.clearPlaybackForGuestStartup()
-        startupPlayer.resumeAfterExperienceChange()
+        startupPlayer.session.clearPlaybackForGuestStartup()
+        startupPlayer.session.resumeAfterExperienceChange()
         #expect(startupPlayer.queue.map(\.videoId) == ["guest-session-song"])
     }
 }

@@ -245,7 +245,7 @@ struct PlaylistContextMenu: View {
     private func toggleLibrary(isInLibrary: Bool) {
         guard !self.isUpdatingLibrary else { return }
         self.isUpdatingLibrary = true
-        let owner = self.playerService.currentAccountMutationOwner
+        let owner = self.playerService.library.accountMutationOwner
         Task { @MainActor in
             defer { self.isUpdatingLibrary = false }
             guard self.playerService.acceptsAccountMutationOwner(owner),

@@ -460,7 +460,7 @@ struct PlaylistDetailView: View {
             await self.viewModel.loadAllRemaining()
             await self.viewModel.waitForTrackRemovalToFinish()
 
-            guard self.playerService.isCurrentQueueLoad(loadGeneration) else { return }
+            guard self.playerService.queueLoader.isCurrentQueueLoad(loadGeneration) else { return }
 
             let fullTracks = self.playableTracks(
                 self.viewModel.playlistDetail?.tracks ?? [],
@@ -470,8 +470,8 @@ struct PlaylistDetailView: View {
                 after: cleanedTracks,
                 in: fullTracks
             )
-            self.playerService.appendOriginalTracks(remaining)
-            await self.playerService.endQueueLoading(loadGeneration)
+            self.playerService.queueLoader.appendOriginalTracks(remaining)
+            await self.playerService.queueLoader.endQueueLoading(loadGeneration)
         }
     }
 

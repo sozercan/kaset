@@ -36,13 +36,13 @@ struct QueueSidePanelView: View {
                         }
                     },
                     onReorder: { entryID, beforeEntryID in
-                        self.playerService.reorderQueue(entryID: entryID, before: beforeEntryID)
+                        self.playerService.queueEditor.reorderQueue(entryID: entryID, before: beforeEntryID)
                     },
                     onRemove: { entryID in
-                        self.playerService.removeFromQueue(entryIDs: [entryID])
+                        self.playerService.queueEditor.removeFromQueue(entryIDs: [entryID])
                     },
                     onStartRadio: { entry in
-                        let intent = self.playerService.beginRadioPlaybackIntent(for: entry.song, queueEntryID: entry.id)
+                        let intent = self.playerService.beginMusicPlaybackIntent()
                         Task {
                             await self.playerService.startRadio(song: entry.song, queueEntryID: entry.id, intent: intent)
                         }
@@ -705,7 +705,7 @@ private struct QueueSidePanelHeader: View {
             Group {
                 Button {
                     guard self.playerService.queueHasDuplicateEntries else { return }
-                    self.playerService.removeDuplicateQueueEntries()
+                    self.playerService.queueEditor.removeDuplicateQueueEntries()
                 } label: {
                     Image(systemName: "arrow.triangle.merge")
                         .font(.system(size: 12, weight: .medium))
@@ -721,7 +721,7 @@ private struct QueueSidePanelHeader: View {
             .accessibilityIdentifier(AccessibilityID.Queue.removeDuplicatesButton)
 
             Button {
-                self.playerService.toggleQueueDisplayMode()
+                self.playerService.presentation.toggleQueueDisplayMode()
             } label: {
                 Label(String(localized: "Done"), systemImage: "checkmark")
                     .font(.system(size: 12))

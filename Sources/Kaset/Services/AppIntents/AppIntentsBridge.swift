@@ -156,13 +156,13 @@ final class AppIntentsBridge {
         guard self.isReady, let playerService, let track = playerService.currentTrack else {
             throw AppIntentsError.nothingPlaying
         }
-        guard playerService.canPerformAccountMutation else {
+        guard playerService.library.canPerformAccountMutation else {
             throw AppIntentsError.signInRequired
         }
         let isPending = playerService.songLikeStatusManager.hasPendingRating(for: track.videoId)
         guard playerService.currentTrackLikeStatus != status || isPending else { return track }
 
-        guard let rating = playerService.rateCurrentTrack(status), await rating.value == status else {
+        guard let rating = playerService.library.rateCurrentTrack(status), await rating.value == status else {
             throw AppIntentsError.ratingFailed(title: track.title)
         }
         return track

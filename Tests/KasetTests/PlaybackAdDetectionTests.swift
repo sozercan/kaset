@@ -284,7 +284,7 @@ struct PlaybackAdDetectionTests {
         #expect(!context.evaluateScript("lastState().isAd").toBool())
     }
 
-    @Test("Ended events retain ad classification", arguments: [false, true], [false, true])
+    @Test("Ad endings are never reported as content endings", arguments: [false, true], [false, true])
     func adEndsAreNotContentEnds(isMusic: Bool, signalClearsFirst: Bool) throws {
         let context = try self.makeContext(isMusic: isMusic)
         try self.evaluate(
@@ -297,17 +297,19 @@ struct PlaybackAdDetectionTests {
         }
         try self.evaluate("postedMessages = []; video.ended = true; fireVideoEvent('ended');", in: context)
 
-        #expect(context.evaluateScript(
-            "postedMessages.filter(function(message) { return message.type === '\(isMusic ? "TRACK_ENDED" : "VIDEO_ENDED")'; })[0].isAd"
-        ).toBool())
+        let ended = "postedMessages.filter(function(message) { return message.type === '\(isMusic ? "TRACK_ENDED" : "VIDEO_ENDED")'; })"
+        if isMusic {
+            #expect(context.evaluateScript("\(ended).length").toInt32() == 0)
+        } else {
+            #expect(context.evaluateScript("\(ended)[0].isAd").toBool())
+        }
     }
 
-    @Test("Music ad metadata does not consume the first content update")
+    @Test("Music ad state clears once the ad class is removed")
     func musicMetadataWaitsForContent() throws {
         let context = try self.makeContext(isMusic: true)
         try self.evaluate("moviePlayer.classes['ad-showing'] = true;", in: context)
         try self.installObserver(isMusic: true, in: context)
-        #expect(!context.evaluateScript("lastState().trackChanged").toBool())
 
         try self.evaluate(
             """
@@ -317,10 +319,9 @@ struct PlaybackAdDetectionTests {
             in: context
         )
         #expect(!context.evaluateScript("lastState().isAd").toBool())
-        #expect(context.evaluateScript("lastState().trackChanged").toBool())
     }
 
-    @Test("Music ad creatives do not create content metadata transitions")
+    @Test("Music ad creatives report ad state until content returns")
     func musicAdCreativeMetadata() throws {
         let context = try self.makeContext(isMusic: true)
         try self.installObserver(isMusic: true, in: context)
@@ -334,7 +335,6 @@ struct PlaybackAdDetectionTests {
             in: context
         )
         #expect(context.evaluateScript("lastState().isAd").toBool())
-        #expect(!context.evaluateScript("lastState().trackChanged").toBool())
 
         try self.evaluate(
             """
@@ -345,7 +345,6 @@ struct PlaybackAdDetectionTests {
             in: context
         )
         #expect(!context.evaluateScript("lastState().isAd").toBool())
-        #expect(!context.evaluateScript("lastState().trackChanged").toBool())
     }
 
     @Test("Music waits for content metadata after an early ad-end event", arguments: [false, true], [false, true])
@@ -370,7 +369,6 @@ struct PlaybackAdDetectionTests {
             try self.installObserver(isMusic: true, in: context)
         }
         #expect(context.evaluateScript("lastState().isAd").toBool())
-        #expect(!context.evaluateScript("lastState().trackChanged").toBool())
 
         if textReturnsFirst {
             try self.evaluate(
@@ -381,7 +379,6 @@ struct PlaybackAdDetectionTests {
         try self.evaluate("musicApi.presentingType = 1; musicApi.fire('onAdEnd');", in: context)
 
         #expect(context.evaluateScript("lastState().isAd").toBool())
-        #expect(!context.evaluateScript("lastState().trackChanged").toBool())
 
         try self.evaluate(
             """
@@ -394,7 +391,6 @@ struct PlaybackAdDetectionTests {
             in: context
         )
         #expect(!context.evaluateScript("lastState().isAd").toBool())
-        #expect(context.evaluateScript("lastState().trackChanged").toBool() == startsDuringAd)
         #expect(context.evaluateScript("lastState().videoId").toString() == "content")
         #expect(context.evaluateScript("lastState().title").toString() == "Song")
     }
@@ -417,9 +413,6 @@ struct PlaybackAdDetectionTests {
         )
 
         #expect(!context.evaluateScript("lastState().isAd").toBool())
-        if isMusic {
-            #expect(context.evaluateScript("lastState().trackChanged").toBool())
-        }
         #expect(context.evaluateScript("lastState().videoId").toString() == "next")
     }
 
@@ -445,7 +438,9 @@ struct PlaybackAdDetectionTests {
         )
         let isAd = context.evaluateScript("lastState().isAd").toBool()
         let hasReadyMedia = context.evaluateScript("lastState().hasReadyMedia").toBool()
-        #expect(context.evaluateScript("video.__kasetBoundVideoId").toString() == "creative")
+        if !isMusic {
+            #expect(context.evaluateScript("video.__kasetBoundVideoId").toString() == "creative")
+        }
         #expect(isAd)
         let standaloneDetection = """
         (function() {
@@ -454,12 +449,7 @@ struct PlaybackAdDetectionTests {
         })();
         """
         #expect(context.evaluateScript(standaloneDetection).toBool())
-        if isMusic {
-            #expect(!SingletonPlayerWebView.isAuthoritativePlaybackSample(
-                hasReadyMedia: hasReadyMedia,
-                isShowingAd: isAd
-            ))
-        } else {
+        if !isMusic {
             let controller = MockYouTubeWatchPlaybackController()
             let player = YouTubePlayerService(playbackController: controller)
             defer { player.stop() }
@@ -532,11 +522,10 @@ struct PlaybackAdDetectionTests {
             in: context
         )
 
-        #expect(context.evaluateScript("video.__kasetBoundVideoId").toString() == "creative-two")
-        #expect(context.evaluateScript("lastState().isAd").toBool())
-        if isMusic {
-            #expect(!context.evaluateScript("lastState().trackChanged").toBool())
+        if !isMusic {
+            #expect(context.evaluateScript("video.__kasetBoundVideoId").toString() == "creative-two")
         }
+        #expect(context.evaluateScript("lastState().isAd").toBool())
 
         try self.evaluate(
             """
@@ -549,7 +538,9 @@ struct PlaybackAdDetectionTests {
             in: context
         )
         #expect(!context.evaluateScript("lastState().isAd").toBool())
-        #expect(context.evaluateScript("video.__kasetBoundVideoId").toString() == "content")
+        if !isMusic {
+            #expect(context.evaluateScript("video.__kasetBoundVideoId").toString() == "content")
+        }
     }
 
     @Test("Recovery seeks wait for content when only the player API identifies an ad")
@@ -571,7 +562,7 @@ struct PlaybackAdDetectionTests {
 
     private func installObserver(isMusic: Bool, in context: JSContext) throws {
         try self.evaluate(
-            isMusic ? SingletonPlayerWebView.observerScript : YouTubeWatchWebView.observerScript,
+            isMusic ? MusicObserverScript.source : YouTubeWatchWebView.observerScript,
             in: context
         )
     }

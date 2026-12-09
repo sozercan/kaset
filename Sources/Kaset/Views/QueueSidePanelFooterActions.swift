@@ -47,20 +47,20 @@ struct QueueFooterActions: View {
                     systemImage: "arrow.uturn.backward",
                     helpText: String(localized: "Undo the last queue change."),
                     accessibilityLabel: String(localized: "Undo"),
-                    isEnabled: self.playerService.canUndoQueue
+                    isEnabled: self.playerService.queueEditor.canUndo
                 ) {
                     let intent = self.playerService.beginMusicPlaybackIntent()
-                    Task { await self.playerService.undoQueue(intent: intent) }
+                    Task { await self.playerService.queueEditor.undoQueue(intent: intent) }
                 }
 
                 QueueFooterIconButton(
                     systemImage: "arrow.uturn.forward",
                     helpText: String(localized: "Redo the last undone queue change."),
                     accessibilityLabel: String(localized: "Redo"),
-                    isEnabled: self.playerService.canRedoQueue
+                    isEnabled: self.playerService.queueEditor.canRedo
                 ) {
                     let intent = self.playerService.beginMusicPlaybackIntent()
-                    Task { await self.playerService.redoQueue(intent: intent) }
+                    Task { await self.playerService.queueEditor.redoQueue(intent: intent) }
                 }
             }
 
@@ -116,7 +116,7 @@ struct QueueFooterActions: View {
         guard self.authService.hasPersonalAccount, !self.isSavingPlaylist else { return }
         let songs = self.playerService.queue
         guard !songs.isEmpty else { return }
-        let owner = self.playerService.currentAccountMutationOwner
+        let owner = self.playerService.library.accountMutationOwner
 
         let alert = NSAlert()
         alert.messageText = "Save Queue to Playlist"
@@ -165,7 +165,7 @@ struct QueueFooterActions: View {
         defer { self.isSavingPlaylist = false }
 
         do {
-            _ = try await self.playerService.saveQueueAsPlaylist(
+            _ = try await self.playerService.library.saveQueueAsPlaylist(
                 title: title,
                 songs: songs,
                 owner: owner

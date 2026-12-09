@@ -1,701 +1,221 @@
-// swiftlint:disable file_length
-
+import CoreGraphics
 import Foundation
 import Observation
-import os
-
-enum NativeQueueMaintenanceContext {
-    @TaskLocal static var isApplyingQueueMutation = false
-}
 
 @MainActor
 @Observable
-// swiftlint:disable:next type_body_length
-final class PlayerService: NSObject, PlayerServiceProtocol {
-    @ObservationIgnored var currentWebPlaybackVideoId: @MainActor () -> String? = {
-        SingletonPlayerWebView.shared.currentVideoId
-    }
-
-    @ObservationIgnored var currentMusicPlaybackSnapshot: @MainActor () async -> SingletonPlayerWebView.PlaybackSnapshot? = {
-        await SingletonPlayerWebView.shared.currentPlaybackSnapshot()
-    }
-
-    @ObservationIgnored var applyMusicPlaybackVolume: @MainActor (Double) -> Void = {
-        SingletonPlayerWebView.shared.setVolume($0)
-    }
-
-    @ObservationIgnored var smartShuffleFeatureEnabled: @MainActor () -> Bool = {
-        SettingsManager.shared.smartShuffleEnabled
-    }
-
-    @ObservationIgnored var smartShuffleConfigProvider: @MainActor () -> SmartShuffleConfig = {
-        SmartShuffleConfig(
-            suggestEveryN: SettingsManager.shared.smartShuffleSuggestEveryN,
-            burst: SettingsManager.shared.smartShuffleBurst,
-            suggestionsAhead: SettingsManager.shared.smartShuffleSuggestionsAhead
-        )
-    }
-
-    @ObservationIgnored var queuePersistenceDefaults: UserDefaults = .standard
-
-    @ObservationIgnored var onMusicPlaybackNavigationRequested: ((String, Bool) -> Void)?
-
-    @ObservationIgnored private(set) var currentMusicPlaybackOccurrence: MusicPlaybackOccurrence?
-
-    @ObservationIgnored private var nativeMusicPlaybackGeneration: UInt64 = 0
-    @ObservationIgnored private var lastClaimedNativeMusicPlaybackGeneration: UInt64 = 0
-    @ObservationIgnored private var lastClaimedWebMusicPlaybackOccurrence: MusicPlaybackOccurrence?
-
-    var currentNativeMusicPlaybackGeneration: UInt64 {
-        self.currentMusicPlaybackOccurrence?.nativeGeneration ?? self.nativeMusicPlaybackGeneration
-    }
+final class PlayerService {
+    typealias PlaybackState = MusicPlaybackState
+    typealias RepeatMode = MusicRepeatMode
+    typealias ShuffleMode = MusicShuffleMode
+    typealias MiniPlayerMode = PlayerPresentation.MiniPlayerMode
+    typealias MiniPlayerPanel = PlayerPresentation.MiniPlayerPanel
 
     static var shared: PlayerService?
-    enum PlaybackState: Equatable {
-        case idle
-        case loading
-        case playing
-        case paused
-        case buffering
-        case ended
-        case error(String)
-
-        var isPlaying: Bool {
-            self == .playing
-        }
-    }
-
-    enum RepeatMode {
-        case off
-        case all
-        case one
-    }
-
-    enum ShuffleMode: String, CaseIterable, Codable {
-        case off
-        case on
-        case smart
-    }
-
-    enum MiniPlayerMode: Equatable {
-        case auxiliary
-        case switchFromMainWindow
-    }
-
-    enum MiniPlayerPanel: Equatable {
-        case compact
-        case expanded
-        case lyrics
-    }
 
     var state: PlaybackState = .idle
-
-    var shouldResumeAfterInterruption = false
-    var isStoppingPlayback = false
-
-    var isAwaitingPlaybackConfirmation = false
-    var isExplicitPauseIntentActive = false
-
-    var currentTrack: Song? {
-        didSet {
-            self.driveNowPlayingTracklistProvider()
-        }
-    }
-
-    @ObservationIgnored private var durationObservation: (videoId: String, duration: TimeInterval)?
-    @ObservationIgnored var isApplyingPlaybackStateObservation = false
-
+    var currentTrack: Song?
     var currentEpisode: ArtistEpisode?
-
-    var isPlaying: Bool {
-        self.state.isPlaying
-    }
-
     var progress: TimeInterval = 0
-
-    var currentTimeMs = 0
-
+    var duration: TimeInterval = 0
     var currentLyricsLineIndex: Int?
-
     var currentLyricsDisplayTimeMs: Int?
-
-    var duration: TimeInterval = 0 {
-        didSet {
-            guard !self.isApplyingPlaybackStateObservation else { return }
-            self.driveNowPlayingTracklistProvider()
-        }
-    }
-
-    var isShowingAd = false {
-        didSet {
-            if self.isShowingAd != oldValue {
-                self.adPlaybackStateGeneration &+= 1
-            }
-            if !self.isShowingAd {
-                self.lastAdPlaybackProgress = nil
-                self.lastAdPlaybackProgressAt = nil
-            }
-        }
-    }
-
-    var lastAdPlaybackProgress: TimeInterval?
-    var lastAdPlaybackProgressAt: ContinuousClock.Instant?
-
-    @ObservationIgnored private(set) var adPlaybackStateGeneration = 0
-
-    var lastNonAdContentProgress: TimeInterval = 0
-
-    var lastNonAdContentVideoId: String?
-
+    var isShowingAd = false
+    var volume = 1.0
+    var volumeBeforeMute = 1.0
+    var currentTrackHasVideo = false
+    var isAirPlayConnected = false
     private(set) var playbackStateVideoId: String?
-
     private(set) var playbackStateObservationSequence = 0
-
-    func setPlaybackStateVideoId(_ videoId: String?) {
-        self.playbackStateVideoId = self.normalizedPlaybackVideoId(videoId)
-    }
-
-    func recordPlaybackStateObservation(videoId: String?) {
-        self.playbackStateObservationSequence &+= 1
-        self.playbackStateVideoId = self.normalizedPlaybackVideoId(videoId)
-    }
-
-    func recordPlaybackStateObservation(videoId: String?, duration: TimeInterval) {
-        self.recordPlaybackStateObservation(videoId: videoId)
-        self.recordDurationObservation(videoId: self.playbackStateVideoId, duration: duration)
-    }
-
-    func normalizedPlaybackVideoId(_ videoId: String?) -> String? {
-        guard let normalized = videoId?.trimmingCharacters(in: .whitespacesAndNewlines), !normalized.isEmpty else {
-            return nil
-        }
-        return normalized
-    }
-
-    func bestKnownDuration(for track: Song?) -> TimeInterval {
-        guard let track else { return 0 }
-        if let durationObservation, durationObservation.videoId == track.videoId {
-            return durationObservation.duration
-        }
-        return self.positiveMetadataDuration(for: track)
-    }
-
-    func positiveMetadataDuration(for track: Song?) -> TimeInterval {
-        track?.duration.flatMap { $0.isFinite && $0 > 0 ? $0 : nil } ?? 0
-    }
-
-    func observedDuration(for videoId: String) -> TimeInterval? {
-        guard let durationObservation, durationObservation.videoId == videoId else { return nil }
-        return durationObservation.duration
-    }
-
-    func recordDurationObservation(videoId: String?, duration: TimeInterval) {
-        if let videoId, duration.isFinite, duration > 0 {
-            self.durationObservation = (videoId, duration)
-        }
-        self.driveNowPlayingTracklistProvider()
-    }
-
-    private func driveNowPlayingTracklistProvider() {
-        let observedDuration = self.currentTrack.flatMap {
-            self.observedDuration(for: $0.videoId)
-        } ?? 0
-        self.nowPlayingTracklistProvider?.update(
-            track: self.currentTrack,
-            duration: observedDuration
-        )
-    }
-
-    var volume: Double = 1.0
-
-    private(set) var volumeBeforeMute: Double = 1.0
-
-    var isMuted: Bool {
-        self.volume == 0
-    }
-
+    var playbackQueue = PlaybackQueue()
+    var playingEntryID: UUID?
     var shuffleMode: ShuffleMode = .off
-
-    var shuffleEnabled: Bool {
-        self.shuffleMode != .off
-    }
-
-    var isQueueLoading: Bool = false
-
-    @ObservationIgnored var queueLoadGeneration = 0
-
-    private(set) var repeatMode: RepeatMode = .off
-
-    private var queueStorage: [QueueEntry] = []
-
-    var suppressNextEmptyQueuePersistence = false
-
-    var preservesSavedSessionWhileDisabled = false
-
-    var restoredPlaybackSessionOwnerScope: String?
-
-    var hasResolvedStartupPlaybackOwnership = false
-
-    var shouldPreserveRestoredPlaybackOwnership: Bool {
-        self.isPendingRestoredLoadDeferred && !self.hasResolvedStartupPlaybackOwnership
-    }
-
-    static let playbackSessionScopeGuest = "guest"
-    static let playbackSessionScopeAuthenticated = "authenticated"
-    var queue: [Song] {
-        self.queueStorage.map(\.song)
-    }
-
-    var queueEntryIDs: [UUID] {
-        self.queueStorage.map(\.id)
-    }
-
-    var queueEntries: [QueueEntry] {
-        self.queueStorage
-    }
-
-    var currentIndex: Int = 0 {
-        didSet {
-            self.synchronizeCurrentQueueEntryID()
-        }
-    }
-
-    private(set) var currentQueueEntryID: UUID?
-
-    var activePlaybackQueueEntryID: UUID?
-
-    var queuePlaybackContext: QueuePlaybackContext {
-        QueuePlaybackContext(
-            entryID: self.currentQueueEntryID,
-            index: self.currentIndex,
-            requestGeneration: self.playbackContextGeneration,
-            navigationGeneration: self.playbackNavigationGeneration
-        )
-    }
-
-    var playbackNavigationContext: PlaybackNavigationContext {
-        PlaybackNavigationContext(
-            requestGeneration: self.playbackContextGeneration,
-            navigationGeneration: self.playbackNavigationGeneration
-        )
-    }
-
-    var showMiniPlayer: Bool = false
-
-    var isMiniPlayerVisible: Bool = false
-
-    var isMiniPlayerMiniaturized: Bool = false
-
-    var shouldHostPlaybackInMiniPlayer: Bool {
-        self.isMiniPlayerVisible && !self.isMiniPlayerMiniaturized && !self.showVideo
-    }
-
-    var miniPlayerMode: MiniPlayerMode = .auxiliary
-
-    var miniPlayerPanel: MiniPlayerPanel = .compact
-
-    var shouldRestoreMainWindowWhenMiniPlayerCloses: Bool = false
-
-    var miniPlayerMainWindowRestoreRequest: Bool = false
-
-    var pendingPlayVideoId: String?
-
-    var pendingNativeQueueAdvance: PendingNativeQueueAdvance?
-
-    var pendingNativeQueueAdvanceGeneration: Int = 0
-    var nativeQueueMaintenanceGeneration: Int = 0
-    var nativeQueueMaintenanceTask: Task<Void, Never>?
-    @ObservationIgnored var nativeQueueMaintenanceWaiters: [Int: [CheckedContinuation<Void, Never>]] = [:]
-
-    var pendingNativeQueueAdvanceVideoId: String? {
-        self.pendingNativeQueueAdvance?.targetVideoId
-    }
-
-    private(set) var hasUserInteractedThisSession: Bool = false
-
-    var pendingRestoredSeek: TimeInterval?
-
-    var isPendingRestoredLoadDeferred: Bool = false
-
-    var shouldForcePendingRestoredLoad: Bool = false
-
-    var isRestoringPlaybackSession: Bool = false
-
-    var shouldAutoResumeAfterRestoredLoad: Bool = false
-
-    var isRestoringExplicitTransportSeek = false
-
-    var shouldFinishRestoredSeekAtEnd = false
-
-    var restoredPlaybackSessionGeneration: Int = 0
-
-    var isAwaitingWebRestoredTrack: Bool = false
-
-    var hasIssuedAutoplayPauseDuringDeferredRestore: Bool = false
-
+    var repeatMode: RepeatMode = .off
+    var binding: MusicWebBinding = .idle
     var currentTrackLikeStatus: LikeStatus = .indifferent
-
-    @ObservationIgnored var currentTrackWebViewLikeStatusEvidence: (videoId: String, status: LikeStatus)?
-
-    var currentTrackInLibrary: Bool = false
-
+    var currentTrackInLibrary = false
     var currentTrackFeedbackTokens: FeedbackTokens?
-
-    var showLyrics: Bool = false {
+    var isMiniPlayerVisible = false
+    var isMiniPlayerMiniaturized = false
+    var miniPlayerMode: MiniPlayerMode = .auxiliary
+    var miniPlayerPanel: MiniPlayerPanel = .compact
+    var shouldRestoreMainWindowWhenMiniPlayerCloses = false
+    var showFullScreenPlayer = false
+    var showVideo = false
+    var queueDisplayMode: QueueDisplayMode = .popup
+    var artistNavigationRequest: UUID?
+    var showLyrics = false {
         didSet {
-            if self.showLyrics, self.showQueue {
+            if self.showLyrics {
                 self.showQueue = false
             }
         }
     }
 
-    var showFullScreenPlayer: Bool = false
-
-    private(set) var artistNavigationRequest: UUID?
-
-    func requestArtistNavigation() {
-        self.artistNavigationRequest = UUID()
-    }
-
-    func consumeArtistNavigationRequest(_ request: UUID) -> Bool {
-        guard self.artistNavigationRequest == request else { return false }
-        self.artistNavigationRequest = nil
-        return true
-    }
-
-    var queueDisplayMode: QueueDisplayMode = .popup
-
-    var showQueue: Bool = false {
+    var showQueue = false {
         didSet {
-            if self.showQueue, self.showLyrics {
+            if self.showQueue {
                 self.showLyrics = false
             }
         }
     }
 
-    var currentTrackHasVideo: Bool = false
+    @ObservationIgnored var ytMusicClient: (any YTMusicClientProtocol)?
+    @ObservationIgnored var authService: AuthService?
+    @ObservationIgnored var songLikeStatusManager = SongLikeStatusManager.shared
+    @ObservationIgnored var nowPlayingTracklistProvider: NowPlayingTracklistProvider?
+    @ObservationIgnored var queuePersistenceDefaults: UserDefaults = .standard
+    @ObservationIgnored var webPlayer: any MusicWebPlaying = SingletonPlayerWebView.shared
+    @ObservationIgnored var smartShuffleConfig: () -> SmartShuffle.Config = { SmartShuffle.Config.current }
+    @ObservationIgnored private(set) var currentMusicPlaybackIntent = MusicPlaybackIntent()
+    @ObservationIgnored private(set) var musicPlaybackIntentIssuedAt: Double = 0
+    @ObservationIgnored var remoteCommandIssuedAt: Double?
+    @ObservationIgnored private var reservationID: UUID?
+    @ObservationIgnored private(set) var queueContext = UUID()
+    @ObservationIgnored lazy var transport = MusicTransport(player: self)
+    @ObservationIgnored lazy var webSync = MusicWebSync(player: self)
+    @ObservationIgnored lazy var queueEditor = MusicQueueEditor(player: self)
+    @ObservationIgnored lazy var queueLoader = MusicQueueLoader(player: self)
+    @ObservationIgnored lazy var enricher = QueueMetadataEnricher(player: self)
+    @ObservationIgnored lazy var session = PlaybackSessionStore(player: self)
+    @ObservationIgnored lazy var library = CurrentTrackLibrary(player: self)
+    @ObservationIgnored lazy var presentation = PlayerPresentation(player: self)
 
-    var showVideo: Bool = false
-
-    var isAirPlayConnected: Bool = false
-
-    let logger = DiagnosticsLogger.player
-    var ytMusicClient: (any YTMusicClientProtocol)?
-    var authService: AuthService?
-    var songLikeStatusManager = SongLikeStatusManager.shared
-
-    private(set) var nowPlayingTracklistProvider: NowPlayingTracklistProvider?
-
-    var mixContinuationToken: String?
-    var mixContinuationRequiresAuth = false
-    var playbackContextGeneration = 0
-    var pendingPlaybackSelectionGeneration = 0
-    var playbackNavigationGeneration = 0
-    var queueMutationGeneration = 0
-    var automaticQueueMutationCount = 0
-    var startRadioRefreshGeneration = 0
-    var explicitPauseGeneration = 0
-    var musicPlaybackIntentGeneration: UInt64 = 0
-    var musicPlaybackReservationGeneration: UInt64 = 0
-    var musicPlaybackIntentIssuedAtMilliseconds: Double = 0
-    var musicPlaybackIntentAcceptsPriorTerminalEvent = false
-    var musicPlaybackMinimumAcceptedTerminalIntentGeneration: UInt64 = 0
-    var libraryMutationStates: [String: MusicLibraryMutationState] = [:]
-    var libraryMutationRevisionCounter: UInt64 = 0
-    var libraryMutationRevisions: [String: UInt64] = [:]
-    var confirmedLibraryStateByKey: [String: MusicLibraryConfirmedState] = [:]
-    var pendingLibraryMutationCountsByKey: [String: Int] = [:]
-    var accountSessionGeneration: UInt64 = 0
-    @ObservationIgnored var libraryMutationTails: [String: Task<Result<Void, any Error>, Never>] = [:]
-    @ObservationIgnored var libraryMutationTailGenerations: [String: UInt64] = [:]
-    @ObservationIgnored var remoteMusicTransportCommands: [MusicRemoteTransportCommand] = []
-    @ObservationIgnored var remoteMusicTransportCommandReadIndex = 0
-    @ObservationIgnored var remoteMusicTransportTask: Task<Void, Never>?
-    @ObservationIgnored var remoteMusicTransportBatchGeneration: UInt64 = 0
-    @ObservationIgnored var remoteMusicTransportIntent: MusicPlaybackIntent?
-    @ObservationIgnored var remoteMusicSkipTarget: TimeInterval?
-    @ObservationIgnored var remoteMusicSkipVideoID: String?
-    @ObservationIgnored var remoteMusicSkipQueueEntryID: UUID?
-    @ObservationIgnored var remoteMusicSkipAdmittedAt: ContinuousClock.Instant?
-    @ObservationIgnored var remoteMusicMetadataFollowUpTask: Task<Void, Never>?
-    @ObservationIgnored var remoteMusicMetadataFollowUpGeneration: UInt64 = 0
-    @ObservationIgnored var remoteMusicQueueFollowUpTask: Task<Void, Never>?
-    @ObservationIgnored var remoteMusicQueueFollowUpGeneration: UInt64 = 0
-
-    var isFetchingMoreMixSongs: Bool = false
-    var activeMixContinuationRequestID: UUID?
-
-    @ObservationIgnored var mixContinuationFetchWaiters: [CheckedContinuation<Void, Never>] = []
-    @ObservationIgnored var mixContinuationCompletionGeneration: UInt64 = 0
-
-    var smartShuffleSeenSuggestionIds: Set<String> = []
-
-    var smartShuffleExhaustedSeeds: Set<String> = []
-
-    var isApplyingSmartShuffle: Bool = false
-
-    @ObservationIgnored var smartShuffleFillTask: Task<Void, Never>?
-
-    @ObservationIgnored var smartShuffleFillEpoch = 0
-
-    static let queueDisplayModeKey = "kaset.queue.displayMode"
-
-    var queueUndoHistory: [QueueState] = []
-    var queueRedoHistory: [QueueState] = []
-    static let queueUndoMaxCount = 10
-
-    private var forwardSkipIndexStack: [Int] = []
-
-    var queueOrderBeforeShuffle: [QueueEntry]?
-
-    static let volumeKey = "playerVolume"
-    static let volumeBeforeMuteKey = "playerVolumeBeforeMute"
-    static let shuffleEnabledKey = "playerShuffleEnabled"
-    static let shuffleModeKey = "playerShuffleMode"
-    static let repeatModeKey = "playerRepeatMode"
-
-    @ObservationIgnored var lastSavedPlaybackSessionSignature: Data?
-
-    @ObservationIgnored var queuePersistenceWriteCountForTesting = 0
-
-    @ObservationIgnored var queuePersistenceKeySuffix = ""
-
-    @ObservationIgnored var enrichmentTask: Task<Void, Never>?
-
-    @ObservationIgnored var queueEnrichmentInitialDelay: Duration = .seconds(2)
-
-    @ObservationIgnored var queueEnrichmentRetryDelay: Duration = .seconds(30)
-
-    static let maxQueueEnrichmentAttempts = 3
-
-    @ObservationIgnored var queueEnrichmentAttemptsByEntryID: [UUID: Int] = [:]
-
-    @ObservationIgnored var queueEnrichmentGeneration = 0
-
-    @ObservationIgnored var isQueueEnrichmentRunning = false
-
-    @ObservationIgnored var queueEnrichmentRunningGeneration: Int?
-
-    @ObservationIgnored var queueEnrichmentNeedsReschedule = false
-
-    @ObservationIgnored var isApplyingQueueEnrichmentResult = false
-
-    override init() {
-        super.init()
-        self.observeNowPlayingLikeStatus()
-        if UserDefaults.standard.object(forKey: Self.volumeKey) != nil {
-            let savedVolume = UserDefaults.standard.double(forKey: Self.volumeKey)
-            self.volume = max(0, min(1, savedVolume))
-            self.logger.info("Restored saved volume: \(self.volume)")
-        }
-        if UserDefaults.standard.object(forKey: Self.volumeBeforeMuteKey) != nil {
-            let savedVolumeBeforeMute = UserDefaults.standard.double(forKey: Self.volumeBeforeMuteKey)
-            self.volumeBeforeMute = savedVolumeBeforeMute > 0 ? savedVolumeBeforeMute : 1.0
-            self.logger.info("Restored volumeBeforeMute: \(self.volumeBeforeMute)")
-        } else {
-            self.volumeBeforeMute = self.volume > 0 ? self.volume : 1.0
-        }
-
-        if SettingsManager.shared.rememberPlaybackSettings {
-            if let savedMode = UserDefaults.standard.string(forKey: Self.shuffleModeKey),
-               let mode = ShuffleMode(rawValue: savedMode)
-            {
-                self.shuffleMode = mode
-                self.logger.info("Restored shuffle mode: \(self.shuffleMode.rawValue)")
-            } else if UserDefaults.standard.object(forKey: Self.shuffleEnabledKey) != nil {
-                self.shuffleMode = UserDefaults.standard.bool(forKey: Self.shuffleEnabledKey) ? .on : .off
-                self.logger.info("Migrated legacy shuffle state to mode: \(self.shuffleMode.rawValue)")
-            }
-
-            self.shuffleMode = Self.resolvedShuffleMode(
-                self.shuffleMode,
-                smartShuffleEnabled: self.smartShuffleFeatureEnabled()
-            )
-
-            if let savedRepeatMode = UserDefaults.standard.string(forKey: Self.repeatModeKey) {
-                switch savedRepeatMode {
-                case "all":
-                    self.repeatMode = .all
-                case "one":
-                    self.repeatMode = .one
-                case "off":
-                    self.repeatMode = .off
-                default:
-                    self.logger.warning("Unexpected repeat mode value in UserDefaults: \(savedRepeatMode), defaulting to off")
-                    self.repeatMode = .off
-                }
-                self.logger.info("Restored repeat mode: \(String(describing: self.repeatMode))")
-            }
-        }
-
-        if let savedMode = UserDefaults.standard.string(forKey: Self.queueDisplayModeKey),
-           let mode = QueueDisplayMode(rawValue: savedMode)
-        {
-            self.queueDisplayMode = mode
-            self.logger.info("Restored queue display mode: \(mode.displayName)")
-        }
-
+    init() {
+        self.session.loadPreferences()
+        self.library.observeLikeCache()
         self.loadMockStateIfNeeded()
-
-        self.startQueueEnrichmentService()
     }
 
-    func rememberVolumeBeforeMute(_ value: Double) {
-        let normalizedValue = value > 0 ? value : 1.0
-        self.volumeBeforeMute = normalizedValue
-        UserDefaults.standard.set(normalizedValue, forKey: Self.volumeBeforeMuteKey)
+    var isPlaying: Bool {
+        self.state.isPlaying
     }
 
-    func advanceRepeatMode() {
-        self.repeatMode = switch self.repeatMode {
-        case .off:
-            .all
-        case .all:
-            .one
-        case .one:
-            .off
+    var isMuted: Bool {
+        self.volume == 0
+    }
+
+    var shuffleEnabled: Bool {
+        self.shuffleMode != .off
+    }
+
+    var queue: [Song] {
+        self.playbackQueue.songs
+    }
+
+    var queueEntries: [QueueEntry] {
+        self.playbackQueue.entries
+    }
+
+    var currentIndex: Int {
+        self.playbackQueue.currentIndex
+    }
+
+    var queueHasDuplicateEntries: Bool {
+        self.playbackQueue.hasDuplicates
+    }
+
+    var queueEntryIDOwningCurrentPlayback: UUID? {
+        guard let id = self.playingEntryID, self.playbackQueue.entry(id: id)?.song.videoId == self.currentTrack?.videoId
+        else { return nil }
+        return id
+    }
+
+    var activePlaybackQueueIndex: Int? {
+        self.queueEntryIDOwningCurrentPlayback.flatMap(self.playbackQueue.index(of:))
+    }
+
+    var isCurrentItemLive: Bool {
+        self.currentEpisode?.isLive ?? false
+    }
+
+    var pendingPlayVideoId: String? {
+        self.binding == .idle ? nil : self.currentTrack?.videoId
+    }
+
+    var isPendingRestoredLoadDeferred: Bool {
+        if case .deferred = self.binding {
+            return true
         }
-
-        guard SettingsManager.shared.rememberPlaybackSettings else { return }
-
-        let modeString = switch self.repeatMode {
-        case .off: "off"
-        case .all: "all"
-        case .one: "one"
-        }
-        UserDefaults.standard.set(modeString, forKey: Self.repeatModeKey)
+        return false
     }
 
-    func markUserInteractedThisSession() {
-        self.hasUserInteractedThisSession = true
+    var hasNoLoadedMusicPlayback: Bool {
+        self.currentTrack == nil && self.currentEpisode == nil
     }
 
-    func clearForwardSkipNavigationStack() {
-        self.forwardSkipIndexStack.removeAll()
+    var shouldHostPlaybackInMiniPlayer: Bool {
+        self.isMiniPlayerVisible && !self.isMiniPlayerMiniaturized && !self.showVideo
     }
 
-    func setQueue(_ songs: [Song], entryIDs: [UUID]? = nil) {
-        let entries = zip(entryIDs ?? songs.map { _ in UUID() }, songs).map { QueueEntry(id: $0.0, song: $0.1) }
-        self.setQueue(entries: entries.count == songs.count ? entries : songs.map { QueueEntry(id: UUID(), song: $0) })
+    var isApplyingSmartShuffle: Bool {
+        self.queueLoader.isApplyingSmartShuffle
     }
 
-    func setQueue(entries: [QueueEntry]) {
-        let queueStructureChanged = self.queueStorage.count != entries.count
-            || zip(self.queueStorage, entries).contains { existing, replacement in
-                existing.id != replacement.id
-                    || existing.song.videoId != replacement.song.videoId
-                    || existing.source != replacement.source
-            }
-        if queueStructureChanged {
-            self.queueMutationGeneration &+= 1
-        }
-        if queueStructureChanged,
-           !NativeQueueMaintenanceContext.isApplyingQueueMutation,
-           !self.isApplyingQueueEnrichmentResult
-        {
-            self.clearNativeQueueMaintenance()
-        }
-        let pendingGeneration = self.pendingNativeQueueAdvance?.generation
-        self.queueStorage = entries
-        if let activePlaybackQueueEntryID,
-           !entries.contains(where: { $0.id == activePlaybackQueueEntryID })
-        {
-            self.activePlaybackQueueEntryID = nil
-        }
-        self.synchronizeCurrentQueueEntryID()
-        if NativeQueueMaintenanceContext.isApplyingQueueMutation {
-            self.resumeNativeQueueMaintenanceWaitersIfSuccessorMaterialized()
-        }
-        self.queueDidChangeForEnrichment()
-
-        if let pendingGeneration,
-           !self.isPendingNativeQueueAdvanceValid
-        {
-            Task {
-                await self.fallbackInvalidatedNativeQueueAdvance(
-                    generation: pendingGeneration,
-                    reason: "queue adjacency changed"
-                )
-            }
-        }
+    func play(song: Song) async {
+        await self.transport.play(song: song)
     }
 
-    func synchronizeCurrentQueueEntryID() {
-        self.currentQueueEntryID = self.queueStorage[safe: self.currentIndex]?.id
+    func playEpisode(_ episode: ArtistEpisode, intent: MusicPlaybackIntent? = nil) async {
+        await self.transport.playEpisode(episode, intent: intent ?? self.beginMusicPlaybackIntent())
     }
 
-    func clearWebQueueInjectionState() {
-        self.webQueueInjectionGeneration &+= 1
-        SingletonPlayerWebView.shared.cancelQueueInjection()
-        self.injectedWebQueueVideoId = nil
-        self.pendingWebQueueInjectionVideoId = nil
-        self.webQueueInjectionRetries = nil
+    func playWithRadio(song: Song, intent: MusicPlaybackIntent) async {
+        await self.queueLoader.playWithRadio(song: song, intent: intent)
     }
 
-    func pushForwardSkipStackIfLeavingIndex(for newIndex: Int) {
-        let from = self.currentIndex
-        guard from != newIndex else { return }
-        self.forwardSkipIndexStack.append(from)
+    func playFromQueue(at index: Int) async {
+        await self.transport.playEntry(self.playbackQueue.entries[safe: index]?.id, intent: self.beginMusicPlaybackIntent())
     }
 
-    func popForwardSkipIndex() -> Int? {
-        self.forwardSkipIndexStack.popLast()
+    func playFromQueue(entryID: UUID, intent: MusicPlaybackIntent) async {
+        await self.transport.playEntry(entryID, intent: intent)
     }
 
-    func peekForwardSkipIndex() -> Int? {
-        self.forwardSkipIndexStack.last
+    func setVolumeImmediately(_ value: Double) {
+        self.transport.setVolume(value)
     }
 
-    private func loadMockStateIfNeeded() {
-        guard UITestConfig.isUITestMode else { return }
-
-        if let jsonString = UITestConfig.environmentValue(for: UITestConfig.mockCurrentTrackKey),
-           let data = jsonString.data(using: .utf8),
-           let dict = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-           let id = dict["id"] as? String,
-           let title = dict["title"] as? String,
-           let videoId = dict["videoId"] as? String
-        {
-            let artist = dict["artist"] as? String ?? "Unknown Artist"
-            let duration: TimeInterval? = (dict["duration"] as? Int).map { TimeInterval($0) }
-            let hasVideo = dict["hasVideo"] as? Bool
-            self.currentTrack = Song(
-                id: id,
-                title: title,
-                artists: [Artist(id: "mock-artist", name: artist)],
-                album: nil,
-                duration: duration,
-                thumbnailURL: nil,
-                videoId: videoId,
-                hasVideo: hasVideo
-            )
-            if let hasVideo {
-                self.currentTrackHasVideo = hasVideo
-            }
-            self.logger.debug("Loaded mock current track: \(title)")
-        }
-
-        if let isPlayingString = UITestConfig.environmentValue(for: UITestConfig.mockIsPlayingKey) {
-            let isPlaying = isPlayingString == "true"
-            self.state = isPlaying ? .playing : .paused
-            self.logger.debug("Loaded mock playing state: \(isPlaying)")
-        }
-
-        if let hasVideoString = UITestConfig.environmentValue(for: UITestConfig.mockHasVideoKey) {
-            let hasVideo = hasVideoString == "true"
-            self.currentTrackHasVideo = hasVideo
-            self.logger.debug("Loaded mock video availability: \(hasVideo)")
-        }
+    func showAirPlayPicker(at screenPoint: CGPoint? = nil) {
+        self.webPlayer.showAirPlayPicker(at: screenPoint)
     }
 
-    func setSongLikeStatusManager(_ manager: SongLikeStatusManager) {
-        self.songLikeStatusManager = manager
+    func cycleShuffleMode() {
+        self.queueEditor.cycleShuffleMode()
+    }
+
+    func startRadio(song: Song, queueEntryID: UUID? = nil, intent: MusicPlaybackIntent) async {
+        await self.queueLoader.startRadio(song: song, queueEntryID: queueEntryID, intent: intent)
+    }
+
+    func stopAndClearQueue(intent: MusicPlaybackIntent) async {
+        await self.queueEditor.stopAndClearQueue(intent: intent)
+    }
+
+    @discardableResult
+    func beginMusicPlaybackIntent() -> MusicPlaybackIntent {
+        self.currentMusicPlaybackIntent = MusicPlaybackIntent()
+        self.musicPlaybackIntentIssuedAt = self.remoteCommandIssuedAt ?? Date().timeIntervalSince1970 * 1000
+        self.reservationID = nil
+        return self.currentMusicPlaybackIntent
+    }
+
+    func claimMusicPlaybackIntent(_ reservation: MusicPlaybackReservation, queueEntryID: UUID) -> MusicPlaybackIntent? {
+        guard self.playbackQueue.entry(id: queueEntryID) != nil else { return nil }
+        return self.claimMusicPlaybackIntent(reservation)
+    }
+
+    func renewQueueContext() {
+        self.queueContext = UUID()
+    }
+
+    func acceptsAccountMutationOwner(_ owner: MusicAccountMutationOwner) -> Bool {
+        self.library.accountMutationOwner == owner
     }
 
     func setYTMusicClient(_ client: any YTMusicClientProtocol) {
         self.ytMusicClient = client
-        self.resetQueueEnrichmentAttemptState()
-        self.scheduleQueueEnrichmentIfNeeded()
+        self.enricher.schedule()
     }
 
     func setAuthService(_ authService: AuthService) {
@@ -704,286 +224,176 @@ final class PlayerService: NSObject, PlayerServiceProtocol {
 
     func setNowPlayingTracklistProvider(_ provider: NowPlayingTracklistProvider) {
         self.nowPlayingTracklistProvider = provider
-        self.driveNowPlayingTracklistProvider()
+        provider.update(track: self.currentTrack, duration: self.duration)
     }
 
-    var canPerformAccountMutation: Bool {
-        self.authService?.hasPersonalAccount ?? false
+    func setSongLikeStatusManager(_ manager: SongLikeStatusManager) {
+        self.songLikeStatusManager = manager
     }
 
-    var songNearingEnd: Bool = false
+    func setPlaybackStateVideoId(_ videoId: String?) {
+        self.playbackStateVideoId = videoId
+    }
 
-    var isKasetInitiatedPlayback: Bool = false
+    func updatePlaybackState(isPlaying: Bool, progress: Double, duration: Double, observedVideoId: String?) {
+        guard let observedVideoId, !observedVideoId.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        self.playbackStateVideoId = observedVideoId
+        self.playbackStateObservationSequence += 1
+        guard observedVideoId == self.currentTrack?.videoId else { return }
+        self.progress = progress
+        if duration > 0 {
+            self.duration = duration
+            self.nowPlayingTracklistProvider?.update(track: self.currentTrack, duration: duration)
+        }
+        self.state = switch (isPlaying, self.state) {
+        case (true, _): .playing
+        case (false, .loading), (false, .ended): self.state
+        case (false, _): .paused
+        }
+    }
 
-    var shouldSuppressAutoplayAfterQueueEnd: Bool = false
+    func updateVideoAvailability(hasVideo: Bool) {
+        guard !UITestConfig.isUITestMode || UITestConfig.environmentValue(for: UITestConfig.mockHasVideoKey) != "true" else { return }
+        self.currentTrackHasVideo = hasVideo
+    }
 
-    var injectedWebQueueVideoId: String?
+    private func loadMockStateIfNeeded() {
+        guard UITestConfig.isUITestMode else { return }
+        let track = UITestConfig.environmentValue(for: UITestConfig.mockCurrentTrackKey)
+            .flatMap { $0.data(using: .utf8) }
+            .flatMap { try? JSON(data: $0) }
+        if let track, let id = track["id"].string, let title = track["title"].string, let videoId = track["videoId"].string {
+            self.currentTrack = Song(
+                id: id, title: title, artists: [Artist(id: "mock-artist", name: track["artist"].string ?? "Unknown Artist")],
+                album: nil, duration: track["duration"].double, thumbnailURL: nil, videoId: videoId, hasVideo: track["hasVideo"].bool
+            )
+            self.currentTrackHasVideo = track["hasVideo"].bool ?? false
+        }
+        if let isPlaying = UITestConfig.environmentValue(for: UITestConfig.mockIsPlayingKey) {
+            self.state = isPlaying == "true" ? .playing : .paused
+        }
+        if let hasVideo = UITestConfig.environmentValue(for: UITestConfig.mockHasVideoKey) {
+            self.currentTrackHasVideo = hasVideo == "true"
+        }
+    }
+}
 
-    var pendingWebQueueInjectionVideoId: String?
+extension PlayerService: PlayerServiceProtocol {
+    func play(videoId: String) async {
+        await self.transport.play(videoId: videoId)
+    }
 
-    var webQueueInjectionGeneration: Int = 0
+    func playPause() async {
+        await self.transport.playPause()
+    }
 
-    @ObservationIgnored var webQueueInjectionRetries: (pair: (videoId: String, sourceVideoId: String?), remaining: Int)?
+    func pause() async {
+        self.transport.pause()
+    }
 
-    var protectedQueueNavigationVideoId: String?
+    func resume() async {
+        self.transport.resume()
+    }
 
-    var protectedQueueNavigationConfirmedAt: ContinuousClock.Instant?
+    func next() async {
+        await self.transport.next()
+    }
 
-    var protectedQueueNavigationStartedAt: ContinuousClock.Instant?
+    func previous() async {
+        await self.transport.previous()
+    }
 
-    var queueNavigationRecoveryGeneration: Int = 0
-    var queueNavigationRecoveryVideoId: String?
-    var queueNavigationRecoveryLoadTask: Task<Void, Never>?
-    var queueNavigationRecoveryTask: Task<Void, Never>?
+    func seek(to time: TimeInterval) async {
+        await self.transport.seek(to: time)
+    }
 
-    var videoWindowOpenedAt: ContinuousClock.Instant?
+    func setVolume(_ value: Double) async {
+        self.transport.setVolume(value)
+    }
 
-    var lastRepeatOneRecoveryInstant: ContinuousClock.Instant?
+    func toggleMute() async {
+        self.transport.toggleMute()
+    }
+
+    func stop() async {
+        self.transport.stop()
+    }
+
+    func toggleShuffle() {
+        self.queueEditor.toggleShuffle()
+    }
+
+    func cycleRepeatMode() {
+        self.queueEditor.cycleRepeatMode()
+    }
+
+    func reserveMusicPlaybackIntent() -> MusicPlaybackReservation {
+        let reservation = MusicPlaybackReservation(
+            intent: self.currentMusicPlaybackIntent,
+            queueMutation: self.queueContext,
+            queueEntryID: self.queueEntryIDOwningCurrentPlayback,
+            videoID: self.currentTrack?.videoId
+        )
+        self.reservationID = reservation.id
+        return reservation
+    }
+
+    func claimMusicPlaybackIntent(_ reservation: MusicPlaybackReservation) -> MusicPlaybackIntent? {
+        guard reservation.intent == self.currentMusicPlaybackIntent, reservation.id == self.reservationID else { return nil }
+        return self.beginMusicPlaybackIntent()
+    }
+
+    func acceptsMusicPlaybackReservation(_ reservation: MusicPlaybackReservation) -> Bool {
+        reservation.intent == self.currentMusicPlaybackIntent && reservation.id == self.reservationID
+            && reservation.queueEntryID == self.queueEntryIDOwningCurrentPlayback && reservation.videoID == self.currentTrack?.videoId
+    }
+
+    func reserveQueueMutation() -> UUID {
+        self.queueContext
+    }
+
+    func acceptsQueueMutation(_ token: UUID) -> Bool {
+        token == self.queueContext
+    }
+
+    func acceptsMusicPlaybackIntent(_ intent: MusicPlaybackIntent) -> Bool {
+        intent == self.currentMusicPlaybackIntent
+    }
+
+    func playQueue(_ songs: [Song], startingAt index: Int) async {
+        _ = await self.queueLoader.playQueue(songs, startingAt: index, deferringSmartShuffleFill: false, intent: self.beginMusicPlaybackIntent())
+    }
 
     @discardableResult
-    func beginNativeMusicPlaybackOccurrence(
-        videoId: String? = nil,
-        synchronizeCurrentDocument: Bool = false
-    ) -> MusicPlaybackOccurrence {
-        self.nativeMusicPlaybackGeneration = max(
-            self.nativeMusicPlaybackGeneration,
-            self.currentMusicPlaybackOccurrence?.nativeGeneration ?? 0
-        )
-        self.nativeMusicPlaybackGeneration &+= 1
-        let occurrence = MusicPlaybackOccurrence.native(
-            generation: self.nativeMusicPlaybackGeneration,
-            videoId: videoId
-        )
-        self.currentMusicPlaybackOccurrence = occurrence
-        if synchronizeCurrentDocument {
-            SingletonPlayerWebView.shared.setNativePlaybackGeneration(
-                occurrence.nativeGeneration
-            )
-        }
-        return occurrence
+    func playQueue(_ songs: [Song], startingAt index: Int, deferringSmartShuffleFill: Bool, intent: MusicPlaybackIntent) async -> UUID? {
+        await self.queueLoader.playQueue(songs, startingAt: index, deferringSmartShuffleFill: deferringSmartShuffleFill, intent: intent)
     }
 
-    @discardableResult
-    func beginNativeMusicPlaybackReplayIfNeeded() -> MusicPlaybackOccurrence? {
-        guard let currentMusicPlaybackOccurrence else { return nil }
-        let wasConsumed = if currentMusicPlaybackOccurrence.documentGeneration == nil {
-            currentMusicPlaybackOccurrence.mediaGeneration
-                <= self.lastClaimedNativeMusicPlaybackGeneration
-        } else if let lastClaimedWebMusicPlaybackOccurrence {
-            !Self.isWebMusicPlaybackOccurrence(
-                currentMusicPlaybackOccurrence,
-                newerThan: lastClaimedWebMusicPlaybackOccurrence
-            )
-        } else {
-            false
-        }
-        guard wasConsumed else { return nil }
-
-        return self.beginNativeMusicPlaybackOccurrence(
-            videoId: self.currentTrack?.videoId
-                ?? self.pendingPlayVideoId
-                ?? currentMusicPlaybackOccurrence.videoId,
-            synchronizeCurrentDocument: true
-        )
+    func playWithRadio(song: Song) async {
+        await self.queueLoader.playWithRadio(song: song, intent: self.beginMusicPlaybackIntent())
     }
 
-    func resetMusicPlaybackOccurrenceState() {
-        self.currentMusicPlaybackOccurrence = nil
-        self.lastClaimedWebMusicPlaybackOccurrence = nil
+    func playWithMix(playlistId: String, startVideoId: String?, intent: MusicPlaybackIntent? = nil) async {
+        await self.queueLoader.playWithMix(playlistId: playlistId, startVideoId: startVideoId, intent: intent ?? self.beginMusicPlaybackIntent())
     }
 
-    @discardableResult
-    func bindWebMusicPlaybackOccurrence(
-        documentGeneration: UInt64,
-        mediaGeneration: UInt64,
-        nativeGeneration: UInt64 = 0,
-        videoId: String? = nil
-    ) -> MusicPlaybackOccurrence? {
-        guard mediaGeneration > 0 else { return self.currentMusicPlaybackOccurrence }
-        let occurrence = MusicPlaybackOccurrence.web(
-            documentGeneration: documentGeneration,
-            mediaGeneration: mediaGeneration,
-            nativeGeneration: nativeGeneration,
-            videoId: videoId
-        )
-        let nativeOccurrence = self.currentMusicPlaybackOccurrence.flatMap {
-            $0.documentGeneration == nil ? $0 : nil
-        }
-        if self.songNearingEnd,
-           let currentMusicPlaybackOccurrence,
-           currentMusicPlaybackOccurrence.documentGeneration != nil,
-           Self.isWebMusicPlaybackOccurrence(
-               occurrence,
-               newerThan: currentMusicPlaybackOccurrence
-           )
-        {
-            return nil
-        }
-        if let nativeOccurrence,
-           occurrence.nativeGeneration < nativeOccurrence.nativeGeneration
-        {
-            return nil
-        }
-        let hasConfirmedVideoMismatch = if let nativeVideoId = nativeOccurrence?.videoId,
-                                           let videoId
-        {
-            nativeVideoId != videoId
-        } else {
-            false
-        }
-        let inheritsConsumedNativeOccurrence = if let nativeOccurrence {
-            occurrence.nativeGeneration == nativeOccurrence.nativeGeneration
-                && !hasConfirmedVideoMismatch
-                && nativeOccurrence.mediaGeneration
-                <= self.lastClaimedNativeMusicPlaybackGeneration
-        } else {
-            false
-        }
-
-        if let lastClaimedWebMusicPlaybackOccurrence,
-           !Self.isWebMusicPlaybackOccurrence(
-               occurrence,
-               newerThan: lastClaimedWebMusicPlaybackOccurrence
-           )
-        {
-            return nil
-        }
-
-        if let currentMusicPlaybackOccurrence,
-           currentMusicPlaybackOccurrence.documentGeneration != nil,
-           !Self.isWebMusicPlaybackOccurrence(
-               occurrence,
-               newerThanOrEqualTo: currentMusicPlaybackOccurrence
-           )
-        {
-            return nil
-        }
-
-        self.currentMusicPlaybackOccurrence = occurrence
-        if inheritsConsumedNativeOccurrence {
-            self.lastClaimedWebMusicPlaybackOccurrence = occurrence
-        }
-        return occurrence
+    func clearQueue() {
+        self.queueEditor.clearQueue()
     }
 
-    func acceptsWebMusicPlaybackOccurrence(_ occurrence: MusicPlaybackOccurrence) -> Bool {
-        if let currentMusicPlaybackOccurrence {
-            if currentMusicPlaybackOccurrence.documentGeneration == nil {
-                guard occurrence.nativeGeneration >= currentMusicPlaybackOccurrence.nativeGeneration else {
-                    return false
-                }
-                let hasConfirmedVideoMismatch = if let nativeVideoId = currentMusicPlaybackOccurrence.videoId,
-                                                   let webVideoId = occurrence.videoId
-                {
-                    nativeVideoId != webVideoId
-                } else {
-                    false
-                }
-                if occurrence.nativeGeneration == currentMusicPlaybackOccurrence.nativeGeneration,
-                   !hasConfirmedVideoMismatch,
-                   currentMusicPlaybackOccurrence.mediaGeneration
-                   <= self.lastClaimedNativeMusicPlaybackGeneration
-                {
-                    return false
-                }
-            } else if !Self.isWebMusicPlaybackOccurrence(
-                occurrence,
-                newerThanOrEqualTo: currentMusicPlaybackOccurrence
-            ) {
-                return false
-            }
-        }
-
-        if let lastClaimedWebMusicPlaybackOccurrence,
-           !Self.isWebMusicPlaybackOccurrence(
-               occurrence,
-               newerThan: lastClaimedWebMusicPlaybackOccurrence
-           )
-        {
-            return false
-        }
-        return true
+    func shuffleQueue() {
+        self.queueEditor.shuffleQueue()
     }
 
-    func claimTerminalMusicPlaybackOccurrence(_ occurrence: MusicPlaybackOccurrence?) -> Bool {
-        let resolvedOccurrence = occurrence
-            ?? self.currentMusicPlaybackOccurrence
-            ?? self.beginNativeMusicPlaybackOccurrence(
-                videoId: self.currentTrack?.videoId ?? self.pendingPlayVideoId
-            )
-
-        if resolvedOccurrence.documentGeneration == nil {
-            if let currentMusicPlaybackOccurrence {
-                guard currentMusicPlaybackOccurrence.documentGeneration == nil,
-                      resolvedOccurrence.nativeGeneration >= currentMusicPlaybackOccurrence.nativeGeneration
-                else {
-                    return false
-                }
-            }
-            guard resolvedOccurrence.mediaGeneration > self.lastClaimedNativeMusicPlaybackGeneration else {
-                return false
-            }
-            self.lastClaimedNativeMusicPlaybackGeneration = resolvedOccurrence.mediaGeneration
-            return true
-        }
-
-        if let currentNativeOccurrence = self.currentMusicPlaybackOccurrence,
-           currentNativeOccurrence.documentGeneration == nil
-        {
-            guard resolvedOccurrence.nativeGeneration >= currentNativeOccurrence.nativeGeneration else {
-                return false
-            }
-            if resolvedOccurrence.nativeGeneration == currentNativeOccurrence.nativeGeneration,
-               currentNativeOccurrence.mediaGeneration <= self.lastClaimedNativeMusicPlaybackGeneration
-            {
-                return false
-            }
-        }
-
-        if let currentWebOccurrence = self.currentMusicPlaybackOccurrence,
-           currentWebOccurrence.documentGeneration != nil,
-           !Self.isWebMusicPlaybackOccurrence(
-               resolvedOccurrence,
-               newerThanOrEqualTo: currentWebOccurrence
-           )
-        {
-            return false
-        }
-
-        if let lastClaimedWebMusicPlaybackOccurrence,
-           !Self.isWebMusicPlaybackOccurrence(
-               resolvedOccurrence,
-               newerThan: lastClaimedWebMusicPlaybackOccurrence
-           )
-        {
-            return false
-        }
-        self.lastClaimedWebMusicPlaybackOccurrence = resolvedOccurrence
-        return true
+    func appendToQueue(_ songs: [Song]) {
+        self.queueEditor.appendToQueue(songs)
     }
 
-    private static func isWebMusicPlaybackOccurrence(
-        _ occurrence: MusicPlaybackOccurrence,
-        newerThan other: MusicPlaybackOccurrence
-    ) -> Bool {
-        guard let documentGeneration = occurrence.documentGeneration,
-              let otherDocumentGeneration = other.documentGeneration
-        else {
-            return false
-        }
-        if documentGeneration != otherDocumentGeneration {
-            return documentGeneration > otherDocumentGeneration
-        }
-        if occurrence.mediaGeneration != other.mediaGeneration {
-            return occurrence.mediaGeneration > other.mediaGeneration
-        }
-        return occurrence.nativeGeneration > other.nativeGeneration
+    func likeCurrentTrack() {
+        self.library.likeCurrentTrack()
     }
 
-    private static func isWebMusicPlaybackOccurrence(
-        _ occurrence: MusicPlaybackOccurrence,
-        newerThanOrEqualTo other: MusicPlaybackOccurrence
-    ) -> Bool {
-        occurrence == other || self.isWebMusicPlaybackOccurrence(occurrence, newerThan: other)
+    func dislikeCurrentTrack() {
+        self.library.dislikeCurrentTrack()
     }
 }

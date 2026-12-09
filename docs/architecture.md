@@ -206,51 +206,69 @@ Response parsing is extracted into specialized modules:
 
 **File**: `Sources/Kaset/Services/Player/PlayerService.swift`
 
-Controls YouTube Music audio playback via the singleton Music WebView:
+The observable facade for YouTube Music playback. It holds the state views read
+and delegates behavior to one collaborator per responsibility:
 
 | Property | Type | Description |
 |----------|------|-------------|
-| `currentTrack` | `Song?` | Currently playing track |
-| `isPlaying` | `Bool` | Playback state |
-| `progress` | `Double` | Current position (seconds) |
-| `duration` | `Double` | Track length (seconds) |
-| `pendingPlayVideoId` | `String?` | Video ID to play |
-| `showMiniPlayer` | `Bool` | Mini player visibility |
-| `showLyrics` | `Bool` | Lyrics panel visibility |
+| `state` | `MusicPlaybackState` | `idle`, `loading`, `playing`, `paused`, `buffering`, `ended`, or `error` |
+| `currentTrack` | `Song?` | Track that owns playback |
+| `progress` / `duration` | `TimeInterval` | Clock reported by the page |
+| `playbackQueue` | `PlaybackQueue` | Value-type queue: entries, current index, pre-shuffle order |
+| `playingEntryID` | `UUID?` | Queue occurrence that owns playback |
+| `binding` | `MusicWebBinding` | `idle`, `deferred(resumeAt:)`, `loading(load)`, or `loaded(load)` |
 | `shuffleMode` | `ShuffleMode` | Tri-state shuffle (`off` / `on` / `smart`) |
-| `shuffleEnabled` | `Bool` | Computed shim, `true` when `shuffleMode != .off` |
+| `webPlayer` | `any MusicWebPlaying` | The WebView seam (`SingletonPlayerWebView.shared`, faked in tests) |
+
+| Collaborator | Responsibility |
+|--------------|----------------|
+| `MusicTransport` | Play, pause, seek, next/previous, track end, loads |
+| `MusicWebSync` | Applies bridge events by load token, handoff, Up Next injection |
+| `MusicQueueEditor` | Queue edits, shuffle and repeat, undo/redo |
+| `MusicQueueLoader` | Mix continuations, radio, Smart Shuffle window |
+| `QueueMetadataEnricher` | Background metadata for queued songs |
+| `CurrentTrackLibrary` | Like/dislike and library membership, serialized per song |
+| `PlaybackSessionStore` | Saves and restores the queue and position |
+| `PlayerPresentation` | Mini player, full-screen, lyrics, and queue panels |
+
+Every async path checks `MusicPlaybackIntent` or the queue context by identity
+after it suspends ([ADR-0027](adr/0027-native-music-playback-intents-and-queue-entry-identity.md)).
 
 **Key Methods**:
-- `play(videoId:)` — Loads and plays a video
-- `play(song:)` — Plays a Song model
-- `confirmPlaybackStarted()` — Dismisses mini player
+- `play(videoId:)` / `play(song:)` — Loads and plays a track
+- `playQueue(_:startingAt:)` — Replaces the queue and plays from an index
 - `toggleShuffle()` — Binary on↔off shuffle (menu ⌘S, mini player, AppleScript, AI)
 - `cycleShuffleMode()` — Player-bar control cycling off→on→smart→off (skips smart when disabled in settings)
 
-Smart Shuffle is implemented in `PlayerService+SmartShuffle.swift` as a rolling
-recommendation window (pure helpers `nextSuggestionSlot`, `dedupeSuggestions`,
-`stripSuggested` plus async `fillSmartShuffleWindow`). See
+Smart Shuffle is implemented in `MusicQueueLoader` as a rolling recommendation
+window built on the pure helpers in `SmartShuffle.swift`. See
 [ADR-0025: Smart Shuffle](adr/0025-smart-shuffle.md) and
 [docs/playback.md](playback.md#smart-shuffle) for details.
 
 ### SingletonPlayerWebView
 
-**File**: `Sources/Kaset/Views/MiniPlayerWebView.swift`
+**File**: `Sources/Kaset/Views/SingletonPlayerWebView.swift`
 
-Manages the singleton WebView for YouTube Music playback:
+Owns the one hidden WebView used for YouTube Music playback and implements
+`MusicWebPlaying`:
 
-- Creates exactly ONE WebView for app lifetime
-- Handles video loading with pause-before-load
-- JavaScript bridge for playback state updates
-- Survives window close for background audio
+- Creates exactly ONE WebView for app lifetime, which survives window close for background audio
+- Loads through the YouTube Music router when possible, and falls back to a full watch-page load
+- Installs the page scripts (`MusicPageScript`, `MusicObserverScript`,
+  `MusicMediaSessionScript`, `MusicRouterScript`, `MusicQueueInjectionScript`,
+  `MusicVideoModeScript`, `WebPlaybackAudioOutput`)
+- Accepts bridge messages only from its own main frame on `music.youtube.com`
+  and forwards them to `MusicWebSync` as `MusicBridgeEvent` values
+  ([ADR-0026](adr/0026-generation-scoped-web-playback-bridge.md))
 
 ```swift
 @MainActor
-final class SingletonPlayerWebView {
-    static let shared = SingletonPlayerWebView()
-
-    func getWebView(webKitManager:, playerService:) -> WKWebView
-    func loadVideo(videoId: String)
+protocol MusicWebPlaying: AnyObject {
+    func load(_ load: MusicWebLoad)
+    func play()
+    func pause()
+    func seek(to time: TimeInterval)
+    func injectNext(videoId: String, after sourceVideoId: String)
 }
 ```
 
@@ -672,22 +690,23 @@ User clicks Play
     ▼
 ┌─────────────────────────────────────────────────┐
 │ PlayerService.play(videoId:)                    │
-│  → Sets pendingPlayVideoId                      │
-│  → Shows mini player toast                      │
+│  → Begins a new MusicPlaybackIntent             │
+│  → MusicTransport sets binding = .loading(load) │
 └─────────────────────────────────────────────────┘
     │
     ▼
 ┌─────────────────────────────────────────────────┐
-│ PersistentPlayerView appears                    │
-│  → Gets singleton WebView                       │
-│  → Loads music.youtube.com/watch?v={videoId}    │
+│ SingletonPlayerWebView.load(load)               │
+│  → Router navigation, or watch?v={videoId}      │
+│  → Page receives window.__kasetLoad token       │
 └─────────────────────────────────────────────────┘
     │
     ▼
 ┌─────────────────────────────────────────────────┐
 │ WKWebView plays audio (DRM handled by WebKit)   │
-│  → JS bridge sends STATE_UPDATE messages        │
-│  → PlayerService updates isPlaying, progress    │
+│  → JS bridge sends STATE_UPDATE with the token  │
+│  → MusicWebSync confirms the load (.loaded)     │
+│  → PlayerService updates state, progress        │
 └─────────────────────────────────────────────────┘
     │
     ▼

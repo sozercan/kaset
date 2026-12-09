@@ -272,12 +272,12 @@ struct KasetApp: App {
                     DiagnosticsLogger.app.info("KasetApp: Login status check complete")
                     if !self.didCompleteStartupPlaybackCleanup {
                         if self.authService.signOutSequence > 0 {
-                            self.playerService.clearPlaybackForSignOut()
+                            self.playerService.session.clearPlaybackForSignOut()
                             self.youtubePlayerService.stop()
                         } else if self.authService.state.isLoggedIn {
-                            self.playerService.clearGuestPlaybackForAuthenticatedStartup()
+                            self.playerService.session.clearGuestPlaybackForAuthenticatedStartup()
                         } else {
-                            self.playerService.clearPlaybackForGuestStartup()
+                            self.playerService.session.clearPlaybackForGuestStartup()
                             self.youtubePlayerService.stop()
                         }
                         self.didCompleteStartupPlaybackCleanup = true
@@ -546,9 +546,9 @@ struct KasetApp: App {
                         if self.playerService.isMiniPlayerVisible,
                            self.playerService.miniPlayerMode == .switchFromMainWindow
                         {
-                            _ = self.playerService.closeMiniPlayer()
+                            _ = self.playerService.presentation.closeMiniPlayer()
                         } else {
-                            self.playerService.openMiniPlayer(mode: .switchFromMainWindow)
+                            self.playerService.presentation.openMiniPlayer(mode: .switchFromMainWindow)
                         }
                     }
                     .keyboardShortcut("m", modifiers: [.command, .shift])
@@ -577,15 +577,15 @@ struct KasetApp: App {
             YouTubeVideoWindowController.shared.close()
         }
         if experience.includesMusic {
-            self.playerService.resumeAfterExperienceChange()
+            self.playerService.session.resumeAfterExperienceChange()
         } else {
             let shouldRestoreMainWindow = self.playerService.isMiniPlayerVisible
-                && self.playerService.closeMiniPlayer()
-            self.playerService.tearDownForExperienceChange()
+                && self.playerService.presentation.closeMiniPlayer()
+            self.playerService.session.tearDownForExperienceChange()
             self.playerService.showFullScreenPlayer = false
             MiniPlayerWindowController.shared.close()
             if shouldRestoreMainWindow {
-                _ = self.playerService.consumeMiniPlayerMainWindowRestoreRequest()
+                _ = self.playerService.presentation.consumeMiniPlayerMainWindowRestoreRequest()
                 self.showMainWindow()
             }
             VideoWindowController.shared.close()
@@ -622,7 +622,7 @@ struct KasetApp: App {
             }
         } else {
             MiniPlayerWindowController.shared.close()
-            if self.playerService.consumeMiniPlayerMainWindowRestoreRequest() {
+            if self.playerService.presentation.consumeMiniPlayerMainWindowRestoreRequest() {
                 self.showMainWindow()
             }
         }

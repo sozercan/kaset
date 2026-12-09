@@ -279,49 +279,13 @@ protocol AuthServiceProtocol: AnyObject, Sendable {
 
 @MainActor
 protocol PlayerServiceProtocol: AnyObject, Sendable {
-    var state: PlayerService.PlaybackState { get }
-
-    var currentTrack: Song? { get }
-
     var isPlaying: Bool { get }
-
-    var progress: TimeInterval { get }
-
-    var duration: TimeInterval { get }
-
-    var volume: Double { get }
-
-    var isMuted: Bool { get }
 
     var shuffleEnabled: Bool { get }
 
-    var repeatMode: PlayerService.RepeatMode { get }
-
     var queue: [Song] { get }
 
-    var currentIndex: Int { get }
-
     var activePlaybackQueueIndex: Int? { get }
-
-    var showMiniPlayer: Bool { get set }
-
-    var isMiniPlayerVisible: Bool { get set }
-
-    var miniPlayerMode: PlayerService.MiniPlayerMode { get set }
-
-    var miniPlayerPanel: PlayerService.MiniPlayerPanel { get set }
-
-    var shouldRestoreMainWindowWhenMiniPlayerCloses: Bool { get set }
-
-    var currentTrackLikeStatus: LikeStatus { get }
-
-    var currentTrackInLibrary: Bool { get }
-
-    func play(videoId: String) async
-
-    func play(song: Song) async
-
-    func playPause() async
 
     func pause() async
 
@@ -331,29 +295,7 @@ protocol PlayerServiceProtocol: AnyObject, Sendable {
 
     func previous() async
 
-    func seek(to time: TimeInterval) async
-
-    func setVolume(_ value: Double) async
-
-    func toggleMute() async
-
     func toggleShuffle()
-
-    func cycleRepeatMode()
-
-    func openMiniPlayer(mode: PlayerService.MiniPlayerMode)
-
-    @discardableResult
-    func toggleMiniPlayer(mode: PlayerService.MiniPlayerMode) -> Bool
-
-    @discardableResult
-    func closeMiniPlayer() -> Bool
-
-    func consumeMiniPlayerMainWindowRestoreRequest() -> Bool
-
-    func toggleMiniPlayerPanel()
-
-    func stop() async
 
     func reserveMusicPlaybackIntent() -> MusicPlaybackReservation
 
@@ -361,13 +303,11 @@ protocol PlayerServiceProtocol: AnyObject, Sendable {
 
     func acceptsMusicPlaybackReservation(_ reservation: MusicPlaybackReservation) -> Bool
 
-    func reserveQueueMutation() -> Int
-
-    func acceptsQueueMutation(_ generation: Int) -> Bool
-
     func acceptsMusicPlaybackIntent(_ intent: MusicPlaybackIntent) -> Bool
 
-    func playQueue(_ songs: [Song], startingAt index: Int) async
+    func reserveQueueMutation() -> UUID
+
+    func acceptsQueueMutation(_ token: UUID) -> Bool
 
     @discardableResult
     func playQueue(
@@ -375,15 +315,7 @@ protocol PlayerServiceProtocol: AnyObject, Sendable {
         startingAt index: Int,
         deferringSmartShuffleFill: Bool,
         intent: MusicPlaybackIntent
-    ) async -> Int?
-
-    func playWithRadio(song: Song) async
-
-    func playWithMix(
-        playlistId: String,
-        startVideoId: String?,
-        intent: MusicPlaybackIntent?
-    ) async
+    ) async -> UUID?
 
     func clearQueue()
 
@@ -394,26 +326,4 @@ protocol PlayerServiceProtocol: AnyObject, Sendable {
     func likeCurrentTrack()
 
     func dislikeCurrentTrack()
-
-    func toggleLibraryStatus()
-
-    func confirmPlaybackStarted()
-
-    func miniPlayerDismissed()
-
-    func updatePlaybackState(isPlaying: Bool, progress: Double, duration: Double)
-
-    func updateTrackMetadata(title: String, artist: String, thumbnailUrl: String, videoId: String?)
-
-    func updateLikeStatus(_ status: LikeStatus)
-}
-
-extension PlayerServiceProtocol {
-    func playWithMix(playlistId: String, startVideoId: String?) async {
-        await self.playWithMix(
-            playlistId: playlistId,
-            startVideoId: startVideoId,
-            intent: nil
-        )
-    }
 }

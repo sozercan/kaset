@@ -212,7 +212,7 @@ struct AddToPlaylistContextMenu: View {
 
     private func presentCreatePlaylistDialog() {
         guard !self.isCreatingPlaylist else { return }
-        let owner = self.playerService.currentAccountMutationOwner
+        let owner = self.playerService.library.accountMutationOwner
 
         SongActionsHelper.presentCreatePlaylistDialog(
             informativeText: "Create a private playlist and add \"\(self.song.title)\" to it.",

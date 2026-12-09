@@ -43,9 +43,8 @@ extension LibraryMutationSerialTests {
             await playerService.playQueue(songs, startingAt: 0)
             playerService.state = .paused
             playerService.progress = 42
-            let entryIDs = playerService.queueEntryIDs
-            let playbackOwner = playerService.activePlaybackQueueEntryID
-            let playbackIntent = playerService.currentMusicPlaybackIntent
+            let entryIDs = playerService.queueEntries.map(\.id)
+            let playbackOwnership = playerService.reserveMusicPlaybackIntent()
             let target = songs[targetIndex]
             self.mockClient.songResponses[target.videoId] = target
 
@@ -55,10 +54,9 @@ extension LibraryMutationSerialTests {
             #expect(playerService.currentTrack?.videoId == songs[0].videoId)
             #expect(playerService.state == .paused)
             #expect(playerService.progress == 42)
-            #expect(playerService.queueEntryIDs == entryIDs)
+            #expect(playerService.queueEntries.map(\.id) == entryIDs)
             #expect(playerService.currentIndex == 0)
-            #expect(playerService.activePlaybackQueueEntryID == playbackOwner)
-            #expect(playerService.currentMusicPlaybackIntent == playbackIntent)
+            #expect(playerService.acceptsMusicPlaybackReservation(playbackOwnership))
             #expect(playerService.queue[targetIndex].isInLibrary == true)
         }
 
@@ -80,14 +78,13 @@ extension LibraryMutationSerialTests {
 
             let task = SongActionsHelper.addToLibrary(song, playerService: playerService)
             await metadataStarted.wait()
-            playerService.clearPlaybackForSignOut()
+            playerService.session.clearPlaybackForSignOut()
             await releaseMetadata.open()
             await task.value
 
             #expect(!self.mockClient.editSongLibraryStatusCalled)
             #expect(playerService.currentTrack == nil)
-            #expect(playerService.confirmedLibraryStateByKey.isEmpty)
-            #expect(playerService.libraryMutationStates.isEmpty)
+            #expect(!playerService.library.hasPendingMutations)
         }
 
         @Test("A later library removal stays ordered after a context-menu save")
@@ -109,12 +106,12 @@ extension LibraryMutationSerialTests {
 
             let task = SongActionsHelper.addToLibrary(song, playerService: playerService)
             await metadataStarted.wait()
-            playerService.toggleLibraryStatus()
+            playerService.library.toggleLibraryStatus()
             await releaseMetadata.open()
             await task.value
             let completed = await self.waitUntil {
                 self.mockClient.appliedEditSongLibraryStatusTokens.count == 2
-                    && playerService.libraryMutationRevisions.isEmpty
+                    && !playerService.library.hasPendingMutations
             }
 
             #expect(completed)
@@ -162,7 +159,7 @@ extension LibraryMutationSerialTests {
                 await releaseRemoval.wait()
             }
 
-            playerService.toggleLibraryStatus()
+            playerService.library.toggleLibraryStatus()
             await removalStarted.wait()
             let save = SongActionsHelper.addToLibrary(song, playerService: playerService)
             await releaseRemoval.open()
@@ -195,7 +192,7 @@ extension LibraryMutationSerialTests {
                 await releaseMetadata.wait()
             }
 
-            let metadata = Task { await playerService.fetchSongMetadata(videoId: current.videoId) }
+            let metadata = Task { _ = await playerService.library.fetchSongMetadata(videoId: current.videoId) }
             await metadataStarted.wait()
             await SongActionsHelper.addToLibrary(saved, playerService: playerService).value
             await releaseMetadata.open()
@@ -217,10 +214,10 @@ extension LibraryMutationSerialTests {
             )
             await playerService.playQueue([song], startingAt: 0)
             self.mockClient.songResponses[song.videoId] = song
-            playerService.toggleLibraryStatus()
+            playerService.library.toggleLibraryStatus()
             let removed = await self.waitUntil {
                 self.mockClient.appliedEditSongLibraryStatusTokens == [["mock-remove"]]
-                    && playerService.libraryMutationRevisions.isEmpty
+                    && !playerService.library.hasPendingMutations
             }
             #expect(removed)
             #expect(!playerService.currentTrackInLibrary)

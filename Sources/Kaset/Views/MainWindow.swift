@@ -345,7 +345,7 @@ struct MainWindow: View { // swiftlint:disable:this type_body_length
             .onChange(of: self.authService.loginCleanupRequired) { _, cleanupRequired in
                 guard cleanupRequired else { return }
                 if self.settings.appExperience.includesMusic {
-                    self.playerService.reloadCurrentTrackForAuthDataStoreChange(usesCookieFreeDataStore: true)
+                    self.playerService.session.reloadCurrentTrackForAuthDataStoreChange(usesCookieFreeDataStore: true)
                 }
                 if self.settings.appExperience.includesVideo {
                     self.youtubePlayerService.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: true)
@@ -396,7 +396,7 @@ struct MainWindow: View { // swiftlint:disable:this type_body_length
                 guard let verifiedAccountId = self.accountService.verifiedAccountId else { return }
                 let isReverification = self.accountService.currentAccount?.id == verifiedAccountId
                 if self.settings.appExperience.includesMusic {
-                    self.playerService.reloadCurrentTrackForIdentitySwitch(invalidatesLikeSession: !isReverification)
+                    self.playerService.session.reloadCurrentTrackForIdentitySwitch(invalidatesLikeSession: !isReverification)
                 }
                 if self.settings.appExperience.includesVideo, self.youtubePlayerService.currentVideo != nil {
                     self.youtubePlayerService.reloadCurrentVideoForIdentitySwitch()
@@ -427,8 +427,8 @@ struct MainWindow: View { // swiftlint:disable:this type_body_length
             self.likeStatusManager.clearCache()
             LibraryMutationActions.cancelAllPendingLibraryMutations()
             if !self.settings.appExperience.includesMusic {
-                self.playerService.clearPlaybackForSignOut()
-                self.playerService.preservesSavedSessionWhileDisabled = true
+                self.playerService.session.clearPlaybackForSignOut()
+                self.playerService.session.preservesSavedSessionWhileDisabled = true
                 self.rebuildMusicViewModels(accountId: newAccountId)
             }
         }
@@ -436,7 +436,7 @@ struct MainWindow: View { // swiftlint:disable:this type_body_length
             newAccountScope,
             isPrimary: currentAccount?.isPrimary == true
         )
-        self.playerService.resetTrackStatus()
+        self.playerService.library.resetTrackStatus()
         self.searchViewModel?.clear()
         self.podcastsViewModel?.configure(
             availabilityService: self.podcastsAvailability,
@@ -481,7 +481,7 @@ struct MainWindow: View { // swiftlint:disable:this type_body_length
                    let currentVideoId = self.playerService.currentTrack?.videoId
                 {
                     group.addTask {
-                        await self.playerService.fetchSongMetadata(videoId: currentVideoId)
+                        await self.playerService.library.fetchSongMetadata(videoId: currentVideoId)
                     }
                 }
             }
@@ -809,7 +809,7 @@ struct MainWindow: View { // swiftlint:disable:this type_body_length
             let crossedSignOutBoundary = oldState.isLoggedIn && !isReauthTransition
             let shouldRefreshGuestContent = crossedSignOutBoundary || oldState.isInitializing || isReauthTransition
             if crossedSignOutBoundary {
-                self.playerService.clearPlaybackForSignOut()
+                self.playerService.session.clearPlaybackForSignOut()
                 self.youtubePlayerService.stop()
             }
             if shouldRefreshGuestContent {
@@ -838,7 +838,7 @@ struct MainWindow: View { // swiftlint:disable:this type_body_length
                 self.rebuildMusicViewModels(accountId: self.accountService.currentAccount?.id)
                 self.youtubeStore.resetForAccountChange()
                 if self.settings.appExperience.includesMusic {
-                    self.playerService.reloadCurrentTrackForAuthDataStoreChange(usesCookieFreeDataStore: false)
+                    self.playerService.session.reloadCurrentTrackForAuthDataStoreChange(usesCookieFreeDataStore: false)
                 }
                 if self.settings.appExperience.includesVideo {
                     self.youtubePlayerService.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: false)
@@ -893,7 +893,7 @@ struct MainWindow: View { // swiftlint:disable:this type_body_length
             self.client.resetSessionStateForAccountSwitch()
             self.youtubeClient.resetSessionStateForAccountSwitch()
             self.rebuildMusicViewModels()
-            self.playerService.clearPlaybackForGuestStartup()
+            self.playerService.session.clearPlaybackForGuestStartup()
             self.youtubePlayerService.stop()
             self.normalizeGuestSelections()
             self.scheduleGuestContentRefresh()
@@ -902,7 +902,7 @@ struct MainWindow: View { // swiftlint:disable:this type_body_length
             self.youtubeClient.resetSessionStateForAccountSwitch()
             self.rebuildMusicViewModels(accountId: self.accountService.currentAccount?.id)
             if self.settings.appExperience.includesMusic {
-                self.playerService.reloadCurrentTrackForAuthDataStoreChange(usesCookieFreeDataStore: false)
+                self.playerService.session.reloadCurrentTrackForAuthDataStoreChange(usesCookieFreeDataStore: false)
             }
             if self.settings.appExperience.includesVideo {
                 self.youtubePlayerService.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: false)
