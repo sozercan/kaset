@@ -42,7 +42,7 @@ WebKitManager
   ├── loadExtensions()  iterates ExtensionsManager.resolvedURLs(), loads via WKWebExtensionController
   └── KasetWebExtensionHost exposes playback WebViews as WKWebExtension tabs/windows
 
-ExtensionsSettingsView + ExtensionsSettingsModel
+ExtensionsSettingsView
   └── renders manager.extensions, runs add/remove/approve/disable and restart prompts
 ```
 
@@ -54,8 +54,6 @@ ExtensionsSettingsView + ExtensionsSettingsModel
 | `name` | String | Display name (from manifest.json or directory name) |
 | `isEnabled` | Bool | Whether to load at next launch |
 | `relativePath` | String | Relative path to the copied extension inside `ManagedExtensions/` |
-| `optionsPath` | String? | Relative path to an extension-provided options page, when present |
-| `popupPath` | String? | Relative path to an extension-provided popup page, when present |
 
 The copied folder lives in the app container, so no security-scoped bookmark is stored; an old `localBookmark` key is ignored when the list is decoded.
 

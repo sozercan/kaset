@@ -1,25 +1,18 @@
 import AppKit
-import os
 import WebKit
 
-enum WebExtensionHostedWebViewRole: String {
+enum WebExtensionHostedWebViewRole {
     case musicPlayer
     case youtubeWatch
-
-    var displayTitle: String {
-        self == .musicPlayer ? "YouTube Music Playback" : "YouTube Video Playback"
-    }
 }
 
 @MainActor
 final class KasetWebExtensionHost {
     private let controller: WKWebExtensionController
-    private let logger: Logger
     private let window = KasetWebExtensionWindow()
 
-    init(controller: WKWebExtensionController, logger: Logger = DiagnosticsLogger.extensions) {
+    init(controller: WKWebExtensionController) {
         self.controller = controller
-        self.logger = logger
     }
 
     var registeredTabCount: Int {
@@ -31,7 +24,7 @@ final class KasetWebExtensionHost {
     }
 
     var focusedWindow: (any WKWebExtensionWindow)? {
-        self.window.tabs.isEmpty ? nil : self.window
+        self.openWindows.first
     }
 
     @discardableResult
@@ -55,8 +48,7 @@ final class KasetWebExtensionHost {
             self.controller.didFocusWindow(self.window)
         }
         self.controller.didOpenTab(tab)
-        self.activate(tab, previous: previous)
-        self.logger.info("Registered WebExtension tab for \(role.rawValue)")
+        self.select(tab, previous: previous)
         return tab
     }
 
@@ -68,16 +60,13 @@ final class KasetWebExtensionHost {
         }
         self.window.remove(tab)
         self.controller.didCloseTab(tab, windowIsClosing: self.window.tabs.isEmpty)
-        tab.pendingNavigationURL = nil
-        tab.webView = nil
-        tab.window = nil
+        (tab.pendingNavigationURL, tab.webView, tab.window) = (nil, nil, nil)
         if self.window.tabs.isEmpty {
             self.controller.didCloseWindow(self.window)
             self.controller.didFocusWindow(nil)
         } else if wasActive, let fallback = self.window.tabs.first {
-            self.activate(fallback, previous: nil)
+            self.select(fallback, previous: nil)
         }
-        self.logger.info("Unregistered WebExtension tab for \(role.rawValue)")
     }
 
     func noteNavigationStarted(for webView: WKWebView, pendingURL: URL?) {
@@ -90,21 +79,13 @@ final class KasetWebExtensionHost {
     }
 
     func noteBecameActive(webView: WKWebView) {
-        self.tab(for: webView).map { self.activate($0) }
+        self.tab(for: webView).map(self.activate)
     }
 
-    func noteNavigationFinished(for webView: WKWebView) {
-        self.noteNavigationEnded(for: webView, changed: [.loading, .title, .URL])
-    }
-
-    func noteNavigationFailed(for webView: WKWebView) {
-        self.noteNavigationEnded(for: webView, changed: [.loading, .URL])
-    }
-
-    private func noteNavigationEnded(for webView: WKWebView, changed: WKWebExtension.TabChangedProperties) {
+    func noteNavigationEnded(for webView: WKWebView, failed: Bool) {
         guard let tab = self.tab(for: webView) else { return }
         tab.pendingNavigationURL = nil
-        self.controller.didChangeTabProperties(changed, for: tab)
+        self.controller.didChangeTabProperties(failed ? [.loading, .URL] : [.loading, .title, .URL], for: tab)
     }
 
     private func tab(for webView: WKWebView) -> KasetWebExtensionTab? {
@@ -115,11 +96,11 @@ final class KasetWebExtensionHost {
         if self.window.activeTab === tab {
             self.controller.didFocusWindow(self.window)
         } else {
-            self.activate(tab, previous: self.window.activeTab)
+            self.select(tab, previous: self.window.activeTab)
         }
     }
 
-    private func activate(_ tab: KasetWebExtensionTab, previous: KasetWebExtensionTab?) {
+    private func select(_ tab: KasetWebExtensionTab, previous: KasetWebExtensionTab?) {
         self.window.activeTab = tab
         if let previous {
             self.controller.didDeselectTabs([previous])
@@ -146,36 +127,20 @@ final class KasetWebExtensionTab: NSObject, WKWebExtensionTab {
         self.window
     }
 
-    func indexInWindow(for _: WKWebExtensionContext) -> Int {
-        self.window?.tabs.firstIndex { $0 === self } ?? NSNotFound
-    }
-
     func webView(for _: WKWebExtensionContext) -> WKWebView? {
         self.webView
     }
 
     func title(for _: WKWebExtensionContext) -> String? {
-        self.webView?.title ?? self.role.displayTitle
-    }
-
-    func url(for _: WKWebExtensionContext) -> URL? {
-        self.webView?.url
+        self.webView?.title ?? (self.role == .musicPlayer ? "YouTube Music Playback" : "YouTube Video Playback")
     }
 
     func pendingURL(for _: WKWebExtensionContext) -> URL? {
         self.pendingNavigationURL
     }
 
-    func isSelected(for _: WKWebExtensionContext) -> Bool {
-        self.window?.activeTab === self
-    }
-
     func isLoadingComplete(for _: WKWebExtensionContext) -> Bool {
         self.pendingNavigationURL == nil && self.webView?.isLoading == false
-    }
-
-    func size(for _: WKWebExtensionContext) -> CGSize {
-        self.webView?.bounds.size ?? .zero
     }
 }
 
@@ -183,6 +148,10 @@ final class KasetWebExtensionTab: NSObject, WKWebExtensionTab {
 final class KasetWebExtensionWindow: NSObject, WKWebExtensionWindow {
     private(set) var tabs: [KasetWebExtensionTab] = []
     weak var activeTab: KasetWebExtensionTab?
+
+    private var nsWindow: NSWindow? {
+        self.tabs.lazy.compactMap { $0.webView?.window }.first
+    }
 
     func append(_ tab: KasetWebExtensionTab) {
         guard !self.tabs.contains(where: { $0 === tab }) else { return }
@@ -205,20 +174,9 @@ final class KasetWebExtensionWindow: NSObject, WKWebExtensionWindow {
         self.activeTab
     }
 
-    func windowType(for _: WKWebExtensionContext) -> WKWebExtension.WindowType {
-        .normal
-    }
-
     func windowState(for _: WKWebExtensionContext) -> WKWebExtension.WindowState {
         guard let window = self.nsWindow else { return .normal }
-        if window.styleMask.contains(.fullScreen) {
-            return .fullscreen
-        }
-        return window.isMiniaturized ? .minimized : window.isZoomed ? .maximized : .normal
-    }
-
-    func isPrivate(for _: WKWebExtensionContext) -> Bool {
-        false
+        return window.styleMask.contains(.fullScreen) ? .fullscreen : window.isMiniaturized ? .minimized : window.isZoomed ? .maximized : .normal
     }
 
     func screenFrame(for _: WKWebExtensionContext) -> CGRect {
@@ -232,9 +190,5 @@ final class KasetWebExtensionWindow: NSObject, WKWebExtensionWindow {
     func focus(for _: WKWebExtensionContext, completionHandler: @escaping (Error?) -> Void) {
         self.nsWindow?.makeKeyAndOrderFront(nil)
         completionHandler(nil)
-    }
-
-    private var nsWindow: NSWindow? {
-        self.tabs.lazy.compactMap { $0.webView?.window }.first
     }
 }

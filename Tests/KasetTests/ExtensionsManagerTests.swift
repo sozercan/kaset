@@ -14,14 +14,12 @@ final class ExtensionsManagerTests {
 
     @Test("Adding an extension copies files, reads manifest metadata, persists, and waits for review")
     func addCopiesAndPersists() async throws {
-        let source = try self.fixture.source(manifest: ["name": "Test Extension", "action": ["default_popup": "popup/index.html"]], files: ["popup/index.html"])
+        let source = try self.fixture.source(manifest: ["name": "Test Extension"], files: ["popup/index.html"])
         let manager = self.fixture.manager()
         let id = try await manager.addExtension(at: source)
 
         let ext = try #require(manager.installed(id: id))
         #expect(ext.name == "Test Extension")
-        #expect(ext.optionsPath == "options.html")
-        #expect(ext.popupPath == "popup/index.html")
         #expect(!ext.isEnabled)
         #expect(ext.approvedPermissions == nil)
         #expect(manager.resolvedURLs().isEmpty)
@@ -29,14 +27,22 @@ final class ExtensionsManagerTests {
         #expect(self.fixture.manager().extensions == manager.extensions)
     }
 
-    @Test("Localized names fall back to the folder name and legacy option and popup keys are read")
-    func legacyManifestKeys() async throws {
-        let source = try self.fixture.source(manifest: ["options_ui": .null, "options_page": "options.html", "browser_action": ["default_popup": "popup.html"]])
+    @Test("Localized names fall back to the folder name and the options page falls back to legacy keys and the popup", arguments: zip(["options.html", "options.html", "popup/index.html", "popup.html"], [
+        [:],
+        ["options_ui": .null, "options_page": "options.html", "browser_action": ["default_popup": "popup.html"]],
+        ["options_ui": .null, "action": ["default_popup": "popup/index.html"]],
+        ["options_ui": .null, "browser_action": ["default_popup": "popup.html"]],
+    ] as [JSON]))
+    func optionsPage(expected: String, manifest: JSON) async throws {
+        let source = try self.fixture.source(manifest: manifest, files: ["options.html", "popup.html", "popup/index.html"])
         let manager = self.fixture.manager()
-        let ext = try await #require(manager.installed(id: manager.addExtension(at: source)))
-        #expect(ext.name == source.lastPathComponent)
-        #expect(ext.optionsPath == "options.html")
-        #expect(ext.popupPath == "popup.html")
+        let id = try await manager.addExtension(at: source)
+        #expect(manager.installed(id: id)?.name == source.lastPathComponent)
+        try await manager.approveExtension(manager.permissionReview(id: id))
+        let webKit = WebKitManager.makeTestInstance()
+        await webKit.loadExtensions(using: manager)
+        let page = try #require(webKit.extensionPage(forExtensionId: id))
+        #expect(page.url.path().hasSuffix("/\(expected)"))
     }
 
     @Test("A missing or unparseable manifest is refused", arguments: [false, true])

@@ -2,204 +2,156 @@ import AppKit
 import SwiftUI
 
 struct ExtensionsSettingsView: View {
-    @State private var model = ExtensionsSettingsModel()
-
-    private var manager: ExtensionsManager {
-        self.model.manager
+    private enum Notice {
+        case error(String)
+        case restart(String)
     }
 
-    private static let appStoreExtensionsURL = URL(string: "macappstore://apps.apple.com/story/id1377753262")
+    private let manager = ExtensionsManager.shared
+    private let updater = ExtensionCatalogUpdater.shared
+    @State private var review: ExtensionPermissionReview?
+    @State private var optionsPage: WebKitManager.ExtensionPage?
+    @State private var notice: Notice?
+    @State private var isBusy = false
+    @State private var isUpToDate = false
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 20) {
-                self.installedSection
-                let available = ExtensionCatalog.entries.filter { self.manager.installedExtension(catalogID: $0.id) == nil }
-                if !available.isEmpty {
-                    self.card(
-                        String(localized: "Available Extensions"),
-                        caption: String(localized: "Downloaded from each project’s official GitHub releases and kept up to date automatically."),
-                        rows: available
-                    ) { self.catalogRow($0) }
+        Form {
+            self.installedSection
+            let available = ExtensionCatalog.entries.filter { self.manager.installedExtension(catalogID: $0.id) == nil }
+            if !available.isEmpty {
+                Section {
+                    ForEach(available) { entry in
+                        ExtensionCatalogRow(entry: entry, action: .install(isInstalling: self.updater.installingCatalogIDs.contains(entry.id)) { Task { await self.install(entry) } })
+                    }
+                } header: {
+                    Text(String(localized: "Available Extensions"))
+                } footer: {
+                    Text(String(localized: "Downloaded from each project’s official GitHub releases and kept up to date automatically."))
                 }
-                self.card(
-                    String(localized: "On the App Store"),
-                    caption: String(localized: "Kaset adds these automatically after you install them."),
-                    rows: ExtensionCatalog.entries
-                ) { self.appStoreRow($0) }
-                self.aboutSection
             }
-            .padding(20)
+            Section {
+                ForEach(ExtensionCatalog.entries) { entry in
+                    let isInstalled = self.manager.extensions.contains { $0.appStoreSource == entry.appStore && !self.manager.isAppStoreAppMissing($0) }
+                    ExtensionCatalogRow(entry: entry, action: .appStore(isInstalled: isInstalled))
+                }
+            } header: {
+                Text(String(localized: "On the App Store"))
+            } footer: {
+                Text(String(localized: "Kaset adds these automatically after you install them."))
+            }
+            Section(String(localized: "About Extensions")) {
+                Text(String(localized: "Extensions are loaded at launch via the native WebKit extension API. Changes take effect after restarting Kaset.")).foregroundStyle(.secondary)
+                Label { Text("Only WebKit-compatible extensions (with a valid **manifest.json**) are supported.", bundle: AppLocalization.bundle) } icon: { Image(systemName: "info.circle") }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
         }
+        .formStyle(.grouped)
         .frame(minWidth: 460, minHeight: 400)
         .navigationTitle(String(localized: "Extensions"))
-        .task { await self.model.updater.syncAppStoreCopies() }
+        .task { await self.updater.syncAppStoreCopies() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            Task { await self.model.updater.syncAppStoreCopies() }
+            Task { await self.updater.syncAppStoreCopies() }
         }
-        .disabled(self.model.isBusy)
-        .modifier(ExtensionsSettingsPresentations(model: self.model))
+        .disabled(self.isBusy)
+        .alert(self.noticeTitle, isPresented: Binding(get: { self.notice != nil }, set: {
+            if !$0 {
+                self.notice = nil
+            }
+        }), presenting: self.notice) { notice in
+            if case .restart = notice {
+                Button(String(localized: "Later"), role: .cancel) { self.notice = nil }
+                Button(String(localized: "Restart Now"), action: self.restartApp).keyboardShortcut(.defaultAction)
+            } else {
+                Button(String(localized: "OK")) { self.notice = nil }
+            }
+        } message: { notice in
+            switch notice {
+            case let .error(message): Text(message)
+            case let .restart(subject): Text("\(subject) will take effect after restarting Kaset.")
+            }
+        }
+        .sheet(item: self.$optionsPage) { page in
+            NavigationStack {
+                ExtensionOptionsView(page: page).id(page.id).frame(minWidth: 600, minHeight: 450).toolbar {
+                    ToolbarItem(placement: .confirmationAction) { Button(String(localized: "Done")) { self.optionsPage = nil } }
+                }
+            }
+        }
+        .sheet(item: self.$review) { review in
+            ExtensionPermissionReviewView(review: review, isApproving: self.isBusy) { self.review = nil } approve: {
+                Task { await self.approve(review) }
+            }
+        }
+    }
+
+    private var noticeTitle: String {
+        if case .restart = self.notice {
+            return String(localized: "Restart Required")
+        }
+        return String(localized: "Extension Error")
     }
 
     private var installedSection: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        Section {
+            if self.manager.extensions.isEmpty {
+                Label {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(String(localized: "No Extensions Added")).foregroundStyle(.secondary)
+                        Text(String(localized: "Add a WebKit-compatible extension to get started.")).font(.caption).foregroundStyle(.tertiary)
+                    }
+                } icon: {
+                    Image(systemName: "puzzlepiece.extension").font(.title2).foregroundStyle(.quaternary)
+                }
+            }
+            ForEach(self.manager.extensions, content: self.extensionRow)
+            HStack(spacing: 20) {
+                Button(String(localized: "Add Extension…"), systemImage: "plus.circle") { Task { await self.addFolder() } }
+                Button(String(localized: "Get Extensions"), systemImage: "arrow.up.forward.app") {
+                    URL(string: "macappstore://apps.apple.com/story/id1377753262").map { NSWorkspace.shared.open($0) }
+                }
+            }
+            .buttonStyle(.link)
+        } header: {
             HStack {
-                Text(String(localized: "Installed Extensions")).font(.headline)
+                Text(String(localized: "Installed Extensions"))
                 Spacer()
                 if self.manager.extensions.contains(where: { $0.catalogID != nil }) {
-                    self.checkForUpdatesButton
+                    Button { Task { await self.checkForUpdates() } } label: {
+                        ProgressLabel(isWorking: self.updater.isCheckingForUpdates, title: String(localized: "Check for Updates"))
+                    }
+                    .buttonStyle(.link)
+                    .disabled(self.updater.isCheckingForUpdates)
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 16)
-            .padding(.bottom, 8)
-            if let updateCheckMessage = self.model.updateCheckMessage {
-                Text(updateCheckMessage).font(.caption).foregroundStyle(.secondary).padding(.horizontal, 16).padding(.bottom, 8)
-            }
-            if self.manager.extensions.isEmpty {
-                self.emptyState
-            }
-            self.rows(self.manager.extensions) { self.extensionRow($0) }
-            HStack(spacing: 20) {
-                Button { Task { await self.model.addFolder() } } label: {
-                    Label(String(localized: "Add Extension…"), systemImage: "plus.circle").foregroundStyle(.blue)
-                }
-                Button { Self.appStoreExtensionsURL.map { NSWorkspace.shared.open($0) } } label: {
-                    Label(String(localized: "Get Extensions"), systemImage: "arrow.up.forward.app").foregroundStyle(.blue)
-                }
-            }
-            .buttonStyle(.plain)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-        }
-        .compatGlass(in: .rect(cornerRadius: 14))
-    }
-
-    private var emptyState: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "puzzlepiece.extension").font(.title2).foregroundStyle(.quaternary)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(String(localized: "No Extensions Added")).font(.body).foregroundStyle(.secondary)
-                Text(String(localized: "Add a WebKit-compatible extension to get started.")).font(.caption).foregroundStyle(.tertiary)
+        } footer: {
+            if self.isUpToDate {
+                Text(String(localized: "Extensions are up to date."))
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-    }
-
-    private var aboutSection: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(String(localized: "About Extensions")).font(.headline).padding(.bottom, 2)
-            Text(String(localized: "Extensions are loaded at launch via the native WebKit extension API. Changes take effect after restarting Kaset."))
-                .foregroundStyle(.secondary)
-            HStack(spacing: 4) {
-                Image(systemName: "info.circle")
-                Text("Only WebKit-compatible extensions (with a valid **manifest.json**) are supported.", bundle: AppLocalization.bundle)
-            }
-            .font(.caption)
-            .foregroundStyle(.secondary)
-        }
-        .padding(.horizontal, 8)
-    }
-
-    private func card<Item: Identifiable>(
-        _ title: String,
-        caption: String,
-        rows items: [Item],
-        row: @escaping (Item) -> some View
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(title).font(.headline).padding(.horizontal, 16).padding(.top, 16)
-            Text(caption).font(.caption).foregroundStyle(.secondary).padding(.horizontal, 16).padding(.top, 2).padding(.bottom, 8)
-            self.rows(items, row: row)
-        }
-        .compatGlass(in: .rect(cornerRadius: 14))
-    }
-
-    private func rows<Item: Identifiable>(_ items: [Item], row: @escaping (Item) -> some View) -> some View {
-        ForEach(items) { item in
-            row(item).padding(.vertical, 12).padding(.horizontal, 16)
-            if item.id != items.last?.id {
-                Divider().padding(.leading, 16).opacity(0.3)
-            }
-        }
-    }
-
-    private func entryLabel(_ entry: ExtensionCatalogEntry) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(verbatim: entry.name).font(.body)
-            Text(entry.summary).font(.caption).foregroundStyle(.secondary)
-        }
-    }
-
-    private func appStoreRow(_ entry: ExtensionCatalogEntry) -> some View {
-        HStack(spacing: 12) {
-            ExtensionIcon(filled: false, isEnabled: false)
-            self.entryLabel(entry)
-            Spacer()
-            if self.manager.extensions.contains(where: { $0.appStoreSource == entry.appStore && !self.manager.isAppStoreAppMissing($0) }) {
-                Text(String(localized: "Installed")).font(.caption).foregroundStyle(.secondary)
-            } else if let appStoreURL = entry.appStoreURL {
-                Button(String(localized: "View in App Store")) { NSWorkspace.shared.open(appStoreURL) }
-                    .accessibilityLabel(Text(verbatim: "\(String(localized: "View in App Store")) \(entry.name)"))
-            }
-        }
-    }
-
-    private func catalogRow(_ entry: ExtensionCatalogEntry) -> some View {
-        HStack(spacing: 12) {
-            ExtensionIcon(filled: false, isEnabled: false)
-            VStack(alignment: .leading, spacing: 2) {
-                self.entryLabel(entry)
-                if let repositoryURL = entry.repositoryURL {
-                    Link(destination: repositoryURL) { Text(verbatim: "github.com/\(entry.repository)") }.font(.caption)
-                }
-            }
-            Spacer()
-            let isInstalling = self.model.updater.installingCatalogIDs.contains(entry.id)
-            Button { Task { await self.model.install(entry) } } label: {
-                ProgressLabel(isWorking: isInstalling, title: isInstalling ? String(localized: "Installing…") : String(localized: "Install"))
-            }
-            .disabled(isInstalling)
-            .accessibilityLabel(Text(verbatim: "\(String(localized: "Install")) \(entry.name)"))
-        }
-    }
-
-    private var checkForUpdatesButton: some View {
-        Button { Task { await self.model.checkForUpdates() } } label: {
-            ProgressLabel(isWorking: self.model.updater.isCheckingForUpdates, title: String(localized: "Check for Updates"))
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(.blue)
-        .disabled(self.model.updater.isCheckingForUpdates)
-    }
-
-    private func statusText(for ext: ManagedExtension) -> String {
-        if self.manager.isAppStoreAppMissing(ext) {
-            return String(localized: "App Store app not found")
-        }
-        let status = ext.needsReview ? String(localized: "Review Required") : String(localized: ext.isEnabled ? "Enabled" : "Disabled")
-        return [status, ext.version, ext.appStoreSource == nil ? nil : "App Store"].compactMap(\.self).joined(separator: " · ")
     }
 
     private func extensionRow(_ ext: ManagedExtension) -> some View {
         HStack(spacing: 12) {
-            ExtensionIcon(filled: true, isEnabled: ext.isEnabled)
+            Image(systemName: "puzzlepiece.extension.fill").foregroundStyle(ext.isEnabled ? .blue : .secondary).font(.title3).frame(width: 28)
             VStack(alignment: .leading, spacing: 2) {
-                Text(ext.name).font(.body)
-                Text(verbatim: self.statusText(for: ext)).font(.caption).foregroundStyle(ext.isEnabled ? .green : .secondary)
-                self.updateNotice(for: ext)
+                Text(ext.name)
+                Text(verbatim: self.status(of: ext)).font(.caption).foregroundStyle(ext.isEnabled ? .green : .secondary)
+                if let pending = ext.pendingUpdate {
+                    Button(String(localized: "Review Version \(pending.version)…")) { Task { await self.reviewUpdate(of: ext) } }
+                        .buttonStyle(.link).font(.caption).foregroundStyle(.orange)
+                } else if self.manager.updatedThisSession.contains(ext.id) {
+                    Button(String(localized: "Updated. Restart Kaset to apply."), action: self.restartApp).buttonStyle(.link).font(.caption)
+                }
             }
             Spacer()
-            Toggle(ext.name, isOn: Binding(get: { ext.isEnabled }, set: { _ in Task { await self.model.toggle(ext) } })).labelsHidden()
+            Toggle(ext.name, isOn: Binding(get: { ext.isEnabled }, set: { _ in Task { await self.toggle(ext) } })).labelsHidden()
             if ext.isEnabled, let page = WebKitManager.shared.extensionPage(forExtensionId: ext.id) {
-                Button(String(localized: "Options…")) { self.model.optionsPage = page }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(.blue)
-                    .help(String(localized: "Configure extension"))
+                Button(String(localized: "Options…")) { self.optionsPage = page }.buttonStyle(.link).help(String(localized: "Configure extension"))
             }
             if ext.appStoreSource == nil || self.manager.isAppStoreAppMissing(ext) {
-                Button(role: .destructive) { self.model.remove(ext) } label: { Image(systemName: "trash").foregroundStyle(.red) }
+                Button(role: .destructive) { self.remove(ext) } label: { Image(systemName: "trash").foregroundStyle(.red) }
                     .buttonStyle(.plain)
                     .help(String(localized: "Remove extension"))
                     .accessibilityLabel("Remove \(ext.name)")
@@ -207,92 +159,106 @@ struct ExtensionsSettingsView: View {
         }
     }
 
-    @ViewBuilder
-    private func updateNotice(for ext: ManagedExtension) -> some View {
-        if let pendingUpdate = ext.pendingUpdate {
-            Button(String(localized: "Review Version \(pendingUpdate.version)…")) {
-                Task { await self.model.reviewUpdate(of: ext) }
-            }
-            .buttonStyle(.plain)
-            .font(.caption)
-            .foregroundStyle(.orange)
-        } else if self.manager.updatedThisSession.contains(ext.id) {
-            Button(String(localized: "Updated. Restart Kaset to apply."), action: self.model.restartApp)
-                .buttonStyle(.plain)
-                .font(.caption)
-                .foregroundStyle(.blue)
+    private func status(of ext: ManagedExtension) -> String {
+        guard !self.manager.isAppStoreAppMissing(ext) else { return String(localized: "App Store app not found") }
+        let status = ext.needsReview ? String(localized: "Review Required") : String(localized: ext.isEnabled ? "Enabled" : "Disabled")
+        return [status, ext.version, ext.appStoreSource == nil ? nil : "App Store"].compactMap(\.self).joined(separator: " · ")
+    }
+
+    private func toggle(_ ext: ManagedExtension) async {
+        guard ext.isEnabled else {
+            await self.load { try await self.manager.permissionReview(id: ext.id) }
+            return
+        }
+        self.manager.disableExtension(id: ext.id)
+        self.notice = .restart("\"\(ext.name)\"")
+    }
+
+    private func reviewUpdate(of ext: ManagedExtension) async {
+        await self.load { try await self.manager.updatePermissionReview(id: ext.id) }
+    }
+
+    private func install(_ entry: ExtensionCatalogEntry) async {
+        await self.install { try await self.updater.installCatalogExtension(entry) }
+    }
+
+    private func remove(_ ext: ManagedExtension) {
+        do {
+            try self.manager.removeExtension(id: ext.id)
+            self.notice = .restart("Removing \"\(ext.name)\"")
+        } catch {
+            self.notice = .error(error.localizedDescription)
         }
     }
-}
 
-private struct ExtensionsSettingsPresentations: ViewModifier {
-    @Bindable var model: ExtensionsSettingsModel
-
-    func body(content: Content) -> some View {
-        content
-            .alert(String(localized: "Extension Error"), isPresented: self.isPresented(\.extensionError)) {
-                Button(String(localized: "OK")) { self.model.extensionError = nil }
-            } message: {
-                Text(self.model.extensionError ?? "")
-            }
-            .alert("Restart Required", isPresented: self.isPresented(\.restartPrompt)) {
-                Button(String(localized: "Later"), role: .cancel) { self.model.restartPrompt = nil }
-                Button(String(localized: "Restart Now"), action: self.model.restartApp).keyboardShortcut(.defaultAction)
-            } message: {
-                Text("\(self.model.restartPrompt ?? "") will take effect after restarting Kaset.")
-            }
-            .sheet(item: self.$model.optionsPage) { page in
-                NavigationStack {
-                    ExtensionOptionsView(page: page)
-                        .id(page.id)
-                        .frame(minWidth: 600, minHeight: 450)
-                        .toolbar {
-                            ToolbarItem(placement: .confirmationAction) {
-                                Button(String(localized: "Done")) { self.model.optionsPage = nil }
-                            }
-                        }
-                }
-            }
-            .sheet(item: self.$model.permissionReview) { review in
-                ExtensionPermissionReviewView(review: review, isApproving: self.model.isBusy) {
-                    self.model.permissionReview = nil
-                } approve: {
-                    Task { await self.model.approve(review) }
-                }
-            }
+    private func addFolder() async {
+        let panel = NSOpenPanel()
+        panel.title = "Select Extension Folder"
+        panel.message = "Select the folder containing the extension's 'manifest.json' file."
+        (panel.canChooseDirectories, panel.canChooseFiles, panel.canCreateDirectories, panel.level) = (true, false, false, .modalPanel)
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        await self.install { try await self.manager.addExtension(at: url) }
     }
 
-    private func isPresented(_ keyPath: ReferenceWritableKeyPath<ExtensionsSettingsModel, String?>) -> Binding<Bool> {
-        Binding(get: { self.model[keyPath: keyPath] != nil }, set: {
-            if !$0 {
-                self.model[keyPath: keyPath] = nil
-            }
-        })
+    private func install(_ add: () async throws -> String) async {
+        do {
+            let id = try await add()
+            await self.load { try await self.manager.permissionReview(id: id) }
+        } catch is CancellationError {
+            return
+        } catch {
+            self.notice = .error(error.localizedDescription)
+        }
     }
-}
 
-private struct ExtensionIcon: View {
-    let filled: Bool
-    let isEnabled: Bool
-
-    var body: some View {
-        Image(systemName: self.filled ? "puzzlepiece.extension.fill" : "puzzlepiece.extension")
-            .foregroundStyle(self.isEnabled ? .blue : .secondary)
-            .font(.title3)
-            .frame(width: 28)
+    private func load(_ review: () async throws -> ExtensionPermissionReview) async {
+        self.isBusy = true
+        defer { self.isBusy = false }
+        do {
+            self.review = try await review()
+        } catch {
+            self.notice = .error(error.localizedDescription)
+        }
     }
-}
 
-private struct ProgressLabel: View {
-    let isWorking: Bool
-    let title: String
-
-    var body: some View {
-        HStack(spacing: 6) {
-            if self.isWorking {
-                ProgressView().controlSize(.small)
+    private func approve(_ review: ExtensionPermissionReview) async {
+        self.isBusy = true
+        defer { self.isBusy = false }
+        do {
+            try await self.manager.approveExtension(review)
+            self.review = nil
+            if self.manager.installed(id: review.id)?.isEnabled == true {
+                self.notice = .restart("\"\(review.name)\"")
             }
-            Text(self.title)
+        } catch {
+            self.review = nil
+            self.notice = .error(error.localizedDescription)
+        }
+    }
+
+    private func checkForUpdates() async {
+        self.isUpToDate = false
+        do {
+            let found = try await self.updater.checkForUpdates()
+            self.isUpToDate = !found && !self.manager.extensions.contains { $0.pendingUpdate != nil }
+        } catch {
+            self.notice = .error(error.localizedDescription)
+        }
+    }
+
+    static func restartHelperArguments(pid: Int32, bundleURL: URL) -> [String] {
+        ["-c", "pid=\"$1\"; app=\"$2\"; while kill -0 \"$pid\" 2>/dev/null; do sleep 0.05; done; exec /usr/bin/open -n \"$app\"", "kaset-restart", String(pid), bundleURL.path]
+    }
+
+    private func restartApp() {
+        let task = Process()
+        task.executableURL = URL(fileURLWithPath: "/bin/sh")
+        task.arguments = Self.restartHelperArguments(pid: ProcessInfo.processInfo.processIdentifier, bundleURL: Bundle.main.bundleURL)
+        do {
+            try task.run()
+            NSApplication.shared.terminate(nil)
+        } catch {
+            self.notice = .error(error.localizedDescription)
         }
     }
 }

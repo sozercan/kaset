@@ -34,10 +34,7 @@ final class WebKitManager: NSObject, WebKitManagerProtocol {
 
     @ObservationIgnored let cookieJar: AuthCookieJar
     @ObservationIgnored private var extensionContexts: [String: WKWebExtensionContext] = [:]
-    @ObservationIgnored private lazy var webExtensionHost = KasetWebExtensionHost(
-        controller: self.webExtensionController,
-        logger: DiagnosticsLogger.extensions
-    )
+    @ObservationIgnored private lazy var webExtensionHost = KasetWebExtensionHost(controller: self.webExtensionController)
     private let logger = DiagnosticsLogger.webKit
 
     static func makeTestInstance(credentialStore: CredentialStore = .inMemory()) -> WebKitManager {
@@ -186,8 +183,8 @@ final class WebKitManager: NSObject, WebKitManagerProtocol {
         if let optionsURL = context.optionsPageURL {
             return ExtensionPage(id: id, url: optionsURL, configuration: configuration)
         }
-        guard let managed = ExtensionsManager.shared.extensions.first(where: { $0.id == id }),
-              let relativePath = managed.optionsPath ?? managed.popupPath,
+        let manifest = JSON(any: context.webExtension.manifest)
+        guard let relativePath = manifest["action", "default_popup"].string ?? manifest["browser_action", "default_popup"].string,
               let url = Self.extensionResourceURL(relativePath: relativePath, baseURL: context.baseURL)
         else { return nil }
         return ExtensionPage(id: id, url: url, configuration: configuration)
@@ -225,11 +222,11 @@ final class WebKitManager: NSObject, WebKitManagerProtocol {
     }
 
     func extensionHostWebViewDidFinishNavigation(_ webView: WKWebView) {
-        self.webExtensionHost.noteNavigationFinished(for: webView)
+        self.webExtensionHost.noteNavigationEnded(for: webView, failed: false)
     }
 
     func extensionHostWebViewDidFailNavigation(_ webView: WKWebView) {
-        self.webExtensionHost.noteNavigationFailed(for: webView)
+        self.webExtensionHost.noteNavigationEnded(for: webView, failed: true)
     }
 }
 
