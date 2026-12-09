@@ -660,11 +660,11 @@ struct MainWindow: View { // swiftlint:disable:this type_body_length
             switch item {
             case .home:
                 if let vm = homeViewModel {
-                    HomeView(viewModel: vm)
+                    MusicFeedView(.home, viewModel: vm)
                 }
             case .explore:
                 if let vm = exploreViewModel {
-                    ExploreView(viewModel: vm)
+                    MusicFeedView(.explore, viewModel: vm)
                 }
             case .search:
                 if let vm = searchViewModel {
@@ -672,15 +672,15 @@ struct MainWindow: View { // swiftlint:disable:this type_body_length
                 }
             case .charts:
                 if let vm = chartsViewModel {
-                    ChartsView(viewModel: vm)
+                    MusicFeedView(.charts, viewModel: vm)
                 }
             case .moodsAndGenres:
                 if let vm = moodsAndGenresViewModel {
-                    MoodsAndGenresView(viewModel: vm)
+                    MusicFeedView(.moodsAndGenres, viewModel: vm)
                 }
             case .newReleases:
                 if let vm = newReleasesViewModel {
-                    NewReleasesView(viewModel: vm)
+                    MusicFeedView(.newReleases, viewModel: vm)
                 }
             case .podcasts:
                 if let vm = podcastsViewModel {

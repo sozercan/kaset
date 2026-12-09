@@ -1591,8 +1591,8 @@ including `ZZ` for Global.
 The [Japan request](#charts-femusic_charts) returned HTTP 200, explicitly
 selected `JP`, 40 list rows, and two carousels. Country selection is separate
 from `context.client.gl`, which the app currently sets to US.
-[ChartsViewModel](../Sources/Kaset/ViewModels/ChartsViewModel.swift) and
-[ChartsView](../Sources/Kaset/Views/ChartsView.swift) have no country selection;
+The Charts feed ([PagedViewModel](../Sources/Kaset/ViewModels/PagedViewModel.swift) and
+[MusicFeedView](../Sources/Kaset/Views/MusicFeedView.swift)) has no country selection;
 `getCharts` has no country argument or country-specific state.
 
 The read-only form handling verified here applies only to Charts. Home and

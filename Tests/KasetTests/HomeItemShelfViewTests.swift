@@ -15,161 +15,110 @@ struct HomeItemShelfViewTests {
         let shelf = HomeItemShelfView(contentInset: 20)
         defer { shelf.removeObservers() }
         shelf.apply(Self.configuration(items: [.song(song)], authService: authService))
-        let cell = try #require(Self.cells(in: shelf).first)
+        let cell = try #require(shelf.cells.first)
         #expect(cell.likeButtonFrame == nil)
 
-        song.likeStatus = .like
-        shelf.apply(Self.configuration(items: [.song(song)], authService: authService))
-        #expect(Self.cells(in: shelf).first === cell)
-        #expect(cell.likeButtonFrame != nil)
-        #expect(cell.accessibilityCustomActions()?.first?.name == String(localized: "Unlike"))
-
-        song.likeStatus = .indifferent
-        shelf.apply(Self.configuration(items: [.song(song)], authService: authService))
-        #expect(cell.likeButtonFrame == nil)
-        #expect(cell.accessibilityCustomActions()?.first?.name == String(localized: "Like"))
+        for status in [LikeStatus.like, .indifferent] {
+            song.likeStatus = status
+            shelf.apply(Self.configuration(items: [.song(song)], authService: authService))
+            #expect(shelf.cells.first === cell)
+            #expect((cell.likeButtonFrame != nil) == (status == .like))
+            #expect(cell.accessibilityCustomActions()?.first?.name == String(localized: status == .like ? "Unlike" : "Like"))
+        }
     }
 
-    @Test("RTL shelves start at their leading edge with items in reading order")
-    func rightToLeftInitialLayout() throws {
-        let shelf = Self.shelf(width: 320, layoutDirection: .rightToLeft)
-        defer { shelf.removeObservers() }
-        let cells = Self.cells(in: shelf)
-        let first = try #require(cells.first)
-        let last = try #require(cells.last)
-        let visible = shelf.scrollView.contentView.bounds
-
-        #expect(first.frame.minX > last.frame.minX)
-        #expect(first.frame.maxX == visible.maxX - 20)
-        #expect(last.frame.minX == 20)
-        #expect(visible.minX > 0)
-    }
-
-    @Test("RTL shelves stay at the leading edge when the viewport arrives or resizes")
-    func rightToLeftViewportChanges() throws {
+    @Test("RTL shelves start at the leading edge in reading order and stay there through resizes")
+    func rightToLeftLayout() throws {
         let shelf = Self.shelf(width: 0, layoutDirection: .rightToLeft)
         defer { shelf.removeObservers() }
-        let first = try #require(Self.cells(in: shelf).first)
-
+        let first = try #require(shelf.cells.first)
+        let last = try #require(shelf.cells.last)
         for width: CGFloat in [320, 480, 280] {
             Self.resize(shelf, to: width)
             #expect(first.frame.maxX == shelf.scrollView.contentView.bounds.maxX - 20)
         }
+        #expect(first.frame.minX > last.frame.minX && last.frame.minX == 20)
+        #expect(shelf.scrollView.contentView.bounds.minX > 0)
+
+        let short = Self.shelf(width: 640, layoutDirection: .rightToLeft, items: Self.items(count: 2))
+        defer { short.removeObservers() }
+        #expect(short.cells.first?.frame.maxX == 620)
+        #expect(short.scrollView.contentView.bounds.minX == 0)
+        Self.resize(short, to: 720)
+        #expect(short.cells.first?.frame.maxX == 700)
     }
 
-    @Test("A short RTL shelf aligns its first card to the right inset")
-    func rightToLeftShortShelf() throws {
-        let shelf = Self.shelf(width: 640, layoutDirection: .rightToLeft, items: Self.items(count: 2))
-        defer { shelf.removeObservers() }
-        let first = try #require(Self.cells(in: shelf).first)
-        #expect(first.frame.maxX == 620)
-        #expect(shelf.scrollView.contentView.bounds.minX == 0)
-
-        Self.resize(shelf, to: 720)
-        #expect(first.frame.maxX == 700)
-    }
-
-    @Test("Arrows wait for the shelf's width instead of flashing on short shelves", arguments: [6, 2])
+    @Test("Arrows wait for the shelf's width, center on the artwork, and never flash on short shelves", arguments: [6, 2])
     func arrowsWaitForWidth(itemCount: Int) {
         let shelf = Self.shelf(width: 0, layoutDirection: .leftToRight, items: Self.items(count: itemCount))
         defer { shelf.removeObservers() }
-        let right = shelf.containerView.arrow(.right)
+        let right = shelf.rightArrow
         #expect(!right.isVisible && right.isHidden)
 
         Self.resize(shelf, to: 640)
         if itemCount > 2 {
-            #expect(right.isVisible && !right.isHidden)
-            #expect(abs(right.alphaValue - 0.72) < 0.01)
+            #expect(right.isVisible && !right.isHidden && abs(right.alphaValue - 0.72) < 0.01)
         } else {
             #expect(!right.isVisible && right.isHidden && right.alphaValue == 0)
         }
-        #expect(!shelf.containerView.isShowingArrow(.left))
-    }
-
-    @Test("Arrows center on the artwork rather than the whole card")
-    func arrowsCenterOnArtwork() {
-        let shelf = Self.shelf(width: 640, layoutDirection: .leftToRight)
-        defer { shelf.removeObservers() }
-        let midY = HomeItemCell.artworkHeight / 2
-        #expect(shelf.containerView.arrow(.left).frame.midY == midY)
-        #expect(shelf.containerView.arrow(.right).frame.midY == midY)
+        #expect(!shelf.leftArrow.isVisible)
+        #expect(shelf.leftArrow.frame.midY == HomeItemCell.artworkHeight / 2)
+        #expect(right.frame.midY == HomeItemCell.artworkHeight / 2)
     }
 
     @Test("Paging follows reading direction and preserves its position through resize", arguments: [LayoutDirection.leftToRight, .rightToLeft])
     func pagingAndResize(layoutDirection: LayoutDirection) throws {
         let shelf = Self.shelf(width: 320, layoutDirection: layoutDirection)
         defer { shelf.removeObservers() }
-        let first = try #require(Self.cells(in: shelf).first)
+        let first = try #require(shelf.cells.first)
+        let isRTL = layoutDirection == .rightToLeft
+        let bounds = { shelf.scrollView.contentView.bounds }
+        let offset = { isRTL ? first.frame.maxX + 20 - bounds().maxX : bounds().minX }
 
-        let trailingX = shelf.scrollView.contentView.bounds.minX + (layoutDirection == .rightToLeft ? -272 : 272)
+        let trailingX = bounds().minX + (isRTL ? -272 : 272)
         shelf.page(.trailing)
-        #expect(shelf.scrollView.contentView.bounds.minX == trailingX)
-        let offset = layoutDirection == .rightToLeft
-            ? first.frame.maxX + 20 - shelf.scrollView.contentView.bounds.maxX
-            : shelf.scrollView.contentView.bounds.minX
-        #expect(offset == 272)
-        #expect(shelf.containerView.isShowingArrow(.left) && shelf.containerView.isShowingArrow(.right))
+        #expect(bounds().minX == trailingX && offset() == 272)
+        #expect(shelf.leftArrow.isVisible && shelf.rightArrow.isVisible)
 
         Self.resize(shelf, to: 400)
-        let resizedOffset = layoutDirection == .rightToLeft
-            ? first.frame.maxX + 20 - shelf.scrollView.contentView.bounds.maxX
-            : shelf.scrollView.contentView.bounds.minX
-        #expect(resizedOffset == 272)
+        #expect(offset() == 272)
 
-        let leadingX = layoutDirection == .rightToLeft ? first.frame.maxX + 20 - shelf.scrollView.contentView.bounds.width : 0
         shelf.page(.leading)
-        #expect(shelf.scrollView.contentView.bounds.minX == leadingX)
-        if layoutDirection == .rightToLeft {
-            #expect(first.frame.maxX == shelf.scrollView.contentView.bounds.maxX - 20)
-        } else {
-            #expect(shelf.scrollView.contentView.bounds.minX == 0)
-        }
-        let trailingSide: HomeItemShelfContainerView.Side = layoutDirection == .rightToLeft ? .left : .right
-        let leadingSide: HomeItemShelfContainerView.Side = layoutDirection == .rightToLeft ? .right : .left
-        #expect(shelf.containerView.isShowingArrow(trailingSide))
-        #expect(!shelf.containerView.isShowingArrow(leadingSide))
+        #expect(offset() == 0)
+        #expect((isRTL ? shelf.leftArrow : shelf.rightArrow).isVisible)
+        #expect(!(isRTL ? shelf.rightArrow : shelf.leftArrow).isVisible)
     }
 
     @Test("Physical arrows page in the matching visual direction", arguments: [LayoutDirection.leftToRight, .rightToLeft])
     func arrowsPagePhysically(layoutDirection: LayoutDirection) {
         let shelf = Self.shelf(width: 320, layoutDirection: layoutDirection)
         defer { shelf.removeObservers() }
-        let isRightToLeft = layoutDirection == .rightToLeft
+        let isRTL = layoutDirection == .rightToLeft
         let start = shelf.scrollView.contentView.bounds.minX
-        #expect(shelf.containerView.arrow(isRightToLeft ? .left : .right).accessibilityPerformPress())
+        #expect((isRTL ? shelf.leftArrow : shelf.rightArrow).accessibilityPerformPress())
         let end = shelf.scrollView.contentView.bounds.minX
-        #expect(isRightToLeft ? end < start : end > start)
-        #expect(shelf.containerView.isShowingArrow(isRightToLeft ? .right : .left))
+        #expect(isRTL ? end < start : end > start)
+        #expect((isRTL ? shelf.rightArrow : shelf.leftArrow).isVisible)
     }
 
-    @Test("Only a showing arrow's circle takes clicks and presses")
-    func arrowHitTesting() {
-        let shelf = Self.shelf(width: 320, layoutDirection: .leftToRight)
-        defer { shelf.removeObservers() }
-        var pressed: [HomeItemShelfContainerView.Side] = []
-        shelf.containerView.pageHandler = { pressed.append($0) }
-        let right = shelf.containerView.arrow(.right)
-        let center = NSPoint(x: right.frame.midX, y: right.frame.midY)
-        #expect(right.hitTest(center) === right)
-        #expect(right.hitTest(NSPoint(x: right.frame.minX + 2, y: right.frame.minY + 2)) == nil)
-
-        shelf.containerView.setArrows(left: true, right: false, animated: true)
-        #expect(right.hitTest(center) == nil)
-        #expect(!right.accessibilityPerformPress())
-        #expect(pressed.isEmpty)
-    }
-
-    @Test("Arrows are labeled buttons without an unlabeled image inside")
-    func arrowAccessibility() {
+    @Test("Only a showing arrow's circle takes clicks and presses, and it is a labeled button")
+    func arrowHitTestingAndAccessibility() {
         let shelf = Self.shelf(width: 320, layoutDirection: .leftToRight)
         defer { shelf.removeObservers() }
         var configuration = Self.configuration(items: Self.items())
         configuration.accessibilityLabel = "Quick picks"
         shelf.apply(configuration)
-        let right = shelf.containerView.arrow(.right)
+        let right = shelf.rightArrow
         #expect(right.accessibilityRole() == .button)
         #expect(right.accessibilityLabel() == String(localized: "Scroll Quick picks right"))
         #expect(right.accessibilityChildren()?.isEmpty ?? true)
+
+        let center = NSPoint(x: right.frame.midX, y: right.frame.midY)
+        #expect(right.hitTest(center) === right)
+        #expect(right.hitTest(NSPoint(x: right.frame.minX + 2, y: right.frame.minY + 2)) == nil)
+        right.setVisible(false, animated: false)
+        #expect(right.hitTest(center) == nil)
+        #expect(!right.accessibilityPerformPress())
     }
 
     @Test("Changing layout direction repositions retained cards and resets to the leading edge")
@@ -177,10 +126,10 @@ struct HomeItemShelfViewTests {
         let items = Self.items()
         let shelf = Self.shelf(width: 320, layoutDirection: .leftToRight, items: items)
         defer { shelf.removeObservers() }
-        let first = try #require(Self.cells(in: shelf).first)
+        let first = try #require(shelf.cells.first)
 
         shelf.apply(Self.configuration(items: items, layoutDirection: .rightToLeft))
-        #expect(Self.cells(in: shelf).first === first)
+        #expect(shelf.cells.first === first)
         #expect(first.frame.maxX == shelf.scrollView.contentView.bounds.maxX - 20)
         #expect(shelf.scrollView.contentView.bounds.minX > 0)
 
@@ -191,91 +140,69 @@ struct HomeItemShelfViewTests {
 
     @Test("A scroll gesture keeps its destination through diagonal movement and momentum", arguments: [true, false])
     func scrollGestureDestination(startsVertically: Bool) throws {
-        let shelf = Self.shelf(width: 320, layoutDirection: .leftToRight)
+        let (shelf, outer) = Self.embeddedShelf()
         defer { shelf.removeObservers() }
-        let outer = Self.page(containing: shelf)
+        let (major, minor): (Int32, Int32) = (12, 1)
         let events = try [
             Self.scrollEvent(phase: .mayBegin),
             Self.scrollEvent(phase: .began),
-            Self.scrollEvent(x: startsVertically ? 0 : 12, y: startsVertically ? 12 : 0, phase: .changed),
-            Self.scrollEvent(x: startsVertically ? 8 : 1, y: startsVertically ? 1 : 8, phase: .changed),
+            Self.scrollEvent(x: startsVertically ? 0 : major, y: startsVertically ? major : 0, phase: .changed),
+            Self.scrollEvent(x: startsVertically ? 8 : minor, y: startsVertically ? minor : 8, phase: .changed),
             Self.scrollEvent(phase: .ended),
-            Self.scrollEvent(x: startsVertically ? 4 : 1, y: startsVertically ? 1 : 4, momentum: .begin),
+            Self.scrollEvent(x: startsVertically ? 4 : minor, y: startsVertically ? minor : 4, momentum: .begin),
             Self.scrollEvent(momentum: .end),
         ]
-        for event in events {
-            shelf.scrollView.documentView?.scrollWheel(with: event)
-        }
+        events.forEach { shelf.scrollView.documentView?.scrollWheel(with: $0) }
         #expect(outer.scrollEvents == (startsVertically ? events : []))
     }
 
     @Test("Cancellation, empty gestures, and wheel events do not retain a previous scroll destination")
     func scrollGestureDestinationResets() throws {
-        let shelf = Self.shelf(width: 320, layoutDirection: .leftToRight)
+        let (shelf, outer) = Self.embeddedShelf()
         defer { shelf.removeObservers() }
-        let outer = Self.page(containing: shelf)
-        let vertical = try [
-            Self.scrollEvent(y: 12, phase: .began),
-            Self.scrollEvent(phase: .cancelled),
-        ]
-        for event in vertical {
-            shelf.scrollView.documentView?.scrollWheel(with: event)
-        }
+        let document = try #require(shelf.scrollView.documentView)
+        let vertical = try [Self.scrollEvent(y: 12, phase: .began), Self.scrollEvent(phase: .cancelled)]
+        vertical.forEach(document.scrollWheel)
         #expect(outer.scrollEvents == vertical)
         outer.scrollEvents = []
 
-        let emptyAndHorizontal = try [
+        try [
             Self.scrollEvent(phase: .mayBegin),
             Self.scrollEvent(phase: .began),
             Self.scrollEvent(phase: .ended),
             Self.scrollEvent(x: 12, phase: .began),
             Self.scrollEvent(phase: .ended),
-        ]
-        for event in emptyAndHorizontal {
-            shelf.scrollView.documentView?.scrollWheel(with: event)
-        }
+        ].forEach(document.scrollWheel)
         #expect(outer.scrollEvents.isEmpty)
 
         let wheel = try Self.scrollEvent(y: 12)
-        shelf.scrollView.documentView?.scrollWheel(with: wheel)
-        try shelf.scrollView.documentView?.scrollWheel(with: Self.scrollEvent(x: 12))
+        document.scrollWheel(with: wheel)
+        try document.scrollWheel(with: Self.scrollEvent(x: 12))
         #expect(outer.scrollEvents == [wheel])
     }
 
     @Test("Scroll gestures that start on an arrow route like the shelf's own")
     func arrowScrollRouting() throws {
-        let shelf = Self.shelf(width: 320, layoutDirection: .leftToRight)
+        let (shelf, outer) = Self.embeddedShelf()
         defer { shelf.removeObservers() }
-        let outer = Self.page(containing: shelf)
-        let arrow = shelf.containerView.arrow(.right)
-        let vertical = try [
-            Self.scrollEvent(y: 12, phase: .began),
-            Self.scrollEvent(phase: .ended),
-        ]
-        for event in vertical {
-            arrow.scrollWheel(with: event)
-        }
+        let vertical = try [Self.scrollEvent(y: 12, phase: .began), Self.scrollEvent(phase: .ended)]
+        vertical.forEach(shelf.rightArrow.scrollWheel)
         #expect(outer.scrollEvents == vertical)
         outer.scrollEvents = []
-
-        try arrow.scrollWheel(with: Self.scrollEvent(x: 12))
+        try shelf.rightArrow.scrollWheel(with: Self.scrollEvent(x: 12))
         #expect(outer.scrollEvents.isEmpty)
     }
 
-    private static func page(containing shelf: HomeItemShelfView) -> HomeItemTestScrollView {
+    private static func embeddedShelf() -> (HomeItemShelfView, HomeItemTestScrollView) {
+        let shelf = Self.shelf(width: 320, layoutDirection: .leftToRight)
         let outer = HomeItemTestScrollView(frame: NSRect(x: 0, y: 0, width: 320, height: 300))
         let page = NSView(frame: NSRect(x: 0, y: 0, width: 320, height: 1200))
-        page.addSubview(shelf.containerView)
+        page.addSubview(shelf)
         outer.documentView = page
-        return outer
+        return (shelf, outer)
     }
 
-    private static func scrollEvent(
-        x: Int32 = 0,
-        y: Int32 = 0,
-        phase: CGScrollPhase? = nil,
-        momentum: CGMomentumScrollPhase? = nil
-    ) throws -> NSEvent {
+    private static func scrollEvent(x: Int32 = 0, y: Int32 = 0, phase: CGScrollPhase? = nil, momentum: CGMomentumScrollPhase? = nil) throws -> NSEvent {
         let event = try #require(CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: y, wheel2: x, wheel3: 0))
         event.setIntegerValueField(.scrollWheelEventScrollPhase, value: Int64(phase?.rawValue ?? 0))
         event.setIntegerValueField(.scrollWheelEventMomentumPhase, value: Int64(momentum?.rawValue ?? 0))
@@ -283,9 +210,7 @@ struct HomeItemShelfViewTests {
     }
 
     private static func items(count: Int = 6) -> [HomeSectionItem] {
-        (0 ..< count).map { index in
-            .song(Song(id: "shelf-\(index)", title: "Track \(index)", artists: [], videoId: "shelf-\(index)"))
-        }
+        (0 ..< count).map { .song(Song(id: "shelf-\($0)", title: "Track \($0)", artists: [], videoId: "shelf-\($0)")) }
     }
 
     private static func configuration(
@@ -293,29 +218,18 @@ struct HomeItemShelfViewTests {
         layoutDirection: LayoutDirection = .leftToRight,
         authService: AuthService? = nil
     ) -> HomeItemShelfView.Configuration {
-        var environment = EnvironmentValues()
-        environment.layoutDirection = layoutDirection
-        environment[AuthService.self] = authService
-        return HomeItemShelfView.Configuration(
-            items: items,
-            isChart: false,
-            action: { _, _ in },
-            playlistPlayAction: { _ in nil },
-            contextMenu: nil,
-            environment: environment
-        )
+        var configuration = HomeItemShelfView.Configuration(items: items)
+        configuration.environment.layoutDirection = layoutDirection
+        configuration.environment[AuthService.self] = authService
+        return configuration
     }
 
-    private static func shelf(
-        width: CGFloat,
-        layoutDirection: LayoutDirection,
-        items: [HomeSectionItem] = Self.items()
-    ) -> HomeItemShelfView {
+    private static func shelf(width: CGFloat, layoutDirection: LayoutDirection, items: [HomeSectionItem] = Self.items()) -> HomeItemShelfView {
         let shelf = HomeItemShelfView(contentInset: 20)
-        let originalClipView = shelf.scrollView.contentView
+        let original = shelf.scrollView.contentView
         let clipView = HomeItemTestClipView(frame: .zero)
-        clipView.postsBoundsChangedNotifications = originalClipView.postsBoundsChangedNotifications
-        clipView.postsFrameChangedNotifications = originalClipView.postsFrameChangedNotifications
+        clipView.postsBoundsChangedNotifications = original.postsBoundsChangedNotifications
+        clipView.postsFrameChangedNotifications = original.postsFrameChangedNotifications
         let documentView = shelf.scrollView.documentView
         shelf.scrollView.contentView = clipView
         shelf.scrollView.documentView = documentView
@@ -325,14 +239,10 @@ struct HomeItemShelfViewTests {
         return shelf
     }
 
-    private static func cells(in shelf: HomeItemShelfView) -> [HomeItemCell] {
-        shelf.scrollView.documentView?.subviews.compactMap { $0 as? HomeItemCell } ?? []
-    }
-
     private static func resize(_ shelf: HomeItemShelfView, to width: CGFloat) {
-        shelf.containerView.frame = NSRect(x: 0, y: 0, width: width, height: HomeItemCell.height)
-        shelf.containerView.needsLayout = true
-        shelf.containerView.layoutSubtreeIfNeeded()
+        shelf.frame = NSRect(x: 0, y: 0, width: width, height: HomeItemCell.height)
+        shelf.needsLayout = true
+        shelf.layoutSubtreeIfNeeded()
     }
 }
 
