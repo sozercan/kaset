@@ -362,17 +362,7 @@ Posts local notifications when the current track changes:
 
 **File**: `Sources/Kaset/Services/NetworkMonitor.swift`
 
-Monitors network connectivity using `NWPathMonitor`:
-
-| Property | Type | Description |
-|----------|------|-------------|
-| `isConnected` | `Bool` | Whether network is available |
-| `isExpensive` | `Bool` | Cellular or hotspot connection |
-| `isConstrained` | `Bool` | Low Data Mode enabled |
-| `interfaceType` | `InterfaceType` | WiFi, cellular, wired, etc. |
-| `statusDescription` | `String` | Human-readable status |
-
-**Note**: Uses `DispatchQueue` for `NWPathMonitor` callbacks (no async/await API from Apple).
+Publishes `isConnected` from an `NWPathMonitor` path update handler.
 
 ### SettingsManager
 
@@ -444,19 +434,7 @@ See [ADR-0012: Synced Lyrics Provider Architecture](adr/0012-synced-lyrics-archi
 
 **File**: `Sources/Kaset/Services/ShareService.swift`
 
-Provides share sheet functionality via the `Shareable` protocol:
-
-```swift
-protocol Shareable {
-    var shareTitle: String { get }
-    var shareSubtitle: String? { get }
-    var shareURL: URL? { get }
-}
-```
-
-**Conforming Types**: `Song`, `Playlist`, `Album`, `Artist`
-
-**Share Text Format**: "Title by Artist" or just "Title" for artists.
+Adds `shareURL` to `Song`, `Playlist`, `Album`, `Artist`, and `PodcastShow`. Albums, artists, and podcasts without a navigable YouTube Music ID have no share URL.
 
 ### SongLikeStatusManager
 
@@ -786,7 +764,7 @@ Thread-safe actor with memory and disk caching:
 | Feature | Description |
 |---------|-------------|
 | Memory cache | 200 items, 50MB limit via `NSCache` |
-| Disk cache | 200MB limit with LRU eviction |
+| Disk cache | Raw downloads, trimmed to 200MB oldest-first once per launch |
 | Downsampling | Images resized to display size before caching |
 | Prefetch | Structured cancellation for SwiftUI `.task` lifecycle |
 
@@ -907,7 +885,7 @@ Thread-safe actor with memory and disk caching:
 | Feature | Description |
 |---------|-------------|
 | Memory cache | 200 items, 50MB limit via `NSCache` |
-| Disk cache | 200MB limit with LRU eviction |
+| Disk cache | Raw downloads, trimmed to 200MB oldest-first once per launch |
 | Downsampling | Images resized to display size before caching |
 | Structured cancellation | Prefetch respects SwiftUI `.task` cancellation |
 

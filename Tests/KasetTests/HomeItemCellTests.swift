@@ -305,8 +305,8 @@ struct HomeItemCellTests {
         let item = HomeSectionItem.song(song)
         let url = try #require(HomeItemCell.thumbnailURLs(for: item).first)
         let cache = ImageCache.shared
-        try await cache.saveToDiskForTesting(url: url, data: Self.artworkData())
-        let diskPath = await cache.diskCachePathForTesting(url: url)
+        let diskPath = cache.fileURL(for: url)
+        try Self.artworkData().write(to: diskPath)
         defer { try? FileManager.default.removeItem(at: diskPath) }
         let size = NSSize(width: HomeItemCell.width(for: item), height: HomeItemCell.artworkHeight)
         let cached = await cache.image(for: url, targetSize: size)
