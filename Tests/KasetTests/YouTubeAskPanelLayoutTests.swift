@@ -19,15 +19,7 @@ struct YouTubeAskPanelLayoutTests {
         #expect(viewModel.activity == .idle)
         #expect(viewModel.suggestions.count == 2)
 
-        let renderer = ImageRenderer(content: YouTubeAskPanelView(
-            viewModel: viewModel,
-            maximumHeight: 700,
-            playerOffsetMilliseconds: 0
-        ))
-        renderer.scale = 1
-        renderer.proposedSize = ProposedViewSize(width: 500, height: 700)
-
-        let image = try #require(renderer.nsImage)
+        let image = try #require(Self.render(viewModel))
         #expect(image.size.height < 300)
     }
 
@@ -49,15 +41,7 @@ struct YouTubeAskPanelLayoutTests {
         }
         #expect(viewModel.messages.count == 2)
 
-        let renderer = ImageRenderer(content: YouTubeAskPanelView(
-            viewModel: viewModel,
-            maximumHeight: 700,
-            playerOffsetMilliseconds: 0
-        ))
-        renderer.scale = 1
-        renderer.proposedSize = ProposedViewSize(width: 500, height: 700)
-
-        let image = try #require(renderer.nsImage)
+        let image = try #require(Self.render(viewModel))
         #expect(image.size.height > 300)
         #expect(image.size.height <= 580)
     }
@@ -83,6 +67,12 @@ struct YouTubeAskPanelLayoutTests {
         #expect(viewModel.acceptsFreeTextInput)
         #expect(viewModel.suggestions.count == suggestions.count)
 
+        let image = try #require(Self.render(viewModel))
+        #expect(image.size.height > 150)
+        #expect(image.size.height < 400)
+    }
+
+    private static func render(_ viewModel: YouTubeAskViewModel) -> NSImage? {
         let renderer = ImageRenderer(content: YouTubeAskPanelView(
             viewModel: viewModel,
             maximumHeight: 700,
@@ -90,9 +80,6 @@ struct YouTubeAskPanelLayoutTests {
         ))
         renderer.scale = 1
         renderer.proposedSize = ProposedViewSize(width: 500, height: 700)
-
-        let image = try #require(renderer.nsImage)
-        #expect(image.size.height > 150)
-        #expect(image.size.height < 400)
+        return renderer.nsImage
     }
 }
