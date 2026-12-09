@@ -176,8 +176,8 @@ struct AppIntentsPlaybackTests {
             try await bridge.play(playlist: LikedMusicPlaylist.playlist)
         }
         #expect(try await bridge.searchSongs(matching: "test").isEmpty)
-        #expect(try await bridge.searchPlaylists(matching: "test").isEmpty)
-        #expect(try await bridge.searchAlbums(matching: "test").isEmpty)
+        #expect(try await bridge.playlists(matching: "test").isEmpty)
+        #expect(try await bridge.albums(matching: "test").isEmpty)
         #expect(await bridge.song(videoId: "disabled-song") == nil)
         #expect(environment.showMainWindowCount == 0)
     }

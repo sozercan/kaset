@@ -129,7 +129,7 @@ struct SpotlightLibraryIndexerTests {
         let brokenIndexer = SpotlightLibraryIndexer(index: broken, debounce: .zero, retryDelay: .milliseconds(1))
         brokenIndexer.update(self.makeLibrary(playlistIDs: ["PL-retry"]))
         await brokenIndexer.waitForPendingUpdate()
-        #expect(await broken.attempts == SpotlightLibraryIndexer.maxAttempts)
+        #expect(await broken.attempts == 3)
     }
 
     @Test("A superseded update still waits for the replacement in flight")
@@ -174,17 +174,16 @@ struct AppIntentsEntityTests {
         #expect(entity.song.title == "Get Lucky")
     }
 
-    @Test("Title matching ignores case, diacritics, and blank queries")
-    func titleMatching() {
-        #expect(AppIntentsSearch.title("Beyoncé Essentials", matches: "beyonce"))
-        #expect(AppIntentsSearch.title("Road Trip", matches: "  TRIP "))
-        #expect(!AppIntentsSearch.title("Road Trip", matches: "   "))
-        #expect(!AppIntentsSearch.title("Road Trip", matches: "workout"))
-    }
+    @Test("Playlist matches put Library items first, ignore case, diacritics, and blank queries, and drop duplicates")
+    func playlistMatching() async throws {
+        let client = MockYTMusicClient()
+        let saved = TestFixtures.makePlaylist(id: "PL-saved", title: "Beyoncé Essentials")
+        let found = TestFixtures.makePlaylist(id: "PL-found", title: "Beyonce Live")
+        client.searchResponses[.playlists] = SearchResponse(items: [.playlist(found), .playlist(saved)])
+        let bridge = AppIntentsHarness.makeBridge(client: client)
+        bridge.updateLibrary(AppIntentsLibrary(playlists: [saved, TestFixtures.makePlaylist(id: "PL-other", title: "Road Trip")], albums: []))
 
-    @Test("Merging keeps preferred items first and drops duplicate IDs")
-    func mergeDeduplicates() {
-        let merged = AppIntentsSearch.merge(["a", "b"], ["b", "c", "a", "d"]) { $0 }
-        #expect(merged == ["a", "b", "c", "d"])
+        #expect(try await bridge.playlists(matching: " beyonce ").map(\.id) == ["PL-saved", "PL-found"])
+        #expect(try await bridge.playlists(matching: "   ").isEmpty)
     }
 }
