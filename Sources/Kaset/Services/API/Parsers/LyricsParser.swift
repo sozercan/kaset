@@ -46,8 +46,7 @@ enum LyricsParser {
                 lines.append(SyncedLyricLine(
                     timeInMs: startTimeMs,
                     duration: durationMs,
-                    text: lyricLine,
-                    words: nil
+                    text: lyricLine
                 ))
             }
         }

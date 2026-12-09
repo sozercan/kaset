@@ -421,14 +421,14 @@ Coordinates synced and plain lyrics resolution for the current track:
 | Property | Type | Description |
 |----------|------|-------------|
 | `currentLyrics` | `LyricResult` | Currently displayed `.synced`, `.plain`, or `.unavailable` lyrics |
-| `activeProvider` | `String?` | Provider/source label surfaced in the lyrics UI |
-| `isLoading` | `Bool` | Whether synced provider search is currently running |
+| `isLoading` | `Bool` | Whether a provider search or the plain lyrics fallback is running |
 
 **Key Behaviors**:
 - Searches all registered `LyricsProvider` implementations concurrently using `LyricsSearchInfo`
 - Ships with `LRCLibProvider` as the default synced lyrics source and parses LRC payloads with `LRCParser`
 - Caches results in memory by `videoId` and can upgrade cached plain lyrics when synced lyrics become available later
-- Uses `fetchGeneration` to ignore stale async completions when the user changes tracks quickly
+- Ignores stale async completions by comparing request identity when the user changes tracks quickly
+- `load(_:client:)` falls back to plain YouTube Music lyrics when providers return nothing
 - Preserves plain lyrics fallback state until a higher-quality synced result is resolved
 
 **Related Files**:
