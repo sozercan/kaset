@@ -4,13 +4,13 @@ This document details Kaset's YouTube Music WebView-based playback system, its a
 
 ## Overview
 
-YouTube Music uses DRM (Widevine) to protect Premium content. Native playback via AVPlayer is not possible because:
+Native playback via AVPlayer is not practical because:
 
 1. **Bot Detection**: YouTube's APIs detect non-browser clients and block them
-2. **DRM**: Premium content requires Widevine CDM, only available in WebKit
+2. **Stream Access**: Many playable stream URLs require YouTube's player JavaScript to decipher signatures and the `n` parameter. Depending on the client and format, they can also require proof-of-origin tokens from BotGuard attestation. YouTube's own web player handles this, along with any content protection it applies.
 3. **User Interaction**: YouTube requires a user gesture to start playback
 
-Our solution: A **singleton WebView** that keeps the YouTube Music app shell alive and plays audio through WebKit's native DRM support. When possible, Kaset uses YouTube Music's in-page router and native **Up Next** queue so track changes avoid full page reloads.
+Our solution: A **singleton WebView** that keeps the YouTube Music app shell alive and plays audio through WebKit's media pipeline. When possible, Kaset uses YouTube Music's in-page router and native **Up Next** queue so track changes avoid full page reloads.
 
 ## Architecture
 
