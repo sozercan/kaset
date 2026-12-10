@@ -20,6 +20,7 @@ struct PlayerBarIconButton<Icon: View>: View {
         }
         .buttonStyle(PressScaleButtonStyle())
         .playerBarAccessibility(id: self.accessibilityID, label: self.accessibilityLabel, value: self.accessibilityValue)
+        .accessibilityAddTraits(self.isSelected ? .isSelected : [])
     }
 }
 

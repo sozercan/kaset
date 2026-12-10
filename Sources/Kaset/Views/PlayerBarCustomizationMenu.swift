@@ -14,7 +14,11 @@ struct PlayerBarCustomizationMenu<Control: PlayerBarCustomizableControl>: View {
                             self.onHide?(control)
                         }
                         withAnimation(AppAnimation.standard) {
-                            self.hiddenControls.formSymmetricDifference([control])
+                            if visible {
+                                self.hiddenControls.remove(control)
+                            } else {
+                                self.hiddenControls.insert(control)
+                            }
                         }
                     }
                 ))
