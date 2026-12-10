@@ -15,6 +15,6 @@ This repository entrypoint contains no review implementation. Use the shared [`a
    ```
 
    Rerun the same command to update an existing installation. If it can't be installed, report the review as unavailable; don't skip it silently.
-3. Run the installed `scripts/autoreview` helper from the repository root with the Kaset settings in `AGENTS.md` under **Code Review**.
+3. Run the installed `scripts/autoreview` helper from the repository root with the Kaset settings in `AGENTS.md` under **Code Review**. For an installation outside `~/.agents/skills/autoreview`, set `AUTOREVIEW` to its `scripts/autoreview` path first.
 
 Keep fixes and instructions in [`sozercan/skills`](https://github.com/sozercan/skills). Don't add repository-local helpers, patches, or copies of the skill here.
