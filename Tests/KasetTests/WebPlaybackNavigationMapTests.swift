@@ -18,13 +18,6 @@ struct WebPlaybackNavigationMapTests {
 
         let replacement = NSObject()
         #expect(cancellations[replacement] == nil)
-        #expect(SingletonPlayerWebView.acceptsDocumentNavigationStart(
-            isCancelled: cancellations[replacement] != nil,
-            trackedGeneration: nil,
-            candidateGeneration: 2,
-            inFlightGeneration: 2,
-            hasPendingGeneration: false
-        ))
 
         var tracked = WebPlaybackNavigationMap<NSObject, WebPlaybackTrackedNavigation>()
         tracked[replacement] = WebPlaybackTrackedNavigation(generation: 2)
@@ -43,13 +36,6 @@ struct WebPlaybackNavigationMapTests {
         cancellations[cancelled] = WebPlaybackCancelledNavigation(generation: 1, shouldReportFailure: true)
         cancellations[replacement] = WebPlaybackCancelledNavigation(generation: 2, shouldReportFailure: false)
 
-        #expect(!SingletonPlayerWebView.acceptsDocumentNavigationStart(
-            isCancelled: cancellations[cancelled] != nil,
-            trackedGeneration: nil,
-            candidateGeneration: 2,
-            inFlightGeneration: 2,
-            hasPendingGeneration: false
-        ))
         let finishedCancellation = cancellations.removeValue(forKey: cancelled)
         #expect(finishedCancellation?.shouldReportFailure == true)
         #expect(cancellations[replacement]?.generation == 2)

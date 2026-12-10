@@ -1,19 +1,11 @@
-import FoundationModels
 import SwiftUI
 
 @available(macOS 26.0, *)
 struct CommandBarView: View {
-    let client: any YTMusicClientProtocol
-
     let playerService: PlayerService
 
-    @Binding var isPresented: Bool
-
-    let searchViewModel: SearchViewModel?
     @State private var viewModel: CommandBarViewModel
-
     @FocusState private var isInputFocused: Bool
-
     @Namespace private var commandBarNamespace
 
     init(
@@ -25,23 +17,19 @@ struct CommandBarView: View {
         sidebarNavigationReselectGenerations: Binding<[NavigationItem: Int]> = .constant([:]),
         searchViewModel: SearchViewModel? = nil
     ) {
-        self.client = client
         self.playerService = playerService
-        self._isPresented = isPresented
-        self.searchViewModel = searchViewModel
         self._viewModel = State(initialValue: CommandBarViewModel(
-            client: client,
-            playerService: playerService,
+            executor: CommandExecutor(client: client, playerService: playerService),
             searchRouter: { query in
-                let alreadyOnSearch = navigationSelection.wrappedValue == .search
-                navigationSelection.wrappedValue = .search
-                if alreadyOnSearch {
+                let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
+                if navigationSelection.wrappedValue == .search {
                     sidebarNavigationReselectGenerations.wrappedValue[.search, default: 0] += 1
                 }
+                navigationSelection.wrappedValue = .search
                 searchViewModel?.selectedFilter = .all
-                searchViewModel?.query = query.trimmingCharacters(in: .whitespacesAndNewlines)
-                if let searchViewModel, !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    searchViewModel.searchImmediately()
+                searchViewModel?.query = query
+                if !query.isEmpty {
+                    searchViewModel?.searchImmediately()
                 }
                 isPresented.wrappedValue = false
                 Task { @MainActor in
@@ -56,54 +44,18 @@ struct CommandBarView: View {
     }
 
     var body: some View {
-        @Bindable var viewModel = self.viewModel
-
         CompatGlassContainer(spacing: 0) {
             VStack(spacing: 0) {
-                HStack(spacing: 12) {
-                    Image(systemName: "sparkles")
-                        .font(.system(size: 16))
-                        .foregroundStyle(.tint)
-
-                    TextField(String(localized: "Ask anything about music..."), text: $viewModel.inputText)
-                        .textFieldStyle(.plain)
-                        .font(.system(size: 16))
-                        .focused(self.$isInputFocused)
-                        .accessibilityIdentifier(AccessibilityID.MainWindow.commandBarInput)
-                        .onSubmit {
-                            viewModel.submit()
-                        }
-                        .disabled(viewModel.isInteractionDisabled)
-
-                    if viewModel.isProcessing {
-                        ProgressView()
-                            .controlSize(.small)
-                            .scaleEffect(0.7)
-                            .frame(width: 11, height: 11)
-                    } else if !viewModel.inputText.isEmpty {
-                        Button {
-                            viewModel.inputText = ""
-                        } label: {
-                            Image(systemName: "xmark.circle.fill")
-                                .foregroundStyle(.secondary)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(String(localized: "Clear input"))
-                        .disabled(viewModel.isInteractionDisabled)
-                    }
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 14)
-
+                self.inputRow
                 Divider()
                     .opacity(0.3)
-
-                if let error = viewModel.errorMessage {
-                    self.errorView(error)
-                } else if let result = viewModel.resultMessage {
-                    self.resultView(result)
-                } else {
-                    self.suggestionsView(isDisabled: viewModel.isInteractionDisabled)
+                switch self.viewModel.message {
+                case let .error(error):
+                    self.messageRow(error, icon: "exclamationmark.triangle.fill", tint: .orange, style: .secondary)
+                case let .result(result):
+                    self.messageRow(result, icon: "checkmark.circle.fill", tint: .green, style: .primary)
+                case nil:
+                    self.suggestionsView(isDisabled: self.viewModel.activity != .idle)
                 }
             }
             .frame(width: 500)
@@ -112,42 +64,65 @@ struct CommandBarView: View {
         }
         .compatGlassTransition(.materialize)
         .task {
-            viewModel.handleAppear()
+            self.viewModel.handleAppear()
             await Task.yield()
             guard !Task.isCancelled else { return }
             self.isInputFocused = true
         }
         .onDisappear {
-            viewModel.cancelActiveRequest()
+            self.viewModel.cancelActiveRequest()
         }
         .onExitCommand {
-            viewModel.dismiss()
+            self.viewModel.dismiss()
         }
     }
 
-    private func errorView(_ error: String) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .foregroundStyle(.orange)
+    private var inputRow: some View {
+        @Bindable var viewModel = self.viewModel
+        return HStack(spacing: 12) {
+            Image(systemName: "sparkles")
+                .font(.system(size: 16))
+                .foregroundStyle(.tint)
 
-            Text(error)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+            TextField(String(localized: "Ask anything about music..."), text: $viewModel.inputText)
+                .textFieldStyle(.plain)
+                .font(.system(size: 16))
+                .focused(self.$isInputFocused)
+                .accessibilityIdentifier(AccessibilityID.MainWindow.commandBarInput)
+                .onSubmit {
+                    viewModel.submit()
+                }
+                .disabled(viewModel.activity != .idle)
 
-            Spacer()
+            if viewModel.activity == .processing {
+                ProgressView()
+                    .controlSize(.small)
+                    .scaleEffect(0.7)
+                    .frame(width: 11, height: 11)
+            } else if !viewModel.inputText.isEmpty {
+                Button {
+                    viewModel.inputText = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(String(localized: "Clear input"))
+                .disabled(viewModel.activity != .idle)
+            }
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 16)
+        .padding(.vertical, 14)
     }
 
-    private func resultView(_ result: String) -> some View {
+    private func messageRow(_ text: String, icon: String, tint: Color, style: HierarchicalShapeStyle) -> some View {
         HStack(alignment: .top, spacing: 8) {
-            Image(systemName: "checkmark.circle.fill")
-                .foregroundStyle(.green)
+            Image(systemName: icon)
+                .foregroundStyle(tint)
 
-            Text(result)
+            Text(text)
                 .font(.subheadline)
-                .foregroundStyle(.primary)
+                .foregroundStyle(style)
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -158,23 +133,18 @@ struct CommandBarView: View {
     }
 
     private func suggestionsView(isDisabled: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(self.suggestionsHeaderText)
+        let suggestions = self.suggestions
+        return VStack(alignment: .leading, spacing: 10) {
+            Text(suggestions.header)
                 .font(.caption)
                 .foregroundStyle(.tertiary)
 
-            HStack(spacing: 8) {
-                ForEach(self.contextualSuggestions.prefix(3), id: \.self) { suggestion in
-                    SuggestionChip(text: suggestion) {
-                        self.viewModel.executeSuggestion(suggestion)
-                    }
-                }
-            }
-
-            HStack(spacing: 8) {
-                ForEach(self.discoverySuggestions.prefix(3), id: \.self) { suggestion in
-                    SuggestionChip(text: suggestion) {
-                        self.viewModel.executeSuggestion(suggestion)
+            ForEach(suggestions.rows, id: \.self) { row in
+                HStack(spacing: 8) {
+                    ForEach(row, id: \.self) { suggestion in
+                        SuggestionChip(text: suggestion) {
+                            self.viewModel.executeSuggestion(suggestion)
+                        }
                     }
                 }
             }
@@ -185,55 +155,27 @@ struct CommandBarView: View {
         .disabled(isDisabled)
     }
 
-    private var suggestionsHeaderText: String {
-        if self.playerService.currentTrack != nil {
-            String(localized: "What would you like to do?")
-        } else if !self.playerService.queue.isEmpty {
-            String(localized: "What would you like to do with your queue?")
-        } else {
-            String(localized: "Try commands like:")
-        }
-    }
-
-    private var contextualSuggestions: [String] {
-        var suggestions: [String] = []
-
+    private var suggestions: (header: String, rows: [[String]]) {
         if let track = self.playerService.currentTrack {
-            if self.playerService.isPlaying {
-                suggestions.append("Pause")
-            } else {
-                suggestions.append("Resume")
-            }
-
             let artist = track.artists.first?.name ?? ""
-            if !artist.isEmpty {
-                suggestions.append("Play more by \(artist)")
-            } else {
-                suggestions.append("Play more like this")
-            }
-
-            suggestions.append("I like this")
-        } else if !self.playerService.queue.isEmpty {
-            suggestions.append("Play")
-            suggestions.append("Shuffle my queue")
-            suggestions.append("Clear queue")
-        } else {
-            suggestions.append("Play something chill")
-            suggestions.append("Play top hits")
-            suggestions.append("Shuffle my library")
+            return (
+                String(localized: "What would you like to do?"),
+                [
+                    [self.playerService.isPlaying ? "Pause" : "Resume", artist.isEmpty ? "Play more like this" : "Play more by \(artist)", "I like this"],
+                    ["Add jazz to queue", "Skip this song", "What's in my queue?"],
+                ]
+            )
         }
-
-        return suggestions
-    }
-
-    private var discoverySuggestions: [String] {
-        if self.playerService.currentTrack != nil {
-            ["Add jazz to queue", "Skip this song", "What's in my queue?"]
-        } else if !self.playerService.queue.isEmpty {
-            ["Add more songs", "Play something different", "Start over"]
-        } else {
-            ["Play upbeat music", "Workout playlist", "Something to focus"]
+        if !self.playerService.queue.isEmpty {
+            return (
+                String(localized: "What would you like to do with your queue?"),
+                [["Play", "Shuffle my queue", "Clear queue"], ["Add more songs", "Play something different", "Start over"]]
+            )
         }
+        return (
+            String(localized: "Try commands like:"),
+            [["Play something chill", "Play top hits", "Shuffle my library"], ["Play upbeat music", "Workout playlist", "Something to focus"]]
+        )
     }
 }
 

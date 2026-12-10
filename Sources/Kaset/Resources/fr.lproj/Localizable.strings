@@ -65,7 +65,6 @@
 "Calculating..." = "Calcul en cours...";
 "Cancel" = "Annuler";
 "Category" = "Catégorie";
-"Change your system language to English or another supported language." = "Changez la langue de votre système en anglais ou dans une autre langue prise en charge.";
 "Channels" = "Chaînes";
 "Chapter" = "Chapitre";
 "Chapters" = "Chapitres";
@@ -163,7 +162,6 @@
 "Failed to load accounts" = "Échec du chargement des comptes";
 "Failed to load accounts. Please try again." = "Échec du chargement des comptes. Veuillez réessayer.";
 "Failed to switch account. Please try again." = "Échec du changement de compte. Veuillez réessayer.";
-"Fans might also like" = "Les fans pourraient aussi aimer";
 "Fashion & Beauty" = "Mode et beauté";
 "Favorites" = "Favoris";
 "Featured playlists" = "Playlists en vedette";
@@ -226,7 +224,6 @@
 "Keep the mini player visible above other windows" = "Garder le mini-lecteur visible au-dessus des autres fenêtres";
 "Keep the video above standard windows on this Space." = "Garder la vidéo au-dessus des fenêtres standard sur ce bureau.";
 "Language" = "Langue";
-"Language Not Supported" = "Langue non prise en charge";
 "Last checked: %@" = "Dernière vérification : %@";
 "Last Used" = "Dernière utilisation";
 "Later" = "Plus tard";
@@ -397,7 +394,6 @@
 "Remove from Playlist" = "Retirer de la playlist";
 "Remove from Queue" = "Retirer de la file d'attente";
 "Remove from Sidebar" = "Retirer de la barre latérale";
-"Remove Like" = "Retirer le J'aime";
 "Repeat" = "Répéter";
 "Repeat All" = "Tout répéter";
 "Repeat Off" = "Répétition désactivée";
@@ -469,7 +465,6 @@
 "Songs" = "Morceaux";
 "songs" = "morceaux";
 "Songs you like will appear here" = "Les morceaux que vous aimez apparaîtront ici";
-"Songs you play next will appear here." = "Les morceaux que vous lirez ensuite apparaîtront ici.";
 "Spoken Word" = "Voix parlée";
 "Sports" = "Sports";
 "Start Radio" = "Lancer la radio";
@@ -493,8 +488,6 @@
 "Tap to retry" = "Appuyez pour réessayer";
 "The command bar stays available even if Apple Intelligence is off, with AI enhancing only the richer interpretations and summaries." = "La barre de commandes reste disponible même si Apple Intelligence est désactivé, l'IA n'améliorant que les interprétations et résumés plus riches.";
 "The equalizer activates as soon as you press play." = "L'égaliseur s'active dès que vous lancez la lecture.";
-"The equalizer activates as soon as you start playback." = "L'égaliseur s'active dès que vous lancez la lecture.";
-"The equalizer requires macOS 14.2 or later." = "L'égaliseur nécessite macOS 14.2 ou ultérieur.";
 "The system didn't report a valid audio format for Kaset's output. Try disabling the equalizer, starting playback, then enabling it again." = "Le système n'a pas signalé un format audio valide pour la sortie de Kaset. Désactivez l'égaliseur, lancez la lecture, puis réactivez-le.";
 "There aren't any lyrics available for this song." = "Aucune parole n'est disponible pour ce morceau.";
 "This list is empty." = "Cette liste est vide.";
@@ -508,7 +501,6 @@
 "Try Again" = "Réessayer";
 "Try commands like:" = "Essayez des commandes comme :";
 "Try searching for something else" = "Essayez de rechercher autre chose";
-"Unable to determine availability" = "Impossible de déterminer la disponibilité";
 "Unable to load artist" = "Impossible de charger l'artiste";
 "Unable to load content" = "Impossible de charger le contenu";
 "Unable to load playlist" = "Impossible de charger la playlist";

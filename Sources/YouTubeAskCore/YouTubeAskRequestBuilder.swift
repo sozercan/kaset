@@ -1,35 +1,14 @@
 import Foundation
 
 package enum YouTubeAskRequestBuilder {
-    package static func makePanelBootstrapBody(
-        command: YouTubeAskOpaqueCommand
-    ) -> Data {
-        do {
-            return try JSONEncoder().encode(
-                PanelBootstrapBody(continuation: command.continuation)
-            )
-        } catch {
-            preconditionFailure("Could not encode the fixed YouTube Ask bootstrap body")
-        }
+    package static func makePanelBootstrapBody(command: YouTubeAskOpaqueCommand) -> Data {
+        self.encode(Body(continuation: command.continuation, formData: nil))
     }
 
-    package static func makeDirectChipBody(
-        command: YouTubeAskOpaqueCommand,
-        clientMessageID: String
-    ) throws -> Data {
-        guard self.isValidClientMessageID(clientMessageID) else {
-            throw YouTubeAskCoreError.invalidClientMessageID
-        }
-
-        let body = DirectChipBody(
-            continuation: command.continuation,
-            formData: FormData(
-                inputComposerFormData: InputComposerFormData(
-                    clientMessageId: clientMessageID
-                )
-            )
-        )
-        return try JSONEncoder().encode(body)
+    package static func makeDirectChipBody(command: YouTubeAskOpaqueCommand, clientMessageID: String) throws -> Data {
+        try self.validate(clientMessageID: clientMessageID)
+        let composer = Composer(clientMessageId: clientMessageID, playerOffsetMs: nil, userInputText: nil)
+        return Self.encode(Body(continuation: command.continuation, formData: FormData(inputComposerFormData: composer)))
     }
 
     package static func makeFreeTextBody(
@@ -38,103 +17,62 @@ package enum YouTubeAskRequestBuilder {
         userInputText: String,
         playerOffsetMilliseconds: Int64
     ) throws -> Data {
-        guard self.isValidClientMessageID(clientMessageID) else {
-            throw YouTubeAskCoreError.invalidClientMessageID
-        }
-        let trimmedInput = userInputText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedInput.isEmpty,
-              trimmedInput.count <= YouTubeAskLimits.maximumUserInputCharacters,
-              trimmedInput.utf8.count <= YouTubeAskLimits.maximumUserInputBytes
-        else {
-            throw YouTubeAskCoreError.invalidUserInput
-        }
-        guard command.clickTrackingParams != nil else {
-            throw YouTubeAskCoreError.missingFreeTextCommandContext
-        }
-
-        let body = FreeTextBody(
-            continuation: command.continuation,
-            formData: FreeTextFormData(
-                inputComposerFormData: FreeTextInputComposerFormData(
-                    clientMessageId: clientMessageID,
-                    playerOffsetMs: String(max(0, playerOffsetMilliseconds)),
-                    userInputText: trimmedInput
-                )
-            )
+        try self.validate(clientMessageID: clientMessageID)
+        let input = userInputText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !input.isEmpty,
+              input.count <= YouTubeAskLimits.maximumUserInputCharacters,
+              input.utf8.count <= YouTubeAskLimits.maximumUserInputBytes
+        else { throw YouTubeAskCoreError.invalidUserInput }
+        guard command.clickTrackingParams != nil else { throw YouTubeAskCoreError.missingFreeTextCommandContext }
+        let composer = Composer(
+            clientMessageId: clientMessageID,
+            playerOffsetMs: String(max(0, playerOffsetMilliseconds)),
+            userInputText: input
         )
-        let data = try JSONEncoder().encode(body)
+        let data = Self.encode(Body(continuation: command.continuation, formData: FormData(inputComposerFormData: composer)))
         try Self.validateRequestBodySize(data)
         return data
     }
 
-    package static func makeFreeTextClickTrackingContext(
-        command: YouTubeAskOpaqueCommand
-    ) throws -> Data {
+    package static func makeFreeTextClickTrackingContext(command: YouTubeAskOpaqueCommand) throws -> Data {
         guard let clickTrackingParams = command.clickTrackingParams else {
             throw YouTubeAskCoreError.missingFreeTextCommandContext
         }
-        return try JSONEncoder().encode(ClickTrackingContext(
-            clickTracking: ClickTracking(clickTrackingParams: clickTrackingParams)
-        ))
+        return Self.encode(["clickTracking": ["clickTrackingParams": clickTrackingParams]])
     }
 
     package static func validateRequestBodySize(_ data: Data) throws {
-        guard data.count <= YouTubeAskLimits.maximumRequestBodyBytes else {
-            throw YouTubeAskCoreError.requestTooLarge
+        guard data.count <= YouTubeAskLimits.maximumRequestBodyBytes else { throw YouTubeAskCoreError.requestTooLarge }
+    }
+
+    private static func validate(clientMessageID: String) throws {
+        let prefix = "youchat-"
+        let digits = clientMessageID.utf8.dropFirst(prefix.utf8.count)
+        guard clientMessageID.utf8.count <= 64, clientMessageID.hasPrefix(prefix), !digits.isEmpty,
+              digits.allSatisfy({ (UInt8(ascii: "0") ... UInt8(ascii: "9")).contains($0) })
+        else { throw YouTubeAskCoreError.invalidClientMessageID }
+    }
+
+    private static func encode(_ value: some Encodable) -> Data {
+        do {
+            return try JSONEncoder().encode(value)
+        } catch {
+            preconditionFailure("Could not encode a fixed YouTube Ask request body")
         }
     }
 
-    private static func isValidClientMessageID(_ value: String) -> Bool {
-        let bytes = Array(value.utf8)
-        let prefix = Array("youchat-".utf8)
-        guard bytes.count <= 64,
-              bytes.count > prefix.count,
-              bytes.starts(with: prefix)
-        else {
-            return false
-        }
-        return bytes.dropFirst(prefix.count).allSatisfy { byte in
-            (0x30 ... 0x39).contains(byte)
-        }
-    }
-
-    private struct PanelBootstrapBody: Encodable {
+    private struct Body: Encodable {
         let continuation: String
-    }
-
-    private struct DirectChipBody: Encodable {
-        let continuation: String
-        let formData: FormData
+        let formData: FormData?
     }
 
     private struct FormData: Encodable {
-        let inputComposerFormData: InputComposerFormData
+        let inputComposerFormData: Composer
     }
 
-    private struct InputComposerFormData: Encodable {
+    private struct Composer: Encodable {
         let clientMessageId: String
-    }
-
-    private struct FreeTextBody: Encodable {
-        let continuation: String
-        let formData: FreeTextFormData
-    }
-
-    private struct FreeTextFormData: Encodable {
-        let inputComposerFormData: FreeTextInputComposerFormData
-    }
-
-    private struct FreeTextInputComposerFormData: Encodable {
-        let clientMessageId: String
-        let playerOffsetMs: String
-        let userInputText: String
-    }
-
-    private struct ClickTrackingContext: Encodable {
-        let clickTracking: ClickTracking
-    }
-
-    private struct ClickTracking: Encodable {
-        let clickTrackingParams: String
+        let playerOffsetMs: String?
+        let userInputText: String?
     }
 }

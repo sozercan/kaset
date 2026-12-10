@@ -7,43 +7,29 @@ protocol AppStoreExtensionLocating: Sendable {
 }
 
 extension AppStoreExtensionLocating {
-    func resourcesURLs(for sources: [AppStoreExtensionSource]) -> [AppStoreExtensionSource: URL] {
-        var found: [AppStoreExtensionSource: URL] = [:]
-        for source in sources {
-            found[source] = self.resourcesURL(for: source)
-        }
-        return found
+    func resourcesURLs(for sources: [AppStoreExtensionSource]) -> [AppStoreExtensionSource: URL?] {
+        Dictionary(sources.map { ($0, self.resourcesURL(for: $0)) }) { first, _ in first }
     }
 }
 
 struct InstalledAppStoreExtensionLocator: AppStoreExtensionLocating {
     func resourcesURL(for source: AppStoreExtensionSource) -> URL? {
-        guard let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: source.appBundleID) else { return nil }
-        let plugInsURL = appURL.appendingPathComponent("Contents/PlugIns", isDirectory: true)
-        guard let appexURLs = try? FileManager.default.contentsOfDirectory(at: plugInsURL, includingPropertiesForKeys: nil) else {
-            return nil
-        }
-        for appexURL in appexURLs where appexURL.pathExtension == "appex" {
-            guard Bundle(url: appexURL)?.bundleIdentifier == source.extensionBundleID,
-                  Self.isAppStoreSigned(appexURL, identifier: source.extensionBundleID)
-            else { continue }
-            let resourcesURL = appexURL.appendingPathComponent("Contents/Resources", isDirectory: true)
-            if FileManager.default.fileExists(atPath: resourcesURL.appendingPathComponent("manifest.json").path) {
-                return resourcesURL
-            }
-        }
-        return nil
+        guard let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: source.appBundleID),
+              let appexURLs = try? FileManager.default.contentsOfDirectory(at: appURL.appendingPathComponent("Contents/PlugIns", isDirectory: true), includingPropertiesForKeys: nil)
+        else { return nil }
+        return appexURLs.lazy.filter { $0.pathExtension == "appex" && Bundle(url: $0)?.bundleIdentifier == source.extensionBundleID }
+            .filter { Self.isAppStoreSigned($0, identifier: source.extensionBundleID) }
+            .map { $0.appendingPathComponent("Contents/Resources", isDirectory: true) }
+            .first { FileManager.default.fileExists(atPath: $0.appendingPathComponent("manifest.json").path) }
     }
 
     static func isAppStoreSigned(_ url: URL, identifier: String) -> Bool {
-        let requirementText = "identifier \"\(identifier)\" and anchor apple generic and certificate leaf[field.1.2.840.113635.100.6.1.9]"
-        var staticCode: SecStaticCode?
+        let text = "identifier \"\(identifier)\" and anchor apple generic and certificate leaf[field.1.2.840.113635.100.6.1.9]"
+        var code: SecStaticCode?
         var requirement: SecRequirement?
-        guard SecStaticCodeCreateWithPath(url as CFURL, [], &staticCode) == errSecSuccess,
-              let staticCode,
-              SecRequirementCreateWithString(requirementText as CFString, [], &requirement) == errSecSuccess,
-              let requirement
+        guard SecStaticCodeCreateWithPath(url as CFURL, [], &code) == errSecSuccess, let code,
+              SecRequirementCreateWithString(text as CFString, [], &requirement) == errSecSuccess, let requirement
         else { return false }
-        return SecStaticCodeCheckValidity(staticCode, SecCSFlags(rawValue: kSecCSCheckNestedCode), requirement) == errSecSuccess
+        return SecStaticCodeCheckValidity(code, SecCSFlags(rawValue: kSecCSCheckNestedCode), requirement) == errSecSuccess
     }
 }

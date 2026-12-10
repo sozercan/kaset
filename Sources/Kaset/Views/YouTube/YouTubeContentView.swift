@@ -30,7 +30,7 @@ struct YouTubeContentView: View {
         .onAppear {
             self.handleWatchRequest(self.youtubePlayer.watchRequest, replacingPath: true)
             guard self.selection == .home, self.store.navigationPath.isEmpty else { return }
-            self.store.home.refreshContinueWatching(forGeneration: self.youtubePlayer.watchActivityGeneration)
+            self.store.home.refreshContinueWatching(for: self.youtubePlayer.watchActivity)
         }
         .onChange(of: self.youtubePlayer.popInRequest) { _, request in
             self.handlePopInRequest(request)
@@ -44,16 +44,16 @@ struct YouTubeContentView: View {
         .onChange(of: self.selection) { _, newSelection in
             self.store.navigationPath = NavigationPath()
             if newSelection == .home {
-                self.store.home.refreshContinueWatching(forGeneration: self.youtubePlayer.watchActivityGeneration)
+                self.store.home.refreshContinueWatching(for: self.youtubePlayer.watchActivity)
             }
         }
         .onChange(of: self.store.navigationPath.count) { oldDepth, newDepth in
             guard self.selection == .home, newDepth == 0, oldDepth > 0 else { return }
-            self.store.home.refreshContinueWatching(forGeneration: self.youtubePlayer.watchActivityGeneration)
+            self.store.home.refreshContinueWatching(for: self.youtubePlayer.watchActivity)
         }
-        .onChange(of: self.youtubePlayer.watchConclusionGeneration) { _, _ in
+        .onChange(of: self.youtubePlayer.watchConclusion) { _, _ in
             guard self.selection == .home, self.store.navigationPath.isEmpty else { return }
-            self.store.home.refreshContinueWatching(forGeneration: self.youtubePlayer.watchActivityGeneration)
+            self.store.home.refreshContinueWatching(for: self.youtubePlayer.watchActivity)
         }
     }
 
@@ -131,19 +131,19 @@ struct YouTubeContentView: View {
         case .search:
             YouTubeSearchView(viewModel: self.store.search)
         case .explore:
-            YouTubeExploreView(viewModel: self.store.explore)
+            YouTubeExploreView(store: self.store)
         case .shorts:
-            YouTubeShortsView(viewModel: self.store.shorts)
+            YouTubeShortsView(loader: self.store.shorts)
         case .subscriptions:
-            YouTubeSubscriptionsView(viewModel: self.store.subscriptions)
+            YouTubeSubscriptionsView(loader: self.store.subscriptions)
         case .likedVideos:
             YouTubePlaylistDetailView(playlistId: "LL", client: self.store.client)
         case .watchLater:
             YouTubePlaylistDetailView(playlistId: "WL", client: self.store.client)
         case .playlists:
-            YouTubePlaylistsView(viewModel: self.store.playlists)
+            YouTubePlaylistsView(loader: self.store.playlists)
         case .history:
-            YouTubeHistoryView(viewModel: self.store.history)
+            YouTubeHistoryView(loader: self.store.history)
         }
     }
 }

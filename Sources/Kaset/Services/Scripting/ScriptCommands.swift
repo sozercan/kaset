@@ -1,633 +1,351 @@
 import AppKit
-import Foundation
-import os
 
-private let errPlayerNotAvailable: Int = -1728
+struct ScriptCommandError: Error {
+    let number: Int
+    let message: String
 
-private let playerNotAvailableMessage = "Player service not initialized. Please wait for the app to fully launch."
+    static func coercion(_ message: String) -> ScriptCommandError {
+        ScriptCommandError(number: Int(errAECoercionFail), message: message)
+    }
 
-private let musicDisabledMessage = "YouTube Music is disabled in Kaset's App Mode settings. Change App Mode to enable Music commands."
-
-private let invalidVideoIdMessage = "Video ID must be a non-empty string of letters, digits, - and _."
-
-private let invalidVideoIdListMessage = "Video IDs must be a non-empty list of video IDs (letters, digits, - and _)."
-
-private let logger = DiagnosticsLogger.scripting
-
-@MainActor
-private func unavailablePlayerMessage() -> String {
-    SettingsManager.shared.appExperience.includesMusic
-        ? playerNotAvailableMessage
-        : musicDisabledMessage
+    static func noSuchObject(_ message: String) -> ScriptCommandError {
+        ScriptCommandError(number: Int(errAENoSuchObject), message: message)
+    }
 }
 
-@MainActor
-private func getPlayerService() -> PlayerService? {
-    guard SettingsManager.shared.appExperience.includesMusic else { return nil }
-    return PlayerService.shared
-}
+enum ScriptAction: String, CaseIterable, Sendable {
+    case play = "KasetPlayCommand"
+    case playVideo = "KasetPlayVideoCommand"
+    case pause = "KasetPauseCommand"
+    case playPause = "KasetPlayPauseCommand"
+    case nextTrack = "KasetNextTrackCommand"
+    case previousTrack = "KasetPreviousTrackCommand"
+    case setVolume = "KasetSetVolumeCommand"
+    case toggleShuffle = "KasetToggleShuffleCommand"
+    case cycleRepeat = "KasetCycleRepeatCommand"
+    case toggleMute = "KasetToggleMuteCommand"
+    case playerInfo = "KasetGetPlayerInfoCommand"
+    case likeTrack = "KasetLikeTrackCommand"
+    case dislikeTrack = "KasetDislikeTrackCommand"
+    case playQueue = "KasetGetPlayQueueCommand"
+    case playTrackAtIndex = "KasetPlayTrackAtIndexCommand"
+    case playVideos = "KasetPlayVideosCommand"
+    case addToQueue = "KasetAddToQueueCommand"
+    case removeFromQueue = "KasetRemoveFromQueueCommand"
 
-private let videoIdCharacters = CharacterSet(
-    charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
-)
+    var returnsJSON: Bool {
+        self == .playerInfo || self == .playQueue
+    }
 
-private func scriptVideoId(from value: Any?) -> String? {
-    guard let string = value as? String else { return nil }
-    let videoId = string.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !videoId.isEmpty,
-          videoId.unicodeScalars.allSatisfy(videoIdCharacters.contains)
-    else { return nil }
-    return videoId
-}
-
-private func videoIdList(from parameter: Any?) -> [String]? {
-    let values: [Any]
-    if let videoId = parameter as? String {
-        values = [videoId]
-    } else if let array = parameter as? [Any] {
-        values = array
-    } else {
+    @MainActor
+    func run(_ arguments: ScriptArguments) throws(ScriptCommandError) -> String? {
+        switch self {
+        case .play: try Self.spawn { player in
+                if player.hasNoLoadedMusicPlayback, !player.queueEntries.isEmpty {
+                    await player.playFromQueue(at: player.currentIndex)
+                } else {
+                    await player.resume()
+                }
+            }
+        case .playVideo: try Self.playVideo(arguments.videoID())
+        case .pause: try Self.spawn { await $0.pause() }
+        case .playPause: try Self.spawn { await $0.playPause() }
+        case .nextTrack: try Self.spawn { await $0.next() }
+        case .previousTrack: try Self.spawn { await $0.previous() }
+        case .toggleMute: try Self.spawn { await $0.toggleMute() }
+        case .setVolume:
+            let volume = try arguments.integer("Volume must be an integer between 0 and 100.")
+            try Self.spawn { await $0.setVolume(Double(max(0, min(100, volume))) / 100) }
+        case .toggleShuffle: try Self.player().toggleShuffle()
+        case .cycleRepeat: try Self.player().cycleRepeatMode()
+        case .likeTrack: try Self.player().likeCurrentTrack()
+        case .dislikeTrack: try Self.player().dislikeCurrentTrack()
+        case .playerInfo: return try Self.playerInfo()
+        case .playQueue: return try Self.playQueue(Self.player())
+        case .playTrackAtIndex: try Self.playTrack(at: arguments.integer("Track index must be an integer."))
+        case .playVideos: try Self.playVideos(arguments)
+        case .addToQueue: try Self.addToQueue(arguments)
+        case .removeFromQueue: try Self.removeFromQueue(arguments.videoID())
+        }
         return nil
     }
-    let videoIds = values.compactMap(scriptVideoId(from:))
-    guard !videoIds.isEmpty, videoIds.count == values.count else { return nil }
-    return videoIds
-}
 
-private extension NSScriptCommand {
-    func optionalArgument<T>(_ key: String, default defaultValue: T) -> T? {
-        guard let value = self.evaluatedArguments?[key] else { return defaultValue }
-        return value as? T
+    @MainActor
+    private static func player() throws(ScriptCommandError) -> PlayerService {
+        guard SettingsManager.shared.appExperience.includesMusic else {
+            throw .noSuchObject("YouTube Music is disabled in Kaset's App Mode settings. Change App Mode to enable Music commands.")
+        }
+        guard let player = PlayerService.shared else {
+            throw .noSuchObject("Player service not initialized. Please wait for the app to fully launch.")
+        }
+        return player
     }
 
-    func zeroBasedIndex(
-        fromOneBased index: Int,
-        count: Int,
-        countDescription: String,
-        commandName: String
-    ) -> Int? {
-        let zeroBasedIndex = index - 1
-        guard zeroBasedIndex >= 0, zeroBasedIndex < count else {
-            logger.error("\(commandName) command failed: index \(index) out of bounds (1..\(count))")
-            self.scriptErrorNumber = -1728
-            self.scriptErrorString = "Index out of bounds. \(countDescription)"
-            return nil
+    @MainActor
+    private static func spawn(_ operation: @escaping @MainActor (PlayerService) async -> Void) throws(ScriptCommandError) {
+        let player = try self.player()
+        Task {
+            guard SettingsManager.shared.appExperience.includesMusic else { return }
+            await operation(player)
         }
-        return zeroBasedIndex
+    }
+
+    @MainActor
+    private static func playVideo(_ videoID: String) throws(ScriptCommandError) {
+        let player = try self.player()
+        let intent = player.beginMusicPlaybackIntent()
+        try self.spawn { await $0.playWithRadio(song: .placeholder(videoId: videoID), intent: intent) }
+    }
+
+    @MainActor
+    private static func playTrack(at index: Int) throws(ScriptCommandError) {
+        let player = try self.player()
+        let count = player.queueEntries.count
+        let offset = try ScriptArguments.offset(index, count: count, "The queue contains \(count) tracks.")
+        guard let entryID = player.queueEntries[safe: offset]?.id else { return }
+        let reservation = player.reserveMusicPlaybackIntent()
+        try self.spawn { player in
+            guard let intent = player.claimMusicPlaybackIntent(reservation, queueEntryID: entryID) else { return }
+            await player.playFromQueue(entryID: entryID, intent: intent)
+        }
+    }
+
+    @MainActor
+    private static func playVideos(_ arguments: ScriptArguments) throws(ScriptCommandError) {
+        let videoIDs = try arguments.videoIDs()
+        let start = try arguments.optionalInteger("startingAt", default: 1, "Starting index must be an integer.")
+        let offset = try ScriptArguments.offset(start, count: videoIDs.count, "The list contains \(videoIDs.count) videos.")
+        let player = try self.player()
+        guard let queue = player.queueLoader.installQueue(
+            videoIDs.map(Song.placeholder(videoId:)),
+            startingAt: offset,
+            deferringSmartShuffleFill: false,
+            intent: player.beginMusicPlaybackIntent()
+        ) else { return }
+        try self.spawn { _ = await $0.queueLoader.startInstalledQueue(queue) }
+    }
+
+    @MainActor
+    private static func addToQueue(_ arguments: ScriptArguments) throws(ScriptCommandError) {
+        let songs = try arguments.videoIDs().map(Song.placeholder(videoId:))
+        let playNext = try arguments.optionalBool("next", "The next parameter must be a boolean.")
+        let player = try self.player()
+        if playNext {
+            player.queueEditor.insertNextInQueue(songs)
+        } else {
+            player.appendToQueue(songs)
+        }
+    }
+
+    @MainActor
+    private static func removeFromQueue(_ videoID: String) throws(ScriptCommandError) {
+        let player = try self.player()
+        let matches = player.queueEntries.filter { $0.song.videoId == videoID || $0.song.preferredAudioVideoId == videoID }
+        let removable = Set(matches.map(\.id)).subtracting([player.queueEntryIDOwningCurrentPlayback].compactMap(\.self))
+        guard !removable.isEmpty else {
+            if matches.isEmpty {
+                throw .noSuchObject("The queue does not contain a video with that ID.")
+            }
+            throw ScriptCommandError(number: Int(errAEEventFailed), message: "Cannot remove the video that is playing.")
+        }
+        player.queueEditor.removeFromQueue(entryIDs: removable)
+    }
+
+    @MainActor
+    private static func playerInfo() throws(ScriptCommandError) -> String {
+        let video = self.videoJSON()
+        if !SettingsManager.shared.appExperience.includesMusic, let video {
+            return self.string(["video": video])
+        }
+        let player = try self.player()
+        let repeating = switch player.repeatMode {
+        case .off: "off"
+        case .all: "all"
+        case .one: "one"
+        }
+        let likeStatus = switch player.currentTrackLikeStatus {
+        case .like: "liked"
+        case .dislike: "disliked"
+        case .indifferent: "none"
+        }
+        var fields: [String: JSON] = [
+            "isPlaying": .bool(player.isPlaying),
+            "isPaused": .bool(player.state == .paused),
+            "position": .number(player.progress),
+            "duration": .number(player.duration),
+            "volume": .number(Double(Int(player.volume * 100))),
+            "shuffling": .bool(player.shuffleEnabled),
+            "repeating": .string(repeating),
+            "muted": .bool(player.isMuted),
+            "likeStatus": .string(likeStatus),
+            "isAd": .bool(player.isShowingAd),
+        ]
+        fields["currentTrack"] = player.currentTrack.map { self.trackJSON($0, includesAudioID: false) }
+        fields["video"] = video
+        return self.string(.object(fields))
+    }
+
+    @MainActor
+    private static func videoJSON() -> JSON? {
+        guard let service = YouTubePlayerService.shared, let video = service.currentVideo else { return nil }
+        return [
+            "isPlaying": .bool(service.isPlaying),
+            "isAd": .bool(service.isShowingAd),
+            "position": .number(service.progress),
+            "duration": .number(service.duration),
+            "videoId": .string(video.videoId),
+            "title": .string(video.title),
+            "channel": .string(video.channelName ?? ""),
+        ]
+    }
+
+    @MainActor
+    private static func playQueue(_ player: PlayerService) -> String {
+        self.string([
+            "currentIndex": .number(Double(player.activePlaybackQueueIndex.map { $0 + 1 } ?? 0)),
+            "tracks": .array(player.queue.map { self.trackJSON($0, includesAudioID: true) }),
+        ])
+    }
+
+    private static func trackJSON(_ track: Song, includesAudioID: Bool) -> JSON {
+        var fields: [String: JSON] = [
+            "name": .string(track.title),
+            "artist": .string(track.artistsDisplay),
+            "album": .string(track.album?.title ?? ""),
+            "duration": .number(track.duration ?? 0),
+            "videoId": .string(track.videoId),
+            "artworkURL": .string(track.thumbnailURL?.absoluteString ?? ""),
+        ]
+        if includesAudioID {
+            fields["audioVideoId"] = .string(track.preferredAudioVideoId)
+        }
+        return .object(fields)
+    }
+
+    private static func string(_ json: JSON) -> String {
+        (try? json.data()).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
+    }
+}
+
+struct ScriptArguments: Sendable {
+    let direct: JSON
+    let named: JSON
+
+    init(command: NSScriptCommand) {
+        self.direct = command.directParameter.map(JSON.init(any:)) ?? .null
+        self.named = JSON(any: command.evaluatedArguments ?? [:])
+    }
+
+    func integer(_ message: String) throws(ScriptCommandError) -> Int {
+        guard let value = Self.integer(self.direct) else { throw .coercion(message) }
+        return value
+    }
+
+    func optionalInteger(_ key: String, default value: Int, _ message: String) throws(ScriptCommandError) -> Int {
+        guard self.named[key].exists else { return value }
+        guard let integer = Self.integer(self.named[key]) else { throw .coercion(message) }
+        return integer
+    }
+
+    func optionalBool(_ key: String, _ message: String) throws(ScriptCommandError) -> Bool {
+        guard self.named[key].exists else { return false }
+        guard let bool = self.named[key].bool else { throw .coercion(message) }
+        return bool
+    }
+
+    func videoID() throws(ScriptCommandError) -> String {
+        guard let videoID = Self.videoID(self.direct) else {
+            throw .coercion("Video ID must be a non-empty string of letters, digits, - and _.")
+        }
+        return videoID
+    }
+
+    func videoIDs() throws(ScriptCommandError) -> [String] {
+        let values = self.direct.string == nil ? self.direct.array : [self.direct]
+        let videoIDs = values.compactMap(Self.videoID)
+        guard !videoIDs.isEmpty, videoIDs.count == values.count else {
+            throw .coercion("Video IDs must be a non-empty list of video IDs (letters, digits, - and _).")
+        }
+        return videoIDs
+    }
+
+    static func offset(_ index: Int, count: Int, _ description: String) throws(ScriptCommandError) -> Int {
+        guard index >= 1, index <= count else { throw .noSuchObject("Index out of bounds. \(description)") }
+        return index - 1
+    }
+
+    private static func integer(_ value: JSON) -> Int? {
+        guard case let .number(number) = value, number == number.rounded() else { return nil }
+        return Int(number)
+    }
+
+    private static let videoIDCharacters = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_")
+
+    private static func videoID(_ value: JSON) -> String? {
+        guard let videoID = value.string?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !videoID.isEmpty,
+              videoID.unicodeScalars.allSatisfy(Self.videoIDCharacters.contains)
+        else { return nil }
+        return videoID
+    }
+}
+
+class KasetScriptCommand: NSScriptCommand {
+    override func performDefaultImplementation() -> Any? {
+        guard let action = ScriptAction(rawValue: NSStringFromClass(type(of: self))) else { return nil }
+        let arguments = ScriptArguments(command: self)
+        let result = MainActor.assumeIsolated { () -> Result<String?, ScriptCommandError> in
+            do throws(ScriptCommandError) {
+                return try .success(action.run(arguments))
+            } catch {
+                return .failure(error)
+            }
+        }
+        switch result {
+        case let .success(output):
+            return output
+        case let .failure(error):
+            DiagnosticsLogger.scripting.error("\(String(describing: action)) command failed: \(error.message)")
+            self.scriptErrorNumber = error.number
+            self.scriptErrorString = error.message
+            return action.returnsJSON ? "{\"error\": \"Player not available\"}" : nil
+        }
     }
 }
 
 @objc(KasetPlayCommand)
-final class PlayCommand: NSScriptCommand {
-    override func performDefaultImplementation() -> Any? {
-        guard let playerService = MainActor.assumeIsolated({ getPlayerService() }) else {
-            logger.error("Play command failed: PlayerService.shared is nil")
-            scriptErrorNumber = errPlayerNotAvailable
-            scriptErrorString = MainActor.assumeIsolated { unavailablePlayerMessage() }
-            return nil
-        }
-        logger.info("Executing play command")
-        Task { @MainActor in
-            guard SettingsManager.shared.appExperience.includesMusic else { return }
-            if playerService.hasNoLoadedMusicPlayback, !playerService.queueEntries.isEmpty {
-                await playerService.playFromQueue(at: playerService.currentIndex)
-            } else {
-                await playerService.resume()
-            }
-        }
-        return nil
-    }
-}
-
+final class PlayCommand: KasetScriptCommand {}
 @objc(KasetPlayVideoCommand)
-final class PlayVideoCommand: NSScriptCommand {
-    override func performDefaultImplementation() -> Any? {
-        guard let videoId = scriptVideoId(from: self.directParameter) else {
-            logger.error("PlayVideo command failed: invalid or empty video ID")
-            self.scriptErrorNumber = errAECoercionFail
-            self.scriptErrorString = invalidVideoIdMessage
-            return nil
-        }
-
-        guard let playerService = MainActor.assumeIsolated({ getPlayerService() }) else {
-            logger.error("PlayVideo command failed: PlayerService.shared is nil")
-            self.scriptErrorNumber = errPlayerNotAvailable
-            self.scriptErrorString = MainActor.assumeIsolated { unavailablePlayerMessage() }
-            return nil
-        }
-        logger.info("Executing play video command with ID: \(videoId)")
-        let intent = MainActor.assumeIsolated { playerService.beginMusicPlaybackIntent() }
-        Task { @MainActor in
-            guard SettingsManager.shared.appExperience.includesMusic else { return }
-            await playerService.playWithRadio(song: .placeholder(videoId: videoId), intent: intent)
-        }
-        return nil
-    }
-}
-
+final class PlayVideoCommand: KasetScriptCommand {}
 @objc(KasetPauseCommand)
-final class PauseCommand: NSScriptCommand {
-    override func performDefaultImplementation() -> Any? {
-        guard let playerService = MainActor.assumeIsolated({ getPlayerService() }) else {
-            logger.error("Pause command failed: PlayerService.shared is nil")
-            scriptErrorNumber = errPlayerNotAvailable
-            scriptErrorString = MainActor.assumeIsolated { unavailablePlayerMessage() }
-            return nil
-        }
-        logger.info("Executing pause command")
-        Task { @MainActor in
-            await playerService.pause()
-        }
-        return nil
-    }
-}
-
+final class PauseCommand: KasetScriptCommand {}
 @objc(KasetPlayPauseCommand)
-final class PlayPauseCommand: NSScriptCommand {
-    override func performDefaultImplementation() -> Any? {
-        guard let playerService = MainActor.assumeIsolated({ getPlayerService() }) else {
-            logger.error("PlayPause command failed: PlayerService.shared is nil")
-            scriptErrorNumber = errPlayerNotAvailable
-            scriptErrorString = MainActor.assumeIsolated { unavailablePlayerMessage() }
-            return nil
-        }
-        logger.info("Executing playPause command")
-        Task { @MainActor in
-            guard SettingsManager.shared.appExperience.includesMusic else { return }
-            await playerService.playPause()
-        }
-        return nil
-    }
-}
-
+final class PlayPauseCommand: KasetScriptCommand {}
 @objc(KasetNextTrackCommand)
-final class NextTrackCommand: NSScriptCommand {
-    override func performDefaultImplementation() -> Any? {
-        guard let playerService = MainActor.assumeIsolated({ getPlayerService() }) else {
-            logger.error("NextTrack command failed: PlayerService.shared is nil")
-            scriptErrorNumber = errPlayerNotAvailable
-            scriptErrorString = MainActor.assumeIsolated { unavailablePlayerMessage() }
-            return nil
-        }
-        logger.info("Executing next track command")
-        Task { @MainActor in
-            await playerService.next()
-        }
-        return nil
-    }
-}
-
+final class NextTrackCommand: KasetScriptCommand {}
 @objc(KasetPreviousTrackCommand)
-final class PreviousTrackCommand: NSScriptCommand {
-    override func performDefaultImplementation() -> Any? {
-        guard let playerService = MainActor.assumeIsolated({ getPlayerService() }) else {
-            logger.error("PreviousTrack command failed: PlayerService.shared is nil")
-            scriptErrorNumber = errPlayerNotAvailable
-            scriptErrorString = MainActor.assumeIsolated { unavailablePlayerMessage() }
-            return nil
-        }
-        logger.info("Executing previous track command")
-        Task { @MainActor in
-            await playerService.previous()
-        }
-        return nil
-    }
-}
-
+final class PreviousTrackCommand: KasetScriptCommand {}
 @objc(KasetSetVolumeCommand)
-final class SetVolumeCommand: NSScriptCommand {
-    override func performDefaultImplementation() -> Any? {
-        guard let volumeValue = directParameter as? Int else {
-            logger.error("SetVolume command failed: invalid volume parameter")
-            scriptErrorNumber = errAECoercionFail
-            scriptErrorString = "Volume must be an integer between 0 and 100."
-            return nil
-        }
-
-        let normalizedVolume = Double(max(0, min(100, volumeValue))) / 100.0
-
-        guard let playerService = MainActor.assumeIsolated({ getPlayerService() }) else {
-            logger.error("SetVolume command failed: PlayerService.shared is nil")
-            scriptErrorNumber = errPlayerNotAvailable
-            scriptErrorString = MainActor.assumeIsolated { unavailablePlayerMessage() }
-            return nil
-        }
-        logger.info("Executing setVolume command with value: \(volumeValue)")
-        Task { @MainActor in
-            await playerService.setVolume(normalizedVolume)
-        }
-        return nil
-    }
-}
-
+final class SetVolumeCommand: KasetScriptCommand {}
 @objc(KasetToggleShuffleCommand)
-final class ToggleShuffleCommand: NSScriptCommand {
-    override func performDefaultImplementation() -> Any? {
-        guard let playerService = MainActor.assumeIsolated({ getPlayerService() }) else {
-            logger.error("ToggleShuffle command failed: PlayerService.shared is nil")
-            scriptErrorNumber = errPlayerNotAvailable
-            scriptErrorString = MainActor.assumeIsolated { unavailablePlayerMessage() }
-            return nil
-        }
-        logger.info("Executing toggleShuffle command")
-        MainActor.assumeIsolated {
-            playerService.toggleShuffle()
-        }
-        return nil
-    }
-}
-
+final class ToggleShuffleCommand: KasetScriptCommand {}
 @objc(KasetCycleRepeatCommand)
-final class CycleRepeatCommand: NSScriptCommand {
-    override func performDefaultImplementation() -> Any? {
-        guard let playerService = MainActor.assumeIsolated({ getPlayerService() }) else {
-            logger.error("CycleRepeat command failed: PlayerService.shared is nil")
-            scriptErrorNumber = errPlayerNotAvailable
-            scriptErrorString = MainActor.assumeIsolated { unavailablePlayerMessage() }
-            return nil
-        }
-        logger.info("Executing cycleRepeat command")
-        MainActor.assumeIsolated {
-            playerService.cycleRepeatMode()
-        }
-        return nil
-    }
-}
-
+final class CycleRepeatCommand: KasetScriptCommand {}
 @objc(KasetToggleMuteCommand)
-final class ToggleMuteCommand: NSScriptCommand {
-    override func performDefaultImplementation() -> Any? {
-        guard let playerService = MainActor.assumeIsolated({ getPlayerService() }) else {
-            logger.error("ToggleMute command failed: PlayerService.shared is nil")
-            scriptErrorNumber = errPlayerNotAvailable
-            scriptErrorString = MainActor.assumeIsolated { unavailablePlayerMessage() }
-            return nil
-        }
-        logger.info("Executing toggleMute command")
-        Task { @MainActor in
-            await playerService.toggleMute()
-        }
-        return nil
-    }
-}
-
+final class ToggleMuteCommand: KasetScriptCommand {}
 @objc(KasetGetPlayerInfoCommand)
-final class GetPlayerInfoCommand: NSScriptCommand {
-    override func performDefaultImplementation() -> Any? {
-        let result = MainActor.assumeIsolated { () -> String in
-            guard let playerService = getPlayerService() else {
-                if !SettingsManager.shared.appExperience.includesMusic, let video = Self.videoInfo() {
-                    logger.info("Executing getPlayerInfo command for video-only mode")
-                    return Self.json(["video": video])
-                }
-                logger.error("GetPlayerInfo command failed: PlayerService.shared is nil")
-                return "{\"error\": \"Player not available\"}"
-            }
-
-            logger.info("Executing getPlayerInfo command")
-
-            let track = playerService.currentTrack
-            let repeatMode = switch playerService.repeatMode {
-            case .off: "off"
-            case .all: "all"
-            case .one: "one"
-            }
-
-            let likeStatus = switch playerService.currentTrackLikeStatus {
-            case .like: "liked"
-            case .dislike: "disliked"
-            case .indifferent: "none"
-            }
-
-            var info: [String: Any] = [
-                "isPlaying": playerService.isPlaying,
-                "isPaused": playerService.state == .paused,
-                "position": playerService.progress,
-                "duration": playerService.duration,
-                "volume": Int(playerService.volume * 100),
-                "shuffling": playerService.shuffleEnabled,
-                "repeating": repeatMode,
-                "muted": playerService.isMuted,
-                "likeStatus": likeStatus,
-                "isAd": playerService.isShowingAd,
-            ]
-
-            if let video = Self.videoInfo() {
-                info["video"] = video
-            }
-
-            if let track {
-                info["currentTrack"] = [
-                    "name": track.title,
-                    "artist": track.artistsDisplay,
-                    "album": track.album?.title ?? "",
-                    "duration": track.duration ?? 0,
-                    "videoId": track.videoId,
-                    "artworkURL": track.thumbnailURL?.absoluteString ?? "",
-                ]
-            }
-
-            return Self.json(info)
-        }
-
-        if result.hasPrefix("{\"error\"") {
-            scriptErrorNumber = errPlayerNotAvailable
-            scriptErrorString = MainActor.assumeIsolated { unavailablePlayerMessage() }
-        }
-
-        return result
-    }
-
-    @MainActor
-    private static func videoInfo() -> [String: Any]? {
-        guard let youtubePlayerService = YouTubePlayerService.shared,
-              let video = youtubePlayerService.currentVideo
-        else { return nil }
-        return [
-            "isPlaying": youtubePlayerService.isPlaying,
-            "isAd": youtubePlayerService.isShowingAd,
-            "position": youtubePlayerService.progress,
-            "duration": youtubePlayerService.duration,
-            "videoId": video.videoId,
-            "title": video.title,
-            "channel": video.channelName ?? "",
-        ]
-    }
-
-    private static func json(_ info: [String: Any]) -> String {
-        if let data = try? JSONSerialization.data(withJSONObject: info, options: [.sortedKeys]),
-           let json = String(data: data, encoding: .utf8)
-        {
-            return json
-        }
-
-        logger.error("GetPlayerInfo command failed: JSON serialization error")
-        return "{}"
-    }
-}
-
+final class GetPlayerInfoCommand: KasetScriptCommand {}
 @objc(KasetLikeTrackCommand)
-final class LikeTrackCommand: NSScriptCommand {
-    override func performDefaultImplementation() -> Any? {
-        guard let playerService = MainActor.assumeIsolated({ getPlayerService() }) else {
-            logger.error("LikeTrack command failed: PlayerService.shared is nil")
-            scriptErrorNumber = errPlayerNotAvailable
-            scriptErrorString = MainActor.assumeIsolated { unavailablePlayerMessage() }
-            return nil
-        }
-        logger.info("Executing likeTrack command")
-        MainActor.assumeIsolated {
-            playerService.likeCurrentTrack()
-        }
-        return nil
-    }
-}
-
+final class LikeTrackCommand: KasetScriptCommand {}
 @objc(KasetDislikeTrackCommand)
-final class DislikeTrackCommand: NSScriptCommand {
-    override func performDefaultImplementation() -> Any? {
-        guard let playerService = MainActor.assumeIsolated({ getPlayerService() }) else {
-            logger.error("DislikeTrack command failed: PlayerService.shared is nil")
-            scriptErrorNumber = errPlayerNotAvailable
-            scriptErrorString = MainActor.assumeIsolated { unavailablePlayerMessage() }
-            return nil
-        }
-        logger.info("Executing dislikeTrack command")
-        MainActor.assumeIsolated {
-            playerService.dislikeCurrentTrack()
-        }
-        return nil
-    }
-}
-
+final class DislikeTrackCommand: KasetScriptCommand {}
 @objc(KasetGetPlayQueueCommand)
-final class GetPlayQueueCommand: NSScriptCommand {
-    override func performDefaultImplementation() -> Any? {
-        let result = MainActor.assumeIsolated { () -> String in
-            guard let playerService = getPlayerService() else {
-                logger.error("GetPlayQueue command failed: PlayerService.shared is nil")
-                return "{\"error\": \"Player not available\"}"
-            }
-
-            logger.info("Executing getPlayQueue command")
-
-            let tracks = playerService.queue.map { track -> [String: Any] in
-                [
-                    "name": track.title,
-                    "artist": track.artistsDisplay,
-                    "album": track.album?.title ?? "",
-                    "duration": track.duration ?? 0,
-                    "videoId": track.videoId,
-                    "audioVideoId": track.preferredAudioVideoId,
-                    "artworkURL": track.thumbnailURL?.absoluteString ?? "",
-                ]
-            }
-
-            let info: [String: Any] = [
-                "currentIndex": playerService.activePlaybackQueueIndex.map { $0 + 1 } ?? 0,
-                "tracks": tracks,
-            ]
-
-            if let data = try? JSONSerialization.data(withJSONObject: info, options: [.sortedKeys]),
-               let json = String(data: data, encoding: .utf8)
-            {
-                return json
-            }
-
-            logger.error("GetPlayQueue command failed: JSON serialization error")
-            return "{}"
-        }
-
-        if result.hasPrefix("{\"error\"") {
-            self.scriptErrorNumber = errPlayerNotAvailable
-            self.scriptErrorString = MainActor.assumeIsolated { unavailablePlayerMessage() }
-        }
-
-        return result
-    }
-}
-
+final class GetPlayQueueCommand: KasetScriptCommand {}
 @objc(KasetPlayTrackAtIndexCommand)
-final class PlayTrackAtIndexCommand: NSScriptCommand {
-    override func performDefaultImplementation() -> Any? {
-        guard let indexValue = self.directParameter as? Int else {
-            logger.error("PlayTrackAtIndex command failed: invalid index parameter")
-            self.scriptErrorNumber = errAECoercionFail
-            self.scriptErrorString = "Track index must be an integer."
-            return nil
-        }
-
-        guard let playerService = MainActor.assumeIsolated({ getPlayerService() }) else {
-            logger.error("PlayTrackAtIndex command failed: PlayerService.shared is nil")
-            self.scriptErrorNumber = errPlayerNotAvailable
-            self.scriptErrorString = MainActor.assumeIsolated { unavailablePlayerMessage() }
-            return nil
-        }
-
-        let queueCount = MainActor.assumeIsolated { playerService.queueEntries.count }
-        guard let zeroBasedIndex = self.zeroBasedIndex(
-            fromOneBased: indexValue,
-            count: queueCount,
-            countDescription: "The queue contains \(queueCount) tracks.",
-            commandName: "PlayTrackAtIndex"
-        ) else { return nil }
-
-        let selection = MainActor.assumeIsolated { () -> (UUID, MusicPlaybackReservation)? in
-            guard let entryID = playerService.queueEntries[safe: zeroBasedIndex]?.id else { return nil }
-            return (entryID, playerService.reserveMusicPlaybackIntent())
-        }
-        guard let (entryID, reservation) = selection else { return nil }
-        logger.info("Executing playTrackAtIndex command with index: \(indexValue)")
-        Task { @MainActor in
-            guard SettingsManager.shared.appExperience.includesMusic, let intent = playerService.claimMusicPlaybackIntent(
-                reservation,
-                queueEntryID: entryID
-            ) else { return }
-            await playerService.playFromQueue(entryID: entryID, intent: intent)
-        }
-        return nil
-    }
-}
-
+final class PlayTrackAtIndexCommand: KasetScriptCommand {}
 @objc(KasetPlayVideosCommand)
-final class PlayVideosCommand: NSScriptCommand {
-    override func performDefaultImplementation() -> Any? {
-        guard let videoIds = videoIdList(from: self.directParameter) else {
-            logger.error("PlayVideos command failed: invalid or empty video ID list")
-            self.scriptErrorNumber = errAECoercionFail
-            self.scriptErrorString = invalidVideoIdListMessage
-            return nil
-        }
-
-        guard let startingAt = self.optionalArgument("startingAt", default: 1) else {
-            logger.error("PlayVideos command failed: invalid starting index parameter")
-            self.scriptErrorNumber = errAECoercionFail
-            self.scriptErrorString = "Starting index must be an integer."
-            return nil
-        }
-
-        guard let zeroBasedIndex = self.zeroBasedIndex(
-            fromOneBased: startingAt,
-            count: videoIds.count,
-            countDescription: "The list contains \(videoIds.count) videos.",
-            commandName: "PlayVideos"
-        ) else { return nil }
-
-        guard let playerService = MainActor.assumeIsolated({ getPlayerService() }) else {
-            logger.error("PlayVideos command failed: PlayerService.shared is nil")
-            self.scriptErrorNumber = errPlayerNotAvailable
-            self.scriptErrorString = MainActor.assumeIsolated { unavailablePlayerMessage() }
-            return nil
-        }
-
-        logger.info("Executing play videos command with \(videoIds.count) videos starting at \(startingAt)")
-        let installedQueue = MainActor.assumeIsolated {
-            playerService.installQueue(
-                videoIds.map(Song.placeholder(videoId:)),
-                startingAt: zeroBasedIndex,
-                deferringSmartShuffleFill: false,
-                intent: playerService.beginMusicPlaybackIntent()
-            )
-        }
-        guard let installedQueue else { return nil }
-        Task { @MainActor in
-            guard SettingsManager.shared.appExperience.includesMusic else { return }
-            await playerService.startInstalledQueue(installedQueue)
-        }
-        return nil
-    }
-}
-
+final class PlayVideosCommand: KasetScriptCommand {}
 @objc(KasetAddToQueueCommand)
-final class AddToQueueCommand: NSScriptCommand {
-    override func performDefaultImplementation() -> Any? {
-        guard let videoIds = videoIdList(from: self.directParameter) else {
-            logger.error("AddToQueue command failed: invalid or empty video ID list")
-            self.scriptErrorNumber = errAECoercionFail
-            self.scriptErrorString = invalidVideoIdListMessage
-            return nil
-        }
-
-        guard let playNext = self.optionalArgument("next", default: false) else {
-            logger.error("AddToQueue command failed: invalid next parameter")
-            self.scriptErrorNumber = errAECoercionFail
-            self.scriptErrorString = "The next parameter must be a boolean."
-            return nil
-        }
-
-        guard let playerService = MainActor.assumeIsolated({ getPlayerService() }) else {
-            logger.error("AddToQueue command failed: PlayerService.shared is nil")
-            self.scriptErrorNumber = errPlayerNotAvailable
-            self.scriptErrorString = MainActor.assumeIsolated { unavailablePlayerMessage() }
-            return nil
-        }
-
-        logger.info("Executing add to queue command with \(videoIds.count) videos (next: \(playNext))")
-        MainActor.assumeIsolated {
-            let songs = videoIds.map(Song.placeholder(videoId:))
-            if playNext {
-                playerService.insertNextInQueue(songs)
-            } else {
-                playerService.appendToQueue(songs)
-            }
-        }
-        return nil
-    }
-}
-
+final class AddToQueueCommand: KasetScriptCommand {}
 @objc(KasetRemoveFromQueueCommand)
-final class RemoveFromQueueCommand: NSScriptCommand {
-    private enum Outcome {
-        case removed
-        case onlyPlaying
-        case notFound
-    }
-
-    override func performDefaultImplementation() -> Any? {
-        guard let videoId = scriptVideoId(from: self.directParameter) else {
-            logger.error("RemoveFromQueue command failed: invalid or empty video ID")
-            self.scriptErrorNumber = errAECoercionFail
-            self.scriptErrorString = invalidVideoIdMessage
-            return nil
-        }
-
-        guard let playerService = MainActor.assumeIsolated({ getPlayerService() }) else {
-            logger.error("RemoveFromQueue command failed: PlayerService.shared is nil")
-            self.scriptErrorNumber = errPlayerNotAvailable
-            self.scriptErrorString = MainActor.assumeIsolated { unavailablePlayerMessage() }
-            return nil
-        }
-
-        let outcome = MainActor.assumeIsolated { () -> Outcome in
-            let playingEntryID = playerService.queueEntryIDOwningCurrentPlayback
-            var matchesPlayingEntry = false
-            var entryIDs = Set<UUID>()
-            for entry in playerService.queueEntries
-                where entry.song.videoId == videoId || entry.song.preferredAudioVideoId == videoId
-            {
-                if entry.id == playingEntryID {
-                    matchesPlayingEntry = true
-                } else {
-                    entryIDs.insert(entry.id)
-                }
-            }
-            guard !entryIDs.isEmpty else { return matchesPlayingEntry ? .onlyPlaying : .notFound }
-            playerService.removeFromQueue(entryIDs: entryIDs)
-            return .removed
-        }
-
-        switch outcome {
-        case .removed:
-            logger.info("Executed remove from queue command with ID: \(videoId)")
-        case .onlyPlaying:
-            logger.error("RemoveFromQueue command failed: video \(videoId) is playing")
-            self.scriptErrorNumber = errAEEventFailed
-            self.scriptErrorString = "Cannot remove the video that is playing."
-        case .notFound:
-            logger.error("RemoveFromQueue command failed: video \(videoId) is not in the queue")
-            self.scriptErrorNumber = -1728
-            self.scriptErrorString = "The queue does not contain a video with that ID."
-        }
-        return nil
-    }
-}
+final class RemoveFromQueueCommand: KasetScriptCommand {}

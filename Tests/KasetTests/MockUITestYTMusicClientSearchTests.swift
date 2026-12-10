@@ -74,7 +74,7 @@ struct MockUITestYTMusicClientSearchTests {
         ]
 
         try await self.withMockSearchResults(payload) { client in
-            let response = try await client.search(query: "configured")
+            let response = try await client.search("configured", filter: .all)
 
             #expect(response.songs.map(\.title) == ["Configured Song"])
             #expect(response.songs.first?.album?.title == "Configured Song Album")
@@ -137,7 +137,7 @@ struct MockUITestYTMusicClientSearchTests {
         ]
 
         try await self.withMockSearchResults(payload) { client in
-            let response = try await client.search(query: "ordered")
+            let response = try await client.search("ordered", filter: .all)
 
             #expect(response.allItems.map(\.title) == [
                 "First Profile",
@@ -154,7 +154,7 @@ struct MockUITestYTMusicClientSearchTests {
     @MainActor
     func defaultSearchDataCoversEverySemanticFamily() async throws {
         try await self.withoutConfiguredMockSearchResults { client in
-            let response = try await client.search(query: "default")
+            let response = try await client.search("default", filter: .all)
 
             #expect(!response.songs.isEmpty)
             #expect(!response.videos.isEmpty)

@@ -8,15 +8,9 @@ struct YouTubeAskPanelLayoutTests {
     @Test("Short chip content remains compact like the Music command bar")
     func shortChipContentUsesIntrinsicHeight() async throws {
         let client = MockYouTubeClient()
-        client.askConversation = YouTubeAskConversation.testing(suggestions: [
-            "Summarize the video",
-            "Recommend related content",
-        ])
+        client.askConversation = YouTubeAskFixtures.conversation(["Summarize the video", "Recommend related content"])
         let viewModel = YouTubeAskViewModel(videoID: "fixture-video", client: client)
-        viewModel.seed(YouTubeAskBootstrap.testing(suggestions: [
-            "Summarize the video",
-            "Recommend related content",
-        ]))
+        viewModel.seed(YouTubeAskFixtures.bootstrap(["Summarize the video", "Recommend related content"]))
         viewModel.setExpanded(true)
 
         for _ in 0 ..< 100 where viewModel.activity != .idle || viewModel.suggestions.isEmpty {
@@ -25,15 +19,7 @@ struct YouTubeAskPanelLayoutTests {
         #expect(viewModel.activity == .idle)
         #expect(viewModel.suggestions.count == 2)
 
-        let renderer = ImageRenderer(content: YouTubeAskPanelView(
-            viewModel: viewModel,
-            maximumHeight: 700,
-            playerOffsetMilliseconds: 0
-        ))
-        renderer.scale = 1
-        renderer.proposedSize = ProposedViewSize(width: 500, height: 700)
-
-        let image = try #require(renderer.nsImage)
+        let image = try #require(Self.render(viewModel))
         #expect(image.size.height < 300)
     }
 
@@ -42,15 +28,12 @@ struct YouTubeAskPanelLayoutTests {
         let client = MockYouTubeClient()
         let longReply = Array(repeating: "A detailed generated response that remains selectable.", count: 80)
             .joined(separator: "\n\n")
-        client.askConversation = YouTubeAskConversation.testing(
-            messages: [
-                YouTubeAskMessage(role: .user, text: "Summarize the video"),
-                YouTubeAskMessage(role: .assistant, text: longReply),
-            ],
-            suggestions: ["Ask a follow-up"]
-        )
+        client.askConversation = YouTubeAskFixtures.conversation(["Ask a follow-up"], messages: [
+            YouTubeAskMessage(role: .user, text: "Summarize the video"),
+            YouTubeAskMessage(role: .assistant, text: longReply),
+        ])
         let viewModel = YouTubeAskViewModel(videoID: "fixture-video", client: client)
-        viewModel.seed(YouTubeAskBootstrap.testing(suggestions: ["Summarize the video"]))
+        viewModel.seed(YouTubeAskFixtures.bootstrap(["Summarize the video"]))
         viewModel.setExpanded(true)
 
         for _ in 0 ..< 100 where viewModel.activity != .idle || viewModel.messages.isEmpty {
@@ -58,15 +41,7 @@ struct YouTubeAskPanelLayoutTests {
         }
         #expect(viewModel.messages.count == 2)
 
-        let renderer = ImageRenderer(content: YouTubeAskPanelView(
-            viewModel: viewModel,
-            maximumHeight: 700,
-            playerOffsetMilliseconds: 0
-        ))
-        renderer.scale = 1
-        renderer.proposedSize = ProposedViewSize(width: 500, height: 700)
-
-        let image = try #require(renderer.nsImage)
+        let image = try #require(Self.render(viewModel))
         #expect(image.size.height > 300)
         #expect(image.size.height <= 580)
     }
@@ -83,10 +58,7 @@ struct YouTubeAskPanelLayoutTests {
             "Ask about a detail",
         ]
         let viewModel = YouTubeAskViewModel(videoID: "fixture-video", client: client)
-        viewModel.seed(YouTubeAskBootstrap.testing(
-            suggestions: suggestions,
-            allowsFreeText: true
-        ))
+        viewModel.seed(YouTubeAskFixtures.bootstrap(suggestions, freeText: true))
         viewModel.setExpanded(true)
 
         for _ in 0 ..< 100 where viewModel.activity != .idle || !viewModel.acceptsFreeTextInput {
@@ -95,6 +67,12 @@ struct YouTubeAskPanelLayoutTests {
         #expect(viewModel.acceptsFreeTextInput)
         #expect(viewModel.suggestions.count == suggestions.count)
 
+        let image = try #require(Self.render(viewModel))
+        #expect(image.size.height > 150)
+        #expect(image.size.height < 400)
+    }
+
+    private static func render(_ viewModel: YouTubeAskViewModel) -> NSImage? {
         let renderer = ImageRenderer(content: YouTubeAskPanelView(
             viewModel: viewModel,
             maximumHeight: 700,
@@ -102,9 +80,6 @@ struct YouTubeAskPanelLayoutTests {
         ))
         renderer.scale = 1
         renderer.proposedSize = ProposedViewSize(width: 500, height: 700)
-
-        let image = try #require(renderer.nsImage)
-        #expect(image.size.height > 150)
-        #expect(image.size.height < 400)
+        return renderer.nsImage
     }
 }

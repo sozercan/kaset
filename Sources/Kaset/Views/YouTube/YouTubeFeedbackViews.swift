@@ -66,7 +66,7 @@ struct YouTubeFeedbackToastOverlay: View {
                 ) {
                     self.showsFailure = false
                 }
-                .task(id: self.viewModel.feedbackFailureCount) {
+                .task(id: self.viewModel.feedbackFailure) {
                     try? await Task.sleep(for: Self.failureDuration)
                     guard !Task.isCancelled else { return }
                     self.showsFailure = false
@@ -77,7 +77,7 @@ struct YouTubeFeedbackToastOverlay: View {
         .padding(.top, 12)
         .animation(.spring(duration: 0.3), value: self.viewModel.lastDismissal?.id)
         .animation(.spring(duration: 0.3), value: self.showsFailure)
-        .onChange(of: self.viewModel.feedbackFailureCount) { _, _ in
+        .onChange(of: self.viewModel.feedbackFailure) { _, _ in
             self.showsFailure = true
         }
     }

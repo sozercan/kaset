@@ -13,7 +13,7 @@ struct PlayerBarAdIndicator: View {
 
             Capsule()
                 .fill(.yellow)
-                .frame(height: PlayerBarSliderVisuals.trackThickness)
+                .frame(height: PlayerBarProgressLane.trackThickness)
         }
         .frame(height: 30, alignment: .bottom)
         .accessibilityElement(children: .ignore)

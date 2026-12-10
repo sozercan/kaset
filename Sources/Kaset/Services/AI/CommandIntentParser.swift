@@ -1,371 +1,128 @@
 import Foundation
 
-@available(macOS 26.0, *)
-struct CommandIntentParser {
-    func isQueueInspectionQuery(_ query: String) -> Bool {
-        if self.deterministicRequest(for: query) != nil {
-            return false
+enum CommandIntentParser {
+    private static let controls: [String: MusicIntent.Control] = Dictionary(uniqueKeysWithValues: [
+        (MusicIntent.Control.pause, ["pause", "pause music", "pause the music", "stop", "stop music", "stop the music"]),
+        (.resume, ["play", "resume", "resume music", "resume playback", "continue", "continue playback"]),
+        (.skip, ["skip", "skip song", "skip this", "skip this song", "skip track", "next", "next song", "next track"]),
+        (.previous, ["previous", "previous song", "previous track", "back", "go back"]),
+        (.like, ["like", "like this", "like this song", "i like this", "thumbs up"]),
+        (.dislike, ["dislike", "dislike this", "dislike this song", "thumbs down"]),
+        (.clearQueue, ["clear queue", "clear my queue", "empty queue", "empty my queue"]),
+        (.shuffleQueue, ["shuffle queue", "shuffle my queue", "shuffle the queue"]),
+    ].flatMap { control, phrases in phrases.map { ($0, control) } })
+
+    private static let queueInspectionPrefixes = ["describe", "how many", "list", "show", "tell me", "what", "what is", "what s", "whats"]
+    private static let upcomingPrefixes = ["show me what", "tell me what", "what", "what is", "what s", "whats"]
+    private static let upcomingSuffixes = ["coming up", "playing next", "up next"]
+    private static let searchPrefixes = [
+        "please search for ", "please search ", "search for ", "search ", "browse for ", "browse ", "find ",
+        "look up ", "lookup ", "show me ",
+    ]
+    private static let playPrefixes = ["play ", "listen to ", "put on ", "start "]
+    private static let similarArtistMarkers = ["something like ", "anything like ", "similar to ", "artists like ", "songs like ", "music like "]
+    private static let moodRequestMarkers = ["something", "some", "anything", "music that", "songs that"]
+    private static let moodsAndGenres = [
+        "chill", "relaxing", "calm", "peaceful", "mellow", "cozy", "upbeat", "energetic", "hype", "pump", "intense",
+        "happy", "sad", "melancholy", "romantic", "love", "emotional", "focus", "concentration", "sleep", "ambient",
+        "dreamy", "party", "dance", "groovy", "funky", "jazz", "rock", "pop", "hip hop", "hip-hop", "rap", "classical",
+        "electronic", "edm", "house", "techno", "country", "folk", "indie", "alternative", "metal", "r&b", "rnb",
+        "soul", "blues", "reggae", "latin", "k-pop", "kpop", "j-pop", "jpop", "instrumental", "acoustic", "lo-fi",
+        "lofi", "orchestral", "piano", "guitar", "vocal", "a cappella",
+    ]
+    private static let activityPhrases: [(String, String)] = [
+        ("for studying", "study music"), ("for working out", "workout music"), ("for running", "running music"),
+        ("for sleeping", "sleep music"), ("for meditation", "meditation music"), ("for cooking", "cooking music"),
+        ("for driving", "driving music"), ("for reading", "reading music"), ("for work", "focus music"),
+        ("for coding", "coding music"), ("to study", "study music"), ("to sleep", "sleep music"),
+        ("to relax", "relaxing music"), ("to work out", "workout music"),
+    ]
+
+    static func localIntent(for command: String) -> MusicIntent? {
+        let normalized = DiscoveryText.phrase(command)
+        if let control = self.controls[normalized] {
+            return .control(control)
         }
-
-        let normalized = self.normalized(query)
-
-        if normalized.contains("queue") {
-            return Self.queueInspectionPrefixes.contains { normalized.hasPrefix($0) }
-        }
-
-        return Self.upcomingQueueInspectionPrefixes.contains { normalized.hasPrefix($0) } &&
-            Self.upcomingQueueInspectionPhrases.contains { normalized.hasSuffix($0) }
+        let isInspection = normalized.contains("queue")
+            ? self.queueInspectionPrefixes.contains(where: normalized.hasPrefix)
+            : self.upcomingPrefixes.contains(where: normalized.hasPrefix) && self.upcomingSuffixes.contains(where: normalized.hasSuffix)
+        return isInspection ? .inspectQueue : nil
     }
 
-    func deterministicRequest(for query: String) -> CommandExecutor.Request? {
-        let normalized = self.normalized(query)
-
-        if Self.dislikeCommands.contains(normalized) {
-            return .dislike
+    static func fallbackIntent(for command: String) -> MusicIntent {
+        if let control = self.controls[DiscoveryText.phrase(command)] {
+            return .control(control)
         }
-
-        if Self.likeCommands.contains(normalized) {
-            return .like
+        let trimmed = command.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let search = self.explicitSearchQuery(from: trimmed) {
+            return .search(search)
         }
-
-        if Self.pauseCommands.contains(normalized) {
-            return .pause
+        if let queued = self.queuedSubject(from: trimmed) {
+            return .queue(MusicIntent.Query(text: self.searchText(for: queued), description: queued, source: .search))
         }
-
-        if Self.resumeCommands.contains(normalized) {
-            return .resume
+        if let control = self.keywordControl(in: trimmed.lowercased()) {
+            return .control(control)
         }
-
-        if Self.skipCommands.contains(normalized) {
-            return .skip
-        }
-
-        if Self.previousCommands.contains(normalized) {
-            return .previous
-        }
-
-        if Self.clearQueueCommands.contains(normalized) {
-            return .clearQueue
-        }
-
-        if Self.shuffleQueueCommands.contains(normalized) {
-            return .shuffleQueue
-        }
-
-        return nil
+        let subject = self.strippingPrefix(self.playPrefixes, from: trimmed) ?? trimmed
+        return .play(MusicIntent.Query(text: self.searchText(for: subject), description: subject, source: .search))
     }
 
-    func fallbackRequest(for query: String) -> CommandExecutor.Request {
-        if let deterministicRequest = self.deterministicRequest(for: query) {
-            return deterministicRequest
-        }
+    static func explicitSearchQuery(from command: String) -> String? {
+        self.strippingPrefix(self.searchPrefixes, from: command).flatMap { $0.isEmpty ? nil : $0 }
+    }
 
-        let trimmedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        let lowered = trimmedQuery.lowercased()
-
-        if let searchQuery = Self.explicitSearchQuery(from: trimmedQuery) {
-            return .openSearch(query: searchQuery)
-        }
-
-        if let queueQuery = self.queueQuery(from: trimmedQuery) {
-            return .queueSearch(query: self.extractMoodOrGenre(from: queueQuery), description: queueQuery)
-        }
-
+    private static func keywordControl(in lowered: String) -> MusicIntent.Control? {
         if lowered.contains("shuffle") {
-            if lowered.contains("queue") {
-                return .shuffleQueue
-            }
-            return .toggleShuffle
+            return lowered.contains("queue") ? .shuffleQueue : .toggleShuffle
         }
-
-        if lowered.contains("skip") || lowered.contains("next") {
-            return .skip
+        let rules: [([String], MusicIntent.Control)] = [
+            (["skip", "next"], .skip), (["previous", "back"], .previous), (["dislike", "thumbs down"], .dislike),
+        ]
+        if let rule = rules.first(where: { $0.0.contains(where: lowered.contains) }) {
+            return rule.1
         }
-
-        if lowered.contains("previous") || lowered.contains("back") {
-            return .previous
-        }
-
-        if lowered.contains("dislike") || lowered.contains("thumbs down") {
-            return .dislike
-        }
-
-        if lowered == "like" || lowered == "i like this" || lowered == "like this" || lowered == "thumbs up" {
+        if ["like", "i like this", "like this", "thumbs up"].contains(lowered) {
             return .like
         }
-
-        if lowered.contains("clear"), lowered.contains("queue") {
-            return .clearQueue
-        }
-
-        let playbackQuery = self.playbackQuery(from: trimmedQuery) ?? trimmedQuery
-        let resolvedQuery = self.extractMoodOrGenre(from: playbackQuery)
-        return .playSearch(query: resolvedQuery, description: playbackQuery)
+        return lowered.contains("clear") && lowered.contains("queue") ? .clearQueue : nil
     }
 
-    private func playbackQuery(from query: String) -> String? {
-        let lowered = query.lowercased()
-        let prefixes = [
-            "play ",
-            "listen to ",
-            "put on ",
-            "start ",
-        ]
-
-        for prefix in prefixes where lowered.hasPrefix(prefix) {
-            return String(query.dropFirst(prefix.count)).trimmingCharacters(in: .whitespacesAndNewlines)
+    private static func queuedSubject(from command: String) -> String? {
+        if let subject = self.strippingPrefix(["queue "], from: command) {
+            return subject
         }
-
-        return nil
+        guard var subject = self.strippingPrefix(["add "], from: command) else { return nil }
+        if let range = subject.lowercased().range(of: " to queue") {
+            subject = String(subject[..<range.lowerBound])
+        }
+        return subject.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private func queueQuery(from query: String) -> String? {
-        let lowered = query.lowercased()
-
-        if lowered.hasPrefix("queue ") {
-            return String(query.dropFirst(6)).trimmingCharacters(in: .whitespacesAndNewlines)
+    private static func strippingPrefix(_ prefixes: [String], from command: String) -> String? {
+        let lowered = command.lowercased()
+        return prefixes.first(where: lowered.hasPrefix).map {
+            String(command.dropFirst($0.count)).trimmingCharacters(in: .whitespacesAndNewlines)
         }
-
-        if lowered.hasPrefix("add ") {
-            var cleanQuery = String(query.dropFirst(4)).trimmingCharacters(in: .whitespacesAndNewlines)
-            if let range = cleanQuery.lowercased().range(of: " to queue") {
-                cleanQuery = String(cleanQuery[..<range.lowerBound])
-            }
-            return cleanQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-        }
-
-        return nil
     }
 
-    static func explicitSearchQuery(from query: String) -> String? {
-        let lowered = query.lowercased()
-        let prefixes = [
-            "please search for ",
-            "please search ",
-            "search for ",
-            "search ",
-            "browse for ",
-            "browse ",
-            "find ",
-            "look up ",
-            "lookup ",
-            "show me ",
-        ]
-
-        for prefix in prefixes where lowered.hasPrefix(prefix) {
-            let searchQuery = String(query.dropFirst(prefix.count)).trimmingCharacters(in: .whitespacesAndNewlines)
-            if !searchQuery.isEmpty {
-                return searchQuery
-            }
+    private static func searchText(for subject: String) -> String {
+        let lowered = subject.lowercased()
+        if let artist = self.similarArtistMarkers.lazy.compactMap({ lowered.range(of: $0) }).map({
+            String(lowered[$0.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
+        }).first(where: { !$0.isEmpty }) {
+            return artist
         }
-
-        return nil
-    }
-
-    private func normalized(_ query: String) -> String {
-        query
-            .lowercased()
-            .replacingOccurrences(
-                of: #"[^a-z0-9]+"#,
-                with: " ",
-                options: .regularExpression
-            )
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    private func extractMoodOrGenre(from query: String) -> String {
-        let lowered = query.lowercased()
-
-        if let likeMatch = self.extractSimilarArtist(from: lowered) {
-            return likeMatch
-        }
-
-        if let decadeMatch = self.extractDecade(from: lowered) {
-            return decadeMatch
-        }
-
-        if let activityMatch = self.extractActivity(from: lowered) {
-            return activityMatch
-        }
-
-        let moodsAndGenres = [
-            "chill", "relaxing", "calm", "peaceful", "mellow", "cozy",
-            "upbeat", "energetic", "hype", "pump", "intense",
-            "happy", "sad", "melancholy", "romantic", "love", "emotional",
-            "focus", "concentration", "sleep", "ambient", "dreamy",
-            "party", "dance", "groovy", "funky",
-            "jazz", "rock", "pop", "hip hop", "hip-hop", "rap",
-            "classical", "electronic", "edm", "house", "techno",
-            "country", "folk", "indie", "alternative", "metal",
-            "r&b", "rnb", "soul", "blues", "reggae",
-            "latin", "k-pop", "kpop", "j-pop", "jpop",
-            "instrumental", "acoustic", "lo-fi", "lofi", "orchestral",
-            "piano", "guitar", "vocal", "a cappella",
-        ]
-
-        let moodPatterns = ["something", "some", "anything", "music that", "songs that"]
-        let isMoodRequest = moodPatterns.contains { lowered.contains($0) }
-
-        if isMoodRequest {
-            for mood in moodsAndGenres where lowered.contains(mood) {
-                return "\(mood) music"
-            }
-        }
-
-        let fillerWords = ["some ", "something ", "anything "]
-        var cleaned = query
-        for filler in fillerWords where cleaned.lowercased().hasPrefix(filler) {
-            cleaned = String(cleaned.dropFirst(filler.count))
-            break
-        }
-
-        return cleaned
-    }
-
-    private func extractSimilarArtist(from query: String) -> String? {
-        let patterns = [
-            "something like ", "anything like ", "similar to ",
-            "artists like ", "songs like ", "music like ",
-        ]
-
-        for pattern in patterns {
-            if let range = query.range(of: pattern) {
-                let artist = String(query[range.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
-                if !artist.isEmpty {
-                    return artist
-                }
-            }
-        }
-        return nil
-    }
-
-    private func extractDecade(from query: String) -> String? {
-        let decadePattern = #"(19)?(20)?\d0s"#
-        if let regex = try? NSRegularExpression(pattern: decadePattern),
-           let match = regex.firstMatch(in: query, range: NSRange(query.startIndex..., in: query)),
-           let range = Range(match.range, in: query)
+        if lowered.contains("something") || lowered.contains("from the"),
+           let decade = lowered.range(of: #"(19)?(20)?\d0s"#, options: .regularExpression)
         {
-            let decade = String(query[range])
-            if query.contains("something") || query.contains("from the") {
-                return "\(decade) music"
-            }
+            return "\(lowered[decade]) music"
         }
-        return nil
-    }
-
-    private func extractActivity(from query: String) -> String? {
-        let activityMappings = [
-            "for studying": "study music",
-            "for working out": "workout music",
-            "for running": "running music",
-            "for sleeping": "sleep music",
-            "for meditation": "meditation music",
-            "for cooking": "cooking music",
-            "for driving": "driving music",
-            "for reading": "reading music",
-            "for work": "focus music",
-            "for coding": "coding music",
-            "to study": "study music",
-            "to sleep": "sleep music",
-            "to relax": "relaxing music",
-            "to work out": "workout music",
-        ]
-
-        for (pattern, replacement) in activityMappings where query.contains(pattern) {
-            return replacement
+        if let activity = self.activityPhrases.first(where: { lowered.contains($0.0) }) {
+            return activity.1
         }
-        return nil
+        if self.moodRequestMarkers.contains(where: lowered.contains), let mood = self.moodsAndGenres.first(where: lowered.contains) {
+            return "\(mood) music"
+        }
+        return self.strippingPrefix(["some ", "something ", "anything "], from: subject) ?? subject
     }
-
-    private static let pauseCommands: Set<String> = [
-        "pause",
-        "pause music",
-        "pause the music",
-        "stop",
-        "stop music",
-        "stop the music",
-    ]
-
-    private static let resumeCommands: Set<String> = [
-        "play",
-        "resume",
-        "resume music",
-        "resume playback",
-        "continue",
-        "continue playback",
-    ]
-
-    private static let skipCommands: Set<String> = [
-        "skip",
-        "skip song",
-        "skip this",
-        "skip this song",
-        "skip track",
-        "next",
-        "next song",
-        "next track",
-    ]
-
-    private static let previousCommands: Set<String> = [
-        "previous",
-        "previous song",
-        "previous track",
-        "back",
-        "go back",
-    ]
-
-    private static let likeCommands: Set<String> = [
-        "like",
-        "like this",
-        "like this song",
-        "i like this",
-        "thumbs up",
-    ]
-
-    private static let dislikeCommands: Set<String> = [
-        "dislike",
-        "dislike this",
-        "dislike this song",
-        "thumbs down",
-    ]
-
-    private static let clearQueueCommands: Set<String> = [
-        "clear queue",
-        "clear my queue",
-        "empty queue",
-        "empty my queue",
-    ]
-
-    private static let shuffleQueueCommands: Set<String> = [
-        "shuffle queue",
-        "shuffle my queue",
-        "shuffle the queue",
-    ]
-
-    private static let queueInspectionPrefixes: Set<String> = [
-        "describe",
-        "how many",
-        "list",
-        "show",
-        "tell me",
-        "what",
-        "what is",
-        "what s",
-        "whats",
-    ]
-
-    private static let upcomingQueueInspectionPrefixes: Set<String> = [
-        "show me what",
-        "tell me what",
-        "what",
-        "what is",
-        "what s",
-        "whats",
-    ]
-
-    private static let upcomingQueueInspectionPhrases: Set<String> = [
-        "coming up",
-        "playing next",
-        "up next",
-    ]
 }
