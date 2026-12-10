@@ -21,7 +21,7 @@ struct ArtistDetailView: View {
             }
         }
         .accentBackground(from: self.viewModel.artistDetail?.thumbnailURL?.highQualityThumbnailURL)
-        .navigationTitle(self.artist.name)
+        .navigationTitle(self.viewModel.artistDetail?.name ?? self.artist.name)
         .toolbarBackgroundVisibility(.hidden, for: .automatic)
         .playerBarInset(hiddenOn: self.viewModel.loadingState)
         .environment(\.playerBarCurrentArtistID, self.artist.id)

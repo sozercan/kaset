@@ -62,6 +62,29 @@ struct PlayerBarNavigationTests {
         #expect(store.path.count == 2)
     }
 
+    @Test("A link request pushes its page once, even when several modifiers share the path")
+    func linkRequestPushesOnce() {
+        let store = PathStore()
+        let requests = MusicNavigationRequests()
+        requests.request(.artist(Self.artist))
+
+        let window = Self.host(
+            NavigationStack(path: store.binding) {
+                Text("root")
+                    .navigationDestination(for: Artist.self) { Text($0.name) }
+                    .playerBarMusicNavigation(path: store.binding)
+            }
+            .playerBarMusicNavigation(path: store.binding)
+            .environment(requests)
+        ) { requests.pending == nil }
+        defer { window.close() }
+
+        #expect(store.path.count == 1)
+        requests.request(.album(Self.playlist(id: Self.albumID)))
+        Self.spin { requests.pending == nil }
+        #expect(store.path.count == 2)
+    }
+
     @Test("Only album pages report album IDs, including the library alias and the album its tracks name")
     func albumIDsIncludeAliases() {
         let route = Self.playlist(id: Self.albumID)

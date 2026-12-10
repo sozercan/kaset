@@ -55,6 +55,7 @@ struct MainWindow: View {
         }
         .frame(minWidth: MainWindowLayout.minimumWidth, minHeight: MainWindowLayout.minimumHeight)
         .environment(\.sidebarNavigationReselectGenerations, self.$model.reselectGenerations)
+        .environment(self.model.musicNavigation)
         .task(id: self.accountResolutionGate) {
             self.failOpenIdentity = nil
             guard let identity = self.accountResolutionGate else { return }

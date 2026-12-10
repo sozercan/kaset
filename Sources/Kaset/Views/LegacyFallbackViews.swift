@@ -27,7 +27,7 @@ struct SimplePlaylistDetailView: View {
                 ErrorView(error: error) { Task { await self.viewModel.load() } }
             }
         }
-        .navigationTitle(self.playlist.title)
+        .navigationTitle(self.viewModel.playlistDetail?.title ?? self.playlist.title)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !self.viewModel.loadingState.isError {
                 PlayerBar()

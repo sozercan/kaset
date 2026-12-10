@@ -46,14 +46,14 @@ final class ScriptCommandsTests {
     func playerInfo() async throws {
         let player = await self.player()
         player.currentTrack = Song(
-            id: "test-id", title: "Test Song", artists: [Artist(id: "artist-1", name: "Test Artist")],
-            album: Album(id: "album-1", title: "Test Album", artists: nil, thumbnailURL: nil, year: nil, trackCount: nil),
+            id: "test-id", title: "Test Song", artists: [Artist(id: "MPLAUCtest123", name: "Test Artist")],
+            album: Album(id: "MPREb_test123", title: "Test Album", artists: nil, thumbnailURL: nil, year: nil, trackCount: nil),
             duration: 180, thumbnailURL: nil, videoId: "test-video-id"
         )
         let info = try self.json(GetPlayerInfoCommand())
         #expect(["isPlaying", "isPaused", "volume", "shuffling", "repeating", "muted", "likeStatus"].allSatisfy { info[$0].exists })
-        #expect(info["currentTrack", "name"].string == "Test Song" && info["currentTrack", "artist"].string == "Test Artist")
-        #expect(info["currentTrack", "album"].string == "Test Album" && info["currentTrack", "videoId"].string == "test-video-id")
+        #expect(info["currentTrack", "name"].string == "Test Song" && info["currentTrack", "artist"].string == "Test Artist" && info["currentTrack", "artistId"].string == "UCtest123")
+        #expect(info["currentTrack", "album"].string == "Test Album" && info["currentTrack", "albumId"].string == "MPREb_test123" && info["currentTrack", "videoId"].string == "test-video-id")
         #expect(info["currentTrack", "duration"].double == 180)
         var modes: [String?] = []
         for _ in 0 ..< 4 {
@@ -98,7 +98,7 @@ final class ScriptCommandsTests {
         #expect(queue["tracks"][0]["artist"].string == "Artist 1" && queue["tracks"][0]["album"].string == "Album 1")
         #expect(queue["tracks"][0]["duration"].double == 120 && queue["tracks"][0]["artworkURL"].string == "https://example.com/song1.jpg")
         #expect(queue["tracks"][1]["album"].string?.isEmpty == true && queue["tracks"][1]["artworkURL"].string?.isEmpty == true)
-        #expect(queue["tracks"].array.map { $0["audioVideoId"].string } == ["vid-1", "atv"])
+        #expect(queue["tracks"].array.map { [$0["audioVideoId"].string, $0["artistId"].string, $0["albumId"].string] } == [["vid-1", "", ""], ["atv", "", ""]])
 
         await player.play(song: TestFixtures.makeSong(id: "detached"))
         #expect(try self.json(GetPlayQueueCommand())["currentIndex"].int == 0)

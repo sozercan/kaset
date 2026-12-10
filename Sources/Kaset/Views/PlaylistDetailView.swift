@@ -41,7 +41,7 @@ struct PlaylistDetailView: View {
             }
         }
         .accentBackground(from: self.viewModel.playlistDetail?.thumbnailURL?.highQualityThumbnailURL)
-        .navigationTitle(self.playlist.title)
+        .navigationTitle(self.viewModel.playlistDetail?.title ?? self.playlist.title)
         .toolbarBackgroundVisibility(.hidden, for: .automatic)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             switch self.viewModel.loadingState {

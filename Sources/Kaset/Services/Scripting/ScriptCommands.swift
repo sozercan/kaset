@@ -211,7 +211,9 @@ enum ScriptAction: String, CaseIterable, Sendable {
         var fields: [String: JSON] = [
             "name": .string(track.title),
             "artist": .string(track.artistsDisplay),
+            "artistId": .string(track.artists.lazy.compactMap(\.publicChannelId).first ?? ""),
             "album": .string(track.album?.title ?? ""),
+            "albumId": .string(track.album.flatMap { $0.hasNavigableId ? $0.id : nil } ?? ""),
             "duration": .number(track.duration ?? 0),
             "videoId": .string(track.videoId),
             "artworkURL": .string(track.thumbnailURL?.absoluteString ?? ""),
