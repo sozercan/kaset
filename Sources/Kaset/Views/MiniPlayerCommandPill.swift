@@ -13,37 +13,39 @@ struct MiniPlayerCommandPill: View {
 
     var body: some View {
         let player = self.playerService
-        HStack(spacing: 11) {
-            PlayerControlButton(control: PlayerControl(symbol: "macwindow", label: String(localized: "Return to Kaset")) {
-                MiniPlayerWindowController.shared.returnToMainWindowFromUserAction()
-            }, size: 14)
-                .accessibilityIdentifier(AccessibilityID.MiniPlayer.returnToKasetButton)
-            PlayerControlButton(control: self.panelToggle, size: 14)
+        HStack(spacing: 2) {
+            PlayerControlButton(control: self.panelToggle, size: 13)
                 .accessibilityIdentifier(AccessibilityID.MiniPlayer.panelToggleButton)
-            PlayerControlButton(control: self.paneToggle(.lyrics, symbol: "quote.bubble", label: String(localized: "Lyrics")), size: 14)
+            PlayerControlButton(control: self.paneToggle(.lyrics, symbol: "quote.bubble", label: String(localized: "Lyrics")), size: 13)
                 .accessibilityIdentifier(AccessibilityID.MiniPlayer.lyricsButton)
-            PlayerControlButton(control: self.paneToggle(.queue, symbol: "list.bullet", label: String(localized: "Queue")), size: 14)
+            PlayerControlButton(control: self.paneToggle(.queue, symbol: "list.bullet", label: String(localized: "Queue")), size: 13)
                 .accessibilityIdentifier(AccessibilityID.MiniPlayer.queueButton)
-            AirPlayButton(size: 14)
+            AirPlayButton(size: 13)
                 .accessibilityIdentifier(AccessibilityID.MiniPlayer.airplayButton)
-            PlayerControlButton(control: .mute(player), size: 14)
+            PlayerControlButton(control: self.muteToggle, size: 13)
                 .accessibilityIdentifier(AccessibilityID.MiniPlayer.volumeButton)
         }
-        .environment(\.playerControlStyle, .glass)
-        .padding(.horizontal, 10)
-        .frame(height: 30)
-        .background(.black.opacity(0.18), in: .capsule)
-        .compatGlass(interactive: true, in: .capsule)
+        .environment(\.playerControlStyle, .flat)
+        .padding(3)
+        .background(.black.opacity(0.28), in: .capsule)
+        .compatGlass(in: .capsule)
         .overlay {
-            Capsule().stroke(LinearGradient(colors: [.white.opacity(0.42), .white.opacity(0.10)], startPoint: .top, endPoint: .bottom), lineWidth: 1)
+            Capsule().strokeBorder(.white.opacity(0.14), lineWidth: 0.5)
         }
-        .shadow(color: .black.opacity(0.36), radius: 16, y: 6)
+        .shadow(color: .black.opacity(0.28), radius: 10, y: 4)
+    }
+
+    private var muteToggle: PlayerControl {
+        var control = PlayerControl.mute(self.playerService)
+        control.isActive = false
+        return control
     }
 
     private func paneToggle(_ pane: MiniPlayerDetailPane, symbol: String, label: String) -> PlayerControl {
         let player = self.playerService
         let isShowing = player.miniPlayerPanel == .lyrics && self.detailPane == pane
-        return PlayerControl(symbol: symbol, label: label, isActive: isShowing, isEnabled: player.currentTrack != nil) {
+        let shownSymbol = isShowing && pane == .lyrics ? "\(symbol).fill" : symbol
+        return PlayerControl(symbol: shownSymbol, label: label, isActive: isShowing, isEnabled: player.currentTrack != nil) {
             if isShowing {
                 player.miniPlayerPanel = .compact
             } else {

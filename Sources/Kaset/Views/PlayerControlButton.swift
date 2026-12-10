@@ -4,6 +4,8 @@ enum PlayerControlStyle {
     case bar
     case overlay
     case glass
+    case flat
+    case flatFilled
     case fullScreen
     case chrome
 
@@ -12,7 +14,7 @@ enum PlayerControlStyle {
         case .bar: .regular
         case .overlay, .glass: .bold
         case .fullScreen: .medium
-        case .chrome: .semibold
+        case .chrome, .flat, .flatFilled: .semibold
         }
     }
 
@@ -23,7 +25,7 @@ enum PlayerControlStyle {
         case (.bar, false): .primary
         case (.overlay, false): .white.opacity(0.90)
         case (.glass, false): .white.opacity(0.94)
-        case (.fullScreen, false), (.chrome, false): .white.opacity(0.92)
+        case (.fullScreen, false), (.chrome, false), (.flat, false), (.flatFilled, false): .white.opacity(0.92)
         }
     }
 }
@@ -76,6 +78,8 @@ struct PlayerControlLabel: View {
     var size: CGFloat = 16
 
     @Environment(\.playerControlStyle) private var style
+    @Environment(\.isEnabled) private var isEnabled
+    @State private var isHovering = false
 
     var body: some View {
         switch self.style {
@@ -91,6 +95,8 @@ struct PlayerControlLabel: View {
                 .contentShape(.rect)
         case .glass:
             self.glassGlyph
+        case .flat, .flatFilled:
+            self.flatGlyph
         case .chrome:
             self.glyph
                 .frame(width: 24, height: 24)
@@ -114,6 +120,18 @@ struct PlayerControlLabel: View {
             }
             .opacity(self.isDimmed ? 0.5 : 1)
             .contentTransition(.symbolEffect(.replace))
+    }
+
+    private var flatGlyph: some View {
+        let restingFill = self.style == .flatFilled ? 0.10 : 0
+        let hoverFill = self.isHovering && self.isEnabled ? 0.12 : 0
+        return self.glyph
+            .symbolRenderingMode(.monochrome)
+            .frame(width: 26, height: 26)
+            .background(.white.opacity(restingFill + hoverFill), in: .circle)
+            .contentShape(.circle)
+            .onHover { self.isHovering = $0 }
+            .animation(AppAnimation.quick, value: self.isHovering)
     }
 
     private var glassGlyph: some View {

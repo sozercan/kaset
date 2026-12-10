@@ -51,11 +51,6 @@ final class MiniPlayerWindowController: NSObject, NSWindowDelegate {
         self.close()
     }
 
-    func returnToMainWindowFromUserAction() {
-        _ = self.playerService?.presentation.closeMiniPlayer(restoringMainWindow: true)
-        self.close()
-    }
-
     func miniaturizeFromUserAction() {
         self.window?.miniaturize(nil)
     }

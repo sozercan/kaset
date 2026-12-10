@@ -161,8 +161,7 @@ struct MiniPlayerWindow: View {
         let isExpanded = self.panel == .expanded
         return PlayerControl(
             symbol: isExpanded ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
-            label: isExpanded ? String(localized: "Show Regular Mini Player") : String(localized: "Show Large Artwork"),
-            isActive: isExpanded
+            label: isExpanded ? String(localized: "Show Regular Mini Player") : String(localized: "Show Large Artwork")
         ) {
             self.playerService.presentation.toggleMiniPlayerPanel()
         }
@@ -229,12 +228,12 @@ struct MiniPlayerWindow: View {
     @ViewBuilder
     private var trackActions: some View {
         if self.authService.hasPersonalAccount {
-            HStack(spacing: 5) {
+            HStack(spacing: 6) {
                 PlayerControlButton(control: .like(self.playerService), size: 12)
                     .accessibilityIdentifier(AccessibilityID.MiniPlayer.likeButton)
                 PlayerMoreMenu(client: self.client)
             }
-            .environment(\.playerControlStyle, .glass)
+            .environment(\.playerControlStyle, .flatFilled)
             .opacity(self.isHovering ? 1 : 0)
             .blur(radius: self.isHovering ? 0 : 4)
             .scaleEffect(self.isHovering ? 1 : 0.97)
