@@ -188,6 +188,7 @@ final class CurrentTrackLibrary {
         if let type = fetched.musicVideoType {
             player.updateVideoAvailability(hasVideo: type.hasVideoContent)
         }
+        self.applyVideoMetadata(from: fetched, videoId: videoId)
         if let owner = player.queueEntryIDOwningCurrentPlayback {
             player.playbackQueue.updateSong(id: owner) { song in
                 var merged = QueueSongMetadata.needsEnrichment(song)
@@ -197,8 +198,6 @@ final class CurrentTrackLibrary {
                     thumbnailURL: merged.thumbnailURL
                 )
                 merged.likeStatus = likeStatus ?? merged.likeStatus
-                merged.musicVideoType = fetched.musicVideoType ?? merged.musicVideoType
-                merged.hasVideo = fetched.hasVideo ?? merged.hasVideo
                 merged.isInLibrary = player.currentTrackInLibrary
                 merged.feedbackTokens = player.currentTrackFeedbackTokens
                 return merged
@@ -290,6 +289,16 @@ private extension CurrentTrackLibrary {
         self.latestMutation[key] = nil
         if let fetched, fetched.isInLibrary == expected {
             self.applyLibraryState(videoId: videoId, inLibrary: expected, tokens: fetched.feedbackTokens)
+        }
+    }
+
+    func applyVideoMetadata(from fetched: Song, videoId: String) {
+        self.player.playbackQueue.mapSongs { song in
+            guard song.videoId == videoId else { return song }
+            var updated = song
+            updated.musicVideoType = fetched.musicVideoType ?? song.musicVideoType
+            updated.hasVideo = fetched.hasVideo ?? song.hasVideo
+            return updated
         }
     }
 

@@ -68,6 +68,21 @@ struct NativePlaybackMetadataTests {
         #expect(self.harness.client.playback.getSongVideoIds == ["a"])
     }
 
+    @Test("A duplicate queue entry gets the fetched video type along with the shared tokens")
+    func duplicateEntryKeepsFetchedVideoType() async {
+        defer { self.harness.tearDown() }
+        self.harness.client.playback.songResponses["a"] = Self.song("a", type: .omv)
+        let entry = TestFixtures.makeSong(id: "a", duration: 200)
+        await self.player.playQueue([entry, Self.song("b", type: .atv), entry], startingAt: 0)
+        #expect(await eventually { self.player.currentTrackHasVideo })
+
+        await self.player.playFromQueue(at: 2)
+
+        #expect(self.player.currentIndex == 2)
+        #expect(self.player.currentTrackHasVideo)
+        #expect(self.harness.client.playback.getSongVideoIds == ["a"])
+    }
+
     @Test("A gapless handoff to a track without account metadata fetches its like and video state")
     func handoffFetchesMissingMetadata() async {
         defer { self.harness.tearDown() }
