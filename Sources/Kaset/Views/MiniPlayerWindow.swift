@@ -13,10 +13,9 @@ struct MiniPlayerWindow: View {
     @State private var isHovering = false
 
     var body: some View {
-        let radius: CGFloat = self.panel == .compact ? 18 : 22
         ZStack(alignment: .top) {
-            self.surface(radius: radius).overlay { WindowDragHandle() }
-            self.panelBody.frame(maxWidth: .infinity, maxHeight: .infinity)
+            MiniPlayerSurface(isExpanded: self.panel == .expanded).overlay { WindowDragHandle() }
+            self.panelBody
             self.hoverChrome
         }
         .background(alignment: .bottomTrailing) {
@@ -30,7 +29,7 @@ struct MiniPlayerWindow: View {
         .environment(\.usesLegacyMacOS15UI, self.settings.useLegacyMacOS15UI)
         .contentShape(.rect)
         .onHover { self.isHovering = $0 }
-        .clipShape(.rect(cornerRadius: radius))
+        .clipShape(MiniPlayerSurface.shape)
         .accessibilityIdentifier(AccessibilityID.MiniPlayer.container)
     }
 
@@ -38,28 +37,19 @@ struct MiniPlayerWindow: View {
         self.playerService.miniPlayerPanel
     }
 
-    private func surface(radius: CGFloat) -> some View {
-        RoundedRectangle(cornerRadius: radius, style: .continuous)
-            .fill(.black.opacity(self.panel == .expanded ? 0.76 : 0.50))
-            .compatGlass(interactive: true, in: .rect(cornerRadius: radius))
-            .overlay {
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .stroke(.white.opacity(0.20), lineWidth: 1)
-            }
-            .overlay {
-                LinearGradient(colors: [.white.opacity(0.12), .clear, .black.opacity(0.18)], startPoint: .top, endPoint: .bottom)
-                    .clipShape(.rect(cornerRadius: radius))
-                    .allowsHitTesting(false)
-            }
-            .overlay {
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .stroke(LinearGradient(colors: [.white.opacity(0.34), .white.opacity(0.06)], startPoint: .top, endPoint: .bottom), lineWidth: 0.8)
+    private var panelBody: some View {
+        let panel = self.panel
+        let size = MiniPlayerWindowController.size(for: panel)
+        return Color.clear
+            .overlay(alignment: .top) {
+                self.panelContent(for: panel)
+                    .frame(width: size.width, height: size.height)
             }
     }
 
     @ViewBuilder
-    private var panelBody: some View {
-        switch self.panel {
+    private func panelContent(for panel: PlayerService.MiniPlayerPanel) -> some View {
+        switch panel {
         case .compact:
             self.header
         case .expanded:
@@ -67,6 +57,7 @@ struct MiniPlayerWindow: View {
         case .lyrics:
             VStack(spacing: 0) {
                 self.header
+                    .frame(height: MiniPlayerWindowController.size(for: .compact).height)
                 Group {
                     switch self.detailPane {
                     case .queue:
@@ -256,5 +247,35 @@ struct MiniPlayerWindow: View {
                 .accessibilityIdentifier(AccessibilityID.MiniPlayer.repeatButton)
         }
         .environment(\.playerControlStyle, .overlay)
+    }
+}
+
+struct MiniPlayerSurface: View {
+    let isExpanded: Bool
+
+    static var shape: AnyShape {
+        if #available(macOS 26.0, *) {
+            AnyShape(ConcentricRectangle())
+        } else {
+            AnyShape(Rectangle())
+        }
+    }
+
+    var body: some View {
+        let shape = Self.shape
+        shape
+            .fill(.black.opacity(self.isExpanded ? 0.76 : 0.50))
+            .compatGlass(interactive: true, in: shape)
+            .overlay {
+                shape.stroke(.white.opacity(0.20), lineWidth: 1)
+            }
+            .overlay {
+                LinearGradient(colors: [.white.opacity(0.12), .clear, .black.opacity(0.18)], startPoint: .top, endPoint: .bottom)
+                    .clipShape(shape)
+                    .allowsHitTesting(false)
+            }
+            .overlay {
+                shape.stroke(LinearGradient(colors: [.white.opacity(0.34), .white.opacity(0.06)], startPoint: .top, endPoint: .bottom), lineWidth: 0.8)
+            }
     }
 }

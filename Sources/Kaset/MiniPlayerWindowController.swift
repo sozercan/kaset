@@ -9,6 +9,7 @@ final class MiniPlayerWindowController: NSObject, NSWindowDelegate {
     private var window: NSWindow?
     private var hostingView: NSHostingView<AnyView>?
     private weak var playerService: PlayerService?
+    private var animationTargetFrame: NSRect?
 
     static func makeTestInstance(window: NSWindow, playerService: PlayerService) -> MiniPlayerWindowController {
         let controller = MiniPlayerWindowController()
@@ -30,6 +31,8 @@ final class MiniPlayerWindowController: NSObject, NSWindowDelegate {
             hostingView.rootView = content
         } else {
             let hostingView = NSHostingView(rootView: content)
+            hostingView.sizingOptions = []
+            hostingView.safeAreaRegions = []
             self.hostingView = hostingView
             self.attach(Self.makeWindow(contentView: hostingView, panel: playerService.miniPlayerPanel), playerService: playerService)
         }
@@ -66,11 +69,41 @@ final class MiniPlayerWindowController: NSObject, NSWindowDelegate {
         window.contentMaxSize = Self.size(for: .lyrics)
         window.minSize = window.contentMinSize
         window.maxSize = window.contentMaxSize
-        var frame = window.frame
+        var frame = self.animationTargetFrame ?? window.frame
         let size = Self.size(for: panel)
         frame.origin.y += frame.height - size.height
         frame.size = size
-        window.setFrame(frame, display: true, animate: animated)
+        guard animated else {
+            self.animationTargetFrame = nil
+            Self.setFrameImmediately(frame, on: window)
+            return
+        }
+        self.animationTargetFrame = frame
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = window.animationResizeTime(frame)
+            context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            window.animator().setFrame(frame, display: true)
+        } completionHandler: {
+            MainActor.assumeIsolated {
+                guard self.animationTargetFrame == frame else { return }
+                self.animationTargetFrame = nil
+            }
+        }
+    }
+
+    func windowWillMove(_ notification: Notification) {
+        guard let window = notification.object as? NSWindow, window === self.window, let target = self.animationTargetFrame else { return }
+        self.animationTargetFrame = nil
+        let current = window.frame
+        let rebased = NSRect(x: current.minX, y: current.maxY - target.height, width: target.width, height: target.height)
+        Self.setFrameImmediately(rebased, on: window)
+    }
+
+    private static func setFrameImmediately(_ frame: NSRect, on window: NSWindow) {
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0
+            window.animator().setFrame(frame, display: true)
+        }
     }
 
     func windowWillClose(_ notification: Notification) {
@@ -103,12 +136,13 @@ final class MiniPlayerWindowController: NSObject, NSWindowDelegate {
     private func detach() {
         self.window?.delegate = nil
         self.playerService?.isMiniPlayerMiniaturized = false
+        self.animationTargetFrame = nil
         self.window = nil
         self.hostingView = nil
         self.playerService = nil
     }
 
-    private static func size(for panel: PlayerService.MiniPlayerPanel) -> NSSize {
+    static func size(for panel: PlayerService.MiniPlayerPanel) -> NSSize {
         switch panel {
         case .compact: NSSize(width: 320, height: 184)
         case .expanded: NSSize(width: 320, height: 320)
@@ -123,7 +157,11 @@ final class MiniPlayerWindowController: NSObject, NSWindowDelegate {
             backing: .buffered,
             defer: false
         )
-        window.contentView = contentView
+        let containerView = NSView(frame: NSRect(origin: .zero, size: Self.size(for: panel)))
+        contentView.frame = containerView.bounds
+        contentView.autoresizingMask = [.width, .height]
+        containerView.addSubview(contentView)
+        window.contentView = containerView
         window.isReleasedWhenClosed = false
         window.title = "Mini Player"
         window.titlebarAppearsTransparent = true
