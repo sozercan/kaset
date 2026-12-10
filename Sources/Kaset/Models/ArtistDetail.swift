@@ -26,9 +26,9 @@ struct ArtistDetailSection: Identifiable, Hashable {
 }
 
 struct ArtistDetail {
-    let artist: Artist
+    var artist: Artist
     let description: String?
-    let songs: [Song]
+    var songs: [Song]
     let songsSectionTitle: String?
     let orderedSections: [ArtistDetailSection]
     let albums: [Album]
@@ -38,7 +38,7 @@ struct ArtistDetail {
     let relatedArtists: [Artist]
     let podcasts: [PodcastShow]
     let moreEndpoints: [ArtistShelfKind: ShelfMoreEndpoint]
-    let thumbnailURL: URL?
+    var thumbnailURL: URL?
     let channelId: String?
     var isSubscribed: Bool
     let subscriberCount: String?

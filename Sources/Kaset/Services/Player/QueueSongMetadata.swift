@@ -155,3 +155,78 @@ enum QueueSongMetadata {
         )
     }
 }
+
+extension QueueSongMetadata {
+    static func needsEnrichment(_ song: Song) -> Bool {
+        !self.hasResolvedArtists(song) || !self.hasResolvedTitle(song) || song.thumbnailURL == nil
+    }
+
+    static func merging(current: Song, response: Song, includesAccountMetadata: Bool) -> Song {
+        Song(
+            id: current.id,
+            title: self.hasResolvedTitle(current) ? current.title : response.title,
+            artists: self.hasResolvedArtists(current) ? current.artists : response.artists,
+            album: current.album ?? response.album,
+            duration: current.duration ?? response.duration,
+            thumbnailURL: current.thumbnailURL ?? response.thumbnailURL,
+            videoId: current.videoId,
+            isPlayable: includesAccountMetadata ? response.isPlayable : current.isPlayable,
+            hasVideo: current.hasVideo ?? response.hasVideo,
+            musicVideoType: current.musicVideoType ?? response.musicVideoType,
+            likeStatus: includesAccountMetadata ? current.likeStatus ?? response.likeStatus : current.likeStatus,
+            isInLibrary: includesAccountMetadata ? current.isInLibrary ?? response.isInLibrary : current.isInLibrary,
+            feedbackTokens: includesAccountMetadata ? current.feedbackTokens ?? response.feedbackTokens : current.feedbackTokens,
+            isExplicit: current.isExplicit ?? response.isExplicit,
+            playlistSetVideoId: current.playlistSetVideoId ?? response.playlistSetVideoId,
+            audioTrackVideoId: current.audioTrackVideoId ?? response.audioTrackVideoId
+        )
+    }
+
+    private static func hasResolvedArtists(_ song: Song) -> Bool {
+        song.artists.contains { !$0.name.isEmpty && $0.name != "Unknown Artist" }
+    }
+
+    private static func hasResolvedTitle(_ song: Song) -> Bool {
+        !song.title.isEmpty && song.title != "Loading..."
+    }
+}
+
+extension QueueSongMetadata {
+    static func resolvedArtists(existing: [Artist], fetched: [Artist]) -> [Artist] {
+        guard !fetched.isEmpty else { return existing }
+        if fetched.contains(where: \.hasNavigableId) {
+            return fetched
+        }
+        let existingIsPlaceholder = !existing.isEmpty && existing.allSatisfy(\.isUnresolvedPlaceholder)
+        return existing.isEmpty || existingIsPlaceholder ? fetched : existing
+    }
+
+    static func mergingFetched(_ fetched: Song, into track: Song, likeStatus: LikeStatus?, includesLibrary: Bool) -> Song {
+        Song(
+            id: track.id,
+            title: track.title == "Loading..." ? fetched.title : track.title,
+            artists: self.resolvedArtists(existing: track.artists, fetched: fetched.artists),
+            album: fetched.album ?? track.album,
+            duration: fetched.duration ?? track.duration,
+            thumbnailURL: fetched.thumbnailURL ?? track.thumbnailURL,
+            videoId: track.videoId,
+            isPlayable: fetched.isPlayable,
+            hasVideo: fetched.hasVideo ?? track.hasVideo,
+            musicVideoType: fetched.musicVideoType ?? track.musicVideoType,
+            likeStatus: likeStatus,
+            isInLibrary: includesLibrary ? fetched.isInLibrary : track.isInLibrary,
+            feedbackTokens: includesLibrary ? fetched.feedbackTokens : track.feedbackTokens,
+            isExplicit: fetched.isExplicit ?? track.isExplicit,
+            playlistSetVideoId: track.playlistSetVideoId ?? fetched.playlistSetVideoId,
+            audioTrackVideoId: fetched.audioTrackVideoId ?? track.audioTrackVideoId
+        )
+    }
+
+    static func strippingAccountMetadata(_ song: Song) -> Song {
+        var stripped = song
+        stripped.likeStatus = nil
+        stripped.isInLibrary = nil
+        stripped.feedbackTokens = nil
+        return stripped
+    }
+}

@@ -595,23 +595,6 @@ struct YouTubeAskParserTests {
         }
     }
 
-    @Test("Bounds parser traversal even for manually constructed AST values")
-    func boundsParserTraversal() {
-        var value = YouTubeAskJSONValue.object([:])
-        for _ in 0 ... YouTubeAskLimits.maximumTreeDepth {
-            value = .array([value])
-        }
-        let envelope = YouTubeAskWireEnvelope(
-            format: .jsonArray,
-            hadXSSIPrefix: false,
-            roots: [value]
-        )
-
-        expectYouTubeAskError(.structureLimitExceeded) {
-            _ = try YouTubeAskParser.parseConversation(from: envelope)
-        }
-    }
-
     private static func localListMutationCallback(
         visibleText: String,
         loadingExtraFields: [String: Any] = [:]

@@ -3,107 +3,64 @@ import Testing
 import WebKit
 @testable import Kaset
 
-@Suite(.tags(.service))
+@Suite(.serialized, .tags(.service))
+@MainActor
 struct PlaybackSpaceKeyMonitorTests {
-    private static func handles(
-        keyCode: UInt16 = PlaybackSpaceKeyMonitor.spaceKeyCode,
+    private static func window(identifier: String = MainWindowLayout.sceneIdentifier, focusing responder: NSView) -> NSWindow {
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 200, height: 200), styleMask: [.titled], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.identifier = NSUserInterfaceItemIdentifier(identifier)
+        window.contentView = responder
+        window.makeFirstResponder(responder)
+        return window
+    }
+
+    private static func claims(
+        keyCode: UInt16 = 49,
         modifiers: NSEvent.ModifierFlags = [],
         isRepeat: Bool = false,
-        isPrimaryWindow: Bool = true,
-        isTextInputFocused: Bool = false,
-        isWebContentFocused: Bool = false,
-        isNativeBrowsingContentFocused: Bool = true,
-        isPlaybackCommandEnabled: Bool = true
+        window: NSWindow? = Self.window(focusing: FocusableTable())
     ) -> Bool {
-        PlaybackSpaceKeyMonitor.handlesSpaceKey(PlaybackSpaceKeyContext(
-            keyCode: keyCode,
-            modifiers: modifiers,
-            isRepeat: isRepeat,
-            isPrimaryWindow: isPrimaryWindow,
-            isTextInputFocused: isTextInputFocused,
-            isWebContentFocused: isWebContentFocused,
-            isNativeBrowsingContentFocused: isNativeBrowsingContentFocused,
-            isPlaybackCommandEnabled: isPlaybackCommandEnabled
-        ))
+        PlaybackSpaceKeyMonitor.shouldPlayPause(keyCode: keyCode, modifiers: modifiers, isRepeat: isRepeat, in: window)
     }
 
-    @Test("Bare Space over native UI is claimed for play/pause")
-    func bareSpaceOverNativeUIIsClaimed() {
-        #expect(Self.handles())
+    @Test("Bare Space over a focused native list is claimed, including with caps lock or numeric-pad flags")
+    func claimsBareSpace() {
+        #expect(Self.claims())
+        #expect(Self.claims(modifiers: [.capsLock, .numericPad]))
+        #expect(Self.claims(window: Self.window(focusing: FocusableOutline())))
     }
 
-    @Test("Keys other than Space are never claimed")
-    func otherKeysAreNotClaimed() {
-        #expect(!Self.handles(keyCode: 123))
-        #expect(!Self.handles(keyCode: 124))
-        #expect(!Self.handles(keyCode: 36))
+    @Test("Other keys, modifiers, and repeats are left alone", arguments: [
+        (UInt16(0), NSEvent.ModifierFlags(), false),
+        (49, .command, false),
+        (49, .option, false),
+        (49, .shift, false),
+        (49, .control, false),
+        (49, NSEvent.ModifierFlags(), true),
+    ])
+    func ignoresOtherKeys(keyCode: UInt16, modifiers: NSEvent.ModifierFlags, isRepeat: Bool) {
+        #expect(!Self.claims(keyCode: keyCode, modifiers: modifiers, isRepeat: isRepeat))
     }
 
-    @Test("Space with a modifier is left alone so it stays available as a shortcut")
-    func modifiedSpaceIsNotClaimed() {
-        #expect(!Self.handles(modifiers: .command))
-        #expect(!Self.handles(modifiers: .option))
-        #expect(!Self.handles(modifiers: .shift))
-        #expect(!Self.handles(modifiers: .function))
-        #expect(!Self.handles(modifiers: [.command, .shift]))
+    @Test("Space is left to other windows and to non-list focus such as controls, text, and web content")
+    func ignoresOtherFocus() {
+        #expect(!Self.claims(window: nil))
+        #expect(!Self.claims(window: Self.window(identifier: "settings", focusing: FocusableTable())))
+        #expect(!Self.claims(window: Self.window(focusing: NSButton())))
+        #expect(!Self.claims(window: Self.window(focusing: NSTextView())))
+        #expect(!Self.claims(window: Self.window(focusing: WKWebView())))
     }
+}
 
-    @Test("Caps lock and numeric-pad flags do not stop Space from being claimed")
-    func incidentalModifiersAreIgnored() {
-        #expect(Self.handles(modifiers: .capsLock))
-        #expect(Self.handles(modifiers: [.capsLock, .numericPad]))
+private final class FocusableTable: NSTableView {
+    override var acceptsFirstResponder: Bool {
+        true
     }
+}
 
-    @Test("Space outside the primary playback window is left to that window")
-    func spaceOutsidePrimaryWindowIsNotClaimed() {
-        #expect(!Self.handles(isPrimaryWindow: false))
-    }
-
-    @Test("Repeated Space key-down events are ignored")
-    func repeatedSpaceIsNotClaimed() {
-        #expect(!Self.handles(isRepeat: true))
-    }
-
-    @Test("Space is left to a focused control that uses it for activation")
-    func focusedControlKeepsSpace() {
-        #expect(!Self.handles(isNativeBrowsingContentFocused: false))
-    }
-
-    @Test("Space types normally while a text field is being edited")
-    func textInputKeepsSpace() {
-        #expect(!Self.handles(isTextInputFocused: true))
-    }
-
-    @Test("Space is left to the page while the player WebView holds focus")
-    func webContentKeepsSpace() {
-        #expect(!Self.handles(isWebContentFocused: true))
-    }
-
-    @Test("Space is not claimed when the playback command is disabled")
-    func disabledPlaybackCommandKeepsSpace() {
-        #expect(!Self.handles(isPlaybackCommandEnabled: false))
-    }
-
-    @Test("Only native table browsing focus is eligible for playback interception")
-    @MainActor
-    func recognisesNativeBrowsingContent() {
-        #expect(PlaybackSpaceKeyMonitor.isNativeBrowsingContent(NSOutlineView(frame: .zero)))
-        #expect(PlaybackSpaceKeyMonitor.isNativeBrowsingContent(NSTableView(frame: .zero)))
-        #expect(!PlaybackSpaceKeyMonitor.isNativeBrowsingContent(NSButton(frame: .zero)))
-        #expect(!PlaybackSpaceKeyMonitor.isNativeBrowsingContent(NSSlider(frame: .zero)))
-        #expect(!PlaybackSpaceKeyMonitor.isNativeBrowsingContent(NSView(frame: .zero)))
-    }
-
-    @Test("Responders inside a WKWebView are recognised as web content")
-    @MainActor
-    func recognisesWebContentResponders() {
-        let webView = WKWebView(frame: .zero, configuration: WKWebViewConfiguration())
-        let contentView = NSView(frame: .zero)
-        webView.addSubview(contentView)
-
-        #expect(PlaybackSpaceKeyMonitor.isWebContent(webView))
-        #expect(PlaybackSpaceKeyMonitor.isWebContent(contentView))
-        #expect(!PlaybackSpaceKeyMonitor.isWebContent(NSView(frame: .zero)))
-        #expect(!PlaybackSpaceKeyMonitor.isWebContent(NSButton(frame: .zero)))
+private final class FocusableOutline: NSOutlineView {
+    override var acceptsFirstResponder: Bool {
+        true
     }
 }

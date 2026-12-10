@@ -67,12 +67,8 @@ struct CommentReplyDraftTests {
         YouTubeComment(
             id: id,
             author: mention ?? "@parent",
-            authorAvatarURL: nil,
             text: "Text",
-            publishedText: nil,
-            likeCountText: nil,
-            replyParams: "params-\(id)",
-            replyMention: mention
+            actions: .init(replyParams: "params-\(id)", replyMention: mention)
         )
     }
 }

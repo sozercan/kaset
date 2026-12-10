@@ -65,7 +65,6 @@
 "Calculating..." = "Wird berechnet…";
 "Cancel" = "Abbrechen";
 "Category" = "Kategorie";
-"Change your system language to English or another supported language." = "Ändere die Systemsprache auf Englisch oder eine andere unterstützte Sprache.";
 "Channels" = "Kanäle";
 "Chapter" = "Kapitel";
 "Chapters" = "Kapitel";
@@ -163,7 +162,6 @@
 "Failed to load accounts" = "Accounts konnten nicht geladen werden";
 "Failed to load accounts. Please try again." = "Accounts konnten nicht geladen werden. Bitte versuche es erneut.";
 "Failed to switch account. Please try again." = "Der Account konnte nicht gewechselt werden. Bitte versuche es erneut.";
-"Fans might also like" = "Fans mögen vielleicht auch";
 "Fashion & Beauty" = "Mode & Schönheit";
 "Favorites" = "Favoriten";
 "Featured playlists" = "Empfohlene Playlists";
@@ -226,7 +224,6 @@
 "Keep the mini player visible above other windows" = "Den Miniplayer über anderen Fenstern sichtbar halten";
 "Keep the video above standard windows on this Space." = "Das Video auf diesem Schreibtisch über normalen Fenstern halten.";
 "Language" = "Sprache";
-"Language Not Supported" = "Sprache wird nicht unterstützt";
 "Last checked: %@" = "Zuletzt geprüft: %@";
 "Last Used" = "Zuletzt verwendet";
 "Later" = "Später";
@@ -397,7 +394,6 @@
 "Remove from Playlist" = "Aus Playlist entfernen";
 "Remove from Queue" = "Aus der Warteschlange entfernen";
 "Remove from Sidebar" = "Aus Seitenleiste entfernen";
-"Remove Like" = "\"Gefällt mir\" entfernen";
 "Repeat" = "Wiederholen";
 "Repeat All" = "Alle wiederholen";
 "Repeat Off" = "Wiederholen aus";
@@ -492,8 +488,6 @@
 "Tap to retry" = "Klicken, um es erneut zu versuchen";
 "The command bar stays available even if Apple Intelligence is off, with AI enhancing only the richer interpretations and summaries." = "Die Befehlsleiste bleibt auch dann verfügbar, wenn Apple Intelligence deaktiviert ist. KI verbessert dann nur umfangreichere Interpretationen und Zusammenfassungen.";
 "The equalizer activates as soon as you press play." = "Der Equalizer wird aktiviert, sobald du auf Wiedergabe drückst.";
-"The equalizer activates as soon as you start playback." = "Der Equalizer wird aktiviert, sobald du die Wiedergabe startest.";
-"The equalizer requires macOS 14.2 or later." = "Der Equalizer erfordert macOS 14.2 oder neuer.";
 "The system didn't report a valid audio format for Kaset's output. Try disabling the equalizer, starting playback, then enabling it again." = "Das System hat kein gültiges Audioformat für Kasets Ausgabe gemeldet. Versuche, den Equalizer zu deaktivieren, die Wiedergabe zu starten und ihn dann erneut zu aktivieren.";
 "There aren't any lyrics available for this song." = "Für diesen Titel ist kein Songtext verfügbar.";
 "This list is empty." = "Diese Liste ist leer.";
@@ -507,7 +501,6 @@
 "Try Again" = "Erneut versuchen";
 "Try commands like:" = "Probiere Befehle wie:";
 "Try searching for something else" = "Versuche, nach etwas anderem zu suchen";
-"Unable to determine availability" = "Verfügbarkeit konnte nicht ermittelt werden";
 "Unable to load artist" = "Interpret konnte nicht geladen werden";
 "Unable to load content" = "Inhalt konnte nicht geladen werden";
 "Unable to load playlist" = "Playlist konnte nicht geladen werden";

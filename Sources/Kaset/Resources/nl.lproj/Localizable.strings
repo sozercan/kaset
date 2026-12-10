@@ -65,7 +65,6 @@
 "Calculating..." = "Wordt berekend…";
 "Cancel" = "Annuleer";
 "Category" = "Categorie";
-"Change your system language to English or another supported language." = "Wijzig de systeemtaal naar Engels of een andere ondersteunde taal.";
 "Channels" = "Kanalen";
 "Chapter" = "Hoofdstuk";
 "Chapters" = "Hoofdstukken";
@@ -163,7 +162,6 @@
 "Failed to load accounts" = "Accounts laden mislukt";
 "Failed to load accounts. Please try again." = "Accounts laden mislukt. Probeer het opnieuw.";
 "Failed to switch account. Please try again." = "Wisselen van account mislukt. Probeer het opnieuw.";
-"Fans might also like" = "Fans vinden dit misschien ook leuk";
 "Fashion & Beauty" = "Mode en beauty";
 "Favorites" = "Favorieten";
 "Featured playlists" = "Uitgelichte afspeellijsten";
@@ -226,7 +224,6 @@
 "Keep the mini player visible above other windows" = "De minispeler zichtbaar houden boven andere vensters";
 "Keep the video above standard windows on this Space." = "Houd de video op dit bureaublad boven standaardvensters.";
 "Language" = "Taal";
-"Language Not Supported" = "Taal wordt niet ondersteund";
 "Last checked: %@" = "Laatst gecontroleerd: %@";
 "Last Used" = "Laatst gebruikt";
 "Later" = "Later";
@@ -397,7 +394,6 @@
 "Remove from Playlist" = "Uit afspeellijst verwijderen";
 "Remove from Queue" = "Verwijder uit wachtrij";
 "Remove from Sidebar" = "Verwijder uit zijbalk";
-"Remove Like" = "Vind ik leuk verwijderen";
 "Repeat" = "Herhaal";
 "Repeat All" = "Herhaal alles";
 "Repeat Off" = "Herhalen uit";
@@ -492,8 +488,6 @@
 "Tap to retry" = "Klik om het opnieuw te proberen";
 "The command bar stays available even if Apple Intelligence is off, with AI enhancing only the richer interpretations and summaries." = "De opdrachtbalk blijft beschikbaar, zelfs als Apple Intelligence uit staat; AI verbetert dan alleen rijkere interpretaties en samenvattingen.";
 "The equalizer activates as soon as you press play." = "De equalizer wordt geactiveerd zodra je op Afspelen drukt.";
-"The equalizer activates as soon as you start playback." = "De equalizer wordt geactiveerd zodra je met afspelen begint.";
-"The equalizer requires macOS 14.2 or later." = "De equalizer vereist macOS 14.2 of nieuwer.";
 "The system didn't report a valid audio format for Kaset's output. Try disabling the equalizer, starting playback, then enabling it again." = "Het systeem meldde geen geldige audio-indeling voor de uitvoer van Kaset. Probeer de equalizer uit te schakelen, het afspelen te starten en hem daarna opnieuw in te schakelen.";
 "There aren't any lyrics available for this song." = "Er zijn geen songteksten beschikbaar voor dit nummer.";
 "This list is empty." = "Deze lijst is leeg.";
@@ -507,7 +501,6 @@
 "Try Again" = "Probeer opnieuw";
 "Try commands like:" = "Probeer opdrachten zoals:";
 "Try searching for something else" = "Probeer iets anders te zoeken";
-"Unable to determine availability" = "Beschikbaarheid kon niet worden bepaald";
 "Unable to load artist" = "Kon artiest niet laden";
 "Unable to load content" = "Kon inhoud niet laden";
 "Unable to load playlist" = "Kon afspeellijst niet laden";

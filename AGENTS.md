@@ -10,7 +10,7 @@ Kaset is a native macOS client for YouTube Music and YouTube, written in Swift 6
 - **Ask before running UI tests.** They launch the app and take over the desktop.
 - **Ask before adding a third-party dependency.** The project keeps them minimal; Sparkle, for app updates, is currently the only one.
 - **Prefer the API clients over WebView.** Use `YTMusicClient` (YouTube Music) or `YouTubeClient` (YouTube) whenever the endpoint exists. WebView is only for DRM playback and sign-in.
-- **Extend the API explorer instead of writing one-off scripts.** API exploration and debugging tooling belongs in `Sources/APIExplorer/main.swift` so the next person can reuse it.
+- **Extend the API explorer instead of writing one-off scripts.** API exploration and debugging tooling belongs in `Sources/APIExplorer/` (commands are declared in `CLITables.swift`) so the next person can reuse it.
 - **Keep standard macOS shortcuts.** Don't rebind `⌘M`, `⌘W`, `⌘Q`, `⌘H`, or `⌘,` unless the human asks. For media shortcuts, follow macOS and Apple Music conventions and update `docs/keyboard-shortcuts.md`.
 - **Record significant design changes** as an ADR in `docs/adr/`.
 - **Don't add source comments.** Delete legacy comments when safe, move durable rationale into ADRs, and track workarounds as issues instead of explaining them in code. Keep the exact `# vX.Y.Z` release annotation on each SHA-pinned GitHub Actions `uses:` entry. Run `python3 Scripts/comment_lint.py --base "$(git merge-base HEAD origin/main)"` to check a branch targeting `main`.
@@ -27,7 +27,7 @@ Kaset is a native macOS client for YouTube Music and YouTube, written in Swift 6
 ```bash
 swift build                              # Build
 swift test --skip KasetUITests --no-parallel  # Unit tests, serial like CI (UI tests live in a separate Xcode project)
-swiftlint --strict && swiftformat .      # Lint & format
+swiftlint --strict --baseline .swiftlint-baseline.json && swiftformat .  # Lint & format
 ```
 
 A code change is done when these pass for the code you touched. Stay CLI-first; use Xcode or `xcodebuild` only for UI tests, runtime debugging, screenshots, or scheme-specific investigation.
@@ -50,7 +50,7 @@ Project rules that differ from standard Swift/SwiftUI conventions and aren't mec
 - Throw `YTMusicError.authExpired` on HTTP 401/403.
 - Use `.task` instead of `.onAppear { Task { } }`.
 
-`swiftlint --strict` enforces the mechanically checkable bans (`print()`, `DispatchQueue`, `NavigationView`, `foregroundColor`, `cornerRadius`, `contentMargins`) and names the replacement in each message; see `.swiftlint.yml`.
+`swiftlint --strict` enforces the mechanically checkable bans (`print()`, `DispatchQueue`, `NavigationView`, `foregroundColor`, `cornerRadius`, `contentMargins`, untyped JSON, lint suppression, unchecked concurrency, staleness counters) and tight size and complexity budgets, and names the replacement in each message; see `.swiftlint.yml` and [ADR-0055](docs/adr/0055-simplified-architecture.md). `.swiftlint-baseline.json` records pre-existing violations; never add to it, and regenerate it with `swiftlint lint --write-baseline .swiftlint-baseline.json` only after removing violations.
 
 ## Localization
 

@@ -71,7 +71,6 @@
 "Calculating..." = "正在計算…";
 "Cancel" = "取消";
 "Category" = "類別";
-"Change your system language to English or another supported language." = "請將系統語言變更為英文或其他支援的語言。";
 "Channels" = "頻道";
 "Chapter" = "章節";
 "Chapters" = "章節";
@@ -169,7 +168,6 @@
 "Failed to load accounts" = "帳號載入失敗";
 "Failed to load accounts. Please try again." = "帳號載入失敗，請再試一次。";
 "Failed to switch account. Please try again." = "切換帳號失敗，請再試一次。";
-"Fans might also like" = "粉絲可能也喜歡";
 "Fashion & Beauty" = "時尚與美妝";
 "Favorites" = "收藏";
 "Featured playlists" = "精選播放清單";
@@ -234,7 +232,6 @@
 "Keep the video above standard windows on this Space." = "在此桌面上讓影片顯示在一般視窗之上。";
 "LIVE" = "直播";
 "Language" = "語言";
-"Language Not Supported" = "不支援該語言";
 "Last Used" = "上次使用";
 "Last checked: %@" = "上次檢查：%@";
 "Later" = "稍後";
@@ -401,7 +398,6 @@
 "Remove Dislike" = "取消不喜歡";
 "Remove Duplicates" = "移除重複項目";
 "Remove Duplicates: delete repeated songs from the queue and keep the first occurrence of each." = "移除重複項目：從待播清單中刪除重複的歌曲，只保留每首歌首次出現的位置。";
-"Remove Like" = "取消喜歡";
 "Remove extension" = "移除擴充功能";
 "Remove from Favorites" = "從收藏中移除";
 "Remove from Library" = "從音樂庫中移除";
@@ -506,8 +502,6 @@
 "Tap to retry" = "點一下以重試";
 "The command bar stays available even if Apple Intelligence is off, with AI enhancing only the richer interpretations and summaries." = "即使關閉 Apple Intelligence，命令列依然可用；AI 只會增強更豐富的理解和摘要能力。";
 "The equalizer activates as soon as you press play." = "按下播放後等化器即會啟用。";
-"The equalizer activates as soon as you start playback." = "開始播放後等化器即會啟用。";
-"The equalizer requires macOS 14.2 or later." = "等化器需要 macOS 14.2 或以上版本。";
 "The system didn't report a valid audio format for Kaset's output. Try disabling the equalizer, starting playback, then enabling it again." = "系統未回報 Kaset 輸出的有效音訊格式。請嘗試關閉等化器，開始播放後再重新啟用。";
 "There aren't any lyrics available for this song." = "這首歌曲沒有可用的歌詞。";
 "This Mac doesn't support Apple Intelligence. An Apple Silicon Mac is required." = "此 Mac 不支援 Apple Intelligence，需要搭載 Apple 晶片的 Mac。";
@@ -521,7 +515,6 @@
 "Try asking:" = "試試這樣問：";
 "Try commands like:" = "試試這些指令：";
 "Try searching for something else" = "試試搜尋其他內容";
-"Unable to determine availability" = "無法判斷可用性";
 "Unable to load artist" = "無法載入藝人";
 "Unable to load content" = "無法載入內容";
 "Unable to load playlist" = "無法載入播放清單";

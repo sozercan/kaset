@@ -6,7 +6,7 @@ struct NowPlayingQueueView: View {
     @Environment(PlayerService.self) private var playerService
 
     var body: some View {
-        VStack(alignment: .leading, spacing: self.style == .compact ? 6 : 12) {
+        VStack(alignment: .leading, spacing: self.isCompact ? 6 : 12) {
             self.header
 
             if self.playerService.queue.isEmpty {
@@ -22,12 +22,12 @@ struct NowPlayingQueueView: View {
     private var header: some View {
         HStack(alignment: .firstTextBaseline) {
             Text(String(localized: "Up Next"))
-                .font(.system(size: self.style == .compact ? 13 : 20, weight: .bold))
+                .font(.system(size: self.isCompact ? 13 : 20, weight: .bold))
                 .foregroundStyle(.white)
 
             Spacer()
 
-            if self.style == .regular, self.playerService.queue.count > 1 {
+            if !self.isCompact, self.playerService.queue.count > 1 {
                 Button {
                     self.playerService.clearQueue()
                 } label: {
@@ -42,7 +42,7 @@ struct NowPlayingQueueView: View {
                 .buttonStyle(.plain)
             }
         }
-        .padding(.horizontal, self.style == .compact ? 8 : 10)
+        .padding(.horizontal, self.isCompact ? 8 : 10)
     }
 
     private var emptyState: some View {
@@ -56,7 +56,7 @@ struct NowPlayingQueueView: View {
                 .foregroundStyle(.white.opacity(0.5))
                 .multilineTextAlignment(.center)
         }
-        .padding(.horizontal, self.style == .compact ? 16 : 0)
+        .padding(.horizontal, self.isCompact ? 16 : 0)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
@@ -72,13 +72,13 @@ struct NowPlayingQueueView: View {
                             position: Self.position(of: index, currentIndex: currentIndex),
                             isPlaying: self.playerService.isPlaying,
                             onPlay: { self.play(entry) },
-                            onRemove: { self.playerService.removeFromQueue(entryIDs: [entry.id]) },
+                            onRemove: { self.playerService.queueEditor.removeFromQueue(entryIDs: [entry.id]) },
                             style: self.style
                         )
                         .id(entry.id)
                     }
                 }
-                .padding(.bottom, self.style == .compact ? 12 : 24)
+                .padding(.bottom, self.isCompact ? 12 : 24)
             }
             .scrollIndicators(.hidden)
             .mask {
@@ -97,11 +97,12 @@ struct NowPlayingQueueView: View {
         }
     }
 
+    private var isCompact: Bool {
+        self.style == .compact
+    }
+
     private var currentEntryID: UUID? {
-        guard let index = self.playerService.activePlaybackQueueIndex,
-              self.playerService.queueEntries.indices.contains(index)
-        else { return nil }
-        return self.playerService.queueEntries[index].id
+        self.playerService.activePlaybackQueueIndex.flatMap { self.playerService.queueEntries[safe: $0]?.id }
     }
 
     static func position(of index: Int, currentIndex: Int?) -> NowPlayingQueueRow.Position {
@@ -113,14 +114,7 @@ struct NowPlayingQueueView: View {
     }
 
     private func play(_ entry: QueueEntry) {
-        let reservation = self.playerService.reserveMusicPlaybackIntent()
-        Task { @MainActor in
-            guard let intent = self.playerService.claimMusicPlaybackIntent(
-                reservation,
-                queueEntryID: entry.id
-            ) else { return }
-            await self.playerService.playFromQueue(entryID: entry.id, intent: intent)
-        }
+        QueueList.play(entry.id, on: self.playerService)
     }
 }
 
@@ -151,35 +145,12 @@ struct NowPlayingQueueRow: View {
             HStack(spacing: self.isCompact ? 9 : 12) {
                 self.artwork
 
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
-                        Text(self.entry.song.title)
-                            .font(.system(size: self.isCompact ? 12 : 13, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .lineLimit(1)
-
-                        if self.entry.song.isExplicit == true {
-                            ExplicitBadge()
-                        }
-
-                        if self.entry.source == .suggested {
-                            Image(systemName: "sparkles")
-                                .font(.system(size: self.isCompact ? 9 : 10, weight: .semibold))
-                                .foregroundStyle(PackageResourceLookup.brandAccent)
-                                .accessibilityLabel(String(localized: "Suggested"))
-                        }
-                    }
-
-                    Text(self.artistName)
-                        .font(.system(size: self.isCompact ? 11 : 12))
-                        .foregroundStyle(.white.opacity(0.6))
-                        .lineLimit(1)
-                }
+                self.titles
 
                 Spacer(minLength: 8)
 
                 if !self.isCompact, let duration = self.entry.song.duration {
-                    Text(PlayerBarSeekController.formatTime(duration))
+                    Text(duration.playbackClock)
                         .font(.system(size: 12))
                         .monospacedDigit()
                         .foregroundStyle(.white.opacity(0.45))
@@ -215,11 +186,34 @@ struct NowPlayingQueueRow: View {
         .accessibilityAddTraits(self.position == .current ? .isSelected : [])
     }
 
+    private var titles: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 6) {
+                Text(self.entry.song.title)
+                    .font(.system(size: self.isCompact ? 12 : 13, weight: .semibold))
+                    .foregroundStyle(.white)
+                if self.entry.song.isExplicit == true {
+                    ExplicitBadge()
+                }
+                if self.entry.source == .suggested {
+                    Image(systemName: "sparkles")
+                        .font(.system(size: self.isCompact ? 9 : 10, weight: .semibold))
+                        .foregroundStyle(PackageResourceLookup.brandAccent)
+                        .accessibilityLabel(String(localized: "Suggested"))
+                }
+            }
+            Text(self.artistName)
+                .font(.system(size: self.isCompact ? 11 : 12))
+                .foregroundStyle(.white.opacity(0.6))
+        }
+        .lineLimit(1)
+    }
+
     private var artwork: some View {
-        SongThumbnailView(song: self.entry.song, size: self.isCompact ? 32 : 40, cornerRadius: self.isCompact ? 4 : 5)
+        SongThumbnailView(song: self.entry.song, size: self.isCompact ? 32 : 40, cornerRadius: self.artworkCornerRadius)
             .overlay {
                 if self.position == .current {
-                    RoundedRectangle(cornerRadius: self.isCompact ? 4 : 5)
+                    RoundedRectangle(cornerRadius: self.artworkCornerRadius)
                         .fill(.black.opacity(0.45))
                     Image(systemName: "waveform")
                         .font(.system(size: self.isCompact ? 12 : 14, weight: .semibold))
@@ -231,6 +225,10 @@ struct NowPlayingQueueRow: View {
 
     private var isCompact: Bool {
         self.style == .compact
+    }
+
+    private var artworkCornerRadius: CGFloat {
+        self.isCompact ? 4 : 5
     }
 
     private var background: Color {

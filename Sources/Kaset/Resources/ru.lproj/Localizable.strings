@@ -65,7 +65,6 @@
 "Calculating..." = "Вычисление…";
 "Cancel" = "Отменить";
 "Category" = "Категория";
-"Change your system language to English or another supported language." = "Измените язык системы на английский или другой поддерживаемый язык.";
 "Channels" = "Каналы";
 "Chapter" = "Глава";
 "Chapters" = "Главы";
@@ -163,7 +162,6 @@
 "Failed to load accounts" = "Не удалось загрузить учетные записи";
 "Failed to load accounts. Please try again." = "Не удалось загрузить учетные записи. Попробуйте еще раз.";
 "Failed to switch account. Please try again." = "Не удалось переключить учетную запись. Попробуйте еще раз.";
-"Fans might also like" = "Поклонникам также может понравиться";
 "Fashion & Beauty" = "Мода и красота";
 "Favorites" = "Избранное";
 "Featured playlists" = "Рекомендуемые плейлисты";
@@ -226,7 +224,6 @@
 "Keep the mini player visible above other windows" = "Держать мини-проигрыватель поверх других окон";
 "Keep the video above standard windows on this Space." = "Держать видео поверх стандартных окон на этом Рабочем столе.";
 "Language" = "Язык";
-"Language Not Supported" = "Язык не поддерживается";
 "Last checked: %@" = "Последняя проверка: %@";
 "Last Used" = "Использовалось последним";
 "Later" = "Позже";
@@ -397,7 +394,6 @@
 "Remove from Playlist" = "Удалить из плейлиста";
 "Remove from Queue" = "Удалить из очереди";
 "Remove from Sidebar" = "Убрать с боковой панели";
-"Remove Like" = "Убрать отметку \"Нравится\"";
 "Repeat" = "Повтор";
 "Repeat All" = "Повторять все";
 "Repeat Off" = "Повтор выключен";
@@ -492,8 +488,6 @@
 "Tap to retry" = "Нажмите, чтобы повторить";
 "The command bar stays available even if Apple Intelligence is off, with AI enhancing only the richer interpretations and summaries." = "Панель команд остаётся доступной даже при выключенном Apple Intelligence, а ИИ лишь улучшает более сложные интерпретации и сводки.";
 "The equalizer activates as soon as you press play." = "Эквалайзер активируется, как только вы нажмете «Воспроизвести».";
-"The equalizer activates as soon as you start playback." = "Эквалайзер активируется, как только вы начнете воспроизведение.";
-"The equalizer requires macOS 14.2 or later." = "Для эквалайзера требуется macOS 14.2 или новее.";
 "The system didn't report a valid audio format for Kaset's output. Try disabling the equalizer, starting playback, then enabling it again." = "Система не сообщила допустимый аудиоформат для выхода Kaset. Попробуйте отключить эквалайзер, начать воспроизведение, а затем включить его снова.";
 "There aren't any lyrics available for this song." = "Для этого трека нет доступного текста.";
 "This list is empty." = "Этот список пуст.";
@@ -507,7 +501,6 @@
 "Try Again" = "Попробовать снова";
 "Try commands like:" = "Попробуйте команды вроде:";
 "Try searching for something else" = "Попробуйте поискать что-то другое";
-"Unable to determine availability" = "Не удалось определить доступность";
 "Unable to load artist" = "Не удалось загрузить исполнителя";
 "Unable to load content" = "Не удалось загрузить контент";
 "Unable to load playlist" = "Не удалось загрузить плейлист";

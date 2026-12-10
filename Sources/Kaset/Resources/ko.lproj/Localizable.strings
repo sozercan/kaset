@@ -65,7 +65,6 @@
 "Calculating..." = "계산 중...";
 "Cancel" = "취소";
 "Category" = "카테고리";
-"Change your system language to English or another supported language." = "시스템 언어를 영어 또는 다른 지원 언어로 변경하세요.";
 "Channels" = "채널";
 "Chapter" = "챕터";
 "Chapters" = "챕터";
@@ -163,7 +162,6 @@
 "Failed to load accounts" = "계정 로드 실패";
 "Failed to load accounts. Please try again." = "계정을 로드하지 못했습니다. 다시 시도해 주세요.";
 "Failed to switch account. Please try again." = "계정을 전환하지 못했습니다. 다시 시도해 주세요.";
-"Fans might also like" = "팬들이 함께 좋아할 만한 항목";
 "Fashion & Beauty" = "패션 및 뷰티";
 "Favorites" = "즐겨찾기";
 "Featured playlists" = "추천 재생목록";
@@ -226,7 +224,6 @@
 "Keep the mini player visible above other windows" = "미니 플레이어를 다른 윈도우 위에 계속 표시";
 "Keep the video above standard windows on this Space." = "이 데스크탑에서 비디오를 일반 윈도우 위에 유지합니다.";
 "Language" = "언어";
-"Language Not Supported" = "지원되지 않는 언어";
 "Last checked: %@" = "마지막 확인: %@";
 "Last Used" = "마지막 사용";
 "Later" = "나중에";
@@ -397,7 +394,6 @@
 "Remove from Playlist" = "재생목록에서 제거";
 "Remove from Queue" = "대기열에서 삭제";
 "Remove from Sidebar" = "사이드바에서 제거";
-"Remove Like" = "좋아요 취소";
 "Repeat" = "반복";
 "Repeat All" = "전체 반복";
 "Repeat Off" = "반복 끔";
@@ -492,8 +488,6 @@
 "Tap to retry" = "탭하여 다시 시도";
 "The command bar stays available even if Apple Intelligence is off, with AI enhancing only the richer interpretations and summaries." = "Apple Intelligence가 꺼져 있어도 명령 막대는 계속 사용할 수 있으며, AI는 더 풍부한 해석과 요약만 향상합니다.";
 "The equalizer activates as soon as you press play." = "재생을 시작하면 이퀄라이저가 바로 활성화됩니다.";
-"The equalizer activates as soon as you start playback." = "재생을 시작하면 이퀄라이저가 바로 활성화됩니다.";
-"The equalizer requires macOS 14.2 or later." = "이퀄라이저는 macOS 14.2 이상에서 지원됩니다.";
 "The system didn't report a valid audio format for Kaset's output. Try disabling the equalizer, starting playback, then enabling it again." = "Kaset 출력에 유효한 오디오 형식이 보고되지 않았습니다. 이퀄라이저를 끄고 재생을 시작한 후 다시 켜보세요.";
 "There aren't any lyrics available for this song." = "이 노래에 사용할 수 있는 가사가 없습니다.";
 "This list is empty." = "이 목록은 비어 있습니다.";
@@ -507,7 +501,6 @@
 "Try Again" = "다시 시도";
 "Try commands like:" = "다음과 같은 명령을 시도해 보세요:";
 "Try searching for something else" = "다른 항목을 검색해 보세요";
-"Unable to determine availability" = "사용 가능 여부를 확인할 수 없음";
 "Unable to load artist" = "아티스트를 로드할 수 없음";
 "Unable to load content" = "콘텐츠를 로드할 수 없음";
 "Unable to load playlist" = "재생목록을 로드할 수 없음";

@@ -15,10 +15,8 @@ struct YouTubeFeedbackAction: Hashable {
 
     var systemImage: String {
         switch self.kind {
-        case .notInterested:
-            "eye.slash"
-        case .dontRecommendChannel:
-            "person.crop.circle.badge.minus"
+        case .notInterested: "eye.slash"
+        case .dontRecommendChannel: "person.crop.circle.badge.minus"
         }
     }
 }

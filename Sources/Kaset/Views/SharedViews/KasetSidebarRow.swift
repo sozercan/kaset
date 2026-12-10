@@ -6,6 +6,8 @@ struct KasetSidebarRow: View {
     let isSelected: Bool
     let action: () -> Void
 
+    @Environment(\.appearsActive) private var appearsActive
+
     var body: some View {
         Button(action: self.action) {
             Label {
@@ -15,7 +17,7 @@ struct KasetSidebarRow: View {
                     .foregroundStyle(.primary)
             } icon: {
                 Image(systemName: self.systemImage)
-                    .foregroundStyle(PackageResourceLookup.brandAccent)
+                    .foregroundStyle(self.appearsActive ? AnyShapeStyle(PackageResourceLookup.brandAccent) : AnyShapeStyle(.secondary))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, 5)
@@ -30,29 +32,7 @@ struct KasetSidebarRow: View {
     @ViewBuilder
     private var selectionBackground: some View {
         if self.isSelected {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(Color.secondary.opacity(0.22))
-                .padding(.horizontal, 8)
-                .padding(.vertical, 2)
+            RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.secondary.opacity(0.22)).padding(.horizontal, 8).padding(.vertical, 2)
         }
     }
-}
-
-#Preview {
-    List {
-        KasetSidebarRow(
-            title: "Home",
-            systemImage: "house",
-            isSelected: true,
-            action: {}
-        )
-        KasetSidebarRow(
-            title: "Search",
-            systemImage: "magnifyingglass",
-            isSelected: false,
-            action: {}
-        )
-    }
-    .listStyle(.sidebar)
-    .frame(width: 220)
 }

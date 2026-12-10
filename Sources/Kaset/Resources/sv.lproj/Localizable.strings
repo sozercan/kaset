@@ -65,7 +65,6 @@
 "Calculating..." = "Beräknar…";
 "Cancel" = "Avbryt";
 "Category" = "Kategori";
-"Change your system language to English or another supported language." = "Byt systemspråk till engelska eller ett annat språk som stöds.";
 "Channels" = "Kanaler";
 "Chapter" = "Kapitel";
 "Chapters" = "Kapitel";
@@ -163,7 +162,6 @@
 "Failed to load accounts" = "Kunde inte läsa in konton";
 "Failed to load accounts. Please try again." = "Kunde inte läsa in konton. Försök igen.";
 "Failed to switch account. Please try again." = "Kunde inte byta konto. Försök igen.";
-"Fans might also like" = "Fans kanske också gillar";
 "Fashion & Beauty" = "Mode och skönhet";
 "Favorites" = "Favoriter";
 "Featured playlists" = "Utvalda spellistor";
@@ -226,7 +224,6 @@
 "Keep the mini player visible above other windows" = "Håll minispelaren synlig ovanför andra fönster";
 "Keep the video above standard windows on this Space." = "Håll videon ovanför standardfönster på det här skrivbordet.";
 "Language" = "Språk";
-"Language Not Supported" = "Språk stöds inte";
 "Last checked: %@" = "Senast kontrollerad: %@";
 "Last Used" = "Senast använd";
 "Later" = "Senare";
@@ -397,7 +394,6 @@
 "Remove from Playlist" = "Ta bort från spellista";
 "Remove from Queue" = "Ta bort från kön";
 "Remove from Sidebar" = "Ta bort från sidofältet";
-"Remove Like" = "Ta bort gilla-markering";
 "Repeat" = "Upprepa";
 "Repeat All" = "Upprepa alla";
 "Repeat Off" = "Upprepning av";
@@ -492,8 +488,6 @@
 "Tap to retry" = "Tryck för att försöka igen";
 "The command bar stays available even if Apple Intelligence is off, with AI enhancing only the richer interpretations and summaries." = "Kommandofältet förblir tillgängligt även om Apple Intelligence är avstängt, och AI förbättrar då bara fylligare tolkningar och sammanfattningar.";
 "The equalizer activates as soon as you press play." = "Equalizern aktiveras så snart du trycker på Spela.";
-"The equalizer activates as soon as you start playback." = "Equalizern aktiveras så snart du startar uppspelningen.";
-"The equalizer requires macOS 14.2 or later." = "Equalizern kräver macOS 14.2 eller senare.";
 "The system didn't report a valid audio format for Kaset's output. Try disabling the equalizer, starting playback, then enabling it again." = "Systemet rapporterade inget giltigt ljudformat för Kasets utgång. Prova att stänga av equalizern, starta uppspelning och slå sedan på den igen.";
 "There aren't any lyrics available for this song." = "Det finns ingen sångtext tillgänglig för den här låten.";
 "This list is empty." = "Den här listan är tom.";
@@ -507,7 +501,6 @@
 "Try Again" = "Försök igen";
 "Try commands like:" = "Prova kommandon som:";
 "Try searching for something else" = "Prova att söka efter något annat";
-"Unable to determine availability" = "Kunde inte fastställa tillgänglighet";
 "Unable to load artist" = "Kunde inte läsa in artist";
 "Unable to load content" = "Kunde inte läsa in innehåll";
 "Unable to load playlist" = "Kunde inte läsa in spellista";
