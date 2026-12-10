@@ -2,182 +2,84 @@ import Foundation
 import Testing
 @testable import Kaset
 
-@Suite(.serialized, .tags(.service))
+@Suite(.tags(.service))
 @MainActor
 struct PodcastsAvailabilityServiceTests {
-    @Test
-    func initialAvailabilityIsUnknown() {
+    typealias Availability = PodcastsAvailabilityService.Availability
+
+    private static let sections = Page(items: [PodcastSection(id: "top", title: "Top Shows", items: [])])
+
+    private func client(sections: Page<PodcastSection> = Page(items: []), error: (any Error)? = nil) -> MockYTMusicClient {
+        let client = MockYTMusicClient()
+        client.podcastResponse = sections
+        client.shouldThrowError = error
+        return client
+    }
+
+    private func block(_ client: MockYTMusicClient, started: AsyncGate, release: AsyncGate) {
+        client.beforePodcastSectionsReturn = {
+            await started.open()
+            await release.wait()
+        }
+    }
+
+    @Test(arguments: [(200, Availability.available), (204, .unknown), (404, .unavailable), (500, .unknown)])
+    func probeMapsResponseToAvailability(status: Int, expected: Availability) async {
         let service = PodcastsAvailabilityService()
         #expect(service.availability == .unknown)
+        let error = status < 300 ? nil : YTMusicError.apiError(message: "HTTP \(status)", code: status)
+        let client = self.client(sections: status == 200 ? Self.sections : Page(items: []), error: error)
+        #expect(await service.probe(for: "primary", using: client) == expected)
+        #expect(service.availability == expected)
     }
 
     @Test
-    func probeWithNonEmptySectionsMarksAvailable() async {
-        let client = MockYTMusicClient()
-        client.podcastsSections = [
-            PodcastSection(id: UUID().uuidString, title: "Top Shows", items: []),
-        ]
-        let service = PodcastsAvailabilityService()
-
-        let result = await service.probe(for: "primary", using: client)
-
-        #expect(result == .available)
-        #expect(service.availability == .available)
-    }
-
-    @Test
-    func probeWith404MarksUnavailable() async {
-        let client = MockYTMusicClient()
-        client.shouldThrowError = YTMusicError.apiError(message: "HTTP 404", code: 404)
-        let service = PodcastsAvailabilityService()
-
-        let result = await service.probe(for: "primary", using: client)
-
-        #expect(result == .unavailable)
-        #expect(service.availability == .unavailable)
-    }
-
-    @Test
-    func probeWithEmptySectionsLeavesAvailabilityUnchanged() async {
-        let client = MockYTMusicClient()
-        client.podcastsSections = []
-        let service = PodcastsAvailabilityService()
-
-        let result = await service.probe(for: "primary", using: client)
-
-        #expect(result == .unknown)
-        #expect(service.availability == .unknown)
-    }
-
-    @Test
-    func probeWith500LeavesAvailabilityUnchanged() async {
-        let client = MockYTMusicClient()
-        client.shouldThrowError = YTMusicError.apiError(message: "HTTP 500", code: 500)
-        let service = PodcastsAvailabilityService()
-
-        let result = await service.probe(for: "primary", using: client)
-
-        #expect(result == .unknown)
-        #expect(service.availability == .unknown)
-    }
-
-    @Test
-    func probeWithNetworkErrorLeavesKnownGoodStateAlone() async {
-        let client = MockYTMusicClient()
-        client.shouldThrowError = YTMusicError.networkError(underlying: URLError(.timedOut))
+    func networkErrorKeepsKnownGoodState() async {
         let service = PodcastsAvailabilityService()
         service.markAvailable(for: "primary")
+        let client = self.client(error: YTMusicError.networkError(underlying: URLError(.timedOut)))
+        #expect(await service.probe(for: "primary", using: client) == .available)
+    }
 
-        let result = await service.probe(for: "primary", using: client)
-
-        #expect(result == .available)
+    @Test
+    func lateProbeDoesNotOverrideNewerAccount() async {
+        let service = PodcastsAvailabilityService()
+        let stale = self.client(error: YTMusicError.apiError(message: "HTTP 404", code: 404))
+        let started = AsyncGate()
+        let release = AsyncGate()
+        self.block(stale, started: started, release: release)
+        let staleProbe = Task { await service.probe(for: "account-a", using: stale) }
+        await started.wait()
+        #expect(await service.probe(for: "account-b", using: self.client(sections: Self.sections)) == .available)
+        await release.open()
+        #expect(await staleProbe.value == .available)
         #expect(service.availability == .available)
     }
 
     @Test
-    func late404ProbeDoesNotOverrideNewerAccountAvailability() async {
+    func resetInvalidatesLateProbeAndClearsState() async {
         let service = PodcastsAvailabilityService()
-
-        let staleClient = MockYTMusicClient()
-        staleClient.getPodcastsDelay = .milliseconds(150)
-        staleClient.shouldThrowError = YTMusicError.apiError(message: "HTTP 404", code: 404)
-        let staleProbeStarted = AsyncSignal()
-        staleClient.onGetPodcasts = { staleProbeStarted.signal() }
-
-        let staleProbe = Task { @MainActor in
-            await service.probe(for: "account-a", using: staleClient)
-        }
-        await staleProbeStarted.wait()
-
-        let currentClient = MockYTMusicClient()
-        currentClient.podcastsSections = [
-            PodcastSection(id: UUID().uuidString, title: "Available Shows", items: []),
-        ]
-
-        let currentResult = await service.probe(for: "account-b", using: currentClient)
-        #expect(currentResult == .available)
-        #expect(service.availability == .available)
-
-        let staleResult = await staleProbe.value
-        #expect(staleResult == .available)
-        #expect(service.availability == .available)
-    }
-
-    @Test
-    func resetInvalidatesLateProbeCompletion() async {
-        let service = PodcastsAvailabilityService()
-        let client = MockYTMusicClient()
-        client.getPodcastsDelay = .milliseconds(150)
-        client.shouldThrowError = YTMusicError.apiError(message: "HTTP 404", code: 404)
-        let probeStarted = AsyncSignal()
-        client.onGetPodcasts = { probeStarted.signal() }
-
-        let probe = Task { @MainActor in
-            await service.probe(for: "primary", using: client)
-        }
-        await probeStarted.wait()
-
+        let client = self.client(error: YTMusicError.apiError(message: "HTTP 404", code: 404))
+        let started = AsyncGate()
+        let release = AsyncGate()
+        self.block(client, started: started, release: release)
+        let probe = Task { await service.probe(for: "primary", using: client) }
+        await started.wait()
         service.reset()
-        #expect(service.availability == .unknown)
-
-        let result = await probe.value
-        #expect(result == .unknown)
-        #expect(service.availability == .unknown)
-    }
-
-    @Test
-    func markUnavailableUpdatesState() {
-        let service = PodcastsAvailabilityService()
-
+        await release.open()
+        #expect(await probe.value == .unknown)
         service.markUnavailable(for: "primary")
-
-        #expect(service.availability == .unavailable)
+        #expect(service.availability == .unknown)
     }
 
     @Test
-    func markAvailableUpdatesState() {
+    func markUpdatesStateUntilReset() {
         let service = PodcastsAvailabilityService()
-
         service.markAvailable(for: "primary")
-
         #expect(service.availability == .available)
-    }
-
-    @Test
-    func resetClearsAvailability() {
-        let service = PodcastsAvailabilityService()
         service.markUnavailable(for: "primary")
         #expect(service.availability == .unavailable)
-
         service.reset()
-
         #expect(service.availability == .unknown)
-    }
-}
-
-@MainActor
-private final class AsyncSignal {
-    private var isSignalled = false
-    private var continuation: CheckedContinuation<Void, Never>?
-
-    func signal() {
-        guard !self.isSignalled else { return }
-        self.isSignalled = true
-        self.continuation?.resume()
-        self.continuation = nil
-    }
-
-    func wait() async {
-        if self.isSignalled {
-            return
-        }
-
-        await withCheckedContinuation { continuation in
-            if self.isSignalled {
-                continuation.resume()
-            } else {
-                self.continuation = continuation
-            }
-        }
     }
 }

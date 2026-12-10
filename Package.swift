@@ -108,10 +108,6 @@ let package = Package(
         .testTarget(
             name: "KasetTests",
             dependencies: ["Kaset"],
-            exclude: [
-                "FoundationModelsOptimizedPromptIntegrationTests.swift",
-                "MusicIntentIntegrationTests.swift",
-            ],
             resources: [
                 .process("Fixtures"),
             ],

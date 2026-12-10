@@ -3,207 +3,144 @@ import SwiftUI
 struct GeneralSettingsView: View {
     @Environment(AuthService.self) private var authService
     @State private var settings = SettingsManager.shared
-    @State private var cacheSize: String = .init(localized: "Calculating...")
+    @State private var cacheSize = String(localized: "Calculating...")
     @State private var isClearing = false
     @State private var signOutFailurePresented = false
 
     var updaterService: UpdaterService
 
     var body: some View {
-        @Bindable var updater = self.updaterService
-
         Form {
-            Section {
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(String(localized: "Account"))
-                            .font(.headline)
-                        Text(self.accountStatusText)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    if self.authService.state.isLoggedIn {
-                        Button(String(localized: "Sign Out")) {
-                            Task {
-                                if await self.authService.signOut() == false {
-                                    self.signOutFailurePresented = true
-                                }
-                            }
-                        }
-                    }
-                }
-                .padding(.vertical, 4)
-            } header: {
-                Text(String(localized: "Account"))
+            self.accountSection
+            Section(String(localized: "Appearance")) {
+                Self.picker(String(localized: "App Appearance"), self.$settings.appearance, AppAppearance.allCases, \.displayName)
+                    .help(String(localized: "Choose light or dark mode for Kaset, or match the macOS setting"))
             }
-
-            Section {
-                Picker(String(localized: "App Appearance"), selection: self.$settings.appearance) {
-                    ForEach(AppAppearance.allCases) { appearance in
-                        Text(appearance.displayName).tag(appearance)
-                    }
-                }
-                .help(String(localized: "Choose light or dark mode for Kaset, or match the macOS setting"))
-            } header: {
-                Text(String(localized: "Appearance"))
+            self.behaviorSection
+            Section(String(localized: "Language")) {
+                Self.picker(String(localized: "Content Language"), self.$settings.contentLanguage, SettingsManager.ContentLanguage.allCases, \.displayName)
+                    .help(String(localized: "Choose the language for content and search results from YouTube Music"))
             }
-
-            Section {
-                Picker(String(localized: "App Mode"), selection: self.$settings.appExperience) {
-                    ForEach(AppExperience.allCases) { experience in
-                        Text(experience.displayName).tag(experience)
-                    }
-                }
-                .help(String(localized: "Choose whether to show YouTube Music, YouTube, or both"))
-
-                Toggle("Haptic Feedback", isOn: self.$settings.hapticFeedbackEnabled)
-                    .help(String(localized: "Provide tactile feedback for actions on Force Touch trackpads"))
-
-                Toggle(String(localized: "Swipe to Go Back"), isOn: self.$settings.swipeToGoBackEnabled)
-                    .help(String(localized: "Swipe right on the trackpad to return to the previous page, using the Swipe between pages gesture from System Settings"))
-
-                if self.settings.appExperience.includesMusic {
-                    Picker(String(localized: "Default Page on Launch"), selection: self.$settings.defaultLaunchPage) {
-                        ForEach(SettingsManager.LaunchPage.allCases) { page in
-                            Text(page.displayName).tag(page)
-                        }
-                    }
-                }
-            } header: {
-                Text(String(localized: "Behavior"))
-            }
-
-            Section {
-                Picker(String(localized: "Content Language"), selection: self.$settings.contentLanguage) {
-                    ForEach(SettingsManager.ContentLanguage.allCases) { language in
-                        Text(language.displayName).tag(language)
-                    }
-                }
-                .help(String(localized: "Choose the language for content and search results from YouTube Music"))
-            } header: {
-                Text(String(localized: "Language"))
-            }
-
-            Section {
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(String(localized: "Image Cache"))
-                        Text(self.cacheSize)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer()
+            Section(String(localized: "Storage")) {
+                Self.row(String(localized: "Image Cache"), self.cacheSize) {
                     Button(self.isClearing ? String(localized: "Clearing...") : String(localized: "Clear Cache")) {
-                        Task {
-                            await self.clearCache()
-                        }
+                        Task { await self.clearCache() }
                     }
                     .disabled(self.isClearing)
                 }
-                .padding(.vertical, 4)
-            } header: {
-                Text(String(localized: "Storage"))
             }
-
             #if DEBUG
-
-                Section {
+                Section(String(localized: "Debug")) {
                     Toggle(String(localized: "Use Legacy macOS 15 UI"), isOn: self.$settings.useLegacyMacOS15UI)
                         .help(String(localized: "Force macOS 15 fallback views and materials while running on macOS 26+ for compatibility debugging"))
-
                     Text(String(localized: "Disables Liquid Glass, the Command Bar, and Apple Intelligence UI surfaces until toggled off."))
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                } header: {
-                    Text(String(localized: "Debug"))
                 }
             #endif
-
-            Section {
-                Toggle("Automatically check for updates", isOn: $updater.automaticChecksEnabled)
-
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(String(localized: "Software Update"))
-                        if let lastCheck = self.updaterService.lastUpdateCheckDate {
-                            Text("Last checked: \(lastCheck, format: .relative(presentation: .named))")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        } else {
-                            Text(String(localized: "Never checked"))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    Spacer()
-                    Button(String(localized: "Check Now")) {
-                        self.updaterService.checkForUpdates()
-                    }
-                    .disabled(!self.updaterService.canCheckForUpdates)
-                }
-                .padding(.vertical, 4)
-            } header: {
-                Text(String(localized: "Updates"))
-            }
-
-            Section {
-                HStack {
-                    Text(String(localized: "Version"))
-                    Spacer()
-                    Text(self.appVersion)
-                        .foregroundStyle(.secondary)
-                }
-
-                Link(destination: URL(string: "https://github.com/sozercan/kaset")!) {
-                    HStack {
-                        Text(String(localized: "GitHub"))
-                        Spacer()
-                        Image(systemName: "arrow.up.forward.square")
-                            .foregroundStyle(.secondary)
-                    }
-                }
-            } header: {
-                Text(String(localized: "About"))
-            }
+            self.updatesSection
+            self.aboutSection
         }
         .formStyle(.grouped)
-        .alert(
-            String(localized: "Sign Out Incomplete"),
-            isPresented: self.$signOutFailurePresented
-        ) {
-            Button(String(localized: "Retry")) {
-                Task {
-                    self.signOutFailurePresented = await self.authService.signOut() == false
-                }
-            }
-            Button(String(localized: "OK"), role: .cancel) {}
+        .alert(String(localized: "Sign Out Incomplete"), isPresented: self.$signOutFailurePresented) {
+            Button(String(localized: "Retry")) { self.signOut() }
+            Button(String(localized: "OK"), role: .cancel) { self.signOutFailurePresented = false }
         } message: {
-            Text(
-                "Kaset could not remove saved sign-in data. Try signing out again before quitting.",
-                comment: "Sign-out durable storage failure message"
-            )
+            Text("Kaset could not remove saved sign-in data. Try signing out again before quitting.", comment: "Sign-out durable storage failure message")
         }
         .frame(minWidth: 400, minHeight: 300)
         .localizedNavigationTitle("General")
-        .task {
-            await self.updateCacheSize()
+        .task { await self.updateCacheSize() }
+    }
+
+    private var accountSection: some View {
+        Section(String(localized: "Account")) {
+            let isLoggedIn = self.authService.state.isLoggedIn
+            Self.row(String(localized: "Account"), isLoggedIn ? String(localized: "Signed in to YouTube") : String(localized: "Not signed in"), headline: true) {
+                if isLoggedIn {
+                    Button(String(localized: "Sign Out")) { self.signOut() }
+                }
+            }
         }
     }
 
-    private var accountStatusText: String {
-        self.authService.state.isLoggedIn ? String(localized: "Signed in to YouTube") : String(localized: "Not signed in")
+    private var behaviorSection: some View {
+        Section(String(localized: "Behavior")) {
+            Self.picker(String(localized: "App Mode"), self.$settings.appExperience, AppExperience.allCases, \.displayName)
+                .help(String(localized: "Choose whether to show YouTube Music, YouTube, or both"))
+            Toggle("Haptic Feedback", isOn: self.$settings.hapticFeedbackEnabled)
+                .help(String(localized: "Provide tactile feedback for actions on Force Touch trackpads"))
+            Toggle(String(localized: "Swipe to Go Back"), isOn: self.$settings.swipeToGoBackEnabled)
+                .help(String(localized: "Swipe right on the trackpad to return to the previous page, using the Swipe between pages gesture from System Settings"))
+            if self.settings.appExperience.includesMusic {
+                Self.picker(String(localized: "Default Page on Launch"), self.$settings.defaultLaunchPage, SettingsManager.LaunchPage.allCases, \.displayName)
+            }
+        }
     }
 
-    private var appVersion: String {
-        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "Unknown"
-        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""
+    private var updatesSection: some View {
+        Section(String(localized: "Updates")) {
+            @Bindable var updater = self.updaterService
+            Toggle("Automatically check for updates", isOn: $updater.automaticChecksEnabled)
+            let lastCheck = self.updaterService.lastUpdateCheckDate.map { String(localized: "Last checked: \($0, format: .relative(presentation: .named))") }
+            Self.row(String(localized: "Software Update"), lastCheck ?? String(localized: "Never checked")) {
+                Button(String(localized: "Check Now")) { self.updaterService.checkForUpdates() }
+                    .disabled(!self.updaterService.canCheckForUpdates)
+            }
+        }
+    }
+
+    private var aboutSection: some View {
+        Section(String(localized: "About")) {
+            LabeledContent(String(localized: "Version"), value: Self.appVersion)
+            if let url = URL(string: "https://github.com/sozercan/kaset") {
+                Link(destination: url) {
+                    HStack {
+                        Text(String(localized: "GitHub"))
+                        Spacer()
+                        Image(systemName: "arrow.up.forward.square").foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+    }
+
+    private static var appVersion: String {
+        let info = Bundle.main.infoDictionary
+        let version = info?["CFBundleShortVersionString"] as? String ?? "Unknown"
+        let build = info?["CFBundleVersion"] as? String ?? ""
         return build.isEmpty ? version : "\(version) (\(build))"
     }
 
+    private static func picker<Value: Hashable & Identifiable>(
+        _ title: String,
+        _ selection: Binding<Value>,
+        _ values: [Value],
+        _ name: KeyPath<Value, String>
+    ) -> some View {
+        Picker(title, selection: selection) {
+            ForEach(values) { Text($0[keyPath: name]).tag($0) }
+        }
+    }
+
+    private static func row(_ title: String, _ detail: String, headline: Bool = false, @ViewBuilder trailing: () -> some View) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(headline ? .headline : .body)
+                Text(detail).font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            trailing()
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func signOut() {
+        Task { self.signOutFailurePresented = await self.authService.signOut() == false }
+    }
+
     private func updateCacheSize() async {
-        let size = await ImageCache.shared.diskCacheSize()
-        self.cacheSize = ByteCountFormatter.string(fromByteCount: size, countStyle: .file)
+        self.cacheSize = await ByteCountFormatter.string(fromByteCount: ImageCache.shared.diskCacheSize(), countStyle: .file)
     }
 
     private func clearCache() async {

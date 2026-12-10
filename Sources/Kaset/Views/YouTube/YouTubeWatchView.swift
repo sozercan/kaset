@@ -1,8 +1,6 @@
 import SwiftUI
 
 struct YouTubeWatchView: View {
-    fileprivate static let brandAccent = PackageResourceLookup.brandAccent
-
     let video: YouTubeVideo
 
     @Environment(AuthService.self) private var authService
@@ -17,36 +15,26 @@ struct YouTubeWatchView: View {
         )
     }
 
-    @State private var commentDraft = ""
     @State private var settings = SettingsManager.shared
     @State private var isVideoControlsRegionOnScreen = true
 
-    private var ambientStyle: AmbientBackdropStyle {
-        self.settings.resolvedAmbientStyle
+    private var isCurrentVideo: Bool {
+        self.youtubePlayer.currentVideo?.videoId == self.video.videoId
     }
 
     private var ambientLiveFraction: Double? {
-        guard self.youtubePlayer.currentVideo?.videoId == self.video.videoId,
-              self.youtubePlayer.duration > 0
-        else { return nil }
+        guard self.isCurrentVideo, self.youtubePlayer.duration > 0 else { return nil }
         return min(max(self.youtubePlayer.progress / self.youtubePlayer.duration, 0), 1)
     }
 
-    private var ambientStoryboardSpec: String? {
-        guard self.youtubePlayer.currentVideo?.videoId == self.video.videoId else {
-            return nil
-        }
-        return self.youtubePlayer.storyboardSpec
-    }
-
-    private var askAccountScope: YouTubeAskAccountScopeObservation {
-        YouTubeAskAccountScopeObservation(
-            authenticationGeneration: self.authService.accountIdentityGeneration,
-            hasPersonalAccount: self.authService.hasPersonalAccount,
-            accountScopeID: self.accountService.currentAccountScopeID,
-            isPrimaryAccount: self.accountService.currentAccount?.isPrimary,
-            verifiedIdentitySequence: self.accountService.verifiedIdentitySequence
-        )
+    private var askAccountScope: [AnyHashable] {
+        [
+            self.authService.accountIdentityGeneration,
+            self.authService.hasPersonalAccount,
+            self.accountService.currentAccountScopeID,
+            self.accountService.currentAccount.map(\.isPrimary),
+            self.accountService.verifiedIdentitySequence,
+        ]
     }
 
     var body: some View {
@@ -64,23 +52,14 @@ struct YouTubeWatchView: View {
                     }
 
                 HStack(alignment: .top, spacing: 24) {
-                    VStack(alignment: .leading, spacing: 16) {
-                        self.metadataSection
+                    self.mainColumn
+                        .frame(maxWidth: .infinity, alignment: .leading)
 
-                        if !self.viewModel.data.chapters.isEmpty {
-                            Divider()
-
-                            self.chaptersSection
-                        }
-
-                        Divider()
-
-                        self.commentsSection
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-
-                    self.relatedColumn
-                        .frame(width: 360)
+                    YouTubeWatchRelatedColumn(
+                        loadingState: self.viewModel.loadingState,
+                        related: self.viewModel.data.related
+                    )
+                    .frame(width: 360)
                 }
             }
             .padding(.horizontal, 16)
@@ -90,9 +69,9 @@ struct YouTubeWatchView: View {
         .ambientVideoBackdrop(
             videoId: self.video.videoId,
             thumbnailURL: self.video.thumbnailURL,
-            style: self.ambientStyle,
+            style: self.settings.resolvedAmbientStyle,
             liveFraction: self.ambientLiveFraction,
-            storyboardSpec: self.ambientStoryboardSpec
+            storyboardSpec: self.isCurrentVideo ? self.youtubePlayer.options.storyboardSpec : nil
         )
         .navigationTitle(String(localized: ""))
         .toolbarBackgroundVisibility(.hidden, for: .automatic)
@@ -114,8 +93,7 @@ struct YouTubeWatchView: View {
             self.startOrAdoptPlayback()
         }
         .task(id: self.askAccountScope) {
-            let accountScope = self.askAccountScope
-            await self.viewModel.load(accountScope: accountScope)
+            await self.viewModel.load(scope: self.askAccountScope)
             YouTubeWatchPlaybackLifecycle.synchronizeLoadedData(
                 videoId: self.video.videoId,
                 player: self.youtubePlayer,
@@ -130,16 +108,44 @@ struct YouTubeWatchView: View {
         .youtubePlayerBarInset(isHidden: self.showsControlsOnVideo)
     }
 
-    private var askPlayerOffsetMilliseconds: Int64 {
-        guard self.youtubePlayer.currentVideo?.videoId == self.video.videoId else {
-            return 0
+    private var mainColumn: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            YouTubeWatchMetadataSection(
+                video: self.video,
+                viewModel: self.viewModel,
+                showsSubscribe: self.authService.hasPersonalAccount
+            )
+
+            if !self.viewModel.data.chapters.isEmpty {
+                Divider()
+
+                YouTubeChaptersSection(
+                    chapters: self.viewModel.data.chapters,
+                    isActiveChapter: self.isActiveChapter,
+                    canSeekToChapter: self.canSeekToChapter,
+                    seekToChapter: self.seekToChapter
+                )
+            }
+
+            Divider()
+
+            YouTubeWatchCommentsSection(
+                comments: self.viewModel.comments,
+                hasPersonalAccount: self.authService.hasPersonalAccount,
+                replyAuthor: self.accountService.currentAccount.map { account in
+                    (name: account.handle ?? account.name, avatarURL: account.thumbnailURL)
+                }
+            )
         }
+    }
+
+    private var askPlayerOffsetMilliseconds: Int64 {
+        guard self.isCurrentVideo else { return 0 }
         return YouTubeAskPlayerOffset.milliseconds(for: self.youtubePlayer.progress)
     }
 
     private var presentsLiveSurface: Bool {
-        self.youtubePlayer.currentVideo?.videoId == self.video.videoId
-            && self.youtubePlayer.surfaceLocation == .inline
+        self.isCurrentVideo && self.youtubePlayer.surfaceLocation == .inline
     }
 
     private var showsControlsOnVideo: Bool {
@@ -153,11 +159,6 @@ struct YouTubeWatchView: View {
         self.showsControlsOnVideo ? 0 : YouTubeInlineControlsVisibility.controlsRegionHeight
     }
 
-    private var playsInFloatingWindow: Bool {
-        self.youtubePlayer.currentVideo?.videoId == self.video.videoId
-            && self.youtubePlayer.surfaceLocation == .floating
-    }
-
     @ViewBuilder
     private var videoSurface: some View {
         if self.presentsLiveSurface {
@@ -166,59 +167,15 @@ struct YouTubeWatchView: View {
                 .aspectRatio(16 / 9, contentMode: .fit)
                 .youtubeInlineVideoControls(isEnabled: self.showsControlsOnVideo)
                 .clipShape(.rect(cornerRadius: 12))
-        } else if self.playsInFloatingWindow {
-            Rectangle()
-                .fill(.black)
-                .aspectRatio(16 / 9, contentMode: .fit)
-                .overlay {
-                    VStack(spacing: 12) {
-                        Image(systemName: "pip.exit")
-                            .font(.system(size: 40))
-                            .foregroundStyle(.white.opacity(0.7))
-                        Text("This video is playing in the pop-out player.", comment: "Watch view placeholder while popped out")
-                            .font(.callout)
-                            .foregroundStyle(.white.opacity(0.7))
-                        Button {
-                            self.youtubePlayer.dockInline()
-                            HapticService.toggle()
-                        } label: {
-                            Text("Move Video Here", comment: "Button that docks the popped-out video back inline")
-                                .font(.system(size: 12, weight: .semibold))
-                        }
-                        .buttonStyle(.bordered)
-                        .tint(.white)
-                        .accessibilityIdentifier(AccessibilityID.YouTubeContent.watchMoveHere)
-                    }
-                }
-                .clipShape(.rect(cornerRadius: 12))
-                .accessibilityIdentifier(AccessibilityID.YouTubeContent.watchSurface)
-        } else {
-            Button {
-                self.startOrAdoptPlayback()
-            } label: {
-                CachedAsyncImage(
-                    url: self.video.thumbnailURL,
-                    targetSize: CGSize(width: 1280, height: 720)
-                ) { image in
-                    image
-                        .resizable()
-                        .scaledToFill()
-                } placeholder: {
-                    Rectangle().fill(.black)
-                }
-                .aspectRatio(16 / 9, contentMode: .fit)
-                .overlay {
-                    Image(systemName: "play.circle.fill")
-                        .font(.system(size: 56))
-                        .foregroundStyle(.white.opacity(0.9))
-                        .shadow(radius: 8)
-                }
-                .clipShape(.rect(cornerRadius: 12))
-                .contentShape(Rectangle())
+        } else if self.isCurrentVideo, self.youtubePlayer.surfaceLocation == .floating {
+            YouTubeWatchPoppedOutPlaceholder {
+                self.youtubePlayer.dockInline()
+                HapticService.toggle()
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(String(localized: "Play video"))
-            .accessibilityIdentifier(AccessibilityID.YouTubeContent.watchSurface)
+        } else {
+            YouTubeWatchThumbnailButton(thumbnailURL: self.video.thumbnailURL) {
+                self.startOrAdoptPlayback()
+            }
         }
     }
 
@@ -232,102 +189,9 @@ struct YouTubeWatchView: View {
         )
     }
 
-    private var metadataSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(self.viewModel.data.videoTitle ?? self.video.title)
-                .font(.title2.bold())
-                .lineLimit(3)
-
-            let meta = [
-                self.viewModel.data.viewCountText ?? self.video.viewCountText,
-                self.viewModel.data.publishedText ?? self.video.publishedText,
-            ].compactMap(\.self)
-            if !meta.isEmpty {
-                Text(meta.joined(separator: " · "))
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            }
-
-            if let channel = self.viewModel.data.channel {
-                HStack(spacing: 12) {
-                    NavigationLink(value: YouTubeRoute.channel(channelId: channel.channelId)) {
-                        HStack(spacing: 10) {
-                            CachedAsyncImage(
-                                url: channel.thumbnailURL,
-                                targetSize: CGSize(width: 36, height: 36)
-                            ) { image in
-                                image
-                                    .resizable()
-                                    .scaledToFill()
-                            } placeholder: {
-                                Circle().fill(.quaternary)
-                            }
-                            .frame(width: 36, height: 36)
-                            .clipShape(.circle)
-
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(channel.name)
-                                    .font(.system(size: 13, weight: .semibold))
-                                    .foregroundStyle(.primary)
-                                if let subscriberCountText = channel.subscriberCountText {
-                                    Text(subscriberCountText)
-                                        .font(.system(size: 11))
-                                        .foregroundStyle(.secondary)
-                                }
-                            }
-                        }
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-
-                    if self.hasPersonalAccount {
-                        self.subscribeButton
-                    }
-
-                    Spacer(minLength: 0)
-                }
-            }
-        }
-    }
-
-    private var subscribeButton: some View {
-        Button {
-            Task {
-                await self.viewModel.toggleSubscribed()
-            }
-        } label: {
-            Text(
-                self.viewModel.isSubscribed
-                    ? String(localized: "Subscribed")
-                    : String(localized: "Subscribe")
-            )
-            .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(self.viewModel.isSubscribed ? AnyShapeStyle(.primary) : AnyShapeStyle(.white))
-            .padding(.horizontal, 16)
-            .frame(height: 36)
-            .compatGlass(
-                interactive: true,
-                tint: self.viewModel.isSubscribed ? nil : Self.brandAccent,
-                in: Capsule()
-            )
-            .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier(AccessibilityID.YouTubeContent.subscribeButton)
-    }
-
-    private var chaptersSection: some View {
-        YouTubeChaptersSection(
-            chapters: self.viewModel.data.chapters,
-            isActiveChapter: self.isActiveChapter,
-            canSeekToChapter: self.canSeekToChapter,
-            seekToChapter: self.seekToChapter
-        )
-    }
-
     private func seekToChapter(_ chapter: YouTubeChapter) {
         guard self.canSeekToChapter(chapter) else { return }
-        if self.youtubePlayer.currentVideo?.videoId != self.video.videoId {
+        guard self.isCurrentVideo else {
             self.startOrAdoptPlayback(startAt: chapter.startTime)
             return
         }
@@ -338,365 +202,23 @@ struct YouTubeWatchView: View {
         if let chapterVideoId = chapter.videoId, chapterVideoId != self.video.videoId {
             return false
         }
-        guard self.youtubePlayer.currentVideo?.videoId == self.video.videoId else {
-            return true
-        }
+        guard self.isCurrentVideo else { return true }
         return self.youtubePlayer.duration > 0
             && !self.youtubePlayer.isPlaybackLoading
             && !self.youtubePlayer.isShowingAd
     }
 
     private func isActiveChapter(_ chapter: YouTubeChapter) -> Bool {
-        guard self.youtubePlayer.currentVideo?.videoId == self.video.videoId else { return false }
+        guard self.isCurrentVideo else { return false }
         let currentTime = self.youtubePlayer.progress
         guard currentTime >= chapter.startTime else { return false }
         if let endTime = chapter.endTime {
             return currentTime < endTime
         }
-        guard let index = self.viewModel.data.chapters.firstIndex(where: { $0.id == chapter.id }) else {
-            return false
-        }
-        let nextIndex = self.viewModel.data.chapters.index(after: index)
-        guard nextIndex < self.viewModel.data.chapters.endIndex else { return true }
-        return currentTime < self.viewModel.data.chapters[nextIndex].startTime
+        let chapters = self.viewModel.data.chapters
+        guard let index = chapters.firstIndex(where: { $0.id == chapter.id }) else { return false }
+        let nextIndex = chapters.index(after: index)
+        guard nextIndex < chapters.endIndex else { return true }
+        return currentTime < chapters[nextIndex].startTime
     }
-
-    private var relatedColumn: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Related", comment: "Related videos section header")
-                .font(.title3.bold())
-
-            switch self.viewModel.loadingState {
-            case .idle, .loading:
-                ForEach(0 ..< 5, id: \.self) { _ in
-                    HStack(spacing: 12) {
-                        SkeletonView.rectangle(cornerRadius: 8)
-                            .frame(width: 140, height: 79)
-                        VStack(alignment: .leading, spacing: 6) {
-                            SkeletonView.rectangle(cornerRadius: 4)
-                                .frame(width: 160, height: 12)
-                            SkeletonView.rectangle(cornerRadius: 4)
-                                .frame(width: 100, height: 10)
-                        }
-                        Spacer(minLength: 0)
-                    }
-                }
-            case let .error(error):
-                Text(error.message)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            case .loaded, .loadingMore:
-                LazyVStack(alignment: .leading, spacing: 10) {
-                    ForEach(self.viewModel.data.related) { related in
-                        NavigationLink(value: YouTubeRoute.watch(related)) {
-                            RelatedVideoRow(video: related)
-                        }
-                        .buttonStyle(.interactiveRow)
-                    }
-                }
-            }
-        }
-    }
-
-    private var commentsSection: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Comments", comment: "Comments section header")
-                .font(.title3.bold())
-
-            self.commentComposer
-
-            if self.viewModel.comments.isEmpty, !self.viewModel.isLoadingComments {
-                Text("No comments yet.", comment: "Empty comments section")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            } else {
-                LazyVStack(alignment: .leading, spacing: 16) {
-                    ForEach(self.viewModel.comments) { comment in
-                        CommentThread(
-                            comment: comment,
-                            viewModel: self.viewModel,
-                            allowsActions: self.hasPersonalAccount,
-                            replyAuthor: self.replyAuthor
-                        )
-                    }
-                }
-            }
-
-            if self.viewModel.isLoadingComments {
-                ProgressView()
-                    .controlSize(.small)
-                    .frame(maxWidth: .infinity)
-            } else if self.viewModel.canLoadMoreComments {
-                Button {
-                    Task {
-                        await self.viewModel.loadMoreComments()
-                    }
-                } label: {
-                    Text("Show more comments", comment: "Load more comments button")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 6)
-                        .background(Self.brandAccent, in: Capsule())
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-            }
-        }
-        .accessibilityIdentifier(AccessibilityID.YouTubeContent.commentsSection)
-    }
-
-    private var commentComposer: some View {
-        HStack(spacing: 10) {
-            TextField(
-                self.hasPersonalAccount && self.viewModel.canComment
-                    ? String(localized: "Add a comment…")
-                    : String(localized: "Sign in to comment"),
-                text: self.$commentDraft
-            )
-            .textFieldStyle(.plain)
-            .padding(.horizontal, 12)
-            .frame(height: 30)
-            .background(.quaternary.opacity(0.5), in: Capsule())
-            .disabled(!self.hasPersonalAccount || !self.viewModel.canComment)
-            .onSubmit {
-                self.submitComment()
-            }
-            .accessibilityIdentifier(AccessibilityID.YouTubeContent.commentField)
-
-            Button {
-                self.submitComment()
-            } label: {
-                Group {
-                    if self.viewModel.isPostingComment {
-                        ProgressView()
-                            .controlSize(.small)
-                    } else {
-                        Image(systemName: "paperplane.fill")
-                            .font(.system(size: 12, weight: .semibold))
-                    }
-                }
-                .frame(width: 30, height: 30)
-                .foregroundStyle(self.hasCommentDraft ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
-                .compatGlass(
-                    interactive: true,
-                    tint: self.hasCommentDraft && self.viewModel.canComment ? Self.brandAccent : nil,
-                    in: Circle()
-                )
-                .contentShape(Circle())
-            }
-            .buttonStyle(.plain)
-            .disabled(
-                !self.hasPersonalAccount
-                    || !self.viewModel.canComment
-                    || self.viewModel.isPostingComment
-                    || self.commentDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            )
-            .accessibilityLabel(String(localized: "Post comment"))
-            .accessibilityIdentifier(AccessibilityID.YouTubeContent.commentPostButton)
-        }
-    }
-
-    private var hasPersonalAccount: Bool {
-        self.authService.hasPersonalAccount
-    }
-
-    private var replyAuthor: (name: String, avatarURL: URL?)? {
-        self.accountService.currentAccount.map { account in
-            (name: account.handle ?? account.name, avatarURL: account.thumbnailURL)
-        }
-    }
-
-    private var hasCommentDraft: Bool {
-        !self.commentDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    }
-
-    private func submitComment() {
-        let draft = self.commentDraft
-        Task {
-            if await self.viewModel.postComment(text: draft) {
-                self.commentDraft = ""
-            }
-        }
-    }
-}
-
-struct YouTubeChaptersSection: View {
-    let chapters: [YouTubeChapter]
-    let isActiveChapter: (YouTubeChapter) -> Bool
-    let canSeekToChapter: (YouTubeChapter) -> Bool
-    let seekToChapter: (YouTubeChapter) -> Void
-
-    @State private var isExpanded: Bool
-
-    init(
-        chapters: [YouTubeChapter],
-        isActiveChapter: @escaping (YouTubeChapter) -> Bool,
-        canSeekToChapter: @escaping (YouTubeChapter) -> Bool,
-        seekToChapter: @escaping (YouTubeChapter) -> Void,
-        initiallyExpanded: Bool = true
-    ) {
-        self.chapters = chapters
-        self.isActiveChapter = isActiveChapter
-        self.canSeekToChapter = canSeekToChapter
-        self.seekToChapter = seekToChapter
-        self._isExpanded = State(initialValue: initiallyExpanded)
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Button {
-                self.isExpanded.toggle()
-            } label: {
-                HStack(spacing: 6) {
-                    Text("Chapters", comment: "Video chapters section header")
-                        .font(.title3.bold())
-
-                    Image(systemName: self.isExpanded ? "chevron.down" : "chevron.right")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                        .accessibilityHidden(true)
-                }
-            }
-            .buttonStyle(.plain)
-            .accessibilityValue(
-                self.isExpanded ? String(localized: "Showing") : String(localized: "Hidden")
-            )
-
-            if self.isExpanded {
-                CarouselShelf(
-                    accessibilityLabel: String(localized: "Video chapters"),
-                    pageFraction: 0.82,
-                    showsControls: true,
-                    controlVerticalAlignment: .center,
-                    contentInset: 0
-                ) {
-                    LazyHStack(alignment: .top, spacing: 10) {
-                        ForEach(self.chapters) { chapter in
-                            Button {
-                                self.seekToChapter(chapter)
-                            } label: {
-                                ChapterCard(chapter: chapter, isActive: self.isActiveChapter(chapter))
-                            }
-                            .buttonStyle(.interactiveRow)
-                            .accessibilityLabel(
-                                String(localized: "Jump to chapter: \(chapter.title)")
-                            )
-                            .disabled(!self.canSeekToChapter(chapter))
-                        }
-                    }
-                    .padding(.vertical, 2)
-                }
-                .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .accessibilityIdentifier(AccessibilityID.YouTubeContent.chaptersSection)
-    }
-}
-
-private struct ChapterCard: View {
-    let chapter: YouTubeChapter
-    let isActive: Bool
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            self.thumbnail
-                .frame(width: 160, height: 90)
-                .clipShape(.rect(cornerRadius: 8))
-
-            VStack(alignment: .leading, spacing: 3) {
-                Text(self.chapter.title)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.primary)
-                    .lineLimit(2, reservesSpace: true)
-                    .multilineTextAlignment(.leading)
-
-                Text(self.chapter.timeText ?? Self.formatTime(self.chapter.startTime))
-                    .font(.caption)
-                    .foregroundStyle(self.isActive ? YouTubeWatchView.brandAccent : .secondary)
-            }
-        }
-        .padding(8)
-        .frame(width: 176, alignment: .leading)
-        .background(self.isActive ? YouTubeWatchView.brandAccent.opacity(0.14) : Color.secondary.opacity(0.08), in: .rect(cornerRadius: 12))
-        .contentShape(.rect(cornerRadius: 10))
-    }
-
-    private var thumbnail: some View {
-        CachedAsyncImage(
-            url: self.chapter.thumbnailURL,
-            targetSize: CGSize(width: 192, height: 108)
-        ) { image in
-            image
-                .resizable()
-                .scaledToFill()
-        } placeholder: {
-            Rectangle()
-                .fill(.quaternary)
-                .overlay {
-                    Image(systemName: "text.append")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                }
-        }
-    }
-
-    private static func formatTime(_ seconds: TimeInterval) -> String {
-        let totalSeconds = max(0, Int(seconds.rounded(.down)))
-        let hours = totalSeconds / 3600
-        let minutes = (totalSeconds % 3600) / 60
-        let seconds = totalSeconds % 60
-
-        if hours > 0 {
-            return String(format: "%d:%02d:%02d", hours, minutes, seconds)
-        }
-        return String(format: "%d:%02d", minutes, seconds)
-    }
-}
-
-private struct RelatedVideoRow: View {
-    let video: YouTubeVideo
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 10) {
-            VideoThumbnailView(video: self.video)
-                .frame(width: 140)
-
-            VStack(alignment: .leading, spacing: 3) {
-                Text(self.video.title)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.primary)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
-
-                if let channelName = self.video.channelName {
-                    Text(channelName)
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-
-                if let viewCountText = self.video.viewCountText {
-                    Text(viewCountText)
-                        .font(.system(size: 11))
-                        .foregroundStyle(.tertiary)
-                        .lineLimit(1)
-                }
-            }
-
-            Spacer(minLength: 0)
-        }
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
-    }
-}
-
-extension AccessibilityID.YouTubeContent {
-    static let watchSurface = "youtubeContent.watchSurface"
-    static let chaptersSection = "youtubeContent.chaptersSection"
-    static let commentsSection = "youtubeContent.commentsSection"
-    static let commentField = "youtubeContent.commentField"
-    static let commentPostButton = "youtubeContent.commentPostButton"
-    static let subscribeButton = "youtubeContent.subscribeButton"
-    static let watchMoveHere = "youtubeContent.watchMoveHere"
 }

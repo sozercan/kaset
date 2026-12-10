@@ -11,20 +11,13 @@ enum AppIntentsError: Error, Equatable, CustomLocalizedStringResourceConvertible
 
     var localizedStringResource: LocalizedStringResource {
         switch self {
-        case .notReady:
-            "Kaset is still starting up. Try again in a moment."
-        case .nothingPlaying:
-            "Nothing is playing in Kaset."
-        case .signInRequired:
-            "Sign in to YouTube Music in Kaset first."
-        case .musicDisabled:
-            "YouTube Music is disabled in Kaset's App Mode settings."
-        case let .noResults(query):
-            "No songs found for “\(query)”."
-        case let .playbackFailed(title):
-            "Couldn't play “\(title)”."
-        case let .ratingFailed(title):
-            "Couldn't rate “\(title)”."
+        case .notReady: "Kaset is still starting up. Try again in a moment."
+        case .nothingPlaying: "Nothing is playing in Kaset."
+        case .signInRequired: "Sign in to YouTube Music in Kaset first."
+        case .musicDisabled: "YouTube Music is disabled in Kaset's App Mode settings."
+        case let .noResults(query): "No songs found for “\(query)”."
+        case let .playbackFailed(title): "Couldn't play “\(title)”."
+        case let .ratingFailed(title): "Couldn't rate “\(title)”."
         }
     }
 }
@@ -46,66 +39,46 @@ struct AppIntentsLibrary: Equatable {
 
 @MainActor
 final class AppIntentsBridge {
+    struct Environment {
+        var isAuthInitializing: () -> Bool = { true }
+        var hasPersonalAccount: () -> Bool = { false }
+        var isMusicEnabled: () -> Bool = { true }
+        var transport: (RemoteMusicCommandPayload) -> Bool = { _ in false }
+        var libraryDidChange: ((AppIntentsLibrary) -> Void)?
+    }
+
     static let shared = AppIntentsBridge()
 
     var startupTimeout: Duration = .seconds(30)
-
     private(set) var playerService: PlayerService?
     private(set) var client: (any YTMusicClientProtocol)?
-
+    private var environment = Environment()
     private var publishedLibrary: AppIntentsLibrary?
+    private var isStartupComplete = false
+    private var showMainWindowHandler: (() -> Void)?
 
     var library: AppIntentsLibrary {
         self.publishedLibrary ?? .empty
     }
 
-    private var isAuthInitializing: () -> Bool = { true }
-    private var hasPersonalAccount: () -> Bool = { false }
-    private var isMusicEnabled: () -> Bool = { true }
-    private var isStartupComplete = false
-    private var showMainWindowHandler: (() -> Void)?
-    private var transportHandler: (RemoteMusicCommandPayload) -> Bool = { _ in false }
-    private var libraryDidChange: (AppIntentsLibrary) -> Void = { _ in }
-    private let logger = DiagnosticsLogger.appIntents
-
-    func configure(
-        playerService: PlayerService,
-        client: any YTMusicClientProtocol,
-        isAuthInitializing: @escaping () -> Bool,
-        hasPersonalAccount: @escaping () -> Bool,
-        isMusicEnabled: @escaping () -> Bool = { true },
-        transportHandler: @escaping (RemoteMusicCommandPayload) -> Bool,
-        libraryDidChange: @escaping (AppIntentsLibrary) -> Void = { _ in }
-    ) {
+    func configure(playerService: PlayerService, client: any YTMusicClientProtocol, environment: Environment) {
         self.playerService = playerService
         self.client = client
-        self.isAuthInitializing = isAuthInitializing
-        self.hasPersonalAccount = hasPersonalAccount
-        self.isMusicEnabled = isMusicEnabled
-        self.transportHandler = transportHandler
-        self.libraryDidChange = libraryDidChange
+        self.environment = environment
     }
 
-    func configureForLaunch(
-        playerService: PlayerService,
-        client: any YTMusicClientProtocol,
-        authService: AuthService
-    ) {
-        let spotlightIndexer = UITestConfig.isUITestMode || UITestConfig.isRunningUnitTests
-            ? nil
-            : SpotlightLibraryIndexer()
-        self.configure(
-            playerService: playerService,
-            client: client,
-            isAuthInitializing: { [authService] in authService.state.isInitializing },
-            hasPersonalAccount: { [authService] in authService.hasPersonalAccount },
+    func configureForLaunch(playerService: PlayerService, client: any YTMusicClientProtocol, authService: AuthService) {
+        let spotlightIndexer = UITestConfig.isUITestMode || UITestConfig.isRunningUnitTests ? nil : SpotlightLibraryIndexer()
+        self.configure(playerService: playerService, client: client, environment: Environment(
+            isAuthInitializing: { authService.state.isInitializing },
+            hasPersonalAccount: { authService.hasPersonalAccount },
             isMusicEnabled: { SettingsManager.shared.appExperience.includesMusic },
-            transportHandler: { NowPlayingManager.shared.handleAppIntentCommand($0) },
+            transport: { NowPlayingManager.shared.handleAppIntentCommand($0) },
             libraryDidChange: { library in
                 spotlightIndexer?.update(library)
                 KasetShortcuts.updateAppShortcutParameters()
             }
-        )
+        ))
     }
 
     func setShowMainWindowHandler(_ handler: @escaping () -> Void) {
@@ -117,18 +90,17 @@ final class AppIntentsBridge {
     }
 
     var isReady: Bool {
-        self.playerService != nil && self.isStartupComplete && !self.isAuthInitializing()
+        self.playerService != nil && self.isStartupComplete && !self.environment.isAuthInitializing()
     }
 
     var isSignedIn: Bool {
-        self.hasPersonalAccount()
+        self.environment.hasPersonalAccount()
     }
 
     func waitUntilReady() async -> Bool {
-        let clock = ContinuousClock()
-        let deadline = clock.now.advanced(by: self.startupTimeout)
+        let deadline = ContinuousClock.now.advanced(by: self.startupTimeout)
         while !self.isReady {
-            guard clock.now < deadline, !Task.isCancelled else { return false }
+            guard ContinuousClock.now < deadline, !Task.isCancelled else { return false }
             try? await Task.sleep(for: .milliseconds(100))
         }
         return true
@@ -137,106 +109,73 @@ final class AppIntentsBridge {
     func updateLibrary(_ library: AppIntentsLibrary) {
         guard library != self.publishedLibrary else { return }
         self.publishedLibrary = library
-        self.libraryDidChange(library)
+        self.environment.libraryDidChange?(library)
     }
 
     func sendTransportCommand(_ payload: RemoteMusicCommandPayload) throws {
-        guard self.isReady, self.transportHandler(payload) else {
-            throw AppIntentsError.nothingPlaying
-        }
+        guard self.isReady, self.environment.transport(payload) else { throw AppIntentsError.nothingPlaying }
     }
 
     var currentSong: Song? {
-        guard self.isReady else { return nil }
-        return self.playerService?.currentTrack
+        self.isReady ? self.playerService?.currentTrack : nil
     }
 
     @discardableResult
     func rateCurrentSong(_ status: LikeStatus) async throws -> Song {
-        guard self.isReady, let playerService, let track = playerService.currentTrack else {
-            throw AppIntentsError.nothingPlaying
-        }
-        guard playerService.canPerformAccountMutation else {
-            throw AppIntentsError.signInRequired
-        }
+        guard self.isReady, let playerService, let track = playerService.currentTrack else { throw AppIntentsError.nothingPlaying }
+        guard playerService.library.canPerformAccountMutation else { throw AppIntentsError.signInRequired }
         let isPending = playerService.songLikeStatusManager.hasPendingRating(for: track.videoId)
         guard playerService.currentTrackLikeStatus != status || isPending else { return track }
-
-        guard let rating = playerService.rateCurrentTrack(status), await rating.value == status else {
+        guard let rating = playerService.library.rateCurrentTrack(status), await rating.value == status else {
             throw AppIntentsError.ratingFailed(title: track.title)
         }
         return track
     }
 
-    private func preparePlayback() async throws -> (PlayerService, any YTMusicClientProtocol) {
-        guard self.isMusicEnabled() else {
-            throw AppIntentsError.musicDisabled
-        }
-        guard await self.waitUntilReady(), let playerService, let client else {
-            throw AppIntentsError.notReady
-        }
-        guard self.isMusicEnabled() else {
-            throw AppIntentsError.musicDisabled
-        }
+    private func preparePlayback(requiresSignIn: Bool = false) async throws -> (PlayerService, any YTMusicClientProtocol) {
+        try self.requireMusic()
+        guard await self.waitUntilReady(), let playerService, let client else { throw AppIntentsError.notReady }
+        try self.requireMusic()
+        guard !requiresSignIn || self.isSignedIn else { throw AppIntentsError.signInRequired }
         self.showMainWindowHandler?()
         return (playerService, client)
+    }
+
+    private func requireMusic() throws {
+        guard self.environment.isMusicEnabled() else { throw AppIntentsError.musicDisabled }
     }
 
     func play(song: Song) async throws {
         guard song.isPlayable else { throw AppIntentsError.playbackFailed(title: song.title) }
         let (playerService, _) = try await self.preparePlayback()
-        let intent = playerService.beginMusicPlaybackIntent()
-        await self.startRadio(from: song, playerService: playerService, intent: intent)
+        await playerService.playWithRadio(song: song, intent: playerService.beginMusicPlaybackIntent())
     }
 
     @discardableResult
     func playSearchResult(for query: String) async throws -> Song {
-        let trimmedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedQuery.isEmpty else { throw AppIntentsError.noResults(query: query) }
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { throw AppIntentsError.noResults(query: query) }
         let (playerService, client) = try await self.preparePlayback()
         let reservation = playerService.reserveMusicPlaybackIntent()
-        guard let song = try await Self.bestSong(in: client.searchSongs(query: trimmedQuery)) else {
-            throw AppIntentsError.noResults(query: trimmedQuery)
-        }
-        guard self.isMusicEnabled() else {
-            throw AppIntentsError.musicDisabled
-        }
-        guard let intent = playerService.claimMusicPlaybackIntent(reservation) else {
-            throw AppIntentsError.playbackFailed(title: song.title)
-        }
-        await self.startRadio(from: song, playerService: playerService, intent: intent)
+        guard let song = try await Self.bestSong(in: client.search(trimmed, filter: .songs).songs) else { throw AppIntentsError.noResults(query: trimmed) }
+        try self.requireMusic()
+        guard let intent = playerService.claimMusicPlaybackIntent(reservation) else { throw AppIntentsError.playbackFailed(title: song.title) }
+        await playerService.playWithRadio(song: song, intent: intent)
         return song
     }
 
-    private func startRadio(from song: Song, playerService: PlayerService, intent: MusicPlaybackIntent) async {
-        self.logger.info("Playing song \(song.videoId)")
-        await playerService.playWithRadio(song: song, intent: intent)
-    }
-
     func play(playlist: Playlist) async throws {
-        guard self.isMusicEnabled() else { throw AppIntentsError.musicDisabled }
-        if LikedMusicPlaylist.matches(id: playlist.id) {
-            guard await self.waitUntilReady() else { throw AppIntentsError.notReady }
-            guard self.isMusicEnabled() else { throw AppIntentsError.musicDisabled }
-            guard self.isSignedIn else { throw AppIntentsError.signInRequired }
-        }
-        let (playerService, client) = try await self.preparePlayback()
-        self.logger.info("Playing playlist \(playlist.id)")
+        let (playerService, client) = try await self.preparePlayback(requiresSignIn: LikedMusicPlaylist.matches(id: playlist.id))
         let started = await withCheckedContinuation { continuation in
-            PlaylistPlaybackActions.playPlaylist(playlist, client: client, playerService: playerService) { started in
-                continuation.resume(returning: started)
-            }
+            PlaylistPlaybackActions.playPlaylist(playlist, client: client, playerService: playerService) { continuation.resume(returning: $0) }
         }
         guard started else { throw AppIntentsError.playbackFailed(title: playlist.title) }
     }
 
     func play(album: Album) async throws {
         let (playerService, client) = try await self.preparePlayback()
-        self.logger.info("Playing album \(album.id)")
         let started = await withCheckedContinuation { continuation in
-            AlbumPlaybackActions.playAlbum(album, client: client, playerService: playerService) { started in
-                continuation.resume(returning: started)
-            }
+            AlbumPlaybackActions.playAlbum(album, client: client, playerService: playerService) { continuation.resume(returning: $0) }
         }
         guard started else { throw AppIntentsError.playbackFailed(title: album.title) }
     }
@@ -245,40 +184,49 @@ final class AppIntentsBridge {
         songs.first { $0.isPlayable && !$0.videoId.isEmpty }
     }
 
+    var knownPlaylists: [Playlist] {
+        let library = self.library.playablePlaylists.filter { !LikedMusicPlaylist.matches(id: $0.id) }
+        return self.isSignedIn ? [LikedMusicPlaylist.playlist] + library : library
+    }
+
     func searchSongs(matching query: String) async throws -> [Song] {
-        guard self.isMusicEnabled() else { return [] }
-        let trimmedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedQuery.isEmpty, let client else { return [] }
-        let songs = try await client.searchSongs(query: trimmedQuery)
-        guard self.isMusicEnabled() else { return [] }
-        return songs.filter(\.isPlayable)
+        try await self.search(query) { try await $0.search($1, filter: .songs).songs.filter(\.isPlayable) }
     }
 
-    func searchPlaylists(matching query: String) async throws -> [Playlist] {
-        guard self.isMusicEnabled() else { return [] }
-        let trimmedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedQuery.isEmpty, let client else { return [] }
-        let results = try await client.searchPlaylists(query: trimmedQuery)
-        guard self.isMusicEnabled() else { return [] }
-        return results.playlists
+    func playlists(matching query: String) async throws -> [Playlist] {
+        let found = try await self.search(query) { try await $0.search($1, filter: .playlists).playlists }
+        return Self.merge(self.knownPlaylists.filter { Self.title($0.title, matches: query) }, found, id: \.id)
     }
 
-    func searchAlbums(matching query: String) async throws -> [Album] {
-        guard self.isMusicEnabled() else { return [] }
-        let trimmedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedQuery.isEmpty, let client else { return [] }
-        let results = try await client.searchAlbums(query: trimmedQuery)
-        guard self.isMusicEnabled() else { return [] }
-        return results.albums.filter(\.hasNavigableId)
+    func albums(matching query: String) async throws -> [Album] {
+        let found = try await self.search(query) { try await $0.search($1, filter: .albums).albums.filter(\.hasNavigableId) }
+        let saved = self.library.playableAlbums.filter { Self.title($0.title, matches: query) || Self.title($0.artistsDisplay, matches: query) }
+        return Self.merge(saved, found, id: \.id)
+    }
+
+    private func search<Item>(_ query: String, _ fetch: (any YTMusicClientProtocol, String) async throws -> [Item]) async throws -> [Item] {
+        let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard self.environment.isMusicEnabled(), !query.isEmpty, let client else { return [] }
+        let results = try await fetch(client, query)
+        return self.environment.isMusicEnabled() ? results : []
+    }
+
+    static func title(_ title: String, matches query: String) -> Bool {
+        let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        return !query.isEmpty && title.range(of: query, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+    }
+
+    private static func merge<Item>(_ preferred: [Item], _ others: [Item], id: (Item) -> String) -> [Item] {
+        var seen = Set(preferred.map(id))
+        return preferred + others.filter { seen.insert(id($0)).inserted }
     }
 
     func song(videoId: String) async -> Song? {
-        guard self.isMusicEnabled() else { return nil }
+        guard self.environment.isMusicEnabled() else { return nil }
         if let queued = self.playerService?.queue.first(where: { $0.videoId == videoId }) {
             return queued
         }
         let song = try? await self.client?.getSong(videoId: videoId)
-        guard self.isMusicEnabled() else { return nil }
-        return song
+        return self.environment.isMusicEnabled() ? song : nil
     }
 }

@@ -24,9 +24,9 @@ struct WebPlaybackAudioOutputTests {
     func explicitPauseReleasesOutput() throws {
         for action in [
             "video.paused = true; emit('pause');",
-            "video.ended = true; window.__kasetPlaybackSuppressed = true; emit('pause');",
+            "video.ended = true; window.__kasetLoad.playing = false; emit('pause');",
             "video.ended = true; video.paused = true; \(WebPlaybackDocumentGeneration.mediaSuppressionScript)",
-            "video.ended = true; video.paused = true; \(SingletonPlayerWebView.seekAndPauseScript(to: 0))",
+            "video.ended = true; \(MusicPageScript.pause)",
         ] {
             let context = try Self.makeContext()
             context.evaluateScript("emit('playing'); \(action)")
@@ -40,8 +40,8 @@ struct WebPlaybackAudioOutputTests {
 
     @Test("Deferred playback and blocked autoplay never open output")
     func deferredPlaybackDoesNotOpenOutput() throws {
-        for flag in ["__kasetPlaybackSuppressed", "__kasetBlockAutoplay"] {
-            let context = try Self.makeContext(setup: "window.\(flag) = true; window.__kasetAutoplayPending = true;")
+        for load in ["null", "{ token: 't', playing: false }"] {
+            let context = try Self.makeContext(setup: "window.__kasetLoad = \(load);")
             context.evaluateScript("emit('loadstart'); emit('play'); emit('playing');")
 
             #expect(context.evaluateScript("contexts.length").toInt32() == 0)
@@ -51,7 +51,7 @@ struct WebPlaybackAudioOutputTests {
 
     @Test("An abandoned autoplay or finished queue releases its output after a bounded wait")
     func abandonedPlaybackReleasesOutput() throws {
-        let startup = try Self.makeContext(setup: "window.__kasetAutoplayPending = true;")
+        let startup = try Self.makeContext()
         startup.evaluateScript("runTimers();")
         #expect(startup.evaluateScript("contexts[0].state").toString() == "closed")
 
@@ -142,6 +142,7 @@ struct WebPlaybackAudioOutputTests {
 
     private static let harness = """
     var window = this;
+    window.__kasetLoad = { token: 't', playing: true };
     var contexts = [];
     var timers = new Map();
     var nextTimer = 0;

@@ -3,37 +3,31 @@ import SwiftUI
 
 struct NavigationSwipeTracker: Equatable {
     static let completionDistance: CGFloat = 140
-
     static let decisionSlop: CGFloat = 8
 
     enum Phase {
-        case began
-        case changed
-        case ended
-        case cancelled
+        case began, changed, ended, cancelled
     }
 
     enum Outcome: Equatable {
-        case passThrough
+        case passThrough, completed, cancelled
         case tracking(progress: CGFloat)
-        case completed
-        case cancelled
     }
 
     private enum State: Equatable {
-        case idle
+        case idle, rejected
         case deciding(dx: CGFloat, dy: CGFloat)
         case tracking(offset: CGFloat)
-        case rejected
     }
 
     private var state: State = .idle
 
     var isTracking: Bool {
         if case .tracking = self.state {
-            return true
+            true
+        } else {
+            false
         }
-        return false
     }
 
     mutating func handle(_ phase: Phase, dx: CGFloat, dy: CGFloat, canGoBack: Bool) -> Outcome {
@@ -102,9 +96,9 @@ struct NavigationSwipeTracker: Equatable {
     }
 }
 
-struct NavigationSwipeBackAction: @unchecked Sendable {
-    let canGoBack: @MainActor () -> Bool
-    let goBack: @MainActor () -> Void
+struct NavigationSwipeBackAction: Sendable {
+    let canGoBack: @MainActor @Sendable () -> Bool
+    let goBack: @MainActor @Sendable () -> Void
 }
 
 extension EnvironmentValues {
@@ -142,11 +136,13 @@ private struct SwipeBackNavigationDestinationModifier<D: Hashable, Destination: 
     let destination: (D) -> Destination
 
     @Environment(\.navigationSwipeBackAction) private var swipeBackAction
+    @Environment(\.playerBarNavigationAction) private var playerBarNavigationAction
 
     func body(content: Content) -> some View {
         content.navigationDestination(for: D.self) { value in
             self.destination(value)
                 .navigationSwipeBackTarget(self.swipeBackAction)
+                .environment(\.playerBarNavigationAction, self.playerBarNavigationAction)
         }
     }
 }
@@ -163,13 +159,9 @@ private struct NavigationSwipeBackTargetModifier: ViewModifier {
             .environment(\.navigationSwipeBackAction, self.action)
             .background {
                 if let action = self.action, self.settings.swipeToGoBackEnabled, !self.isSuspended {
-                    NavigationSwipeTarget(
-                        canGoBack: action.canGoBack,
-                        onProgress: { self.progress = $0 },
-                        onGoBack: action.goBack
-                    )
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
+                    NavigationSwipeTarget(action: action) { self.progress = $0 }
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
                 }
             }
             .overlay {
@@ -222,50 +214,40 @@ private struct NavigationSwipeIndicator: View {
 }
 
 private struct NavigationSwipeTarget: NSViewRepresentable {
-    let canGoBack: @MainActor () -> Bool
+    let action: NavigationSwipeBackAction
     let onProgress: @MainActor (CGFloat?) -> Void
-    let onGoBack: @MainActor () -> Void
 
     func makeNSView(context _: Context) -> NavigationSwipeTargetView {
         let view = NavigationSwipeTargetView(frame: .zero)
-        self.update(view)
+        (view.action, view.onProgress) = (self.action, self.onProgress)
         NavigationSwipeMonitor.shared.register(view)
         return view
     }
 
     func updateNSView(_ view: NavigationSwipeTargetView, context _: Context) {
-        self.update(view)
+        (view.action, view.onProgress) = (self.action, self.onProgress)
     }
 
     static func dismantleNSView(_ view: NavigationSwipeTargetView, coordinator _: ()) {
         view.onProgress?(nil)
         NavigationSwipeMonitor.shared.unregister(view)
     }
-
-    private func update(_ view: NavigationSwipeTargetView) {
-        view.canGoBack = self.canGoBack
-        view.onProgress = self.onProgress
-        view.onGoBack = self.onGoBack
-    }
 }
 
-@MainActor
 final class NavigationSwipeTargetView: NSView {
-    var canGoBack: (@MainActor () -> Bool)?
+    var action: NavigationSwipeBackAction?
     var onProgress: (@MainActor (CGFloat?) -> Void)?
-    var onGoBack: (@MainActor () -> Void)?
+
+    var canGoBack: Bool {
+        self.action?.canGoBack() ?? false
+    }
 
     override func hitTest(_: NSPoint) -> NSView? {
         nil
     }
 
     func contains(_ event: NSEvent) -> Bool {
-        guard let window = self.window,
-              event.window === window,
-              !self.isHiddenOrHasHiddenAncestor
-        else {
-            return false
-        }
+        guard let window, event.window === window, !self.isHiddenOrHasHiddenAncestor else { return false }
         return self.bounds.contains(self.convert(event.locationInWindow, from: nil))
     }
 }
@@ -321,102 +303,65 @@ final class NavigationSwipeMonitor {
 
     private func handleThreeFingerSwipe(_ event: NSEvent) -> Bool {
         let followsTrackedSwipe = self.lastTrackedBack.map { ContinuousClock.now - $0 < .seconds(1) } ?? false
-        guard event.deltaX < 0,
-              !self.tracker.isTracking,
-              !followsTrackedSwipe,
-              let target = self.target(for: event, needsBack: true)
-        else {
-            return false
-        }
-        target.onGoBack?()
+        guard event.deltaX < 0, !self.tracker.isTracking, !followsTrackedSwipe, let target = self.target(for: event, needsBack: true)
+        else { return false }
+        target.action?.goBack()
         return true
     }
 
     private func handleScroll(_ event: NSEvent) -> Bool {
         if event.momentumPhase != [] {
             let swallows = self.swallowsMomentum
-            if event.momentumPhase.contains(.ended) || event.momentumPhase.contains(.cancelled) {
+            if !event.momentumPhase.isDisjoint(with: [.ended, .cancelled]) {
                 self.swallowsMomentum = false
             }
             return swallows
         }
-        guard NSEvent.isSwipeTrackingFromScrollEventsEnabled,
-              event.hasPreciseScrollingDeltas,
-              let phase = Self.phase(of: event)
-        else {
-            return false
-        }
-
+        guard NSEvent.isSwipeTrackingFromScrollEventsEnabled, event.hasPreciseScrollingDeltas, let phase = Self.phase(of: event)
+        else { return false }
         if phase == .began {
-            self.swallowsMomentum = false
-            self.contentSawGesture = false
+            (self.swallowsMomentum, self.contentSawGesture) = (false, false)
             self.activeTarget = self.target(for: event, needsBack: true)
         }
         guard let target = self.activeTarget else { return false }
-
         let sign: CGFloat = event.isDirectionInvertedFromDevice ? 1 : -1
-        let canGoBack = phase == .began
-            && (target.canGoBack?() ?? false)
-            && !Self.scrollRoomExists(under: event)
-        let outcome = self.tracker.handle(
-            phase,
-            dx: event.scrollingDeltaX * sign,
-            dy: event.scrollingDeltaY,
-            canGoBack: canGoBack
-        )
+        let canGoBack = phase == .began && target.canGoBack && !Self.scrollRoomExists(under: event)
+        let outcome = self.tracker.handle(phase, dx: event.scrollingDeltaX * sign, dy: event.scrollingDeltaY, canGoBack: canGoBack)
+        return self.apply(outcome, to: target)
+    }
 
-        switch outcome {
-        case .passThrough:
-            self.contentSawGesture = true
-            return false
-        case let .tracking(progress):
+    private func apply(_ outcome: NavigationSwipeTracker.Outcome, to target: NavigationSwipeTargetView) -> Bool {
+        if case let .tracking(progress) = outcome {
             target.onProgress?(progress)
             return true
-        case .completed:
-            target.onProgress?(nil)
-            target.onGoBack?()
-            self.lastTrackedBack = .now
-            self.swallowsMomentum = true
-            self.activeTarget = nil
-            return true
-        case .cancelled:
-            target.onProgress?(nil)
-            self.swallowsMomentum = true
-            self.activeTarget = nil
-            return !self.contentSawGesture
         }
+        guard outcome != .passThrough else {
+            self.contentSawGesture = true
+            return false
+        }
+        target.onProgress?(nil)
+        (self.swallowsMomentum, self.activeTarget) = (true, nil)
+        guard outcome == .completed else { return !self.contentSawGesture }
+        target.action?.goBack()
+        self.lastTrackedBack = .now
+        return true
     }
 
     private func target(for event: NSEvent, needsBack: Bool) -> NavigationSwipeTargetView? {
         self.targets
             .compactMap(\.view)
-            .filter { $0.contains(event) && (!needsBack || ($0.canGoBack?() ?? false)) }
+            .filter { $0.contains(event) && (!needsBack || $0.canGoBack) }
             .min { $0.bounds.width * $0.bounds.height < $1.bounds.width * $1.bounds.height }
     }
 
     private static func phase(of event: NSEvent) -> NavigationSwipeTracker.Phase? {
-        if event.phase.contains(.began) {
-            return .began
-        }
-        if event.phase.contains(.changed) {
-            return .changed
-        }
-        if event.phase.contains(.ended) {
-            return .ended
-        }
-        if event.phase.contains(.cancelled) {
-            return .cancelled
-        }
-        return nil
+        let phases: [(NSEvent.Phase, NavigationSwipeTracker.Phase)] = [(.began, .began), (.changed, .changed), (.ended, .ended), (.cancelled, .cancelled)]
+        return phases.first { event.phase.contains($0.0) }?.1
     }
 
     private static func scrollRoomExists(under event: NSEvent) -> Bool {
         guard let contentView = event.window?.contentView else { return false }
-        return Self.scrollRoomExists(
-            in: contentView,
-            at: event.locationInWindow,
-            towardLeadingEdge: event.isDirectionInvertedFromDevice
-        )
+        return Self.scrollRoomExists(in: contentView, at: event.locationInWindow, towardLeadingEdge: event.isDirectionInvertedFromDevice)
     }
 
     private static func scrollRoomExists(

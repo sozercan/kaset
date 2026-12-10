@@ -1439,7 +1439,7 @@ by, and Music metadata provided by.
 
 Kaset's [Song model](../Sources/Kaset/Models/Song.swift),
 [SongMetadataParser](../Sources/Kaset/Services/API/Parsers/SongMetadataParser.swift),
-and [song context menus](../Sources/Kaset/Views/SharedViews/SongContextMenus.swift)
+and [song context menus](../Sources/Kaset/Views/SharedViews/SongContextMenu.swift)
 do not expose credits. The browse ID comes from navigation and cannot be
 constructed from the video ID. Credit titles can be localized or unfamiliar;
 the observed four roles are not an exhaustive schema. Credits require a
@@ -1591,8 +1591,8 @@ including `ZZ` for Global.
 The [Japan request](#charts-femusic_charts) returned HTTP 200, explicitly
 selected `JP`, 40 list rows, and two carousels. Country selection is separate
 from `context.client.gl`, which the app currently sets to US.
-[ChartsViewModel](../Sources/Kaset/ViewModels/ChartsViewModel.swift) and
-[ChartsView](../Sources/Kaset/Views/ChartsView.swift) have no country selection;
+The Charts feed ([PagedViewModel](../Sources/Kaset/ViewModels/PagedViewModel.swift) and
+[MusicFeedView](../Sources/Kaset/Views/MusicFeedView.swift)) has no country selection;
 `getCharts` has no country argument or country-specific state.
 
 The read-only form handling verified here applies only to Charts. Home and
@@ -1656,7 +1656,7 @@ the response claims above come from the live probes.
 
 ## Using the API Explorer
 
-The SwiftPM `api-explorer` executable (`Sources/APIExplorer/main.swift`) provides comprehensive exploration of both public and authenticated API endpoints.
+The SwiftPM `api-explorer` executable (`Sources/APIExplorer/`; commands are declared in `CLI.swift` and `CLITables.swift`) provides comprehensive exploration of both public and authenticated API endpoints.
 
 ### Basic Usage
 
