@@ -80,7 +80,7 @@ final class MiniPlayerWindowController: NSObject, NSWindowDelegate {
         frame.size = size
         guard animated else {
             self.animationTargetFrame = nil
-            window.setFrame(frame, display: true)
+            Self.setFrameImmediately(frame, on: window)
             return
         }
         self.animationTargetFrame = frame
@@ -101,9 +101,13 @@ final class MiniPlayerWindowController: NSObject, NSWindowDelegate {
         self.animationTargetFrame = nil
         let current = window.frame
         let rebased = NSRect(x: current.minX, y: current.maxY - target.height, width: target.width, height: target.height)
+        Self.setFrameImmediately(rebased, on: window)
+    }
+
+    private static func setFrameImmediately(_ frame: NSRect, on window: NSWindow) {
         NSAnimationContext.runAnimationGroup { context in
             context.duration = 0
-            window.animator().setFrame(rebased, display: true)
+            window.animator().setFrame(frame, display: true)
         }
     }
 
