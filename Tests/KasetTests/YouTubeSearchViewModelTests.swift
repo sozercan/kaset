@@ -13,10 +13,12 @@ struct YouTubeSearchViewModelTests {
         self.viewModel = YouTubeSearchViewModel(client: self.client, historyStore: YouTubeSearchHistoryStore(defaults: defaults))
     }
 
-    @Test("Search records the query, loads results, and pages with the continuation")
+    @Test("Search records the query, loads results, and pages without duplicate videos")
     func searchAndPage() async {
         self.client.searchResponse = YouTubeSearchResponse(videos: MockYouTubeClient.makeVideos(count: 2), next: "more")
-        self.client.searchContinuations["more"] = YouTubeSearchResponse(videos: [MockYouTubeClient.makeVideo(videoId: "video-2")])
+        self.client.searchContinuations["more"] = YouTubeSearchResponse(videos: ["video-1", "video-2", "video-2"].map {
+            MockYouTubeClient.makeVideo(videoId: $0)
+        })
         self.viewModel.query = "  swift  "
 
         await self.viewModel.search()

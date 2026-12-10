@@ -13,9 +13,14 @@ struct YouTubeSearchResponse {
     }
 
     mutating func append(_ page: YouTubeSearchResponse) {
-        self.videos += page.videos.filter { video in !self.videos.contains { $0.videoId == video.videoId } }
-        self.channels += page.channels.filter { channel in !self.channels.contains { $0.channelId == channel.channelId } }
-        self.playlists += page.playlists.filter { playlist in !self.playlists.contains { $0.playlistId == playlist.playlistId } }
+        self.videos = Self.merge(self.videos, page.videos, id: \.videoId)
+        self.channels = Self.merge(self.channels, page.channels, id: \.channelId)
+        self.playlists = Self.merge(self.playlists, page.playlists, id: \.playlistId)
         self.next = page.next
+    }
+
+    private static func merge<Item>(_ existing: [Item], _ incoming: [Item], id: (Item) -> String) -> [Item] {
+        var seen = Set(existing.map(id))
+        return existing + incoming.filter { seen.insert(id($0)).inserted }
     }
 }
