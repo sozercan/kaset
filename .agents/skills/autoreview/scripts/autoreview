@@ -5516,6 +5516,8 @@ def load_codex_inference_route(
         refuse("profile or base URL overrides cannot be projected as one inference route")
     if provider_id in {"openai", "ollama", "lmstudio", "amazon-bedrock", "amazon-bedrock-runtime"}:
         refuse("command authentication requires a distinct named provider")
+    if provider_id == DOWNSTREAM_OPENAI_HTTP_PROVIDER:
+        refuse(f"provider name {provider_id} is reserved for the autoreview openai_base_url route")
     provider = providers.get(provider_id) if isinstance(providers, dict) else None
     extra_fields = {
         "experimental_bearer_token", "supports_standalone_web_search",

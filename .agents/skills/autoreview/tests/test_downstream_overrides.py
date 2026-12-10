@@ -210,6 +210,39 @@ class DownstreamOverrideTests(unittest.TestCase):
                 )
 
 
+    def test_codex_route_refuses_reserved_internal_provider_name(self) -> None:
+        provider = AUTOREVIEW.DOWNSTREAM_OPENAI_HTTP_PROVIDER
+        with tempfile.TemporaryDirectory() as tempdir:
+            root = Path(tempdir)
+            repo = root / "repo"
+            repo.mkdir()
+            external_home = root / "host" / ".codex"
+            external_home.mkdir(parents=True)
+            (external_home / "config.toml").write_text(
+                (
+                    f'model_provider = "{provider}"\n'
+                    "\n"
+                    f"[model_providers.{provider}]\n"
+                    'base_url = "https://api.example.com/v1"\n'
+                ),
+                encoding="utf-8",
+            )
+            for selection in (
+                {"overrides": (f"model_provider={provider}",)},
+                {"overrides": (), "hostname": "api.example.com"},
+            ):
+                with (
+                    self.subTest(selection=selection),
+                    mock.patch.dict(
+                        os.environ, {"CODEX_HOME": str(external_home)}, clear=True
+                    ),
+                    mock.patch.object(
+                        AUTOREVIEW, "validate_codex_route_config", return_value=None
+                    ),
+                    self.assertRaisesRegex(SystemExit, "reserved"),
+                ):
+                    AUTOREVIEW.load_codex_inference_route(repo, **selection)
+
     def project_trust_flag(self, repo: Path) -> str:
         flags = AUTOREVIEW.codex_config_isolation_flags(repo, repo / "runtime")
         trust = [flag for flag in flags if flag.startswith("projects")]
