@@ -70,7 +70,7 @@ struct MiniPlayerWindow: View {
                 Group {
                     switch self.detailPane {
                     case .queue:
-                        NowPlayingQueueView()
+                        NowPlayingQueueView(style: .compact)
                     case .lyrics:
                         self.lyrics.accessibilityIdentifier(AccessibilityID.MiniPlayer.lyricsView)
                     }
