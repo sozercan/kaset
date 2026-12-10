@@ -21,12 +21,11 @@ Typical symptoms: playback starts, stops, or advances unexpectedly; API calls re
 
 - `docs/testing.md`
 - `docs/playback.md`
-- `Sources/Kaset/Views/MiniPlayerWebView.swift`
-- `Sources/Kaset/Views/SingletonPlayerWebView+ObserverScript.swift`
-- `Sources/Kaset/Views/SingletonPlayerWebView+NavigationState.swift`
-- `Sources/Kaset/Views/SingletonPlayerWebView+QueueInjection.swift`
+- `Sources/Kaset/Views/SingletonPlayerWebView.swift`
+- `Sources/Kaset/Services/WebKit/MusicObserverScript.swift`
+- `Sources/Kaset/Services/WebKit/MusicPageScript.swift`
+- `Sources/Kaset/Services/WebKit/MusicQueueInjectionScript.swift`
 - `Sources/Kaset/Services/Player/PlayerService.swift`
-- `Sources/Kaset/Services/Player/PlayerService+WebPlaybackIdentity.swift`
-- `Sources/Kaset/Services/Player/PlayerService+WebQueueSync.swift`
-- `Sources/Kaset/Services/Player/PlayerService+QueueNavigationRecovery.swift`
+- `Sources/Kaset/Services/Player/MusicTransport.swift`
+- `Sources/Kaset/Services/Player/MusicWebSync.swift`
 - `Sources/Kaset/Services/WebKit/WebKitManager.swift`

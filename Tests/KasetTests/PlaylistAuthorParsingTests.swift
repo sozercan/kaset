@@ -6,7 +6,7 @@ import Testing
 struct PlaylistAuthorParsingTests {
     @Test("Extracts creator from structured runs while dropping localized counts")
     func extractsCreatorWithoutLocalizedCounts() {
-        let linkedRuns: [[String: Any]] = [
+        let linkedRuns: [JSON] = [
             ["text": "Playlist"],
             ["text": " • "],
             [
@@ -26,143 +26,143 @@ struct PlaylistAuthorParsingTests {
             ["text": "42 şarkı"],
         ]
 
-        let linked = ParsingHelpers.extractPlaylistAuthor(from: linkedRuns)
+        let linked = MusicItemParser.playlistAuthor(runs: linkedRuns)
         #expect(linked?.name == "DJ Nova")
         #expect(linked?.id == "UCcreator123")
         #expect(linked?.hasNavigableId == true)
 
-        let plainCreatorRuns: [[String: Any]] = [
+        let plainCreatorRuns: [JSON] = [
             ["text": "Playlist"],
             ["text": " • "],
             ["text": "Kaset Curated"],
             ["text": " • "],
             ["text": "120 canciones"],
         ]
-        let plain = ParsingHelpers.extractPlaylistAuthor(from: plainCreatorRuns)
+        let plain = MusicItemParser.playlistAuthor(runs: plainCreatorRuns)
         #expect(plain?.name == "Kaset Curated")
 
-        let countOnlyRuns: [[String: Any]] = [
+        let countOnlyRuns: [JSON] = [
             ["text": "Playlist"],
             ["text": " • "],
             ["text": "25 曲"],
         ]
-        #expect(ParsingHelpers.extractPlaylistAuthor(from: countOnlyRuns) == nil)
+        #expect(MusicItemParser.playlistAuthor(runs: countOnlyRuns) == nil)
 
-        let numericCreatorRuns: [[String: Any]] = [
+        let numericCreatorRuns: [JSON] = [
             ["text": "Playlist"],
             ["text": " • "],
             ["text": "DJ 123"],
             ["text": " • "],
             ["text": "42 songs"],
         ]
-        #expect(ParsingHelpers.extractPlaylistAuthor(from: numericCreatorRuns)?.name == "DJ 123")
+        #expect(MusicItemParser.playlistAuthor(runs: numericCreatorRuns)?.name == "DJ 123")
 
-        let numericLeadingCreatorRuns: [[String: Any]] = [
+        let numericLeadingCreatorRuns: [JSON] = [
             ["text": "Playlist"],
             ["text": " • "],
             ["text": "123 Records"],
             ["text": " • "],
             ["text": "42 songs"],
         ]
-        #expect(ParsingHelpers.extractPlaylistAuthor(from: numericLeadingCreatorRuns)?.name == "123 Records")
+        #expect(MusicItemParser.playlistAuthor(runs: numericLeadingCreatorRuns)?.name == "123 Records")
 
-        let numericLeadingFinalCreatorRuns: [[String: Any]] = [
+        let numericLeadingFinalCreatorRuns: [JSON] = [
             ["text": "Playlist"],
             ["text": " • "],
             ["text": "123 Records"],
         ]
-        #expect(ParsingHelpers.extractPlaylistAuthor(from: numericLeadingFinalCreatorRuns)?.name == "123 Records")
+        #expect(MusicItemParser.playlistAuthor(runs: numericLeadingFinalCreatorRuns)?.name == "123 Records")
 
-        let magnitudeCountOnlyRuns: [[String: Any]] = [
+        let magnitudeCountOnlyRuns: [JSON] = [
             ["text": "Lista de reproducción"],
             ["text": " • "],
             ["text": "1,2 mil canciones"],
         ]
-        #expect(ParsingHelpers.extractPlaylistAuthor(from: magnitudeCountOnlyRuns) == nil)
+        #expect(MusicItemParser.playlistAuthor(runs: magnitudeCountOnlyRuns) == nil)
 
-        let narrowSpaceCountOnlyRuns: [[String: Any]] = [
+        let narrowSpaceCountOnlyRuns: [JSON] = [
             ["text": "Lista de reproducción"],
             ["text": " • "],
             ["text": "1\u{202F}234 canciones"],
         ]
-        #expect(ParsingHelpers.extractPlaylistAuthor(from: narrowSpaceCountOnlyRuns) == nil)
+        #expect(MusicItemParser.playlistAuthor(runs: narrowSpaceCountOnlyRuns) == nil)
     }
 
     @Test("Handles embedded separators, localized CJK playlist labels, and artist carousel playlists")
     func handlesEmbeddedSeparatorsAndLocalizedLabels() {
-        let embeddedRun: [[String: Any]] = [
+        let embeddedRun: [JSON] = [
             ["text": "Playlist · Kaset Curated · 120 canciones"],
         ]
-        #expect(ParsingHelpers.extractPlaylistAuthor(from: embeddedRun)?.name == "Kaset Curated")
+        #expect(MusicItemParser.playlistAuthor(runs: embeddedRun)?.name == "Kaset Curated")
     }
 
     @Test("Normalizes mixed run boundaries while preserving creator punctuation")
     func normalizesMixedRunBoundaries() {
-        let mixedTrailingCountRuns: [[String: Any]] = [
+        let mixedTrailingCountRuns: [JSON] = [
             ["text": "Playlist"],
             ["text": " • "],
             ["text": "Kaset Curated · 120 canciones"],
         ]
-        #expect(ParsingHelpers.extractPlaylistAuthor(from: mixedTrailingCountRuns)?.name == "Kaset Curated")
+        #expect(MusicItemParser.playlistAuthor(runs: mixedTrailingCountRuns)?.name == "Kaset Curated")
 
-        let mixedLeadingLabelRuns: [[String: Any]] = [
+        let mixedLeadingLabelRuns: [JSON] = [
             ["text": "Playlist · Kaset Curated"],
             ["text": " • "],
             ["text": "120 canciones"],
         ]
-        #expect(ParsingHelpers.extractPlaylistAuthor(from: mixedLeadingLabelRuns)?.name == "Kaset Curated")
+        #expect(MusicItemParser.playlistAuthor(runs: mixedLeadingLabelRuns)?.name == "Kaset Curated")
 
-        let mixedPunctuatedRuns: [[String: Any]] = [
+        let mixedPunctuatedRuns: [JSON] = [
             ["text": "Playlist · DJ · Nova"],
             ["text": " • "],
             ["text": "120 canciones"],
         ]
-        #expect(ParsingHelpers.extractPlaylistAuthor(from: mixedPunctuatedRuns)?.name == "DJ · Nova")
+        #expect(MusicItemParser.playlistAuthor(runs: mixedPunctuatedRuns)?.name == "DJ · Nova")
     }
 
     @Test("Handles punctuated creators, localized CJK playlist labels, and artist carousel playlists")
     func handlesLocalizedLabelsAndArtistCarouselPlaylists() throws {
-        let punctuatedCreatorRuns: [[String: Any]] = [
+        let punctuatedCreatorRuns: [JSON] = [
             ["text": "DJ · Nova"],
             ["text": " • "],
             ["text": "42 songs"],
         ]
-        #expect(ParsingHelpers.extractPlaylistAuthor(from: punctuatedCreatorRuns)?.name == "DJ · Nova")
+        #expect(MusicItemParser.playlistAuthor(runs: punctuatedCreatorRuns)?.name == "DJ · Nova")
 
-        let creatorOnlyPunctuatedRun: [[String: Any]] = [
+        let creatorOnlyPunctuatedRun: [JSON] = [
             ["text": "DJ · Nova"],
         ]
-        #expect(ParsingHelpers.extractPlaylistAuthor(from: creatorOnlyPunctuatedRun)?.name == "DJ · Nova")
+        #expect(MusicItemParser.playlistAuthor(runs: creatorOnlyPunctuatedRun)?.name == "DJ · Nova")
 
-        let japaneseCountOnly: [[String: Any]] = [
+        let japaneseCountOnly: [JSON] = [
             ["text": "プレイリスト"],
             ["text": " • "],
             ["text": "25 曲"],
         ]
-        #expect(ParsingHelpers.extractPlaylistAuthor(from: japaneseCountOnly) == nil)
+        #expect(MusicItemParser.playlistAuthor(runs: japaneseCountOnly) == nil)
 
-        let japaneseWithCreator: [[String: Any]] = [
+        let japaneseWithCreator: [JSON] = [
             ["text": "プレイリスト"],
             ["text": " • "],
             ["text": "DJ Haru"],
             ["text": " • "],
             ["text": "25 曲"],
         ]
-        #expect(ParsingHelpers.extractPlaylistAuthor(from: japaneseWithCreator)?.name == "DJ Haru")
+        #expect(MusicItemParser.playlistAuthor(runs: japaneseWithCreator)?.name == "DJ Haru")
 
-        let chineseCountOnly: [[String: Any]] = [
+        let chineseCountOnly: [JSON] = [
             ["text": "播放列表"],
             ["text": " • "],
             ["text": "18 首歌曲"],
         ]
-        #expect(ParsingHelpers.extractPlaylistAuthor(from: chineseCountOnly) == nil)
+        #expect(MusicItemParser.playlistAuthor(runs: chineseCountOnly) == nil)
 
-        let chineseWithCreator: [[String: Any]] = [
+        let chineseWithCreator: [JSON] = [
             ["text": "歌单"],
             ["text": " • "],
             ["text": "Studio Lin"],
         ]
-        #expect(ParsingHelpers.extractPlaylistAuthor(from: chineseWithCreator)?.name == "Studio Lin")
+        #expect(MusicItemParser.playlistAuthor(runs: chineseWithCreator)?.name == "Studio Lin")
 
         let legacyFlattened = ParsingHelpers.normalizedLegacyPlaylistAuthorName("Test User • 145 songs")
         #expect(legacyFlattened == "Test User")
@@ -171,7 +171,7 @@ struct PlaylistAuthorParsingTests {
         #expect(ParsingHelpers.normalizedLegacyPlaylistAuthorName("Playlist • DJ · Nova • 145 songs") == "DJ · Nova")
         #expect(ParsingHelpers.normalizedLegacyPlaylistAuthorName("Playlist • 25 曲") == nil)
 
-        let artistResponse: [String: Any] = [
+        let artistResponse: JSON = [
             "header": [
                 "musicImmersiveHeaderRenderer": [
                     "title": ["runs": [["text": "Sample Artist"]]],

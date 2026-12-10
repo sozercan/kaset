@@ -205,7 +205,7 @@ struct PlaylistPlaybackActionsTests {
             playerService: playerService
         )
         try? await Task.sleep(for: .milliseconds(30))
-        playerService.clearPlaybackForGuestStartup()
+        playerService.session.clearPlaybackForGuestStartup()
         try? await Task.sleep(for: .milliseconds(250))
 
         #expect(playerService.queue.isEmpty)
@@ -242,13 +242,13 @@ struct PlaylistPlaybackActionsTests {
             videoId: "replacement"
         )
         await playerService.playQueue([replacement], startingAt: 0)
-        let replacementEntryIDs = playerService.queueEntryIDs
+        let replacementEntryIDs = playerService.queueEntries.map(\.id)
 
         await releaseRequest.open()
         await playlistTask.value
 
         #expect(playerService.queue == [replacement])
-        #expect(playerService.queueEntryIDs == replacementEntryIDs)
+        #expect(playerService.queueEntries.map(\.id) == replacementEntryIDs)
         #expect(playerService.currentTrack?.videoId == replacement.videoId)
     }
 

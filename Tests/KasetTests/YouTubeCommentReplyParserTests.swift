@@ -6,88 +6,47 @@ import Testing
 struct YouTubeCommentReplyParserTests {
     @Test("Reads reply params, and a reply's mention, from the toolbar surface")
     func readsReplyParamsAndMention() throws {
-        func replyCommand(editableText: [String: Any]?) -> [String: Any] {
-            var dialog: [String: Any] = [
-                "placeholderText": ["runs": [["text": "Add a reply..."]]],
-                "replyButton": [
-                    "buttonRenderer": [
-                        "serviceEndpoint": [
-                            "createCommentReplyEndpoint": ["createReplyParams": "reply-params"],
-                        ],
-                    ],
-                ],
-            ]
-            if let editableText {
-                dialog["editableText"] = editableText
-            }
-            return [
-                "innertubeCommand": [
-                    "createCommentReplyDialogEndpoint": [
-                        "dialog": ["commentReplyDialogRenderer": dialog],
-                    ],
-                ],
-            ]
-        }
-        func mutations(surface: [String: Any]) -> [[String: Any]] {
-            [
-                [
-                    "entityKey": "key-c1",
-                    "payload": [
-                        "commentEntityPayload": [
-                            "properties": [
-                                "commentId": "c1",
-                                "content": ["content": "Text"],
-                            ],
-                            "author": ["displayName": "@author"],
-                        ],
-                    ],
-                ],
-                [
-                    "entityKey": "key-s1",
-                    "payload": ["engagementToolbarSurfaceEntityPayload": surface],
-                ],
-            ]
-        }
-        func page(surface: [String: Any]) -> YouTubeCommentsPage {
-            YouTubeCommentsParser.parse([
-                "frameworkUpdates": ["entityBatchUpdate": ["mutations": mutations(surface: surface)]],
-                "onResponseReceivedEndpoints": [
-                    [
-                        "appendContinuationItemsAction": [
-                            "continuationItems": [
-                                [
-                                    "commentViewModel": [
-                                        "commentId": "c1",
-                                        "commentKey": "key-c1",
-                                        "toolbarSurfaceKey": "key-s1",
-                                    ],
-                                ],
-                            ],
-                        ],
-                    ],
-                ],
-            ])
-        }
+        let mention: JSON = ["runs": [
+            ["navigationEndpoint": ["browseEndpoint": ["browseId": "UCauthor"]], "text": " @author"],
+            ["text": " "],
+        ]]
+        let topLevel = try #require(Self.page(surface: ["replyCommand": Self.replyCommand(editableText: nil)]).comments.first)
+        let reply = try #require(Self.page(surface: ["replyCommand": Self.replyCommand(editableText: mention)]).comments.first)
+        let closed = try #require(Self.page(surface: [:]).comments.first)
 
-        let topLevel = try #require(page(surface: ["replyCommand": replyCommand(editableText: nil)]).comments.first)
-        #expect(topLevel.replyParams == "reply-params")
-        #expect(topLevel.replyMention == nil)
+        #expect(topLevel.actions.replyParams == "reply-params")
+        #expect(topLevel.actions.replyMention == nil)
+        #expect(reply.actions.replyParams == "reply-params")
+        #expect(reply.actions.replyMention == "@author")
+        #expect(closed.actions.replyParams == nil)
+        #expect(closed.actions.replyMention == nil)
+    }
 
-        let mention: [String: Any] = [
-            "runs": [
-                [
-                    "navigationEndpoint": ["browseEndpoint": ["browseId": "UCauthor"]],
-                    "text": " @author",
-                ],
-                ["text": " "],
-            ],
+    private static func replyCommand(editableText: JSON?) -> JSON {
+        var dialog: [String: JSON] = [
+            "placeholderText": ["runs": [["text": "Add a reply..."]]],
+            "replyButton": ["buttonRenderer": ["serviceEndpoint": [
+                "createCommentReplyEndpoint": ["createReplyParams": "reply-params"],
+            ]]],
         ]
-        let reply = try #require(page(surface: ["replyCommand": replyCommand(editableText: mention)]).comments.first)
-        #expect(reply.replyParams == "reply-params")
-        #expect(reply.replyMention == "@author")
+        dialog["editableText"] = editableText
+        return ["innertubeCommand": ["createCommentReplyDialogEndpoint": [
+            "dialog": ["commentReplyDialogRenderer": .object(dialog)],
+        ]]]
+    }
 
-        let closed = try #require(page(surface: [:]).comments.first)
-        #expect(closed.replyParams == nil)
-        #expect(closed.replyMention == nil)
+    private static func page(surface: JSON) -> YouTubeCommentsPage {
+        YouTubeCommentsParser.parse([
+            "frameworkUpdates": ["entityBatchUpdate": ["mutations": [
+                ["entityKey": "key-c1", "payload": ["commentEntityPayload": [
+                    "properties": ["commentId": "c1", "content": ["content": "Text"]],
+                    "author": ["displayName": "@author"],
+                ]]],
+                ["entityKey": "key-s1", "payload": ["engagementToolbarSurfaceEntityPayload": surface]],
+            ]]],
+            "onResponseReceivedEndpoints": [["appendContinuationItemsAction": ["continuationItems": [
+                ["commentViewModel": ["commentId": "c1", "commentKey": "key-c1", "toolbarSurfaceKey": "key-s1"]],
+            ]]]],
+        ])
     }
 }

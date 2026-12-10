@@ -15,7 +15,7 @@ Video Mode allows users to watch music videos in a floating window while using o
 | `VideoWindowController` | `Sources/Kaset/VideoWindowController.swift` | Manages the floating video window lifecycle |
 | `VideoPlayerWindow` | `Sources/Kaset/Views/VideoPlayerWindow.swift` | SwiftUI view for video display |
 | `VideoContainerView` | `Sources/Kaset/Views/VideoPlayerWindow.swift` | NSView container that hosts the WebView |
-| `SingletonPlayerWebView+VideoMode` | `Sources/Kaset/Views/SingletonPlayerWebView+VideoMode.swift` | CSS injection for video extraction |
+| `MusicVideoModeScript` | `Sources/Kaset/Services/WebKit/MusicVideoModeScript.swift` | CSS injection for video extraction |
 
 ### Display Modes
 
@@ -191,7 +191,7 @@ Only Official Music Videos (OMV) have actual video content. ATV tracks show a st
 **Files**:
 - [Sources/Kaset/Models/MusicVideoType.swift](../Sources/Kaset/Models/MusicVideoType.swift) — Enum definition with `hasVideoContent` property
 - [Sources/Kaset/Services/API/Parsers/SongMetadataParser.swift](../Sources/Kaset/Services/API/Parsers/SongMetadataParser.swift) — `parseMusicVideoType(from:)` method
-- [Sources/Kaset/Services/Player/PlayerService+Library.swift](../Sources/Kaset/Services/Player/PlayerService+Library.swift) — Calls `updateVideoAvailability(hasVideo:)` after parsing
+- [Sources/Kaset/Services/Player/CurrentTrackLibrary.swift](../Sources/Kaset/Services/Player/CurrentTrackLibrary.swift) — Calls `updateVideoAvailability(hasVideo:)` after parsing
 
 ### 2. DOM-Based Detection (Fast Fallback)
 
@@ -208,7 +208,7 @@ This is a **fallback** mechanism because:
 - API detection requires a network round-trip to the `next` endpoint
 - DOM detection can be unreliable when video mode CSS is injected
 
-**File**: [Sources/Kaset/Views/SingletonPlayerWebView+ObserverScript.swift](../Sources/Kaset/Views/SingletonPlayerWebView+ObserverScript.swift)
+**File**: [Sources/Kaset/Services/WebKit/MusicObserverScript.swift](../Sources/Kaset/Services/WebKit/MusicObserverScript.swift)
 
 ### Detection Flow
 
