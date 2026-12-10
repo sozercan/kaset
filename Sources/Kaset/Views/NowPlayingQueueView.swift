@@ -69,7 +69,7 @@ struct NowPlayingQueueView: View {
                             position: Self.position(of: index, currentIndex: currentIndex),
                             isPlaying: self.playerService.isPlaying,
                             onPlay: { self.play(entry) },
-                            onRemove: { self.playerService.removeFromQueue(entryIDs: [entry.id]) }
+                            onRemove: { self.playerService.queueEditor.removeFromQueue(entryIDs: [entry.id]) }
                         )
                         .id(entry.id)
                     }
@@ -94,10 +94,7 @@ struct NowPlayingQueueView: View {
     }
 
     private var currentEntryID: UUID? {
-        guard let index = self.playerService.activePlaybackQueueIndex,
-              self.playerService.queueEntries.indices.contains(index)
-        else { return nil }
-        return self.playerService.queueEntries[index].id
+        self.playerService.activePlaybackQueueIndex.flatMap { self.playerService.queueEntries[safe: $0]?.id }
     }
 
     static func position(of index: Int, currentIndex: Int?) -> NowPlayingQueueRow.Position {
@@ -109,14 +106,7 @@ struct NowPlayingQueueView: View {
     }
 
     private func play(_ entry: QueueEntry) {
-        let reservation = self.playerService.reserveMusicPlaybackIntent()
-        Task { @MainActor in
-            guard let intent = self.playerService.claimMusicPlaybackIntent(
-                reservation,
-                queueEntryID: entry.id
-            ) else { return }
-            await self.playerService.playFromQueue(entryID: entry.id, intent: intent)
-        }
+        QueueList.play(entry.id, on: self.playerService)
     }
 }
 
@@ -141,35 +131,12 @@ struct NowPlayingQueueRow: View {
             HStack(spacing: 12) {
                 self.artwork
 
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
-                        Text(self.entry.song.title)
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .lineLimit(1)
-
-                        if self.entry.song.isExplicit == true {
-                            ExplicitBadge()
-                        }
-
-                        if self.entry.source == .suggested {
-                            Image(systemName: "sparkles")
-                                .font(.system(size: 10, weight: .semibold))
-                                .foregroundStyle(PackageResourceLookup.brandAccent)
-                                .accessibilityLabel(String(localized: "Suggested"))
-                        }
-                    }
-
-                    Text(self.artistName)
-                        .font(.system(size: 12))
-                        .foregroundStyle(.white.opacity(0.6))
-                        .lineLimit(1)
-                }
+                self.titles
 
                 Spacer(minLength: 8)
 
                 if let duration = self.entry.song.duration {
-                    Text(PlayerBarSeekController.formatTime(duration))
+                    Text(duration.playbackClock)
                         .font(.system(size: 12))
                         .monospacedDigit()
                         .foregroundStyle(.white.opacity(0.45))
@@ -203,6 +170,29 @@ struct NowPlayingQueueRow: View {
             }
         }
         .accessibilityAddTraits(self.position == .current ? .isSelected : [])
+    }
+
+    private var titles: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 6) {
+                Text(self.entry.song.title)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.white)
+                if self.entry.song.isExplicit == true {
+                    ExplicitBadge()
+                }
+                if self.entry.source == .suggested {
+                    Image(systemName: "sparkles")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(PackageResourceLookup.brandAccent)
+                        .accessibilityLabel(String(localized: "Suggested"))
+                }
+            }
+            Text(self.artistName)
+                .font(.system(size: 12))
+                .foregroundStyle(.white.opacity(0.6))
+        }
+        .lineLimit(1)
     }
 
     private var artwork: some View {

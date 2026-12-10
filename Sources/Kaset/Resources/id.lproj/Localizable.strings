@@ -65,7 +65,6 @@
 "Calculating..." = "Menghitung...";
 "Cancel" = "Batal";
 "Category" = "Kategori";
-"Change your system language to English or another supported language." = "Ubah bahasa sistem Anda ke bahasa Inggris atau bahasa yang didukung lainnya.";
 "Channels" = "Channel";
 "Chapter" = "Bab";
 "Chapters" = "Bab";
@@ -163,7 +162,6 @@
 "Failed to load accounts" = "Gagal memuat akun";
 "Failed to load accounts. Please try again." = "Gagal memuat akun. Silakan coba lagi.";
 "Failed to switch account. Please try again." = "Gagal mengganti akun. Silakan coba lagi.";
-"Fans might also like" = "Penggemar mungkin juga menyukai";
 "Fashion & Beauty" = "Mode & Kecantikan";
 "Favorites" = "Favorit";
 "Featured playlists" = "Daftar putar unggulan";
@@ -226,7 +224,6 @@
 "Keep the mini player visible above other windows" = "Pertahankan mini player tetap terlihat di atas jendela lain";
 "Keep the video above standard windows on this Space." = "Pertahankan video di atas jendela standar di Desktop ini.";
 "Language" = "Bahasa";
-"Language Not Supported" = "Bahasa Tidak Didukung";
 "Last checked: %@" = "Terakhir diperiksa: %@";
 "Last Used" = "Terakhir Digunakan";
 "Later" = "Nanti";
@@ -397,7 +394,6 @@
 "Remove from Playlist" = "Hapus dari Playlist";
 "Remove from Queue" = "Hapus dari Antrean";
 "Remove from Sidebar" = "Hapus dari Bilah Samping";
-"Remove Like" = "Hapus Suka";
 "Repeat" = "Ulangi";
 "Repeat All" = "Ulangi Semua";
 "Repeat Off" = "Ulangi Mati";
@@ -469,7 +465,6 @@
 "Songs" = "Lagu";
 "songs" = "lagu";
 "Songs you like will appear here" = "Lagu yang Anda sukai akan muncul di sini";
-"Songs you play next will appear here." = "Lagu yang akan Anda putar berikutnya akan muncul di sini.";
 "Spoken Word" = "Kata Diucapkan";
 "Sports" = "Olahraga";
 "Start Radio" = "Mulai Radio";
@@ -493,8 +488,6 @@
 "Tap to retry" = "Ketuk untuk mencoba lagi";
 "The command bar stays available even if Apple Intelligence is off, with AI enhancing only the richer interpretations and summaries." = "Command Bar tetap tersedia meskipun Apple Intelligence dimatikan, dengan AI hanya meningkatkan interpretasi dan ringkasan yang lebih kaya.";
 "The equalizer activates as soon as you press play." = "Equalizer akan aktif segera setelah Anda menekan putar.";
-"The equalizer activates as soon as you start playback." = "Equalizer akan aktif segera setelah Anda mulai pemutaran.";
-"The equalizer requires macOS 14.2 or later." = "Equalizer membutuhkan macOS 14.2 atau yang lebih baru.";
 "The system didn't report a valid audio format for Kaset's output. Try disabling the equalizer, starting playback, then enabling it again." = "Sistem tidak melaporkan format audio yang valid untuk output Kaset. Coba nonaktifkan equalizer, mulai pemutaran, lalu aktifkan kembali.";
 "There aren't any lyrics available for this song." = "Tidak ada lirik yang tersedia untuk lagu ini.";
 "This list is empty." = "Daftar ini kosong.";
@@ -508,7 +501,6 @@
 "Try Again" = "Coba Lagi";
 "Try commands like:" = "Coba perintah seperti:";
 "Try searching for something else" = "Coba cari hal lain";
-"Unable to determine availability" = "Tidak dapat menentukan ketersediaan";
 "Unable to load artist" = "Tidak dapat memuat artis";
 "Unable to load content" = "Tidak dapat memuat konten";
 "Unable to load playlist" = "Tidak dapat memuat daftar putar";

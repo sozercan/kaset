@@ -1,47 +1,22 @@
 import Foundation
 
 struct MixTrackEntry: Identifiable, Hashable {
-    let id: UUID
+    let id = UUID()
     let startTime: TimeInterval
     let endTime: TimeInterval?
     let title: String
     let artist: String?
-    let source: Source
 
-    enum Source: String, Hashable {
-        case chapters
-        case description
-    }
-
-    var duration: TimeInterval? {
-        guard let endTime else { return nil }
-        return endTime - self.startTime
-    }
-
-    init(
-        id: UUID = UUID(),
-        startTime: TimeInterval,
-        endTime: TimeInterval?,
-        title: String,
-        artist: String?,
-        source: Source
-    ) {
-        self.id = id
+    init(startTime: TimeInterval, endTime: TimeInterval?, title: String, artist: String?) {
         self.startTime = startTime
         self.endTime = endTime
         self.title = title
         self.artist = artist
-        self.source = source
     }
 
     init(fromChapterTitle title: String, startTime: TimeInterval, endTime: TimeInterval?) {
         let parsed = Self.parseArtistTitle(from: title)
-        self.id = UUID()
-        self.startTime = startTime
-        self.endTime = endTime
-        self.source = .chapters
-        self.artist = parsed.artist
-        self.title = parsed.title
+        self.init(startTime: startTime, endTime: endTime, title: parsed.title, artist: parsed.artist)
     }
 
     static func parseArtistTitle(from raw: String) -> (artist: String?, title: String) {
@@ -63,15 +38,20 @@ struct MixTrackEntry: Identifiable, Hashable {
 }
 
 struct MixTracklist: Hashable {
+    enum Source: Hashable {
+        case chapters
+        case description
+    }
+
     let videoId: String
     let entries: [MixTrackEntry]
-    let source: MixTrackEntry.Source
+    let source: Source
     let hasExplicitTracklistSignal: Bool
 
     init(
         videoId: String,
         entries: [MixTrackEntry],
-        source: MixTrackEntry.Source,
+        source: Source,
         hasExplicitTracklistSignal: Bool = false
     ) {
         self.videoId = videoId
@@ -95,23 +75,7 @@ struct MixTracklist: Hashable {
     }
 
     func entry(at progress: TimeInterval) -> MixTrackEntry? {
-        guard let firstEntry = self.entries.first, progress >= firstEntry.startTime else { return nil }
-
-        var low = 0
-        var high = self.entries.count - 1
-        var result = 0
-
-        while low <= high {
-            let mid = (low + high) / 2
-            if self.entries[mid].startTime <= progress {
-                result = mid
-                low = mid + 1
-            } else {
-                high = mid - 1
-            }
-        }
-
-        let entry = self.entries[result]
+        guard let entry = self.entries.last(where: { $0.startTime <= progress }) else { return nil }
         if let endTime = entry.endTime, progress >= endTime {
             return nil
         }
@@ -119,30 +83,13 @@ struct MixTracklist: Hashable {
     }
 
     func effectiveDuration(for entry: MixTrackEntry, videoDuration: TimeInterval?) -> TimeInterval? {
-        guard let endTime = self.effectiveEndTime(for: entry, videoDuration: videoDuration) else { return nil }
-        return endTime - entry.startTime
-    }
-
-    func effectiveEndTime(for entry: MixTrackEntry, videoDuration: TimeInterval?) -> TimeInterval? {
-        if let endTime = entry.endTime {
-            return endTime
-        }
-
-        if let index = self.entries.firstIndex(where: { $0.id == entry.id }),
-           self.entries.indices.contains(index + 1)
-        {
-            let nextStart = self.entries[index + 1].startTime
-            if nextStart > entry.startTime {
-                return nextStart
-            }
-        }
-
-        guard self.entries.last?.id == entry.id,
-              let videoDuration,
-              videoDuration > entry.startTime
-        else { return nil }
-
-        return videoDuration
+        let index = self.entries.firstIndex { $0.id == entry.id }
+        let next = index.flatMap { self.entries.indices.contains($0 + 1) ? self.entries[$0 + 1].startTime : nil }
+        let parentEnd = self.entries.last?.id == entry.id ? videoDuration : nil
+        let end = entry.endTime
+            ?? next.flatMap { $0 > entry.startTime ? $0 : nil }
+            ?? parentEnd.flatMap { $0 > entry.startTime ? $0 : nil }
+        return end.map { $0 - entry.startTime }
     }
 
     static let minEntryCount = 3

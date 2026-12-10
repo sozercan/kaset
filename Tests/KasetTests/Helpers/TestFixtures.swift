@@ -202,4 +202,11 @@ enum TestFixtures {
             episodeCount: 50
         )
     }
+
+    static func json(_ name: String) throws -> JSON {
+        guard let url = Bundle.module.url(forResource: name, withExtension: "json") else {
+            throw URLError(.fileDoesNotExist)
+        }
+        return try JSON(data: Data(contentsOf: url))
+    }
 }

@@ -8,59 +8,23 @@ struct PlayerBarIconButton<Icon: View>: View {
     var accessibilityValue: String?
     @ViewBuilder var icon: () -> Icon
 
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.isEnabled) private var isEnabled
-    @State private var isHovering = false
-
     var body: some View {
         Button(action: self.action) {
             Label {
                 Text(self.accessibilityLabel ?? "")
             } icon: {
                 self.icon()
-                    .frame(width: PlayerBarIconButtonMetrics.size, height: PlayerBarIconButtonMetrics.size)
-                    .background {
-                        RoundedRectangle(cornerRadius: PlayerBarIconButtonMetrics.cornerRadius, style: .continuous)
-                            .fill(self.backgroundColor)
-                    }
-                    .contentShape(RoundedRectangle(cornerRadius: PlayerBarIconButtonMetrics.cornerRadius, style: .continuous))
+                    .playerBarIconChrome(isSelected: self.isSelected)
             }
             .labelStyle(.iconOnly)
         }
-        .buttonStyle(PlayerBarIconButtonStyle())
-        .frame(width: PlayerBarIconButtonMetrics.size, height: PlayerBarIconButtonMetrics.size)
-        .contentShape(RoundedRectangle(cornerRadius: PlayerBarIconButtonMetrics.cornerRadius, style: .continuous))
-        .playerBarAccessibilityIdentifier(self.accessibilityID)
-        .playerBarAccessibilityLabel(self.accessibilityLabel)
-        .playerBarAccessibilityValue(self.accessibilityValue)
-        .opacity(self.isEnabled ? 1 : 0.38)
-        .onHover { hovering in
-            withAnimation(AppAnimation.quick) {
-                self.isHovering = hovering
-            }
-        }
-    }
-
-    private var backgroundColor: Color {
-        let baseColor: Color = self.colorScheme == .dark ? .white : .black
-        if self.isHovering, self.isEnabled {
-            return baseColor.opacity(PlayerBarIconButtonMetrics.hoverOpacity)
-        }
-        if self.isSelected {
-            return baseColor.opacity(PlayerBarIconButtonMetrics.selectedOpacity)
-        }
-        return .clear
+        .buttonStyle(PressScaleButtonStyle())
+        .playerBarAccessibility(id: self.accessibilityID, label: self.accessibilityLabel, value: self.accessibilityValue)
+        .accessibilityAddTraits(self.isSelected ? .isSelected : [])
     }
 }
 
-private enum PlayerBarIconButtonMetrics {
-    static let size: CGFloat = 28
-    static let cornerRadius: CGFloat = 8
-    static let hoverOpacity = 0.08
-    static let selectedOpacity = 0.06
-}
-
-private struct PlayerBarIconButtonStyle: ButtonStyle {
+private struct PressScaleButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaleEffect(configuration.isPressed ? 0.92 : 1)
@@ -69,31 +33,47 @@ private struct PlayerBarIconButtonStyle: ButtonStyle {
     }
 }
 
-private extension View {
-    @ViewBuilder
-    func playerBarAccessibilityIdentifier(_ identifier: String?) -> some View {
-        if let identifier {
-            self.accessibilityIdentifier(identifier)
-        } else {
-            self
-        }
+private struct PlayerBarIconChrome: ViewModifier {
+    let isSelected: Bool
+
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.isEnabled) private var isEnabled
+    @State private var isHovering = false
+
+    func body(content: Content) -> some View {
+        let base: Color = self.colorScheme == .dark ? .white : .black
+        let opacity = self.isHovering && self.isEnabled ? 0.08 : (self.isSelected ? 0.06 : 0)
+        content
+            .frame(width: 28, height: 28)
+            .background(base.opacity(opacity), in: .rect(cornerRadius: 8, style: .continuous))
+            .contentShape(.rect(cornerRadius: 8, style: .continuous))
+            .opacity(self.isEnabled ? 1 : 0.38)
+            .onHover { hovering in
+                withAnimation(AppAnimation.quick) {
+                    self.isHovering = hovering
+                }
+            }
+    }
+}
+
+extension View {
+    func playerBarIconChrome(isSelected: Bool) -> some View {
+        self.modifier(PlayerBarIconChrome(isSelected: isSelected))
     }
 
     @ViewBuilder
-    func playerBarAccessibilityLabel(_ label: String?) -> some View {
+    func playerBarAccessibility(id: String?, label: String? = nil, value: String? = nil) -> some View {
+        let identified = Group {
+            if let id {
+                self.accessibilityIdentifier(id)
+            } else {
+                self
+            }
+        }
         if let label {
-            self.accessibilityLabel(label)
+            identified.accessibilityLabel(label).accessibilityValue(value ?? "")
         } else {
-            self
-        }
-    }
-
-    @ViewBuilder
-    func playerBarAccessibilityValue(_ value: String?) -> some View {
-        if let value {
-            self.accessibilityValue(value)
-        } else {
-            self
+            identified
         }
     }
 }

@@ -78,19 +78,17 @@ Favorites use an opaque, local ownership model:
 9. The opaque owner registry is written to `UserDefaults` and to an atomic
    backup manifest beside the favorites files. The manifest is authoritative on
    recovery and heals a missing or corrupt preferences copy. Unit and UI tests
-   keep `FavoritesManager.shared` in memory; persistence tests use an isolated
-   temporary directory.
+   point `FavoritesManager.shared` at a per-process temporary directory and skip
+   the backup manifest; persistence tests inject their own directory.
 
 Legacy `favorites.json` data migrates into the first resolved signed-in opaque
-scope, while every `favorites-<accountId>.json` file for the verified account
-list is claimed for its corresponding opaque scope even when it is not selected.
-When a target already exists, migration
-atomically renames the globally discoverable legacy file to a destination-bound
-claim before modifying the target; retries and owner reconciliation can resume
-only for that claimed scope. Scope writes are atomic, pending debounced writes
-are flushed before switches, pending snapshots are materialized before legacy
-migration retries, and merge preparation leaves source files and claims intact
-until the new owner binding is committed.
+scope, and each `favorites-<accountId>.json` file for the verified account list
+merges into its corresponding opaque scope even when it is not selected. A
+legacy file is first moved to a claim file named for its destination scope, and
+the claim is deleted only after the merged target is written atomically, so a
+failed migration retries into the same scope and never into another user. Every mutation writes
+its scope file atomically and synchronously, and merge preparation leaves source
+files intact until the new owner binding is committed.
 If a scope file cannot be read or decoded, mutation controls remain disabled so
 the unreadable file cannot be overwritten from an empty fallback snapshot.
 
@@ -107,6 +105,6 @@ the unreadable file cannot be overwritten from an empty fallback snapshot.
 - The owner alias registry adds redundant local metadata in `UserDefaults` and
   an Application Support manifest, but stores no raw email or authentication
   material.
-- Old provisional source files or destination-bound legacy claims can remain
-  after a cleanup failure; this is safe because canonical targets are durable,
-  claims cannot be consumed by another account scope, and cleanup is idempotent.
+- Old provisional source files or scope-bound legacy claims can remain after a
+  cleanup failure; this is safe because canonical targets are durable, merges
+  are idempotent by content ID, and a claim only merges into its own scope.
