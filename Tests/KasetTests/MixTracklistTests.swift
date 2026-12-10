@@ -110,6 +110,49 @@ struct MixTracklistTests {
         #expect(youTube.getWatchNextCallCount == 3)
     }
 
+    @MainActor
+    @Test("Cancelled waiters leave the shared fetch to the rest, and a retry is not clobbered by the stale fetch", .timeLimit(.minutes(1)))
+    func parserCancellation() async {
+        let youTube = MockYouTubeClient()
+        youTube.watchNextData = Self.watchNext([(0, nil), (100, nil), (200, nil)])
+        let gate = AsyncGate()
+        youTube.beforeWatchNextReturnByCallCount = { call in
+            if call == 1 {
+                await gate.wait()
+            }
+        }
+        let parser = MixTracklistParser(youTubeClient: youTube)
+        let cancelled = Task { await parser.parseTracklist(videoId: "mix") }
+        let kept = Task { await parser.parseTracklist(videoId: "mix") }
+        while youTube.getWatchNextCallCount == 0 {
+            await Task.yield()
+        }
+        cancelled.cancel()
+        await gate.open()
+        #expect(await cancelled.value == nil)
+        #expect(await kept.value?.entries.count == 3)
+        #expect(youTube.getWatchNextCallCount == 1)
+
+        let staleGate = AsyncGate()
+        youTube.beforeWatchNextReturnByCallCount = { call in
+            if call == 2 {
+                await staleGate.wait()
+            }
+        }
+        let stale = Task { await parser.parseTracklist(videoId: "fresh") }
+        while youTube.getWatchNextCallCount == 1 {
+            await Task.yield()
+        }
+        stale.cancel()
+        let retry = Task { await parser.parseTracklist(videoId: "fresh") }
+        #expect(await retry.value?.entries.count == 3)
+        await staleGate.open()
+        #expect(await stale.value == nil)
+        #expect(youTube.getWatchNextCallCount == 3)
+        #expect(await parser.parseTracklist(videoId: "fresh")?.entries.count == 3)
+        #expect(youTube.getWatchNextCallCount == 3)
+    }
+
     private static func tracklist(_ spans: [(TimeInterval, TimeInterval?)]) -> MixTracklist {
         let entries = spans.enumerated().map { index, span in
             MixTrackEntry(startTime: span.0, endTime: span.1, title: "\(index)", artist: "Artist")

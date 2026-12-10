@@ -15,6 +15,7 @@ final class LyricsExplainer {
 
     private(set) var state = State.idle
     private let logger = DiagnosticsLogger.ai
+    @ObservationIgnored private var explanation: Task<Void, Never>?
 
     var isExplaining: Bool {
         if case .explaining = self.state {
@@ -31,6 +32,8 @@ final class LyricsExplainer {
     }
 
     func reset() {
+        self.explanation?.cancel()
+        self.explanation = nil
         self.state = .idle
     }
 
@@ -46,19 +49,31 @@ final class LyricsExplainer {
     }
 
     func explain(lyrics: LyricResult, track: Song) async {
+        self.explanation?.cancel()
+        let task = Task { await self.run(lyrics: lyrics, track: track) }
+        self.explanation = task
+        await task.value
+    }
+
+    private func update(_ state: State) {
+        guard !Task.isCancelled else { return }
+        self.state = state
+    }
+
+    private func run(lyrics: LyricResult, track: Song) async {
         let text = switch lyrics {
         case let .synced(synced): synced.lines.map(\.text).joined(separator: "\n")
         case let .plain(plain): plain.text
         case .unavailable: ""
         }
         guard !text.isEmpty else { return }
-        self.state = .explaining(nil)
+        self.update(.explaining(nil))
         self.logger.info("Explaining lyrics for: \(track.title)")
         let version = FoundationModelsPromptVersion.current
         let instructions = FoundationModelsPromptLibrary.lyricsExplanationInstructions(version: version)
         guard let session = FoundationModelsService.shared.createAnalysisSession(instructions: instructions) else {
             self.logger.warning("Apple Intelligence not available for lyrics explanation")
-            self.state = .failed("Apple Intelligence is not available")
+            self.update(.failed("Apple Intelligence is not available"))
             return
         }
         let prompt = { (lyrics: String) in
@@ -84,19 +99,19 @@ final class LyricsExplainer {
         do {
             for try await snapshot in stream {
                 partial = snapshot.content
-                self.state = .explaining(partial)
+                self.update(.explaining(partial))
             }
             if let mood = partial?.mood, let themes = partial?.themes, let explanation = partial?.explanation {
-                self.state = .explained(LyricsSummary(themes: themes, mood: mood, explanation: explanation), isShown: true)
+                self.update(.explained(LyricsSummary(themes: themes, mood: mood, explanation: explanation), isShown: true))
                 self.logger.info("Generated lyrics explanation: mood=\(mood), themes=\(themes.joined(separator: ", "))")
                 return
             }
         } catch {
             if let message = AIError.message(for: error, context: "lyrics explanation") {
-                self.state = .failed(message)
+                self.update(.failed(message))
                 return
             }
         }
-        self.state = .idle
+        self.update(.idle)
     }
 }

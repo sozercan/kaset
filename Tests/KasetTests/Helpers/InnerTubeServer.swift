@@ -20,14 +20,14 @@ final class InnerTubeServer: Sendable {
     }
 
     init(_ handler: @escaping Handler) {
-        MockURLProtocol.setRequestHandler(for: self.session) { [self] request in
+        MockURLProtocol.setRequestHandler(for: self.session) { [weak self] request in
             let url = try #require(request.url)
             let recorded = try InnerTubeRequest(
                 endpoint: url.path.replacingOccurrences(of: "/youtubei/v1/", with: ""),
                 body: JSON(data: Self.body(request)),
                 headers: request.allHTTPHeaderFields ?? [:]
             )
-            self.recorded.withLock { $0.append(recorded) }
+            self?.recorded.withLock { $0.append(recorded) }
             let (status, json) = try handler(recorded)
             let response = try #require(HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil))
             return try (response, json.data())

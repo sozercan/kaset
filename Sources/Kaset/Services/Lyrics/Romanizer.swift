@@ -71,6 +71,7 @@ enum Romanizer {
             let latin = language == "ja" && self.isLatinOnly(token)
                 ? token
                 : CFStringTokenizerCopyCurrentTokenAttribute(tokenizer, kCFStringTokenizerAttributeLatinTranscription) as? String
+                ?? token.applyingTransform(.toLatin, reverse: false).flatMap { $0 == token ? nil : $0 }
             if let latin {
                 result += result.isEmpty ? latin : " " + latin
             } else {

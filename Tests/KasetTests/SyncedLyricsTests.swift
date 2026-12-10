@@ -36,10 +36,21 @@ struct SyncedLyricsServiceTests {
 
     @Test("Prefers synced lyrics, then YTMusic plain lyrics, then provider order")
     func ranking() async {
+        let plainArrived = AsyncGate()
+        let (ytPlain, synced) = (Self.ytPlain, Self.synced)
+        let ytMusic = Provider("YTMusic") { _ in
+            await plainArrived.open()
+            return .plain(ytPlain)
+        }
+        let delayedSynced = Provider("LRCLib") { _ in
+            await plainArrived.wait()
+            try? await Task.sleep(for: .milliseconds(50))
+            return .synced(synced)
+        }
         let cases: [([Provider], LyricResult)] = [
             ([Provider("Plain", .plain(Self.plain)), Provider("LRCLib", .synced(Self.synced))], .synced(Self.synced)),
             ([Provider("Genius", .plain(Self.plain)), Provider("YTMusic", .plain(Self.ytPlain))], .plain(Self.ytPlain)),
-            ([Provider("YTMusic", .plain(Self.ytPlain)), Provider("LRCLib", .synced(Self.synced))], .synced(Self.synced)),
+            ([ytMusic, delayedSynced], .synced(Self.synced)),
             ([Provider("A", .plain(Self.plain)), Provider("B", .plain(Self.ytPlain))], .plain(Self.plain)),
         ]
         for (providers, expected) in cases {
