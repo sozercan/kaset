@@ -11,6 +11,7 @@ final class MockWebKitManager: WebKitManagerProtocol {
     var clearAllDataGate: (@Sendable () async -> Void)?
     var beginLoginResult = true
     var loginSessionValue: String? = "candidate-session"
+    var readyLoginSessionGate: (@Sendable () async -> Void)?
     var commitLoginResult = true
     var cancelLoginResult = true
     var switchErrors: [(any Error)?] = []
@@ -47,7 +48,8 @@ final class MockWebKitManager: WebKitManagerProtocol {
     }
 
     func readyLoginSession() async -> String? {
-        self.loginSessionValue
+        await self.readyLoginSessionGate?()
+        return self.loginSessionValue
     }
 
     func commitLogin() async -> String? {

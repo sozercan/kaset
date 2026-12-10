@@ -44,6 +44,43 @@ struct AuthServiceTests {
         #expect(webKit.calls == ["beginLogin", "commitLogin"])
     }
 
+    enum ReadyReadInterruption: CaseIterable {
+        case none, replaced, cancelled
+    }
+
+    @Test(arguments: ReadyReadInterruption.allCases)
+    func loginRechecksAttemptAfterReadyCookieRead(_ interruption: ReadyReadInterruption) async throws {
+        let (auth, webKit) = await Self.makeService(sapisid: nil)
+        auth.startLogin()
+        let attempt = try #require(auth.loginAttemptID)
+        #expect(await auth.prepareLogin())
+        let entered = AsyncGate()
+        let release = AsyncGate()
+        webKit.readyLoginSessionGate = {
+            await entered.open()
+            await release.wait()
+        }
+
+        let completion = Task { await auth.completeLoginIfReady() }
+        await entered.wait()
+        switch interruption {
+        case .none:
+            break
+        case .replaced:
+            auth.cancelLoginIfNeeded(attempt: attempt)
+            auth.startLogin()
+            #expect(auth.loginAttemptID != attempt)
+        case .cancelled:
+            auth.cancelLoginIfNeeded(attempt: attempt)
+        }
+        await release.open()
+        await completion.value
+        await Self.settle(auth)
+
+        #expect(auth.state.isLoggedIn == (interruption == .none))
+        #expect(webKit.calls.contains("commitLogin") == (interruption == .none))
+    }
+
     @Test func reauthenticationClearsSessionAndCancelRestoresIt() async {
         let (auth, webKit) = await Self.makeService(sapisid: "mock-sapisid")
         auth.sessionExpired()
