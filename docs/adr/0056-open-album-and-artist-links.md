@@ -87,6 +87,8 @@ to a page such as `FEmusic_home` would reach the album route.
   stays on Charts, with the page pushed on top.
 - A request waits until a stack takes it. If no music stack appears before the next link, the
   newer request replaces it.
+- Links follow App Mode like other music links: with App Mode set to YouTube Only, album and artist
+  links are ignored rather than switching sources.
 - Other playlist links are still parsed but ignored. Supporting them means adding a destination case,
   because a playlist opens through the same `Playlist` route as an album.
 - The Open in Kaset browser extension (ADR-0054) still sends only videos. Sending album and channel
