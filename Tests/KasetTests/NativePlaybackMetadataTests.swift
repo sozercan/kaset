@@ -14,28 +14,45 @@ struct NativePlaybackMetadataTests {
     private static func song(_ id: String, type: MusicVideoType?, hasVideo: Bool = false, likeStatus: LikeStatus? = nil) -> Song {
         var song = TestFixtures.makeSong(id: id, duration: 200)
         song.musicVideoType = type
-        song.hasVideo = hasVideo ? true : nil
+        song.hasVideo = hasVideo
         song.likeStatus = likeStatus
         song.feedbackTokens = FeedbackTokens(add: "add-\(id)", remove: "remove-\(id)")
         return song
     }
 
-    @Test("Only official music videos have video content; hasVideo is the fallback when the type is unknown")
-    func videoContentFollowsMusicVideoType() {
+    @Test("Official music videos and audio tracks with a linked music video have video content")
+    func videoContentFollowsMetadata() {
         #expect(Self.song("omv", type: .omv).hasVideoContent)
-        #expect(!Self.song("atv", type: .atv, hasVideo: true).hasVideoContent)
-        #expect(Self.song("legacy", type: nil, hasVideo: true).hasVideoContent)
+        #expect(Self.song("linked", type: .atv, hasVideo: true).hasVideoContent)
+        #expect(!Self.song("atv", type: .atv).hasVideoContent)
         #expect(!Self.song("unknown", type: nil).hasVideoContent)
+    }
+
+    @Test("A saved entry whose linked-video state is unknown fetches it once and enables the Video button")
+    func unknownLinkedVideoStateIsFetched() async {
+        defer { self.harness.tearDown() }
+        self.harness.client.playback.songResponses["a"] = Self.song("a", type: .atv, hasVideo: true)
+        var saved = Self.song("a", type: .atv)
+        saved.hasVideo = nil
+        await self.player.playQueue([saved], startingAt: 0)
+
+        #expect(await eventually { self.player.currentTrackHasVideo })
+        #expect(self.player.queueEntries.first?.song.hasVideo == true)
+        #expect(self.harness.client.playback.getSongVideoIds == ["a"])
     }
 
     @Test("Starting a track sets video availability from its metadata")
     func trackStartUsesNativeVideoAvailability() async {
         defer { self.harness.tearDown() }
-        await self.player.playQueue([Self.song("atv", type: .atv, hasVideo: true), Self.song("omv", type: .omv)], startingAt: 0)
+        await self.player.playQueue([Self.song("atv", type: .atv), Self.song("omv", type: .omv), Self.song("linked", type: .atv, hasVideo: true)], startingAt: 0)
         #expect(!self.player.currentTrackHasVideo)
 
         await self.player.next()
         #expect(self.player.currentTrackHasVideo)
+
+        await self.player.next()
+        #expect(self.player.currentTrackHasVideo)
+        #expect(self.harness.client.playback.getSongVideoIds.isEmpty)
     }
 
     @Test("Page state updates do not change like status or video availability")

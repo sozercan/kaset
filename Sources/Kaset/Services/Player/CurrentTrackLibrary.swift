@@ -185,9 +185,7 @@ final class CurrentTrackLibrary {
         if libraryIsCurrent {
             self.applyLibraryState(videoId: videoId, inLibrary: fetched.isInLibrary ?? false, tokens: fetched.feedbackTokens)
         }
-        if let type = fetched.musicVideoType {
-            player.updateVideoAvailability(hasVideo: type.hasVideoContent)
-        }
+        player.updateVideoAvailability(hasVideo: track.hasVideoContent)
         self.applyVideoMetadata(from: fetched, videoId: videoId)
         if let owner = player.queueEntryIDOwningCurrentPlayback {
             player.playbackQueue.updateSong(id: owner) { song in

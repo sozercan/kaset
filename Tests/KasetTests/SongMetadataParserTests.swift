@@ -77,6 +77,34 @@ struct SongMetadataParserTests {
         #expect(song.feedbackTokens?.remove == "remove-token")
     }
 
+    private static func counterpart(_ videoId: String, type: String) -> JSON {
+        let watch: JSON = ["watchEndpointMusicSupportedConfigs": ["watchEndpointMusicConfig": ["musicVideoType": .string(type)]]]
+        return ["counterpartRenderer": Self.panel(videoId, extra: ["navigationEndpoint": ["watchEndpoint": watch]])]
+    }
+
+    @Test("A track with a linked official music video has video even when it is an audio track")
+    func linkedMusicVideo() throws {
+        let audio: JSON = ["watchEndpoint": ["watchEndpointMusicSupportedConfigs": ["watchEndpointMusicConfig": ["musicVideoType": "MUSIC_VIDEO_TYPE_ATV"]]]]
+        let linked: JSON = ["playlistPanelVideoWrapperRenderer": [
+            "primaryRenderer": Self.panel("atv", extra: ["navigationEndpoint": audio]),
+            "counterpart": [Self.counterpart("omv", type: "MUSIC_VIDEO_TYPE_OMV")],
+        ]]
+        let song = try SongMetadataParser.parse(Self.watchNext([linked]), videoId: "atv")
+        #expect(song.musicVideoType == .atv)
+        #expect(song.hasVideo == true)
+        #expect(song.hasVideoContent)
+
+        let plain = try SongMetadataParser.parse(Self.watchNext([Self.panel("atv", extra: ["navigationEndpoint": audio])]), videoId: "atv")
+        #expect(plain.hasVideo == false)
+        #expect(!plain.hasVideoContent)
+
+        let audioOnlyCounterpart: JSON = ["playlistPanelVideoWrapperRenderer": [
+            "primaryRenderer": Self.panel("omv"), "counterpart": [Self.counterpart("atv", type: "MUSIC_VIDEO_TYPE_ATV")],
+        ]]
+        let queue = SongMetadataParser.queue(Self.watchNext([linked, audioOnlyCounterpart, Self.panel("plain")]))
+        #expect(queue.songs.map(\.hasVideo) == [true, false, false])
+    }
+
     @Test("Radio queues and continuations parse wrapped rows and the next token")
     func queues() {
         let wrapped: JSON = ["playlistPanelVideoWrapperRenderer": ["primaryRenderer": Self.panel("v2")]]

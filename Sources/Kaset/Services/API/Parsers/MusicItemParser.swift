@@ -69,6 +69,18 @@ enum MusicItemParser {
         return direct.exists ? direct : item["playlistPanelVideoWrapperRenderer", "primaryRenderer", "playlistPanelVideoRenderer"]
     }
 
+    static func queueSong(_ item: JSON) -> Song? {
+        guard var song = panelSong(panelRenderer(item)) else { return nil }
+        song.hasVideo = Self.hasLinkedVideo(item)
+        return song
+    }
+
+    static func hasLinkedVideo(_ item: JSON) -> Bool {
+        item["playlistPanelVideoWrapperRenderer", "counterpart"].array.contains {
+            $0["counterpartRenderer", "playlistPanelVideoRenderer", "navigationEndpoint", "watchEndpoint"].watchMusicVideoType?.hasVideoContent == true
+        }
+    }
+
     static func panelSong(_ panel: JSON, videoId: String? = nil) -> Song? {
         guard panel.exists, let videoId = videoId ?? panel["videoId"].string else { return nil }
         return Song(
