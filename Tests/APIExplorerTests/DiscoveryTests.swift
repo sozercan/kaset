@@ -124,16 +124,26 @@ struct DiscoveryTests {
 
     @Test("Request validation rejects mutations, forms, and coerced scalars")
     func requestValidation() throws {
-        let rejected: [(String, [String: JSON])] = [
+        typealias Request = (String, [String: JSON])
+        let mutations: [Request] = [
             ("feedback", ["videoId": "test-video"]), ("playlist/create", ["videoId": "test-video"]), ("get_answer", ["videoId": "test-video"]),
-            ("browse", ["browseId": "FEmusic_home", "formData": ["selectedValues": ["mock-token"]]]),
             ("browse", ["browseId": ["formData": "mock-token"]]), ("next", ["params": "mock-token"]),
-            ("browse", ["browseId": "FEmusic_charts", "formData": ["selectedValues": ["mock-token"]]]),
-            ("browse", ["browseId": "FEmusic_charts", "formData": ["selectedValues": ["JP", "US"]]]),
-            ("browse", ["browseId": "FEmusic_charts", "formData": ["selectedValues": ["JP"], "impressionValues": ["mock-token"]]]),
-            ("browse", ["browseId": "FEmusic_charts", "formData": ["selectedValues": []]]),
-        ] + ([true, false, .number(1.5), -1, 100_001] as [JSON]).map { ("next", ["videoId": "test-video", "index": $0]) }
-            + [JSON.number(1), .number(0)].flatMap { [("next", ["videoId": "v", "isAudioOnly": $0]), ("next", ["videoId": "v", "enablePersistentPlaylistPanel": $0])] }
+        ]
+        let homeForm: [String: JSON] = ["selectedValues": ["mock-token"]]
+        let forms: [[String: JSON]] = [
+            ["selectedValues": ["mock-token"]],
+            ["selectedValues": ["JP", "US"]],
+            ["selectedValues": ["JP"], "impressionValues": ["mock-token"]],
+            ["selectedValues": []],
+        ]
+        let formRequests: [Request] = [("browse", ["browseId": "FEmusic_home", "formData": .object(homeForm)])]
+            + forms.map { form -> Request in ("browse", ["browseId": "FEmusic_charts", "formData": .object(form)]) }
+        let indexes: [JSON] = [true, false, .number(1.5), -1, 100_001]
+        let indexRequests: [Request] = indexes.map { index -> Request in ("next", ["videoId": "test-video", "index": index]) }
+        let flagRequests: [Request] = [JSON.number(1), .number(0)].flatMap { flag -> [Request] in
+            [("next", ["videoId": "v", "isAudioOnly": flag]), ("next", ["videoId": "v", "enablePersistentPlaylistPanel": flag])]
+        }
+        let rejected = mutations + formRequests + indexRequests + flagRequests
         for (endpoint, body) in rejected {
             #expect(throws: DiscoveryError.unsupportedRequest) { try DiscoveryRequest(endpoint: endpoint, body: body) }
         }

@@ -40,7 +40,7 @@ struct PlayerBarVerticalSlider: View {
                     .onChanged { drag in
                         self.setEditing(true)
                         guard height > 0 else { return }
-                        self.set(1 - (drag.location.y - 8) / height)
+                        self.set(dragY: drag.location.y, height: height)
                     }
                     .onEnded { _ in self.setEditing(false) }
             )
@@ -61,6 +61,10 @@ struct PlayerBarVerticalSlider: View {
         guard self.isDragging != editing else { return }
         self.isDragging = editing
         self.onEditingChanged?(editing)
+    }
+
+    private func set(dragY: CGFloat, height: CGFloat) {
+        self.set(1 - (Double(dragY) - 8) / Double(height))
     }
 
     private func set(_ newValue: Double) {

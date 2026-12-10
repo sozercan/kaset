@@ -19,6 +19,10 @@ struct OptimisticOverlay<Item> {
     private var entries: [Entry] = []
     let identity: (Item) -> Set<String>
 
+    init(identity: @escaping (Item) -> Set<String>) {
+        self.identity = identity
+    }
+
     var changes: [Change] {
         self.entries.map(\.change)
     }
