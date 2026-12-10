@@ -39,6 +39,29 @@ struct RemoteMusicCommandIngressTests {
         #expect(harness.player.currentTrack?.videoId == "last")
     }
 
+    @Test("A pause delivered while a remote Next waits on radio keeps playback paused")
+    func pauseSupersedesPendingNext() async {
+        let harness = PlayerHarness()
+        defer { harness.tearDown() }
+        let gate = AsyncGate()
+        harness.client.radioQueueSongs["solo"] = PlayerHarness.songs("solo", "r1")
+        harness.client.getRadioQueueGate = gate
+        await harness.player.play(song: TestFixtures.makeSong(id: "solo", duration: 200))
+        harness.confirm()
+
+        let next = Task {
+            await NowPlayingManager.handleMusic(.nextPrevious(direction: .forward), issuedAt: Self.now() + 1, player: harness.player, usesSkipStyle: false)
+        }
+        #expect(await eventually { harness.client.getRadioQueueVideoIds == ["solo"] })
+        await NowPlayingManager.handleMusic(.pause, issuedAt: Self.now() + 2, player: harness.player, usesSkipStyle: false)
+        await gate.open()
+        await next.value
+
+        #expect(harness.player.currentTrack?.videoId == "solo")
+        #expect(harness.player.queue.isEmpty)
+        #expect(!harness.player.binding.wantsPlayback)
+    }
+
     @Test("Skip-style controls seek instead of changing tracks, except during ads")
     func skipStyleSeeks() async {
         let harness = PlayerHarness()
