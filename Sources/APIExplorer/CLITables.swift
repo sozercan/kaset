@@ -148,7 +148,13 @@ enum CommandTable {
         "continuation": CommandSpec(1 ... .max, UsageError(
             "Usage: continuation <token> [endpoint]", "   endpoint: 'browse' (default), 'search' for search, or 'next' for mix queues",
             "   Get the token from a browse response's continuationItemRenderer or", "   from a next response's nextRadioContinuationData.continuation"
-        )) { .continuation(token: $0[0], endpoint: $0.at(1) ?? "browse") },
+        )) { arguments, _ throws(UsageError) in
+            let endpoint = arguments.at(1) ?? "browse"
+            guard ["browse", "search", "next"].contains(endpoint) else {
+                throw UsageError("continuation endpoint must be browse, search, or next")
+            }
+            return .continuation(token: arguments[0], endpoint: endpoint)
+        },
         "queue-probe": CommandSpec(1 ... .max, UsageError(
             "Usage: queue-probe <videoId> [playlistId]", "   playlistId defaults to RDAMVM<videoId>, matching YTMusicClient.getRadioQueue"
         )) { .queueProbe(videoID: $0[0], playlistID: $0.at(1)) },

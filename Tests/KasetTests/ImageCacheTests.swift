@@ -61,7 +61,20 @@ final class ImageCacheTests {
         #expect(files.map { FileManager.default.fileExists(atPath: $0.path) } == [false, false, true, true])
     }
 
-    private func cache(_ respond: @escaping @Sendable () -> (status: Int, delay: TimeInterval)) throws -> ImageCache {
+    @Test("Downloads trim the disk cache during a session")
+    func downloadsTrimDuringSession() async throws {
+        let cache = try self.cache(maxDiskSize: 1) { (200, 0) }
+        #expect(await cache.image(for: Self.url) != nil)
+        for _ in 0 ..< 200 where await cache.diskCacheSize() > 1 {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(await cache.diskCacheSize() <= 1)
+    }
+
+    private func cache(
+        maxDiskSize: Int64 = 200 * 1024 * 1024,
+        _ respond: @escaping @Sendable () -> (status: Int, delay: TimeInterval)
+    ) throws -> ImageCache {
         let data = try Self.pngData()
         let session = MockURLProtocol.makeMockSession { request in
             let (status, delay) = respond()
@@ -69,7 +82,7 @@ final class ImageCacheTests {
             let response = HTTPURLResponse(url: request.url ?? Self.url, statusCode: status, httpVersion: nil, headerFields: nil)
             return try (#require(response), data)
         }
-        return ImageCache(directory: self.directory, session: session)
+        return ImageCache(directory: self.directory, maxDiskSize: maxDiskSize, session: session)
     }
 
     private static func pngData() throws -> Data {

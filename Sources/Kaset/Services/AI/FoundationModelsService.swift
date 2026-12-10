@@ -67,7 +67,7 @@ final class FoundationModelsService {
         try self.checkReady()
         let instructions = CommandBarPrompts.queueDescriptionInstructions()
         let lines = { (limit: Int) in
-            CommandBarPrompts.queueTrackLines(from: queue, currentIndex: currentIndex ?? -1, isPlaying: isPlaying, limit: limit)
+            CommandBarPrompts.queueTrackLines(from: queue, currentIndex: currentIndex, isPlaying: isPlaying, limit: limit)
         }
         let prompt = { (shown: [String]) in
             CommandBarPrompts.queueDescriptionPrompt(

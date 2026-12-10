@@ -34,6 +34,9 @@ struct FoundationModelsTests {
         #expect(lines.first?.hasPrefix("4. ") == true)
         #expect(lines.contains { $0.contains("[NOW PLAYING] Song 8") })
         #expect(lines.last?.hasPrefix("8. ") == true)
+
+        let unanchored = CommandBarPrompts.queueTrackLines(from: songs, currentIndex: nil, isPlaying: true, limit: 3)
+        #expect(unanchored == ["1. [UP NEXT] Song 1 - Artist 1", "2. [UP NEXT] Song 2 - Artist 2", "3. [UP NEXT] Song 3 - Artist 3"])
     }
 
     @Test("Optimized prompts stay shorter and keep their structured guidance")
