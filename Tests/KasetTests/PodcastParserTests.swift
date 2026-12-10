@@ -4,497 +4,120 @@ import Testing
 
 @Suite(.tags(.parser))
 struct PodcastParserTests {
-    @Test("Parse empty response returns empty sections")
-    func parseEmptyResponse() {
-        let data: [String: Any] = [:]
-        let sections = PodcastParser.parseDiscovery(data)
-        #expect(sections.isEmpty)
+    private static func text(_ value: String) -> JSON {
+        ["runs": [["text": .string(value)]]]
     }
 
-    @Test("Parse discovery response with carousel section")
-    func parseDiscoveryWithCarouselSection() {
-        let data = self.makeDiscoveryData(withCarousel: true, withShelf: false)
-        let sections = PodcastParser.parseDiscovery(data)
-        #expect(sections.count == 1)
-        #expect(sections.first?.title == "Popular Podcasts")
+    private static func show(_ id: String) -> JSON {
+        ["musicTwoRowItemRenderer": [
+            "title": self.text("Show \(id)"),
+            "subtitle": self.text("Host"),
+            "navigationEndpoint": ["browseEndpoint": ["browseId": .string(id)]],
+        ]]
     }
 
-    @Test("Parse discovery response with music shelf section")
-    func parseDiscoveryWithMusicShelfSection() {
-        let data = self.makeDiscoveryData(withCarousel: false, withShelf: true)
-        let sections = PodcastParser.parseDiscovery(data)
-        #expect(sections.count == 1)
-        #expect(sections.first?.title == "Episodes for You")
-    }
-
-    @Test("Parse discovery response with multiple sections")
-    func parseDiscoveryWithMultipleSections() {
-        let data = self.makeDiscoveryData(withCarousel: true, withShelf: true)
-        let sections = PodcastParser.parseDiscovery(data)
-        #expect(sections.count == 2)
-    }
-
-    @Test("Parse empty continuation returns empty sections")
-    func parseEmptyContinuation() {
-        let data: [String: Any] = [:]
-        let sections = PodcastParser.parseContinuation(data)
-        #expect(sections.isEmpty)
-    }
-
-    @Test("Parse continuation response with sections")
-    func parseContinuationWithSections() {
-        let data = self.makeContinuationData(sectionCount: 2)
-        let sections = PodcastParser.parseContinuation(data)
-        #expect(sections.count == 2)
-    }
-
-    @Test("Parse empty show detail returns placeholder show")
-    func parseEmptyShowDetail() {
-        let data: [String: Any] = [:]
-        let detail = PodcastParser.parseShowDetail(data, showId: "MPSPP123")
-        #expect(detail.show.id == "MPSPP123")
-        #expect(detail.show.title.isEmpty)
-        #expect(detail.episodes.isEmpty)
-    }
-
-    @Test("Parse show detail with header")
-    func parseShowDetailWithHeader() {
-        let data = self.makeShowDetailData(
-            title: "Tech Podcast",
-            author: "Tech Company",
-            description: "A great tech podcast",
-            episodeCount: 3
-        )
-        let detail = PodcastParser.parseShowDetail(data, showId: "MPSPP123")
-        #expect(detail.show.title == "Tech Podcast")
-        #expect(detail.show.author == "Tech Company")
-        #expect(detail.show.description == "A great tech podcast")
-        #expect(detail.episodes.count == 3)
-    }
-
-    @Test("Parse show detail keeps detail header thumbnail when responsive header omits artwork")
-    func parseShowDetailKeepsDetailHeaderThumbnailFallback() {
-        var data = self.makeShowDetailData(title: "Tech Podcast", author: "Tech Company")
-
-        var header = data["header"] as? [String: Any] ?? [:]
-        var detailHeader = header["musicDetailHeaderRenderer"] as? [String: Any] ?? [:]
-        detailHeader["thumbnail"] = [
-            "musicThumbnailRenderer": [
-                "thumbnail": [
-                    "thumbnails": [["url": "https://example.com/detail-header.jpg"]],
-                ],
-            ],
+    private static func episode(_ videoId: String, extra: [String: JSON] = [:]) -> JSON {
+        var renderer: [String: JSON] = [
+            "title": Self.text("Episode \(videoId)"),
+            "subtitle": ["runs": [["text": "Show", "navigationEndpoint": ["browseEndpoint": ["browseId": "MPSPPLshow"]]]]],
+            "onTap": ["watchEndpoint": ["videoId": .string(videoId)]],
+            "durationText": Self.text("42 min"),
+            "publishedTimeText": Self.text("Jul 18, 2026"),
         ]
-        header["musicDetailHeaderRenderer"] = detailHeader
-        data["header"] = header
-
-        let responsiveHeaderData = self.makeShowDetailDataTwoColumn(title: "Tech Podcast")
-        data["contents"] = responsiveHeaderData["contents"]
-
-        let detail = PodcastParser.parseShowDetail(data, showId: "MPSPP123")
-
-        #expect(detail.show.thumbnailURL?.absoluteString == "https://example.com/detail-header.jpg")
+        renderer.merge(extra) { $1 }
+        return ["musicMultiRowListItemRenderer": .object(renderer)]
     }
 
-    @Test("Parse show detail with subscription status")
-    func parseShowDetailWithSubscriptionStatus() {
-        let data = self.makeShowDetailDataTwoColumn(title: "Subscribed Show", isSubscribed: true)
-        let detail = PodcastParser.parseShowDetail(data, showId: "MPSPP123")
-        #expect(detail.isSubscribed == true)
+    private static func shelf(_ items: [JSON], next: String?) -> JSON {
+        var shelf: [String: JSON] = ["contents": .array(items)]
+        shelf["continuations"] = next.map { [["nextContinuationData": ["continuation": .string($0)]]] }
+        return .object(shelf)
     }
 
-    @Test("Parse show detail with continuation token")
-    func parseShowDetailWithContinuation() {
-        let data = self.makeShowDetailData(title: "Long Show", continuationToken: "token123")
-        let detail = PodcastParser.parseShowDetail(data, showId: "MPSPP123")
-        #expect(detail.continuationToken == "token123")
-        #expect(detail.hasMore == true)
+    @Test("Discovery pages parse carousels and shelves, and continuations expose the next token")
+    func discovery() {
+        let carousel: JSON = ["musicCarouselShelfRenderer": [
+            "header": ["musicCarouselShelfBasicHeaderRenderer": ["title": Self.text("Popular shows")]],
+            "contents": [Self.show("MPSPPLa"), Self.show("MPSPPLb")],
+        ]]
+        let episodes: JSON = ["musicShelfRenderer": ["title": Self.text("Episodes"), "contents": [Self.episode("e1")]]]
+        let list: JSON = ["contents": [carousel, episodes, ["musicShelfRenderer": [:]]], "continuations": [["nextContinuationData": ["continuation": "more"]]]]
+        let browse: JSON = ["contents": ["singleColumnBrowseResultsRenderer": ["tabs": [["tabRenderer": ["content": ["sectionListRenderer": list]]]]]]]
+
+        let page = PodcastParser.parseDiscovery(browse)
+        #expect(page.items.map(\.title) == ["Popular shows", "Episodes"])
+        #expect(page.items[0].items.map(\.id) == ["MPSPPLa", "MPSPPLb"])
+        #expect(page.next == "more")
+
+        let continuation = PodcastParser.parseDiscovery(["continuationContents": ["sectionListContinuation": ["contents": [carousel]]]])
+        #expect(continuation.items.map(\.title) == ["Popular shows"])
+        #expect(continuation.next == nil)
+        #expect(PodcastParser.parseDiscovery([:]).items.isEmpty)
     }
 
-    @Test("Parse empty episodes continuation")
-    func parseEmptyEpisodesContinuation() {
-        let data: [String: Any] = [:]
+    @Test("Show detail merges headers, episodes, subscription state and continuation")
+    func showDetail() {
+        let detailHeader: JSON = ["musicDetailHeaderRenderer": [
+            "title": Self.text("Fallback Title"),
+            "thumbnail": ["musicThumbnailRenderer": ["thumbnail": ["thumbnails": [["url": "https://example.com/show.jpg"]]]]],
+        ]]
+        let responsive: JSON = ["musicResponsiveHeaderRenderer": [
+            "title": Self.text("Show Title"),
+            "subtitle": Self.text("Show Author"),
+            "description": Self.text("About the show"),
+            "buttons": [["toggleButtonRenderer": ["isToggled": true]]],
+        ]]
+        let data: JSON = ["header": detailHeader, "contents": ["twoColumnBrowseResultsRenderer": [
+            "tabs": [["tabRenderer": ["content": ["sectionListRenderer": ["contents": [responsive]]]]]],
+            "secondaryContents": ["sectionListRenderer": ["contents": [["musicShelfRenderer": Self.shelf([Self.episode("e1"), Self.episode("e2")], next: "episodes-next")]]]],
+        ]]]
+
+        let detail = PodcastParser.parseShowDetail(data, showId: "MPSPPLshow")
+
+        #expect(detail.show.title == "Show Title")
+        #expect(detail.show.author == "Show Author")
+        #expect(detail.show.description == "About the show")
+        #expect(detail.show.thumbnailURL?.absoluteString == "https://example.com/show.jpg")
+        #expect(detail.show.episodeCount == 2)
+        #expect(detail.episodes.map(\.id) == ["e1", "e2"])
+        #expect(detail.episodes.first?.showBrowseId == "MPSPPLshow")
+        #expect(detail.episodes.first?.durationSeconds == 2520)
+        #expect(detail.isSubscribed)
+        #expect(detail.continuationToken == "episodes-next")
+        #expect(PodcastParser.parseShowDetail([:], showId: "MPSPPLx").show.title.isEmpty)
+    }
+
+    @Test("Episode continuations parse episodes and the next token")
+    func episodesContinuation() {
+        let data: JSON = ["continuationContents": ["musicShelfContinuation": Self.shelf([Self.episode("e3")], next: nil)]]
         let continuation = PodcastParser.parseEpisodesContinuation(data)
-        #expect(continuation.episodes.isEmpty)
+        #expect(continuation.episodes.map(\.id) == ["e3"])
         #expect(continuation.continuationToken == nil)
-        #expect(continuation.hasMore == false)
+        #expect(PodcastParser.parseEpisodesContinuation([:]).episodes.isEmpty)
     }
 
-    @Test("Parse episodes continuation with episodes")
-    func parseEpisodesContinuationWithEpisodes() {
-        let data = self.makeEpisodesContinuationData(episodeCount: 5, hasMore: true)
-        let continuation = PodcastParser.parseEpisodesContinuation(data)
-        #expect(continuation.episodes.count == 5)
-        #expect(continuation.hasMore == true)
-    }
-
-    @Test("Parse episodes continuation without more pages")
-    func parseEpisodesContinuationWithoutMore() {
-        let data = self.makeEpisodesContinuationData(episodeCount: 2, hasMore: false)
-        let continuation = PodcastParser.parseEpisodesContinuation(data)
-        #expect(continuation.episodes.count == 2)
-        #expect(continuation.hasMore == false)
-    }
-
-    @Test("isPodcastShow returns true for MPSPP prefix")
-    func isPodcastShowWithMPSPPPrefix() {
-        #expect(PodcastParser.isPodcastShow("MPSPP12345") == true)
-    }
-
-    @Test("isPodcastShow returns false for non-MPSPP prefix")
-    func isPodcastShowWithOtherPrefix() {
-        #expect(PodcastParser.isPodcastShow("VL12345") == false)
-        #expect(PodcastParser.isPodcastShow("UC12345") == false)
-        #expect(PodcastParser.isPodcastShow("MPRE12345") == false)
-    }
-
-    private func makeDiscoveryData(withCarousel: Bool, withShelf: Bool) -> [String: Any] {
-        var sections: [[String: Any]] = []
-
-        if withCarousel {
-            sections.append([
-                "musicCarouselShelfRenderer": [
-                    "header": [
-                        "musicCarouselShelfBasicHeaderRenderer": [
-                            "title": ["runs": [["text": "Popular Podcasts"]]],
-                        ],
-                    ],
-                    "contents": [self.makePodcastShowItem(id: "MPSPP1", title: "Show 1")],
-                ],
-            ])
+    @Test("Played state comes from structured progress signals rather than English text")
+    func playedSignals() throws {
+        func parsed(_ extra: [String: JSON]) throws -> PodcastEpisode {
+            let data: JSON = ["continuationContents": ["musicShelfContinuation": ["contents": [Self.episode("e", extra: extra)]]]]
+            return try #require(PodcastParser.parseEpisodesContinuation(data).episodes.first)
         }
 
-        if withShelf {
-            sections.append([
-                "musicShelfRenderer": [
-                    "title": ["runs": [["text": "Episodes for You"]]],
-                    "contents": [self.makeEpisodeItem(id: "ep1", title: "Episode 1")],
-                ],
-            ])
+        let partial = try parsed(["playbackProgress": ["musicPlaybackProgressRenderer": ["playbackProgressPercentage": 40]]])
+        #expect(partial.playbackProgress == 0.4)
+        #expect(!partial.isPlayed)
+        #expect(try parsed(["playbackProgress": ["playbackProgressPercentage": 97]]).isPlayed)
+        #expect(try parsed(["playbackState": "PLAYBACK_STATE_PLAYED"]).isPlayed)
+        #expect(try parsed(["playedText": Self.text("Oynatıldı")]).isPlayed)
+        let template = Self.text("Played")
+        let unplayed: [[String: JSON]] = [
+            ["playbackProgress": ["musicPlaybackProgressRenderer": ["playbackProgressPercentage": 0, "playedText": template]]],
+            ["playbackProgress": ["musicPlaybackProgressRenderer": ["playbackProgressPercentage": 0]], "playedText": template],
+            ["isPlayed": false, "playedText": template],
+            ["isPlayed": false, "playbackState": "PLAYED"],
+        ]
+        for extra in unplayed {
+            #expect(try !parsed(extra).isPlayed)
         }
-
-        return [
-            "contents": [
-                "singleColumnBrowseResultsRenderer": [
-                    "tabs": [[
-                        "tabRenderer": [
-                            "content": [
-                                "sectionListRenderer": [
-                                    "contents": sections,
-                                ],
-                            ],
-                        ],
-                    ]],
-                ],
-            ],
-        ]
-    }
-
-    private func makeContinuationData(sectionCount: Int) -> [String: Any] {
-        var sections: [[String: Any]] = []
-        for i in 0 ..< sectionCount {
-            sections.append([
-                "musicCarouselShelfRenderer": [
-                    "header": [
-                        "musicCarouselShelfBasicHeaderRenderer": [
-                            "title": ["runs": [["text": "Section \(i)"]]],
-                        ],
-                    ],
-                    "contents": [self.makePodcastShowItem(id: "MPSPP\(i)", title: "Show \(i)")],
-                ],
-            ])
-        }
-
-        return [
-            "continuationContents": [
-                "sectionListContinuation": [
-                    "contents": sections,
-                ],
-            ],
-        ]
-    }
-
-    private func makeShowDetailData(
-        title: String,
-        author: String? = nil,
-        description: String? = nil,
-        episodeCount: Int = 0,
-        isSubscribed: Bool = false,
-        continuationToken: String? = nil
-    ) -> [String: Any] {
-        var episodes: [[String: Any]] = []
-        for i in 0 ..< episodeCount {
-            episodes.append([
-                "musicResponsiveListItemRenderer": [
-                    "playlistItemData": ["videoId": "ep\(i)"],
-                    "flexColumns": [[
-                        "musicResponsiveListItemFlexColumnRenderer": [
-                            "text": ["runs": [["text": "Episode \(i)"]]],
-                        ],
-                    ]],
-                ],
-            ])
-        }
-
-        var data: [String: Any] = [
-            "header": [
-                "musicDetailHeaderRenderer": [
-                    "title": ["runs": [["text": title]]],
-                    "subtitle": ["runs": [["text": author ?? ""]]],
-                    "description": description.map { ["runs": [["text": $0]]] } as Any,
-                    "menu": [
-                        "menuRenderer": [
-                            "items": isSubscribed ? [[
-                                "menuServiceItemRenderer": [
-                                    "icon": ["iconType": "LIBRARY_REMOVE"],
-                                ],
-                            ]] : [],
-                        ],
-                    ],
-                ],
-            ],
-            "contents": [
-                "singleColumnBrowseResultsRenderer": [
-                    "tabs": [[
-                        "tabRenderer": [
-                            "content": [
-                                "sectionListRenderer": [
-                                    "contents": [[
-                                        "musicShelfRenderer": [
-                                            "contents": episodes,
-                                        ],
-                                    ]],
-                                ],
-                            ],
-                        ],
-                    ]],
-                ],
-            ],
-        ]
-
-        if let token = continuationToken {
-            if var contents = data["contents"] as? [String: Any],
-               var singleColumn = contents["singleColumnBrowseResultsRenderer"] as? [String: Any],
-               var tabs = singleColumn["tabs"] as? [[String: Any]],
-               var firstTab = tabs.first,
-               var tabRenderer = firstTab["tabRenderer"] as? [String: Any],
-               var content = tabRenderer["content"] as? [String: Any],
-               var sectionList = content["sectionListRenderer"] as? [String: Any],
-               var sectionContents = sectionList["contents"] as? [[String: Any]],
-               var firstSection = sectionContents.first,
-               var musicShelf = firstSection["musicShelfRenderer"] as? [String: Any]
-            {
-                musicShelf["continuations"] = [[
-                    "nextContinuationData": ["continuation": token],
-                ]]
-                firstSection["musicShelfRenderer"] = musicShelf
-                sectionContents[0] = firstSection
-                sectionList["contents"] = sectionContents
-                content["sectionListRenderer"] = sectionList
-                tabRenderer["content"] = content
-                firstTab["tabRenderer"] = tabRenderer
-                tabs[0] = firstTab
-                singleColumn["tabs"] = tabs
-                contents["singleColumnBrowseResultsRenderer"] = singleColumn
-                data["contents"] = contents
-            }
-        }
-
-        return data
-    }
-
-    private func makeShowDetailDataTwoColumn(
-        title: String,
-        isSubscribed: Bool = false
-    ) -> [String: Any] {
-        [
-            "contents": [
-                "twoColumnBrowseResultsRenderer": [
-                    "tabs": [[
-                        "tabRenderer": [
-                            "content": [
-                                "sectionListRenderer": [
-                                    "contents": [[
-                                        "musicResponsiveHeaderRenderer": [
-                                            "title": ["runs": [["text": title]]],
-                                            "buttons": [[
-                                                "toggleButtonRenderer": [
-                                                    "isToggled": isSubscribed,
-                                                ],
-                                            ]],
-                                        ],
-                                    ]],
-                                ],
-                            ],
-                        ],
-                    ]],
-                ],
-            ],
-        ]
-    }
-
-    private func makeEpisodesContinuationData(episodeCount: Int, hasMore: Bool) -> [String: Any] {
-        var episodes: [[String: Any]] = []
-        for i in 0 ..< episodeCount {
-            episodes.append([
-                "musicResponsiveListItemRenderer": [
-                    "playlistItemData": ["videoId": "ep\(i)"],
-                    "flexColumns": [[
-                        "musicResponsiveListItemFlexColumnRenderer": [
-                            "text": ["runs": [["text": "Episode \(i)"]]],
-                        ],
-                    ]],
-                ],
-            ])
-        }
-
-        var shelfContinuation: [String: Any] = [
-            "contents": episodes,
-        ]
-
-        if hasMore {
-            shelfContinuation["continuations"] = [[
-                "nextContinuationData": ["continuation": "next-token"],
-            ]]
-        }
-
-        return [
-            "continuationContents": [
-                "musicShelfContinuation": shelfContinuation,
-            ],
-        ]
-    }
-
-    @Test("Parse multi-row episode recognizes structured progress and played state without English text")
-    func parseMultiRowEpisodePlayedSignals() throws {
-        let items: [[String: Any]] = [
-            self.makeMultiRowItem(
-                videoId: "nested-played",
-                extra: [
-                    "playbackProgress": [
-                        "musicPlaybackProgressRenderer": [
-                            "playbackProgressPercentage": 100,
-                            "playedText": ["runs": [["text": " • "], ["text": "Oynatıldı"]]],
-                        ],
-                    ],
-                ]
-            ),
-            self.makeMultiRowItem(
-                videoId: "nested-unplayed-with-template",
-                extra: [
-                    "playbackProgress": [
-                        "musicPlaybackProgressRenderer": [
-                            "playbackProgressPercentage": 0,
-                            "playedText": ["runs": [["text": " • "], ["text": "Played"]]],
-                        ],
-                    ],
-                ]
-            ),
-            self.makeMultiRowItem(
-                videoId: "localized-played-only",
-                extra: [
-                    "playedText": ["runs": [["text": "再生済み"]]],
-                ]
-            ),
-            self.makeMultiRowItem(
-                videoId: "playback-state-played",
-                extra: [
-                    "playbackState": "PLAYBACK_STATE_PLAYED",
-                ]
-            ),
-            self.makeMultiRowItem(
-                videoId: "explicit-unplayed-with-text",
-                extra: [
-                    "isPlayed": false,
-                    "playedText": ["runs": [["text": "Played"]]],
-                ]
-            ),
-            self.makeMultiRowItem(
-                videoId: "explicit-unplayed-with-state",
-                extra: [
-                    "isPlayed": false,
-                    "playbackState": "PLAYED",
-                ]
-            ),
-        ]
-
-        let response: [String: Any] = [
-            "contents": [
-                "singleColumnBrowseResultsRenderer": [
-                    "tabs": [[
-                        "tabRenderer": [
-                            "content": [
-                                "sectionListRenderer": [
-                                    "contents": [[
-                                        "musicShelfRenderer": [
-                                            "title": ["runs": [["text": "Episodes"]]],
-                                            "contents": items,
-                                        ],
-                                    ]],
-                                ],
-                            ],
-                        ],
-                    ]],
-                ],
-            ],
-        ]
-
-        let sections = PodcastParser.parseDiscovery(response)
-        let episodes = sections.flatMap(\.items).compactMap { item -> PodcastEpisode? in
-            if case let .episode(episode) = item {
-                return episode
-            }
-            return nil
-        }
-        let byId = Dictionary(uniqueKeysWithValues: episodes.map { ($0.id, $0) })
-
-        #expect(try #require(byId["nested-played"]).isPlayed == true)
-        #expect(try #require(byId["nested-played"]).playbackProgress == 1.0)
-        #expect(try #require(byId["nested-unplayed-with-template"]).isPlayed == false)
-        #expect(try #require(byId["nested-unplayed-with-template"]).playbackProgress == 0.0)
-        #expect(try #require(byId["localized-played-only"]).isPlayed == true)
-        #expect(try #require(byId["playback-state-played"]).isPlayed == true)
-        #expect(try #require(byId["explicit-unplayed-with-text"]).isPlayed == false)
-        #expect(try #require(byId["explicit-unplayed-with-text"]).playbackProgress == 0.0)
-        #expect(try #require(byId["explicit-unplayed-with-state"]).isPlayed == false)
-        #expect(try #require(byId["explicit-unplayed-with-state"]).playbackProgress == 0.0)
-    }
-
-    private func makeMultiRowItem(
-        videoId: String,
-        extra: [String: Any]
-    ) -> [String: Any] {
-        var renderer: [String: Any] = [
-            "title": ["runs": [["text": "Episode \(videoId)"]]],
-            "onTap": ["watchEndpoint": ["videoId": videoId]],
-        ]
-        for (key, value) in extra {
-            renderer[key] = value
-        }
-        return ["musicMultiRowListItemRenderer": renderer]
-    }
-
-    private func makePodcastShowItem(id: String, title: String) -> [String: Any] {
-        [
-            "musicTwoRowItemRenderer": [
-                "title": ["runs": [["text": title]]],
-                "navigationEndpoint": [
-                    "browseEndpoint": ["browseId": id],
-                ],
-            ],
-        ]
-    }
-
-    private func makeEpisodeItem(id: String, title: String) -> [String: Any] {
-        [
-            "musicResponsiveListItemRenderer": [
-                "playlistItemData": ["videoId": id],
-                "flexColumns": [[
-                    "musicResponsiveListItemFlexColumnRenderer": [
-                        "text": ["runs": [["text": title]]],
-                    ],
-                ]],
-            ],
-        ]
     }
 }

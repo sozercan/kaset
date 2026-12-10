@@ -2,221 +2,99 @@ import Foundation
 import Testing
 @testable import Kaset
 
-@Suite(.tags(.model))
-struct PlaylistChangesTests {
-    @Test("PlaylistChanges with empty removals")
-    func emptyRemovals() {
+@Suite(.serialized)
+@MainActor
+struct FoundationModelsTests {
+    @Test("Prompt budgets find the largest fitting count, including zero")
+    func largestFitting() async {
         guard #available(macOS 26.0, *) else { return }
-        let changes = PlaylistChanges(
-            removals: [],
-            reorderedIds: nil,
-            reasoning: "No changes needed"
-        )
 
-        #expect(changes.removals.isEmpty)
-        #expect(changes.reorderedIds == nil)
-        #expect(!changes.reasoning.isEmpty)
+        #expect(await PromptBudget.largestFitting(upTo: 6) { $0 <= 3 } == 3)
+        #expect(await PromptBudget.largestFitting(upTo: 4) { $0 == 0 } == 0)
     }
 
-    @Test("PlaylistChanges with removals")
-    func withRemovals() {
+    @Test("Middle truncation keeps both ends and can drop everything")
+    func middleTruncate() {
         guard #available(macOS 26.0, *) else { return }
-        let changes = PlaylistChanges(
-            removals: ["video1", "video2"],
-            reorderedIds: nil,
-            reasoning: "Removed duplicates"
-        )
+        let truncated = PromptBudget.middleTruncate("abcdefghij1234567890klmnopqrst", targetLength: 20, marker: "...")
 
-        #expect(changes.removals.count == 2)
-        #expect(changes.removals.contains("video1"))
-        #expect(changes.removals.contains("video2"))
+        #expect(truncated == "abcdefghi...mnopqrst")
+        #expect(PromptBudget.middleTruncate("small input", targetLength: 3, marker: "...") == "sma")
+        #expect(PromptBudget.middleTruncate("abcdefghij", targetLength: 0, marker: "...").isEmpty)
     }
 
-    @Test("PlaylistChanges with reordering")
-    func withReordering() {
+    @Test("Queue track lines keep the current song inside the visible window")
+    func queueTrackLines() {
         guard #available(macOS 26.0, *) else { return }
-        let newOrder = ["video3", "video1", "video2"]
-        let changes = PlaylistChanges(
-            removals: [],
-            reorderedIds: newOrder,
-            reasoning: "Sorted by energy level"
-        )
+        let songs = (1 ... 10).map { Song(id: "v\($0)", title: "Song \($0)", artists: [Artist(id: "a\($0)", name: "Artist \($0)")], videoId: "v\($0)") }
 
-        #expect(changes.removals.isEmpty)
-        #expect(changes.reorderedIds == newOrder)
+        let lines = CommandBarPrompts.queueTrackLines(from: songs, currentIndex: 7, isPlaying: true, limit: 5)
+
+        #expect(lines.count == 5)
+        #expect(lines.first?.hasPrefix("4. ") == true)
+        #expect(lines.contains { $0.contains("[NOW PLAYING] Song 8") })
+        #expect(lines.last?.hasPrefix("8. ") == true)
+
+        let unanchored = CommandBarPrompts.queueTrackLines(from: songs, currentIndex: nil, isPlaying: true, limit: 3)
+        #expect(unanchored == ["1. [UP NEXT] Song 1 - Artist 1", "2. [UP NEXT] Song 2 - Artist 2", "3. [UP NEXT] Song 3 - Artist 3"])
     }
 
-    @Test("PlaylistChanges reasoning is present")
-    func reasoningPresent() {
+    @Test("Optimized prompts stay shorter and keep their structured guidance")
+    func prompts() {
         guard #available(macOS 26.0, *) else { return }
-        let changes = PlaylistChanges(
-            removals: ["video1"],
-            reorderedIds: nil,
-            reasoning: "Removed track that doesn't fit the vibe"
+        let command = CommandBarPrompts.commandBarInstructions(version: .optimized26_4AndLater)
+        let queue = CommandBarPrompts.queueDescriptionPrompt(trackList: "8. Nights", totalTracks: 100, shownTracks: 1, version: .optimized26_4AndLater)
+        let playlist = FoundationModelsPromptLibrary.playlistRefinementPrompt(
+            trackList: "", totalTracks: 10, shownTracks: 0, request: "Remove duplicates", version: .optimized26_4AndLater
+        )
+        let line = FoundationModelsPromptLibrary.playlistTrackLines(
+            from: [Song(id: "v1", title: String(repeating: "T", count: 60), artists: [Artist(id: "a", name: "A")], videoId: "v1")], limit: 1
         )
 
-        #expect(changes.reasoning.contains("Removed"))
+        #expect(command.count < CommandBarPrompts.commandBarInstructions(version: .legacy26_0To26_3).count)
+        #expect(command.contains("inspectQueue") && command.contains("clearQueue"))
+        #expect(CommandBarPrompts.queueDescriptionInstructions(version: .optimized26_4AndLater).contains("QueueAnalysisSummary"))
+        #expect(queue.contains("Analyze the queue's momentum"))
+        #expect(playlist.contains("No track details fit in the on-device context window."))
+        #expect(line == ["1. \(String(repeating: "T", count: 50)) - A (video ID: v1)"])
     }
 
-    @Test("PlaylistChanges normalizes empty reordering to nil")
-    func normalizesEmptyReordering() {
+    @Test("Playlist changes drop empty or unchanged reordering")
+    func playlistChanges() {
         guard #available(macOS 26.0, *) else { return }
-        let changes = PlaylistChanges(
-            removals: [],
-            reorderedIds: [],
-            reasoning: "No changes needed"
-        )
-
-        let normalized = changes.normalized(forOriginalTrackIds: ["video1", "video2"])
-        #expect(normalized.reorderedIds == nil)
-    }
-
-    @Test("PlaylistChanges normalizes unchanged ordering to nil")
-    func normalizesUnchangedOrdering() {
-        guard #available(macOS 26.0, *) else { return }
-        let originalOrder = ["video1", "video2", "video3"]
-        let changes = PlaylistChanges(
-            removals: [],
-            reorderedIds: originalOrder,
-            reasoning: "Order already works well"
-        )
-
-        let normalized = changes.normalized(forOriginalTrackIds: originalOrder)
-        #expect(normalized.reorderedIds == nil)
-    }
-
-    @Test("PlaylistChanges preserves meaningful reordering")
-    func preservesMeaningfulReordering() {
-        guard #available(macOS 26.0, *) else { return }
-        let originalOrder = ["video1", "video2", "video3"]
-        let newOrder = ["video3", "video1", "video2"]
-        let changes = PlaylistChanges(
-            removals: [],
-            reorderedIds: newOrder,
-            reasoning: "Sorted by energy level"
-        )
-
-        let normalized = changes.normalized(forOriginalTrackIds: originalOrder)
-        #expect(normalized.reorderedIds == newOrder)
-    }
-}
-
-@Suite(.tags(.model))
-struct LyricsSummaryTests {
-    @Test("LyricsSummary with minimal themes")
-    func minimalThemes() {
-        guard #available(macOS 26.0, *) else { return }
-        let summary = LyricsSummary(
-            themes: ["love", "loss"],
-            mood: "melancholic",
-            explanation: "A song about heartbreak and moving on."
-        )
-
-        #expect(summary.themes.count >= 2)
-        #expect(summary.themes.contains("love"))
-        #expect(summary.themes.contains("loss"))
-    }
-
-    @Test("LyricsSummary mood is single word or short phrase")
-    func moodFormat() {
-        guard #available(macOS 26.0, *) else { return }
-        let summary = LyricsSummary(
-            themes: ["hope", "resilience", "growth"],
-            mood: "uplifting",
-            explanation: "An inspiring anthem about overcoming obstacles."
-        )
-
-        #expect(!summary.mood.isEmpty)
-        #expect(summary.mood == "uplifting")
-    }
-
-    @Test("LyricsSummary explanation is concise")
-    func explanationConcise() {
-        guard #available(macOS 26.0, *) else { return }
-        let summary = LyricsSummary(
-            themes: ["nostalgia", "youth", "summer"],
-            mood: "nostalgic",
-            explanation: "The song reminisces about carefree summer days. It captures the bittersweet feeling of looking back at simpler times."
-        )
-
-        #expect(!summary.explanation.isEmpty)
-        #expect(summary.explanation.count < 500)
-    }
-
-    @Test("LyricsSummary with multiple themes")
-    func multipleThemes() {
-        guard #available(macOS 26.0, *) else { return }
-        let summary = LyricsSummary(
-            themes: ["rebellion", "freedom", "youth", "identity"],
-            mood: "defiant",
-            explanation: "A punk anthem about breaking free from expectations."
-        )
-
-        #expect(summary.themes.count >= 2)
-        #expect(summary.themes.count <= 5)
-    }
-}
-
-@Suite(.tags(.model))
-struct FoundationModelsBudgetTests {
-    @Test("prompt budget total includes schema tokens")
-    func promptBudgetTotalIncludesSchemaTokens() {
-        guard #available(macOS 26.0, *) else { return }
-        let budget = FoundationModelsPromptBudget(
-            contextSize: 4096,
-            instructionsTokens: 100,
-            promptTokens: 200,
-            toolsTokens: 300,
-            schemaTokens: 400
-        )
-
-        #expect(budget.totalTokens == 1000)
-        #expect(budget.remainingTokens == 3096)
-    }
-
-    @Test("bestFittingPrefixCount allows zero-line fallback")
-    func bestFittingPrefixCountAllowsZeroLineFallback() async {
-        guard #available(macOS 26.0, *) else { return }
-        let bestFit = await FoundationModelsService.bestFittingPrefixCount(maxCount: 4) { count in
-            count == 0
+        let original = ["v1", "v2", "v3"]
+        let changes = { (order: [String]) in
+            PlaylistChanges(removals: [], reorderedIds: order, reasoning: "").normalized(forOriginalTrackIds: original).reorderedIds
         }
 
-        #expect(bestFit == 0)
+        #expect(changes([]) == nil)
+        #expect(changes(original) == nil)
+        #expect(changes(["v3", "v1", "v2"]) == ["v3", "v1", "v2"])
     }
 
-    @Test("bestFittingPrefixCount returns the largest fitting prefix")
-    func bestFittingPrefixCountReturnsLargestFit() async {
+    @Test("Partial queue analysis prefers the summary and otherwise builds from fields")
+    func partialDisplayText() {
         guard #available(macOS 26.0, *) else { return }
-        let bestFit = await FoundationModelsService.bestFittingPrefixCount(maxCount: 6) { count in
-            count <= 3
-        }
+        let full = QueueAnalysisSummary(opening: "Soft start.", vibe: "warm", highlights: ["Dreams"], summary: " Done. ")
+        let partial = QueueAnalysisSummary(opening: "Soft start.", vibe: "warm", highlights: ["Dreams", "Nights"], summary: "")
 
-        #expect(bestFit == 3)
+        #expect(full.asPartiallyGenerated().displayText == "Done.")
+        #expect(partial.asPartiallyGenerated().displayText == "Soft start. Vibe: warm. Dreams, Nights")
     }
 
-    @Test("bestFittingTruncatedContent trims short content below the old 128-char floor")
-    func bestFittingTruncatedContentHandlesShortInputs() async {
+    @Test("Disabling intelligence persists and gates availability")
+    func disabledByUser() throws {
         guard #available(macOS 26.0, *) else { return }
-        let bestFit = await FoundationModelsService.bestFittingTruncatedContent(
-            "small input",
-            truncationMarker: "..."
-        ) { candidate in
-            candidate.count <= 3
-        }
+        let suiteName = "FoundationModelsTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let service = FoundationModelsService(defaults: defaults)
 
-        #expect(bestFit == "sma")
-    }
-
-    @Test("bestFittingTruncatedContent allows an empty fallback")
-    func bestFittingTruncatedContentAllowsEmptyFallback() async {
-        guard #available(macOS 26.0, *) else { return }
-        let bestFit = await FoundationModelsService.bestFittingTruncatedContent(
-            "small input",
-            truncationMarker: "..."
-        ) { candidate in
-            candidate.isEmpty
-        }
-
-        #expect(bestFit?.isEmpty == true)
+        service.isDisabledByUser = true
+        #expect(defaults.bool(forKey: "intelligence.disabled"))
+        #expect(!service.isAvailable)
+        #expect(FoundationModelsService(defaults: defaults).isDisabledByUser)
+        service.isDisabledByUser = false
+        #expect(!defaults.bool(forKey: "intelligence.disabled"))
     }
 }

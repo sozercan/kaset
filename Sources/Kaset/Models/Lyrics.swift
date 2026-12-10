@@ -9,9 +9,5 @@ struct Lyrics: Equatable {
         !self.text.isEmpty
     }
 
-    var lines: [String] {
-        self.text.components(separatedBy: "\n")
-    }
-
     static let unavailable = Lyrics(text: "", source: nil)
 }

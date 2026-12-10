@@ -10,8 +10,3 @@ struct ExplicitBadge: View {
             .accessibilityLabel(Text(String(localized: "Explicit")))
     }
 }
-
-#Preview {
-    ExplicitBadge()
-        .padding()
-}

@@ -228,227 +228,69 @@ struct NowPlayingTracklistProviderTests {
         #expect(provider.tracklist == nil)
     }
 
-    @Test("PlayerService drives the provider when track and duration change")
-    func playerServiceDrivesProvider() async {
-        let (provider, _) = self.makeProvider(chapters: self.makeMixChapters())
-        let player = PlayerService()
-        player.setNowPlayingTracklistProvider(provider)
-
-        player.currentTrack = TestFixtures.makeSong(id: "mix1", title: "Long Mix", duration: nil)
-        player.updatePlaybackState(isPlaying: false, progress: 0, duration: 3600, observedVideoId: "mix1")
-
-        await self.waitUntil { provider.tracklist != nil }
-        #expect(provider.tracklist?.isMix == true)
-    }
-
-    @Test("A short track following a long item does not inherit the previous duration for mix gating")
-    func shortTrackAfterLongDoesNotInheritDuration() async {
+    @Test("Playback observations correlated with the current track drive the provider")
+    func correlatedObservationsDriveProvider() async {
         let (provider, mockYouTube) = self.makeProvider(chapters: self.makeMixChapters())
-        let player = PlayerService()
-        player.setNowPlayingTracklistProvider(provider)
+        let harness = PlayerHarness()
+        defer { harness.tearDown() }
+        harness.player.setNowPlayingTracklistProvider(provider)
+        await harness.player.play(song: TestFixtures.makeSong(id: "short1", duration: 3600))
 
-        player.currentTrack = TestFixtures.makeSong(id: "mix1", title: "Long Mix", duration: nil)
-        player.updatePlaybackState(isPlaying: false, progress: 0, duration: 3600, observedVideoId: "mix1")
-        await self.waitUntil { mockYouTube.getWatchNextCallCount == 1 }
-
-        player.currentTrack = TestFixtures.makeSong(id: "short1", title: "Regular Song", duration: nil)
-        await self.waitUntil(timeout: .milliseconds(200)) { mockYouTube.getWatchNextCallCount >= 2 }
-        #expect(mockYouTube.getWatchNextCallCount == 1)
-        #expect(provider.tracklist == nil)
-    }
-
-    @Test("An ID-only update cannot certify an existing duration")
-    func idOnlyUpdateCannotCertifyExistingDuration() async {
-        let (provider, mockYouTube) = self.makeProvider(chapters: self.makeMixChapters())
-        let player = PlayerService()
-        player.setNowPlayingTracklistProvider(provider)
-
-        player.duration = 3600
-        player.currentTrack = TestFixtures.makeSong(id: "mix1", title: "Long Mix", duration: nil)
-        await self.waitUntil(timeout: .milliseconds(150)) { mockYouTube.getWatchNextCallCount >= 1 }
-        #expect(mockYouTube.getWatchNextCallCount == 0)
-
-        player.setPlaybackStateVideoId("mix1")
-        await self.waitUntil(timeout: .milliseconds(150)) { mockYouTube.getWatchNextCallCount >= 1 }
-        #expect(mockYouTube.getWatchNextCallCount == 0)
-
-        player.recordPlaybackStateObservation(videoId: "mix1", duration: 3600)
-        await self.waitUntil { mockYouTube.getWatchNextCallCount >= 1 }
-        #expect(mockYouTube.getWatchNextCallCount == 1)
-    }
-
-    @Test("A correlated short observation cannot inherit the previous long duration")
-    func correlatedShortObservationDoesNotInheritLongDuration() async {
-        let (provider, mockYouTube) = self.makeProvider(chapters: self.makeMixChapters())
-        let player = PlayerService()
-        player.setNowPlayingTracklistProvider(provider)
-        player.currentTrack = TestFixtures.makeSong(id: "mix1", duration: nil)
-        player.updatePlaybackState(isPlaying: true, progress: 0, duration: 3600, observedVideoId: "mix1")
-        await self.waitUntil { mockYouTube.getWatchNextCallCount == 1 }
-
-        player.currentTrack = TestFixtures.makeSong(id: "short1", duration: nil)
-        player.updatePlaybackState(isPlaying: true, progress: 0, duration: 240, observedVideoId: "short1")
-        await self.waitUntil(timeout: .milliseconds(200)) { mockYouTube.getWatchNextCallCount > 1 }
-
-        #expect(mockYouTube.getWatchNextCallCount == 1)
-        #expect(provider.tracklist == nil)
-    }
-
-    @Test("Stale long track metadata cannot cross the mix gate before playback confirms duration")
-    func staleLongTrackDurationDoesNotCrossMixGate() async {
-        let (provider, mockYouTube) = self.makeProvider(chapters: self.makeMixChapters())
-        let player = PlayerService()
-        player.setNowPlayingTracklistProvider(provider)
-
-        player.currentTrack = TestFixtures.makeSong(id: "short1", duration: 3600)
-        await self.waitUntil(timeout: .milliseconds(200)) { mockYouTube.getWatchNextCallCount > 0 }
-        #expect(mockYouTube.getWatchNextCallCount == 0)
-
-        player.updatePlaybackState(
-            isPlaying: true,
-            progress: 0,
-            duration: 240,
-            observedVideoId: "short1"
-        )
-        await self.waitUntil(timeout: .milliseconds(200)) { mockYouTube.getWatchNextCallCount > 0 }
-
-        #expect(player.bestKnownDuration(for: player.currentTrack) == 240)
-        #expect(mockYouTube.getWatchNextCallCount == 0)
-        #expect(provider.tracklist == nil)
-
-        player.updatePlaybackState(
-            isPlaying: true,
-            progress: 0,
-            duration: 3600,
-            observedVideoId: "short1"
-        )
-        await self.waitUntil { provider.tracklist?.isMix == true }
-        #expect(mockYouTube.getWatchNextCallCount == 1)
-        #expect(provider.tracklist?.isMix == true)
-    }
-
-    @Test("A matching zero observation cannot certify a mismatched long duration")
-    func matchingZeroObservationDoesNotCertifyMismatchedDuration() async {
-        let (provider, mockYouTube) = self.makeProvider(chapters: self.makeMixChapters())
-        let player = PlayerService()
-        player.setNowPlayingTracklistProvider(provider)
-        player.currentTrack = TestFixtures.makeSong(id: "short1", duration: nil)
-
-        player.updatePlaybackState(isPlaying: false, progress: 0, duration: 3600, observedVideoId: "old-mix")
-        player.updatePlaybackState(isPlaying: false, progress: 0, duration: 0, observedVideoId: "short1")
-        await self.waitUntil(timeout: .milliseconds(200)) { mockYouTube.getWatchNextCallCount > 0 }
-
-        #expect(mockYouTube.getWatchNextCallCount == 0)
-    }
-
-    @Test("Native playback setup does not retag the previous media duration")
-    func nativePlaybackSetupDoesNotRetagPreviousMediaDuration() async {
-        let player = PlayerService()
-        let previous = TestFixtures.makeSong(id: "previous-short", duration: 120)
-        player.currentTrack = previous
-        player.recordPlaybackStateObservation(videoId: previous.videoId, duration: 120)
-
-        let next = TestFixtures.makeSong(id: "next-long", duration: 3600)
-        let intent = player.beginMusicPlaybackIntent()
-        await player.play(
-            song: next,
-            webLoadStrategy: .standard,
-            queueEntryID: nil,
-            fetchesMetadata: false,
-            intent: intent
-        )
-
-        #expect(player.observedDuration(for: previous.videoId) == 120)
-        #expect(player.bestKnownDuration(for: previous) == 120)
-    }
-
-    @Test("Nil empty and whitespace observations do not certify duration")
-    func invalidObservedVideoIdsDoNotCertifyDuration() {
-        let (provider, mockYouTube) = self.makeProvider(chapters: self.makeMixChapters())
-        let player = PlayerService()
-        player.setNowPlayingTracklistProvider(provider)
-        player.currentTrack = TestFixtures.makeSong(id: "short1", duration: nil)
-
-        for videoId: String? in [nil, "", " \n "] {
-            player.updatePlaybackState(isPlaying: false, progress: 0, duration: 3600, observedVideoId: videoId)
+        for videoId in ["", " \n ", "other"] {
+            harness.confirm(videoId, duration: 3600)
         }
-
-        #expect(player.playbackStateVideoId == nil)
+        harness.confirm(duration: 240)
+        await self.waitUntil(timeout: .milliseconds(150)) { mockYouTube.getWatchNextCallCount > 0 }
         #expect(mockYouTube.getWatchNextCallCount == 0)
+        #expect(harness.player.playbackStateVideoId == "short1")
+
+        for progress in [0.0, 1800, 0, 1800] {
+            harness.confirm(progress: progress, duration: 3600)
+        }
+        await self.waitUntil { provider.tracklist?.isMix == true }
+        #expect(mockYouTube.requestedWatchNextVideoIds == ["short1"])
     }
 
-    @Test("Metadata cannot bake an uncorrelated long duration into a short track")
-    func metadataDoesNotBakeUncorrelatedDuration() async {
+    @Test("A new track resets the tracklist and does not inherit the previous duration")
+    func newTrackDoesNotInheritDuration() async {
         let (provider, mockYouTube) = self.makeProvider(chapters: self.makeMixChapters())
-        let player = PlayerService()
-        player.setNowPlayingTracklistProvider(provider)
-        player.currentTrack = TestFixtures.makeSong(id: "mix1", duration: nil)
-        player.updatePlaybackState(isPlaying: true, progress: 0, duration: 3600, observedVideoId: "mix1")
-        await self.waitUntil { mockYouTube.getWatchNextCallCount == 1 }
+        let harness = PlayerHarness()
+        defer { harness.tearDown() }
+        harness.player.setNowPlayingTracklistProvider(provider)
+        await harness.player.play(song: TestFixtures.makeSong(id: "mix1", duration: nil))
+        harness.confirm(duration: 3600)
+        await self.waitUntil { provider.tracklist != nil }
 
-        player.updateTrackMetadata(
-            title: "Short Track",
-            artist: "Artist",
-            thumbnailUrl: "",
-            videoId: "short1"
-        )
-        await self.waitUntil(timeout: .milliseconds(200)) { mockYouTube.getWatchNextCallCount > 1 }
-
-        #expect(player.currentTrack?.videoId == "short1")
-        #expect(player.currentTrack?.duration == nil)
+        await harness.player.play(song: TestFixtures.makeSong(id: "short1", duration: nil))
+        #expect(provider.tracklist == nil)
+        harness.confirm(duration: 240)
+        await self.waitUntil(timeout: .milliseconds(150)) { mockYouTube.getWatchNextCallCount > 1 }
         #expect(mockYouTube.getWatchNextCallCount == 1)
-    }
 
-    @Test("Equal durations on consecutive videos remain independently correlated")
-    func equalDurationsAcrossVideosDriveBothParses() async {
-        let (provider, mockYouTube) = self.makeProvider(chapters: self.makeMixChapters())
-        let player = PlayerService()
-        player.setNowPlayingTracklistProvider(provider)
-        player.currentTrack = TestFixtures.makeSong(id: "mix1", duration: nil)
-        player.updatePlaybackState(isPlaying: true, progress: 0, duration: 3600, observedVideoId: "mix1")
-        await self.waitUntil { mockYouTube.getWatchNextCallCount == 1 }
-
-        player.currentTrack = TestFixtures.makeSong(id: "mix2", duration: nil)
-        player.updatePlaybackState(isPlaying: true, progress: 0, duration: 3600, observedVideoId: "mix2")
+        await harness.player.play(song: TestFixtures.makeSong(id: "mix2", duration: nil))
+        harness.confirm(duration: 3600)
         await self.waitUntil { mockYouTube.getWatchNextCallCount == 2 }
-
         #expect(mockYouTube.requestedWatchNextVideoIds == ["mix1", "mix2"])
     }
 
     @Test("Restored duration is trusted for its restored video")
     func restoredDurationDrivesProvider() async {
         let (provider, mockYouTube) = self.makeProvider(chapters: self.makeMixChapters())
-        let player = PlayerService()
-        player.setNowPlayingTracklistProvider(provider)
+        let source = PlayerHarness()
+        defer { source.tearDown() }
+        let song = TestFixtures.makeSong(id: "mix1", duration: nil)
+        source.player.playbackQueue = PlaybackQueue(songs: [song])
+        source.player.currentTrack = song
+        source.player.duration = 3600
+        source.player.session.save()
 
-        player.applyRestoredPlaybackSession(
-            queue: [TestFixtures.makeSong(id: "mix1", duration: nil)],
-            currentIndex: 0,
-            progress: 120,
-            duration: 3600
-        )
+        let restored = PlayerService()
+        restored.queuePersistenceDefaults = source.defaults
+        restored.webPlayer = FakeMusicWebPlayer()
+        restored.setNowPlayingTracklistProvider(provider)
+        restored.session.restore()
         await self.waitUntil { mockYouTube.getWatchNextCallCount == 1 }
 
         #expect(mockYouTube.requestedWatchNextVideoIds == ["mix1"])
-    }
-
-    @Test("Repeat-one style same-video observations stay latched")
-    func repeatedSameVideoObservationsStayLatched() async {
-        let (provider, mockYouTube) = self.makeProvider(chapters: self.makeMixChapters())
-        let player = PlayerService()
-        player.setNowPlayingTracklistProvider(provider)
-        player.currentTrack = TestFixtures.makeSong(id: "mix1", duration: nil)
-
-        for progress in [0.0, 1800, 0, 1800] {
-            player.updatePlaybackState(
-                isPlaying: true,
-                progress: progress,
-                duration: 3600,
-                observedVideoId: "mix1"
-            )
-        }
-        await self.waitUntil { mockYouTube.getWatchNextCallCount == 1 }
-
-        #expect(mockYouTube.getWatchNextCallCount == 1)
     }
 }

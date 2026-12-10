@@ -5,76 +5,57 @@ import Testing
 @Suite("App delegate URL delivery", .serialized)
 @MainActor
 struct AppDelegateOpenURLTests {
-    private final class DeliveryRecorder: @unchecked Sendable {
-        private let lock = NSLock()
-        private var storage: [[URL]] = []
-
-        var deliveries: [[URL]] {
-            self.lock.withLock { self.storage }
-        }
-
-        func record(_ notification: Notification) {
-            guard let urls = notification.object as? [URL] else { return }
-            self.lock.withLock {
-                self.storage.append(urls)
-            }
-        }
-    }
-
-    private func makeURL(_ value: String) throws -> URL {
-        try #require(URL(string: value))
-    }
-
-    private func observeDeliveries(_ recorder: DeliveryRecorder) -> NSObjectProtocol {
-        NotificationCenter.default.addObserver(
-            forName: .kasetOpenURLs,
-            object: nil,
-            queue: nil
-        ) { notification in
-            recorder.record(notification)
-        }
-    }
-
-    @Test("Cold-launch URLs are emitted once in arrival order when delivery begins")
-    func coldLaunchURLsDrainInOrder() throws {
+    @Test("URLs queue until a handler is installed, then deliver once in arrival order")
+    func queuedThenImmediateDelivery() throws {
         let delegate = AppDelegate()
-        let recorder = DeliveryRecorder()
-        let observer = self.observeDeliveries(recorder)
-        defer { NotificationCenter.default.removeObserver(observer) }
-
-        let first = try self.makeURL("kaset://play?v=first")
-        let second = try self.makeURL("kaset://play?v=second")
+        var delivered: [URL] = []
+        let first = try #require(URL(string: "kaset://play?v=first"))
+        let second = try #require(URL(string: "kaset://play?v=second"))
+        let third = try #require(URL(string: "kaset://play?v=third"))
 
         delegate.application(NSApplication.shared, open: [first])
         delegate.application(NSApplication.shared, open: [second])
-        #expect(recorder.deliveries.isEmpty)
+        #expect(delivered.isEmpty)
 
-        delegate.beginOpenURLDelivery()
-        #expect(recorder.deliveries == [[first, second]])
+        delegate.urlHandler = { delivered.append($0) }
+        #expect(delivered == [first, second])
 
-        delegate.beginOpenURLDelivery()
-        #expect(recorder.deliveries == [[first, second]])
+        delegate.urlHandler = { delivered.append($0) }
+        #expect(delivered == [first, second])
+
+        delegate.application(NSApplication.shared, open: [third])
+        #expect(delivered == [first, second, third])
     }
 
-    @Test("URLs received after delivery begins are emitted immediately")
-    func readyDeliveryEmitsImmediately() throws {
+    @Test("URL Apple events are delivered through the same queue")
+    func getURLEventDelivers() throws {
         let delegate = AppDelegate()
-        let recorder = DeliveryRecorder()
-        let observer = self.observeDeliveries(recorder)
-        defer { NotificationCenter.default.removeObserver(observer) }
+        var delivered: [URL] = []
+        let album = try #require(URL(string: "kaset://album?id=MPREb_mock"))
+        let artist = try #require(URL(string: "kaset://artist?id=UCmock"))
 
-        let first = try self.makeURL("kaset://play?v=first")
-        let second = try self.makeURL("kaset://play?v=second")
+        delegate.handleGetURLEvent(Self.getURLEvent(album.absoluteString), withReplyEvent: .null())
+        #expect(delivered.isEmpty)
 
-        delegate.beginOpenURLDelivery()
-        delegate.application(NSApplication.shared, open: [first])
-        #expect(recorder.deliveries == [[first]])
+        delegate.urlHandler = { delivered.append($0) }
+        #expect(delivered == [album])
 
-        delegate.application(NSApplication.shared, open: [second])
-        #expect(recorder.deliveries == [[first], [second]])
+        delegate.handleGetURLEvent(Self.getURLEvent(artist.absoluteString), withReplyEvent: .null())
+        #expect(delivered == [album, artist])
     }
 
-    private func makeGetURLEvent(_ value: String?) -> NSAppleEventDescriptor {
+    @Test("URL Apple events without a URL are ignored")
+    func getURLEventWithoutURLIsIgnored() {
+        let delegate = AppDelegate()
+        var delivered: [URL] = []
+        delegate.urlHandler = { delivered.append($0) }
+
+        delegate.handleGetURLEvent(Self.getURLEvent(nil), withReplyEvent: .null())
+        delegate.handleGetURLEvent(Self.getURLEvent(""), withReplyEvent: .null())
+        #expect(delivered.isEmpty)
+    }
+
+    private static func getURLEvent(_ value: String?) -> NSAppleEventDescriptor {
         let event = NSAppleEventDescriptor(
             eventClass: AEEventClass(kInternetEventClass),
             eventID: AEEventID(kAEGetURL),
@@ -86,37 +67,5 @@ struct AppDelegateOpenURLTests {
             event.setParam(NSAppleEventDescriptor(string: value), forKeyword: AEKeyword(keyDirectObject))
         }
         return event
-    }
-
-    @Test("A URL Apple event is delivered without going through SwiftUI's scene routing")
-    func getURLEventDelivers() throws {
-        let delegate = AppDelegate()
-        let recorder = DeliveryRecorder()
-        let observer = self.observeDeliveries(recorder)
-        defer { NotificationCenter.default.removeObserver(observer) }
-
-        let album = try self.makeURL("kaset://album?id=MPREb_mock")
-        delegate.handleGetURLEvent(self.makeGetURLEvent(album.absoluteString), withReplyEvent: NSAppleEventDescriptor.null())
-        #expect(recorder.deliveries.isEmpty)
-
-        delegate.beginOpenURLDelivery()
-        #expect(recorder.deliveries == [[album]])
-
-        let artist = try self.makeURL("kaset://artist?id=UCmock")
-        delegate.handleGetURLEvent(self.makeGetURLEvent(artist.absoluteString), withReplyEvent: NSAppleEventDescriptor.null())
-        #expect(recorder.deliveries == [[album], [artist]])
-    }
-
-    @Test("A URL Apple event without a URL is ignored")
-    func getURLEventWithoutURLIsIgnored() {
-        let delegate = AppDelegate()
-        let recorder = DeliveryRecorder()
-        let observer = self.observeDeliveries(recorder)
-        defer { NotificationCenter.default.removeObserver(observer) }
-
-        delegate.beginOpenURLDelivery()
-        delegate.handleGetURLEvent(self.makeGetURLEvent(nil), withReplyEvent: NSAppleEventDescriptor.null())
-        delegate.handleGetURLEvent(self.makeGetURLEvent(""), withReplyEvent: NSAppleEventDescriptor.null())
-        #expect(recorder.deliveries.isEmpty)
     }
 }

@@ -65,6 +65,19 @@ struct QueueSongMetadataTests {
         #expect(preparedSong?.audioTrackVideoId == "audio-1")
     }
 
+    @Test("Metadata merges keep the playlist occurrence identifier")
+    func mergesKeepPlaylistOccurrence() {
+        var track = Song(id: "v1", title: "Loading...", artists: [], videoId: "v1")
+        track.playlistSetVideoId = "playlist-occurrence-1"
+        let fetched = Song(id: "v1", title: "Title", artists: [Artist(id: "UC1", name: "Artist")], videoId: "v1")
+
+        let merged = QueueSongMetadata.merging(current: track, response: fetched, includesAccountMetadata: true)
+        let mergedFetched = QueueSongMetadata.mergingFetched(fetched, into: track, likeStatus: nil, includesLibrary: true)
+
+        #expect(merged.playlistSetVideoId == "playlist-occurrence-1")
+        #expect(mergedFetched.playlistSetVideoId == "playlist-occurrence-1")
+    }
+
     @Test("Album playback songs preserve album year and use loaded track count")
     func albumPlaybackSongsPreserveAlbumYearAndLoadedTrackCount() {
         let album = TestFixtures.makeAlbum(id: "MPRE-album", title: "Album Title", artistName: "Album, Album Artist", year: "1999")

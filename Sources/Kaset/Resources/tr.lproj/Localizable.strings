@@ -65,7 +65,6 @@
 "Calculating..." = "Hesaplanıyor...";
 "Cancel" = "İptal";
 "Category" = "Kategori";
-"Change your system language to English or another supported language." = "Sistem dilinizi İngilizceye veya desteklenen başka bir dile değiştirin.";
 "Channels" = "Kanallar";
 "Chapter" = "Bölüm";
 "Chapters" = "Bölümler";
@@ -163,7 +162,6 @@
 "Failed to load accounts" = "Hesaplar yüklenemedi";
 "Failed to load accounts. Please try again." = "Hesaplar yüklenemedi. Lütfen tekrar deneyin.";
 "Failed to switch account. Please try again." = "Hesap değiştirilemedi. Lütfen tekrar deneyin.";
-"Fans might also like" = "Hayranlar şunları da beğenebilir";
 "Fashion & Beauty" = "Moda ve güzellik";
 "Favorites" = "Favoriler";
 "Featured playlists" = "Öne Çıkan Çalma Listeleri";
@@ -226,7 +224,6 @@
 "Keep the mini player visible above other windows" = "Mini oynatıcıyı diğer pencerelerin üzerinde görünür tut";
 "Keep the video above standard windows on this Space." = "Videoyu bu Masaüstünde standart pencerelerin üzerinde tut.";
 "Language" = "Dil";
-"Language Not Supported" = "Dil Desteklenmiyor";
 "Last checked: %@" = "Son kontrol: %@";
 "Last Used" = "Son Kullanılan";
 "Later" = "Daha sonra";
@@ -397,7 +394,6 @@
 "Remove from Playlist" = "Çalma listesinden kaldır";
 "Remove from Queue" = "Sıradan Kaldır";
 "Remove from Sidebar" = "Kenar Çubuğundan Kaldır";
-"Remove Like" = "Beğeniyi kaldır";
 "Repeat" = "Tekrar";
 "Repeat All" = "Tümünü Tekrarla";
 "Repeat Off" = "Tekrar Kapalı";
@@ -469,7 +465,6 @@
 "Songs" = "Şarkılar";
 "songs" = "şarkı";
 "Songs you like will appear here" = "Beğendiğiniz şarkılar burada görünecek";
-"Songs you play next will appear here." = "Sonraki çalacağınız şarkılar burada görünür.";
 "Spoken Word" = "Sözel";
 "Sports" = "Spor";
 "Start Radio" = "Radyoyu Başlat";
@@ -493,8 +488,6 @@
 "Tap to retry" = "Tekrar denemek için tıklayın";
 "The command bar stays available even if Apple Intelligence is off, with AI enhancing only the richer interpretations and summaries." = "Apple Intelligence kapalı olsa bile Komut Çubuğu kullanılabilir kalır; yapay zeka yalnızca daha zengin yorumları ve özetleri geliştirir.";
 "The equalizer activates as soon as you press play." = "Oynatmaya bastığınız anda ekolayzır etkinleşir.";
-"The equalizer activates as soon as you start playback." = "Oynatmaya başladığınız anda ekolayzır etkinleşir.";
-"The equalizer requires macOS 14.2 or later." = "Ekolayzır macOS 14.2 veya üstünü gerektirir.";
 "The system didn't report a valid audio format for Kaset's output. Try disabling the equalizer, starting playback, then enabling it again." = "Sistem Kaset'in çıkışı için geçerli bir ses biçimi bildirmedi. Ekolayzırı kapatıp oynatmayı başlatın, ardından yeniden açın.";
 "There aren't any lyrics available for this song." = "Bu şarkı için kullanılabilir şarkı sözü yok.";
 "This list is empty." = "Bu liste boş.";
@@ -508,7 +501,6 @@
 "Try Again" = "Tekrar Dene";
 "Try commands like:" = "Şunun gibi komutlar deneyin:";
 "Try searching for something else" = "Başka bir şey aramayı deneyin";
-"Unable to determine availability" = "Kullanılabilirlik belirlenemedi";
 "Unable to load artist" = "Sanatçı yüklenemedi";
 "Unable to load content" = "İçerik yüklenemedi";
 "Unable to load playlist" = "Çalma listesi yüklenemedi";

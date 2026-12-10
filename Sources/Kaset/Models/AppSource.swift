@@ -1,30 +1,17 @@
-import Foundation
-
 enum AppSource: String, CaseIterable, Identifiable {
     case music
-
     case video
 
     var id: String {
-        rawValue
+        self.rawValue
     }
 
     var displayName: String {
-        switch self {
-        case .music:
-            String(localized: "Music")
-        case .video:
-            String(localized: "YouTube")
-        }
+        self == .music ? String(localized: "Music") : String(localized: "YouTube")
     }
 
     var icon: String {
-        switch self {
-        case .music:
-            "music.note"
-        case .video:
-            "play.rectangle.fill"
-        }
+        self == .music ? "music.note" : "play.rectangle.fill"
     }
 }
 
@@ -34,17 +21,14 @@ enum AppExperience: String, CaseIterable, Identifiable {
     case videoOnly
 
     var id: String {
-        rawValue
+        self.rawValue
     }
 
     var displayName: String {
         switch self {
-        case .both:
-            String(localized: "Music & YouTube")
-        case .musicOnly:
-            String(localized: "Music Only")
-        case .videoOnly:
-            String(localized: "YouTube Only")
+        case .both: String(localized: "Music & YouTube")
+        case .musicOnly: String(localized: "Music Only")
+        case .videoOnly: String(localized: "YouTube Only")
         }
     }
 
@@ -60,27 +44,18 @@ enum AppExperience: String, CaseIterable, Identifiable {
         self == .both
     }
 
-    var enforcedSource: AppSource? {
-        switch self {
-        case .both:
-            nil
-        case .musicOnly:
-            .music
-        case .videoOnly:
-            .video
-        }
-    }
-
     func resolvedSource(for requested: AppSource) -> AppSource {
-        self.enforcedSource ?? requested
+        switch self {
+        case .both: requested
+        case .musicOnly: .music
+        case .videoOnly: .video
+        }
     }
 
     func allows(_ content: URLHandler.ParsedContent) -> Bool {
-        switch content {
-        case .song, .playlist, .album, .artist:
-            self.includesMusic
-        case .youtubeVideo:
-            self.includesVideo
+        if case .youtubeVideo = content {
+            return self.includesVideo
         }
+        return self.includesMusic
     }
 }

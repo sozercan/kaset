@@ -1,12 +1,12 @@
 import SwiftUI
 
-struct PlayerBarNavigationAction: @unchecked Sendable {
-    var openArtist: ((Artist) -> Void)?
-    var openAlbum: ((Playlist) -> Void)?
+struct PlayerBarNavigationAction: Sendable {
+    var openArtist: (@MainActor (Artist) -> Void)?
+    var openAlbum: (@MainActor (Playlist) -> Void)?
 
     static let disabled = PlayerBarNavigationAction()
 
-    static func appending(to path: Binding<NavigationPath>) -> PlayerBarNavigationAction {
+    @MainActor static func appending(to path: Binding<NavigationPath>) -> PlayerBarNavigationAction {
         PlayerBarNavigationAction(
             openArtist: { path.wrappedValue.append($0) },
             openAlbum: { path.wrappedValue.append($0) }
@@ -39,18 +39,16 @@ enum PlayerBarCurrentRoute {
 
 private struct PlayerBarMusicNavigationModifier: ViewModifier {
     @Binding var navigationPath: NavigationPath
-    @Environment(PlayerService.self) private var playerService
+    @Environment(MusicNavigationRequests.self) private var musicNavigation: MusicNavigationRequests?
 
     func body(content: Content) -> some View {
         content
             .environment(\.playerBarNavigationAction, .appending(to: self.$navigationPath))
-            .onChange(of: self.playerService.musicNavigationRequest, initial: true) { _, request in
-                guard let request, self.playerService.consumeMusicNavigationRequest(request) else { return }
+            .onChange(of: self.musicNavigation?.pending, initial: true) { _, request in
+                guard let request, self.musicNavigation?.consume(request) == true else { return }
                 switch request.destination {
-                case let .artist(artist):
-                    self.navigationPath.append(artist)
-                case let .album(album):
-                    self.navigationPath.append(album)
+                case let .artist(artist): self.navigationPath.append(artist)
+                case let .album(album): self.navigationPath.append(album)
                 }
             }
     }

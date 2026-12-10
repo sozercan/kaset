@@ -65,7 +65,6 @@
 "Calculating..." = "Обчислення...";
 "Cancel" = "Скасувати";
 "Category" = "Категорія";
-"Change your system language to English or another supported language." = "Змініть мову системи на англійську або іншу підтримувану мову.";
 "Channels" = "Канали";
 "Chapter" = "Розділ";
 "Chapters" = "Розділи";
@@ -163,7 +162,6 @@
 "Failed to load accounts" = "Не вдалося завантажити облікові записи";
 "Failed to load accounts. Please try again." = "Не вдалося завантажити облікові записи. Спробуйте ще раз.";
 "Failed to switch account. Please try again." = "Не вдалося змінити обліковий запис. Спробуйте ще раз.";
-"Fans might also like" = "Шанувальникам також може сподобатися";
 "Fashion & Beauty" = "Мода й краса";
 "Favorites" = "Обране";
 "Featured playlists" = "Рекомендовані плейлисти";
@@ -226,7 +224,6 @@
 "Keep the mini player visible above other windows" = "Тримати мініпрогравач поверх інших вікон";
 "Keep the video above standard windows on this Space." = "Тримати відео поверх стандартних вікон на цьому робочому столі.";
 "Language" = "Мова";
-"Language Not Supported" = "Мову не підтримано";
 "Last checked: %@" = "Остання перевірка: %@";
 "Last Used" = "Останнє використання";
 "Later" = "Пізніше";
@@ -397,7 +394,6 @@
 "Remove from Playlist" = "Видалити з плейлиста";
 "Remove from Queue" = "Вилучити з черги";
 "Remove from Sidebar" = "Прибрати з бічної панелі";
-"Remove Like" = "Прибрати вподобання";
 "Repeat" = "Повтор";
 "Repeat All" = "Повторювати все";
 "Repeat Off" = "Повтор вимкнено";
@@ -469,7 +465,6 @@
 "Songs" = "Пісні";
 "songs" = "пісень";
 "Songs you like will appear here" = "Пісні, які вам подобаються, з’являться тут";
-"Songs you play next will appear here." = "Пісні, які ви відтворите далі, з’являться тут.";
 "Spoken Word" = "Мовлення";
 "Sports" = "Спорт";
 "Start Radio" = "Запустити радіо";
@@ -493,8 +488,6 @@
 "Tap to retry" = "Торкніться, щоб повторити";
 "The command bar stays available even if Apple Intelligence is off, with AI enhancing only the richer interpretations and summaries." = "Панель команд залишається доступною навіть коли Apple Intelligence вимкнено, а ШІ лише покращує змістовніші інтерпретації та підсумки.";
 "The equalizer activates as soon as you press play." = "Еквалайзер активується, щойно ви натиснете «Грати».";
-"The equalizer activates as soon as you start playback." = "Еквалайзер активується, щойно ви почнете відтворення.";
-"The equalizer requires macOS 14.2 or later." = "Еквалайзер потребує macOS 14.2 або новішої версії.";
 "The system didn't report a valid audio format for Kaset's output. Try disabling the equalizer, starting playback, then enabling it again." = "Система не повідомила дійсний аудіоформат для виходу Kaset. Спробуйте вимкнути еквалайзер, почати відтворення, а потім увімкнути його знову.";
 "There aren't any lyrics available for this song." = "Для цієї пісні немає доступного тексту.";
 "This list is empty." = "Цей список порожній.";
@@ -508,7 +501,6 @@
 "Try Again" = "Спробувати ще раз";
 "Try commands like:" = "Спробуйте такі команди:";
 "Try searching for something else" = "Спробуйте знайти щось інше";
-"Unable to determine availability" = "Не вдалося визначити доступність";
 "Unable to load artist" = "Не вдалося завантажити виконавця";
 "Unable to load content" = "Не вдалося завантажити контент";
 "Unable to load playlist" = "Не вдалося завантажити плейлист";

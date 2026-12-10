@@ -2,241 +2,75 @@ import Foundation
 import Testing
 @testable import Kaset
 
-@Suite(.serialized)
+@Suite(.serialized, .tags(.viewModel), .timeLimit(.minutes(1)))
 @MainActor
 struct PodcastsViewModelTests {
-    private var mockClient: MockYTMusicClient
-    private var viewModel: PodcastsViewModel
+    let client = MockYTMusicClient()
+    let availability = PodcastsAvailabilityService()
 
-    init() {
-        self.mockClient = MockYTMusicClient()
-        self.viewModel = PodcastsViewModel(client: self.mockClient)
+    private func section(_ title: String) -> PodcastSection {
+        PodcastSection(id: title, title: title, items: [.show(TestFixtures.makePodcastShow(id: "MPSPPL\(title)"))])
     }
 
-    @Test
-    func initialStateIsIdleWithEmptySections() {
-        #expect(self.viewModel.loadingState == .idle)
-        #expect(self.viewModel.sections.isEmpty)
-        #expect(self.viewModel.hasMoreSections == true)
+    @Test("Loading sections pages forward and marks podcasts available")
+    func loadMarksAvailable() async {
+        self.client.podcastResponse = Page(items: [self.section("A")], next: "c1")
+        self.client.podcastContinuations["c1"] = Page(items: [self.section("B")])
+        self.availability.activateAccount("acct")
+        let viewModel = PodcastsViewModel(client: self.client, availabilityService: self.availability, accountId: "acct")
+
+        await viewModel.load()
+        await viewModel.loadMore()
+
+        #expect(viewModel.items.map(\.title) == ["A", "B"])
+        #expect(!viewModel.hasMore)
+        #expect(self.availability.availability == .available)
     }
 
-    @Test
-    func loadSuccessSetsSections() async {
-        let testSection = PodcastSection(
-            id: UUID().uuidString,
-            title: "Test Podcasts",
-            items: [
-                .show(PodcastShow(
-                    id: "MPSPP123",
-                    title: "Test Show",
-                    author: "Test Author",
-                    description: nil,
-                    thumbnailURL: nil,
-                    episodeCount: nil
-                )),
-            ]
-        )
-        self.mockClient.podcastsSections = [testSection]
+    @Test(
+        "A 404 or empty first page shows an empty list and marks podcasts unavailable",
+        arguments: [true, false]
+    )
+    func notFoundMarksUnavailable(notFound: Bool) async {
+        self.client.shouldThrowError = notFound ? YTMusicError.apiError(message: "HTTP 404", code: 404) : nil
+        self.client.podcastResponse = Page(items: [])
+        self.availability.activateAccount("acct")
+        let viewModel = PodcastsViewModel(client: self.client, availabilityService: self.availability, accountId: "acct")
 
-        await self.viewModel.load()
+        await viewModel.load()
 
-        #expect(self.viewModel.loadingState == .loaded)
-        #expect(self.viewModel.sections.count == 1)
-        #expect(self.viewModel.sections.first?.title == "Test Podcasts")
-        #expect(self.viewModel.sections.first?.items.count == 1)
+        #expect(viewModel.loadingState == .loaded)
+        #expect(viewModel.items.isEmpty)
+        #expect(self.availability.availability == .unavailable)
     }
 
-    @Test
-    func loadErrorSetsErrorState() async {
-        self.mockClient.shouldThrowError = YTMusicError.networkError(
-            underlying: URLError(.notConnectedToInternet)
-        )
+    @Test("Other failures surface an error without changing availability")
+    func otherErrors() async {
+        self.client.shouldThrowError = YTMusicError.networkError(underlying: URLError(.timedOut))
+        self.availability.activateAccount("acct")
+        let viewModel = PodcastsViewModel(client: self.client, availabilityService: self.availability, accountId: "acct")
 
-        await self.viewModel.load()
+        await viewModel.load()
 
-        if case .error = self.viewModel.loadingState {
-        } else {
-            Issue.record("Expected error state but got \(self.viewModel.loadingState)")
+        guard case .error = viewModel.loadingState else {
+            Issue.record("Expected error state")
+            return
         }
+        #expect(self.availability.availability == .unknown)
     }
 
-    @Test
-    func loadDoesNotRunConcurrently() async {
-        let testSection = PodcastSection(
-            id: UUID().uuidString,
-            title: "Original",
-            items: []
-        )
-        self.mockClient.podcastsSections = [testSection]
+    @Test("Switching accounts resets loaded sections and client session state")
+    func accountSwitch() async {
+        self.client.podcastResponse = Page(items: [self.section("A")])
+        let viewModel = PodcastsViewModel(client: self.client, accountId: "one")
+        await viewModel.load()
 
-        let task1 = Task {
-            await self.viewModel.load()
-        }
-        let task2 = Task {
-            await self.viewModel.load()
-        }
+        viewModel.configure(availabilityService: self.availability, accountId: "one")
+        #expect(viewModel.items.count == 1)
+        viewModel.configure(availabilityService: self.availability, accountId: "two")
 
-        await task1.value
-        await task2.value
-
-        #expect(self.viewModel.loadingState == .loaded)
-        #expect(self.viewModel.sections.first?.title == "Original")
-    }
-
-    @Test
-    func refreshClearsSectionsAndReloads() async {
-        let initialSection = PodcastSection(
-            id: UUID().uuidString,
-            title: "Initial",
-            items: []
-        )
-        self.mockClient.podcastsSections = [initialSection]
-
-        await self.viewModel.load()
-        #expect(self.viewModel.sections.first?.title == "Initial")
-
-        let refreshedSection = PodcastSection(
-            id: UUID().uuidString,
-            title: "Refreshed",
-            items: []
-        )
-        self.mockClient.podcastsSections = [refreshedSection]
-
-        await self.viewModel.refresh()
-
-        #expect(self.viewModel.loadingState == .loaded)
-        #expect(self.viewModel.sections.first?.title == "Refreshed")
-    }
-
-    @Test
-    func initialLoadDoesNotDrainContinuations() async {
-        let testSection = PodcastSection(id: UUID().uuidString, title: "Main", items: [])
-        self.mockClient.podcastsSections = [testSection]
-        self.mockClient.podcastsContinuationSections = [
-            [PodcastSection(id: UUID().uuidString, title: "Continuation 1", items: [])],
-        ]
-
-        await self.viewModel.load()
-
-        #expect(self.viewModel.sections.map(\.title) == ["Main"])
-        #expect(self.viewModel.hasMoreSections == true)
-        #expect(self.mockClient.getPodcastsContinuationCallCount == 0)
-    }
-
-    @Test
-    func loadMoreAppendsOneContinuationPerDemand() async {
-        let mainSection = PodcastSection(id: UUID().uuidString, title: "Main", items: [])
-        let firstContinuation = PodcastSection(id: UUID().uuidString, title: "Continuation 1", items: [])
-        let secondContinuation = PodcastSection(id: UUID().uuidString, title: "Continuation 2", items: [])
-
-        self.mockClient.podcastsSections = [mainSection]
-        self.mockClient.podcastsContinuationSections = [[firstContinuation], [secondContinuation]]
-
-        await self.viewModel.load()
-        await self.viewModel.loadMore()
-
-        #expect(self.viewModel.sections.map(\.title) == ["Main", "Continuation 1"])
-        #expect(self.viewModel.hasMoreSections == true)
-        #expect(self.mockClient.getPodcastsContinuationCallCount == 1)
-
-        await self.viewModel.loadMore()
-
-        #expect(self.viewModel.sections.map(\.title) == ["Main", "Continuation 1", "Continuation 2"])
-        #expect(self.viewModel.hasMoreSections == false)
-        #expect(self.mockClient.getPodcastsContinuationCallCount == 2)
-    }
-
-    @Test
-    func loadWithNoContinuationDoesNotAddMore() async {
-        let testSection = PodcastSection(id: UUID().uuidString, title: "Only Section", items: [])
-        self.mockClient.podcastsSections = [testSection]
-
-        await self.viewModel.load()
-
-        #expect(self.viewModel.sections.count == 1)
-        #expect(self.viewModel.hasMoreSections == false)
-        #expect(self.mockClient.getPodcastsContinuationCallCount == 0)
-    }
-
-    @Test
-    func loadWithEmptySectionsShowsLoaded() async {
-        self.mockClient.podcastsSections = []
-
-        await self.viewModel.load()
-
-        #expect(self.viewModel.loadingState == .loaded)
-        #expect(self.viewModel.sections.isEmpty)
-    }
-
-    @Test
-    func loadHTTP404MarksAvailabilityUnavailableAndLandsLoaded() async {
-        let availability = PodcastsAvailabilityService()
-        self.viewModel.configure(availabilityService: availability, accountId: "primary")
-        self.mockClient.shouldThrowError = YTMusicError.apiError(message: "HTTP 404", code: 404)
-
-        await self.viewModel.load()
-
-        #expect(self.viewModel.loadingState == .loaded)
-        #expect(self.viewModel.sections.isEmpty)
-        #expect(availability.availability == .unavailable)
-    }
-
-    @Test
-    func configureForNewAccountResetsLoadedEmptyUnavailableState() async {
-        let availability = PodcastsAvailabilityService()
-        self.viewModel.configure(availabilityService: availability, accountId: "account-a")
-        self.mockClient.shouldThrowError = YTMusicError.apiError(message: "HTTP 404", code: 404)
-
-        await self.viewModel.load()
-
-        #expect(self.viewModel.loadingState == .loaded)
-        #expect(self.viewModel.sections.isEmpty)
-        #expect(availability.availability == .unavailable)
-
-        self.viewModel.configure(availabilityService: availability, accountId: "account-b")
-
-        #expect(self.viewModel.loadingState == .idle)
-        #expect(self.viewModel.sections.isEmpty)
-        #expect(self.viewModel.hasMoreSections == true)
-    }
-
-    @Test
-    func loadEmptyPayloadMarksAvailabilityUnavailable() async {
-        let availability = PodcastsAvailabilityService()
-        self.viewModel.configure(availabilityService: availability, accountId: "primary")
-        self.mockClient.podcastsSections = []
-
-        await self.viewModel.load()
-
-        #expect(availability.availability == .unavailable)
-    }
-
-    @Test
-    func loadNonEmptyPayloadMarksAvailabilityAvailable() async {
-        let availability = PodcastsAvailabilityService()
-        self.viewModel.configure(availabilityService: availability, accountId: "primary")
-        self.mockClient.podcastsSections = [
-            PodcastSection(id: UUID().uuidString, title: "Top Shows", items: []),
-        ]
-
-        await self.viewModel.load()
-
-        #expect(availability.availability == .available)
-    }
-
-    @Test
-    func loadNetworkErrorDoesNotMutateAvailability() async {
-        let availability = PodcastsAvailabilityService()
-        availability.markAvailable(for: "primary")
-        self.viewModel.configure(availabilityService: availability, accountId: "primary")
-        self.mockClient.shouldThrowError = YTMusicError.networkError(underlying: URLError(.timedOut))
-
-        await self.viewModel.load()
-
-        #expect(availability.availability == .available)
-        if case .error = self.viewModel.loadingState {
-        } else {
-            Issue.record("Expected error state but got \(self.viewModel.loadingState)")
-        }
+        #expect(viewModel.items.isEmpty)
+        #expect(viewModel.loadingState == .idle)
+        #expect(self.client.resetSessionStateForAccountSwitchCallCount == 1)
     }
 }

@@ -71,7 +71,6 @@
 "Calculating..." = "正在计算…";
 "Cancel" = "取消";
 "Category" = "类别";
-"Change your system language to English or another supported language." = "请将系统语言更改为英语或其他受支持的语言。";
 "Channels" = "频道";
 "Chapter" = "章节";
 "Chapters" = "章节";
@@ -169,7 +168,6 @@
 "Failed to load accounts" = "账号加载失败";
 "Failed to load accounts. Please try again." = "账号加载失败，请重试。";
 "Failed to switch account. Please try again." = "切换账号失败，请重试。";
-"Fans might also like" = "粉丝可能还喜欢";
 "Fashion & Beauty" = "时尚与美妆";
 "Favorites" = "收藏";
 "Featured playlists" = "精选播放列表";
@@ -234,7 +232,6 @@
 "Keep the video above standard windows on this Space." = "在此桌面上让视频显示在普通窗口之上。";
 "LIVE" = "直播";
 "Language" = "语言";
-"Language Not Supported" = "不支持该语言";
 "Last Used" = "上次使用";
 "Last checked: %@" = "上次检查：%@";
 "Later" = "稍后";
@@ -401,7 +398,6 @@
 "Remove Dislike" = "取消不喜欢";
 "Remove Duplicates" = "移除重复项";
 "Remove Duplicates: delete repeated songs from the queue and keep the first occurrence of each." = "移除重复项：从队列中删除重复的歌曲，只保留每首歌首次出现的位置。";
-"Remove Like" = "取消喜欢";
 "Remove extension" = "移除扩展";
 "Remove from Favorites" = "从收藏中移除";
 "Remove from Library" = "从音乐库中移除";
@@ -482,7 +478,6 @@
 "Song" = "歌曲";
 "Songs" = "歌曲";
 "Songs you like will appear here" = "你喜欢的歌曲会显示在这里";
-"Songs you play next will appear here." = "接下来播放的歌曲会显示在这里。";
 "Spoken Word" = "口语";
 "Sports" = "体育";
 "Start Radio" = "开始播放电台";
@@ -507,8 +502,6 @@
 "Tap to retry" = "点按以重试";
 "The command bar stays available even if Apple Intelligence is off, with AI enhancing only the richer interpretations and summaries." = "即使关闭 Apple Intelligence，命令栏依然可用；AI 只会增强更丰富的理解和摘要能力。";
 "The equalizer activates as soon as you press play." = "按下播放后均衡器即会启用。";
-"The equalizer activates as soon as you start playback." = "开始播放后均衡器即会启用。";
-"The equalizer requires macOS 14.2 or later." = "均衡器需要 macOS 14.2 或更高版本。";
 "The system didn't report a valid audio format for Kaset's output. Try disabling the equalizer, starting playback, then enabling it again." = "系统未报告 Kaset 输出的有效音频格式。请尝试关闭均衡器，开始播放后再重新启用。";
 "There aren't any lyrics available for this song." = "这首歌曲暂无可用的歌词。";
 "This Mac doesn't support Apple Intelligence. An Apple Silicon Mac is required." = "此 Mac 不支持 Apple Intelligence，需要搭载 Apple 芯片的 Mac。";
@@ -522,7 +515,6 @@
 "Try asking:" = "试试这样问：";
 "Try commands like:" = "试试这些命令：";
 "Try searching for something else" = "试试搜索其他内容";
-"Unable to determine availability" = "无法确定可用性";
 "Unable to load artist" = "无法加载艺人";
 "Unable to load content" = "无法加载内容";
 "Unable to load playlist" = "无法加载播放列表";

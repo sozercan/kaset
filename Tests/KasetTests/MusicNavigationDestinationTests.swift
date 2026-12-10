@@ -61,4 +61,20 @@ struct MusicNavigationDestinationTests {
     func ignoresNonPageContent(content: URLHandler.ParsedContent) {
         #expect(MusicNavigationDestination(content) == nil)
     }
+
+    @Test("A request is consumed once, and a superseded request cannot be consumed")
+    @MainActor
+    func requestsAreConsumedOnce() throws {
+        let requests = MusicNavigationRequests()
+        let artist = Artist(id: "UCtest123", name: "")
+        requests.request(.artist(artist))
+        let first = try #require(requests.pending)
+        requests.request(.artist(artist))
+        let second = try #require(requests.pending)
+
+        #expect(!requests.consume(first))
+        #expect(requests.consume(second))
+        #expect(requests.pending == nil)
+        #expect(!requests.consume(second))
+    }
 }
