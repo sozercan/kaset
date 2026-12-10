@@ -583,7 +583,7 @@ struct LoginCookieReadinessObserver {
                 if digest == lastSnapshotDigest {
                     stableObservations += 1
                     if stableObservations >= 2 {
-                        return true
+                        return !Task.isCancelled && self.authService.activeLoginAttemptID == expectedAttemptID
                     }
                 } else {
                     lastSnapshotDigest = digest
