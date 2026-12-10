@@ -115,10 +115,10 @@ struct SyncedLyricsPlaybackClock: Equatable {
 
     func positionMs(at instant: ContinuousClock.Instant) -> Int? {
         guard let anchor else { return nil }
-        guard anchor.isAdvancing else { return Int(anchor.positionMs.rounded(.down)) }
+        guard anchor.isAdvancing else { return Int(exactly: anchor.positionMs.rounded(.down)) }
         let elapsed = min(max(instant - anchor.instant, .zero), anchor.extrapolationLimit)
         let position = anchor.positionMs + Self.milliseconds(elapsed) * anchor.rate
-        return Int(position.rounded(.down))
+        return Int(exactly: position.rounded(.down))
     }
 
     func delayUntilPosition(_ targetMs: Int, from instant: ContinuousClock.Instant) -> Duration? {
@@ -129,7 +129,8 @@ struct SyncedLyricsPlaybackClock: Equatable {
         guard targetElapsedMs.isFinite,
               targetElapsedMs <= Self.milliseconds(anchor.extrapolationLimit)
         else { return nil }
-        let targetInstant = anchor.instant + .milliseconds(Int64(max(0, targetElapsedMs)))
+        guard let elapsedMs = Int64(exactly: max(0, targetElapsedMs)) else { return nil }
+        let targetInstant = anchor.instant + .milliseconds(elapsedMs)
         return max(targetInstant - instant, .zero)
     }
 
@@ -157,11 +158,14 @@ final class SyncedLyricsTimeline {
     private var lastBucket: Int?
     private var leaseHolders = 0
     private var tickTask: Task<Void, Never>?
-    private var tickGeneration: UInt64 = 0
     private let now: @MainActor () -> ContinuousClock.Instant
 
-    init(now: @escaping @MainActor () -> ContinuousClock.Instant = { ContinuousClock.now }) {
+    init(
+        now: @escaping @MainActor () -> ContinuousClock.Instant = { ContinuousClock.now },
+        onOutput: (@MainActor (Output) -> Void)? = nil
+    ) {
         self.now = now
+        self.onOutput = onOutput
     }
 
     var isTickScheduled: Bool {
@@ -179,13 +183,7 @@ final class SyncedLyricsTimeline {
         }
     }
 
-    func start(lineRanges: [SyncedLyricLineRange], trackVideoIds: Set<String> = []) {
-        if !trackVideoIds.isEmpty,
-           let anchorVideoId = self.clock.anchor?.videoId,
-           !trackVideoIds.contains(anchorVideoId)
-        {
-            self.clock.reset()
-        }
+    func start(lineRanges: [SyncedLyricLineRange]) {
         self.isActive = true
         self.lineRanges = lineRanges
         self.lastBucket = nil
@@ -255,18 +253,15 @@ final class SyncedLyricsTimeline {
               let boundaryDelay = self.clock.delayUntilPosition(nextBoundaryMs, from: instant)
         else { return }
         let delay = min(boundaryDelay + Self.boundaryOvershoot, Self.maximumTickInterval)
-        self.tickGeneration &+= 1
-        let generation = self.tickGeneration
         self.tickTask = Task { @MainActor [weak self] in
             try? await Task.sleep(for: delay, tolerance: .milliseconds(2))
-            guard let self, !Task.isCancelled, self.tickGeneration == generation else { return }
+            guard let self, !Task.isCancelled else { return }
             self.tickTask = nil
             self.refresh(force: false)
         }
     }
 
     private func cancelTick() {
-        self.tickGeneration &+= 1
         self.tickTask?.cancel()
         self.tickTask = nil
     }

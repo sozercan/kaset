@@ -23,9 +23,9 @@ struct SyncedLyricsTimelineTests {
     @Test("Display buckets follow lines, gaps, and overlaps")
     func displayBucketFollowsCurrentLine() {
         let lyrics = SyncedLyrics(lines: [
-            SyncedLyricLine(timeInMs: 0, duration: 1000, text: "A", words: nil),
-            SyncedLyricLine(timeInMs: 1000, duration: 1000, text: "B", words: nil),
-            SyncedLyricLine(timeInMs: 2000, duration: 1000, text: "C", words: nil),
+            SyncedLyricLine(timeInMs: 0, duration: 1000, text: "A"),
+            SyncedLyricLine(timeInMs: 1000, duration: 1000, text: "B"),
+            SyncedLyricLine(timeInMs: 2000, duration: 1000, text: "C"),
         ], source: "Test")
 
         #expect(lyrics.displayBucket(at: -1) == -1)
@@ -37,8 +37,8 @@ struct SyncedLyricsTimelineTests {
         #expect(lyrics.lineRanges[0] == SyncedLyricLineRange(startMs: 0, endMs: 1000))
 
         let zeroDuration = SyncedLyrics(lines: [
-            SyncedLyricLine(timeInMs: 0, duration: 0, text: "A", words: nil),
-            SyncedLyricLine(timeInMs: 1000, duration: 0, text: "B", words: nil),
+            SyncedLyricLine(timeInMs: 0, duration: 0, text: "A"),
+            SyncedLyricLine(timeInMs: 1000, duration: 0, text: "B"),
         ], source: "Test")
         #expect(zeroDuration.lineRanges[0] == SyncedLyricLineRange(startMs: 0, endMs: 1000))
         #expect(zeroDuration.displayBucket(at: 500) == 0)
@@ -46,16 +46,16 @@ struct SyncedLyricsTimelineTests {
         #expect(SyncedLyricsBucket.at(5000, in: zeroDuration.lineRanges).nextBoundaryMs == nil)
 
         let gapped = SyncedLyrics(lines: [
-            SyncedLyricLine(timeInMs: 0, duration: 500, text: "A", words: nil),
-            SyncedLyricLine(timeInMs: 1000, duration: 500, text: "B", words: nil),
+            SyncedLyricLine(timeInMs: 0, duration: 500, text: "A"),
+            SyncedLyricLine(timeInMs: 1000, duration: 500, text: "B"),
         ], source: "Test")
         #expect(gapped.displayBucket(at: 750) == -2)
         #expect(SyncedLyricsBucket.at(750, in: gapped.lineRanges).nextBoundaryMs == 1000)
         #expect(gapped.displayBucket(at: 1750) == -3)
 
         let overlapping = SyncedLyrics(lines: [
-            SyncedLyricLine(timeInMs: 0, duration: 3000, text: "A", words: nil),
-            SyncedLyricLine(timeInMs: 2000, duration: 1000, text: "B", words: nil),
+            SyncedLyricLine(timeInMs: 0, duration: 3000, text: "A"),
+            SyncedLyricLine(timeInMs: 2000, duration: 1000, text: "B"),
         ], source: "Test")
         #expect(overlapping.lineRanges[0] == SyncedLyricLineRange(startMs: 0, endMs: 2000))
         #expect(overlapping.displayBucket(at: 2500) == 1)
@@ -204,29 +204,6 @@ struct SyncedLyricsTimelineTests {
 
         timeline.start(lineRanges: Self.ranges)
         #expect(outputs.count == 4)
-    }
-
-    @Test("Starting another track's lyrics ignores the previous track's position")
-    func startingNewTrackLyricsDropsStaleAnchor() {
-        let manualClock = ManualClock()
-        let timeline = SyncedLyricsTimeline(now: { manualClock.instant })
-        var outputs: [SyncedLyricsTimeline.Output] = []
-        timeline.onOutput = { outputs.append($0) }
-        defer { timeline.stop() }
-
-        timeline.observePlayback(progress: 1.5, isPlaying: true, rate: 1, videoId: "a", at: manualClock.instant)
-        timeline.start(lineRanges: Self.ranges, trackVideoIds: ["b", "b-audio"])
-
-        #expect(outputs.isEmpty)
-        #expect(timeline.clock.anchor == nil)
-        #expect(!timeline.isTickScheduled)
-
-        timeline.observePlayback(progress: 0.2, isPlaying: true, rate: 1, videoId: "b-audio", at: manualClock.instant)
-        #expect(outputs == [SyncedLyricsTimeline.Output(lineIndex: 0, displayTimeMs: 200)])
-
-        timeline.start(lineRanges: Self.ranges, trackVideoIds: ["b", "b-audio"])
-        #expect(timeline.clock.anchor?.videoId == "b-audio")
-        #expect(outputs.last == SyncedLyricsTimeline.Output(lineIndex: 0, displayTimeMs: 200))
     }
 
     @Test("Ticks run only while lyrics are shown and playback advances")

@@ -92,67 +92,34 @@ struct SearchViewModelTests {
         #expect(self.viewModel.results.allItems.isEmpty)
     }
 
-    @Test("Filtered items returns all when all selected")
-    func filteredItemsReturnsAllWhenAllSelected() {
-        self.viewModel.selectedFilter = .all
-
-        let response = TestFixtures.makeSearchResponse(
-            songCount: 2,
-            albumCount: 1,
-            artistCount: 1,
-            playlistCount: 1
-        )
-
-        #expect(response.allItems.count == 5)
-    }
-
-    @Test("Filtered items returns songs only when songs selected")
-    func filteredItemsReturnsSongsOnlyWhenSongsSelected() {
-        let response = TestFixtures.makeSearchResponse(
-            songCount: 3,
-            albumCount: 2,
-            artistCount: 1,
-            playlistCount: 1
-        )
-
-        let songItems = response.songs.map { SearchResultItem.song($0) }
-        #expect(songItems.count == 3)
-    }
-
-    @Test("Podcast filter is available")
-    func podcastFilterIsAvailable() {
-        let filters = SearchViewModel.SearchFilter.allCases
-        #expect(filters.contains(.podcasts))
-    }
-
     @Test("Video, profile, and episode filters are available")
     func newSemanticFiltersAreAvailable() {
-        let filters = SearchViewModel.SearchFilter.allCases
+        let filters = SearchFilter.allCases
         #expect(filters.contains(.videos))
         #expect(filters.contains(.profiles))
         #expect(filters.contains(.episodes))
-        #expect(SearchViewModel.SearchFilter.videos.displayName == String(localized: "Videos"))
-        #expect(SearchViewModel.SearchFilter.profiles.displayName == String(localized: "Profiles"))
-        #expect(SearchViewModel.SearchFilter.episodes.displayName == String(localized: "Episodes"))
+        #expect(SearchFilter.videos.displayName == String(localized: "Videos"))
+        #expect(SearchFilter.profiles.displayName == String(localized: "Profiles"))
+        #expect(SearchFilter.episodes.displayName == String(localized: "Episodes"))
     }
 
     @Test(
         "New semantic filters route to their dedicated endpoints",
         arguments: [
-            (SearchViewModel.SearchFilter.videos, MockYTMusicClient.SearchEndpoint.videos),
-            (SearchViewModel.SearchFilter.profiles, MockYTMusicClient.SearchEndpoint.profiles),
-            (SearchViewModel.SearchFilter.episodes, MockYTMusicClient.SearchEndpoint.episodes),
+            (SearchFilter.videos, SearchFilter.videos),
+            (SearchFilter.profiles, SearchFilter.profiles),
+            (SearchFilter.episodes, SearchFilter.episodes),
         ]
     )
     func newSemanticFiltersRoute(
-        filter: SearchViewModel.SearchFilter,
-        endpoint: MockYTMusicClient.SearchEndpoint
+        filter: SearchFilter,
+        endpoint: SearchFilter
     ) async {
         self.viewModel.query = "semantic"
         self.viewModel.selectedFilter = filter
 
         await self.waitUntil(
-            self.mockClient.completedSearchEndpoints.contains(endpoint),
+            self.mockClient.searchFilters.contains(endpoint),
             description: "\(filter.rawValue) search endpoint"
         )
 
@@ -177,7 +144,7 @@ struct SearchViewModelTests {
             year: nil,
             trackCount: nil
         )
-        self.mockClient.albumsSearchResponse = SearchResponse(items: [
+        self.mockClient.searchResponses[.albums] = SearchResponse(items: [
             .album(album),
             .audiobook(audiobook),
         ])
@@ -196,22 +163,6 @@ struct SearchViewModelTests {
         ])
     }
 
-    @Test("Podcast filter has correct raw value")
-    func podcastFilterRawValue() {
-        #expect(SearchViewModel.SearchFilter.podcasts.rawValue == "Podcasts")
-    }
-
-    @Test("Selected filter defaults to all")
-    func selectedFilterDefaultsToAll() {
-        #expect(self.viewModel.selectedFilter == .all)
-    }
-
-    @Test("Can set filter to podcasts")
-    func canSetFilterToPodcasts() {
-        self.viewModel.selectedFilter = .podcasts
-        #expect(self.viewModel.selectedFilter == .podcasts)
-    }
-
     @Test("Selecting suggestion suppresses follow-up autocomplete fetch")
     func selectingSuggestionSuppressesFollowUpAutocompleteFetch() async throws {
         let suggestion = SearchSuggestion(query: "daft punk")
@@ -225,7 +176,7 @@ struct SearchViewModelTests {
         #expect(self.viewModel.query == suggestion.query)
         #expect(self.viewModel.suggestions.isEmpty)
         #expect(self.viewModel.showSuggestions == false)
-        #expect(self.mockClient.getSearchSuggestionsCalled == false)
+        #expect(self.mockClient.getSearchSuggestionsQueries.isEmpty)
     }
 
     @Test("Editing after submitted suggestion re-enables autocomplete")
@@ -314,16 +265,16 @@ struct SearchViewModelTests {
         )
         let episodesResponse = SearchResponse(items: [.podcastEpisode(episode)])
 
-        self.mockClient.mixedSearchResponse = .empty
-        self.mockClient.songsSearchResponse = songsResponse
-        self.mockClient.videosSearchResponse = videosResponse
-        self.mockClient.albumsSearchResponse = albumsResponse
-        self.mockClient.artistsSearchResponse = artistsResponse
-        self.mockClient.profilesSearchResponse = profilesResponse
-        self.mockClient.featuredPlaylistsSearchResponse = playlistsResponse
-        self.mockClient.communityPlaylistsSearchResponse = playlistsResponse
-        self.mockClient.podcastsSearchResponse = podcastsResponse
-        self.mockClient.episodesSearchResponse = episodesResponse
+        self.mockClient.searchResponses[.all] = .empty
+        self.mockClient.searchResponses[.songs] = songsResponse
+        self.mockClient.searchResponses[.videos] = videosResponse
+        self.mockClient.searchResponses[.albums] = albumsResponse
+        self.mockClient.searchResponses[.artists] = artistsResponse
+        self.mockClient.searchResponses[.profiles] = profilesResponse
+        self.mockClient.searchResponses[.featuredPlaylists] = playlistsResponse
+        self.mockClient.searchResponses[.communityPlaylists] = playlistsResponse
+        self.mockClient.searchResponses[.podcasts] = podcastsResponse
+        self.mockClient.searchResponses[.episodes] = episodesResponse
 
         self.viewModel.query = "lofi"
         self.viewModel.selectedFilter = .all
@@ -360,11 +311,11 @@ struct SearchViewModelTests {
     @Test("All filter uses mixed response without category fanout when mixed has results")
     func allFilterUsesMixedResponseWithoutCategoryFanout() async {
         let mixedSong = TestFixtures.makeSong(id: "mixed-song", title: "Mixed Song")
-        self.mockClient.mixedSearchResponse = SearchResponse(items: [.song(mixedSong)])
-        self.mockClient.songsSearchResponse = SearchResponse(
+        self.mockClient.searchResponses[.all] = SearchResponse(items: [.song(mixedSong)])
+        self.mockClient.searchResponses[.songs] = SearchResponse(
             items: [.song(TestFixtures.makeSong(id: "category-song", title: "Category Song"))]
         )
-        self.mockClient.albumsSearchResponse = SearchResponse(
+        self.mockClient.searchResponses[.albums] = SearchResponse(
             items: [.album(TestFixtures.makeAlbum(id: "MPRE-category", title: "Category Album"))]
         )
 
@@ -379,7 +330,7 @@ struct SearchViewModelTests {
 
         #expect(self.viewModel.results.albums.isEmpty)
         #expect(self.viewModel.shouldShowFilters == true)
-        #expect(self.mockClient.completedSearchEndpoints == [.mixed])
+        #expect(self.mockClient.searchFilters == [.all])
         #expect(self.mockClient.searchQueries.count == 1)
     }
 
@@ -387,12 +338,12 @@ struct SearchViewModelTests {
     func allFilterDiscardsDelayedFallbackCategoryResultsAfterQueryChanges() async {
         let oldCategoryGate = AsyncGate()
         self.mockClient.beforeSearchReturn = { query, endpoint in
-            if query == "old", endpoint != .mixed {
+            if query == "old", endpoint != .all {
                 await oldCategoryGate.wait()
             }
         }
-        self.mockClient.mixedSearchResponse = .empty
-        self.mockClient.songsSearchResponse = SearchResponse(
+        self.mockClient.searchResponses[.all] = .empty
+        self.mockClient.searchResponses[.songs] = SearchResponse(
             items: [.song(TestFixtures.makeSong(id: "old-category", title: "Old Category"))]
         )
 
@@ -400,11 +351,11 @@ struct SearchViewModelTests {
         self.viewModel.selectedFilter = .all
         self.viewModel.searchImmediately()
         await self.waitUntil(
-            self.mockClient.completedSearchEndpoints == [.mixed],
+            self.mockClient.searchFilters == [.all],
             description: "old mixed empty fallback started"
         )
 
-        self.mockClient.mixedSearchResponse = SearchResponse(
+        self.mockClient.searchResponses[.all] = SearchResponse(
             items: [.song(TestFixtures.makeSong(id: "new-mixed", title: "New Mixed"))]
         )
         self.viewModel.query = "new"
@@ -447,16 +398,6 @@ struct SearchViewModelTests {
         #expect(self.mockClient.searchQueries.count == 10)
     }
 
-    @Test("Mock reset clears the search continuation return hook")
-    func mockResetClearsSearchContinuationHook() {
-        self.mockClient.beforeSearchContinuationReturn = { _ in }
-
-        self.mockClient.reset()
-
-        #expect(self.mockClient.beforeSearchContinuationReturn == nil)
-        #expect(self.mockClient.getSearchContinuationTokens.isEmpty)
-    }
-
     @Test("Stale pagination cannot append into a newer search")
     func stalePaginationCannotCorruptNewerSearch() async {
         let continuationGate = AsyncGate()
@@ -464,7 +405,7 @@ struct SearchViewModelTests {
         let staleSong = TestFixtures.makeSong(id: "stale", title: "Stale")
         let newSong = TestFixtures.makeSong(id: "new", title: "New")
 
-        self.mockClient.songsSearchResponse = SearchResponse(
+        self.mockClient.searchResponses[.songs] = SearchResponse(
             items: [.song(oldSong)],
             continuationToken: "old-page-two"
         )
@@ -493,7 +434,7 @@ struct SearchViewModelTests {
         #expect(self.viewModel.loadingState == .loadingMore)
         #expect(self.viewModel.results.allItems.map(\.id) == ["song-old"])
 
-        self.mockClient.songsSearchResponse = SearchResponse(items: [.song(newSong)])
+        self.mockClient.searchResponses[.songs] = SearchResponse(items: [.song(newSong)])
         self.viewModel.query = "new"
         self.viewModel.searchImmediately()
         await self.waitUntil(
@@ -512,7 +453,7 @@ struct SearchViewModelTests {
     func loadMoreUsesExplicitContinuationAndDeduplicates() async {
         let first = TestFixtures.makeSong(id: "first", title: "First")
         let second = TestFixtures.makeSong(id: "second", title: "Second")
-        self.mockClient.songsSearchResponse = SearchResponse(
+        self.mockClient.searchResponses[.songs] = SearchResponse(
             items: [.song(first)],
             continuationToken: "page-two"
         )

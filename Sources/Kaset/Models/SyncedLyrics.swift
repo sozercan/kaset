@@ -1,17 +1,10 @@
 import Foundation
 
-struct TimedWord: Equatable {
-    let timeInMs: Int
-    let word: String
-}
-
 struct SyncedLyricLine: Identifiable, Equatable {
     let id = UUID()
     let timeInMs: Int
     var duration: Int
     let text: String
-    let words: [TimedWord]?
-    var romanizedText: String?
 }
 
 struct SyncedLyrics: Equatable {
@@ -24,22 +17,6 @@ struct SyncedLyrics: Equatable {
 
     enum LineStatus {
         case previous, current, upcoming
-    }
-
-    func lineStatuses(at timeMs: Int) -> [LineStatus] {
-        self.lines.map { line in
-            if line.timeInMs > timeMs {
-                return .upcoming
-            }
-            if timeMs - line.timeInMs >= line.duration, line.duration > 0 {
-                return .previous
-            }
-            return .current
-        }
-    }
-
-    func currentLineIndex(at timeMs: Int) -> Int? {
-        self.lineStatuses(at: timeMs).lastIndex(of: .current)
     }
 
     func displayBucket(at timeMs: Int) -> Int {

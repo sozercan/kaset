@@ -15,7 +15,7 @@ Video Mode allows users to watch music videos in a floating window while using o
 | `VideoWindowController` | `Sources/Kaset/VideoWindowController.swift` | Manages the floating video window lifecycle |
 | `VideoPlayerWindow` | `Sources/Kaset/Views/VideoPlayerWindow.swift` | SwiftUI view for video display |
 | `VideoContainerView` | `Sources/Kaset/Views/VideoPlayerWindow.swift` | NSView container that hosts the WebView |
-| `SingletonPlayerWebView+VideoMode` | `Sources/Kaset/Views/SingletonPlayerWebView+VideoMode.swift` | CSS injection for video extraction |
+| `MusicVideoModeScript` | `Sources/Kaset/Services/WebKit/MusicVideoModeScript.swift` | CSS injection for video extraction |
 
 ### Display Modes
 
@@ -166,7 +166,7 @@ The `hasVideo` property is still updated and used to enable/disable the Video bu
 ## Video Detection
 
 Video availability comes only from API metadata; the WebView does not report it
-(see [ADR-0055](adr/0055-native-playback-signals.md)).
+(see [ADR-0056](adr/0056-native-playback-signals.md)).
 
 ### Source
 
@@ -189,27 +189,23 @@ The `MusicVideoType` enum classifies content:
 
 Only Official Music Videos (OMV) have actual video content. ATV tracks show a static album art "video."
 
-### Detection Flow
-
-```
-Track becomes current
-    ├── Song already has musicVideoType (search, playlist, or an earlier next response)
-    │   └── currentTrackHasVideo follows it on the next accepted STATE_UPDATE
-    │
-    └── Song has no next-endpoint metadata (user play, radio advance, page autoplay)
-        └── fetchSongMetadata() once for that track
-            └── musicVideoType stored on currentTrack
-                └── updateVideoAvailability() and every later STATE_UPDATE agree
-```
-
-`PlayerService.syncVideoAvailabilityWithCurrentTrack()` runs after each accepted
-state update, so a stale value from the previous track never survives a track change.
-
 **Files**:
 - [Sources/Kaset/Models/MusicVideoType.swift](../Sources/Kaset/Models/MusicVideoType.swift) — Enum definition with `hasVideoContent` property
 - [Sources/Kaset/Services/API/Parsers/SongMetadataParser.swift](../Sources/Kaset/Services/API/Parsers/SongMetadataParser.swift) — `parseMusicVideoType(from:)` method
-- [Sources/Kaset/Services/Player/PlayerService+NativeTrackMetadata.swift](../Sources/Kaset/Services/Player/PlayerService+NativeTrackMetadata.swift) — Native availability and the metadata follow-up
-- [Sources/Kaset/Services/Player/PlayerService+Library.swift](../Sources/Kaset/Services/Player/PlayerService+Library.swift) — `fetchSongMetadata` calls `updateVideoAvailability(hasVideo:)` after parsing
+- [Sources/Kaset/Services/Player/CurrentTrackLibrary.swift](../Sources/Kaset/Services/Player/CurrentTrackLibrary.swift) — Calls `updateVideoAvailability(hasVideo:)` after parsing
+
+### Detection Flow
+
+```
+Track becomes current (MusicTransport.begin)
+    ├── updateVideoAvailability(Song.hasVideoContent)
+    │   (musicVideoType when known, otherwise Song.hasVideo)
+    │
+    └── Song has no feedback tokens (no next-endpoint metadata yet)
+        └── fetchSongMetadata() once for that track
+            └── musicVideoType parsed
+                └── updateVideoAvailability() called again
+```
 
 ## Debugging
 

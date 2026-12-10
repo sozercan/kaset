@@ -1,103 +1,43 @@
 import SwiftUI
 
 struct YouTubeChannelView: View {
-    @State private var viewModel: YouTubeChannelViewModel
-
-    private static let columns = [
-        GridItem(.adaptive(minimum: 210, maximum: 320), spacing: 16),
-    ]
+    @State private var loader: YouTubeLoader<YouTubeChannelDetail>
 
     init(channelId: String, client: any YouTubeClientProtocol) {
-        self._viewModel = State(
-            initialValue: YouTubeChannelViewModel(channelId: channelId, client: client)
-        )
+        self._loader = State(initialValue: YouTubeLoader { try await client.getChannel(channelId: channelId) })
     }
 
     var body: some View {
-        Group {
-            switch self.viewModel.loadingState {
-            case .idle, .loading:
-                LoadingView()
-            case let .error(error):
-                ErrorView(
-                    title: error.title,
-                    message: error.message,
-                    isRetryable: error.isRetryable
-                ) {
-                    Task {
-                        await self.viewModel.load()
+        YouTubeLoaderView(loader: self.loader) { detail in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    self.header(for: detail.channel)
+                    if detail.videos.isEmpty {
+                        YouTubeEmptyState(title: String(localized: "No videos"), systemImage: "play.rectangle")
+                    } else {
+                        YouTubeVideoGrid(videos: detail.videos)
                     }
                 }
-            case .loaded, .loadingMore:
-                if let detail = self.viewModel.detail {
-                    self.content(for: detail)
-                }
+                .padding(.vertical, 20)
+                .detailScrollContentInset()
             }
         }
-        .navigationTitle(Text(self.viewModel.detail?.channel.name ?? ""))
-        .task {
-            await self.viewModel.load()
-        }
-    }
-
-    private func content(for detail: YouTubeChannelDetail) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                self.header(for: detail.channel)
-
-                if detail.videos.isEmpty {
-                    ContentUnavailableView {
-                        Label(String(localized: "No videos"), systemImage: "play.rectangle")
-                    }
-                } else {
-                    LazyVGrid(columns: Self.columns, spacing: 20) {
-                        ForEach(detail.videos) { video in
-                            NavigationLink(value: YouTubeRoute.watch(video)) {
-                                VideoCard(video: video)
-                            }
-                            .buttonStyle(.interactiveCard)
-                        }
-                    }
-                }
-            }
-            .padding(.vertical, 20)
-            .detailScrollContentInset()
-        }
+        .navigationTitle(Text(self.loader.value?.channel.name ?? ""))
     }
 
     private func header(for channel: YouTubeChannel) -> some View {
         HStack(spacing: 16) {
-            CachedAsyncImage(
-                url: channel.thumbnailURL,
-                targetSize: CGSize(width: 80, height: 80)
-            ) { image in
-                image
-                    .resizable()
-                    .scaledToFill()
-            } placeholder: {
-                Circle()
-                    .fill(.quaternary)
-                    .overlay {
-                        Image(systemName: "person.fill")
-                            .font(.system(size: 28))
-                            .foregroundStyle(.tertiary)
-                    }
-            }
-            .frame(width: 80, height: 80)
-            .clipShape(.circle)
-
+            YouTubeChannelAvatar(url: channel.thumbnailURL, size: 80)
             VStack(alignment: .leading, spacing: 4) {
                 Text(channel.name)
                     .font(.title.bold())
                     .lineLimit(1)
-
                 let meta = [channel.handle, channel.subscriberCountText].compactMap(\.self)
                 if !meta.isEmpty {
                     Text(meta.joined(separator: " · "))
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 }
-
                 if let description = channel.descriptionSnippet, !description.isEmpty {
                     Text(description)
                         .font(.callout)
@@ -105,7 +45,6 @@ struct YouTubeChannelView: View {
                         .lineLimit(2)
                 }
             }
-
             Spacer(minLength: 0)
         }
     }

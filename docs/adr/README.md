@@ -89,4 +89,5 @@ What becomes easier or more difficult because of this change?
 | [0052](0052-customizable-player-bar-controls.md) | Customizable player bar controls | Accepted |
 | [0053](0053-extension-catalog-updates.md) | One-click installs, App Store copies, and automatic updates for catalog extensions | Accepted |
 | [0054](0054-open-in-kaset-browser-extension.md) | Open in Kaset browser extension | Accepted |
-| [0055](0055-native-playback-signals.md) | Native lyrics timing, video availability, like status, and teardown pauses | Accepted |
+| [0055](0055-simplified-architecture.md) | Simplified architecture | Accepted |
+| [0056](0056-native-playback-signals.md) | Native lyrics timing, video availability, like status, and teardown pauses | Accepted |
