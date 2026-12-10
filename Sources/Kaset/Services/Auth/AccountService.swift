@@ -66,9 +66,7 @@ final class AccountService {
     }
 
     func fetchAccounts() async {
-        guard self.authService.hasPersonalAccount,
-              self.switchInFlight?.identity != self.authService.accountIdentityGeneration
-        else { return }
+        guard self.authService.hasPersonalAccount, self.switchInFlight?.identity != self.authService.accountIdentityGeneration else { return }
         self.authenticationIdentityDidChange()
         await self.fetchFlight.run { await self.loadAccounts() }
     }
@@ -128,6 +126,7 @@ final class AccountService {
 
     private func reset() {
         self.observedIdentity = self.authService.accountIdentityGeneration
+        self.fetchFlight.cancel()
         self.pinTask?.cancel()
         self.verifiedAccountId = nil
         self.selection.reset()
@@ -237,7 +236,7 @@ final class AccountService {
                 self.markIdentityVerified(nil)
             }
             try await self.navigator.switchIdentity(to: account)
-            guard isCurrentSwitch(), self.accounts.contains(account) else { throw CancellationError() }
+            guard isCurrentSwitch(), self.accounts.contains(where: { $0.id == account.id }) else { throw CancellationError() }
             self.ytMusicClient.resetSessionStateForAccountSwitch()
             self.selection.select(account, isGuest: self.authService.isGuestModeEnabled, persists: true)
             self.markIdentityVerified(account.id)

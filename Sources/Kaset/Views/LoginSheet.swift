@@ -129,7 +129,7 @@ struct LoginSheet: View {
     }
 
     private func checkLogin() {
-        guard self.preparedAttempt != nil, self.preparedAttempt == self.authService.loginAttemptID else { return }
+        guard !self.isCheckingLogin, self.preparedAttempt != nil, self.preparedAttempt == self.authService.loginAttemptID else { return }
         Task { await self.completeLogin() }
     }
 

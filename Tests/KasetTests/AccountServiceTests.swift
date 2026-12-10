@@ -4,7 +4,7 @@ import Testing
 
 @Suite(.serialized, .tags(.service))
 @MainActor
-struct AccountServiceTests {
+final class AccountServiceTests {
     struct Services {
         let account: AccountService
         let auth: AuthService
@@ -14,6 +14,18 @@ struct AccountServiceTests {
 
     private static let primary = MockUserAccountData.primaryAccount
     private static let brand = MockUserAccountData.brandAccountWithSigninURL
+    private static let secondBrand = UserAccount.from(
+        name: "Second Brand",
+        handle: "@secondbrand",
+        brandId: "222222222222222222222",
+        thumbnailURL: nil,
+        isSelected: false,
+        signinURL: URL(string: "https://www.youtube.com/signin?pageid=222222222222222222222&authuser=0&next=%2F")
+    )
+
+    deinit {
+        UserDefaults.standard.removeObject(forKey: "selectedBrandId")
+    }
 
     @Test func fetchResolvesSelectedAccount() async {
         let services = await Self.makeServices(accounts: [Self.primary, Self.brand])
@@ -113,6 +125,81 @@ struct AccountServiceTests {
         #expect(UserDefaults.standard.string(forKey: "selectedBrandId") == nil)
     }
 
+    @Test func reselectingUnverifiedCurrentAccountVerifiesIt() async throws {
+        let primary = MockUserAccountData.primaryAccount
+        let services = await Self.makeServices(accounts: [primary, Self.brand])
+        await services.account.fetchAccounts()
+        await services.account.waitForSessionPin()
+        let signinURL = try #require(URL(string: "https://www.youtube.com/signin?authuser=0&next=%2F"))
+        let refreshed = UserAccount.from(name: "Renamed User", handle: primary.handle, brandId: nil, thumbnailURL: primary.thumbnailURL, isSelected: true, signinURL: signinURL)
+        services.client.accountsListResponse = AccountsListResponse(googleEmail: "test@example.test", accounts: [refreshed, Self.brand])
+
+        try await services.account.switchAccount(to: primary)
+
+        #expect(services.account.verifiedAccountId == primary.id)
+        #expect(services.account.lastError == nil)
+        #expect(services.webKit.switchedBrandIds == [nil])
+    }
+
+    @Test func fetchAfterIdentityChangeDoesNotJoinStaleFetch() async {
+        let services = await Self.makeServices(accounts: [Self.primary])
+        let started = AsyncGate()
+        let release = AsyncGate()
+        services.client.accountsListStartedGate = started
+        services.client.accountsListReleaseGate = release
+
+        let stale = Task { await services.account.fetchAccounts() }
+        await started.wait()
+        services.auth.completeLogin(sapisid: "mock-sapisid-rotated")
+        let fresh = Task { await services.account.fetchAccounts() }
+        await release.open()
+        await stale.value
+        await fresh.value
+
+        #expect(services.client.fetchAccountsListCallCount == 2)
+        #expect(services.account.didCompleteAccountResolution)
+        #expect(services.account.accounts == [Self.primary])
+    }
+
+    @Test func signOutDuringSwitchAbandonsCommit() async {
+        let services = await Self.makeServices(accounts: [Self.primary, Self.brand])
+        await services.account.fetchAccounts()
+        let release = Self.gateSwitches(services.webKit)
+
+        let fetchCalls = services.client.fetchAccountsListCallCount
+        let switching = Task { try await services.account.switchAccount(to: Self.brand) }
+        await release.started.wait()
+        await services.account.fetchAccounts()
+        #expect(services.client.fetchAccountsListCallCount == fetchCalls)
+        let signOut = Task { await services.auth.signOut() }
+        await release.gate.open()
+        await #expect(throws: CancellationError.self) { try await switching.value }
+        #expect(await signOut.value)
+
+        #expect(services.account.currentAccount == nil)
+        #expect(services.account.verifiedAccountId == nil)
+        #expect(UserDefaults.standard.string(forKey: "selectedBrandId") == nil)
+    }
+
+    @Test func newerSwitchSupersedesOlderSwitch() async throws {
+        let services = await Self.makeServices(accounts: [Self.primary, Self.brand, Self.secondBrand])
+        await services.account.fetchAccounts()
+        let release = Self.gateSwitches(services.webKit)
+
+        let older = Task { try await services.account.switchAccount(to: Self.brand) }
+        await release.started.wait()
+        let sequence = services.account.verifiedIdentitySequence
+        let newer = Task { try await services.account.switchAccount(to: Self.secondBrand) }
+        try await waitUntil { services.account.verifiedIdentitySequence != sequence }
+        await release.gate.open()
+        await #expect(throws: CancellationError.self) { try await older.value }
+        try await newer.value
+
+        #expect(services.account.currentAccount == Self.secondBrand)
+        #expect(services.account.verifiedAccountId == Self.secondBrand.id)
+        #expect(UserDefaults.standard.string(forKey: "selectedBrandId") == Self.secondBrand.id)
+    }
+
     @Test func switchFromGuestModeExitsGuestMode() async throws {
         let services = await Self.makeServices(accounts: [Self.primary, Self.brand])
         await services.account.fetchAccounts()
@@ -153,6 +240,16 @@ struct AccountServiceTests {
 
         #expect(UserDefaults.standard.string(forKey: "selectedBrandId") == nil)
         #expect(services.account.currentAccount == nil)
+    }
+
+    private static func gateSwitches(_ webKit: MockWebKitManager) -> (started: AsyncGate, gate: AsyncGate) {
+        let started = AsyncGate()
+        let gate = AsyncGate()
+        webKit.switchGate = {
+            await started.open()
+            await gate.wait()
+        }
+        return (started, gate)
     }
 
     private static func makeServices(accounts: [UserAccount], email: String? = "test@example.test") async -> Services {

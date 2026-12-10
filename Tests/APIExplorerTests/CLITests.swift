@@ -17,6 +17,7 @@ struct CLITests {
         #expect(try self.command() == .help)
         #expect(try self.command("browse", "FEmusic_home") == .browse(id: "FEmusic_home", params: nil))
         #expect(try self.command("continuation", "mock-token") == .continuation(token: "mock-token", endpoint: "browse"))
+        #expect(try self.command("continuation", "mock-token", "next") == .continuation(token: "mock-token", endpoint: "next"))
         #expect(try self.command("discover", "help") == .discoverHelp)
         #expect(try self.command("signin-probe", "brand", "2") == .signinProbe(brand: "brand", authUser: 2, next: nil))
         #expect(try self.command("--", "browse", "-private") == .browse(id: "-private", params: nil))
@@ -30,6 +31,8 @@ struct CLITests {
     func rejectsInvalidInvocations() {
         let cases: [([String], String)] = [
             (["browse"], "Usage: browse <browseId> [params]"),
+            (["continuation", "mock-token", "get_panel"], "continuation endpoint must be browse, search, or next"),
+            (["continuation", "mock-token", "/youtubei/v1/streaming_panel"], "continuation endpoint must be browse, search, or next"),
             (["unknown"], "Unknown command: unknown"),
             (["browse", "x", "--brand", "-x"], "--brand requires an account ID"),
             (["browse", "x", "--limit", "5"], "--follow and --limit are supported only by discover"),

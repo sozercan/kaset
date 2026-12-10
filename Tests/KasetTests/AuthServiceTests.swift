@@ -104,16 +104,40 @@ struct AuthServiceTests {
 
     @Test func signOutPersistsIntentBeforeClearing() async {
         let (auth, webKit) = await Self.makeService(sapisid: "mock-sapisid")
-        var prepared = false
-        auth.signOutPreparation = { prepared = true }
+        var callsWhenPrepared: [String] = []
+        auth.signOutPreparation = { callsWhenPrepared = webKit.calls }
+        APICache.shared.set("auth-test-key", "cached", ttl: 60)
 
         #expect(await auth.signOut())
 
         #expect(auth.state == .loggedOut)
         #expect(auth.didSignOut)
         #expect(!auth.needsReauth)
-        #expect(prepared)
+        #expect(callsWhenPrepared == ["invalidate"])
         #expect(webKit.calls == ["invalidate", "clearAllData"])
+        #expect(APICache.shared.get("auth-test-key", as: String.self) == nil)
+    }
+
+    @Test func statusCheckDuringPendingClearStaysSignedOut() async {
+        let (auth, webKit) = await Self.makeService(sapisid: "mock-sapisid")
+        let started = AsyncGate()
+        let release = AsyncGate()
+        webKit.clearAllDataGate = {
+            await started.open()
+            await release.wait()
+        }
+
+        let signOut = Task { await auth.signOut() }
+        await started.wait()
+        auth.startLogin()
+        let status = Task { await auth.checkLoginStatus() }
+        await release.open()
+        #expect(await signOut.value)
+        await status.value
+
+        #expect(auth.state == .loggedOut)
+        #expect(auth.loginAttemptID == nil)
+        #expect(!webKit.calls.contains("beginLogin"))
     }
 
     @Test func signOutKeepsSessionWhenIntentCannotPersist() async {

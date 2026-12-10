@@ -26,6 +26,27 @@ struct JSONTests {
         #expect(decoded["b"].int == nil)
     }
 
+    @Test(arguments: [
+        JSON.number(.nan), .number(.infinity), .number(1e400), .number(-1e19), .string("nan"), .string("inf"), .string("1e400"),
+        .string("99999999999999999999"),
+    ])
+    func intRejectsNonFiniteAndOutOfRangeNumbers(value: JSON) {
+        #expect(value.int == nil)
+    }
+
+    @Test
+    func intTruncatesFiniteNumbers() {
+        #expect(JSON.number(3.9).int == 3)
+        #expect(JSON.string("-2.5").int == -2)
+    }
+
+    @Test
+    func recursiveSearchVisitsSiblingKeysInSortedOrder() {
+        let json: JSON = ["zeta": ["token": "z"], "alpha": ["token": "a"], "mid": [["token": "m"]]]
+        #expect(json.first("token")?.string == "a")
+        #expect(json.all("token").compactMap(\.string) == ["a", "m", "z"])
+    }
+
     @Test
     func textJoinsRunsAndPrefersSimpleText() {
         #expect(self.json["title"].text == "Hello, world")

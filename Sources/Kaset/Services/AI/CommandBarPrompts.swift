@@ -114,39 +114,31 @@ enum CommandBarPrompts {
 
     static func queueTrackLines(
         from tracks: [Song],
-        currentIndex: Int,
+        currentIndex: Int?,
         isPlaying: Bool,
         limit: Int
     ) -> [String] {
         guard !tracks.isEmpty, limit > 0 else { return [] }
 
-        let safeCurrentIndex = if tracks.isEmpty {
-            -1
-        } else {
-            min(max(currentIndex, 0), tracks.count - 1)
-        }
-
+        let current = currentIndex.map { min(max($0, 0), tracks.count - 1) }
+        let anchor = current ?? 0
         let maxPreviousContext = min(4, max(0, limit - 1))
-        var startIndex = max(0, safeCurrentIndex - maxPreviousContext)
+        var startIndex = max(0, anchor - maxPreviousContext)
         var endIndex = min(tracks.count, startIndex + limit)
 
-        if safeCurrentIndex >= endIndex {
-            endIndex = min(tracks.count, safeCurrentIndex + 1)
+        if anchor >= endIndex {
+            endIndex = min(tracks.count, anchor + 1)
             startIndex = max(0, endIndex - limit)
         }
 
-        let window = Array(tracks[startIndex ..< endIndex])
-
-        return window.enumerated().map { offset, track in
+        return tracks[startIndex ..< endIndex].enumerated().map { offset, track in
             let actualIndex = startIndex + offset
             let safeTitle = track.title.prefix(50)
             let safeArtist = (track.artistsDisplay.isEmpty ? "Unknown Artist" : track.artistsDisplay).prefix(30)
-            let marker = if actualIndex == safeCurrentIndex {
-                isPlaying ? "NOW PLAYING" : "CURRENT"
-            } else if actualIndex > safeCurrentIndex {
-                "UP NEXT"
-            } else {
-                "PLAYED"
+            let marker = switch current {
+            case actualIndex: isPlaying ? "NOW PLAYING" : "CURRENT"
+            case let current? where actualIndex < current: "PLAYED"
+            default: "UP NEXT"
             }
             return "\(actualIndex + 1). [\(marker)] \(safeTitle) - \(safeArtist)"
         }

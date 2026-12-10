@@ -198,6 +198,15 @@ final class ScriptCommandsTests {
         #expect(await self.waitUntil { player.currentTrack?.videoId == "n1" && player.activePlaybackQueueIndex == 2 })
     }
 
+    @Test("Play track at index issued before PlayVideos' deferred start wins")
+    func immediatePlayTrackAtIndexWins() async {
+        let player = await self.player(["old"])
+        self.run(PlayVideosCommand(), ["v1", "v2", "v3"] as NSArray)
+        self.run(PlayTrackAtIndexCommand(), 3 as NSNumber)
+        try? await Task.sleep(for: .milliseconds(100))
+        #expect(await self.waitUntil { player.currentTrack?.videoId == "v3" && player.activePlaybackQueueIndex == 2 })
+    }
+
     @Test("Add to queue appends or inserts next without changing the current track")
     func addToQueue() async {
         let player = await self.player(["a", "b", "c"], at: 1)

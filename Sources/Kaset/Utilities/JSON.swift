@@ -63,7 +63,7 @@ indirect enum JSON: Equatable, Sendable {
     }
 
     var int: Int? {
-        self.double.map { Int($0) }
+        self.double.flatMap { Int(exactly: $0.rounded(.towardZero)) }
     }
 
     var bool: Bool? {
@@ -104,7 +104,7 @@ indirect enum JSON: Equatable, Sendable {
             if let match = object[key] {
                 return match
             }
-            return object.values.lazy.compactMap { $0.first(key) }.first
+            return object.keys.sorted().lazy.compactMap { object[$0]?.first(key) }.first
         case let .array(array):
             return array.lazy.compactMap { $0.first(key) }.first
         default:
@@ -115,7 +115,7 @@ indirect enum JSON: Equatable, Sendable {
     func all(_ key: String) -> [JSON] {
         switch self {
         case let .object(object):
-            (object[key].map { [$0] } ?? []) + object.values.flatMap { $0.all(key) }
+            (object[key].map { [$0] } ?? []) + object.keys.sorted().flatMap { object[$0]?.all(key) ?? [] }
         case let .array(array):
             array.flatMap { $0.all(key) }
         default:

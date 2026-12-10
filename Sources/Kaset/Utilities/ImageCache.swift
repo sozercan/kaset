@@ -8,7 +8,9 @@ actor ImageCache {
 
     private let memory: Mutex<NSCache<NSString, NSImage>>
     private let directory: URL
+    private let maxDiskSize: Int64
     private let session: URLSession
+    private var bytesSinceTrim: Int64 = 0
     private var images: [String: Task<NSImage?, Never>] = [:]
     private var downloads: [URL: Task<Data?, Never>] = [:]
 
@@ -18,6 +20,7 @@ actor ImageCache {
         memory.totalCostLimit = 50 * 1024 * 1024
         self.memory = Mutex(memory)
         self.directory = directory
+        self.maxDiskSize = maxDiskSize
         self.session = session
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         Task.detached(priority: .utility) { Self.trim(directory, to: maxDiskSize) }
@@ -106,7 +109,19 @@ actor ImageCache {
         self.downloads[url] = task
         let data = await task.value
         self.downloads[url] = nil
+        if let data {
+            self.recordWrite(Int64(data.count))
+        }
         return data
+    }
+
+    private func recordWrite(_ size: Int64) {
+        self.bytesSinceTrim += size
+        guard self.bytesSinceTrim >= self.maxDiskSize / 20 else { return }
+        self.bytesSinceTrim = 0
+        let directory = self.directory
+        let limit = self.maxDiskSize
+        Task.detached(priority: .utility) { Self.trim(directory, to: limit) }
     }
 
     private static func key(_ url: URL, _ targetSize: CGSize?) -> String {
