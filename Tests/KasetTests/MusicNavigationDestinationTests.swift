@@ -56,6 +56,7 @@ struct MusicNavigationDestinationTests {
         URLHandler.ParsedContent.song(videoId: "dQw4w9WgXcQ"),
         .playlist(id: "PLtest123"),
         .playlist(id: "RDCLAK5uy_test123"),
+        .playlist(id: "MPREb_test123"),
         .youtubeVideo(videoId: "dQw4w9WgXcQ"),
     ])
     func ignoresNonPageContent(content: URLHandler.ParsedContent) {
