@@ -84,6 +84,21 @@ struct MusicWebSyncTests {
         #expect(await eventually { self.harness.load?.videoId == "b" })
     }
 
+    @Test("A track end and a near-end drift for the same load advance only once")
+    func duplicateEndSignalsAdvanceOnce() async {
+        defer { self.harness.tearDown() }
+        await self.startConfirmed("a", "b", "c")
+        self.harness.confirm(progress: 199)
+
+        self.harness.end()
+        self.harness.confirm("autoplay", progress: 199)
+
+        #expect(await eventually { self.harness.load?.videoId == "b" })
+        try? await Task.sleep(for: .milliseconds(30))
+        #expect(self.player.currentTrack?.videoId == "b")
+        #expect(self.harness.web.loads.map(\.videoId).filter { $0 == "c" }.isEmpty)
+    }
+
     @Test("Ads mark the player without moving the clock or ending the track")
     func adsAreIsolated() async {
         defer { self.harness.tearDown() }

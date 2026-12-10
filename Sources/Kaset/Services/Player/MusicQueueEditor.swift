@@ -82,10 +82,12 @@ final class MusicQueueEditor {
     func clearQueue() {
         let player = self.player
         player.beginMusicPlaybackIntent()
+        self.recordUndo()
+        player.transport.clearBackStack()
         player.queueLoader.cancelPendingWork()
         player.renewQueueContext()
         let kept = player.currentTrack.map { QueueEntry(id: player.queueEntryIDOwningCurrentPlayback ?? UUID(), song: $0) }
-        self.commit { $0 = PlaybackQueue(entries: kept.map { [$0] } ?? []) }
+        self.commit(recordingUndo: false) { $0 = PlaybackQueue(entries: kept.map { [$0] } ?? []) }
     }
 
     func stopAndClearQueue(intent: MusicPlaybackIntent) async {

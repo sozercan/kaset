@@ -8,11 +8,16 @@ final class CurrentTrackLibrary {
         let tokens: FeedbackTokens?
     }
 
+    private struct PendingMutation {
+        let id: UUID
+        var revert: LibraryState
+    }
+
     private unowned let player: PlayerService
     private var accountSession = UUID()
     private var webLikeEvidence: (videoId: String, status: LikeStatus)?
     private var tails: [String: Task<Bool, Never>] = [:]
-    private var latestMutation: [String: UUID] = [:]
+    private var latestMutation: [String: PendingMutation] = [:]
     private var confirmed: [String: LibraryState] = [:]
 
     init(player: PlayerService) {
@@ -55,9 +60,6 @@ final class CurrentTrackLibrary {
         self.webLikeEvidence = nil
         self.player.currentTrackInLibrary = song?.feedbackTokens == nil ? false : song?.isInLibrary ?? false
         self.player.currentTrackFeedbackTokens = song?.feedbackTokens
-        if let song, let persisted = song.likeStatus, persisted != .indifferent {
-            self.manager.setStatus(persisted, for: song.videoId)
-        }
         self.player.currentTrackLikeStatus = song.flatMap { self.manager.status(for: $0) ?? $0.likeStatus } ?? .indifferent
     }
 
@@ -259,8 +261,7 @@ private extension CurrentTrackLibrary {
         let id = UUID()
         let session = self.accountSession
         let predecessor = self.tails[key]
-        let followsPending = self.latestMutation[key] != nil
-        self.latestMutation[key] = id
+        self.latestMutation[key] = PendingMutation(id: id, revert: self.latestMutation[key]?.revert ?? baseline)
         self.applyLibraryState(videoId: videoId, inLibrary: inLibrary, tokens: baseline.tokens)
         let task = Task { [player = self.player] () -> Bool in
             _ = await predecessor?.value
@@ -268,19 +269,20 @@ private extension CurrentTrackLibrary {
             let state = try? await request(client)
             if let state, session == self.accountSession {
                 self.confirmed[key] = state
+                self.latestMutation[key]?.revert = state
             }
-            let revert = followsPending ? self.confirmed[key] ?? baseline : baseline
-            await self.finishMutation(id: id, videoId: videoId, confirmedState: state, revert: revert)
+            await self.finishMutation(id: id, videoId: videoId, confirmedState: state)
             return state != nil
         }
         self.tails[key] = task
         return task
     }
 
-    func finishMutation(id: UUID, videoId: String, confirmedState: LibraryState?, revert: LibraryState) async {
+    func finishMutation(id: UUID, videoId: String, confirmedState: LibraryState?) async {
         let key = self.key(videoId)
-        guard self.latestMutation[key] == id else { return }
+        guard let pending = self.latestMutation[key], pending.id == id else { return }
         guard let confirmedState else {
+            let revert = pending.revert
             self.latestMutation[key] = nil
             self.applyLibraryState(videoId: videoId, inLibrary: revert.inLibrary, tokens: revert.tokens)
             return
@@ -288,9 +290,9 @@ private extension CurrentTrackLibrary {
         let expected = confirmedState.inLibrary
         self.applyLibraryState(videoId: videoId, inLibrary: expected, tokens: confirmedState.tokens)
         try? await Task.sleep(for: .milliseconds(500))
-        guard self.latestMutation[key] == id else { return }
+        guard self.latestMutation[key]?.id == id else { return }
         let fetched = self.player.currentTrack?.videoId == videoId ? await self.fetchSongMetadata(videoId: videoId) : nil
-        guard self.latestMutation[key] == id else { return }
+        guard self.latestMutation[key]?.id == id else { return }
         self.latestMutation[key] = nil
         if let fetched, fetched.isInLibrary == expected {
             self.applyLibraryState(videoId: videoId, inLibrary: expected, tokens: fetched.feedbackTokens)

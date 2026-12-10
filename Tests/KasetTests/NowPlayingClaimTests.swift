@@ -84,6 +84,31 @@ struct NowPlayingClaimTests {
         }
         #expect(center.playbackState == .paused)
     }
+
+    @Test("State-only music hands back to a video claim with its metadata")
+    func stateOnlyHandsBackToVideoClaim() {
+        let center = FakeNowPlayingCenter()
+        var ownership = NowPlayingManager.apply(.stateOnly(.paused), to: center, ownership: .none)
+        ownership = NowPlayingManager.apply(Self.pausedClaim, to: center, ownership: ownership)
+        #expect(ownership == .claim)
+        #expect(center.claim?.title == "Video")
+        #expect(center.playbackState == .paused)
+    }
+
+    @Test("Only metadata tagged by Kaset counts as Kaset's claim")
+    func nativeClaimTag() {
+        let center = MPNowPlayingInfoCenter.default()
+        let original = center.nowPlayingInfo
+        defer { center.nowPlayingInfo = original }
+
+        center.nowPlayingInfo = [MPMediaItemPropertyTitle: "Web Page", MPNowPlayingInfoPropertyServiceIdentifier: "com.example.other"]
+        #expect(!center.hasNativeClaim)
+        center.publishNativeClaim(title: "Video", artist: "")
+        #expect(center.hasNativeClaim)
+        #expect(center.nowPlayingInfo?[MPMediaItemPropertyArtist] == nil)
+        center.clearNowPlayingInfo()
+        #expect(!center.hasNativeClaim)
+    }
 }
 
 @MainActor

@@ -46,6 +46,7 @@ final class SingletonPlayerWebView: NSObject, MusicWebPlaying {
             return webView
         }
         let previousContainer = self.container
+        let previousMode = self.displayMode
         self.tearDown()
         self.webKitManager = webKitManager
         self.usesCookieFreeDataStore = usesCookieFreeDataStore
@@ -63,6 +64,7 @@ final class SingletonPlayerWebView: NSObject, MusicWebPlaying {
         self.webView = webView
         if let previousContainer {
             self.ensureInHierarchy(container: previousContainer)
+            self.updateDisplayMode(previousMode)
         }
         if case let .loading(load) = playerService.binding {
             self.load(load)
@@ -142,18 +144,6 @@ final class SingletonPlayerWebView: NSObject, MusicWebPlaying {
         self.evaluate(MusicPageScript.pause)
     }
 
-    func playPause() {
-        self.evaluate(MusicPageScript.click("playPause"))
-    }
-
-    func next() {
-        self.evaluate(MusicPageScript.click("next"))
-    }
-
-    func previous() {
-        self.evaluate(MusicPageScript.click("previous"))
-    }
-
     func seek(to time: TimeInterval) {
         self.evaluate(MusicPageScript.seek(to: time))
     }
@@ -213,7 +203,7 @@ final class SingletonPlayerWebView: NSObject, MusicWebPlaying {
     }
 
     private func documentDidFinish(_ webView: WKWebView) {
-        self.isNavigating = false
+        self.isNavigating = WebPlaybackDocumentGeneration.isTrustedIntermediaryURL(webView.url)
         self.isDocumentLive = Self.isMusicURL(webView.url)
         self.webKitManager?.extensionHostWebViewDidFinishNavigation(webView)
         self.applyLyricsPoll()

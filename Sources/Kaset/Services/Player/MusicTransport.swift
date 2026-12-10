@@ -200,7 +200,7 @@ final class MusicTransport {
     func trackEnded() async {
         let player = self.player
         if player.repeatMode == .one, player.currentTrack != nil {
-            self.restartInPlace()
+            self.restartInPlace(playing: player.binding.wantsPlayback)
             return
         }
         guard player.queueEntryIDOwningCurrentPlayback != nil else {
@@ -243,7 +243,7 @@ private extension MusicTransport {
         let player = self.player
         let ownsQueue = player.queueEntryIDOwningCurrentPlayback != nil || player.hasNoLoadedMusicPlayback
         if ownsQueue, !player.playbackQueue.isEmpty {
-            await self.advanceInQueue(intent: intent)
+            await self.advanceInQueue(intent: intent, playing: fromUser || player.binding.wantsPlayback)
             return
         }
         guard fromUser, player.currentEpisode == nil, player.playbackQueue.isEmpty, let track = player.currentTrack else {
@@ -253,10 +253,10 @@ private extension MusicTransport {
             return
         }
         guard await player.queueLoader.loadRadio(seed: track, intent: intent), player.acceptsMusicPlaybackIntent(intent) else { return }
-        await self.advanceInQueue(intent: intent)
+        await self.advanceInQueue(intent: intent, playing: true)
     }
 
-    func advanceInQueue(intent: MusicPlaybackIntent) async {
+    func advanceInQueue(intent: MusicPlaybackIntent, playing: Bool) async {
         let player = self.player
         let wraps = player.repeatMode == .all
         let source = player.activePlaybackQueueIndex ?? player.currentIndex
@@ -272,17 +272,25 @@ private extension MusicTransport {
         if let current = player.playingEntryID {
             self.backStack.append(current)
         }
-        self.start(Item(song: entry.song, entryID: entry.id, episode: nil))
+        self.start(Item(song: entry.song, entryID: entry.id, episode: nil), playing: playing)
         await player.queueLoader.queueDidAdvance(intent: intent)
     }
 
-    func restartInPlace() {
+    func restartInPlace(playing: Bool) {
         let player = self.player
-        player.state = .playing
+        player.state = playing ? .playing : .paused
         player.progress = 0
-        player.binding = player.binding.settingPlayback(true)
+        if case .deferred = player.binding {
+            player.binding = .deferred(resumeAt: 0)
+            return
+        }
+        player.binding = player.binding.settingPlayback(playing)
         player.webPlayer.seek(to: 0)
-        player.webPlayer.play()
+        if playing {
+            player.webPlayer.play()
+        } else {
+            player.webPlayer.pause()
+        }
     }
 
     func seekLoaded(to time: TimeInterval) {

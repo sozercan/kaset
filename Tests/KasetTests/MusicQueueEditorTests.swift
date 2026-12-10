@@ -89,6 +89,21 @@ struct MusicQueueEditorTests {
         #expect(self.editor.canUndo)
     }
 
+    @Test("Undoing a clear restores the mix continuation")
+    func undoClearRestoresMix() async {
+        defer { self.harness.tearDown() }
+        await self.start("a", "b")
+        let mix = MusicQueueLoader.Mix(token: "mock-continuation", requiresAuth: false)
+        self.player.queueLoader.mix = mix
+
+        self.player.clearQueue()
+        #expect(self.player.queueLoader.mix == nil)
+
+        await self.editor.undoQueue(intent: self.player.currentMusicPlaybackIntent)
+        #expect(self.ids == ["a", "b"])
+        #expect(self.player.queueLoader.mix == mix)
+    }
+
     @Test("Shuffle modes reorder upcoming entries and turning shuffle off restores the order")
     func shuffleModes() async {
         defer { self.harness.tearDown() }

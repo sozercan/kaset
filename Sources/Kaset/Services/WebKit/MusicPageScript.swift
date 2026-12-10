@@ -65,16 +65,6 @@ enum MusicPageScript {
         "window.__kasetTargetVolume = \(self.clampedVolume(volume)); window.__kaset?.enforceVolume();"
     }
 
-    static func click(_ control: String) -> String {
-        """
-        (function() {
-            \(MusicPlayerLookupScript.source)
-            const button = __kasetBarElement('\(control)');
-            if (button) button.click();
-        })();
-        """
-    }
-
     static let showAirPlayPicker = """
     (function() {
         const video = document.querySelector('video');

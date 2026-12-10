@@ -177,6 +177,7 @@ extension QueueSongMetadata {
             isInLibrary: includesAccountMetadata ? current.isInLibrary ?? response.isInLibrary : current.isInLibrary,
             feedbackTokens: includesAccountMetadata ? current.feedbackTokens ?? response.feedbackTokens : current.feedbackTokens,
             isExplicit: current.isExplicit ?? response.isExplicit,
+            playlistSetVideoId: current.playlistSetVideoId ?? response.playlistSetVideoId,
             audioTrackVideoId: current.audioTrackVideoId ?? response.audioTrackVideoId
         )
     }
@@ -216,6 +217,7 @@ extension QueueSongMetadata {
             isInLibrary: includesLibrary ? fetched.isInLibrary : track.isInLibrary,
             feedbackTokens: includesLibrary ? fetched.feedbackTokens : track.feedbackTokens,
             isExplicit: fetched.isExplicit ?? track.isExplicit,
+            playlistSetVideoId: track.playlistSetVideoId ?? fetched.playlistSetVideoId,
             audioTrackVideoId: fetched.audioTrackVideoId ?? track.audioTrackVideoId
         )
     }

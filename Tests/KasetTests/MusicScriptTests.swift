@@ -15,7 +15,7 @@ struct MusicScriptTests {
             MusicPageScript.bootstrap(load: Self.load, preferences: preferences),
             MusicPageScript.bootstrap(load: nil, preferences: preferences),
             MusicPageScript.play, MusicPageScript.pause, MusicPageScript.seek(to: .nan),
-            MusicPageScript.setVolume(2), MusicPageScript.click("next"),
+            MusicPageScript.setVolume(2),
             MusicPageScript.showAirPlayPicker, MusicPageScript.tearDown,
             MusicMediaSessionScript.wrapper, MusicMediaSessionScript.override, MusicMediaSessionScript.audioQuality,
             MusicRouterScript.navigate(to: Self.load),
@@ -138,6 +138,53 @@ struct MusicScriptTests {
         #expect(Self.messages(context, type: "REMOTE_NEXT").count == (useNextPrev ? 1 : 0))
         #expect(context.evaluateScript("handlers.seekforward").isNull)
     }
+
+    @Test("Queue injection clicks Play next once even when the menu is inspected again before it closes")
+    func queueInjectionDispatchesOnce() throws {
+        let context = try #require(JSContext())
+        context.evaluateScript(Self.injectionFixture)
+        context.evaluateScript(MusicQueueInjectionScript.inject(videoId: "target", after: "src"))
+        context.evaluateScript("for (let step = 0; step < 20; step += 1) runNext();")
+
+        #expect(context.evaluateScript("clicks").toInt32() == 1)
+        #expect(context.evaluateScript("target.videoId").toString() == "src")
+    }
+
+    private static let injectionFixture = """
+    var clicks = 0, microtasks = [], timeouts = [], observerCallback = null, menuItems = [], messages = [];
+    function setTimeout(callback, delay) { timeouts.push({ callback: callback, delay: delay }); return timeouts.length; }
+    function clearTimeout() {}
+    function MutationObserver(callback) {
+        this.observe = function() { observerCallback = callback; };
+        this.disconnect = function() { observerCallback = null; };
+    }
+    function drain() { while (microtasks.length) microtasks.shift()(); }
+    function runNext() {
+        drain();
+        const index = timeouts.findIndex(timeout => timeout.delay < 1000);
+        if (index >= 0) timeouts.splice(index, 1)[0].callback();
+        drain();
+    }
+    var target = { videoId: 'src' };
+    var playNext = {
+        data: { serviceEndpoint: { queueAddEndpoint: { queueInsertPosition: 'INSERT_AFTER_CURRENT_VIDEO', queueTarget: target } } },
+        click: function() { clicks += 1; }
+    };
+    var menuButton = { click: function() { menuItems = [playNext]; microtasks.push(() => observerCallback && observerCallback()); } };
+    var queueItem = {
+        data: { videoId: 'src' }, hasAttribute: () => false, classList: { contains: () => false },
+        getAttribute: name => name === 'aria-current' ? 'true' : null
+    };
+    var bar = { querySelector: selector => selector.includes('ytmusic-menu-renderer button') ? menuButton : null };
+    var document = {
+        body: { click: function() {} },
+        getElementById: () => null,
+        querySelector: selector => selector === '[slot="player-bar"]' ? bar : null,
+        querySelectorAll: selector => selector.includes('ytmusic-menu-popup-renderer') ? menuItems
+            : selector.includes('ytmusic-player-queue') ? [queueItem] : []
+    };
+    var window = { location: { href: '' }, webkit: { messageHandlers: { singletonPlayer: { postMessage: m => messages.push(m) } } } };
+    """
 
     @Test("Only https music.youtube.com URLs belong to the player")
     func musicURLs() throws {

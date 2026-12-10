@@ -163,8 +163,9 @@ final class MusicQueueLoader {
             ? PlaybackQueue(entries: keptEntries + related.shuffled(), currentIndex: ownerIndex, order: .shuffled(original: natural + related))
             : PlaybackQueue(entries: keptEntries + related, currentIndex: ownerIndex)
         self.beginContext(queue)
-        if wasEnded, let first = related.first {
-            await player.transport.playEntry(first.id, intent: intent)
+        player.queueEditor.didMutate()
+        if wasEnded, let next = queue.entries[safe: ownerIndex + 1] {
+            await player.transport.playEntry(next.id, intent: intent)
         } else {
             await self.fillSmartWindow()
         }
