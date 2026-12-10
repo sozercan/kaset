@@ -197,6 +197,8 @@ final class CurrentTrackLibrary {
                     thumbnailURL: merged.thumbnailURL
                 )
                 merged.likeStatus = likeStatus ?? merged.likeStatus
+                merged.musicVideoType = fetched.musicVideoType ?? merged.musicVideoType
+                merged.hasVideo = fetched.hasVideo ?? merged.hasVideo
                 merged.isInLibrary = player.currentTrackInLibrary
                 merged.feedbackTokens = player.currentTrackFeedbackTokens
                 return merged
