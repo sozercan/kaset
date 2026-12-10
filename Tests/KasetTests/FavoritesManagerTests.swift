@@ -95,6 +95,20 @@ struct FavoritesManagerTests {
         #expect(!FileManager.default.fileExists(atPath: self.directory.appendingPathComponent("favorites.json").path))
     }
 
+    @Test("A legacy claim left by an earlier build merges only into the scope it is bound to")
+    func legacyClaimRecovery() throws {
+        let sourceID = FavoritesManager.opaqueIdentityID(for: "favorites.json")
+        let claimName = ".favorites-legacy-claim-scope-c-\(sourceID).json"
+        try self.write([self.song("claimed")], to: claimName)
+
+        self.manager.setActiveAccountScopeID("scope-b")
+        #expect(self.manager.items.isEmpty)
+
+        self.manager.setActiveAccountScopeID("scope-c")
+        #expect(self.manager.items.map(\.contentId) == ["claimed"])
+        #expect(!FileManager.default.fileExists(atPath: self.directory.appendingPathComponent(claimName).path))
+    }
+
     @Test("An unreadable scope file is never overwritten")
     func unreadableScope() throws {
         let scope = "scope-corrupt"

@@ -11,11 +11,20 @@ struct OptimisticOverlay<Item> {
         case removed
     }
 
-    private(set) var changes: [Change] = []
+    private struct Entry {
+        let change: Change
+        var agreements = 0
+    }
+
+    private var entries: [Entry] = []
     let identity: (Item) -> Set<String>
 
+    var changes: [Change] {
+        self.entries.map(\.change)
+    }
+
     var isEmpty: Bool {
-        self.changes.isEmpty
+        self.entries.isEmpty
     }
 
     mutating func add(_ item: Item) {
@@ -28,23 +37,25 @@ struct OptimisticOverlay<Item> {
 
     mutating func discard(_ keys: Set<String>) {
         let identity = self.identity
-        self.changes.removeAll { !Self.keys(of: $0, identity).isDisjoint(with: keys) }
+        self.entries.removeAll { !Self.keys(of: $0.change, identity).isDisjoint(with: keys) }
     }
 
     mutating func discardAll(except keys: Set<String> = []) {
         let identity = self.identity
-        self.changes.removeAll { Self.keys(of: $0, identity).isDisjoint(with: keys) }
+        self.entries.removeAll { Self.keys(of: $0.change, identity).isDisjoint(with: keys) }
     }
 
     mutating func confirm(against backend: [Item]) {
         let identity = self.identity
         let present = Set(backend.flatMap(identity))
-        self.changes.removeAll { change in
-            switch change {
+        for index in self.entries.indices {
+            let agrees = switch self.entries[index].change {
             case let .added(item): !identity(item).isDisjoint(with: present)
             case let .removed(keys): keys.isDisjoint(with: present)
             }
+            self.entries[index].agreements = agrees ? self.entries[index].agreements + 1 : 0
         }
+        self.entries.removeAll { $0.agreements >= 2 }
     }
 
     func membership(of keys: Set<String>) -> Membership? {
@@ -78,7 +89,7 @@ struct OptimisticOverlay<Item> {
 
     private mutating func record(_ change: Change) {
         self.discard(Self.keys(of: change, self.identity))
-        self.changes.append(change)
+        self.entries.append(Entry(change: change))
     }
 
     private static func keys(of change: Change, _ identity: (Item) -> Set<String>) -> Set<String> {

@@ -64,7 +64,6 @@ final class YouTubeHomeViewModel {
 
     func refresh() async {
         self.cancelLoad()
-        self.loadingState = .idle
         await self.load(forceRefresh: true)
     }
 
@@ -72,11 +71,11 @@ final class YouTubeHomeViewModel {
         [self.loadTask, self.pageTask, self.railTask].forEach { $0?.cancel() }
         (self.loadTask, self.pageTask, self.railTask) = (nil, nil, nil)
         (self.allSections, self.allVideos, self.pendingChips, self.next) = ([], [], [], nil)
-        self.isLoadingTopicRails = false
+        (self.isLoadingTopicRails, self.loadingState) = (false, .idle)
     }
 
     func loadMoreTopicRails() async {
-        guard self.hasMoreTopicRails, !self.isLoadingTopicRails, self.loadTask == nil else { return }
+        guard self.hasMoreTopicRails, !self.isLoadingTopicRails, self.loadTask == nil, self.pageTask == nil else { return }
         self.isLoadingTopicRails = true
         await self.own(\.pageTask) {
             var loaded = false

@@ -197,8 +197,11 @@ final class YouTubeSearchViewModel {
             }
             self.historyLoadedAt = Date()
             result = .loaded
+        } catch is CancellationError {
+            guard !Task.isCancelled else { return .superseded }
+            result = .superseded
         } catch {
-            guard !Task.isCancelled, !(error is CancellationError) else { return .superseded }
+            guard !Task.isCancelled else { return .superseded }
             DiagnosticsLogger.api.error("Loading YouTube search history failed: \(error.localizedDescription)")
             result = .failed
         }

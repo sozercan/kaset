@@ -74,6 +74,14 @@ struct LibraryViewModelTests {
 
         self.respond(playlists: [added, kept])
         await self.viewModel.refresh()
+        self.respond(playlists: [kept, removed])
+        await self.viewModel.refresh()
+        #expect(self.viewModel.playlists.map(\.id) == ["VLPL-added", "VLPL-kept"])
+
+        for _ in 0 ..< 2 {
+            self.respond(playlists: [added, kept])
+            await self.viewModel.refresh()
+        }
         self.respond(playlists: [kept])
         await self.viewModel.refresh()
         #expect(self.viewModel.playlists.map(\.id) == ["VLPL-kept"])

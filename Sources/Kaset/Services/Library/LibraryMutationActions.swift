@@ -8,7 +8,7 @@ enum LibraryMutationActions {
     private static var openBoundaries = 0
     private static var drainTask: Task<Void, Never>?
     private static var refreshTask: Task<Void, Never>?
-    private static var pendingKeys: Set<String> = []
+    private static var keyTails: [String: Task<Void, Never>] = [:]
 
     static func beginAccountBoundary() {
         self.openBoundaries += 1
@@ -35,7 +35,7 @@ enum LibraryMutationActions {
     }
 
     static func isPlaylistMutationPending(playlistId: String) -> Bool {
-        self.pendingKeys.contains(LibraryContentIdentity.playlistKey(for: playlistId))
+        self.keyTails[LibraryContentIdentity.playlistKey(for: playlistId)] != nil
     }
 
     static func withAccountBoundaryTracking<Value: Sendable>(
@@ -185,9 +185,32 @@ enum LibraryMutationActions {
     }
 
     private static func mutate(key: String, _ operation: @MainActor @escaping () async throws -> Void) async throws {
-        guard self.pendingKeys.insert(key).inserted else { throw CancellationError() }
-        defer { self.pendingKeys.remove(key) }
-        try await self.withAccountBoundaryTracking(operation)
+        let previous = self.keyTails[key]
+        let task = Task { @MainActor in
+            await previous?.value
+            try Task.checkCancellation()
+            try await self.withAccountBoundaryTracking(operation)
+        }
+        let id = UUID()
+        let tail = Task {
+            await withTaskCancellationHandler {
+                _ = await task.result
+            } onCancel: {
+                task.cancel()
+            }
+        }
+        (self.inFlight[id], self.keyTails[key]) = (tail, tail)
+        defer {
+            self.inFlight[id] = nil
+            if self.keyTails[key] == tail {
+                self.keyTails[key] = nil
+            }
+        }
+        try await withTaskCancellationHandler {
+            try await task.value
+        } onCancel: {
+            task.cancel()
+        }
         self.invalidateResponseCaches()
         self.refreshTask?.cancel()
         self.refreshTask = Task {

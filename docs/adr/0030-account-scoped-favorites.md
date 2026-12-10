@@ -84,8 +84,9 @@ Favorites use an opaque, local ownership model:
 Legacy `favorites.json` data migrates into the first resolved signed-in opaque
 scope, and each `favorites-<accountId>.json` file for the verified account list
 merges into its corresponding opaque scope even when it is not selected. A
-legacy file is deleted only after the merged target is written atomically, so a
-failed migration leaves it in place for the next attempt. Every mutation writes
+legacy file is first moved to a claim file named for its destination scope, and
+the claim is deleted only after the merged target is written atomically, so a
+failed migration retries into the same scope and never into another user. Every mutation writes
 its scope file atomically and synchronously, and merge preparation leaves source
 files intact until the new owner binding is committed.
 If a scope file cannot be read or decoded, mutation controls remain disabled so
@@ -104,6 +105,6 @@ the unreadable file cannot be overwritten from an empty fallback snapshot.
 - The owner alias registry adds redundant local metadata in `UserDefaults` and
   an Application Support manifest, but stores no raw email or authentication
   material.
-- Old provisional source files or legacy files can remain after a cleanup
-  failure; this is safe because canonical targets are durable and merges are
-  idempotent by content ID.
+- Old provisional source files or scope-bound legacy claims can remain after a
+  cleanup failure; this is safe because canonical targets are durable, merges
+  are idempotent by content ID, and a claim only merges into its own scope.

@@ -359,7 +359,7 @@ Manages user-curated Favorites section on Home view:
 - **Writes**: Atomic and synchronous on every mutation
 - **Account discovery**: Credential aliases remain inactive until a matching email corroborates the owner in the current auth generation; staged prepare/commit/finalize migration reconciles auth and email fingerprints, and persisted pending-finalization records resume interrupted cleanup
 - **Reads**: Deferred until account discovery selects a scope; signed-out state has no persistence target
-- **Upgrade**: Old shared `favorites.json` is claimed by the first resolved scope, and every prior `favorites-<accountId>.json` file in the verified account list is atomically claimed by its corresponding opaque scope so interrupted cleanup cannot replay it into another user
+- **Upgrade**: Old shared `favorites.json` is claimed by the first resolved scope, and every prior `favorites-<accountId>.json` file merges into its corresponding opaque scope. Each legacy file is first renamed to a claim bound to its destination scope, so interrupted cleanup cannot replay it into another user
 
 **Related Files**:
 - `Sources/Kaset/Models/FavoriteItem.swift` — Data model with `ItemType` enum

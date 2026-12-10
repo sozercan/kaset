@@ -22,6 +22,11 @@ struct OptimisticOverlayTests {
         #expect(overlay.apply(to: ["old", "kept"]) == ["new", "kept"])
 
         overlay.confirm(against: ["new", "kept"])
+        overlay.confirm(against: ["old", "kept"])
+        overlay.confirm(against: ["new", "kept"])
+        #expect(overlay.apply(to: ["old", "kept"]) == ["new", "kept"])
+
+        overlay.confirm(against: ["new", "kept"])
         #expect(overlay.isEmpty)
     }
 

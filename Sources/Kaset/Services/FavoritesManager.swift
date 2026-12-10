@@ -210,13 +210,18 @@ final class FavoritesManager {
 
     private func migrateLegacyFile(_ legacyURL: URL, into scopeID: String) {
         let targetURL = self.fileURL(for: scopeID)
-        guard legacyURL != targetURL,
-              let legacyData = try? Data(contentsOf: legacyURL),
-              let legacyItems = try? JSONDecoder().decode([FavoriteItem].self, from: legacyData),
+        guard legacyURL != targetURL else { return }
+        let sourceID = Self.hashID(for: Data(legacyURL.lastPathComponent.utf8))
+        let claimURL = self.storageDirectory.appendingPathComponent(".favorites-legacy-claim-\(scopeID)-\(sourceID).json")
+        if !FileManager.default.fileExists(atPath: claimURL.path) {
+            try? FileManager.default.moveItem(at: legacyURL, to: claimURL)
+        }
+        guard let claimData = try? Data(contentsOf: claimURL),
+              let legacyItems = try? JSONDecoder().decode([FavoriteItem].self, from: claimData),
               let targetItems = try? self.read(scopeID),
               Self.write(Self.merging(targetItems, legacyItems), to: targetURL)
         else { return }
-        try? FileManager.default.removeItem(at: legacyURL)
+        try? FileManager.default.removeItem(at: claimURL)
     }
 
     private func read(_ scopeID: String) throws -> [FavoriteItem] {

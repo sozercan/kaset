@@ -19,7 +19,7 @@ extension LibraryMutationSerialTests {
             APICache.shared.invalidateAll()
         }
 
-        @Test("A playlist stays pending while its request runs and updates the library on success", arguments: [false, true])
+        @Test("A playlist stays pending while its request runs and later changes run in order", arguments: [false, true])
         func playlistMutation(shouldFail: Bool) async {
             let playlist = TestFixtures.makePlaylist(id: "VLPL-pending")
             let started = AsyncGate()
@@ -34,15 +34,18 @@ extension LibraryMutationSerialTests {
             let task = Task { try await LibraryMutationActions.setPlaylist(playlist, inLibrary: true, client: self.client) }
             await started.wait()
             #expect(LibraryMutationActions.isPlaylistMutationPending(playlistId: "PL-pending"))
-            await #expect(throws: CancellationError.self) {
-                try await LibraryMutationActions.setPlaylist(playlist, inLibrary: false, client: self.client)
-            }
+            let removal = Task { try await LibraryMutationActions.setPlaylist(playlist, inLibrary: false, client: self.client) }
+            await Task.yield()
+            #expect(self.client.unsubscribeFromPlaylistIds.isEmpty)
             await release.open()
             let result = await task.result
+            let removalResult = await removal.result
 
             #expect(!LibraryMutationActions.isPlaylistMutationPending(playlistId: playlist.id))
             #expect(((try? result.get()) != nil) == !shouldFail)
-            #expect(self.library.isInLibrary(playlistId: playlist.id) == !shouldFail)
+            #expect(((try? removalResult.get()) != nil) == !shouldFail)
+            #expect(self.client.unsubscribeFromPlaylistIds == [playlist.id])
+            #expect(!self.library.isInLibrary(playlistId: playlist.id))
         }
 
         @Test("Adding a song to a playlist calls the client")

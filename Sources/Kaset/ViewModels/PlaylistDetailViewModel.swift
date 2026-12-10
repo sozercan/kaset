@@ -76,7 +76,7 @@ final class PlaylistDetailViewModel {
     }
 
     func loadMoreIfNeeded(appearingAt index: Int) {
-        guard self.hasMore, index >= (self.loaded?.tracks.count ?? 0) - 3 else { return }
+        guard self.hasMore, index >= (self.playlistDetail?.tracks.count ?? 0) - 3 else { return }
         Task { await self.loadMore() }
     }
 
@@ -86,7 +86,7 @@ final class PlaylistDetailViewModel {
             return
         }
         guard self.loadingState == .loaded, let token = self.continuationToken, let loaded else { return }
-        guard self.seenTokens.insert(token).inserted else {
+        guard !self.seenTokens.contains(token) else {
             self.logger.warning("Stopping playlist pagination after a repeated continuation cursor")
             self.continuationToken = nil
             return
@@ -215,6 +215,7 @@ final class PlaylistDetailViewModel {
         do {
             let response = try await self.client.getPlaylistContinuation(token: token, requiresAuth: requiresAuth)
             guard self.continuationToken == token, let current = self.loaded else { return }
+            self.seenTokens.insert(token)
             let known = Set(current.tracks.map(\.videoId))
             let newTracks = response.tracks.filter { !known.contains($0.videoId) }
             if self.isLikedMusic {

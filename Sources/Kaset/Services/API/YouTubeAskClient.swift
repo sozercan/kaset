@@ -40,8 +40,10 @@ final class YouTubeAskClient {
         return "youchat-\(self.lastMessageMilliseconds)"
     }
 
-    func bootstrap(videoID: String, data: Data, generation: UInt64?) async throws -> YouTubeAskBootstrap? {
-        guard let binding = self.binding(videoID: videoID), binding.authenticationGeneration == generation else { return nil }
+    func bootstrap(_ requested: YouTubeAskBinding?, data: Data, generation: UInt64?) async throws -> YouTubeAskBootstrap? {
+        guard let binding = requested, binding.authenticationGeneration == generation,
+              self.binding(videoID: binding.videoID) == binding
+        else { return nil }
         let parsed: YouTubeAskParsedBootstrap?
         do {
             parsed = try await Task.detached(priority: .userInitiated) {
@@ -108,7 +110,7 @@ final class YouTubeAskClient {
         return next
     }
 
-    private func binding(videoID: String) -> YouTubeAskBinding? {
+    func binding(videoID: String) -> YouTubeAskBinding? {
         guard self.isEnabled, self.api.authService.hasPersonalAccount, let account = self.accountBindingProvider?() else { return nil }
         return YouTubeAskBinding(
             videoID: videoID, authenticationGeneration: self.api.authService.accountIdentityGeneration,

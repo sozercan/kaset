@@ -56,9 +56,11 @@ final class YouTubeCommentsModel {
                 self.next = page.next
                 self.createCommentParams = page.createCommentParams ?? self.createCommentParams
             } catch {
-                guard !Task.isCancelled, !(error is CancellationError) else { return }
-                DiagnosticsLogger.api.error("Failed to load comments: \(error.localizedDescription)")
-                self.next = nil
+                guard !Task.isCancelled else { return }
+                if !(error is CancellationError) {
+                    DiagnosticsLogger.api.error("Failed to load comments: \(error.localizedDescription)")
+                    self.next = nil
+                }
             }
             (self.didLoadInitialPage, self.isLoading, self.loadTask) = (true, false, nil)
         }

@@ -96,9 +96,10 @@ final class YouTubeClient: YouTubeClientProtocol {
     }
 
     func getWatchPage(videoId: String) async throws -> YouTubeWatchPage {
+        let askBinding = self.ask.binding(videoID: videoId)
         let (data, auth) = try await self.api.fetch("next", body: ["videoId": .string(videoId)])
         let watch = try await WatchNextParser.parse(YouTubeAPISession.decode(data))
-        let bootstrap = try await self.ask.bootstrap(videoID: videoId, data: data, generation: auth.generation)
+        let bootstrap = try await self.ask.bootstrap(askBinding, data: data, generation: auth.generation)
         return YouTubeWatchPage(data: watch, askBootstrap: bootstrap)
     }
 
