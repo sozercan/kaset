@@ -27,9 +27,13 @@ struct PodcastsViewModelTests {
         #expect(self.availability.availability == .available)
     }
 
-    @Test("A 404 or empty first page shows an empty list and marks podcasts unavailable")
-    func notFoundMarksUnavailable() async {
-        self.client.shouldThrowError = YTMusicError.apiError(message: "HTTP 404", code: 404)
+    @Test(
+        "A 404 or empty first page shows an empty list and marks podcasts unavailable",
+        arguments: [true, false]
+    )
+    func notFoundMarksUnavailable(notFound: Bool) async {
+        self.client.shouldThrowError = notFound ? YTMusicError.apiError(message: "HTTP 404", code: 404) : nil
+        self.client.podcastResponse = Page(items: [])
         self.availability.activateAccount("acct")
         let viewModel = PodcastsViewModel(client: self.client, availabilityService: self.availability, accountId: "acct")
 

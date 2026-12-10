@@ -39,12 +39,17 @@ final class EqualizerHarness {
     var grantOnRequest = true
     private(set) var permissionRequests = 0
     let engine: MockEqualizerAudioEngine
-    let defaults = UserDefaults(suiteName: "EqualizerHarness.\(UUID().uuidString)") ?? .standard
+    private let suiteName = "EqualizerHarness.\(UUID().uuidString)"
+    private(set) lazy var defaults = UserDefaults(suiteName: self.suiteName) ?? .standard
     private(set) lazy var service = self.makeService()
 
     init(_ startFailure: EqualizerAudioEngine.StartFailure? = nil, playing: Bool = false) {
         self.engine = MockEqualizerAudioEngine(startFailure: startFailure)
         self.playing = playing
+    }
+
+    deinit {
+        UserDefaults().removePersistentDomain(forName: self.suiteName)
     }
 
     func makeService(engine: MockEqualizerAudioEngine? = nil) -> EqualizerService {

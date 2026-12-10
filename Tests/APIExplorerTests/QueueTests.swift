@@ -44,4 +44,22 @@ struct QueueTests {
         #expect(!text.contains("test-"))
         #expect(!text.contains("424242"))
     }
+
+    @Test("Saved sanitized output replaces the target with an owner-only regular file")
+    func savedOutputIsPrivate() throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: "QueueTests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let output = directory.appending(path: "queue.json")
+        #expect(FileManager.default.createFile(atPath: output.path, contents: Data("old".utf8), attributes: [.posixPermissions: 0o644]))
+        let sanitized = try Queue.sanitized(JSON(data: Data(Self.response.utf8))).data(pretty: true)
+
+        try PrivateFile.write(sanitized, to: output.path)
+
+        let attributes = try FileManager.default.attributesOfItem(atPath: output.path)
+        #expect(attributes[.type] as? FileAttributeType == .typeRegular)
+        #expect((attributes[.posixPermissions] as? NSNumber)?.intValue == 0o600)
+        #expect(try Data(contentsOf: output) == sanitized)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path) == ["queue.json"])
+    }
 }

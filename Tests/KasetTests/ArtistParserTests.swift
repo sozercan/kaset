@@ -133,6 +133,7 @@ struct ArtistParserTests {
         #expect((result.albums + result.singles).allSatisfy { $0.id.hasPrefix("MPRE") || $0.id.hasPrefix("OLAK") })
         #expect(!result.episodes.filter(\.isLive).isEmpty)
         #expect(result.episodes.allSatisfy { !$0.videoId.isEmpty && !$0.title.isEmpty })
+        #expect(!result.playlistsByArtist.isEmpty)
         #expect(result.playlistsByArtist.allSatisfy { $0.id.hasPrefix("VL") || $0.id.hasPrefix("PL") })
         #expect(!result.relatedArtists.isEmpty)
         #expect(result.relatedArtists.allSatisfy { $0.id.hasPrefix("UC") })

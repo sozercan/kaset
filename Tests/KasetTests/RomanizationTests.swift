@@ -35,7 +35,8 @@ struct RomanizationTests {
     func tokenizedScripts() throws {
         let japanese = try #require(Romanizer.romanize("Kissして"))
         #expect(japanese.contains("Kiss") && !japanese.contains("kisu"))
-        #expect(Romanizer.romanize("สวัสดีครับ") != "สวัสดีครับ")
+        let thai = try #require(Romanizer.romanize("สวัสดีครับ"))
+        #expect(!thai.isEmpty && Romanizer.language(of: thai) == nil)
         let bengali = try #require(Romanizer.romanize("বাংলা"))
         #expect(Romanizer.romanize("বাংলা ก")?.contains(bengali) == true)
         #expect(Romanizer.romanize("নমস্কার❤️")?.contains("❤️") == true)

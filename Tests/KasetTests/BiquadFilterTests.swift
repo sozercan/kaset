@@ -94,6 +94,21 @@ struct BiquadFilterTests {
         filter.configure(gainDB: gain, sampleRate: Self.sampleRate)
         #expect(filter.target.withLock { $0 } == Shape.peaking(1000, gain).make().target.withLock { $0 })
     }
+
+    @Test("Rendering while a publish holds the lock keeps the last coefficients instead of blocking")
+    func contendedRenderKeepsLatest() {
+        let signal = Self.sine(1000, count: 4096)
+        let reference = Shape.peaking(1000, 6).make()
+        let contended = Shape.peaking(1000, 6).make()
+        _ = Self.filtered(reference, signal)
+        _ = Self.filtered(contended, signal)
+        let flat = Shape.flat.make().target.withLock { $0 }
+        let output = contended.target.withLockUnchecked { target in
+            target = flat
+            return Self.filtered(contended, signal)
+        }
+        #expect(output == Self.filtered(reference, signal))
+    }
 }
 
 struct EqualizerRenderTests {

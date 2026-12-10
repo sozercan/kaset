@@ -109,6 +109,15 @@ struct PodcastParserTests {
         #expect(try parsed(["playbackProgress": ["playbackProgressPercentage": 97]]).isPlayed)
         #expect(try parsed(["playbackState": "PLAYBACK_STATE_PLAYED"]).isPlayed)
         #expect(try parsed(["playedText": Self.text("Oynatıldı")]).isPlayed)
-        #expect(try parsed(["isPlayed": false]).isPlayed == false)
+        let template = Self.text("Played")
+        let unplayed: [[String: JSON]] = [
+            ["playbackProgress": ["musicPlaybackProgressRenderer": ["playbackProgressPercentage": 0, "playedText": template]]],
+            ["playbackProgress": ["musicPlaybackProgressRenderer": ["playbackProgressPercentage": 0]], "playedText": template],
+            ["isPlayed": false, "playedText": template],
+            ["isPlayed": false, "playbackState": "PLAYED"],
+        ]
+        for extra in unplayed {
+            #expect(try !parsed(extra).isPlayed)
+        }
     }
 }

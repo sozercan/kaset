@@ -62,12 +62,16 @@ struct PagedViewModelTests {
         self.client.sectionResponses[.moodsAndGenres] = Page(items: [self.section("A")])
         let viewModel = PagedViewModel(feed: .moodsAndGenres, client: self.client)
 
-        async let first: Void = viewModel.load()
-        async let second: Void = viewModel.load()
-        await Task.yield()
+        let first = Task { await viewModel.load() }
+        while self.client.sectionsCalls.isEmpty {
+            await Task.yield()
+        }
         #expect(viewModel.loadingState == .loading)
+        let second = Task { await viewModel.load() }
+        await Task.yield()
         await gate.open()
-        _ = await (first, second)
+        await first.value
+        await second.value
 
         #expect(self.client.sectionsCalls.count == 1)
         #expect(viewModel.items.map(\.title) == ["A"])
