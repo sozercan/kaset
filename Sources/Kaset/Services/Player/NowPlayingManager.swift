@@ -39,6 +39,7 @@ final class NowPlayingManager {
     private weak var youtubePlayerService: YouTubePlayerService?
     private weak var playbackArbiter: PlaybackArbiter?
     private var ownership: NativeNowPlayingOwnership = .none
+    private var playbackObservation = UUID()
     private let settings = SettingsManager.shared
     private let commands: AsyncStream<(RemoteMusicCommandPayload, Double)>
     private let ingress: AsyncStream<(RemoteMusicCommandPayload, Double)>.Continuation
@@ -106,7 +107,7 @@ final class NowPlayingManager {
         self.observePlayback()
         Task { [commands] in
             for await (payload, issuedAt) in commands {
-                await self.handle(payload, issuedAt: issuedAt)
+                Task { await self.handle(payload, issuedAt: issuedAt) }
             }
         }
     }
@@ -114,7 +115,7 @@ final class NowPlayingManager {
     func configureYouTubeRouting(youtubePlayerService: YouTubePlayerService, arbiter: PlaybackArbiter) {
         self.youtubePlayerService = youtubePlayerService
         self.playbackArbiter = arbiter
-        self.updateClaim()
+        self.observePlayback()
     }
 
     func receive(_ payload: RemoteMusicCommandPayload) {
@@ -149,14 +150,16 @@ final class NowPlayingManager {
     }
 
     private func observePlayback() {
+        let observation = UUID()
+        self.playbackObservation = observation
         withObservationTracking {
             _ = self.playerService?.state
             _ = self.playerService?.currentTrack
             _ = self.activeVideoClaim
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in
-                self?.updateClaim()
-                self?.observePlayback()
+                guard let self, self.playbackObservation == observation else { return }
+                self.observePlayback()
             }
         }
         self.updateClaim()

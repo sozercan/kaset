@@ -35,6 +35,25 @@ struct MusicQueueLoaderTests {
         #expect(self.harness.load?.token == token)
     }
 
+    @Test("Starting radio syncs the new successor, and on an ended shuffled track plays the entry after the seed")
+    func startRadioSyncsAndPlaysNext() async {
+        defer { self.harness.tearDown() }
+        await self.player.playQueue(PlayerHarness.songs("a", "b", "c"), startingAt: 1)
+        self.harness.confirm()
+        self.harness.client.radioQueueSongs["b"] = PlayerHarness.songs("r1", "r2", "r3", "r4")
+        self.harness.web.reset()
+
+        await self.player.startRadio(song: TestFixtures.makeSong(id: "b"), intent: self.player.beginMusicPlaybackIntent())
+        #expect(self.harness.web.calls.contains(.inject(videoId: "r1", after: "b")))
+
+        self.player.queueEditor.setShuffleMode(.on)
+        self.player.transport.markEnded()
+        await self.player.startRadio(song: TestFixtures.makeSong(id: "b"), intent: self.player.beginMusicPlaybackIntent())
+        let ownerIndex = self.player.queue.firstIndex { $0.videoId == "b" } ?? -1
+        #expect(self.player.currentTrack?.videoId != "b")
+        #expect(self.player.currentIndex == ownerIndex + 1)
+    }
+
     @Test("A mix pages in more songs as the queue runs low")
     func mixContinuation() async {
         defer { self.harness.tearDown() }

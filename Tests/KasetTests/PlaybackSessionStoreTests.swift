@@ -101,6 +101,65 @@ struct PlaybackSessionStoreTests {
         #expect(restored.queue.isEmpty)
     }
 
+    @Test("Startup clears a restored session owned by the other account boundary", arguments: [false, true])
+    func startupOwnershipBoundary(guestOwned: Bool) async {
+        defer { self.harness.tearDown() }
+        let player = self.harness.player
+        await player.playQueue(PlayerHarness.songs("a", "b"), startingAt: 0)
+        player.session.save(ownerScope: guestOwned ? PersistedPlaybackSession.guestScope : PersistedPlaybackSession.authenticatedScope)
+
+        let kept = self.restored()
+        #expect(kept.session.restore())
+        if guestOwned {
+            kept.session.clearPlaybackForGuestStartup()
+        } else {
+            kept.session.clearGuestPlaybackForAuthenticatedStartup()
+        }
+        #expect(kept.queue.map(\.videoId) == ["a", "b"])
+
+        let cleared = self.restored()
+        #expect(cleared.session.restore())
+        if guestOwned {
+            cleared.session.clearGuestPlaybackForAuthenticatedStartup()
+        } else {
+            cleared.session.clearPlaybackForGuestStartup()
+        }
+        #expect(cleared.queue.isEmpty)
+        #expect(cleared.currentTrack == nil)
+        let next = self.restored()
+        #expect(!next.session.restore())
+    }
+
+    @Test("Results requested before a privacy boundary cannot install a queue after it")
+    func privacyBoundaryDiscardsPendingResults() async {
+        defer { self.harness.tearDown() }
+        let player = self.harness.player
+        await player.playQueue(PlayerHarness.songs("a"), startingAt: 0)
+        let intent = player.beginMusicPlaybackIntent()
+
+        player.session.clearPlaybackForSignOut()
+
+        #expect(player.queueLoader.installQueue(PlayerHarness.songs("b"), startingAt: 0, deferringSmartShuffleFill: false, intent: intent) == nil)
+        #expect(player.queue.isEmpty)
+    }
+
+    @Test("Replaying a queue entry does not write its stale like status into the shared cache")
+    func replayKeepsLikeCache() async {
+        defer { self.harness.tearDown() }
+        let likes = SongLikeStatusManager()
+        let player = self.harness.player
+        player.setSongLikeStatusManager(likes)
+        var song = TestFixtures.makeSong(id: "a")
+        song.likeStatus = .like
+        await player.playQueue([song] + PlayerHarness.songs("b"), startingAt: 0)
+        likes.setStatus(.indifferent, for: "a")
+
+        await player.playFromQueue(at: 0)
+
+        #expect(likes.status(for: "a") == .indifferent)
+        #expect(player.currentTrackLikeStatus == .indifferent)
+    }
+
     @Test("Switching accounts reloads the playing track without account metadata")
     func identitySwitchReloads() async {
         defer { self.harness.tearDown() }
@@ -110,9 +169,11 @@ struct PlaybackSessionStoreTests {
         await player.playQueue([song], startingAt: 0)
         self.harness.confirm(progress: 12)
         let token = self.harness.load?.token
+        let intent = player.currentMusicPlaybackIntent
 
         player.session.reloadCurrentTrackForIdentitySwitch()
 
+        #expect(!player.acceptsMusicPlaybackIntent(intent))
         #expect(player.currentTrack?.feedbackTokens == nil)
         #expect(self.harness.load?.token != token)
         #expect(self.harness.load?.startAt == 12)

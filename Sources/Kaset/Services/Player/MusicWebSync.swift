@@ -26,6 +26,7 @@ final class MusicWebSync {
     private(set) var injection: Injection = .none
     private var retryTask: Task<Void, Never>?
     private var handoffTask: Task<Void, Never>?
+    private var endingToken: String?
     private var lastAdProgress: (value: TimeInterval, at: ContinuousClock.Instant)?
 
     init(player: PlayerService) {
@@ -45,6 +46,7 @@ final class MusicWebSync {
         self.retryTask = nil
         self.handoffTask?.cancel()
         self.handoffTask = nil
+        self.endingToken = nil
         self.injection = .none
         self.lastAdProgress = nil
     }
@@ -159,7 +161,7 @@ final class MusicWebSync {
         guard !self.isHandingOff else { return }
         let nearEnd = player.duration > 0 && player.progress >= player.duration - 3
         if nearEnd || player.state == .ended {
-            Task { await player.transport.trackEnded() }
+            self.endTrack(load)
         } else {
             player.transport.reload(at: player.progress, playing: load.wantsPlayback)
         }
@@ -169,16 +171,31 @@ final class MusicWebSync {
         let player = self.player
         guard case let .loaded(load) = player.binding, load.token == token, load.videoId == videoId, !self.isHandingOff else { return }
         guard case let .confirmed(expected) = self.injection, self.expectedNextEntry()?.song.videoId == expected else {
-            Task { await player.transport.trackEnded() }
+            self.endTrack(load)
             return
         }
         player.state = .loading
         self.handoffTask = Task { [player] in
-            await player.webSync.awaitHandoff()
+            await player.webSync.awaitHandoff(load)
         }
     }
 
-    private func awaitHandoff() async {
+    private func endTrack(_ load: MusicWebLoad) {
+        Task { [player = self.player] in
+            await player.webSync.finishTrack(load)
+        }
+    }
+
+    private func finishTrack(_ load: MusicWebLoad) async {
+        guard self.endingToken != load.token, self.player.binding.load?.token == load.token else { return }
+        self.endingToken = load.token
+        await self.player.transport.trackEnded()
+        if self.endingToken == load.token {
+            self.endingToken = nil
+        }
+    }
+
+    private func awaitHandoff(_ load: MusicWebLoad) async {
         repeat {
             do {
                 try await Task.sleep(for: self.handoffTimeout)
@@ -187,7 +204,7 @@ final class MusicWebSync {
             }
         } while self.isAdProgressing
         self.handoffTask = nil
-        await self.player.transport.trackEnded()
+        await self.finishTrack(load)
     }
 
     private func recordAdProgress(_ progress: TimeInterval) {

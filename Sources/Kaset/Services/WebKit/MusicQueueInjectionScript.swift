@@ -45,9 +45,11 @@ enum MusicQueueInjectionScript {
             const button = __kasetBarElement('menu', bar) || (bar && Array.from(bar.querySelectorAll('button'))
                 .find(item => (item.getAttribute('aria-label') || '').toLowerCase() === 'action menu'));
             if (!button) return retryOrFail('player-bar-menu-not-found');
+            let inspected = false;
             function inspect() {
                 const items = document.querySelectorAll('ytmusic-menu-popup-renderer ytmusic-menu-service-item-renderer');
-                if (done || items.length === 0) return;
+                if (done || inspected || items.length === 0) return;
+                inspected = true;
                 observer?.disconnect();
                 clearTimeout(timer);
                 dispatch(items);

@@ -110,6 +110,27 @@ struct MusicTransportTests {
         #expect(self.player.state == .playing)
     }
 
+    @Test("Reaching the end while paused advances or repeats without starting playback")
+    func pausedEndStaysPaused() async {
+        defer { self.harness.tearDown() }
+        await self.start("a", "b")
+        self.harness.confirm(progress: 50)
+        await self.player.pause()
+
+        await self.player.seek(to: 200)
+        #expect(self.harness.load?.videoId == "b")
+        #expect(self.harness.load?.wantsPlayback == false)
+        #expect(self.player.state == .paused)
+
+        self.harness.confirm(playing: false, progress: 50)
+        self.player.repeatMode = .one
+        self.harness.web.reset()
+        await self.player.seek(to: 200)
+        #expect(self.harness.web.calls == [.seek(0), .pause])
+        #expect(self.player.state == .paused)
+        #expect(self.player.binding.wantsPlayback == false)
+    }
+
     @Test("Skipping past a single song with no queue starts its radio")
     func nextStartsRadio() async {
         defer { self.harness.tearDown() }
