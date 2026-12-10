@@ -1,19 +1,5 @@
 import SwiftUI
 
-enum AccountSwitcherSignOutDisposition: Equatable {
-    case dismiss
-    case presentFailure
-}
-
-@MainActor
-enum AccountSwitcherSignOutFlow {
-    static func perform(
-        signOut: () async -> Bool
-    ) async -> AccountSwitcherSignOutDisposition {
-        await signOut() ? .dismiss : .presentFailure
-    }
-}
-
 struct AccountSwitcherPopover: View {
     @Environment(AccountService.self) private var accountService
     @Environment(AuthService.self) private var authService
@@ -53,7 +39,7 @@ struct AccountSwitcherPopover: View {
             Button(String(localized: "Retry")) {
                 self.startSignOut()
             }
-            Button(String(localized: "OK"), role: .cancel) {}
+            Button(String(localized: "OK"), role: .cancel) { self.signOutFailurePresented = false }
         } message: {
             Text(
                 "Kaset could not remove saved sign-in data. Try signing out again before quitting.",
@@ -161,10 +147,9 @@ struct AccountSwitcherPopover: View {
                                 && account == self.accountService.currentAccount,
                             onSelect: {
                                 Task {
-                                    do {
-                                        try await self.accountService.switchAccount(to: account)
+                                    if await (try? self.accountService.switchAccount(to: account)) != nil {
                                         self.dismiss()
-                                    } catch {}
+                                    }
                                 }
                             }
                         )
@@ -218,14 +203,9 @@ struct AccountSwitcherPopover: View {
             self.isSigningOut = true
             defer { self.isSigningOut = false }
 
-            let disposition = await AccountSwitcherSignOutFlow.perform {
-                await self.authService.signOut()
-            }
-
-            switch disposition {
-            case .dismiss:
+            if await self.authService.signOut() {
                 self.dismiss()
-            case .presentFailure:
+            } else {
                 self.signOutFailurePresented = true
             }
         }

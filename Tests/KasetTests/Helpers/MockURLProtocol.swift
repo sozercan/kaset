@@ -1,12 +1,11 @@
 import Foundation
+import Synchronization
 
 final class MockURLProtocol: URLProtocol {
     typealias RequestHandler = @Sendable (URLRequest) throws -> (HTTPURLResponse, Data)
 
     private static let sessionIDHeader = "X-Kaset-MockURLProtocol-Session-ID"
-    private static let handlersLock = NSLock()
-    // swiftlint:disable:next modifier_order
-    private nonisolated(unsafe) static var handlersBySessionID: [String: RequestHandler] = [:]
+    private static let handlersBySessionID = Mutex<[String: RequestHandler]>([:])
 
     override static func canInit(with _: URLRequest) -> Bool {
         true
@@ -46,38 +45,26 @@ final class MockURLProtocol: URLProtocol {
         let sessionID = UUID().uuidString
         configuration.httpAdditionalHeaders = [Self.sessionIDHeader: sessionID]
         if let handler {
-            Self.handlersLock.withLock {
-                Self.handlersBySessionID[sessionID] = handler
-            }
+            Self.handlersBySessionID.withLock { $0[sessionID] = handler }
         }
 
         return URLSession(configuration: configuration)
     }
 
     static func setRequestHandler(for session: URLSession, _ handler: @escaping RequestHandler) {
-        self.handlersLock.withLock {
-            guard let sessionID = session.configuration.httpAdditionalHeaders?[Self.sessionIDHeader] as? String else {
-                return
-            }
-            Self.handlersBySessionID[sessionID] = handler
-        }
+        guard let sessionID = session.configuration.httpAdditionalHeaders?[sessionIDHeader] as? String else { return }
+        Self.handlersBySessionID.withLock { $0[sessionID] = handler }
     }
 
     static func reset(session: URLSession) {
-        self.handlersLock.withLock {
-            guard let sessionID = session.configuration.httpAdditionalHeaders?[Self.sessionIDHeader] as? String else {
-                return
-            }
-            Self.handlersBySessionID.removeValue(forKey: sessionID)
-        }
+        guard let sessionID = session.configuration.httpAdditionalHeaders?[sessionIDHeader] as? String else { return }
+        _ = Self.handlersBySessionID.withLock { $0.removeValue(forKey: sessionID) }
     }
 
     private static func handler(for request: URLRequest) -> RequestHandler? {
         guard let sessionID = request.value(forHTTPHeaderField: sessionIDHeader) else {
             return nil
         }
-        return Self.handlersLock.withLock {
-            Self.handlersBySessionID[sessionID]
-        }
+        return Self.handlersBySessionID.withLock { $0[sessionID] }
     }
 }

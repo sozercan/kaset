@@ -6,7 +6,8 @@ struct PlaylistTrackRow<Menu: View>: View {
     let index: Int
     let isAlbum: Bool
     let subtitle: String?
-    let artists: [Artist]?
+    let artists: [Artist]
+    var showsArtists = true
     let allowsLikeActions: Bool
     let onPlay: () -> Void
     @ViewBuilder let menu: () -> Menu
@@ -22,21 +23,8 @@ struct PlaylistTrackRow<Menu: View>: View {
     }
 
     private var rowContent: some View {
-        let isCurrent = self.playerService.currentTrack?.videoId == self.track.videoId
-
-        return HStack(spacing: 12) {
-            Group {
-                if isCurrent {
-                    NowPlayingIndicator(isPlaying: self.playerService.isPlaying, size: 14)
-                } else {
-                    Text("\(self.index + 1)")
-                        .font(.system(size: 14))
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .frame(width: 28, alignment: .trailing)
-            .allowsHitTesting(false)
-
+        HStack(spacing: 12) {
+            self.indexColumn
             if !self.isAlbum {
                 CachedAsyncImage(url: self.track.thumbnailURL, targetSize: CGSize(width: 40, height: 40)) { image in
                     image.resizable().scaledToFill()
@@ -47,33 +35,7 @@ struct PlaylistTrackRow<Menu: View>: View {
                 .clipShape(.rect(cornerRadius: 4))
                 .allowsHitTesting(false)
             }
-
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    Text(self.track.title)
-                        .font(.system(size: 14))
-                        .foregroundStyle(isCurrent ? .red : .primary)
-                        .lineLimit(1)
-                        .accessibilityHidden(true)
-                    if self.track.isExplicit == true {
-                        ExplicitBadge()
-                    }
-                }
-                .allowsHitTesting(false)
-                if let subtitle = self.subtitle {
-                    if self.hasNavigableArtists {
-                        self.artistLinksView
-                    } else {
-                        Text(subtitle)
-                            .font(.system(size: 12))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                            .allowsHitTesting(false)
-                    }
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-
+            self.titleColumn
             LikeButton(
                 song: self.track,
                 isRowHovered: self.isHovered,
@@ -82,16 +44,57 @@ struct PlaylistTrackRow<Menu: View>: View {
             )
             .disabled(!self.track.isPlayable)
             .allowsHitTesting(self.allowsLikeActions && self.track.isPlayable)
-
             Text(self.track.durationDisplay)
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
                 .frame(width: 45, alignment: .trailing)
                 .allowsHitTesting(false)
         }
-        .padding(.vertical, 8)
+        .padding(.vertical, self.isAlbum ? 6 : 8)
         .padding(.horizontal, 4)
         .opacity(self.track.isPlayable ? 1 : 0.5)
+    }
+
+    private var indexColumn: some View {
+        Group {
+            if self.playerService.currentTrack?.videoId == self.track.videoId {
+                NowPlayingIndicator(isPlaying: self.playerService.isPlaying, size: 14)
+            } else {
+                Text("\(self.index + 1)")
+                    .font(.system(size: 14))
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .frame(width: 28, alignment: .trailing)
+        .allowsHitTesting(false)
+    }
+
+    private var titleColumn: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 6) {
+                Text(self.track.title)
+                    .font(.system(size: 14))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .accessibilityHidden(true)
+                if self.track.isExplicit == true {
+                    ExplicitBadge()
+                }
+            }
+            .allowsHitTesting(false)
+            if self.showsArtists, let subtitle = self.subtitle {
+                if self.artists.contains(where: \.hasNavigableId) {
+                    self.artistLinksView
+                } else {
+                    Text(subtitle)
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .allowsHitTesting(false)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var playbackButton: some View {
@@ -113,14 +116,9 @@ struct PlaylistTrackRow<Menu: View>: View {
         return "\(self.track.title), \(subtitle)"
     }
 
-    private var hasNavigableArtists: Bool {
-        self.artists?.contains(where: \.hasNavigableId) ?? false
-    }
-
     @ViewBuilder
     private var artistLinksView: some View {
-        let artists = self.artists ?? []
-
+        let artists = self.artists
         HStack(spacing: 0) {
             ForEach(Array(artists.enumerated()), id: \.offset) { index, artist in
                 if artist.hasNavigableId {

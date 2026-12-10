@@ -45,7 +45,7 @@ struct WebPlaybackDocumentGeneration: Equatable {
     (function() {
         window.__kasetAirPlayNavigationRetry?.cancel();
         window.__kasetPlaybackSuppressed = true;
-        \(WebPlaybackAudioOutput.stopScript)
+        window.__kasetAudioOutput?.stop();
         if (!window.__kasetPlaybackSuppressionInstalled) {
             window.__kasetPlaybackSuppressionInstalled = true;
             document.addEventListener('play', function(event) {

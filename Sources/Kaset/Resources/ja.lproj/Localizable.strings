@@ -70,7 +70,6 @@
 "Calculating..." = "計算中…";
 "Cancel" = "キャンセル";
 "Category" = "カテゴリ";
-"Change your system language to English or another supported language." = "システム言語を英語または対応言語に変更してください。";
 "Channels" = "チャンネル";
 "Chapter" = "チャプター";
 "Chapters" = "チャプター";
@@ -168,7 +167,6 @@
 "Failed to load accounts" = "アカウントを読み込めませんでした";
 "Failed to load accounts. Please try again." = "アカウントを読み込めませんでした。もう一度お試しください。";
 "Failed to switch account. Please try again." = "アカウントを切り替えられませんでした。もう一度お試しください。";
-"Fans might also like" = "ファンに人気のアーティスト";
 "Fashion & Beauty" = "ファッションとビューティー";
 "Favorites" = "お気に入り";
 "Featured playlists" = "注目のプレイリスト";
@@ -230,7 +228,6 @@
 "Keep the video above standard windows on this Space." = "このデスクトップで動画を通常のウィンドウの上に保持します。";
 "LIVE" = "ライブ";
 "Language" = "言語";
-"Language Not Supported" = "対応していない言語";
 "Last Used" = "最後に使用";
 "Last checked: %@" = "最終確認：%@";
 "Later" = "あとで";
@@ -399,7 +396,6 @@
 "Remove Dislike" = "低く評価を解除";
 "Remove Duplicates" = "重複を削除";
 "Remove Duplicates: delete repeated songs from the queue and keep the first occurrence of each." = "重複を削除：キュー内の重複した曲を削除し、各曲の最初の曲だけを残します。";
-"Remove Like" = "高く評価を解除";
 "Remove extension" = "拡張機能を削除";
 "Remove from Favorites" = "お気に入りから削除";
 "Remove from Library" = "ライブラリから削除";
@@ -481,7 +477,6 @@
 "Song" = "曲";
 "Songs" = "曲";
 "Songs you like will appear here" = "高く評価した曲がここに表示されます";
-"Songs you play next will appear here." = "次に再生する曲がここに表示されます。";
 "Spoken Word" = "スポークンワード";
 "Sports" = "スポーツ";
 "Start Radio" = "ラジオを開始";
@@ -506,8 +501,6 @@
 "Tap to retry" = "クリックして再試行";
 "The command bar stays available even if Apple Intelligence is off, with AI enhancing only the richer interpretations and summaries." = "Apple Intelligence がオフでもコマンドバーは利用でき、AI はより詳しい解釈と要約のみを強化します。";
 "The equalizer activates as soon as you press play." = "再生を押すと、イコライザがすぐに有効になります。";
-"The equalizer activates as soon as you start playback." = "再生を開始すると、イコライザがすぐに有効になります。";
-"The equalizer requires macOS 14.2 or later." = "イコライザには macOS 14.2 以降が必要です。";
 "The system didn't report a valid audio format for Kaset's output. Try disabling the equalizer, starting playback, then enabling it again." = "システムが Kaset の出力に有効なオーディオ形式を報告しませんでした。イコライザをオフにして再生を開始し、再度オンにしてみてください。";
 "There aren't any lyrics available for this song." = "この曲には利用できる歌詞がありません。";
 "This Mac doesn't support Apple Intelligence. An Apple Silicon Mac is required." = "この Mac は Apple Intelligence に対応していません。Apple Silicon Mac が必要です。";
@@ -521,7 +514,6 @@
 "Try asking:" = "次のように質問してみてください：";
 "Try commands like:" = "次のようなコマンドを試してください：";
 "Try searching for something else" = "別のキーワードで検索してみてください";
-"Unable to determine availability" = "利用可否を判断できません";
 "Unable to load artist" = "アーティストを読み込めません";
 "Unable to load content" = "コンテンツを読み込めません";
 "Unable to load playlist" = "プレイリストを読み込めません";

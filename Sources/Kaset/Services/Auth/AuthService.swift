@@ -1,327 +1,156 @@
 import Foundation
 import Observation
-import os
 
 @MainActor
 @Observable
-final class AuthService: AuthServiceProtocol {
-    enum State: Equatable {
-        case initializing
-        case loggedOut
-        case loggingIn
-        case loggedIn(sapisid: String)
+@dynamicMemberLookup
+final class AuthService {
+    typealias State = AuthState
 
-        var isLoggedIn: Bool {
-            if case .loggedIn = self {
-                return true
-            }
-            return false
-        }
+    private(set) var phase: AuthPhase
+    private(set) var accountIdentityGeneration: UInt64 = 0
+    private(set) var didSignOut = false
+    private let statusCheck = SingleFlight<Void>()
+    private let signOutFlight = SingleFlight<Bool>()
+    private let loginCompletion = SingleFlight<Void>()
+    @ObservationIgnored private var guestTransition: Task<Void, Never>?
+    @ObservationIgnored private var loginRollback: Task<Void, Never>?
+    @ObservationIgnored private var boundary: AccountBoundary?
+    @ObservationIgnored var signOutPreparation: (@MainActor () async -> Void)?
+    private let webKitManager: any WebKitManagerProtocol
+    private let logger = DiagnosticsLogger.auth
 
-        var isInitializing: Bool {
-            self == .initializing
-        }
+    init(webKitManager: any WebKitManagerProtocol = WebKitManager.shared) {
+        self.webKitManager = webKitManager
+        self.phase = AuthPhase.uiTest ?? .initializing
     }
 
-    private(set) var state: State
-
-    var needsReauth: Bool = false
-
-    private(set) var loginCleanupRequired = false
-
-    var loginCleanupAttemptID: LoginAttemptID? {
-        guard self.loginCleanupRequired else { return nil }
-        return self.activeLoginAttemptID ?? LoginAttemptID(rawValue: self.nextLoginAttemptID)
+    subscript<Value>(dynamicMember keyPath: KeyPath<AuthPhase, Value>) -> Value {
+        self.phase[keyPath: keyPath]
     }
-
-    private(set) var isCookieRestoreUnavailable = false
 
     var startupState: State? {
-        guard !self.isCookieRestoreUnavailable, self.loginCheckTask == nil else { return nil }
-        return self.state
+        self.isCookieRestoreUnavailable || self.statusCheck.isRunning ? nil : self.state
     }
 
-    private(set) var isLoginCleanupInProgress = false
-
-    private var loginCleanupPersistsGuestPlaybackState = false
-
-    private(set) var signOutSequence: UInt64 = 0
-
-    private(set) var accountIdentityGeneration: UInt64 = 0
-
-    private(set) var isGuestModeEnabled = false
-
-    var hasPersonalAccount: Bool {
-        self.state.isLoggedIn && !self.isGuestModeEnabled
+    func setAccountBoundaryHandlers(
+        willBegin: @escaping @MainActor () -> Void,
+        didEnd: @escaping @MainActor () -> Void,
+        drain: @escaping @MainActor () async -> Void
+    ) {
+        self.boundary = AccountBoundary(willBegin: willBegin, didEnd: didEnd, drain: drain)
     }
 
-    var shouldUseCookieFreePlaybackDataStore: Bool {
-        if self.loginCleanupRequired || self.isCookieRestoreUnavailable {
-            return true
+    func checkLoginStatus() async {
+        guard !Task.isCancelled else { return }
+        if self.signOutFlight.isRunning {
+            _ = await self.signOutFlight.run { true }
+            return
         }
-        if self.isGuestModeEnabled {
-            return true
-        }
-        if self.state == .loggedOut, !self.needsReauth {
-            return true
-        }
-        if self.state == .loggingIn, self.stateBeforeLogin == .loggedOut, !self.needsReauth {
-            return true
-        }
-        return false
-    }
-
-    var shouldPersistGuestPlaybackState: Bool {
-        if self.loginCleanupRequired {
-            return self.loginCleanupPersistsGuestPlaybackState
-        }
-        guard !self.needsReauth else { return false }
-        if self.isGuestModeEnabled {
-            return true
-        }
-        if self.state == .loggedOut {
-            return true
-        }
-        if self.state == .loggingIn, self.stateBeforeLogin == .loggedOut {
-            return true
-        }
-        return false
-    }
-
-    private let webKitManager: WebKitManagerProtocol
-    private let logger = DiagnosticsLogger.auth
-    private var stateBeforeLogin: State?
-    private var loginCheckTask: Task<Void, Never>?
-    private var loginCheckGeneration: UInt64 = 0
-    private var nextLoginAttemptID: UInt64 = 0
-    private(set) var activeLoginAttemptID: LoginAttemptID?
-    private var cancellingLoginAttemptID: LoginAttemptID?
-    private var signOutTask: Task<Bool, Never>?
-    private var signOutPreparation: (@MainActor @Sendable () async -> Void)?
-    private var accountBoundaryWillBegin: (@MainActor @Sendable () -> Void)?
-    private var accountBoundaryDidEnd: (@MainActor @Sendable () -> Void)?
-    private var accountBoundaryDrain: (@MainActor @Sendable () async -> Void)?
-    private var guestModeTransitionGeneration: UInt64 = 0
-    private var loginCleanupOperationGeneration: UInt64 = 0
-
-    init(webKitManager: WebKitManagerProtocol = WebKitManager.shared) {
-        self.webKitManager = webKitManager
-        let isUITest = UITestConfig.isUITestMode
-        let skipAuth = UITestConfig.shouldSkipAuth
-        let forceLoggedOut = UITestConfig.environmentValue(for: UITestConfig.mockLoggedOutKey) == "true"
-        self.logger.debug("AuthService init: isUITestMode=\(isUITest), shouldSkipAuth=\(skipAuth)")
-        if isUITest, forceLoggedOut {
-            self.logger.info("UI Test mode: forcing logged-out state")
-            self.state = .loggedOut
-        } else if isUITest, skipAuth {
-            self.logger.info("UI Test mode with SkipAuth: starting in logged-in state")
-            self.state = .loggedIn(sapisid: "mock-sapisid-for-ui-tests")
-        } else {
-            self.state = .initializing
+        switch self.phase {
+        case .signingIn, .cleanupRequired:
+            return
+        case .initializing, .restoreUnavailable, .signedOut, .signedIn:
+            await self.statusCheck.run { await self.resolveStatus() }
         }
     }
 
-    func setLoginCleanupRequired(_ required: Bool) {
-        self.updateLoginCleanupRequirement(
-            required,
-            requiresReauthentication: self.loginFailureRequiresReauthentication
-        )
-    }
-
-    func enterGuestMode() async {
-        guard self.state.isLoggedIn else { return }
-        guard !self.isGuestModeEnabled else { return }
-        self.guestModeTransitionGeneration &+= 1
-        let transitionGeneration = self.guestModeTransitionGeneration
-        self.accountBoundaryWillBegin?()
-        defer { self.accountBoundaryDidEnd?() }
-        await self.accountBoundaryDrain?()
-        guard transitionGeneration == self.guestModeTransitionGeneration,
-              self.state.isLoggedIn,
-              !self.isGuestModeEnabled
-        else { return }
-        self.applyGuestMode()
-    }
-
-    private func applyGuestMode() {
-        self.logger.info("Entering guest mode")
-        self.clearAPIResponseCaches()
-        SongLikeStatusManager.shared.setActiveAccountID(SongLikeStatusManager.guestAccountID)
-        FavoritesManager.shared.enterGuestMode()
-        self.isGuestModeEnabled = true
-    }
-
-    func exitGuestMode(activeAccountID: String? = nil) async {
-        guard self.isGuestModeEnabled else { return }
-        self.guestModeTransitionGeneration &+= 1
-        let transitionGeneration = self.guestModeTransitionGeneration
-        self.accountBoundaryWillBegin?()
-        defer { self.accountBoundaryDidEnd?() }
-        await self.accountBoundaryDrain?()
-        guard transitionGeneration == self.guestModeTransitionGeneration,
-              self.isGuestModeEnabled
-        else { return }
-        self.applyPersonalMode(activeAccountID: activeAccountID)
-    }
-
-    func cancelPendingGuestModeTransition() {
-        self.guestModeTransitionGeneration &+= 1
-    }
-
-    private func applyPersonalMode(activeAccountID: String?) {
-        self.logger.info("Leaving guest mode")
-        self.clearAPIResponseCaches()
-        SongLikeStatusManager.shared.setActiveAccountID(activeAccountID)
-        FavoritesManager.shared.exitGuestMode()
-        self.isGuestModeEnabled = false
+    func checkLoginStatusForStartup(expectedState: State) async -> Bool {
+        guard !Task.isCancelled, self.startupState == expectedState else { return false }
+        if expectedState == .initializing {
+            await self.checkLoginStatus()
+        }
+        return expectedState == .loggedOut || (expectedState.isLoggedIn && !self.signOutFlight.isRunning)
     }
 
     func startLogin() {
+        guard !self.signOutFlight.isRunning, self.loginAttemptID == nil else { return }
         self.logger.notice("Starting login flow")
-        guard self.signOutTask == nil else {
-            self.logger.info("Ignoring login request while sign-out is in progress")
-            return
-        }
-        guard !self.isLoginCleanupInProgress else {
-            self.logger.info("Ignoring login request while failed-login cleanup is in progress")
-            return
-        }
-        guard self.state != .loggingIn, self.activeLoginAttemptID == nil else {
-            self.logger.info("Ignoring login request while an attempt is active")
-            return
-        }
-        self.invalidateLoginCheck()
-        self.stateBeforeLogin = self.state
-        self.nextLoginAttemptID &+= 1
-        self.activeLoginAttemptID = LoginAttemptID(rawValue: self.nextLoginAttemptID)
-        self.cancellingLoginAttemptID = nil
-        self.state = .loggingIn
+        self.statusCheck.cancel()
+        self.phase = .signingIn(attempt: UUID(), from: self.phase)
     }
 
-    func deferLoginForCookieRestore(expectedAttemptID: LoginAttemptID) {
-        guard self.activeLoginAttemptID == expectedAttemptID else { return }
-        self.isCookieRestoreUnavailable = true
-        self.sessionExpired()
-    }
-
-    func cancelLoginIfNeeded(expectedAttemptID: LoginAttemptID? = nil) {
-        guard self.beginLoginCancellation(expectedAttemptID: expectedAttemptID) else { return }
-        self.finishLoginCancellation()
-    }
-
-    func beginLoginCancellation(expectedAttemptID: LoginAttemptID?) -> Bool {
-        guard self.state == .loggingIn else { return false }
-        if let expectedAttemptID,
-           self.activeLoginAttemptID != expectedAttemptID
-        {
-            self.logger.info("Ignoring cancellation from a stale login attempt")
+    func prepareLogin() async -> Bool {
+        await self.loginRollback?.value
+        guard case let .signingIn(attempt, from) = self.phase,
+              from != .restoreUnavailable, !self.loginCleanupRequired
+        else { return false }
+        switch await self.webKitManager.waitForInitialCookieRestore() {
+        case .ready:
+            break
+        case .unavailable:
+            if self.loginAttemptID == attempt {
+                self.phase = .restoreUnavailable
+            }
+            return false
+        case .failed:
+            guard await self.webKitManager.clearAllData() else {
+                if self.loginAttemptID == attempt {
+                    self.phase = .cleanupRequired(reauth: from.needsReauth)
+                }
+                return false
+            }
+        }
+        guard self.loginAttemptID == attempt, await self.webKitManager.beginLogin(clearingSession: from.needsReauth) else {
+            self.cancelLoginIfNeeded(attempt: attempt)
             return false
         }
-        self.logger.info("Login flow cancellation started")
-        self.invalidateLoginCheck()
-        self.cancellingLoginAttemptID = self.activeLoginAttemptID
+        guard self.loginAttemptID == attempt else {
+            if self.loginAttemptID == nil {
+                _ = await self.webKitManager.cancelLogin()
+            }
+            return false
+        }
         return true
     }
 
-    func finishLoginCancellation() {
-        guard self.state == .loggingIn,
-              let cancellingLoginAttemptID = self.cancellingLoginAttemptID,
-              self.activeLoginAttemptID == cancellingLoginAttemptID
-        else { return }
-        self.activeLoginAttemptID = nil
-        self.cancellingLoginAttemptID = nil
-        self.state = self.stateBeforeLogin ?? .loggedOut
-        self.stateBeforeLogin = nil
+    func completeLoginIfReady() async {
+        guard case let .signingIn(attempt, from) = self.phase else { return }
+        await self.loginCompletion.run { await self.completeLogin(attempt: attempt, from: from) }
+    }
+
+    func cancelLoginIfNeeded(attempt: UUID? = nil) {
+        guard case let .signingIn(current, from) = self.phase, attempt ?? current == current else { return }
         self.logger.notice("Login flow cancelled")
-        if self.state.isInitializing {
-            Task { @MainActor [weak self] in
-                guard let self, self.state.isInitializing else { return }
+        self.loginCompletion.cancel()
+        self.phase = from
+        self.loginRollback = Task {
+            if await !self.webKitManager.cancelLogin(), self.phase == from {
+                let reauth = from.needsReauth || self.sapisid != nil
+                let cleared = await self.webKitManager.clearAllData()
+                self.applyIdentity(cleared ? .signedOut(reauth: reauth) : .cleanupRequired(reauth: reauth))
+            }
+            self.loginRollback = nil
+            if self.phase == .initializing {
                 await self.checkLoginStatus()
             }
         }
     }
 
-    func setSignOutPreparation(_ preparation: @escaping @MainActor @Sendable () async -> Void) {
-        self.signOutPreparation = preparation
-    }
-
-    func setAccountBoundaryHandlers(
-        willBegin: @escaping @MainActor @Sendable () -> Void,
-        didEnd: @escaping @MainActor @Sendable () -> Void,
-        drain: @escaping @MainActor @Sendable () async -> Void
-    ) {
-        self.accountBoundaryWillBegin = willBegin
-        self.accountBoundaryDidEnd = didEnd
-        self.accountBoundaryDrain = drain
-    }
-
-    func checkLoginStatus() async {
-        guard !Task.isCancelled else { return }
-        if let signOutTask = self.signOutTask {
-            _ = await signOutTask.value
-            if self.signOutTask == signOutTask {
-                self.signOutTask = nil
-            }
-            return
-        }
-        if let loginCheckTask = self.loginCheckTask {
-            await loginCheckTask.value
-            return
-        }
-        guard self.activeLoginAttemptID == nil, self.state != .loggingIn else {
-            self.logger.info("Ignoring login-status check while a login attempt is active")
-            return
-        }
-        guard !self.loginCleanupRequired else {
-            self.logger.error("Refusing to evaluate authentication until cookie cleanup succeeds")
-            return
-        }
-
-        self.loginCheckGeneration &+= 1
-        let checkGeneration = self.loginCheckGeneration
-        let task = Task { @MainActor [weak self] in
-            guard let self else { return }
-            let (resolvedState, restoreResult) = await self.resolveLoginState()
-            guard !Task.isCancelled,
-                  checkGeneration == self.loginCheckGeneration
-            else { return }
-
-            _ = await self.transitionToResolvedState(
-                resolvedState,
-                restoreResult: restoreResult,
-                expectedLoginCheckGeneration: checkGeneration
-            )
-        }
-        self.loginCheckTask = task
-        await task.value
-        guard self.loginCheckTask == task else { return }
-        self.loginCheckTask = nil
-    }
-
-    func cancelLoginStatusCheck() {
-        self.invalidateLoginCheck()
-    }
-
-    func checkLoginStatusForStartup(expectedState: State) async -> Bool {
-        guard !Task.isCancelled, self.startupState == expectedState else { return false }
-        switch expectedState {
-        case .initializing:
+    func retryRecovery() async {
+        switch self.phase.settled {
+        case .restoreUnavailable:
+            self.phase = .restoreUnavailable
             await self.checkLoginStatus()
-            return false
-        case .loggingIn:
-            return false
-        case .loggedOut:
-            return true
-        case .loggedIn:
-            return self.signOutTask == nil
+        case let .cleanupRequired(reauth):
+            self.phase = .cleanupRequired(reauth: reauth)
+            if await self.webKitManager.clearAllData(), self.phase == .cleanupRequired(reauth: reauth) {
+                self.phase = .signedOut(reauth: reauth)
+            }
+        case .initializing, .signedOut, .signingIn, .signedIn:
+            return
         }
     }
 
     func sessionExpired() {
-        self.cancelPendingGuestModeTransition()
-        self.accountBoundaryWillBegin?()
-        defer { self.accountBoundaryDidEnd?() }
-        self.applySessionExpiration()
+        self.cancelLoginIfNeeded()
+        self.statusCheck.cancel()
+        self.guestTransition?.cancel()
+        self.boundary?.willBegin()
+        defer { self.boundary?.didEnd() }
+        self.logger.warning("Session expired, requiring re-authentication")
+        SongLikeStatusManager.shared.clearCache()
+        self.applyIdentity(self.phase.expired)
     }
 
     func sessionExpired(ifIdentityGenerationMatches generation: UInt64) {
@@ -331,424 +160,125 @@ final class AuthService: AuthServiceProtocol {
 
     @discardableResult
     func signOut() async -> Bool {
-        if let signOutTask = self.signOutTask {
-            return await signOutTask.value
-        }
         self.logger.notice("Signing out user")
-        self.invalidateLoginCheck()
-        guard self.webKitManager.invalidateAuthCookieRestoration() else {
-            self.logger.error("Could not persist sign-out intent before account drain")
-            return false
-        }
-        self.signOutSequence &+= 1
-        self.cancelPendingGuestModeTransition()
-        self.accountBoundaryWillBegin?()
-
-        self.activeLoginAttemptID = nil
-        self.cancellingLoginAttemptID = nil
-        self.advanceAccountIdentityGeneration()
-        self.clearAPIResponseCaches()
-        self.state = .loggedOut
-        self.isGuestModeEnabled = false
-        self.needsReauth = false
-        self.isCookieRestoreUnavailable = false
-        self.stateBeforeLogin = nil
-
-        let preparation = self.signOutPreparation
-        let task = Task { @MainActor [weak self] in
-            guard let self else { return false }
-            defer { self.accountBoundaryDidEnd?() }
-            await self.accountBoundaryDrain?()
-            await preparation?()
-            let didInvalidatePersistedCookies = await self.webKitManager.clearAllData()
-            self.clearAPIResponseCaches()
-            self.updateLoginCleanupRequirement(
-                !didInvalidatePersistedCookies,
-                requiresReauthentication: false
-            )
-            if didInvalidatePersistedCookies {
-                self.logger.info("User signed out successfully")
-            } else {
-                self.logger.error("User signed out, but durable cookie invalidation failed")
-            }
-            return didInvalidatePersistedCookies
-        }
-        self.signOutTask = task
-        let didSignOutDurably = await task.value
-        if self.signOutTask == task {
-            self.signOutTask = nil
-        }
-        return didSignOutDurably
+        self.statusCheck.cancel()
+        self.guestTransition?.cancel()
+        return await self.signOutFlight.run { await self.performSignOut() }
     }
 
-    private func clearAPIResponseCaches() {
-        APICache.shared.invalidateAll()
-        URLCache.shared.removeAllCachedResponses()
+    func enterGuestMode() async {
+        await self.transitionGuestMode(to: true, activeAccountID: nil)
     }
 
-    func completeLoginAfterDraining(
-        expectedAttemptID: LoginAttemptID,
-        persistBeforeCommit: @escaping @MainActor @Sendable () async -> String?,
-        persistFinalSession: @escaping @MainActor @Sendable () async -> String?,
-        willPublishLogin: @escaping @MainActor @Sendable () -> Void
-    ) async -> Bool {
-        guard self.signOutTask == nil,
-              self.state == .loggingIn,
-              self.activeLoginAttemptID == expectedAttemptID,
-              self.cancellingLoginAttemptID != expectedAttemptID
-        else {
-            self.logger.info("Ignoring login completion without the matching active attempt")
-            return false
-        }
-        self.cancelPendingGuestModeTransition()
-        self.accountBoundaryWillBegin?()
-        defer { self.accountBoundaryDidEnd?() }
-        self.invalidateLoginCheck()
-        await self.accountBoundaryDrain?()
-        guard !Task.isCancelled,
-              self.signOutTask == nil,
-              self.state == .loggingIn,
-              self.activeLoginAttemptID == expectedAttemptID,
-              self.cancellingLoginAttemptID != expectedAttemptID
-        else {
-            self.logger.info("Ignoring login completion superseded while draining account work")
-            return false
-        }
-        guard await persistBeforeCommit() != nil else {
-            self.logger.info("Ignoring login completion because durable persistence did not commit")
-            return false
-        }
-        guard !Task.isCancelled,
-              self.signOutTask == nil,
-              self.state == .loggingIn,
-              self.activeLoginAttemptID == expectedAttemptID,
-              self.cancellingLoginAttemptID != expectedAttemptID,
-              let finalSessionValue = await persistFinalSession(),
-              !Task.isCancelled,
-              self.signOutTask == nil,
-              self.state == .loggingIn,
-              self.activeLoginAttemptID == expectedAttemptID,
-              self.cancellingLoginAttemptID != expectedAttemptID
-        else {
-            self.logger.info("Ignoring login completion superseded during final persistence")
-            return false
-        }
-        willPublishLogin()
-        self.applyCompletedLogin(sapisid: finalSessionValue)
-        self.activeLoginAttemptID = nil
-        self.cancellingLoginAttemptID = nil
-        self.logger.info("Login completed successfully")
-        return true
+    func exitGuestMode(activeAccountID: String? = nil) async {
+        await self.transitionGuestMode(to: false, activeAccountID: activeAccountID)
     }
 
-    private var loginFailureRequiresReauthentication: Bool {
-        if self.needsReauth || self.state.isLoggedIn {
-            return true
-        }
-        if self.state == .loggingIn, self.stateBeforeLogin?.isLoggedIn == true {
-            return true
-        }
-        return false
-    }
-
-    func resolveLoginRollbackAfterDraining(
-        expectedAttemptID: LoginAttemptID?,
-        prepareRollback: @escaping @MainActor @Sendable () async -> Bool,
-        rollback: @escaping @MainActor @Sendable (_ forceCleanup: Bool) async -> CookieBackupRollbackResult
-    ) async -> CookieBackupRollbackResult {
-        let requiresReauthentication = self.loginFailureRequiresReauthentication
-        let ownsAttempt = expectedAttemptID != nil
-            && self.activeLoginAttemptID == expectedAttemptID
-            && self.state == .loggingIn
-        if ownsAttempt {
-            _ = self.beginLoginCancellation(expectedAttemptID: expectedAttemptID)
-        }
-
-        self.accountBoundaryWillBegin?()
-        defer { self.accountBoundaryDidEnd?() }
-        let didPrepareRollback = await prepareRollback()
-        await self.accountBoundaryDrain?()
-        if !didPrepareRollback {
-            self.logger.error("Could not disable cookie restoration before login rollback; forcing cleanup")
-        }
-        let result = await rollback(!didPrepareRollback)
-
-        guard ownsAttempt,
-              self.activeLoginAttemptID == expectedAttemptID
-        else {
-            if result == .failed, self.state == .loggedOut {
-                self.updateLoginCleanupRequirement(
-                    true,
-                    requiresReauthentication: requiresReauthentication
-                )
-            }
-            return result
-        }
-
-        switch result {
-        case .rolledBack:
-            self.updateLoginCleanupRequirement(false, requiresReauthentication: false)
-            self.finishLoginCancellation()
-        case .superseded:
-            self.updateLoginCleanupRequirement(
-                true,
-                requiresReauthentication: requiresReauthentication
-            )
-            self.applySessionExpiration()
-            self.needsReauth = requiresReauthentication
-        case .cleared:
-            self.updateLoginCleanupRequirement(false, requiresReauthentication: false)
-            self.applySessionExpiration()
-            self.needsReauth = requiresReauthentication
-        case .failed:
-            self.updateLoginCleanupRequirement(
-                true,
-                requiresReauthentication: requiresReauthentication
-            )
-            self.applySessionExpiration()
-            self.needsReauth = requiresReauthentication
-        }
-        return result
-    }
-
-    func clearFailedLoginAfterDraining(
-        expectedAttemptID: LoginAttemptID,
-        expectedSignOutSequence: UInt64,
-        clearCookies: @escaping @MainActor @Sendable () async -> Bool
-    ) async -> Bool? {
-        guard self.signOutSequence == expectedSignOutSequence else { return nil }
-        let requiresReauthentication = self.loginFailureRequiresReauthentication
-        let ownsActiveAttempt = self.activeLoginAttemptID == expectedAttemptID
-        let ownsLoggedOutResidual = self.activeLoginAttemptID == nil
-            && expectedAttemptID.rawValue == self.nextLoginAttemptID
-            && self.state == .loggedOut
-            && self.signOutTask == nil
-        guard ownsActiveAttempt || ownsLoggedOutResidual else { return nil }
-        guard self.webKitManager.invalidateAuthCookieRestoration() else {
-            self.updateLoginCleanupRequirement(
-                true,
-                requiresReauthentication: requiresReauthentication
-            )
-            self.logger.error("Could not persist failed-login cleanup intent before account drain")
-            return false
-        }
-
-        self.loginCleanupOperationGeneration &+= 1
-        let cleanupOperationGeneration = self.loginCleanupOperationGeneration
-        self.isLoginCleanupInProgress = true
-        defer {
-            if self.loginCleanupOperationGeneration == cleanupOperationGeneration {
-                self.isLoginCleanupInProgress = false
-            }
-        }
-
-        self.cancelPendingGuestModeTransition()
-        self.accountBoundaryWillBegin?()
-        defer { self.accountBoundaryDidEnd?() }
-        self.updateLoginCleanupRequirement(
-            true,
-            requiresReauthentication: requiresReauthentication
-        )
-        self.applySessionExpiration()
-        self.needsReauth = requiresReauthentication
-        let cleanupGeneration = self.accountIdentityGeneration
-
-        await self.accountBoundaryDrain?()
-        guard cleanupGeneration == self.accountIdentityGeneration,
-              self.signOutSequence == expectedSignOutSequence,
-              self.state == .loggedOut
-        else { return nil }
-
-        let didClear = await clearCookies()
-        guard cleanupGeneration == self.accountIdentityGeneration,
-              self.signOutSequence == expectedSignOutSequence,
-              self.state == .loggedOut
-        else { return nil }
-        self.updateLoginCleanupRequirement(
-            !didClear,
-            requiresReauthentication: requiresReauthentication
-        )
-        return didClear
-    }
-
-    private func updateLoginCleanupRequirement(
-        _ required: Bool,
-        requiresReauthentication: Bool
-    ) {
-        self.loginCleanupRequired = required
-        self.loginCleanupPersistsGuestPlaybackState = required && !requiresReauthentication
-    }
-
-    private func applySessionExpiration() {
-        self.logger.warning("Session expired, requiring re-authentication")
-        self.invalidateLoginCheck()
-        self.activeLoginAttemptID = nil
-        self.cancellingLoginAttemptID = nil
-        self.advanceAccountIdentityGeneration()
-        self.needsReauth = true
-        self.isGuestModeEnabled = false
-        SongLikeStatusManager.shared.clearCache()
-        self.state = .loggedOut
-        self.stateBeforeLogin = nil
-        self.clearAPIResponseCaches()
+    func cancelPendingGuestModeTransition() {
+        self.guestTransition?.cancel()
     }
 
     #if DEBUG
         func completeLogin(sapisid: String) {
-            precondition(
-                self.accountBoundaryWillBegin == nil
-                    && self.accountBoundaryDidEnd == nil
-                    && self.accountBoundaryDrain == nil,
-                "Use completeLoginAfterDraining(expectedAttemptID:persistBeforeCommit:persistFinalSession:willPublishLogin:) when account-boundary handlers are installed"
-            )
-            self.logger.info("Login completed successfully")
-            guard self.signOutTask == nil else {
-                self.logger.info("Ignoring login completion while sign-out is in progress")
-                return
-            }
-            self.cancelPendingGuestModeTransition()
-            self.invalidateLoginCheck()
-            self.applyCompletedLogin(sapisid: sapisid)
-            self.activeLoginAttemptID = nil
-            self.cancellingLoginAttemptID = nil
+            guard !self.signOutFlight.isRunning else { return }
+            self.statusCheck.cancel()
+            self.publishLogin(sapisid: sapisid, from: self.phase.settled)
         }
     #endif
 
-    private func applyCompletedLogin(sapisid: String) {
-        if self.isGuestModeEnabled {
-            self.applyPersonalMode(activeAccountID: nil)
-        }
-        self.advanceAccountIdentityGeneration()
-        self.clearAPIResponseCaches()
-        self.state = .loggedIn(sapisid: sapisid)
-        self.needsReauth = false
-        self.isCookieRestoreUnavailable = false
-        self.updateLoginCleanupRequirement(false, requiresReauthentication: false)
-        self.stateBeforeLogin = nil
-    }
-
-    private func advanceAccountIdentityGeneration() {
-        self.accountIdentityGeneration &+= 1
-    }
-
-    private func transitionToResolvedState(
-        _ newState: State,
-        restoreResult: CookieRestoreResult,
-        expectedLoginCheckGeneration: UInt64
-    ) async -> Bool {
-        let previousIdentity = self.activeAuthenticationIdentity
-        let nextIdentity: String? = if case let .loggedIn(sapisid) = newState {
-            sapisid
-        } else {
-            nil
-        }
-        let identityChanged = previousIdentity != nil && previousIdentity != nextIdentity
-        if identityChanged {
-            self.cancelPendingGuestModeTransition()
-            self.accountBoundaryWillBegin?()
-        }
-        defer {
-            if identityChanged {
-                self.accountBoundaryDidEnd?()
+    private func resolveStatus() async {
+        let restore = AuthPhase.uiTest == nil ? await self.webKitManager.waitForInitialCookieRestore() : .ready
+        let sapisid = restore == .ready ? await self.webKitManager.getSAPISID() : nil
+        guard !Task.isCancelled else { return }
+        let next = AuthPhase.uiTest ?? self.phase.resolved(restore: restore, sapisid: sapisid)
+        guard let identity = self.sapisid, case .signedIn(identity, _) = next else {
+            if self.sapisid != nil {
+                await self.boundary?.drained()
             }
+            guard !Task.isCancelled else { return }
+            self.applyIdentity(next, rotates: self.sapisid != nil)
+            return
         }
-        if identityChanged {
-            await self.accountBoundaryDrain?()
+        self.phase = next
+    }
+
+    private func completeLogin(attempt: UUID, from: AuthPhase) async {
+        guard await self.webKitManager.readyLoginSession() != nil, self.loginAttemptID == attempt else { return }
+        self.boundary?.willBegin()
+        defer { self.boundary?.didEnd() }
+        await self.boundary?.drain()
+        guard self.loginAttemptID == attempt else { return }
+        guard let sapisid = await self.webKitManager.commitLogin(), self.loginAttemptID == attempt else {
+            self.logger.error("Login cookies could not be persisted; rolling back")
+            self.cancelLoginIfNeeded(attempt: attempt)
+            return
         }
-        guard expectedLoginCheckGeneration == self.loginCheckGeneration,
-              self.activeLoginAttemptID == nil,
-              self.state != .loggingIn,
-              !Task.isCancelled
-        else { return false }
-        if identityChanged {
-            self.advanceAccountIdentityGeneration()
-            self.clearAPIResponseCaches()
+        self.publishLogin(sapisid: sapisid, from: from)
+        self.logger.info("Login completed successfully")
+    }
+
+    private func publishLogin(sapisid: String, from: AuthPhase) {
+        self.guestTransition?.cancel()
+        if case .signedIn(_, guest: true) = from {
+            SongLikeStatusManager.shared.setActiveAccountID(nil)
+            FavoritesManager.shared.exitGuestMode()
         }
-        let wasCookieRestoreUnavailable = self.isCookieRestoreUnavailable
-        self.state = newState
-        self.activeLoginAttemptID = nil
-        self.cancellingLoginAttemptID = nil
-        self.isCookieRestoreUnavailable = restoreResult == .unavailable
-        switch restoreResult {
-        case .ready:
-            if wasCookieRestoreUnavailable || newState.isLoggedIn {
-                self.needsReauth = false
+        self.applyIdentity(.signedIn(sapisid: sapisid, guest: false))
+    }
+
+    private func performSignOut() async -> Bool {
+        guard await self.webKitManager.invalidateAuthCookieRestoration() else {
+            self.logger.error("Could not persist sign-out intent")
+            return false
+        }
+        self.cancelLoginIfNeeded()
+        self.boundary?.willBegin()
+        defer { self.boundary?.didEnd() }
+        self.didSignOut = true
+        self.applyIdentity(.signedOut(reauth: false))
+        await self.boundary?.drain()
+        await self.signOutPreparation?()
+        let cleared = await self.webKitManager.clearAllData()
+        self.clearResponseCaches()
+        if !cleared, self.phase == .signedOut(reauth: false) {
+            self.logger.error("Signed out, but saved sign-in data could not be removed")
+            self.phase = .cleanupRequired(reauth: false)
+        }
+        return cleared
+    }
+
+    private func transitionGuestMode(to guest: Bool, activeAccountID: String?) async {
+        guard let sapisid = self.sapisid, self.phase == .signedIn(sapisid: sapisid, guest: !guest) else { return }
+        self.guestTransition?.cancel()
+        let task = Task {
+            self.boundary?.willBegin()
+            defer { self.boundary?.didEnd() }
+            await self.boundary?.drain()
+            guard !Task.isCancelled, self.phase == .signedIn(sapisid: sapisid, guest: !guest) else { return }
+            self.logger.info("\(guest ? "Entering" : "Leaving") guest mode")
+            self.clearResponseCaches()
+            SongLikeStatusManager.shared.setActiveAccountID(guest ? SongLikeStatusManager.guestAccountID : activeAccountID)
+            if guest {
+                FavoritesManager.shared.enterGuestMode()
+            } else {
+                FavoritesManager.shared.exitGuestMode()
             }
-            if newState.isLoggedIn {
-                self.updateLoginCleanupRequirement(false, requiresReauthentication: false)
-            }
-        case .unavailable:
-            self.needsReauth = true
-        case .failed:
-            self.updateLoginCleanupRequirement(true, requiresReauthentication: true)
-            self.needsReauth = true
+            self.phase = .signedIn(sapisid: sapisid, guest: guest)
         }
-        return true
+        self.guestTransition = task
+        await task.value
     }
 
-    private var activeAuthenticationIdentity: String? {
-        if case let .loggedIn(sapisid) = self.state {
-            return sapisid
+    private func applyIdentity(_ next: AuthPhase, rotates: Bool = true) {
+        if rotates {
+            self.accountIdentityGeneration = UInt64.random(in: 1 ... .max)
+            self.clearResponseCaches()
         }
-        if self.state == .loggingIn,
-           case let .loggedIn(sapisid)? = self.stateBeforeLogin
-        {
-            return sapisid
-        }
-        return nil
+        self.phase = next
     }
 
-    private func invalidateLoginCheck() {
-        self.loginCheckGeneration &+= 1
-        self.loginCheckTask?.cancel()
-        self.loginCheckTask = nil
-    }
-
-    private func resolveLoginState() async -> (State, CookieRestoreResult) {
-        if UITestConfig.isUITestMode,
-           UITestConfig.environmentValue(for: UITestConfig.mockLoggedOutKey) == "true"
-        {
-            self.logger.info("UI Test mode: forcing logged out state")
-            return (.loggedOut, .ready)
-        }
-
-        if UITestConfig.isUITestMode, UITestConfig.shouldSkipAuth {
-            self.logger.info("UI Test mode: skipping auth check, assuming logged in")
-            return (.loggedIn(sapisid: "mock-sapisid-for-ui-tests"), .ready)
-        }
-
-        guard !self.loginCleanupRequired else {
-            self.logger.error("Cookie cleanup is pending; resolving authentication as logged out")
-            return (.loggedOut, .failed)
-        }
-
-        self.logger.debug("Checking login status from cookies")
-        let restoreResult = await self.webKitManager.waitForInitialCookieRestore()
-        guard !Task.isCancelled else { return (self.state, restoreResult) }
-        guard !self.loginCleanupRequired else { return (.loggedOut, .failed) }
-        switch restoreResult {
-        case .ready:
-            break
-        case .unavailable:
-            self.logger.error("Saved sign-in data is unavailable; preserving the session for retry")
-            return (.loggedOut, .unavailable)
-        case .failed:
-            self.logger.error("Initial cookie cleanup failed; refusing to evaluate authentication cookies")
-            return (.loggedOut, .failed)
-        }
-        self.logger.debug("Initial cookie restore completed, checking auth cookies")
-
-        #if DEBUG
-            await self.webKitManager.logAuthCookies()
-            guard !Task.isCancelled else { return (self.state, .ready) }
-        #endif
-
-        if let sapisid = await self.webKitManager.getSAPISID() {
-            self.logger.info("Found SAPISID cookie after initial restore, user is logged in")
-            return (.loggedIn(sapisid: sapisid), .ready)
-        }
-
-        self.logger.info("No SAPISID cookie found after initial restore, user is logged out")
-        return (.loggedOut, .ready)
+    private func clearResponseCaches() {
+        APICache.shared.invalidateAll()
+        URLCache.shared.removeAllCachedResponses()
     }
 }
