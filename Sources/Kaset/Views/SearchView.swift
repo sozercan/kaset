@@ -108,7 +108,7 @@ struct SearchView: View {
                     .padding(.vertical, 16)
             }
             .buttonStyle(.plain)
-            .onAppear { Task { await self.viewModel.loadMore() } }
+            .task { await self.viewModel.loadMore() }
         }
     }
 

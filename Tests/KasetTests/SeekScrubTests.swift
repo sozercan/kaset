@@ -39,6 +39,13 @@ struct SeekScrubTests {
         #expect(settling.reconciled(progress: 43, now: self.issuedAt.addingTimeInterval(1)) == .idle)
     }
 
+    @Test("Settling gives up on an unconfirmed seek once the timeout elapses")
+    func settlingTimesOut() {
+        let settling = SeekScrub.settling(42, since: self.issuedAt)
+        #expect(settling.reconciled(progress: 80, now: self.issuedAt.addingTimeInterval(SeekScrub.settleTimeout - 0.1)) == settling)
+        #expect(settling.reconciled(progress: 80, now: self.issuedAt.addingTimeInterval(SeekScrub.settleTimeout + 0.01)) == .idle)
+    }
+
     @Test("Playback clock formats finite times and guards invalid values")
     func playbackClock() {
         #expect(TimeInterval(65).playbackClock == "1:05")

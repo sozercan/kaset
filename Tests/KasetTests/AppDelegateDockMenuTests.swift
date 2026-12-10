@@ -57,8 +57,8 @@ struct AppDelegateDockMenuTests {
 
     @Test("Transport items stay enabled with no current track")
     func transportItemsEnabled() {
-        let (delegate, _) = self.delegate()
-        let menu = delegate.applicationDockMenu(NSApplication.shared)
+        let (delegate, player) = self.delegate()
+        let menu = withExtendedLifetime(player) { delegate.applicationDockMenu(NSApplication.shared) }
         for title in ["Play/Pause", "Next Track", "Previous Track"] {
             #expect(menu?.items.first { $0.title == title }?.isEnabled == true)
         }

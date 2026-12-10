@@ -13,7 +13,7 @@ struct LoadMoreFooter: View {
     @State private var isVisible = false
 
     var body: some View {
-        Group {
+        VStack(spacing: 0) {
             if self.isLoading || self.isAttempting || (self.autoLoad && self.attemptedTrigger != self.autoLoadTrigger) {
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)

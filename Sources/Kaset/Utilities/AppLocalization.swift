@@ -51,9 +51,19 @@ extension String {
     }
 }
 
+private struct LocalizedNavigationTitle: ViewModifier {
+    let key: String
+    @Environment(\.locale) private var locale
+
+    func body(content: Content) -> some View {
+        _ = self.locale
+        return content.navigationTitle(AppLocalization.localizedString(forKey: self.key))
+    }
+}
+
 extension View {
     func localizedNavigationTitle(_ key: String) -> some View {
-        self.navigationTitle(AppLocalization.localizedString(forKey: key))
+        self.modifier(LocalizedNavigationTitle(key: key))
     }
 }
 

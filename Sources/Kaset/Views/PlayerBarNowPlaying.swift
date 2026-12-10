@@ -162,12 +162,16 @@ struct PlayerBarNowPlaying: View {
     private func openPending() async {
         guard let kind = self.pending, let track = self.track else { return }
         defer { self.pending = nil }
-        if kind == .artist, self.links.artist == nil, let client = self.playerService.ytMusicClient {
-            self.links.artist = await NowPlayingLinks.resolveArtist(for: track, client: client)
-        } else if kind == .album, self.links.album == nil, let client = self.playerService.ytMusicClient {
-            self.links.album = await NowPlayingLinks.resolveAlbum(for: track, client: client)
+        var resolved = self.links
+        if kind == .artist, resolved.artist == nil, let client = self.playerService.ytMusicClient {
+            resolved.artist = await NowPlayingLinks.resolveArtist(for: track, client: client)
+        } else if kind == .album, resolved.album == nil, let client = self.playerService.ytMusicClient {
+            resolved.album = await NowPlayingLinks.resolveAlbum(for: track, client: client)
         }
-        guard !Task.isCancelled, self.links.videoId == track.videoId, !self.isOnRoute(kind) else { return }
+        guard !Task.isCancelled, resolved.videoId == track.videoId, self.links.videoId == track.videoId else { return }
+        self.links.artist = self.links.artist ?? resolved.artist
+        self.links.album = self.links.album ?? resolved.album
+        guard !self.isOnRoute(kind) else { return }
         switch kind {
         case .artist: self.links.artist.map { self.navigation.openArtist?($0) }
         case .album: self.links.album.map { self.navigation.openAlbum?($0) }

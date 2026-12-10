@@ -49,7 +49,7 @@ struct AccountErrorToast: View {
     @State private var isVisible = false
 
     var body: some View {
-        Group {
+        ZStack {
             if self.isVisible, let error = self.accountService.lastError {
                 ToastView(message: self.message(for: error), isError: true, onDismiss: self.dismiss)
                     .transition(.move(edge: .top).combined(with: .opacity))

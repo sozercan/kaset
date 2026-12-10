@@ -112,16 +112,21 @@ final class YouTubePlayerService {
         self.beginIntent()
         let startAt = startAt.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil }
         let reusesDocument = startAt == nil && self.currentVideo?.videoId == video.videoId
+            && usesCookieFreeDataStore == self.usesCookieFreeDataStore
             && (self.playback.phase == .loading || self.playback.phase == .live)
         self.logger.info("YouTubePlayer: play video")
+        self.upNext = []
+        self.surfaceLocation = .inline
+        guard !reusesDocument else {
+            self.playback.resume(issuedAt: YouTubeIntentClock.nowMilliseconds)
+            return
+        }
         self.usesCookieFreeDataStore = usesCookieFreeDataStore
         self.playbackWillStart?()
         if let current = self.currentVideo, current.videoId != video.videoId {
             self.remember(current)
         }
-        self.upNext = []
-        self.playback.start(video, at: startAt, loads: !reusesDocument)
-        self.surfaceLocation = .inline
+        self.playback.start(video, at: startAt)
     }
 
     func reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: Bool) {
@@ -330,7 +335,7 @@ extension YouTubePlayerService {
         self.upNext.removeAll { $0.videoId == video.videoId }
         self.playbackWillStart?()
         self.playback.conclude()
-        self.playback.start(video, at: nil, loads: true)
+        self.playback.start(video, at: nil)
         if self.surfaceLocation == .inline {
             self.skipNavigationRequest = video
         }
