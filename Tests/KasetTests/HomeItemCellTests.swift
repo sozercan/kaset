@@ -91,10 +91,19 @@ struct HomeItemCellTests {
         }
     }
 
-    @Test("Tab moves focus to Like so activation keys no longer open the card", arguments: [UInt16(36), 76, 49])
-    func keyboardLikeFocus(activationKey: UInt16) throws {
+    @Test("Tab moves focus to Like so activation keys like the song instead of opening the card", arguments: [UInt16(36), 76, 49])
+    func keyboardLikeFocus(activationKey: UInt16) async throws {
+        let manager = SongLikeStatusManager.shared
+        let client = MockYTMusicClient()
+        let originalClient = manager.currentClient
+        manager.setClient(client)
+        defer {
+            manager.clearCache()
+            manager.setClient(originalClient)
+        }
+        let songID = UUID().uuidString
         let cell = HomeItemCell(frame: .zero)
-        cell.configure(Self.card(.song(Self.song(id: UUID().uuidString)), likes: true))
+        cell.configure(Self.card(.song(Self.song(id: songID)), likes: true))
         var activations = 0
         cell.activateAction = { activations += 1 }
 
@@ -103,6 +112,12 @@ struct HomeItemCellTests {
         #expect(cell.focusRingMaskBounds == cell.likeButtonFrame)
         try cell.keyDown(with: Self.keyEvent(activationKey))
         #expect(activations == 0)
+        #expect(manager.status(for: songID) == .like)
+        for _ in 0 ..< 40 where manager.hasPendingRating(for: songID) {
+            try? await Task.sleep(for: .milliseconds(25))
+        }
+        #expect(client.rateSongVideoIds == [songID])
+        #expect(client.rateSongRatings == [.like])
 
         try cell.keyDown(with: Self.keyEvent(48, modifiers: [.shift]))
         try cell.keyDown(with: Self.keyEvent(activationKey))

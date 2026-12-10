@@ -9,8 +9,6 @@ struct PlayerBarProgressTrack: View {
     let isLoading: Bool
 
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var shimmerPhase = false
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -27,7 +25,7 @@ struct PlayerBarProgressTrack: View {
             }
 
             if self.isLoading {
-                self.shimmer
+                PlayerBarLoadingShimmer(width: self.width)
                     .transition(.opacity)
             }
         }
@@ -58,30 +56,6 @@ struct PlayerBarProgressTrack: View {
         .animation(.spring(response: 0.24, dampingFraction: 0.72), value: isProminent)
     }
 
-    private var shimmer: some View {
-        let band = max(42, self.width * 0.34)
-        let color: Color = self.colorScheme == .dark ? .white : .black
-        let start = self.reduceMotion ? (self.width - band) / 2 : -band * 1.25
-        let end = self.reduceMotion ? start : self.width + band * 0.25
-        return LinearGradient(
-            colors: [.clear, color.opacity(self.reduceMotion ? 0.28 : 0.08), color.opacity(self.reduceMotion ? 0.42 : 0.40), color.opacity(self.reduceMotion ? 0.28 : 0.08), .clear],
-            startPoint: .leading,
-            endPoint: .trailing
-        )
-        .frame(width: band, height: PlayerBarProgressLane.trackThickness)
-        .offset(x: self.shimmerPhase ? end : start)
-        .frame(width: self.width, alignment: .leading)
-        .clipShape(.capsule)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-        .onAppear {
-            guard !self.reduceMotion else { return }
-            withAnimation(.linear(duration: 1.05).repeatForever(autoreverses: false)) {
-                self.shimmerPhase = true
-            }
-        }
-    }
-
     private var trackColor: Color {
         let opacity = self.isActive ? 0.28 : 0.18
         return self.colorScheme == .dark ? .white.opacity(opacity) : .black.opacity(opacity)
@@ -90,6 +64,38 @@ struct PlayerBarProgressTrack: View {
     private var fillColor: Color {
         guard self.isLoading else { return PackageResourceLookup.brandAccent }
         return self.colorScheme == .dark ? .white.opacity(0.42) : .black.opacity(0.30)
+    }
+}
+
+private struct PlayerBarLoadingShimmer: View {
+    let width: CGFloat
+
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isAnimating = false
+
+    var body: some View {
+        let band = max(42, self.width * 0.34)
+        let color: Color = self.colorScheme == .dark ? .white : .black
+        let start = self.reduceMotion ? (self.width - band) / 2 : -band * 1.25
+        let end = self.reduceMotion ? start : self.width + band * 0.25
+        LinearGradient(
+            colors: [.clear, color.opacity(self.reduceMotion ? 0.28 : 0.08), color.opacity(self.reduceMotion ? 0.42 : 0.40), color.opacity(self.reduceMotion ? 0.28 : 0.08), .clear],
+            startPoint: .leading,
+            endPoint: .trailing
+        )
+        .frame(width: band, height: PlayerBarProgressLane.trackThickness)
+        .offset(x: self.isAnimating ? end : start)
+        .frame(width: self.width, alignment: .leading)
+        .clipShape(.capsule)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .onAppear {
+            guard !self.reduceMotion else { return }
+            withAnimation(.linear(duration: 1.05).repeatForever(autoreverses: false)) {
+                self.isAnimating = true
+            }
+        }
     }
 }
 

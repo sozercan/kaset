@@ -75,6 +75,25 @@ struct YouTubePlayerServiceTests {
         #expect(self.controller.loads.map(\.resumeAt) == [nil, 42])
     }
 
+    @Test("Replaying the paused live video resumes it in place and keeps its position")
+    func replayResumesPausedVideo() {
+        self.playLive("a")
+        self.sut.pause()
+        self.sut.playback.update(playbackSample("a", playing: false, progress: 30))
+        self.controller.clearLog()
+        var starts = 0
+        self.sut.playbackWillStart = { starts += 1 }
+
+        self.sut.play(video: self.video("a"))
+
+        #expect(starts == 1)
+        #expect(self.controller.loads.count == 1)
+        #expect(self.controller.count("play") == 1)
+        #expect(self.sut.progress == 30)
+        #expect(!self.sut.isPlaybackLoading)
+        #expect(self.sut.playback.resumePoint == 30)
+    }
+
     @Test("Inline disappearance pops out while playing, stops while paused, and ignores other owners")
     func inlineDisappearance() {
         self.playLive("a")
@@ -258,7 +277,10 @@ struct YouTubePlayerServiceTests {
     func optionSelections() async throws {
         self.controller.options = YouTubeMediaOptions(
             captionTracks: [YouTubeCaptionTrack(languageCode: "en", displayName: "English")],
-            audioTracks: [YouTubeAudioTrack(id: "en", displayName: "English", isOriginal: true, isAutoDubbed: false)],
+            audioTracks: [
+                YouTubeAudioTrack(id: "en", displayName: "English", isOriginal: true, isAutoDubbed: false),
+                YouTubeAudioTrack(id: "ru", displayName: "Russian", isOriginal: false, isAutoDubbed: true),
+            ],
             activeAudioTrackID: "en"
         )
         self.playLive("a")
@@ -267,10 +289,16 @@ struct YouTubePlayerServiceTests {
         self.sut.options.selectQuality("auto")
         self.sut.options.selectQuality("hd1080")
         self.sut.playback.update(playbackSample("a", configure: { $0.isAd = true }))
-        self.sut.selectAudioTrack(id: "en")
+        self.sut.selectAudioTrack(id: "ru")
 
         #expect(self.controller.selections == ["caption:off", "quality:auto", "quality:hd1080"])
+        #expect(self.sut.options.media.activeAudioTrackID == "en")
         #expect(self.sut.options.userPinnedQuality == "hd1080")
+
+        self.sut.playback.update(playbackSample("a"))
+        self.sut.selectAudioTrack(id: "ru")
+        #expect(self.controller.selections.last == "audio:ru")
+        #expect(self.sut.options.media.activeAudioTrackID == "ru")
     }
 
     @Test("Storyboards are fetched once per video")

@@ -477,7 +477,7 @@ struct PlaybackAdDetectionTests {
             #expect(currentVideoId == "content")
             #expect(isShowingAd)
             player.seek(to: 20)
-            let adSeeks = controller.log.filter { $0.hasPrefix("recoverySeek") }
+            let adSeeks = controller.log.filter { $0.hasPrefix("seek(") || $0.hasPrefix("recoverySeek(") }
             #expect(adSeeks.isEmpty)
             player.reloadCurrentVideoForIdentitySwitch()
             let recoveryPositions = controller.loads.dropFirst().map(\.resumeAt)

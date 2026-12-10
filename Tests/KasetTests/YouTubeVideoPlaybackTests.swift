@@ -253,6 +253,18 @@ struct YouTubeVideoPlaybackTests {
         #expect(self.playback.phase == .deferred)
     }
 
+    @Test("Media options wait for content while a preroll ad plays first")
+    func mediaOptionsWaitForPrerollAd() async throws {
+        self.sut.play(video: MockYouTubeClient.makeVideo(videoId: "a"))
+        self.playback.update(playbackSample("a", configure: { $0.isAd = true }))
+        self.playback.update(playbackSample("a", progress: 12, configure: { $0.isAd = true }))
+        await Task.yield()
+        #expect(self.controller.count("mediaOptions") == 0)
+
+        self.playback.update(playbackSample("a"))
+        try await waitUntil { self.controller.count("mediaOptions") == 1 }
+    }
+
     @Test("Process termination reloads a playing video and defers a paused one")
     func processTermination() {
         self.start(progress: 33)

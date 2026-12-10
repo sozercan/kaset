@@ -26,7 +26,9 @@ struct AppAppearanceTests {
         let isolated = try IsolatedSettings()
         let application = NSApplication.shared
         let originalAppearance = application.appearance
+        let originalSetting = SettingsManager.shared.appearance
         defer {
+            SettingsManager.shared.appearance = originalSetting
             application.appearance = originalAppearance
             isolated.tearDown()
         }
@@ -38,8 +40,9 @@ struct AppAppearanceTests {
             #expect(application.appearance?.name == self.expectedNames[appearance])
         }
 
+        SettingsManager.shared.appearance = .dark
         application.appearance = nil
         AppDelegate().applicationWillFinishLaunching(Notification(name: NSApplication.willFinishLaunchingNotification))
-        #expect(application.appearance?.name == self.expectedNames[SettingsManager.shared.appearance])
+        #expect(application.appearance?.name == .darkAqua)
     }
 }

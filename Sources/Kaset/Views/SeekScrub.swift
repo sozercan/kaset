@@ -5,7 +5,7 @@ enum SeekScrub: Equatable {
     case scrubbing(Double)
     case settling(TimeInterval, since: Date)
 
-    static let settleTimeout: Duration = .milliseconds(2200)
+    static let settleTimeout: TimeInterval = 2.2
     private static let minimumSettleAge: TimeInterval = 0.35
     private static let settleTolerance: TimeInterval = 1.25
 
@@ -31,8 +31,9 @@ enum SeekScrub: Equatable {
 
     func reconciled(progress: TimeInterval, now: Date = .now) -> SeekScrub {
         guard case let .settling(target, since) = self else { return self }
-        let confirmed = now.timeIntervalSince(since) >= Self.minimumSettleAge && abs(progress - target) <= Self.settleTolerance
-        return confirmed ? .idle : self
+        let age = now.timeIntervalSince(since)
+        let confirmed = age >= Self.minimumSettleAge && abs(progress - target) <= Self.settleTolerance
+        return confirmed || age >= Self.settleTimeout ? .idle : self
     }
 
     mutating func commit(duration: TimeInterval, now: Date = .now) -> TimeInterval? {
@@ -73,7 +74,7 @@ extension View {
             }
             .task(id: scrub.wrappedValue) {
                 guard case .settling = scrub.wrappedValue else { return }
-                try? await Task.sleep(for: SeekScrub.settleTimeout)
+                try? await Task.sleep(for: .seconds(SeekScrub.settleTimeout))
                 if !Task.isCancelled {
                     scrub.wrappedValue = .idle
                 }

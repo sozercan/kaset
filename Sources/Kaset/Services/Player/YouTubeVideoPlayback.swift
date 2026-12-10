@@ -45,7 +45,7 @@ final class YouTubeVideoPlayback {
         self.pendingSeek ?? (self.isConcluded || self.contentProgress <= 0 ? nil : self.contentProgress)
     }
 
-    func start(_ video: YouTubeVideo, at startAt: Double?, loads: Bool) {
+    func start(_ video: YouTubeVideo, at startAt: Double?) {
         self.video = video
         self.intent = .play
         self.resetVideoState(video.videoId)
@@ -54,9 +54,7 @@ final class YouTubeVideoPlayback {
         self.isConcluded = false
         self.setPhase(.loading)
         self.prepare?()
-        if loads {
-            self.controller.load(videoId: video.videoId, resumeAt: startAt)
-        }
+        self.controller.load(videoId: video.videoId, resumeAt: startAt)
     }
 
     func clear() {

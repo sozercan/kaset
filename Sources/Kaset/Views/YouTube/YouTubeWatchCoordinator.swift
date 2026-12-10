@@ -189,12 +189,12 @@ final class YouTubeWatchCoordinator: NSObject, WKNavigationDelegate, WKScriptMes
         }
     }
 
-    func webView(_ webView: WKWebView, didFail navigation: WKNavigation?, withError error: Error) {
-        self.handleFailure(navigation, webView: webView, error: error)
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation?, withError _: Error) {
+        self.handleFailure(navigation, webView: webView)
     }
 
-    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation?, withError error: Error) {
-        self.handleFailure(navigation, webView: webView, error: error)
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation?, withError _: Error) {
+        self.handleFailure(navigation, webView: webView)
     }
 
     func webViewWebContentProcessDidTerminate(_: WKWebView) {
@@ -208,13 +208,9 @@ final class YouTubeWatchCoordinator: NSObject, WKNavigationDelegate, WKScriptMes
         navigation != nil && navigation === self.navigation
     }
 
-    private func handleFailure(_ navigation: WKNavigation?, webView: WKWebView, error: Error) {
+    private func handleFailure(_ navigation: WKNavigation?, webView: WKWebView) {
         self.webKitManager?.extensionHostWebViewDidFailNavigation(webView)
         guard self.isActive(navigation), self.document != nil else { return }
-        if WebPlaybackNavigationFailure.isRetryableCancellation(error) {
-            self.navigation = nil
-        } else {
-            self.fail(webView)
-        }
+        self.fail(webView)
     }
 }
