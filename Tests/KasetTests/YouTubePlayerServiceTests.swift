@@ -313,6 +313,29 @@ struct YouTubePlayerServiceTests {
     }
 }
 
+extension YouTubePlayerServiceTests {
+    @Test("Starting or skipping to another video clears the previous video's ad state")
+    func startingVideoClearsAdState() {
+        self.playLive("a")
+        self.sut.playback.update(playbackSample("a", configure: { $0.isAd = true }))
+        #expect(self.sut.isShowingAd)
+        self.sut.play(video: self.video("b"))
+        #expect(!self.sut.isShowingAd)
+
+        self.sut.playback.update(playbackSample("b", configure: { $0.isAd = true }))
+        self.sut.skipBackward()
+        #expect(self.sut.currentVideo?.videoId == "a")
+        #expect(!self.sut.isShowingAd)
+    }
+
+    @Test("Playback updates turn non-finite clocks into zero", arguments: [Double.nan, .infinity, -.infinity])
+    func nonFiniteClocks(value: Double) {
+        let update = YouTubePlaybackUpdate(json: ["progress": .number(value), "duration": .number(value)])
+        #expect(update.progress == 0 && update.duration == 0)
+        #expect(YouTubePlaybackUpdate(json: ["progress": .number(12.5)]).progress == 12.5)
+    }
+}
+
 @MainActor
 final class MutableBox<Value> {
     var value: Value

@@ -285,3 +285,54 @@ final class ScriptCommandsTests {
         return condition()
     }
 }
+
+extension ScriptCommandsTests {
+    @Test("Player info reports music and video ad state")
+    func playerInfoAdState() async throws {
+        defer { YouTubePlayerService.shared = nil }
+        let player = await self.player()
+        #expect(try self.json(GetPlayerInfoCommand())["isAd"].bool == false)
+        #expect(try !self.json(GetPlayerInfoCommand())["video"].exists)
+        player.isShowingAd = true
+        #expect(try self.json(GetPlayerInfoCommand())["isAd"].bool == true)
+
+        let video = self.youtubePlayer()
+        video.playback.update(playbackSample("content", progress: 2, duration: 15, configure: { $0.isAd = true }))
+        let info = try self.json(GetPlayerInfoCommand())
+        #expect(info["video", "videoId"].string == "content" && info["video", "title"].string == "Content")
+        #expect(info["video", "isAd"].bool == true && info["video", "isPlaying"].bool == true)
+        #expect(info["video", "position"].double == 2 && info["video", "duration"].double == 15)
+
+        video.playback.update(playbackSample("content"))
+        #expect(try self.json(GetPlayerInfoCommand())["video", "isAd"].bool == false)
+    }
+
+    @Test("Player info reports only the video when Music is disabled")
+    func playerInfoVideoOnly() async throws {
+        let settings = SettingsManager.shared
+        let original = (settings.appExperience, settings.appSource)
+        defer {
+            (settings.appExperience, settings.appSource) = original
+            YouTubePlayerService.shared = nil
+        }
+        _ = await self.player()
+        settings.appExperience = .videoOnly
+        let idle = GetPlayerInfoCommand()
+        #expect(self.run(idle)?.contains("Player not available") == true)
+        #expect(idle.scriptErrorString?.contains("App Mode") == true)
+
+        self.youtubePlayer().playback.update(playbackSample("content", configure: { $0.isAd = true }))
+        let command = GetPlayerInfoCommand()
+        let info = try self.json(command)
+        #expect(command.scriptErrorNumber == 0)
+        #expect(Set(info.object.keys) == ["video"])
+        #expect(info["video", "videoId"].string == "content" && info["video", "isAd"].bool == true)
+    }
+
+    private func youtubePlayer() -> YouTubePlayerService {
+        let service = YouTubePlayerService(playbackController: MockYouTubeWatchPlaybackController(), shouldPopOutOnNavigateAway: { false })
+        YouTubePlayerService.shared = service
+        service.play(video: MockYouTubeClient.makeVideo(videoId: "content", title: "Content"))
+        return service
+    }
+}

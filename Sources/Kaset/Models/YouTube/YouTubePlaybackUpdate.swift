@@ -21,8 +21,8 @@ extension YouTubePlaybackUpdate {
             json[key].string.flatMap { $0.isEmpty ? nil : $0 }
         }
         self.isPlaying = json["isPlaying"].bool ?? false
-        self.progress = json["progress"].double ?? 0
-        self.duration = json["duration"].double ?? 0
+        self.progress = json["progress"].double.flatMap { $0.isFinite ? $0 : nil } ?? 0
+        self.duration = json["duration"].double.flatMap { $0.isFinite ? $0 : nil } ?? 0
         self.hasReadyMedia = json["hasReadyMedia"].bool ?? false
         self.hasMediaError = json["hasMediaError"].bool ?? false
         self.videoId = nonEmpty("videoId")

@@ -5,6 +5,8 @@ import Observation
 @MainActor
 @Observable
 final class YouTubePlayerService {
+    static var shared: YouTubePlayerService?
+
     enum SurfaceLocation: Equatable {
         case none
         case inline

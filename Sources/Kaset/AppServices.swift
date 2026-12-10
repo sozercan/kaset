@@ -44,6 +44,7 @@ struct AppServices {
         self.player.setAuthService(self.auth)
         self.player.setNowPlayingTracklistProvider(self.tracklist)
         PlayerService.shared = self.player
+        YouTubePlayerService.shared = self.youtubePlayer
         SongLikeStatusManager.shared.setClient(self.client)
         AppIntentsBridge.shared.configureForLaunch(playerService: self.player, client: self.client, authService: self.auth)
         self.youtubePlayer.youtubeClient = self.youtubeClient

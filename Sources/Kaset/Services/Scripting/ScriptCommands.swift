@@ -60,7 +60,7 @@ enum ScriptAction: String, CaseIterable, Sendable {
         case .cycleRepeat: try Self.player().cycleRepeatMode()
         case .likeTrack: try Self.player().likeCurrentTrack()
         case .dislikeTrack: try Self.player().dislikeCurrentTrack()
-        case .playerInfo: return try Self.playerInfo(Self.player())
+        case .playerInfo: return try Self.playerInfo()
         case .playQueue: return try Self.playQueue(Self.player())
         case .playTrackAtIndex: try Self.playTrack(at: arguments.integer("Track index must be an integer."))
         case .playVideos: try Self.playVideos(arguments)
@@ -152,7 +152,12 @@ enum ScriptAction: String, CaseIterable, Sendable {
     }
 
     @MainActor
-    private static func playerInfo(_ player: PlayerService) -> String {
+    private static func playerInfo() throws(ScriptCommandError) -> String {
+        let video = self.videoJSON()
+        if !SettingsManager.shared.appExperience.includesMusic, let video {
+            return self.string(["video": video])
+        }
+        let player = try self.player()
         let repeating = switch player.repeatMode {
         case .off: "off"
         case .all: "all"
@@ -173,9 +178,25 @@ enum ScriptAction: String, CaseIterable, Sendable {
             "repeating": .string(repeating),
             "muted": .bool(player.isMuted),
             "likeStatus": .string(likeStatus),
+            "isAd": .bool(player.isShowingAd),
         ]
         fields["currentTrack"] = player.currentTrack.map { self.trackJSON($0, includesAudioID: false) }
+        fields["video"] = video
         return self.string(.object(fields))
+    }
+
+    @MainActor
+    private static func videoJSON() -> JSON? {
+        guard let service = YouTubePlayerService.shared, let video = service.currentVideo else { return nil }
+        return [
+            "isPlaying": .bool(service.isPlaying),
+            "isAd": .bool(service.isShowingAd),
+            "position": .number(service.progress),
+            "duration": .number(service.duration),
+            "videoId": .string(video.videoId),
+            "title": .string(video.title),
+            "channel": .string(video.channelName ?? ""),
+        ]
     }
 
     @MainActor

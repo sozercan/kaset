@@ -48,6 +48,7 @@ final class YouTubeVideoPlayback {
     func start(_ video: YouTubeVideo, at startAt: Double?) {
         self.video = video
         self.intent = .play
+        self.isShowingAd = false
         self.resetVideoState(video.videoId)
         self.pendingSeek = startAt
         self.watchActivity = UUID()
