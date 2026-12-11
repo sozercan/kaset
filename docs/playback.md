@@ -117,7 +117,7 @@ The observer script continuously reports:
 - The logical player `videoId` plus the media-bound `mediaVideoId`
 - `observerEpoch` and `mediaGeneration`, which identify one concrete media occurrence
 - Whether the observer thinks the track changed
-- Like status and lightweight video availability
+- The media element's `playbackRate`
 - Sanitized audio-quality diagnostics via `PLAYBACK_AUDIO_QUALITY_STATS`
 
 Progress and duration come from the `<video>` element so they remain bound to the
@@ -125,6 +125,12 @@ reported media identity; the player-bar progress DOM is only a fallback. Swift
 ignores any `STATE_UPDATE` whose load token is not the current load's token before
 applying it to `PlayerService`. `MusicWebSync` then decides whether the track
 matches Kaset's queue or whether YouTube autoplay needs to be corrected.
+
+Like status and video availability are not read from the page. Swift takes them
+from the current track's API metadata and fetches it from the `next` endpoint when
+a track starts without feedback tokens, a known like status, or video metadata. Synced-lyrics highlighting extrapolates
+from accepted `STATE_UPDATE` samples in `SyncedLyricsTimeline` instead of polling
+the page. See [ADR-0056](adr/0056-native-playback-signals.md).
 
 Both playback WebViews share `PlaybackAdDetectionScript`. It checks
 `getPresentingPlayerType(true) === 2` on the movie player and Music's `playerApi`,

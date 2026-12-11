@@ -22,7 +22,6 @@ final class SingletonPlayerWebView: NSObject, MusicWebPlaying {
     private var activeLoad: MusicWebLoad?
     private var isDocumentLive = false
     private var isNavigating = false
-    private var lyricsRanges: String?
     private var useNextPrev = SettingsManager.shared.mediaControlStyle == .nextPreviousTrack
     private var audioQuality = SettingsManager.shared.playbackAudioQuality
     private var fallbackTask: Task<Void, Never>?
@@ -96,6 +95,7 @@ final class SingletonPlayerWebView: NSObject, MusicWebPlaying {
         self.displayMode = .hidden
         guard let webView else { return }
         webView.evaluateJavaScript(MusicPageScript.tearDown, completionHandler: nil)
+        webView.pauseAllMediaPlayback(completionHandler: nil)
         webView.navigationDelegate = nil
         webView.loadHTMLString("", baseURL: nil)
         webView.configuration.userContentController.removeScriptMessageHandler(forName: Self.bridgeName)
@@ -206,7 +206,6 @@ final class SingletonPlayerWebView: NSObject, MusicWebPlaying {
         self.isNavigating = WebPlaybackDocumentGeneration.isTrustedIntermediaryURL(webView.url)
         self.isDocumentLive = Self.isMusicURL(webView.url)
         self.webKitManager?.extensionHostWebViewDidFinishNavigation(webView)
-        self.applyLyricsPoll()
         if self.displayMode == .video {
             self.evaluate(MusicVideoModeScript.enable)
         }
@@ -236,17 +235,6 @@ final class SingletonPlayerWebView: NSObject, MusicWebPlaying {
 }
 
 extension SingletonPlayerWebView {
-    func startLyricsPoll(lineRanges: [[String: Int]]) {
-        let ranges = JSON.array(lineRanges.map { range in .object(range.mapValues { .number(Double($0)) }) })
-        self.lyricsRanges = MusicPageScript.literal(ranges)
-        self.applyLyricsPoll()
-    }
-
-    func stopLyricsPoll() {
-        self.lyricsRanges = nil
-        self.applyLyricsPoll()
-    }
-
     func setMediaControlStyle(useNextPrev: Bool) {
         self.useNextPrev = useNextPrev
         self.applyPreferences()
@@ -303,10 +291,6 @@ extension SingletonPlayerWebView {
         guard let webView else { return }
         self.installUserScripts(on: webView)
         self.evaluate(MusicPageScript.preferences(self.preferences))
-    }
-
-    private func applyLyricsPoll() {
-        self.evaluate(self.lyricsRanges.map { "window.__kaset?.startLyrics(\($0));" } ?? "window.__kaset?.stopLyrics();")
     }
 }
 

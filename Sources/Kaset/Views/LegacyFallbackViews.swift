@@ -173,12 +173,12 @@ struct SimpleLyricsView: View {
             .compatGlass(interactive: true, in: .rect(cornerRadius: 20), isEnabled: self.showsPanel)
         }
         .task(id: self.playerService.currentTrack?.videoId) { await self.loadLyrics() }
-        .onChange(of: self.syncedLyricsService.currentLyrics) { _, lyrics in self.updatePolling(for: lyrics) }
+        .onChange(of: self.syncedLyricsService.currentLyrics) { _, lyrics in self.updateLyricsTimeline(for: lyrics) }
         .onAppear {
-            LyricsPollLease.acquire()
-            self.updatePolling(for: self.syncedLyricsService.currentLyrics)
+            self.playerService.lyricsTimeline.acquireLease()
+            self.updateLyricsTimeline(for: self.syncedLyricsService.currentLyrics)
         }
-        .onDisappear { LyricsPollLease.release() }
+        .onDisappear { self.playerService.lyricsTimeline.releaseLease() }
         .accessibilityIdentifier(AccessibilityID.Lyrics.fallbackPanel)
     }
 
@@ -230,13 +230,13 @@ struct SimpleLyricsView: View {
         }
     }
 
-    private func updatePolling(for result: LyricResult) {
+    private func updateLyricsTimeline(for result: LyricResult) {
         self.playerService.currentLyricsLineIndex = nil
         self.playerService.currentLyricsDisplayTimeMs = nil
         if case let .synced(synced) = result {
-            SingletonPlayerWebView.shared.startLyricsPoll(lineRanges: synced.bridgeLineRanges)
+            self.playerService.lyricsTimeline.start(lineRanges: synced.lineRanges)
         } else {
-            SingletonPlayerWebView.shared.stopLyricsPoll()
+            self.playerService.lyricsTimeline.stop()
         }
     }
 

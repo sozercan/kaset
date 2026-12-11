@@ -233,6 +233,7 @@ final class MusicTransport {
         player.duration = 0
         player.isShowingAd = false
         player.webSync.reset()
+        player.lyricsTimeline.resetPlayback()
         player.library.trackDidChange(nil)
         player.nowPlayingTracklistProvider?.update(track: nil, duration: 0)
     }
@@ -296,6 +297,7 @@ private extension MusicTransport {
     func seekLoaded(to time: TimeInterval) {
         self.player.webPlayer.seek(to: time)
         self.player.progress = time
+        self.player.lyricsTimeline.seek(to: time)
         if self.player.state == .ended {
             self.player.state = .paused
         }
@@ -314,7 +316,8 @@ private extension MusicTransport {
         player.isShowingAd = false
         player.currentLyricsLineIndex = nil
         player.currentLyricsDisplayTimeMs = nil
-        player.updateVideoAvailability(hasVideo: item.song.hasVideo ?? false)
+        player.lyricsTimeline.resetPlayback()
+        player.updateVideoAvailability(hasVideo: item.song.hasVideoContent)
         player.library.trackDidChange(item.song)
         player.presentation.trackDidChange()
         player.nowPlayingTracklistProvider?.update(track: item.song, duration: 0)
@@ -335,7 +338,8 @@ private extension MusicTransport {
     func afterTrackChange() {
         let player = self.player
         self.metadataTask?.cancel()
-        if let videoId = player.currentTrack?.videoId, player.currentTrack?.feedbackTokens == nil {
+        if let track = player.currentTrack, player.library.needsPlaybackMetadata(track) {
+            let videoId = track.videoId
             self.metadataTask = Task { [player] in
                 await player.library.fetchSongMetadata(videoId: videoId)
             }

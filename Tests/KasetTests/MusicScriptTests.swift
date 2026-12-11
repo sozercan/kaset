@@ -107,14 +107,15 @@ struct MusicScriptTests {
         #expect(context.evaluateScript("video.paused").toBool())
     }
 
-    @Test("Lyrics polling reports the active line for the playback position")
-    func lyricsPoll() throws {
+    @Test("State updates report the playback rate and no scraped like or video state")
+    func stateUpdateCarriesPlaybackRate() throws {
         let context = try MusicScriptTestContext.make()
-        context.evaluateScript("window.__kaset.startLyrics([{ startMs: 0, endMs: 100000 }, { startMs: 170000, endMs: 185000 }]);")
+        context.evaluateScript("video.playbackRate = 1.5; dispatch('ratechange');")
 
-        let line = try #require(Self.messages(context, type: "LYRICS_LINE").last)
-        #expect(line["lineIndex"].int == 1)
-        #expect(line["timeMs"].int == 179_000)
+        let state = try #require(Self.messages(context, type: "STATE_UPDATE").last)
+        #expect(state["playbackRate"].double == 1.5)
+        #expect(!state["likeStatus"].exists)
+        #expect(!state["hasVideo"].exists)
     }
 
     @Test("Media keys route to Kaset and next/previous follow the control style", arguments: [true, false])

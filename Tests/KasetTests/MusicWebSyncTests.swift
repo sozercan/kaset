@@ -146,19 +146,47 @@ struct MusicWebSyncTests {
         #expect(self.player.state == .paused)
     }
 
-    @Test("Lyrics and AirPlay events update the player")
-    func auxiliaryEvents() async {
+    @Test("AirPlay events update the player")
+    func airPlayEvents() async {
         defer { self.harness.tearDown() }
         await self.startConfirmed("a")
-        self.harness.send(["type": "LYRICS_LINE", "lineIndex": 3, "timeMs": 1500])
         self.harness.send(["type": "AIRPLAY_STATUS", "isConnected": true])
-        #expect(self.player.currentLyricsLineIndex == 3)
-        #expect(self.player.currentLyricsDisplayTimeMs == 1500)
         #expect(self.player.isAirPlayConnected)
+    }
 
-        self.harness.send(["type": "LYRICS_LINE", "lineIndex": -1, "timeMs": 10, "isAd": true])
-        #expect(self.player.currentLyricsLineIndex == 3)
-        self.harness.send(["type": "LYRICS_LINE", "lineIndex": -1, "timeMs": 10])
+    @Test("Accepted state updates and seeks drive the synced-lyrics line; ad samples hold it")
+    func lyricsFollowAcceptedState() async {
+        defer { self.harness.tearDown() }
+        await self.startConfirmed("a")
+        self.player.lyricsTimeline.start(lineRanges: [
+            SyncedLyricLineRange(startMs: 0, endMs: 1000),
+            SyncedLyricLineRange(startMs: 1000, endMs: 5000),
+        ])
+        defer { self.player.lyricsTimeline.stop() }
+
+        self.harness.confirm(progress: 1.5)
+        #expect(self.player.currentLyricsLineIndex == 1)
+        #expect((self.player.currentLyricsDisplayTimeMs ?? 0) >= 1500)
+
+        self.harness.confirm(progress: 0.2, isAd: true)
+        #expect(self.player.currentLyricsLineIndex == 1)
+
+        await self.player.seek(to: 0.3)
+        #expect(self.player.currentLyricsLineIndex == 0)
+    }
+
+    @Test("Changing tracks drops the previous track's lyrics position")
+    func trackChangeResetsLyricsClock() async {
+        defer { self.harness.tearDown() }
+        await self.startConfirmed("a", "b")
+        self.player.lyricsTimeline.start(lineRanges: [SyncedLyricLineRange(startMs: 1000, endMs: 5000)])
+        defer { self.player.lyricsTimeline.stop() }
+        self.harness.confirm(progress: 1.5)
+        #expect(self.player.currentLyricsLineIndex == 0)
+
+        await self.player.next()
+        #expect(self.player.currentTrack?.videoId == "b")
         #expect(self.player.currentLyricsLineIndex == nil)
+        #expect(self.player.lyricsTimeline.clock.anchor == nil)
     }
 }

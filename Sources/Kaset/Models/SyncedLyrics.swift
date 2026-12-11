@@ -20,24 +20,10 @@ struct SyncedLyrics: Equatable {
     }
 
     func displayBucket(at timeMs: Int) -> Int {
-        let ranges = self.bridgeLineRanges
-        guard !ranges.isEmpty else { return -1 }
-
-        for (index, range) in ranges.enumerated() {
-            let startMs = range["startMs"] ?? 0
-            let endMs = range["endMs"] ?? Int.max
-            if timeMs >= startMs, timeMs < endMs {
-                return index
-            }
-            if timeMs < startMs {
-                return -(index + 1)
-            }
-        }
-
-        return -(ranges.count + 1)
+        SyncedLyricsBucket.at(timeMs, in: self.lineRanges).bucket
     }
 
-    var bridgeLineRanges: [[String: Int]] {
+    var lineRanges: [SyncedLyricLineRange] {
         self.lines.indices.map { index in
             let line = self.lines[index]
             let nextStartMs = self.lines.indices.contains(index + 1) ? self.lines[index + 1].timeInMs : Int.max
@@ -46,8 +32,7 @@ struct SyncedLyrics: Equatable {
             } else {
                 Int.max
             }
-            let endMs = min(naturalEndMs, nextStartMs)
-            return ["startMs": line.timeInMs, "endMs": endMs]
+            return SyncedLyricLineRange(startMs: line.timeInMs, endMs: min(naturalEndMs, nextStartMs))
         }
     }
 }

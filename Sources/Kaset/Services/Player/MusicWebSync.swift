@@ -61,9 +61,6 @@ final class MusicWebSync {
             NowPlayingManager.shared.receive(command)
         case let .airPlay(isConnected):
             self.player.isAirPlayConnected = isConnected
-        case let .lyrics(lineIndex, timeMs):
-            self.player.currentLyricsLineIndex = lineIndex
-            self.player.currentLyricsDisplayTimeMs = timeMs
         case let .injection(videoId, confirmed, sourceNotReady):
             self.handleInjectionResult(videoId: videoId, confirmed: confirmed, sourceNotReady: sourceNotReady)
         }
@@ -103,6 +100,7 @@ final class MusicWebSync {
         player.isShowingAd = state.isAd
         if state.isAd {
             self.recordAdProgress(state.progress)
+            player.lyricsTimeline.holdPosition(at: .now)
             return
         }
         switch player.binding {
@@ -143,6 +141,13 @@ final class MusicWebSync {
             progress: progress ?? state.progress,
             duration: state.duration,
             observedVideoId: state.videoId
+        )
+        player.lyricsTimeline.observePlayback(
+            progress: progress ?? state.progress,
+            isPlaying: state.isPlaying && wantsPlayback,
+            rate: state.playbackRate,
+            videoId: state.videoId,
+            at: .now
         )
         player.library.applyWebMetadata(state)
     }

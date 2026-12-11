@@ -80,6 +80,7 @@ final class PlayerService {
     @ObservationIgnored lazy var session = PlaybackSessionStore(player: self)
     @ObservationIgnored lazy var library = CurrentTrackLibrary(player: self)
     @ObservationIgnored lazy var presentation = PlayerPresentation(player: self)
+    @ObservationIgnored lazy var lyricsTimeline = SyncedLyricsTimeline(onOutput: { [unowned self] in (self.currentLyricsLineIndex, self.currentLyricsDisplayTimeMs) = ($0.lineIndex, $0.displayTimeMs) })
 
     init() {
         self.session.loadPreferences()

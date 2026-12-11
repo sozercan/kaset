@@ -56,8 +56,7 @@ struct MusicWebState: Equatable {
     let title: String
     let artist: String
     let thumbnailURL: URL?
-    let likeStatus: LikeStatus?
-    let hasVideo: Bool
+    let playbackRate: Double
 
     init(_ json: JSON) {
         self.token = json["token"].string ?? ""
@@ -70,8 +69,7 @@ struct MusicWebState: Equatable {
         self.title = json["title"].string ?? ""
         self.artist = json["artist"].string ?? ""
         self.thumbnailURL = json["thumbnailUrl"].string.flatMap { $0.isEmpty ? nil : URL(string: $0) }
-        self.likeStatus = json["likeStatus"].string.flatMap(LikeStatus.init(rawValue:))
-        self.hasVideo = json["hasVideo"].bool ?? false
+        self.playbackRate = json["playbackRate"].double ?? 1
     }
 }
 
@@ -80,7 +78,6 @@ enum MusicBridgeEvent: Equatable {
     case ended(token: String, videoId: String)
     case remote(RemoteMusicCommandPayload)
     case airPlay(isConnected: Bool)
-    case lyrics(lineIndex: Int?, timeMs: Int?)
     case injection(videoId: String, confirmed: Bool, sourceNotReady: Bool)
 
     init?(_ json: JSON) {
@@ -92,8 +89,6 @@ enum MusicBridgeEvent: Equatable {
         case "REMOTE_NEXT": self = .remote(.trackNavigation(direction: .forward))
         case "REMOTE_PREVIOUS": self = .remote(.trackNavigation(direction: .backward))
         case "AIRPLAY_STATUS": self = .airPlay(isConnected: json["isConnected"].bool ?? false)
-        case "LYRICS_LINE" where json["isAd"].bool != true:
-            self = .lyrics(lineIndex: json["lineIndex"].int.flatMap { $0 >= 0 ? $0 : nil }, timeMs: json["timeMs"].int)
         case "QUEUE_INJECTION_RESULT":
             guard let videoId = json["videoId"].string else { return nil }
             let reason = json["reason"].string

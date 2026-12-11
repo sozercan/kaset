@@ -1,0 +1,131 @@
+import Foundation
+import Testing
+@testable import Kaset
+
+@Suite("Native playback metadata", .serialized, .tags(.service))
+@MainActor
+struct NativePlaybackMetadataTests {
+    private let harness = PlayerHarness()
+
+    private var player: PlayerService {
+        self.harness.player
+    }
+
+    private static func song(_ id: String, type: MusicVideoType?, hasVideo: Bool = false, likeStatus: LikeStatus? = .indifferent) -> Song {
+        var song = TestFixtures.makeSong(id: id, duration: 200)
+        song.musicVideoType = type
+        song.hasVideo = hasVideo ? true : nil
+        song.likeStatus = likeStatus
+        song.feedbackTokens = FeedbackTokens(add: "add-\(id)", remove: "remove-\(id)")
+        return song
+    }
+
+    @Test("Only official music videos have video content; hasVideo is the fallback when the type is unknown")
+    func videoContentFollowsMusicVideoType() {
+        #expect(Self.song("omv", type: .omv).hasVideoContent)
+        #expect(!Self.song("atv", type: .atv, hasVideo: true).hasVideoContent)
+        #expect(Self.song("legacy", type: nil, hasVideo: true).hasVideoContent)
+        #expect(!Self.song("unknown", type: nil).hasVideoContent)
+    }
+
+    @Test("Starting a track sets video availability from its metadata")
+    func trackStartUsesNativeVideoAvailability() async {
+        defer { self.harness.tearDown() }
+        await self.player.playQueue([Self.song("atv", type: .atv, hasVideo: true), Self.song("omv", type: .omv)], startingAt: 0)
+        #expect(!self.player.currentTrackHasVideo)
+
+        await self.player.next()
+        #expect(self.player.currentTrackHasVideo)
+    }
+
+    @Test("Page state updates do not change like status or video availability")
+    func stateUpdatesIgnoreScrapedMetadata() async {
+        defer { self.harness.tearDown() }
+        await self.player.playQueue([Self.song("a", type: .atv, likeStatus: .indifferent)], startingAt: 0)
+        self.harness.send([
+            "type": "STATE_UPDATE", "videoId": "a", "isPlaying": true, "progress": 1, "duration": 200,
+            "hasReadyMedia": true, "likeStatus": "LIKE", "hasVideo": true,
+        ])
+
+        #expect(self.player.state == .playing)
+        #expect(self.player.currentTrackLikeStatus == .indifferent)
+        #expect(!self.player.currentTrackHasVideo)
+    }
+
+    @Test("Replaying a fetched queue entry keeps its video availability without another request")
+    func replayedEntryKeepsFetchedVideoType() async {
+        defer { self.harness.tearDown() }
+        self.harness.client.playback.songResponses["a"] = Self.song("a", type: .omv)
+        await self.player.playQueue([TestFixtures.makeSong(id: "a", duration: 200), Self.song("b", type: .atv)], startingAt: 0)
+        #expect(await eventually { self.player.currentTrackHasVideo })
+
+        await self.player.next()
+        #expect(!self.player.currentTrackHasVideo)
+        await self.player.playFromQueue(at: 0)
+
+        #expect(self.player.currentTrack?.videoId == "a")
+        #expect(self.player.currentTrackHasVideo)
+        #expect(self.harness.client.playback.getSongVideoIds == ["a"])
+    }
+
+    @Test("A duplicate queue entry gets the fetched video type along with the shared tokens")
+    func duplicateEntryKeepsFetchedVideoType() async {
+        defer { self.harness.tearDown() }
+        self.harness.client.playback.songResponses["a"] = Self.song("a", type: .omv)
+        let entry = TestFixtures.makeSong(id: "a", duration: 200)
+        await self.player.playQueue([entry, Self.song("b", type: .atv), entry], startingAt: 0)
+        #expect(await eventually { self.player.currentTrackHasVideo })
+
+        await self.player.playFromQueue(at: 2)
+
+        #expect(self.player.currentIndex == 2)
+        #expect(self.player.currentTrackHasVideo)
+        #expect(self.harness.client.playback.getSongVideoIds == ["a"])
+    }
+
+    @Test("A track with feedback tokens but no known like status fetches it once")
+    func missingLikeStatusIsFetched() async {
+        defer { self.harness.tearDown() }
+        self.harness.client.playback.songResponses["unrated"] = Self.song("unrated", type: .atv, likeStatus: .like)
+        await self.player.playQueue([Self.song("unrated", type: .atv, likeStatus: nil), Self.song("rated", type: .atv)], startingAt: 0)
+        #expect(await eventually { self.player.currentTrackLikeStatus == .like })
+
+        await self.player.next()
+        await self.player.playFromQueue(at: 0)
+
+        #expect(self.player.currentTrackLikeStatus == .like)
+        #expect(self.harness.client.playback.getSongVideoIds == ["unrated"])
+    }
+
+    @Test("A track with account metadata but no video metadata fetches it")
+    func missingVideoMetadataIsFetched() async {
+        defer { self.harness.tearDown() }
+        self.harness.client.playback.songResponses["untyped"] = Self.song("untyped", type: .omv)
+        await self.player.playQueue([Self.song("untyped", type: nil)], startingAt: 0)
+
+        #expect(await eventually { self.player.currentTrackHasVideo })
+        #expect(self.harness.client.playback.getSongVideoIds == ["untyped"])
+    }
+
+    @Test("A gapless handoff to a track without account metadata fetches its like and video state")
+    func handoffFetchesMissingMetadata() async {
+        defer { self.harness.tearDown() }
+        var fetched = Self.song("b", type: .omv, likeStatus: .like)
+        fetched.title = "Fetched"
+        self.harness.client.playback.songResponses["b"] = fetched
+        var next = TestFixtures.makeSong(id: "b", duration: 200)
+        next.musicVideoType = nil
+        await self.player.playQueue([Self.song("a", type: .atv), next], startingAt: 0)
+        self.harness.confirm()
+        self.harness.send([
+            "type": "QUEUE_INJECTION_RESULT", "videoId": "b", "success": true, "reason": "queue-readback-confirmed",
+        ])
+
+        self.harness.end()
+        self.harness.confirm("b", progress: 1)
+
+        #expect(self.player.currentTrack?.videoId == "b")
+        #expect(await eventually { self.player.currentTrackLikeStatus == .like && self.player.currentTrackHasVideo })
+        #expect(self.harness.client.playback.getSongVideoIds.contains("b"))
+    }
+}

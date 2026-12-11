@@ -170,6 +170,7 @@ extension YouTubeWatchWebView: YouTubeWatchPlaybackControlling {
         guard let webView else { return }
         self.logger.info("Tearing down YouTube watch WebView")
         webView.evaluateJavaScript(YouTubeWatchCommandScripts.stop, completionHandler: nil)
+        webView.pauseAllMediaPlayback(completionHandler: nil)
         if let blank = URL(string: "about:blank") {
             webView.load(URLRequest(url: blank))
         }

@@ -15,7 +15,6 @@ final class CurrentTrackLibrary {
 
     private unowned let player: PlayerService
     private var accountSession = UUID()
-    private var webLikeEvidence: (videoId: String, status: LikeStatus)?
     private var tails: [String: Task<Bool, Never>] = [:]
     private var latestMutation: [String: PendingMutation] = [:]
     private var confirmed: [String: LibraryState] = [:]
@@ -26,6 +25,10 @@ final class CurrentTrackLibrary {
 
     private var manager: SongLikeStatusManager {
         self.player.songLikeStatusManager
+    }
+
+    func needsPlaybackMetadata(_ track: Song) -> Bool {
+        track.feedbackTokens == nil || self.manager.status(for: track) == nil || (track.musicVideoType == nil && track.hasVideo == nil)
     }
 
     var canPerformAccountMutation: Bool {
@@ -57,14 +60,12 @@ final class CurrentTrackLibrary {
     }
 
     func trackDidChange(_ song: Song?) {
-        self.webLikeEvidence = nil
         self.player.currentTrackInLibrary = song?.feedbackTokens == nil ? false : song?.isInLibrary ?? false
         self.player.currentTrackFeedbackTokens = song?.feedbackTokens
         self.player.currentTrackLikeStatus = song.flatMap { self.manager.status(for: $0) ?? $0.likeStatus } ?? .indifferent
     }
 
     func resetTrackStatus() {
-        self.webLikeEvidence = nil
         self.player.currentTrackLikeStatus = .indifferent
         self.player.currentTrackInLibrary = false
         self.player.currentTrackFeedbackTokens = nil
@@ -81,11 +82,6 @@ final class CurrentTrackLibrary {
 
     func applyWebMetadata(_ state: MusicWebState) {
         let player = self.player
-        if let status = state.likeStatus {
-            self.webLikeEvidence = (state.videoId, status)
-            player.currentTrackLikeStatus = self.manager.status(for: state.videoId) ?? status
-        }
-        player.updateVideoAvailability(hasVideo: state.hasVideo)
         guard let track = player.currentTrack, !state.title.isEmpty, QueueSongMetadata.needsEnrichment(track) else { return }
         let artists = track.artists.isEmpty && !state.artist.isEmpty ? [Artist(id: "unknown", name: state.artist)] : track.artists
         player.currentTrack = track.replacingDisplayMetadata(
@@ -196,6 +192,7 @@ final class CurrentTrackLibrary {
         if let type = fetched.musicVideoType {
             player.updateVideoAvailability(hasVideo: type.hasVideoContent)
         }
+        self.applyVideoMetadata(from: fetched, videoId: videoId)
         if let owner = player.queueEntryIDOwningCurrentPlayback {
             player.playbackQueue.updateSong(id: owner) { song in
                 var merged = QueueSongMetadata.needsEnrichment(song)
@@ -245,7 +242,7 @@ private extension CurrentTrackLibrary {
     }
 
     func resolvedLikeStatus(_ fetched: LikeStatus?, videoId: String, ratingIsCurrent: Bool) -> LikeStatus? {
-        let fallback = self.manager.status(for: videoId) ?? self.webLikeEvidence.flatMap { $0.videoId == videoId ? $0.status : nil }
+        let fallback = self.manager.status(for: videoId)
         guard ratingIsCurrent, let fetched else { return fallback ?? self.player.currentTrack?.likeStatus }
         return self.manager.setStatus(fetched, for: videoId) ? fetched : fallback
     }
@@ -296,6 +293,16 @@ private extension CurrentTrackLibrary {
         self.latestMutation[key] = nil
         if let fetched, fetched.isInLibrary == expected {
             self.applyLibraryState(videoId: videoId, inLibrary: expected, tokens: fetched.feedbackTokens)
+        }
+    }
+
+    func applyVideoMetadata(from fetched: Song, videoId: String) {
+        self.player.playbackQueue.mapSongs { song in
+            guard song.videoId == videoId else { return song }
+            var updated = song
+            updated.musicVideoType = fetched.musicVideoType ?? song.musicVideoType
+            updated.hasVideo = fetched.hasVideo ?? song.hasVideo
+            return updated
         }
     }
 

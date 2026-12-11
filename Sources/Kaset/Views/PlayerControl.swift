@@ -190,10 +190,10 @@ extension PlayerControl {
     }
 
     private static func canShowVideo(_ player: PlayerService) -> Bool {
-        guard let track = player.currentTrack else { return false }
+        guard player.currentTrack != nil else { return false }
         if UITestConfig.isUITestMode, UITestConfig.environmentValue(for: UITestConfig.mockHasVideoKey) == "true" {
             return true
         }
-        return player.currentTrackHasVideo || track.musicVideoType?.hasVideoContent == true || track.hasVideo == true
+        return player.currentTrackHasVideo
     }
 }
