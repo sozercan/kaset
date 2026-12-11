@@ -181,6 +181,73 @@ struct NativePlaybackMetadataTests {
         #expect(self.harness.web.loads.map(\.videoId) == ["a", "a-video"])
     }
 
+    @Test("Replaying the playing song by ID keeps its video counterpart; requesting the counterpart plays it as its own track")
+    func fastPathComparesLogicalSong() async {
+        defer { self.harness.tearDown() }
+        await self.player.play(song: Self.audioTrackWithVideo("a"))
+        self.harness.confirm()
+        self.player.showVideo = true
+        self.player.transport.syncVideoRecording()
+        self.harness.confirm(progress: 40)
+
+        await self.player.play(videoId: "a")
+        #expect(self.harness.web.loads.map(\.videoId) == ["a", "a-video"])
+        #expect(self.player.currentTrack?.videoCounterpartId == "a-video")
+        #expect(self.player.progress == 40)
+
+        await self.player.play(videoId: "a-video")
+        #expect(self.harness.web.loads.map(\.videoId) == ["a", "a-video", "a-video"])
+        #expect(self.player.currentTrack?.videoId == "a-video")
+    }
+
+    @Test("Closing the video window after the track ended keeps it ended, and Play starts the audio recording from zero")
+    func closingVideoAfterEndKeepsEnded() async {
+        defer { self.harness.tearDown() }
+        await self.player.playQueue([Self.audioTrackWithVideo("a")], startingAt: 0)
+        self.harness.confirm()
+        self.player.showVideo = true
+        self.player.transport.syncVideoRecording()
+        self.harness.confirm(progress: 199)
+        self.harness.end()
+        #expect(await eventually { self.player.state == .ended })
+
+        self.player.showVideo = false
+        self.player.transport.syncVideoRecording()
+        #expect(self.player.state == .ended)
+        #expect(self.harness.web.loads.map(\.videoId) == ["a", "a-video"])
+
+        await self.player.resume()
+        #expect(self.harness.load?.videoId == "a")
+        #expect(self.harness.load?.startAt == 0)
+    }
+
+    @Test("A gapless handoff while the video window is open plays the next song's video counterpart")
+    func gaplessHandoffSelectsCounterpart() async {
+        defer { self.harness.tearDown() }
+        await self.player.playQueue([Self.song("a", type: .atv), Self.audioTrackWithVideo("b")], startingAt: 0)
+        self.harness.confirm()
+        self.harness.send(["type": "QUEUE_INJECTION_RESULT", "videoId": "b", "success": true, "reason": "queue-readback-confirmed"])
+        self.player.presentation.videoWindowDidOpen()
+        self.player.showVideo = true
+        self.player.transport.syncVideoRecording()
+
+        self.harness.end()
+        self.harness.confirm("b", progress: 1)
+
+        #expect(self.player.currentTrack?.videoId == "b")
+        #expect(self.player.showVideo)
+        #expect(self.harness.load?.videoId == "b-video")
+        #expect(self.harness.load?.startAt == 1)
+    }
+
+    @Test("A decoded audio track without a counterpart treats a stored false video state as unresolved")
+    func decodedAudioTrackVideoStateIsUnresolved() throws {
+        let decode = { (song: Song) throws -> Song in try JSONDecoder().decode(Song.self, from: JSONEncoder().encode(song)) }
+        #expect(try decode(Self.song("atv", type: .atv, hasVideo: false)).hasVideo == nil)
+        #expect(try decode(Self.audioTrackWithVideo("atv")).hasVideo == true)
+        #expect(try decode(Self.song("ugc", type: .ugc, hasVideo: false)).hasVideo == false)
+    }
+
     @Test("Showing video keeps the recording for a track that is itself a video or has no counterpart")
     func showingVideoKeepsOwnRecording() async {
         defer { self.harness.tearDown() }

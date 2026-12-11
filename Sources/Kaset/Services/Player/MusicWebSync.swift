@@ -162,6 +162,7 @@ final class MusicWebSync {
             player.transport.adopt(next, token: load.token)
             self.applyClock(state)
             self.syncInjection()
+            player.transport.syncVideoRecording()
             return
         }
         guard !self.isHandingOff else { return }

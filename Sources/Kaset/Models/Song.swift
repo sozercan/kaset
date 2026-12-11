@@ -86,6 +86,9 @@ extension Song {
         self.playlistSetVideoId = try container.decodeIfPresent(String.self, forKey: .playlistSetVideoId)
         self.audioTrackVideoId = try container.decodeIfPresent(String.self, forKey: .audioTrackVideoId)
         self.videoCounterpartId = try container.decodeIfPresent(String.self, forKey: .videoCounterpartId)
+        if self.musicVideoType == .atv, self.videoCounterpartId == nil, self.hasVideo == false {
+            self.hasVideo = nil
+        }
     }
 }
 

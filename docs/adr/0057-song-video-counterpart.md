@@ -36,9 +36,14 @@ The toggle is also labelled in the UI language.
   non-video types so the fetch resolves them.
 - While `PlayerService.showVideo` is on, `MusicTransport` loads the counterpart's video ID for the
   current track in place of the track's own. `syncVideoRecording()` reloads at the current position
-  when the video window opens or closes, and when a `next` response resolves a counterpart while
-  the window is open, keeping the play/pause intent. The current track, the queue entry, the like
-  status and scrobbling stay those of the song.
+  when the video window opens or closes, when a `next` response resolves a counterpart while the
+  window is open, and after a gapless handoff, keeping the play/pause intent. When the track has
+  ended, it defers the load instead, so the track stays ended and Play starts the selected recording
+  from zero. Replaying the current song compares the song's own video ID, not the loaded recording.
+  The current track, the queue entry, the like status and scrobbling stay those of the song.
+- A decoded `ATV` song without a counterpart has its stored `hasVideo == false` treated as
+  unresolved, because builds before this change stored `false` for every audio track. Restored
+  audio tracks without a video are fetched again once after launch.
 - `MusicWebSync` reports a counterpart's playback state under the song's video ID, so progress,
   scrobbling and lyrics keep following the current track.
 

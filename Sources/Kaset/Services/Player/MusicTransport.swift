@@ -49,7 +49,7 @@ final class MusicTransport {
 
     func start(_ item: Item, at startAt: TimeInterval? = nil, playing: Bool = true) {
         let player = self.player
-        if case let .loaded(load) = player.binding, load.videoId == self.webVideoId(for: item.song),
+        if case .loaded = player.binding, player.currentTrack?.videoId == item.song.videoId,
            player.playingEntryID == item.entryID, player.currentEpisode == item.episode
         {
             if let startAt {
@@ -98,6 +98,10 @@ final class MusicTransport {
         guard let track = player.currentTrack, let load = player.binding.load, load.videoId != self.webVideoId(for: track),
               load.videoId == track.videoId || load.videoId == track.videoCounterpartId
         else { return }
+        guard player.state != .ended else {
+            player.binding = .deferred(resumeAt: 0)
+            return
+        }
         self.issueLoad(at: player.progress, playing: load.wantsPlayback)
     }
 
