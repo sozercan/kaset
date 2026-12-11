@@ -133,6 +133,7 @@ final class MusicWebSync {
     private func applyClock(_ state: MusicWebState, progress: TimeInterval? = nil) {
         let player = self.player
         let wantsPlayback = player.binding.wantsPlayback
+        let videoId = player.currentTrack.flatMap { $0.videoCounterpartId == state.videoId ? $0.videoId : nil } ?? state.videoId
         if state.isPlaying, !wantsPlayback {
             player.webPlayer.pause()
         }
@@ -140,13 +141,13 @@ final class MusicWebSync {
             isPlaying: state.isPlaying && wantsPlayback,
             progress: progress ?? state.progress,
             duration: state.duration,
-            observedVideoId: state.videoId
+            observedVideoId: videoId
         )
         player.lyricsTimeline.observePlayback(
             progress: progress ?? state.progress,
             isPlaying: state.isPlaying && wantsPlayback,
             rate: state.playbackRate,
-            videoId: state.videoId,
+            videoId: videoId,
             at: .now
         )
         player.library.applyWebMetadata(state)
@@ -161,6 +162,7 @@ final class MusicWebSync {
             player.transport.adopt(next, token: load.token)
             self.applyClock(state)
             self.syncInjection()
+            player.transport.syncVideoRecording()
             return
         }
         guard !self.isHandingOff else { return }

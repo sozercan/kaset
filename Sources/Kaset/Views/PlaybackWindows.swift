@@ -40,6 +40,7 @@ struct PlaybackWindows: ViewModifier {
                 self.showMainWindow()
             }
             .onChange(of: self.player.showVideo) { _, showVideo in
+                self.player.transport.syncVideoRecording()
                 if showVideo {
                     VideoWindowController.shared.show(playerService: self.player, webKitManager: .shared, authService: self.services.auth)
                 } else {

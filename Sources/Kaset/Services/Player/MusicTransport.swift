@@ -49,7 +49,7 @@ final class MusicTransport {
 
     func start(_ item: Item, at startAt: TimeInterval? = nil, playing: Bool = true) {
         let player = self.player
-        if case let .loaded(load) = player.binding, load.videoId == item.song.videoId,
+        if case .loaded = player.binding, player.currentTrack?.videoId == item.song.videoId,
            player.playingEntryID == item.entryID, player.currentEpisode == item.episode
         {
             if let startAt {
@@ -91,6 +91,18 @@ final class MusicTransport {
     func reload(at position: TimeInterval, playing: Bool) {
         guard self.player.currentTrack != nil else { return }
         self.issueLoad(at: position, playing: playing)
+    }
+
+    func syncVideoRecording() {
+        let player = self.player
+        guard let track = player.currentTrack, let load = player.binding.load, load.videoId != self.webVideoId(for: track),
+              load.videoId == track.videoId || load.videoId == track.videoCounterpartId
+        else { return }
+        guard player.state != .ended else {
+            player.binding = .deferred(resumeAt: 0)
+            return
+        }
+        self.issueLoad(at: player.progress, playing: load.wantsPlayback)
     }
 
     func clearBackStack() {
@@ -145,6 +157,9 @@ final class MusicTransport {
             return
         case .deferred:
             player.binding = .deferred(resumeAt: time)
+            if player.state == .ended {
+                player.state = .paused
+            }
         case var .loading(load):
             load.startAt = time
             player.binding = .loading(load)
@@ -325,14 +340,18 @@ private extension MusicTransport {
 
     func issueLoad(at startAt: TimeInterval, playing: Bool) {
         let player = self.player
-        guard let videoId = player.currentTrack?.videoId else { return }
-        let load = MusicWebLoad(videoId: videoId, startAt: startAt, wantsPlayback: playing)
+        guard let track = player.currentTrack else { return }
+        let load = MusicWebLoad(videoId: self.webVideoId(for: track), startAt: startAt, wantsPlayback: playing)
         player.binding = .loading(load)
         player.progress = startAt
         player.state = playing ? .loading : .paused
         player.webSync.reset()
         player.webPlayer.load(load)
         self.afterTrackChange()
+    }
+
+    func webVideoId(for song: Song) -> String {
+        self.player.showVideo ? song.videoCounterpartId ?? song.videoId : song.videoId
     }
 
     func afterTrackChange() {

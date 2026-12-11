@@ -77,6 +77,43 @@ struct SongMetadataParserTests {
         #expect(song.feedbackTokens?.remove == "remove-token")
     }
 
+    private static func typed(_ videoId: String, _ type: String) -> JSON {
+        let watch: JSON = [
+            "videoId": .string(videoId),
+            "watchEndpointMusicSupportedConfigs": ["watchEndpointMusicConfig": ["musicVideoType": .string(type)]],
+        ]
+        return Self.panel(videoId, extra: ["navigationEndpoint": ["watchEndpoint": watch]])
+    }
+
+    private static func wrapper(_ primary: JSON, counterpart: JSON? = nil) -> JSON {
+        var wrapper: [String: JSON] = ["primaryRenderer": primary]
+        wrapper["counterpart"] = counterpart.map { [["counterpartRenderer": $0]] }
+        return ["playlistPanelVideoWrapperRenderer": .object(wrapper)]
+    }
+
+    @Test("An audio track reads its video counterpart; a video and an audio track without one have none")
+    func videoCounterpart() throws {
+        let atv = "MUSIC_VIDEO_TYPE_ATV"
+        let omv = "MUSIC_VIDEO_TYPE_OMV"
+        let song = try SongMetadataParser.parse(Self.watchNext([Self.wrapper(Self.typed("audio", atv), counterpart: Self.typed("video", omv))]), videoId: "audio")
+        #expect(song.musicVideoType == .atv)
+        #expect(song.videoCounterpartId == "video")
+        #expect(song.hasVideo == true)
+        #expect(song.hasVideoContent)
+
+        let video = try SongMetadataParser.parse(Self.watchNext([Self.wrapper(Self.typed("video", omv), counterpart: Self.typed("audio", atv))]), videoId: "video")
+        #expect(video.videoCounterpartId == nil)
+        #expect(video.hasVideo == true)
+
+        let audioOnly = try SongMetadataParser.parse(Self.watchNext([Self.wrapper(Self.typed("audio", atv), counterpart: Self.typed("other", atv))]), videoId: "audio")
+        #expect(audioOnly.videoCounterpartId == nil)
+        #expect(audioOnly.hasVideo == false)
+        #expect(!audioOnly.hasVideoContent)
+
+        let untyped = try SongMetadataParser.parse(Self.watchNext([Self.panel("v1")]), videoId: "v1")
+        #expect(untyped.hasVideo == nil)
+    }
+
     @Test("Radio queues and continuations parse wrapped rows and the next token")
     func queues() {
         let wrapped: JSON = ["playlistPanelVideoWrapperRenderer": ["primaryRenderer": Self.panel("v2")]]

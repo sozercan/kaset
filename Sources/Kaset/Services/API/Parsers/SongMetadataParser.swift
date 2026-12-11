@@ -5,17 +5,30 @@ enum SongMetadataParser {
     private static let removeIcons: Set = ["LIBRARY_REMOVE", "BOOKMARK"]
 
     static func parse(_ json: JSON, videoId: String) throws -> Song {
-        let panel = MusicItemParser.panelRenderer(json.queuePanel["contents"][0])
+        let item = json.queuePanel["contents"][0]
+        let panel = MusicItemParser.panelRenderer(item)
         guard var song = MusicItemParser.panelSong(panel, videoId: videoId) else {
             throw YTMusicError.parseError(message: "Failed to parse song metadata for \(videoId)")
         }
         song.musicVideoType = panel["navigationEndpoint", "watchEndpoint"].watchMusicVideoType
+        if let type = song.musicVideoType {
+            song.videoCounterpartId = type == .atv ? Self.videoCounterpartId(item) : nil
+            song.hasVideo = type.hasVideoContent || song.videoCounterpartId != nil
+        }
         song.isInLibrary = false
         for item in panel["menu", "menuRenderer", "items"].array {
             Self.applyServiceItem(item["menuServiceItemRenderer"], to: &song)
             Self.applyToggleItem(item["toggleMenuServiceItemRenderer"], to: &song)
         }
         return song
+    }
+
+    private static func videoCounterpartId(_ item: JSON) -> String? {
+        item["playlistPanelVideoWrapperRenderer", "counterpart"].array.lazy.compactMap { counterpart -> String? in
+            let renderer = counterpart["counterpartRenderer", "playlistPanelVideoRenderer"]
+            guard renderer["navigationEndpoint", "watchEndpoint"].watchMusicVideoType?.hasVideoContent == true else { return nil }
+            return renderer["videoId"].string
+        }.first
     }
 
     static func queue(_ json: JSON) -> RadioQueueResult {

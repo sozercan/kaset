@@ -18,6 +18,7 @@ struct Song: Identifiable, Codable, Hashable {
     var isExplicit: Bool?
     var playlistSetVideoId: String?
     var audioTrackVideoId: String?
+    var videoCounterpartId: String?
 
     static func == (lhs: Song, rhs: Song) -> Bool {
         lhs.videoId == rhs.videoId
@@ -36,7 +37,7 @@ struct Song: Identifiable, Codable, Hashable {
     }
 
     var hasVideoContent: Bool {
-        self.musicVideoType?.hasVideoContent ?? self.hasVideo ?? false
+        (self.musicVideoType?.hasVideoContent ?? self.hasVideo ?? false) || self.videoCounterpartId != nil
     }
 
     func replacingDisplayMetadata(title: String, artists: [Artist], thumbnailURL: URL?) -> Song {
@@ -84,6 +85,10 @@ extension Song {
         self.isExplicit = try container.decodeIfPresent(Bool.self, forKey: .isExplicit)
         self.playlistSetVideoId = try container.decodeIfPresent(String.self, forKey: .playlistSetVideoId)
         self.audioTrackVideoId = try container.decodeIfPresent(String.self, forKey: .audioTrackVideoId)
+        self.videoCounterpartId = try container.decodeIfPresent(String.self, forKey: .videoCounterpartId)
+        if self.musicVideoType == .atv, self.videoCounterpartId == nil, self.hasVideo == false {
+            self.hasVideo = nil
+        }
     }
 }
 

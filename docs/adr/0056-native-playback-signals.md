@@ -32,9 +32,11 @@ rejects by load token, and WebKit's `pauseAllMediaPlayback(completionHandler:)`.
   and their selectors are gone, and the player-bar mutation observer no longer watches
   `like-status` or `aria-pressed`.
 - `MusicTransport.begin` sets `currentTrackHasVideo` from `Song.hasVideoContent`:
-  `musicVideoType.hasVideoContent` when the type is known, otherwise `Song.hasVideo`. Only official
-  music videos (`OMV`) enable the Video button, as documented in `docs/video.md`, and the button
-  reads only `currentTrackHasVideo`.
+  `musicVideoType.hasVideoContent` when the type is known, otherwise `Song.hasVideo`. The video
+  types (`OMV`, `UGC` and `OFFICIAL_SOURCE_MUSIC`) enable the Video button, as documented in
+  `docs/video.md`, and the button reads only `currentTrackHasVideo`. These are the types for which
+  YouTube Music's own Song/Video toggle reports `selectedItemHasVideo`; audio tracks (`ATV`) and
+  podcast episodes do not.
 - Like status comes from the like-status cache, the song's parsed `likeStatus`, and
   `fetchSongMetadata`. `MusicTransport` already fetches `next` metadata once for any track that
   becomes current without feedback tokens, including gapless queue handoffs. It now also fetches
@@ -80,3 +82,4 @@ rejects by load token, and WebKit's `pauseAllMediaPlayback(completionHandler:)`.
 - Lyrics highlighting depends on the state update cadence (about every 500 ms while playing). After
   a stall ends, the highlight can lag by up to one update.
 - Audio-track songs that have a companion video no longer enable the Video button.
+  [ADR-0057](0057-song-video-counterpart.md) restores it by playing the companion video.

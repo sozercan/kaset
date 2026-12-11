@@ -28,7 +28,7 @@ final class CurrentTrackLibrary {
     }
 
     func needsPlaybackMetadata(_ track: Song) -> Bool {
-        track.feedbackTokens == nil || self.manager.status(for: track) == nil || (track.musicVideoType == nil && track.hasVideo == nil)
+        track.feedbackTokens == nil || self.manager.status(for: track) == nil || (track.hasVideo == nil && track.musicVideoType?.hasVideoContent != true)
     }
 
     var canPerformAccountMutation: Bool {
@@ -189,9 +189,7 @@ final class CurrentTrackLibrary {
         if libraryIsCurrent {
             self.applyLibraryState(videoId: videoId, inLibrary: fetched.isInLibrary ?? false, tokens: fetched.feedbackTokens)
         }
-        if let type = fetched.musicVideoType {
-            player.updateVideoAvailability(hasVideo: type.hasVideoContent)
-        }
+        player.updateVideoAvailability(hasVideo: track.hasVideoContent)
         self.applyVideoMetadata(from: fetched, videoId: videoId)
         if let owner = player.queueEntryIDOwningCurrentPlayback {
             player.playbackQueue.updateSong(id: owner) { song in
@@ -207,6 +205,7 @@ final class CurrentTrackLibrary {
                 return merged
             }
         }
+        player.transport.syncVideoRecording()
         player.session.save()
         return fetched
     }
@@ -302,6 +301,7 @@ private extension CurrentTrackLibrary {
             var updated = song
             updated.musicVideoType = fetched.musicVideoType ?? song.musicVideoType
             updated.hasVideo = fetched.hasVideo ?? song.hasVideo
+            updated.videoCounterpartId = fetched.videoCounterpartId ?? song.videoCounterpartId
             return updated
         }
     }

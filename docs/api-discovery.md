@@ -1350,7 +1350,7 @@ are listed separately in the same row.
 | Account menu | Not implemented | No `account/account_menu` caller or parser; account selection uses the implemented `account/accounts_list` endpoint |
 | Uploaded albums/artists | Not implemented | Their issued browse routes return signed-in empty states; Uploaded Songs is implemented separately |
 | Recap | Not implemented | No Recap page or parser |
-| Audio/video counterpart switch | Not implemented | The existing video button changes presentation, not the recording |
+| Audio/video counterpart switch | Implemented | The video window plays an audio track's `counterpart` video from the `next` response (ADR-0057) |
 
 The initial probes ran on 2026-09-04 in guest mode before an authentication
 export was available. Later Speed dial and account discovery used the saved web
@@ -1610,8 +1610,14 @@ already handled by [HomeResponseParser](../Sources/Kaset/Services/API/Parsers/Ho
 but Kaset does not load or display this tab. Preserve the issued browse ID.
 
 A recommendation is not evidence of an audio/video counterpart. None of the
-sampled queues exposed explicit counterpart fields. A recording switch remains
-unverified even though Related browsing works.
+sampled guest queues exposed explicit counterpart fields. On 2026-12-11 a
+signed-in `next` request for a single video ID (`isAudioOnly=true`, no playlist)
+returned the current row as a `playlistPanelVideoWrapperRenderer` whose
+`counterpart[0].counterpartRenderer.playlistPanelVideoRenderer` carried the other
+recording: the `ATV` track listed its `OMV` video and the `OMV` video listed its
+`ATV` track. `SongMetadataParser` reads the counterpart of an `ATV` row as
+`Song.videoCounterpartId`, and the video window plays it
+([ADR-0057](adr/0057-song-video-counterpart.md)).
 
 ### Radio queue filters
 
@@ -2261,12 +2267,15 @@ The `musicVideoType` field distinguishes between actual music videos and audio-o
 |------------|----------|-------------|-------------------|
 | Official Music Video | `MUSIC_VIDEO_TYPE_OMV` | Full video from artist/label | ✅ Yes |
 | Audio Track Video | `MUSIC_VIDEO_TYPE_ATV` | Static image or visualizer | ❌ No |
-| User Generated Content | `MUSIC_VIDEO_TYPE_UGC` | Fan-made or unofficial | ❌ No |
-| Official-source music | `MUSIC_VIDEO_TYPE_OFFICIAL_SOURCE_MUSIC` | Official-source video search result | ❌ No |
+| User Generated Content | `MUSIC_VIDEO_TYPE_UGC` | Fan-made or unofficial | ✅ Yes |
+| Official-source music | `MUSIC_VIDEO_TYPE_OFFICIAL_SOURCE_MUSIC` | Official-source video search result | ✅ Yes |
 | Podcast Episode | `MUSIC_VIDEO_TYPE_PODCAST_EPISODE` | Audio podcast | ❌ No |
 
 All listed constants are parsed. `hasVideoContent` enables the video toggle
-only for `.omv`; `isSearchVideo` also includes `.ugc` and `.officialSourceMusic`.
+for `.omv`, `.ugc` and `.officialSourceMusic`, and search classifies the same
+types as videos. On 2026-12-11, YouTube Music's own `ytmusic-av-toggle` reported
+`selectedItemHasVideo` as true for one sampled track of each of those types and
+false for an `ATV` track (guest web session).
 
 **Implementation**: The `MusicVideoType` enum and parsing are implemented in:
 

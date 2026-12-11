@@ -126,7 +126,7 @@ enum SearchResponseParser {
             return .podcastEpisode(Self.episode(renderer, title: title, videoId: playable.videoId))
         }
         let song = Self.song(renderer, title: title, videoId: playable.videoId, type: playable.type)
-        return kind == .video || [.omv, .ugc, .officialSourceMusic].contains(playable.type) ? .video(song) : .song(song)
+        return kind == .video || playable.type?.hasVideoContent == true ? .video(song) : .song(song)
     }
 
     private static func playable(_ renderer: JSON, endpoints: [JSON]) -> (videoId: String, type: MusicVideoType?)? {
@@ -205,7 +205,7 @@ enum SearchResponseParser {
             thumbnailURL: renderer.thumbnailURL,
             videoId: videoId,
             isPlayable: renderer.isPlayable,
-            hasVideo: type?.hasVideoContent,
+            hasVideo: type?.hasVideoContent == true ? true : nil,
             musicVideoType: type,
             isExplicit: renderer.isExplicit
         )
