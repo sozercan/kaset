@@ -78,10 +78,11 @@ struct SongMetadataParserTests {
     }
 
     private static func typed(_ videoId: String, _ type: String) -> JSON {
-        self.panel(videoId, extra: ["navigationEndpoint": ["watchEndpoint": [
+        let watch: JSON = [
             "videoId": .string(videoId),
             "watchEndpointMusicSupportedConfigs": ["watchEndpointMusicConfig": ["musicVideoType": .string(type)]],
-        ]]])
+        ]
+        return Self.panel(videoId, extra: ["navigationEndpoint": ["watchEndpoint": watch]])
     }
 
     private static func wrapper(_ primary: JSON, counterpart: JSON? = nil) -> JSON {
