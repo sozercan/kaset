@@ -713,7 +713,7 @@
 "Blocks ads and trackers." = "Bloqueia anúncios e rastreadores.";
 "Skips sponsored segments in YouTube videos." = "Pula segmentos patrocinados em vídeos do YouTube.";
 "No compatible release was found for this extension." = "Nenhuma versão compatível desta extensão foi encontrada.";
-"The extension could not be downloaded. Check your connection and try again." = "Não foi possível baixar a extensão. Verifique sua conexão e tente novamente.";
+"The extension could not be downloaded. Check your connection and try again." = "Não foi possível transferir a extensão. Verifique a ligação e tente novamente.";
 "The downloaded extension did not match its published checksum." = "A extensão baixada não corresponde à soma de verificação publicada.";
 "The downloaded extension could not be opened." = "Não foi possível abrir a extensão baixada.";
 "Extension Update Needs Review" = "A atualização da extensão precisa de revisão";
