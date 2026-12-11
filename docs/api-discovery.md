@@ -1610,8 +1610,13 @@ already handled by [HomeResponseParser](../Sources/Kaset/Services/API/Parsers/Ho
 but Kaset does not load or display this tab. Preserve the issued browse ID.
 
 A recommendation is not evidence of an audio/video counterpart. None of the
-sampled queues exposed explicit counterpart fields. A recording switch remains
-unverified even though Related browsing works.
+sampled guest queues exposed explicit counterpart fields. On 2026-12-11 a
+signed-in `next` request for a single video ID (`isAudioOnly=true`, no playlist)
+returned the current row as a `playlistPanelVideoWrapperRenderer` whose
+`counterpart[0].counterpartRenderer.playlistPanelVideoRenderer` carried the other
+recording: the `ATV` track listed its `OMV` video and the `OMV` video listed its
+`ATV` track. Kaset reads only `primaryRenderer`. A recording switch remains
+unimplemented.
 
 ### Radio queue filters
 
@@ -2261,12 +2266,15 @@ The `musicVideoType` field distinguishes between actual music videos and audio-o
 |------------|----------|-------------|-------------------|
 | Official Music Video | `MUSIC_VIDEO_TYPE_OMV` | Full video from artist/label | ✅ Yes |
 | Audio Track Video | `MUSIC_VIDEO_TYPE_ATV` | Static image or visualizer | ❌ No |
-| User Generated Content | `MUSIC_VIDEO_TYPE_UGC` | Fan-made or unofficial | ❌ No |
-| Official-source music | `MUSIC_VIDEO_TYPE_OFFICIAL_SOURCE_MUSIC` | Official-source video search result | ❌ No |
+| User Generated Content | `MUSIC_VIDEO_TYPE_UGC` | Fan-made or unofficial | ✅ Yes |
+| Official-source music | `MUSIC_VIDEO_TYPE_OFFICIAL_SOURCE_MUSIC` | Official-source video search result | ✅ Yes |
 | Podcast Episode | `MUSIC_VIDEO_TYPE_PODCAST_EPISODE` | Audio podcast | ❌ No |
 
 All listed constants are parsed. `hasVideoContent` enables the video toggle
-only for `.omv`; `isSearchVideo` also includes `.ugc` and `.officialSourceMusic`.
+for `.omv`, `.ugc` and `.officialSourceMusic`, and search classifies the same
+types as videos. On 2026-12-11, YouTube Music's own `ytmusic-av-toggle` reported
+`selectedItemHasVideo` as true for one sampled track of each of those types and
+false for an `ATV` track (guest web session).
 
 **Implementation**: The `MusicVideoType` enum and parsing are implemented in:
 

@@ -8,6 +8,6 @@ enum MusicVideoType: String, Codable {
     case podcastEpisode = "MUSIC_VIDEO_TYPE_PODCAST_EPISODE"
 
     var hasVideoContent: Bool {
-        self == .omv
+        [.omv, .ugc, .officialSourceMusic].contains(self)
     }
 }

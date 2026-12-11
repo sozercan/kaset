@@ -182,12 +182,13 @@ The `MusicVideoType` enum classifies content:
 
 | Value | Enum Case | Has Video |
 |-------|-----------|-----------|
-| `MUSIC_VIDEO_TYPE_OMV` | `.omv` | ✅ Yes |
+| `MUSIC_VIDEO_TYPE_OMV` | `.omv` | ✅ Yes (official music video) |
+| `MUSIC_VIDEO_TYPE_UGC` | `.ugc` | ✅ Yes (user-uploaded video, such as a live performance) |
+| `MUSIC_VIDEO_TYPE_OFFICIAL_SOURCE_MUSIC` | `.officialSourceMusic` | ✅ Yes (official-source video) |
 | `MUSIC_VIDEO_TYPE_ATV` | `.atv` | ❌ No (audio track video) |
-| `MUSIC_VIDEO_TYPE_UGC` | `.ugc` | ❌ No (user-generated placeholder) |
 | `MUSIC_VIDEO_TYPE_PODCAST_EPISODE` | `.podcastEpisode` | ❌ No |
 
-Only Official Music Videos (OMV) have actual video content. ATV tracks show a static album art "video."
+These match YouTube Music's own Song/Video toggle, which reports `selectedItemHasVideo` for OMV, UGC and official-source videos and not for ATV tracks. ATV tracks show a static album art "video." The video window shows the playing recording: an ATV song with a companion video (the `counterpart` entry in the `next` response) does not enable the button, because Kaset does not switch recordings.
 
 **Files**:
 - [Sources/Kaset/Models/MusicVideoType.swift](../Sources/Kaset/Models/MusicVideoType.swift) — Enum definition with `hasVideoContent` property

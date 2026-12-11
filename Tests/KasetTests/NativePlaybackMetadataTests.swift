@@ -20,10 +20,13 @@ struct NativePlaybackMetadataTests {
         return song
     }
 
-    @Test("Only official music videos have video content; hasVideo is the fallback when the type is unknown")
+    @Test("Video types have video content, audio tracks and podcasts do not; hasVideo is the fallback when the type is unknown")
     func videoContentFollowsMusicVideoType() {
         #expect(Self.song("omv", type: .omv).hasVideoContent)
+        #expect(Self.song("ugc", type: .ugc).hasVideoContent)
+        #expect(Self.song("official-source", type: .officialSourceMusic).hasVideoContent)
         #expect(!Self.song("atv", type: .atv, hasVideo: true).hasVideoContent)
+        #expect(!Self.song("podcast", type: .podcastEpisode, hasVideo: true).hasVideoContent)
         #expect(Self.song("legacy", type: nil, hasVideo: true).hasVideoContent)
         #expect(!Self.song("unknown", type: nil).hasVideoContent)
     }
