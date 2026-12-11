@@ -149,6 +149,7 @@ final class MusicTransport {
             load.startAt = time
             player.binding = .loading(load)
         case .loaded:
+            player.webSync.startRecovery.retire()
             self.seekLoaded(to: time)
             return
         }
