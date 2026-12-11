@@ -221,6 +221,27 @@ struct NativePlaybackMetadataTests {
         #expect(self.harness.load?.startAt == 0)
     }
 
+    @Test("A seek after the video window closed on an ended track resumes from the seek position")
+    func seekAfterEndedVideoCloseResumesThere() async {
+        defer { self.harness.tearDown() }
+        await self.player.playQueue([Self.audioTrackWithVideo("a")], startingAt: 0)
+        self.harness.confirm()
+        self.player.showVideo = true
+        self.player.transport.syncVideoRecording()
+        self.harness.confirm(progress: 199)
+        self.harness.end()
+        #expect(await eventually { self.player.state == .ended })
+        self.player.showVideo = false
+        self.player.transport.syncVideoRecording()
+
+        await self.player.seek(to: 40)
+        #expect(self.player.state == .paused)
+        await self.player.resume()
+
+        #expect(self.harness.load?.videoId == "a")
+        #expect(self.harness.load?.startAt == 40)
+    }
+
     @Test("A gapless handoff while the video window is open plays the next song's video counterpart")
     func gaplessHandoffSelectsCounterpart() async {
         defer { self.harness.tearDown() }

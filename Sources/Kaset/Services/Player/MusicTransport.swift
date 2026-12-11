@@ -157,6 +157,9 @@ final class MusicTransport {
             return
         case .deferred:
             player.binding = .deferred(resumeAt: time)
+            if player.state == .ended {
+                player.state = .paused
+            }
         case var .loading(load):
             load.startAt = time
             player.binding = .loading(load)
