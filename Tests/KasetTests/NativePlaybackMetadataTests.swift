@@ -14,9 +14,15 @@ struct NativePlaybackMetadataTests {
     private static func song(_ id: String, type: MusicVideoType?, hasVideo: Bool = false, likeStatus: LikeStatus? = .indifferent) -> Song {
         var song = TestFixtures.makeSong(id: id, duration: 200)
         song.musicVideoType = type
-        song.hasVideo = hasVideo ? true : nil
+        song.hasVideo = hasVideo
         song.likeStatus = likeStatus
         song.feedbackTokens = FeedbackTokens(add: "add-\(id)", remove: "remove-\(id)")
+        return song
+    }
+
+    private static func unresolved(_ id: String, type: MusicVideoType?) -> Song {
+        var song = Self.song(id, type: type)
+        song.hasVideo = nil
         return song
     }
 
@@ -104,10 +110,75 @@ struct NativePlaybackMetadataTests {
     func missingVideoMetadataIsFetched() async {
         defer { self.harness.tearDown() }
         self.harness.client.playback.songResponses["untyped"] = Self.song("untyped", type: .omv)
-        await self.player.playQueue([Self.song("untyped", type: nil)], startingAt: 0)
+        await self.player.playQueue([Self.unresolved("untyped", type: nil)], startingAt: 0)
 
         #expect(await eventually { self.player.currentTrackHasVideo })
         #expect(self.harness.client.playback.getSongVideoIds == ["untyped"])
+    }
+
+    private static func audioTrackWithVideo(_ id: String) -> Song {
+        var song = Self.song(id, type: .atv, hasVideo: true)
+        song.videoCounterpartId = "\(id)-video"
+        return song
+    }
+
+    @Test("An audio track whose video counterpart is unknown fetches it once and enables video")
+    func unresolvedAudioTrackFetchesCounterpart() async {
+        defer { self.harness.tearDown() }
+        self.harness.client.playback.songResponses["a"] = Self.audioTrackWithVideo("a")
+        await self.player.playQueue([Self.unresolved("a", type: .atv), Self.song("b", type: .atv)], startingAt: 0)
+        #expect(!self.player.currentTrackHasVideo)
+        #expect(await eventually { self.player.currentTrackHasVideo })
+
+        await self.player.next()
+        #expect(!self.player.currentTrackHasVideo)
+        await self.player.playFromQueue(at: 0)
+
+        #expect(self.player.currentTrackHasVideo)
+        #expect(self.player.currentTrack?.videoCounterpartId == "a-video")
+        #expect(self.harness.client.playback.getSongVideoIds == ["a"])
+    }
+
+    @Test("Showing video on an audio track plays its video counterpart from the same position, and hiding it returns")
+    func showingVideoSwitchesRecording() async {
+        defer { self.harness.tearDown() }
+        await self.player.playQueue([Self.audioTrackWithVideo("a")], startingAt: 0)
+        self.harness.confirm(progress: 40)
+
+        self.player.showVideo = true
+        self.player.transport.syncVideoRecording()
+        #expect(self.harness.load?.videoId == "a-video")
+        #expect(self.harness.load?.startAt == 40)
+        #expect(self.harness.load?.wantsPlayback == true)
+
+        self.harness.confirm(progress: 40)
+        self.harness.confirm(progress: 45, duration: 210)
+        #expect(self.player.currentTrack?.videoId == "a")
+        #expect(self.player.state == .playing)
+        #expect(self.player.progress == 45)
+        #expect(self.player.duration == 210)
+        #expect(self.player.playbackStateVideoId == "a")
+        self.player.transport.syncVideoRecording()
+        #expect(self.harness.web.loads.map(\.videoId) == ["a", "a-video"])
+
+        self.player.showVideo = false
+        self.player.transport.syncVideoRecording()
+        #expect(self.harness.load?.videoId == "a")
+        #expect(self.harness.load?.startAt == 45)
+    }
+
+    @Test("Showing video keeps the recording for a track that is itself a video or has no counterpart")
+    func showingVideoKeepsOwnRecording() async {
+        defer { self.harness.tearDown() }
+        await self.player.playQueue([Self.song("omv", type: .omv), Self.song("atv", type: .atv)], startingAt: 0)
+        self.harness.confirm()
+        self.player.showVideo = true
+        self.player.transport.syncVideoRecording()
+
+        await self.player.playFromQueue(at: 1)
+        self.player.transport.syncVideoRecording()
+
+        #expect(self.harness.web.loads.map(\.videoId) == ["omv", "atv"])
     }
 
     @Test("A gapless handoff to a track without account metadata fetches its like and video state")

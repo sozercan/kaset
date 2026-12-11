@@ -92,7 +92,9 @@ On window resize:
 ```
 User clicks Video button
     → PlayerService.showVideo = true
-    → MainWindow.onChange() calls VideoWindowController.show()
+    → PlaybackWindows.onChange() calls MusicTransport.syncVideoRecording()
+      (loads the video counterpart when the track is an audio recording)
+    → PlaybackWindows.onChange() calls VideoWindowController.show()
     → VideoWindowController creates NSWindow + VideoPlayerWindow
     → SingletonPlayerWebView.updateDisplayMode(.video)
     → injectVideoModeCSS() extracts video to fullscreen container
@@ -188,7 +190,13 @@ The `MusicVideoType` enum classifies content:
 | `MUSIC_VIDEO_TYPE_ATV` | `.atv` | ❌ No (audio track video) |
 | `MUSIC_VIDEO_TYPE_PODCAST_EPISODE` | `.podcastEpisode` | ❌ No |
 
-These match YouTube Music's own Song/Video toggle, which reports `selectedItemHasVideo` for OMV, UGC and official-source videos and not for ATV tracks. ATV tracks show a static album art "video." The video window shows the playing recording: an ATV song with a companion video (the `counterpart` entry in the `next` response) does not enable the button, because Kaset does not switch recordings.
+These match YouTube Music's own Song/Video toggle, which reports `selectedItemHasVideo` for OMV, UGC and official-source videos and not for ATV tracks. ATV tracks show a static album art "video."
+
+### Video counterparts
+
+A song's audio recording (ATV) and its official music video (OMV) are separate videos. The `next` response for an ATV track lists the video under `playlistPanelVideoWrapperRenderer.counterpart`, and `SongMetadataParser` stores its ID as `Song.videoCounterpartId`. An ATV track with a counterpart enables the Video button.
+
+While the video window is open, `MusicTransport` plays the counterpart's video ID for the current track, from the same position, and returns to the audio recording when the window closes (`syncVideoRecording()`). The current track, queue entry, like status and scrobbling stay those of the song. See [ADR-0057](adr/0057-song-video-counterpart.md).
 
 **Files**:
 - [Sources/Kaset/Models/MusicVideoType.swift](../Sources/Kaset/Models/MusicVideoType.swift) — Enum definition with `hasVideoContent` property
@@ -202,9 +210,9 @@ Track becomes current (MusicTransport.begin)
     ├── updateVideoAvailability(Song.hasVideoContent)
     │   (musicVideoType when known, otherwise Song.hasVideo)
     │
-    └── Song lacks feedback tokens, a known like status, or video metadata
+    └── Song lacks feedback tokens, a known like status, or resolved video state
         └── fetchSongMetadata() for that play
-            └── musicVideoType parsed
+            └── musicVideoType and the video counterpart parsed
                 └── updateVideoAvailability() called again
 ```
 

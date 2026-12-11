@@ -81,5 +81,5 @@ rejects by load token, and WebKit's `pauseAllMediaPlayback(completionHandler:)`.
   `next` request returns, not when the page renders its player bar.
 - Lyrics highlighting depends on the state update cadence (about every 500 ms while playing). After
   a stall ends, the highlight can lag by up to one update.
-- Audio-track songs that have a companion video no longer enable the Video button. The video
-  window shows the playing recording, and Kaset does not switch a song to its companion video.
+- Audio-track songs that have a companion video no longer enable the Video button.
+  [ADR-0057](0057-song-video-counterpart.md) restores it by playing the companion video.

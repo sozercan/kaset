@@ -207,7 +207,7 @@ enum MusicItemParser {
             thumbnailURL: song.thumbnailURL, videoId: song.videoId, isPlayable: song.isPlayable, hasVideo: song.hasVideo,
             musicVideoType: song.musicVideoType, likeStatus: song.likeStatus, isInLibrary: song.isInLibrary,
             feedbackTokens: song.feedbackTokens, isExplicit: song.isExplicit, playlistSetVideoId: song.playlistSetVideoId,
-            audioTrackVideoId: song.audioTrackVideoId
+            audioTrackVideoId: song.audioTrackVideoId, videoCounterpartId: song.videoCounterpartId
         )
     }
 }

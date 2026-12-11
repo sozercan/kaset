@@ -1350,7 +1350,7 @@ are listed separately in the same row.
 | Account menu | Not implemented | No `account/account_menu` caller or parser; account selection uses the implemented `account/accounts_list` endpoint |
 | Uploaded albums/artists | Not implemented | Their issued browse routes return signed-in empty states; Uploaded Songs is implemented separately |
 | Recap | Not implemented | No Recap page or parser |
-| Audio/video counterpart switch | Not implemented | The existing video button changes presentation, not the recording |
+| Audio/video counterpart switch | Implemented | The video window plays an audio track's `counterpart` video from the `next` response (ADR-0057) |
 
 The initial probes ran on 2026-09-04 in guest mode before an authentication
 export was available. Later Speed dial and account discovery used the saved web
@@ -1615,8 +1615,9 @@ signed-in `next` request for a single video ID (`isAudioOnly=true`, no playlist)
 returned the current row as a `playlistPanelVideoWrapperRenderer` whose
 `counterpart[0].counterpartRenderer.playlistPanelVideoRenderer` carried the other
 recording: the `ATV` track listed its `OMV` video and the `OMV` video listed its
-`ATV` track. Kaset reads only `primaryRenderer`. A recording switch remains
-unimplemented.
+`ATV` track. `SongMetadataParser` reads the counterpart of an `ATV` row as
+`Song.videoCounterpartId`, and the video window plays it
+([ADR-0057](adr/0057-song-video-counterpart.md)).
 
 ### Radio queue filters
 
