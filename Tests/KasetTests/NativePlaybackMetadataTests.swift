@@ -167,6 +167,20 @@ struct NativePlaybackMetadataTests {
         #expect(self.harness.load?.startAt == 45)
     }
 
+    @Test("A video counterpart found while the video window is open replaces the audio recording")
+    func counterpartFoundWhileShowingVideo() async {
+        defer { self.harness.tearDown() }
+        self.harness.client.playback.songResponses["a"] = Self.audioTrackWithVideo("a")
+        self.player.presentation.videoWindowDidOpen()
+        self.player.showVideo = true
+
+        await self.player.playQueue([Self.unresolved("a", type: .atv)], startingAt: 0)
+
+        #expect(await eventually { self.harness.load?.videoId == "a-video" })
+        #expect(self.player.showVideo)
+        #expect(self.harness.web.loads.map(\.videoId) == ["a", "a-video"])
+    }
+
     @Test("Showing video keeps the recording for a track that is itself a video or has no counterpart")
     func showingVideoKeepsOwnRecording() async {
         defer { self.harness.tearDown() }

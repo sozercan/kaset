@@ -36,8 +36,9 @@ The toggle is also labelled in the UI language.
   non-video types so the fetch resolves them.
 - While `PlayerService.showVideo` is on, `MusicTransport` loads the counterpart's video ID for the
   current track in place of the track's own. `syncVideoRecording()` reloads at the current position
-  when the video window opens or closes, keeping the play/pause intent. The current track, the queue
-  entry, the like status and scrobbling stay those of the song.
+  when the video window opens or closes, and when a `next` response resolves a counterpart while
+  the window is open, keeping the play/pause intent. The current track, the queue entry, the like
+  status and scrobbling stay those of the song.
 - `MusicWebSync` reports a counterpart's playback state under the song's video ID, so progress,
   scrobbling and lyrics keep following the current track.
 

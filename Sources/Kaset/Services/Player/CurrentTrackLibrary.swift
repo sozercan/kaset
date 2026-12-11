@@ -205,6 +205,7 @@ final class CurrentTrackLibrary {
                 return merged
             }
         }
+        player.transport.syncVideoRecording()
         player.session.save()
         return fetched
     }
