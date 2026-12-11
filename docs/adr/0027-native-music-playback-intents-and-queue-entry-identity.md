@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted
+Accepted. The mechanism was simplified as described in "Amendment: identity
+instead of counters" below; the guarantees are unchanged.
 
 ## Context
 
@@ -163,3 +164,37 @@ persistence is not needed.
   claim that a requested video ID proves ready physical media. Authoritative
   requested/in-flight/observed media readiness and pending-control routing remain
   a separate follow-up concern.
+
+## Amendment: identity instead of counters
+
+The playback engine rewrite kept every guarantee above but dropped the
+monotonically increasing counters, epochs, and sequence numbers.
+
+- `MusicPlaybackIntent` is an opaque value with a random identity.
+  `PlayerService.beginMusicPlaybackIntent()` replaces the current intent, and
+  async work checks `acceptsMusicPlaybackIntent(_:)` by equality after each
+  suspension. Reservations (`MusicPlaybackReservation`) carry their own
+  identity plus the intent, queue context, queue entry, and video they were
+  taken against.
+- Queue-only work captures `queueContext`, a UUID that is replaced whenever the
+  queue is replaced. Mix continuations compare both the queue context and the
+  continuation they started from.
+- Long-running work is held in a single task per concern (mix continuation,
+  Smart Shuffle fill, metadata enrichment, web handoff, injection retry,
+  metadata refresh) and cancelled on replacement. Equality checks remain the
+  correctness boundary; cancellation only saves work.
+- The queue is a value type, `PlaybackQueue`, holding `QueueEntry` rows, the
+  current index, and the pre-shuffle order. `PlayerService.playingEntryID`
+  names the occurrence that owns playback, so duplicates stay distinct.
+- Remote commands are stamped with their issue time when captured. A command
+  issued before the current intent is dropped, and the intent a remote command
+  starts inherits that command's issue time, so commands queued together still
+  apply in order.
+- Rating and library mutations are serialized per account and video by
+  chaining each request on the previous one. Each success records the
+  confirmed state for that account and video; a failure reverts to the last
+  confirmed state, or to the baseline captured at submission. Confirmed state is
+  discarded when the account session changes.
+- Undo/redo keeps up to ten value snapshots of the queue, the owning entry or
+  detached track with its clock, the shuffle mode, and the mix continuation.
+  A snapshot is restored only while the intent that requested it is current.

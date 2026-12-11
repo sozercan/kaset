@@ -1,5 +1,3 @@
-// MARK: - YouTubeWatchPlaybackLifecycle
-
 @MainActor
 enum YouTubeWatchPlaybackLifecycle {
     static func presentSurface(
@@ -21,7 +19,7 @@ enum YouTubeWatchPlaybackLifecycle {
             )
         }
         player.setUpNext(data.related)
-        player.setChapters(data.chapters)
+        player.options.setChapters(data.chapters)
         player.activeInlineVideoId = video.videoId
     }
 
@@ -32,6 +30,6 @@ enum YouTubeWatchPlaybackLifecycle {
     ) {
         guard player.currentVideo?.videoId == videoId else { return }
         player.setUpNext(data.related)
-        player.setChapters(data.chapters)
+        player.options.setChapters(data.chapters)
     }
 }

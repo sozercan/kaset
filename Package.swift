@@ -1,5 +1,4 @@
 // swift-tools-version: 6.2
-// The swift-tools-version declares the minimum version of Swift required to build this package.
 
 import PackageDescription
 
@@ -15,6 +14,10 @@ let package = Package(
             targets: ["Kaset"]
         ),
         .executable(
+            name: "KasetSafariExtension",
+            targets: ["KasetSafariExtension"]
+        ),
+        .executable(
             name: "api-explorer",
             targets: ["APIExplorer"]
         ),
@@ -23,7 +26,6 @@ let package = Package(
         .package(url: "https://github.com/sparkle-project/Sparkle", from: "2.8.1"),
     ],
     targets: [
-        // Main app executable
         .executableTarget(
             name: "Kaset",
             dependencies: [
@@ -33,10 +35,8 @@ let package = Package(
             exclude: [
                 "Resources/AppIcon.icon",
                 "Resources/kaset.icns",
-                // The checked-in .lproj files are the SwiftPM/Xcode 26 runtime
-                // resources. build-app.sh compiles the source catalog for the
-                // packaged app to avoid duplicate .strings outputs in SwiftPM.
                 "Resources/Localizable.xcstrings",
+                "Resources/AppShortcuts.xcstrings",
             ],
             resources: [
                 .process("Resources/Assets.xcassets"),
@@ -66,7 +66,16 @@ let package = Package(
                 .enableExperimentalFeature("StrictConcurrency"),
             ]
         ),
-        // API Explorer CLI tool
+        .executableTarget(
+            name: "KasetSafariExtension",
+            swiftSettings: [
+                .swiftLanguageMode(.v6),
+            ],
+            linkerSettings: [
+                .unsafeFlags(["-Xlinker", "-e", "-Xlinker", "_NSExtensionMain"]),
+                .linkedFramework("SafariServices"),
+            ]
+        ),
         .executableTarget(
             name: "APIExplorer",
             dependencies: ["YouTubeAskCore"],
@@ -79,7 +88,6 @@ let package = Package(
             dependencies: ["APIExplorer"],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
-        // Shared Foundation-only YouTube Ask parsing and safety core
         .target(
             name: "YouTubeAskCore",
             swiftSettings: [
@@ -87,7 +95,6 @@ let package = Package(
                 .enableExperimentalFeature("StrictConcurrency"),
             ]
         ),
-        // Unit tests for the shared YouTube Ask core
         .testTarget(
             name: "YouTubeAskCoreTests",
             dependencies: ["YouTubeAskCore"],
@@ -98,27 +105,9 @@ let package = Package(
                 .swiftLanguageMode(.v6),
             ]
         ),
-        // Unit tests
         .testTarget(
             name: "KasetTests",
             dependencies: ["Kaset"],
-            // Tests for Apple-Intelligence-powered features are excluded
-            // because the underlying APIs are macOS 26+ only and Swift
-            // Testing's `@Test` / `@Suite` macros do not compose with
-            // `@available(macOS 26, *)`.
-            exclude: [
-                "AIErrorHandlerTests.swift",
-                "AIToolTests.swift",
-                "CommandBarViewModelTests.swift",
-                "CommandExecutorTests.swift",
-                "CommandIntentParserTests.swift",
-                "FoundationModelsOptimizedPromptIntegrationTests.swift",
-                "FoundationModelsPromptLibraryTests.swift",
-                "FoundationModelsServiceTests.swift",
-                "FoundationModelsTests.swift",
-                "MusicIntentIntegrationTests.swift",
-                "MusicIntentTests.swift",
-            ],
             resources: [
                 .process("Fixtures"),
             ],

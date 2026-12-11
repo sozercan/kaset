@@ -1,8 +1,6 @@
 import Foundation
 import Observation
-import YouTubeAskCore
 
-/// Owns one watch-scoped Ask Gemini conversation and every task that can mutate it.
 @MainActor
 @Observable
 final class YouTubeAskViewModel {
@@ -12,35 +10,32 @@ final class YouTubeAskViewModel {
         case sending
     }
 
-    enum AccessibilityAnnouncement: Equatable {
-        case responseReady
-        case newChatReady
+    struct Announcement: Equatable {
+        enum Kind: Equatable {
+            case responseReady
+            case newChatReady
+        }
+
+        let kind: Kind
+        var id = UUID()
     }
 
     let videoID: String
     let client: any YouTubeClientProtocol
-
     private(set) var isAvailable = false
     private(set) var isExpanded = false
     private(set) var activity: Activity = .idle
     private(set) var conversation: YouTubeAskConversation?
     private(set) var presentationError: YouTubeAskPresentationError?
     private(set) var requiresNewChat = false
-    private(set) var accessibilityAnnouncement: AccessibilityAnnouncement?
-    private(set) var accessibilityAnnouncementSequence = 0
+    private(set) var accessibilityAnnouncement: Announcement?
     var inputText = ""
-
     private var bootstrap: YouTubeAskBootstrap?
-    private var operationGeneration: UInt64 = 0
     @ObservationIgnored private var requestTask: Task<Void, Never>?
 
     init(videoID: String, client: any YouTubeClientProtocol) {
         self.videoID = videoID
         self.client = client
-    }
-
-    deinit {
-        self.requestTask?.cancel()
     }
 
     var messages: [YouTubeAskMessage] {
@@ -64,33 +59,24 @@ final class YouTubeAskViewModel {
     }
 
     var acceptsFreeTextInput: Bool {
-        !self.isBusy
-            && !self.requiresNewChat
-            && self.conversation?.canSubmitFreeText == true
+        !self.isBusy && !self.requiresNewChat && self.conversation?.canSubmitFreeText == true
     }
 
     var canSubmitInput: Bool {
-        let trimmedInput = self.inputText.trimmingCharacters(in: .whitespacesAndNewlines)
-        return self.acceptsFreeTextInput
-            && !trimmedInput.isEmpty
-            && trimmedInput.count <= YouTubeAskLimits.maximumUserInputCharacters
-            && trimmedInput.utf8.count <= YouTubeAskLimits.maximumUserInputBytes
+        self.acceptsFreeTextInput && YouTubeAskConversation.isValidInput(self.inputText.trimmingCharacters(in: .whitespacesAndNewlines))
     }
 
-    /// Replaces all prior state with a fresh watch-page bootstrap. The toolbar
-    /// action remains hidden until eligibility is known, and presenting the panel
-    /// materializes it lazily.
     func seed(_ bootstrap: YouTubeAskBootstrap?) {
-        self.cancelCurrentOperation()
+        self.cancelAndDiscard()
         self.bootstrap = bootstrap
-        self.conversation = nil
         self.isAvailable = bootstrap != nil
-        self.isExpanded = false
-        self.activity = .idle
-        self.presentationError = nil
-        self.requiresNewChat = false
-        self.accessibilityAnnouncement = nil
-        self.inputText = ""
+    }
+
+    func cancelAndDiscard() {
+        self.requestTask?.cancel()
+        self.requestTask = nil
+        (self.bootstrap, self.conversation, self.presentationError, self.accessibilityAnnouncement) = (nil, nil, nil, nil)
+        (self.isAvailable, self.isExpanded, self.requiresNewChat, self.activity, self.inputText) = (false, false, false, .idle, "")
     }
 
     func toggleExpanded() {
@@ -100,310 +86,109 @@ final class YouTubeAskViewModel {
     func setExpanded(_ expanded: Bool) {
         guard self.isAvailable else { return }
         self.isExpanded = expanded
-        if expanded {
-            self.prepareInitialConversationIfNeeded()
+        guard expanded, self.conversation == nil, !self.isBusy, let bootstrap = self.bootstrap else { return }
+        self.run(.preparing) {
+            try await self.client.loadAskConversation(from: bootstrap)
+        } onSuccess: { conversation in
+            self.bootstrap = nil
+            self.conversation = conversation
+        } onFailure: { error in
+            (self.bootstrap, self.conversation, self.requiresNewChat) = (nil, nil, true)
+            self.presentationError = Self.presentation(error, preparing: true)
         }
     }
 
-    func selectSuggestion(id suggestionID: YouTubeAskSuggestion.ID) {
-        guard !self.isBusy,
-              !self.requiresNewChat,
-              let conversation = self.conversation,
-              let pendingConversation = conversation.appendingUserTurn(for: suggestionID)
-        else {
-            return
-        }
-
-        self.presentationError = nil
-        self.inputText = ""
-        self.conversation = pendingConversation
-        let generation = self.beginOperation(.sending)
-        let client = self.client
-
-        self.requestTask = Task { @MainActor [weak self, client, pendingConversation] in
-            do {
-                let nextConversation = try await client.continueAskConversation(
-                    pendingConversation,
-                    selecting: suggestionID
-                )
-                guard let self, self.operationGeneration == generation else { return }
-                self.conversation = nextConversation
-                self.requiresNewChat = false
-                self.presentationError = nil
-                self.inputText = ""
-                self.finishOperation(generation: generation)
-                self.publishAnnouncement(.responseReady)
-            } catch is CancellationError {
-                guard let self, self.operationGeneration == generation else { return }
-                if Task.isCancelled {
-                    self.finishOperation(generation: generation)
-                    return
-                }
-                self.failSubmission(
-                    pendingConversation: pendingConversation,
-                    error: YouTubeAskClientError.sessionChanged,
-                    generation: generation
-                )
-            } catch {
-                guard let self, self.operationGeneration == generation else { return }
-                self.failSubmission(
-                    pendingConversation: pendingConversation,
-                    error: error,
-                    generation: generation
-                )
-            }
-        }
+    func selectSuggestion(id: UUID) {
+        guard let pending = self.beginTurn({ $0.appendingUserTurn(for: id) }) else { return }
+        self.send(pending) { try await self.client.continueAskConversation(pending, selecting: id) }
     }
 
     func submitInput(playerOffsetMilliseconds: Int64) {
-        guard !self.isBusy,
-              !self.requiresNewChat,
-              let conversation = self.conversation,
-              let pendingConversation = conversation.appendingUserTurn(text: self.inputText),
-              let submittedText = pendingConversation.messages.last?.text
-        else {
-            return
-        }
-
-        self.presentationError = nil
-        self.inputText = ""
-        self.conversation = pendingConversation
-        let generation = self.beginOperation(.sending)
-        let client = self.client
-
-        self.requestTask = Task { @MainActor [weak self, client, pendingConversation] in
-            do {
-                let nextConversation = try await client.continueAskConversation(
-                    pendingConversation,
-                    submitting: submittedText,
-                    playerOffsetMilliseconds: playerOffsetMilliseconds
-                )
-                guard let self, self.operationGeneration == generation else { return }
-                self.conversation = nextConversation
-                self.requiresNewChat = false
-                self.presentationError = nil
-                self.finishOperation(generation: generation)
-                self.publishAnnouncement(.responseReady)
-            } catch is CancellationError {
-                guard let self, self.operationGeneration == generation else { return }
-                if Task.isCancelled {
-                    self.finishOperation(generation: generation)
-                    return
-                }
-                self.failSubmission(
-                    pendingConversation: pendingConversation,
-                    error: YouTubeAskClientError.sessionChanged,
-                    generation: generation
-                )
-            } catch {
-                guard let self, self.operationGeneration == generation else { return }
-                self.failSubmission(
-                    pendingConversation: pendingConversation,
-                    error: error,
-                    generation: generation
-                )
-            }
+        guard let pending = self.beginTurn({ $0.appendingUserTurn(text: self.inputText) }), let text = pending.messages.last?.text else { return }
+        self.send(pending) {
+            try await self.client.continueAskConversation(pending, submitting: text, playerOffsetMilliseconds: playerOffsetMilliseconds)
         }
     }
 
-    /// Prepares a fresh bootstrap and conversation transactionally. A usable
-    /// current conversation stays visible unless the new one is fully ready.
     func startNewChat() {
         guard self.canStartNewChat, !self.isBusy else { return }
-
-        self.presentationError = nil
-        let generation = self.beginOperation(.preparing)
-        let client = self.client
-        let videoID = self.videoID
-
-        self.requestTask = Task { @MainActor [weak self, client, videoID] in
-            do {
-                let page = try await client.getWatchPage(videoId: videoID)
-                guard let bootstrap = page.askBootstrap else {
-                    throw YouTubeAskClientError.unavailable
-                }
-                let newConversation = try await client.loadAskConversation(from: bootstrap)
-                guard let self, self.operationGeneration == generation else { return }
-
-                self.bootstrap = nil
-                self.conversation = newConversation
-                self.isAvailable = true
-                self.requiresNewChat = false
-                self.presentationError = nil
-                self.inputText = ""
-                self.finishOperation(generation: generation)
-                self.publishAnnouncement(.newChatReady)
-            } catch is CancellationError {
-                guard let self, self.operationGeneration == generation else { return }
-                if Task.isCancelled {
-                    self.finishOperation(generation: generation)
-                    return
-                }
-                self.failNewChat(
-                    error: YouTubeAskClientError.sessionChanged,
-                    generation: generation
-                )
-            } catch {
-                guard let self, self.operationGeneration == generation else { return }
-                self.failNewChat(error: error, generation: generation)
+        self.run(.preparing) {
+            guard let bootstrap = try await self.client.getWatchPage(videoId: self.videoID).askBootstrap else {
+                throw YouTubeAskClientError.unavailable
             }
+            return try await self.client.loadAskConversation(from: bootstrap)
+        } onSuccess: { conversation in
+            (self.bootstrap, self.conversation, self.isAvailable, self.inputText) = (nil, conversation, true, "")
+            self.accessibilityAnnouncement = Announcement(kind: .newChatReady)
+        } onFailure: { error in
+            if Self.invalidatesSession(error) {
+                (self.bootstrap, self.requiresNewChat) = (nil, true)
+                self.conversation = self.conversation?.discardingOpaqueState()
+            }
+            self.presentationError = Self.presentation(error, preparing: true)
         }
     }
 
-    /// Cancels in-flight work and removes all visible and opaque conversation
-    /// state. Called when the watch route or its account/auth scope goes away.
-    func cancelAndDiscard() {
-        self.cancelCurrentOperation()
-        self.bootstrap = nil
-        self.conversation = nil
-        self.isAvailable = false
-        self.isExpanded = false
-        self.activity = .idle
-        self.presentationError = nil
-        self.requiresNewChat = false
-        self.accessibilityAnnouncement = nil
+    private func beginTurn(_ append: (YouTubeAskConversation) -> YouTubeAskConversation?) -> YouTubeAskConversation? {
+        guard !self.isBusy, !self.requiresNewChat, let pending = self.conversation.flatMap(append) else { return nil }
         self.inputText = ""
+        self.conversation = pending
+        return pending
     }
 
-    private func prepareInitialConversationIfNeeded() {
-        guard self.conversation == nil,
-              !self.isBusy,
-              let bootstrap = self.bootstrap
-        else {
-            return
-        }
-
-        self.presentationError = nil
-        let generation = self.beginOperation(.preparing)
-        let client = self.client
-
-        self.requestTask = Task { @MainActor [weak self, client, bootstrap] in
-            do {
-                let conversation = try await client.loadAskConversation(from: bootstrap)
-                guard let self, self.operationGeneration == generation else { return }
-                self.bootstrap = nil
-                self.conversation = conversation
-                self.requiresNewChat = false
-                self.presentationError = nil
-                self.finishOperation(generation: generation)
-            } catch is CancellationError {
-                guard let self, self.operationGeneration == generation else { return }
-                if Task.isCancelled {
-                    self.finishOperation(generation: generation)
-                    return
-                }
-                self.failInitialPreparation(
-                    error: YouTubeAskClientError.sessionChanged,
-                    generation: generation
-                )
-            } catch {
-                guard let self, self.operationGeneration == generation else { return }
-                self.failInitialPreparation(error: error, generation: generation)
-            }
+    private func send(_ pending: YouTubeAskConversation, _ work: @escaping @MainActor () async throws -> YouTubeAskConversation) {
+        self.run(.sending, work) { conversation in
+            self.conversation = conversation
+            self.accessibilityAnnouncement = Announcement(kind: .responseReady)
+        } onFailure: { error in
+            (self.bootstrap, self.requiresNewChat) = (nil, true)
+            self.conversation = pending.discardingOpaqueState()
+            self.presentationError = Self.presentation(error, preparing: false)
         }
     }
 
-    private func failInitialPreparation(error: any Error, generation: UInt64) {
-        self.bootstrap = nil
-        self.conversation = nil
-        self.requiresNewChat = true
-        self.presentationError = Self.presentationError(for: error, duringPreparation: true)
-        self.finishOperation(generation: generation)
-    }
-
-    private func failSubmission(
-        pendingConversation: YouTubeAskConversation,
-        error: any Error,
-        generation: UInt64
+    private func run(
+        _ activity: Activity,
+        _ work: @escaping @MainActor () async throws -> YouTubeAskConversation,
+        onSuccess: @escaping @MainActor (YouTubeAskConversation) -> Void,
+        onFailure: @escaping @MainActor (any Error) -> Void
     ) {
-        self.bootstrap = nil
-        self.conversation = pendingConversation.discardingOpaqueState()
-        self.requiresNewChat = true
-        self.presentationError = Self.presentationError(for: error, duringPreparation: false)
-        self.finishOperation(generation: generation)
-    }
-
-    private func failNewChat(error: any Error, generation: UInt64) {
-        if Self.invalidatesExistingSession(error) {
-            self.bootstrap = nil
-            self.conversation = self.conversation?.discardingOpaqueState()
-            self.requiresNewChat = true
-        }
-        self.presentationError = Self.presentationError(for: error, duringPreparation: true)
-        self.finishOperation(generation: generation)
-    }
-
-    private func beginOperation(_ activity: Activity) -> UInt64 {
-        self.operationGeneration &+= 1
-        self.activity = activity
-        return self.operationGeneration
-    }
-
-    private func finishOperation(generation: UInt64) {
-        guard self.operationGeneration == generation else { return }
-        self.requestTask = nil
-        self.activity = .idle
-    }
-
-    private func cancelCurrentOperation() {
-        self.operationGeneration &+= 1
         self.requestTask?.cancel()
-        self.requestTask = nil
+        self.presentationError = nil
+        self.activity = activity
+        self.requestTask = Task {
+            do {
+                let conversation = try await work()
+                guard !Task.isCancelled else { return }
+                self.requiresNewChat = false
+                onSuccess(conversation)
+            } catch {
+                guard !Task.isCancelled else { return }
+                onFailure(error is CancellationError ? YouTubeAskClientError.sessionChanged : error)
+            }
+            self.activity = .idle
+            self.requestTask = nil
+        }
     }
 
-    private func publishAnnouncement(_ announcement: AccessibilityAnnouncement) {
-        self.accessibilityAnnouncement = announcement
-        self.accessibilityAnnouncementSequence &+= 1
+    private static func presentation(_ error: any Error, preparing: Bool) -> YouTubeAskPresentationError {
+        if self.isAuthentication(error) {
+            return .authentication
+        }
+        if error as? YouTubeAskClientError == .rateLimited {
+            return .rateLimited
+        }
+        return preparing ? .preparation : .restartRequired
     }
 
-    private static func presentationError(
-        for error: any Error,
-        duringPreparation: Bool
-    ) -> YouTubeAskPresentationError {
-        if let askError = error as? YouTubeAskClientError {
-            switch askError {
-            case .authenticationRequired:
-                return .authentication
-            case .rateLimited:
-                return .rateLimited
-            case .sessionChanged:
-                return duringPreparation ? .preparation : .restartRequired
-            case .responseTooLarge, .invalidResponse, .unavailable:
-                return duringPreparation ? .preparation : .restartRequired
-            }
-        }
-
-        if let apiError = error as? YTMusicError {
-            switch apiError {
-            case .authExpired, .notAuthenticated:
-                return .authentication
-            default:
-                return duringPreparation ? .preparation : .restartRequired
-            }
-        }
-
-        return duringPreparation ? .preparation : .restartRequired
+    private static func invalidatesSession(_ error: any Error) -> Bool {
+        self.isAuthentication(error) || error as? YouTubeAskClientError == .sessionChanged
     }
 
-    private static func invalidatesExistingSession(_ error: any Error) -> Bool {
-        if let askError = error as? YouTubeAskClientError {
-            switch askError {
-            case .authenticationRequired, .sessionChanged:
-                return true
-            case .rateLimited, .responseTooLarge, .invalidResponse, .unavailable:
-                return false
-            }
+    private static func isAuthentication(_ error: any Error) -> Bool {
+        switch error {
+        case YouTubeAskClientError.authenticationRequired, YTMusicError.authExpired, YTMusicError.notAuthenticated: true
+        default: false
         }
-
-        if let apiError = error as? YTMusicError {
-            switch apiError {
-            case .authExpired, .notAuthenticated:
-                return true
-            default:
-                return false
-            }
-        }
-
-        return false
     }
 }

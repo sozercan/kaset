@@ -1,79 +1,37 @@
 import SwiftUI
 
-/// Sidebar navigation for the main window, styled like Apple Music.
 struct Sidebar: View {
-    private enum SidebarSelection: Hashable {
-        case navigation(NavigationItem)
-        case pinned(SidebarPinnedItem)
-    }
-
-    @Binding var selection: NavigationItem?
-    @Binding var pinnedSelection: SidebarPinnedItem?
-    let client: any YTMusicClientProtocol
-    var onReselectNavigationItem: ((NavigationItem) -> Void)?
-    var onReselectPinnedItem: ((SidebarPinnedItem) -> Void)?
+    let model: MainWindowModel
     @Environment(AuthService.self) private var authService
     @Environment(PlayerService.self) private var playerService
-    @Environment(SidebarPinnedItemsManager.self) private var sidebarPinnedItemsManager
+    @Environment(SidebarPinnedItemsManager.self) private var pinnedItems
     @Environment(PodcastsAvailabilityService.self) private var podcastsAvailability
     @State private var isCreatingPlaylist = false
     @State private var isHoveringPlaylistsHeader = false
 
     var body: some View {
         List {
-            // Main navigation
             Section {
-                self.navigationRow(.search)
-                    .accessibilityIdentifier(AccessibilityID.Sidebar.searchItem)
-
-                self.navigationRow(.home)
-                    .accessibilityIdentifier(AccessibilityID.Sidebar.homeItem)
+                self.rows([.search, .home])
             }
-
-            // Discover section
             Section(String(localized: "Discover")) {
-                self.navigationRow(.explore)
-                    .accessibilityIdentifier(AccessibilityID.Sidebar.exploreItem)
-
-                self.navigationRow(.charts)
-                    .accessibilityIdentifier(AccessibilityID.Sidebar.chartsItem)
-
-                self.navigationRow(.moodsAndGenres)
-                    .accessibilityIdentifier(AccessibilityID.Sidebar.moodsAndGenresItem)
-
-                self.navigationRow(.newReleases)
-                    .accessibilityIdentifier(AccessibilityID.Sidebar.newReleasesItem)
-
+                self.rows([.explore, .charts, .moodsAndGenres, .newReleases])
                 if self.podcastsAvailability.availability != .unavailable {
-                    self.navigationRow(.podcasts)
-                        .accessibilityIdentifier(AccessibilityID.Sidebar.podcastsItem)
+                    self.rows([.podcasts])
                 }
             }
-
-            if self.hasPersonalAccount {
-                // Collection section
+            if self.authService.hasPersonalAccount {
                 Section(String(localized: "Collection")) {
-                    self.navigationRow(.library)
-                        .accessibilityIdentifier(AccessibilityID.Sidebar.libraryItem)
-
-                    self.navigationRow(.likedMusic)
-                        .accessibilityIdentifier(AccessibilityID.Sidebar.likedMusicItem)
-
-                    self.navigationRow(.history)
-                        .accessibilityIdentifier(AccessibilityID.Sidebar.historyItem)
+                    self.rows([.library, .likedMusic, .history])
                 }
-            }
-
-            if self.hasPersonalAccount {
                 Section {
-                    ForEach(self.sidebarPinnedItemsManager.items) { item in
-                        self.sidebarPinnedRow(item)
+                    ForEach(self.pinnedItems.items) { item in
+                        self.row(item.title, item.systemImage, route: .pinned(item))
+                            .contextMenu { self.pinnedMenu(item) }
                     }
-                    .onMove { source, destination in
-                        self.sidebarPinnedItemsManager.move(from: source, to: destination)
-                    }
+                    .onMove { self.pinnedItems.move(from: $0, to: $1) }
                 } header: {
-                    self.playlistsSectionHeader
+                    self.playlistsHeader
                 }
             }
         }
@@ -81,84 +39,55 @@ struct Sidebar: View {
         .compatTranslucentSidebar()
         .accessibilityIdentifier(AccessibilityID.Sidebar.container)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            // Source toggle + profile section at bottom (shared with YouTubeSidebar)
             SidebarFooterView()
         }
         .navigationSplitViewColumnWidth(min: 200, ideal: 220, max: 300)
     }
 
-    private var hasPersonalAccount: Bool {
-        self.authService.hasPersonalAccount
-    }
-
-    private var currentSidebarSelection: SidebarSelection? {
-        if let pinnedSelection {
-            return .pinned(pinnedSelection)
-        }
-
-        if let selection {
-            return .navigation(selection)
-        }
-
-        return nil
-    }
-
-    private func navigationRow(_ item: NavigationItem) -> some View {
-        KasetSidebarRow(
-            title: item.displayName,
-            systemImage: item.icon,
-            isSelected: self.currentSidebarSelection == .navigation(item)
-        ) {
-            self.selectNavigationItem(item)
+    private func rows(_ items: [NavigationItem]) -> some View {
+        ForEach(items) { item in
+            self.row(item.displayName, item.icon, route: .item(item))
+                .accessibilityIdentifier(item.accessibilityID)
         }
     }
 
-    private func selectNavigationItem(_ item: NavigationItem) {
-        let newSelection = SidebarSelection.navigation(item)
-        if self.currentSidebarSelection == newSelection {
-            self.onReselectNavigationItem?(item)
-            HapticService.navigation()
-            return
+    private func row(_ title: String, _ systemImage: String, route: MusicRoute) -> some View {
+        KasetSidebarRow(title: title, systemImage: systemImage, isSelected: self.model.musicRoute == route) {
+            self.model.select(route)
         }
-        self.selection = item
-        self.pinnedSelection = nil
-        HapticService.navigation()
     }
 
-    private func selectPinnedItem(_ item: SidebarPinnedItem) {
-        let newSelection = SidebarSelection.pinned(item)
-        if self.currentSidebarSelection == newSelection {
-            self.onReselectPinnedItem?(item)
-            HapticService.navigation()
-            return
+    @ViewBuilder
+    private func pinnedMenu(_ item: SidebarPinnedItem) -> some View {
+        Button(String(localized: "Move Up"), systemImage: "chevron.up") { self.pinnedItems.moveUp(contentId: item.contentId) }
+        Button(String(localized: "Move Down"), systemImage: "chevron.down") { self.pinnedItems.moveDown(contentId: item.contentId) }
+        Button(String(localized: "Move to Top"), systemImage: "arrow.up.to.line") { self.pinnedItems.moveToTop(contentId: item.contentId) }
+        Button(String(localized: "Move to End"), systemImage: "arrow.down.to.line") { self.pinnedItems.moveToEnd(contentId: item.contentId) }
+        Divider()
+        Button(String(localized: "Remove from Sidebar"), systemImage: "sidebar.left", role: .destructive) {
+            if case let .pinned(selected) = self.model.musicRoute, selected.contentId == item.contentId {
+                self.model.musicRoute = nil
+            }
+            self.pinnedItems.remove(contentId: item.contentId)
         }
-        self.selection = nil
-        self.pinnedSelection = item
-        HapticService.navigation()
     }
 
-    private var playlistsSectionHeader: some View {
+    private var playlistsHeader: some View {
         HStack {
             Text(String(localized: "Playlists"))
-
             Spacer()
-
             if self.isCreatingPlaylist {
                 ProgressView()
                     .controlSize(.small)
                     .padding(.trailing, 8)
             } else {
-                Button {
-                    self.presentCreatePlaylistDialog()
-                } label: {
-                    Image(systemName: "plus")
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(.secondary)
-                .opacity(self.isHoveringPlaylistsHeader ? 1 : 0)
-                .padding(.trailing, 8)
-                .help(String(localized: "Create Playlist"))
-                .accessibilityLabel(String(localized: "Create Playlist"))
+                Button(String(localized: "Create Playlist"), systemImage: "plus", action: self.createPlaylist)
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.secondary)
+                    .opacity(self.isHoveringPlaylistsHeader ? 1 : 0)
+                    .padding(.trailing, 8)
+                    .help(String(localized: "Create Playlist"))
             }
         }
         .onHover { hovering in
@@ -168,14 +97,13 @@ struct Sidebar: View {
         }
     }
 
-    private func presentCreatePlaylistDialog() {
+    private func createPlaylist() {
         guard !self.isCreatingPlaylist else { return }
-        let owner = self.playerService.currentAccountMutationOwner
-
+        let owner = self.playerService.library.accountMutationOwner
         SongActionsHelper.presentCreatePlaylistDialog(
             informativeText: "Create a new playlist.",
             request: SongActionsHelper.PlaylistCreationRequest(
-                client: self.client,
+                client: self.model.services.client,
                 videoIds: [],
                 whileValid: { self.playerService.acceptsAccountMutationOwner(owner) }
             ),
@@ -187,73 +115,15 @@ struct Sidebar: View {
             completion: { result in
                 self.isCreatingPlaylist = false
                 guard self.playerService.acceptsAccountMutationOwner(owner) else { return }
-
                 switch result {
                 case let .success(playlist):
-                    let pinnedItem = SidebarPinnedItem.from(playlist)
-                    self.sidebarPinnedItemsManager.add(pinnedItem)
-                    self.selectPinnedItem(pinnedItem)
+                    let item = SidebarPinnedItem.from(playlist)
+                    self.pinnedItems.add(item)
+                    self.model.select(.pinned(item))
                 case let .failure(failure):
                     SongActionsHelper.presentPlaylistCreationError(failure)
                 }
             }
         )
     }
-
-    private func sidebarPinnedRow(_ item: SidebarPinnedItem) -> some View {
-        KasetSidebarRow(
-            title: item.title,
-            systemImage: item.systemImage,
-            isSelected: self.currentSidebarSelection == .pinned(item)
-        ) {
-            self.selectPinnedItem(item)
-        }
-        .contextMenu {
-            Button {
-                self.sidebarPinnedItemsManager.moveUp(contentId: item.contentId)
-            } label: {
-                Label(String(localized: "Move Up"), systemImage: "chevron.up")
-            }
-
-            Button {
-                self.sidebarPinnedItemsManager.moveDown(contentId: item.contentId)
-            } label: {
-                Label(String(localized: "Move Down"), systemImage: "chevron.down")
-            }
-
-            Button {
-                self.sidebarPinnedItemsManager.moveToTop(contentId: item.contentId)
-            } label: {
-                Label(String(localized: "Move to Top"), systemImage: "arrow.up.to.line")
-            }
-
-            Button {
-                self.sidebarPinnedItemsManager.moveToEnd(contentId: item.contentId)
-            } label: {
-                Label(String(localized: "Move to End"), systemImage: "arrow.down.to.line")
-            }
-
-            Divider()
-
-            Button(role: .destructive) {
-                if self.pinnedSelection?.contentId == item.contentId {
-                    self.pinnedSelection = nil
-                }
-                self.sidebarPinnedItemsManager.remove(contentId: item.contentId)
-            } label: {
-                Label(String(localized: "Remove from Sidebar"), systemImage: "sidebar.left")
-            }
-        }
-    }
-}
-
-#Preview {
-    let authService = AuthService()
-    let client = YTMusicClient(authService: authService, webKitManager: .shared)
-    Sidebar(selection: .constant(.home), pinnedSelection: .constant(nil), client: client)
-        .frame(width: 220)
-        .environment(authService)
-        .environment(PlayerService())
-        .environment(SidebarPinnedItemsManager(skipLoad: true))
-        .environment(PodcastsAvailabilityService())
 }

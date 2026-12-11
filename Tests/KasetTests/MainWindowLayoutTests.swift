@@ -2,82 +2,64 @@ import AppKit
 import Testing
 @testable import Kaset
 
-@Suite("Main window layout", .serialized)
+@Suite(.tags(.model))
+@MainActor
 struct MainWindowLayoutTests {
-    @Test("AI task surfaces use the shared 72-point top inset")
-    func aiTaskSurfaceTopPadding() {
+    @Test("Layout constants match the SwiftUI content floor")
+    func constants() {
         #expect(MainWindowLayout.aiTaskSurfaceTopPadding == 72)
+        #expect(MainWindowLayout.minimumContentSize == NSSize(width: MainWindowLayout.minimumWidth, height: MainWindowLayout.minimumHeight))
     }
 
-    @Test("Clamps undersized restored content frames")
-    func clampsUndersizedContentFrames() {
-        let clamped = MainWindowLayout.clampedContentSize(NSSize(width: 640, height: 420))
-
-        #expect(clamped.width == MainWindowLayout.minimumWidth)
-        #expect(clamped.height == MainWindowLayout.minimumHeight)
+    @Test("Primary window identity survives title changes and excludes other windows")
+    func primaryWindowIdentity() {
+        func window(identifier: String? = nil, title: String = "Home") -> NSWindow {
+            let window = NSWindow(contentRect: .zero, styleMask: [.titled], backing: .buffered, defer: true)
+            window.isReleasedWhenClosed = false
+            window.identifier = identifier.map { NSUserInterfaceItemIdentifier($0) }
+            window.title = title
+            return window
+        }
+        #expect(MainWindowLayout.isPrimaryWindow(window(identifier: MainWindowLayout.sceneIdentifier)))
+        #expect(MainWindowLayout.isPrimaryWindow(window(title: "Kaset")))
+        #expect(!MainWindowLayout.isPrimaryWindow(window(identifier: "settings", title: "Settings")))
     }
 
-    @Test("Leaves larger content frames unchanged")
-    func leavesLargerContentFramesUnchanged() {
-        let size = NSSize(width: 1400, height: 900)
+    @Test("Undersized restored primary windows expand to the minimum content size")
+    func clampsUndersizedWindow() {
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 300, height: 200), styleMask: [.titled], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.setFrameAutosaveName("MainWindowLayoutTests.\(UUID().uuidString)")
+        defer { window.setFrameAutosaveName("") }
 
-        #expect(MainWindowLayout.clampedContentSize(size) == size)
-    }
+        MainWindowLayout.configureKnownPrimaryWindow(window)
 
-    @Test("Minimum AppKit content size matches SwiftUI content floor")
-    func minimumContentSizeMatchesSwiftUIFloor() {
-        #expect(MainWindowLayout.minimumContentSize.width == MainWindowLayout.minimumWidth)
-        #expect(MainWindowLayout.minimumContentSize.height == MainWindowLayout.minimumHeight)
-    }
-
-    @Test("Primary window identity excludes other regular scene windows")
-    func primaryWindowIdentityExcludesOtherRegularSceneWindows() {
-        #expect(MainWindowLayout.isPrimaryWindowIdentity(title: MainWindowLayout.windowTitle, frameAutosaveName: ""))
-        #expect(MainWindowLayout.isPrimaryWindowIdentity(title: "Settings", frameAutosaveName: MainWindowLayout.autosaveName))
-        #expect(!MainWindowLayout.isPrimaryWindowIdentity(title: "Settings", frameAutosaveName: ""))
+        let size = window.contentRect(forFrameRect: window.frame).size
+        #expect(size.width >= MainWindowLayout.minimumWidth)
+        #expect(size.height >= MainWindowLayout.minimumHeight)
+        #expect(window.contentMinSize == MainWindowLayout.minimumContentSize)
     }
 
     @Test("Persistent player mounts for authenticated preload or guest playback")
-    func persistentPlayerMountingPolicy() {
-        #expect(MainWindow.shouldMountPersistentPlayer(
-            isLoggedIn: true,
-            pendingVideoId: nil,
-            isPendingRestoredLoadDeferred: false,
-            showVideo: false
-        ))
-        #expect(MainWindow.shouldMountPersistentPlayer(
-            isLoggedIn: false,
-            pendingVideoId: "public-video",
-            isPendingRestoredLoadDeferred: false,
-            showVideo: false
-        ))
-        #expect(!MainWindow.shouldMountPersistentPlayer(
-            isLoggedIn: false,
-            pendingVideoId: nil,
-            isPendingRestoredLoadDeferred: false,
-            showVideo: false
-        ))
+    func persistentPlayerMounting() {
+        #expect(MainWindow.shouldMountPersistentPlayer(isLoggedIn: true, pendingVideoId: nil, isPendingRestoredLoadDeferred: false, showVideo: false))
+        #expect(MainWindow.shouldMountPersistentPlayer(isLoggedIn: false, pendingVideoId: "public-video", isPendingRestoredLoadDeferred: false, showVideo: false))
+        #expect(!MainWindow.shouldMountPersistentPlayer(isLoggedIn: false, pendingVideoId: nil, isPendingRestoredLoadDeferred: false, showVideo: false))
     }
 
     @Test("Persistent player defers guest restoration and respects video window ownership", arguments: [true, false])
     func persistentPlayerMountingRespectsPlaybackState(isLoggedIn: Bool) {
         #expect(MainWindow.shouldMountPersistentPlayer(
-            isLoggedIn: isLoggedIn,
-            pendingVideoId: "restored-video",
-            isPendingRestoredLoadDeferred: true,
-            showVideo: false
+            isLoggedIn: isLoggedIn, pendingVideoId: "restored-video", isPendingRestoredLoadDeferred: true, showVideo: false
         ) == isLoggedIn)
         #expect(!MainWindow.shouldMountPersistentPlayer(
-            isLoggedIn: isLoggedIn,
-            pendingVideoId: "playing-video",
-            isPendingRestoredLoadDeferred: false,
-            showVideo: true
+            isLoggedIn: isLoggedIn, pendingVideoId: "playing-video", isPendingRestoredLoadDeferred: false, showVideo: true
         ))
         #expect(!MainWindow.shouldMountPersistentPlayer(
-            isLoggedIn: isLoggedIn,
-            pendingVideoId: "restored-video",
-            isPendingRestoredLoadDeferred: true,
-            showVideo: true
+            isLoggedIn: isLoggedIn, pendingVideoId: "restored-video", isPendingRestoredLoadDeferred: true, showVideo: true
+        ))
+        #expect(!MainWindow.shouldMountPersistentPlayer(
+            isLoggedIn: isLoggedIn, pendingVideoId: "playing-video", isPendingRestoredLoadDeferred: false, showVideo: false, includesMusic: false
         ))
     }
 }

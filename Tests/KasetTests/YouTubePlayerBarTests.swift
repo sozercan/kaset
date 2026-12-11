@@ -47,8 +47,28 @@ struct YouTubePlayerBarTests {
             showsFloatOnTopControl: true
         )
 
-        #expect(standardBreakpoint == 580)
+        #expect(standardBreakpoint == 614)
         #expect(pinnedWindowBreakpoint - standardBreakpoint == 34)
+    }
+
+    @Test("Options width tracks the buttons actually shown")
+    func optionsWidthTracksShownButtons() {
+        func width(hidden: Set<YouTubePlayerBarControl> = [], floatOnTop: Bool = false, watchLater: Bool = true) -> CGFloat {
+            PlayerBarLayout.playbackOptionsWidth(visibleCount: YouTubePlayerBar.visibleOptionCount(
+                hiddenControls: hidden,
+                showsFloatOnTopControl: floatOnTop,
+                showsWatchLaterControl: watchLater
+            ))
+        }
+
+        let signedIn = width()
+        #expect(signedIn == 244)
+        #expect(signedIn - width(watchLater: false) == 34)
+        #expect(width(floatOnTop: true) - signedIn == 34)
+        #expect(width(floatOnTop: true, watchLater: false) == signedIn)
+        #expect(signedIn - width(hidden: [.captions, .playbackSpeed]) == 68)
+        #expect(width(hidden: [.watchLater], watchLater: true) == width(watchLater: false))
+        #expect(width(hidden: Set(YouTubePlayerBarControl.options)) == 2)
     }
 
     @Test("Detached controls stay visible while the volume overlay is presented")
@@ -75,7 +95,7 @@ struct YouTubePlayerBarTests {
             self.chapter(title: "Closing", start: 180),
         ]
 
-        let segments = YouTubePlayerBar.chapterProgressSegments(chapters: chapters, duration: 300)
+        let segments = YouTubeChapterProgress.segments(chapters: chapters, duration: 300)
         #expect(segments.count == 3)
 
         let opening = try #require(segments.first)
@@ -110,7 +130,7 @@ struct YouTubePlayerBarTests {
             self.chapter(title: "Past duration", start: 100, end: 500),
         ]
 
-        let segments = YouTubePlayerBar.chapterProgressSegments(chapters: chapters, duration: 240)
+        let segments = YouTubeChapterProgress.segments(chapters: chapters, duration: 240)
         #expect(segments.count == 2)
 
         let first = try #require(segments.first)
@@ -138,7 +158,7 @@ struct YouTubePlayerBarTests {
             self.chapter(title: "Past duration", start: 450, end: nil),
         ]
 
-        let segments = YouTubePlayerBar.chapterProgressSegments(chapters: chapters, duration: 300)
+        let segments = YouTubeChapterProgress.segments(chapters: chapters, duration: 300)
 
         #expect(segments.count == 3)
         #expect(segments.map(\.index) == [0, 1, 2])

@@ -1,191 +1,86 @@
+import CryptoKit
 import Foundation
 import Observation
 
-// MARK: - FavoritesManager
-
-/// Manages Favorites persistence and state, scoped per account.
 @MainActor
 @Observable
-final class FavoritesManager { // swiftlint:disable:this type_body_length
-    private struct ScopeMergeKey: Hashable {
-        let sourceScopeID: String
-        let targetScopeID: String
-    }
-
-    static let shared = FavoritesManager()
+final class FavoritesManager {
+    static let shared = FavoritesManager(
+        storageDirectory: FavoritesManager.makeDefaultStorageDirectory(),
+        persistsOwnerStateBackup: !(UITestConfig.isUITestMode || UITestConfig.isRunningUnitTests)
+    )
     private static let guestScopeID = "guest"
 
     private(set) var items: [FavoriteItem] = []
     private(set) var activeScopeID: String?
-
-    private let skipPersistence: Bool
+    private(set) var canMutate = false
     let storageDirectory: URL
-    /// In-memory store for `skipPersistence` test instances.
-    private var itemsByScope: [String: [FavoriteItem]] = [:]
-    /// Latest snapshots that could not be written during a scope transition.
-    private var pendingItemsByScope: [String: [FavoriteItem]] = [:]
-    private var preparedMergeItems: [ScopeMergeKey: [FavoriteItem]] = [:]
-    private var mergeBaselineItems: [ScopeMergeKey: [FavoriteItem]] = [:]
+    private let persistsOwnerStateBackup: Bool
     private var lastAccountScopeID: String?
     private var lastLegacyAccountID: String?
-    private var pendingInitialItems: [FavoriteItem]?
-    private var saveTask: Task<Void, Never>?
-    var recoveryRetryTasks: [String: Task<Void, Never>] = [:]
-    var legacyRecoveryScopeBySourceName: [String: String] = [:]
-    /// False when `items` is only an empty fallback after a failed scope load.
-    var canPersistActiveSnapshot = false
 
-    private init() {
-        let isUITest = UITestConfig.isUITestMode
-        self.skipPersistence = isUITest || UITestConfig.isRunningUnitTests
-        self.storageDirectory = Self.defaultStorageDirectory
-
-        if isUITest {
-            self.loadMockData()
-        }
-    }
-
-    /// Test/preview initializer — skips disk I/O when `skipLoad` is true.
-    init(skipLoad: Bool) {
-        self.skipPersistence = skipLoad
-        self.storageDirectory = Self.defaultStorageDirectory
-    }
-
-    /// Disk-backed initializer for persistence tests using an isolated directory.
-    init(storageDirectory: URL) {
-        self.skipPersistence = false
+    init(storageDirectory: URL, persistsOwnerStateBackup: Bool = true) {
         self.storageDirectory = storageDirectory
+        self.persistsOwnerStateBackup = persistsOwnerStateBackup
+        guard UITestConfig.isUITestMode,
+              let json = UITestConfig.environmentValue(for: UITestConfig.mockFavoritesKey),
+              let mockItems = try? JSONDecoder().decode([FavoriteItem].self, from: Data(json.utf8))
+        else { return }
+        self.items = mockItems
+        _ = Self.write(mockItems, to: self.legacyGlobalURL)
     }
 
-    /// Switches the signed-in account scope. `nil` clears visible favorites without deleting files.
+    private static func makeDefaultStorageDirectory() -> URL {
+        if UITestConfig.isUITestMode || UITestConfig.isRunningUnitTests {
+            return FileManager.default.temporaryDirectory.appendingPathComponent("Kaset-\(UUID().uuidString)")
+        }
+        return URL.applicationSupportDirectory.appendingPathComponent("Kaset", isDirectory: true)
+    }
+
+    var isVisible: Bool {
+        !self.items.isEmpty
+    }
+
     func setActiveAccountScopeID(_ scopeID: String?, legacyAccountID: String? = nil) {
         self.setDeferredAccountScopeID(scopeID, legacyAccountID: legacyAccountID)
-
-        // Account selection can change while Guest Mode still owns the visible
-        // scope. Remember the next signed-in scope without exposing its items
-        // until AuthService exits Guest Mode. A nil scope still clears guest data
-        // at a real authentication boundary.
-        if self.activeScopeID == Self.guestScopeID, scopeID != nil {
-            return
-        }
-        self.switchScope(
-            to: scopeID,
-            migratesLegacyFavorites: scopeID != nil,
-            legacyAccountID: legacyAccountID
-        )
+        guard self.activeScopeID != Self.guestScopeID || scopeID == nil else { return }
+        self.switchScope(to: scopeID, legacyAccountID: legacyAccountID)
     }
 
-    /// Updates the scope Guest Mode should restore without changing the visible guest scope.
     func setDeferredAccountScopeID(_ scopeID: String?, legacyAccountID: String? = nil) {
         self.lastAccountScopeID = scopeID
         self.lastLegacyAccountID = scopeID == nil ? nil : legacyAccountID
     }
 
-    /// Claims a prior account-ID-scoped favorites file for its resolved opaque scope.
-    func recoverLegacyAccountFavorites(accountID: String, toScopeID scopeID: String) {
-        guard !self.skipPersistence,
-              let legacyURL = self.legacyAccountFavoritesURL(accountID: accountID),
-              self.reserveLegacySource(legacyURL, for: scopeID)
-        else { return }
-
-        let retryKey = Self.accountRecoveryRetryKey(accountID: accountID, scopeID: scopeID)
-        self.cancelRecoveryRetry(key: retryKey)
-        let reloadActiveScope = self.activeScopeID == scopeID
-        if reloadActiveScope, !self.flushActiveScope() {
-            self.scheduleAccountRecoveryRetry(accountID: accountID, scopeID: scopeID, attempt: 0)
-            return
-        }
-        guard self.materializePendingItemsIfNeeded(for: scopeID) else {
-            if reloadActiveScope {
-                self.loadScopeAfterFailedRecovery(scopeID)
-            }
-            self.scheduleAccountRecoveryRetry(accountID: accountID, scopeID: scopeID, attempt: 0)
-            return
-        }
-
-        let migrationResult = self.migrateLegacyAccountFavoritesIfNeeded(
-            accountID: accountID,
-            toScopeID: scopeID
-        )
-        if migrationResult.requiresReadOnlyRetry {
-            if reloadActiveScope {
-                self.loadScopeAfterFailedRecovery(scopeID)
-            }
-            self.scheduleAccountRecoveryRetry(accountID: accountID, scopeID: scopeID, attempt: 0)
-        } else if reloadActiveScope {
-            self.load(scopeID: scopeID)
-        }
-    }
-
-    private func scheduleAccountRecoveryRetry(accountID: String, scopeID: String, attempt: Int) {
-        let key = Self.accountRecoveryRetryKey(accountID: accountID, scopeID: scopeID)
-        self.scheduleRecoveryRetry(key: key, attempt: attempt) { [weak self] in
-            guard let self else { return true }
-            if self.activeScopeID == scopeID, !self.flushActiveScope() {
-                return false
-            }
-            guard let legacyURL = self.legacyAccountFavoritesURL(accountID: accountID),
-                  self.reserveLegacySource(legacyURL, for: scopeID),
-                  self.materializePendingItemsIfNeeded(for: scopeID)
-            else { return false }
-
-            let result = self.migrateLegacyAccountFavoritesIfNeeded(
-                accountID: accountID,
-                toScopeID: scopeID
-            )
-            if self.activeScopeID == scopeID {
-                if result.requiresReadOnlyRetry {
-                    self.loadScopeAfterFailedRecovery(scopeID)
-                } else {
-                    self.load(scopeID: scopeID)
-                }
-            }
-            return !result.requiresReadOnlyRetry
-        }
-    }
-
     func enterGuestMode() {
-        self.switchScope(
-            to: Self.guestScopeID,
-            migratesLegacyFavorites: false,
-            legacyAccountID: Self.guestScopeID
-        )
+        self.switchScope(to: Self.guestScopeID, legacyAccountID: nil)
     }
 
     func exitGuestMode() {
-        self.switchScope(
-            to: self.lastAccountScopeID,
-            migratesLegacyFavorites: true,
-            legacyAccountID: self.lastLegacyAccountID
-        )
+        self.switchScope(to: self.lastAccountScopeID, legacyAccountID: self.lastLegacyAccountID)
+    }
+
+    func recoverLegacyAccountFavorites(accountID: String, toScopeID scopeID: String) {
+        guard let legacyURL = self.legacyAccountURL(accountID: accountID) else { return }
+        self.migrateLegacyFile(legacyURL, into: scopeID)
+        if self.activeScopeID == scopeID {
+            self.load(scopeID)
+        }
     }
 
     func prepareAccountScopeMerge(fromOwnerID: String, intoOwnerID: String, accountIDs: [String]) -> Bool {
-        guard fromOwnerID != intoOwnerID else { return true }
-
-        guard self.flushActiveScope() else { return false }
-        for accountID in Set(accountIDs).sorted() {
-            let sourceScopeID = Self.accountScopeID(ownerID: fromOwnerID, accountID: accountID)
-            let targetScopeID = Self.accountScopeID(ownerID: intoOwnerID, accountID: accountID)
-            guard self.prepareStoredScopeMerge(
-                from: sourceScopeID,
-                into: targetScopeID,
-                legacyAccountID: accountID
-            ) else {
-                return false
-            }
+        self.scopePairs(fromOwnerID, intoOwnerID, accountIDs).allSatisfy { source, target in
+            (try? self.read(source)) != nil && (try? self.read(target)) != nil
         }
-        return true
     }
 
     func commitAccountScopeMerge(fromOwnerID: String, intoOwnerID: String, accountIDs: [String]) -> Bool {
-        guard fromOwnerID != intoOwnerID else { return true }
-
-        for accountID in Set(accountIDs).sorted() {
-            let sourceScopeID = Self.accountScopeID(ownerID: fromOwnerID, accountID: accountID)
-            let targetScopeID = Self.accountScopeID(ownerID: intoOwnerID, accountID: accountID)
-            guard self.commitPreparedScopeMerge(from: sourceScopeID, into: targetScopeID) else {
-                return false
+        for (source, target) in self.scopePairs(fromOwnerID, intoOwnerID, accountIDs) {
+            guard let sourceItems = try? self.read(source), let targetItems = try? self.read(target) else { return false }
+            guard !sourceItems.isEmpty else { continue }
+            guard Self.write(Self.merging(targetItems, sourceItems), to: self.fileURL(for: target)) else { return false }
+            if self.activeScopeID == target {
+                self.load(target)
             }
         }
         return true
@@ -193,319 +88,35 @@ final class FavoritesManager { // swiftlint:disable:this type_body_length
 
     @discardableResult
     func finalizeAccountScopeMerge(fromOwnerID: String, intoOwnerID: String, accountIDs: [String]) -> Bool {
-        guard fromOwnerID != intoOwnerID else { return true }
-
-        var didFinalize = true
-        var scopeMappings: [String: String] = [:]
-        for accountID in Set(accountIDs).sorted() {
-            let sourceScopeID = Self.accountScopeID(ownerID: fromOwnerID, accountID: accountID)
-            let targetScopeID = Self.accountScopeID(ownerID: intoOwnerID, accountID: accountID)
-            scopeMappings[sourceScopeID] = targetScopeID
-        }
-        if let activeScopeID = self.activeScopeID,
-           scopeMappings.values.contains(activeScopeID),
-           !self.flushActiveScope()
-        {
-            return false
-        }
-        for accountID in Set(accountIDs).sorted() {
-            let sourceScopeID = Self.accountScopeID(ownerID: fromOwnerID, accountID: accountID)
-            let targetScopeID = Self.accountScopeID(ownerID: intoOwnerID, accountID: accountID)
-            guard self.canFinalizeScopeMerge(
-                from: sourceScopeID,
-                into: targetScopeID,
-                legacyAccountID: accountID
-            ) else {
-                return false
+        var didCleanUp = true
+        for (source, target) in self.scopePairs(fromOwnerID, intoOwnerID, accountIDs) {
+            let targetExists = FileManager.default.fileExists(atPath: self.fileURL(for: target).path)
+            guard (try? self.read(target)) != nil, targetExists || (try? self.read(source))?.isEmpty == true else { return false }
+            let sourceURL = self.fileURL(for: source)
+            if FileManager.default.fileExists(atPath: sourceURL.path) {
+                didCleanUp = (try? FileManager.default.removeItem(at: sourceURL)) != nil && didCleanUp
             }
-            self.retargetPendingLegacyRecovery(
-                from: sourceScopeID,
-                into: targetScopeID,
-                accountID: accountID
-            )
-            if !self.cleanupPreparedScopeMerge(
-                from: sourceScopeID,
-                into: targetScopeID,
-                legacyAccountID: accountID
-            ) {
-                didFinalize = false
+            if self.lastAccountScopeID == source {
+                self.lastAccountScopeID = target
+            }
+            if self.activeScopeID == source || self.activeScopeID == target {
+                self.activeScopeID = target
+                self.load(target)
             }
         }
-        if let activeScopeID = self.activeScopeID {
-            if let targetScopeID = scopeMappings[activeScopeID] {
-                self.activeScopeID = targetScopeID
-                self.load(scopeID: targetScopeID)
-            } else if scopeMappings.values.contains(activeScopeID) {
-                self.load(scopeID: activeScopeID)
-            }
-        }
-        if let lastAccountScopeID = self.lastAccountScopeID,
-           let targetScopeID = scopeMappings[lastAccountScopeID]
-        {
-            self.lastAccountScopeID = targetScopeID
-        }
-        return didFinalize
-    }
-
-    private func switchScope(
-        to scopeID: String?,
-        migratesLegacyFavorites: Bool,
-        legacyAccountID: String?
-    ) {
-        if let scopeID {
-            self.cancelRecoveryRetry(key: Self.scopeRecoveryRetryKey(scopeID: scopeID))
-            if let legacyAccountID {
-                self.cancelRecoveryRetry(
-                    key: Self.accountRecoveryRetryKey(accountID: legacyAccountID, scopeID: scopeID)
-                )
-            }
-        }
-        guard self.activeScopeID != scopeID else {
-            if let scopeID {
-                _ = self.flushActiveScope()
-                let didRecover = self.recoverScope(
-                    scopeID,
-                    migratesLegacyFavorites: migratesLegacyFavorites,
-                    legacyAccountID: legacyAccountID
-                )
-                self.finishScopeRecovery(
-                    scopeID: scopeID,
-                    didRecover: didRecover,
-                    migratesLegacyFavorites: migratesLegacyFavorites,
-                    legacyAccountID: legacyAccountID
-                )
-            } else {
-                self.items = []
-            }
-            return
-        }
-
-        _ = self.flushActiveScope()
-        self.activeScopeID = scopeID
-        self.canPersistActiveSnapshot = false
-
-        guard let scopeID else {
-            self.items = []
-            return
-        }
-
-        let didRecover = self.recoverScope(
-            scopeID,
-            migratesLegacyFavorites: migratesLegacyFavorites,
-            legacyAccountID: legacyAccountID
-        )
-        self.finishScopeRecovery(
-            scopeID: scopeID,
-            didRecover: didRecover,
-            migratesLegacyFavorites: migratesLegacyFavorites,
-            legacyAccountID: legacyAccountID
-        )
-    }
-
-    private func finishScopeRecovery(
-        scopeID: String,
-        didRecover: Bool,
-        migratesLegacyFavorites: Bool,
-        legacyAccountID: String?
-    ) {
-        if didRecover {
-            self.load(scopeID: scopeID)
-            return
-        }
-
-        self.loadScopeAfterFailedRecovery(scopeID)
-        self.scheduleScopeRecoveryRetry(
-            scopeID: scopeID,
-            migratesLegacyFavorites: migratesLegacyFavorites,
-            legacyAccountID: legacyAccountID,
-            attempt: 0
-        )
-    }
-
-    private func loadScopeAfterFailedRecovery(_ scopeID: String) {
-        self.saveTask?.cancel()
-        self.saveTask = nil
-        if let pendingItems = self.pendingItemsByScope[scopeID] {
-            self.items = pendingItems
-        } else {
-            self.load(scopeID: scopeID)
-        }
-        self.canPersistActiveSnapshot = false
-    }
-
-    func scheduleScopeRecoveryRetry(
-        scopeID: String,
-        migratesLegacyFavorites: Bool,
-        legacyAccountID: String?,
-        attempt: Int
-    ) {
-        let key = Self.scopeRecoveryRetryKey(scopeID: scopeID)
-        self.scheduleRecoveryRetry(key: key, attempt: attempt) { [weak self] in
-            guard let self else { return true }
-            if self.activeScopeID == scopeID, !self.flushActiveScope() {
-                return false
-            }
-            let didRecover = self.recoverScope(
-                scopeID,
-                migratesLegacyFavorites: migratesLegacyFavorites,
-                legacyAccountID: legacyAccountID
-            )
-            if self.activeScopeID == scopeID {
-                if didRecover {
-                    self.load(scopeID: scopeID)
-                } else {
-                    self.loadScopeAfterFailedRecovery(scopeID)
-                }
-            }
-            return didRecover
-        }
-    }
-
-    private func recoverScope(
-        _ scopeID: String,
-        migratesLegacyFavorites: Bool,
-        legacyAccountID: String?
-    ) -> Bool {
-        if self.skipPersistence {
-            if migratesLegacyFavorites,
-               let pendingInitialItems = self.pendingInitialItems,
-               self.itemsByScope[scopeID] == nil
-            {
-                self.itemsByScope[scopeID] = pendingInitialItems
-                self.pendingInitialItems = nil
-            }
-        } else if migratesLegacyFavorites {
-            let globalLegacyURL = self.storageDirectory.appendingPathComponent("favorites.json")
-            let canRecoverGlobalFavorites = self.reserveLegacySource(globalLegacyURL, for: scopeID)
-            let accountLegacyURL = legacyAccountID.flatMap { self.legacyAccountFavoritesURL(accountID: $0) }
-            let canRecoverAccountFavorites = accountLegacyURL.map {
-                self.reserveLegacySource($0, for: scopeID)
-            } ?? true
-            guard self.materializePendingItemsIfNeeded(for: scopeID) else { return false }
-            let globalResult = canRecoverGlobalFavorites
-                ? self.migrateLegacyFavoritesIfNeeded(toScopeID: scopeID)
-                : .deferred
-            let accountResult = if let legacyAccountID, canRecoverAccountFavorites {
-                self.migrateLegacyAccountFavoritesIfNeeded(
-                    accountID: legacyAccountID,
-                    toScopeID: scopeID
-                )
-            } else {
-                LegacyMigrationResult.completed
-            }
-            return !globalResult.requiresReadOnlyRetry && !accountResult.requiresReadOnlyRetry
-        }
-        return true
-    }
-
-    private func flushActiveScope() -> Bool {
-        guard let activeScopeID = self.activeScopeID else { return true }
-
-        self.saveTask?.cancel()
-        self.saveTask = nil
-        guard self.canPersistActiveSnapshot else { return true }
-
-        if self.skipPersistence {
-            self.itemsByScope[activeScopeID] = self.items
-            return true
-        } else {
-            let didWrite = Self.write(self.items, to: self.fileURL(for: activeScopeID))
-            if didWrite {
-                self.pendingItemsByScope.removeValue(forKey: activeScopeID)
-            } else {
-                self.pendingItemsByScope[activeScopeID] = self.items
-            }
-            return didWrite
-        }
-    }
-
-    // MARK: - Load & Save
-
-    private func load(scopeID: String) {
-        if self.skipPersistence {
-            self.items = self.itemsByScope[scopeID] ?? []
-            self.canPersistActiveSnapshot = true
-            return
-        }
-
-        if let pendingItems = self.pendingItemsByScope.removeValue(forKey: scopeID) {
-            self.items = pendingItems
-            self.canPersistActiveSnapshot = true
-            self.save()
-            return
-        }
-
-        let fileURL = self.fileURL(for: scopeID)
-        do {
-            guard FileManager.default.fileExists(atPath: fileURL.path) else {
-                self.items = []
-                self.canPersistActiveSnapshot = true
-                return
-            }
-            let data = try Data(contentsOf: fileURL)
-            self.items = try JSONDecoder().decode([FavoriteItem].self, from: data)
-            self.canPersistActiveSnapshot = true
-            DiagnosticsLogger.ui.info("Loaded \(self.items.count) favorite items")
-        } catch {
-            DiagnosticsLogger.ui.error("Failed to load favorites: \(error.localizedDescription)")
-            self.items = []
-            self.canPersistActiveSnapshot = false
-        }
-    }
-
-    private func save() {
-        guard let activeScopeID = self.activeScopeID else { return }
-        self.canPersistActiveSnapshot = true
-
-        if self.skipPersistence {
-            self.itemsByScope[activeScopeID] = self.items
-            return
-        }
-
-        self.saveTask?.cancel()
-        let itemsSnapshot = self.items
-        let targetURL = self.fileURL(for: activeScopeID)
-        self.saveTask = Task(priority: .utility) {
-            try? await Task.sleep(for: .milliseconds(100))
-            guard !Task.isCancelled else { return }
-            if Self.write(itemsSnapshot, to: targetURL) {
-                self.pendingItemsByScope.removeValue(forKey: activeScopeID)
-            } else {
-                self.pendingItemsByScope[activeScopeID] = itemsSnapshot
-            }
-        }
-    }
-
-    private func fileURL(for scopeID: String) -> URL {
-        self.storageDirectory.appendingPathComponent("favorites-\(scopeID).json")
-    }
-
-    private var ownerStateBackupURL: URL {
-        self.storageDirectory.appendingPathComponent(".favorites-owner-state.json")
+        return didCleanUp
     }
 
     func loadOwnerStateBackup() -> Data? {
-        guard !self.skipPersistence,
-              FileManager.default.fileExists(atPath: self.ownerStateBackupURL.path)
-        else { return nil }
-
-        do {
-            return try Data(contentsOf: self.ownerStateBackupURL)
-        } catch {
-            DiagnosticsLogger.ui.error("Failed to load favorites owner-state backup: \(error.localizedDescription)")
-            return nil
-        }
+        guard self.persistsOwnerStateBackup else { return nil }
+        return try? Data(contentsOf: self.ownerStateBackupURL)
     }
 
     @discardableResult
     func saveOwnerStateBackup(_ data: Data) -> Bool {
-        guard !self.skipPersistence else { return true }
-
+        guard self.persistsOwnerStateBackup else { return true }
         do {
-            try FileManager.default.createDirectory(
-                at: self.storageDirectory,
-                withIntermediateDirectories: true
-            )
+            try FileManager.default.createDirectory(at: self.storageDirectory, withIntermediateDirectories: true)
             try data.write(to: self.ownerStateBackupURL, options: .atomic)
             return true
         } catch {
@@ -514,384 +125,155 @@ final class FavoritesManager { // swiftlint:disable:this type_body_length
         }
     }
 
-    private func materializePendingItemsIfNeeded(for scopeID: String) -> Bool {
-        guard let pendingItems = self.pendingItemsByScope[scopeID] else { return true }
-        guard Self.write(pendingItems, to: self.fileURL(for: scopeID)) else { return false }
-        self.pendingItemsByScope.removeValue(forKey: scopeID)
-        return true
-    }
-
-    private func migrateLegacyFavoritesIfNeeded(toScopeID targetScopeID: String) -> LegacyMigrationResult {
-        let legacyURL = self.storageDirectory.appendingPathComponent("favorites.json")
-        return self.migrateLegacyFileIfNeeded(from: legacyURL, toScopeID: targetScopeID)
-    }
-
-    private func migrateLegacyAccountFavoritesIfNeeded(
-        accountID: String,
-        toScopeID targetScopeID: String
-    ) -> LegacyMigrationResult {
-        guard let legacyURL = self.legacyAccountFavoritesURL(accountID: accountID) else { return .completed }
-        return self.migrateLegacyFileIfNeeded(from: legacyURL, toScopeID: targetScopeID)
-    }
-
-    private func migrateLegacyFileIfNeeded(
-        from legacyURL: URL,
-        toScopeID targetScopeID: String
-    ) -> LegacyMigrationResult {
-        guard self.reserveLegacySource(legacyURL, for: targetScopeID) else { return .deferred }
-        defer { self.releaseLegacySourceIfBoundOrAbsent(legacyURL, from: targetScopeID) }
-
-        let targetURL = self.fileURL(for: targetScopeID)
-        guard legacyURL != targetURL else { return .completed }
-
-        let claimURL = self.legacyClaimURL(for: legacyURL, boundTo: targetScopeID)
-        guard FileManager.default.fileExists(atPath: legacyURL.path)
-            || FileManager.default.fileExists(atPath: claimURL.path)
-        else { return .completed }
-
-        do {
-            try FileManager.default.createDirectory(at: self.storageDirectory, withIntermediateDirectories: true)
-
-            if FileManager.default.fileExists(atPath: claimURL.path) {
-                let result = self.commitLegacyClaim(at: claimURL, to: targetURL)
-                guard result == .completed else { return result }
-            }
-
-            guard FileManager.default.fileExists(atPath: legacyURL.path) else { return .completed }
-            guard FileManager.default.fileExists(atPath: targetURL.path) else {
-                try FileManager.default.moveItem(at: legacyURL, to: targetURL)
-                return .completed
-            }
-
-            // Consume the globally discoverable name before changing an existing destination.
-            // A failed commit or cleanup can then only be resumed by this destination scope.
-            try FileManager.default.moveItem(at: legacyURL, to: claimURL)
-            return self.commitLegacyClaim(at: claimURL, to: targetURL)
-        } catch {
-            DiagnosticsLogger.ui.error("Failed to migrate favorites: \(error.localizedDescription)")
-            return .requiresReadOnlyRetry
-        }
-    }
-
-    private func commitLegacyClaim(at claimURL: URL, to targetURL: URL) -> LegacyMigrationResult {
-        guard FileManager.default.fileExists(atPath: targetURL.path) else {
-            do {
-                try FileManager.default.moveItem(at: claimURL, to: targetURL)
-                return .completed
-            } catch {
-                DiagnosticsLogger.ui.error("Failed to promote favorites claim: \(error.localizedDescription)")
-                return .requiresReadOnlyRetry
-            }
-        }
-
-        let claimData: Data
-        do {
-            claimData = try Data(contentsOf: claimURL)
-        } catch {
-            DiagnosticsLogger.ui.error("Cannot read legacy favorites claim: \(error.localizedDescription)")
-            return .requiresReadOnlyRetry
-        }
-
-        let claimedItems: [FavoriteItem]
-        do {
-            claimedItems = try JSONDecoder().decode([FavoriteItem].self, from: claimData)
-        } catch {
-            DiagnosticsLogger.ui.error("Deferring malformed legacy favorites claim: \(error.localizedDescription)")
-            return .deferred
-        }
-
-        let existingItems: [FavoriteItem]
-        do {
-            existingItems = try JSONDecoder().decode([FavoriteItem].self, from: Data(contentsOf: targetURL))
-        } catch {
-            DiagnosticsLogger.ui.error("Cannot merge favorites into an invalid target: \(error.localizedDescription)")
-            return .requiresReadOnlyRetry
-        }
-
-        do {
-            try JSONEncoder().encode(Self.merging(existingItems, appending: claimedItems))
-                .write(to: targetURL, options: .atomic)
-            try FileManager.default.removeItem(at: claimURL)
-            return .completed
-        } catch {
-            DiagnosticsLogger.ui.error("Failed to commit favorites claim: \(error.localizedDescription)")
-            return .requiresReadOnlyRetry
-        }
-    }
-
-    private func canFinalizeScopeMerge(
-        from sourceScopeID: String,
-        into targetScopeID: String,
-        legacyAccountID: String
-    ) -> Bool {
-        let mergeKey = ScopeMergeKey(sourceScopeID: sourceScopeID, targetScopeID: targetScopeID)
-        if self.skipPersistence {
-            if self.itemsByScope[targetScopeID] != nil {
-                return true
-            }
-            return self.itemsByScope[sourceScopeID] == nil
-                && self.preparedMergeItems[mergeKey] == nil
-        }
-
-        guard self.materializePendingItemsIfNeeded(for: targetScopeID) else { return false }
-        let targetURL = self.fileURL(for: targetScopeID)
-        if FileManager.default.fileExists(atPath: targetURL.path) {
-            do {
-                _ = try JSONDecoder().decode([FavoriteItem].self, from: Data(contentsOf: targetURL))
-                return true
-            } catch {
-                DiagnosticsLogger.ui.error("Cannot finalize favorites migration with an invalid target: \(error.localizedDescription)")
-                return false
-            }
-        }
-
-        // Empty accounts legitimately have no source, prepared merge, claims, or
-        // target file. They must not block finalization of other migrated scopes.
-        let recoveryURLs = [
-            self.fileURL(for: sourceScopeID),
-            self.preparedMergeURL(for: mergeKey),
-        ] + self.legacyClaimURLs(
-            boundTo: sourceScopeID,
-            legacyAccountID: legacyAccountID
-        )
-        return self.pendingItemsByScope[sourceScopeID] == nil
-            && recoveryURLs.allSatisfy { !FileManager.default.fileExists(atPath: $0.path) }
-    }
-
-    private func prepareStoredScopeMerge(
-        from sourceScopeID: String,
-        into targetScopeID: String,
-        legacyAccountID: String
-    ) -> Bool {
-        let mergeKey = ScopeMergeKey(sourceScopeID: sourceScopeID, targetScopeID: targetScopeID)
-        if self.skipPersistence {
-            guard let sourceItems = self.itemsByScope[sourceScopeID] else { return true }
-            let baselineItems = self.mergeBaselineItems[mergeKey]
-                ?? self.itemsByScope[targetScopeID]
-                ?? []
-            self.mergeBaselineItems[mergeKey] = baselineItems
-            let currentTargetItems = self.itemsByScope[targetScopeID] ?? []
-            let targetOwnedItems = Self.targetOwnedItems(
-                baselineItems: baselineItems,
-                currentTargetItems: currentTargetItems,
-                previousPreparedItems: self.preparedMergeItems[mergeKey]
-            )
-            self.mergeBaselineItems[mergeKey] = targetOwnedItems
-            self.preparedMergeItems[mergeKey] = Self.merging(targetOwnedItems, appending: sourceItems)
-            return true
-        }
-
-        let sourceURL = self.fileURL(for: sourceScopeID)
-        let targetURL = self.fileURL(for: targetScopeID)
-        let baselineURL = self.mergeBaselineURL(for: mergeKey)
-        let preparedURL = self.preparedMergeURL(for: mergeKey)
-
-        do {
-            try FileManager.default.createDirectory(at: self.storageDirectory, withIntermediateDirectories: true)
-            var sourceItems: [FavoriteItem]?
-            if let pendingSourceItems = self.pendingItemsByScope[sourceScopeID] {
-                sourceItems = pendingSourceItems
-            } else if FileManager.default.fileExists(atPath: sourceURL.path) {
-                sourceItems = try JSONDecoder().decode(
-                    [FavoriteItem].self,
-                    from: Data(contentsOf: sourceURL)
-                )
-            }
-            for claimURL in self.legacyClaimURLs(
-                boundTo: sourceScopeID,
-                legacyAccountID: legacyAccountID
-            ) where FileManager.default.fileExists(atPath: claimURL.path) {
-                // Claims remain source-owned until owner migration commits and finalizes.
-                let claimItems = try JSONDecoder().decode(
-                    [FavoriteItem].self,
-                    from: Data(contentsOf: claimURL)
-                )
-                sourceItems = Self.merging(sourceItems ?? [], appending: claimItems)
-            }
-            guard let sourceItems else { return true }
-
-            let currentTargetItems: [FavoriteItem] = if let pendingTargetItems = self.pendingItemsByScope[targetScopeID] {
-                pendingTargetItems
-            } else if FileManager.default.fileExists(atPath: targetURL.path) {
-                try JSONDecoder().decode(
-                    [FavoriteItem].self,
-                    from: Data(contentsOf: targetURL)
-                )
-            } else {
-                []
-            }
-
-            let baselineItems: [FavoriteItem]
-            if FileManager.default.fileExists(atPath: baselineURL.path) {
-                baselineItems = try JSONDecoder().decode(
-                    [FavoriteItem].self,
-                    from: Data(contentsOf: baselineURL)
-                )
-            } else {
-                baselineItems = currentTargetItems
-                try JSONEncoder().encode(baselineItems).write(to: baselineURL, options: .atomic)
-            }
-            let previousPreparedItems: [FavoriteItem]? = if FileManager.default.fileExists(atPath: preparedURL.path) {
-                try JSONDecoder().decode([FavoriteItem].self, from: Data(contentsOf: preparedURL))
-            } else {
-                nil
-            }
-            let targetOwnedItems = Self.targetOwnedItems(
-                baselineItems: baselineItems,
-                currentTargetItems: currentTargetItems,
-                previousPreparedItems: previousPreparedItems
-            )
-            try JSONEncoder().encode(targetOwnedItems).write(to: baselineURL, options: .atomic)
-            try JSONEncoder().encode(Self.merging(targetOwnedItems, appending: sourceItems))
-                .write(to: preparedURL, options: .atomic)
-            return true
-        } catch {
-            DiagnosticsLogger.ui.error("Failed to merge favorites scopes: \(error.localizedDescription)")
-            return false
-        }
-    }
-
-    private func commitPreparedScopeMerge(from sourceScopeID: String, into targetScopeID: String) -> Bool {
-        let mergeKey = ScopeMergeKey(sourceScopeID: sourceScopeID, targetScopeID: targetScopeID)
-        if self.skipPersistence {
-            guard let preparedItems = self.preparedMergeItems[mergeKey] else { return true }
-            self.itemsByScope[targetScopeID] = preparedItems
-            if self.activeScopeID == targetScopeID {
-                self.items = preparedItems
-                self.canPersistActiveSnapshot = true
-            }
-            return true
-        }
-
-        let preparedURL = self.preparedMergeURL(for: mergeKey)
-        guard FileManager.default.fileExists(atPath: preparedURL.path) else { return true }
-        let targetURL = self.fileURL(for: targetScopeID)
-        do {
-            let preparedData = try Data(contentsOf: preparedURL)
-            try preparedData.write(to: targetURL, options: .atomic)
-            self.pendingItemsByScope.removeValue(forKey: targetScopeID)
-            if self.activeScopeID == targetScopeID {
-                self.load(scopeID: targetScopeID)
-            }
-            return true
-        } catch {
-            DiagnosticsLogger.ui.error("Failed to commit favorites scope merge: \(error.localizedDescription)")
-            return false
-        }
-    }
-
-    private func cleanupPreparedScopeMerge(
-        from sourceScopeID: String,
-        into targetScopeID: String,
-        legacyAccountID: String
-    ) -> Bool {
-        let mergeKey = ScopeMergeKey(sourceScopeID: sourceScopeID, targetScopeID: targetScopeID)
-        self.preparedMergeItems.removeValue(forKey: mergeKey)
-        self.mergeBaselineItems.removeValue(forKey: mergeKey)
-        self.pendingItemsByScope.removeValue(forKey: sourceScopeID)
-
-        if self.skipPersistence {
-            self.itemsByScope.removeValue(forKey: sourceScopeID)
-            return true
-        }
-
-        var didCleanup = true
-        let cleanupURLs = [
-            self.fileURL(for: sourceScopeID),
-            self.mergeBaselineURL(for: mergeKey),
-            self.preparedMergeURL(for: mergeKey),
-        ] + self.legacyClaimURLs(
-            boundTo: sourceScopeID,
-            legacyAccountID: legacyAccountID
-        )
-        for url in cleanupURLs where FileManager.default.fileExists(atPath: url.path) {
-            do {
-                try FileManager.default.removeItem(at: url)
-            } catch {
-                didCleanup = false
-                DiagnosticsLogger.ui.error("Failed to clean up migrated favorites scope: \(error.localizedDescription)")
-            }
-        }
-        return didCleanup
-    }
-
-    private func mergeBaselineURL(for key: ScopeMergeKey) -> URL {
-        self.storageDirectory.appendingPathComponent(
-            ".favorites-merge-\(key.sourceScopeID)-to-\(key.targetScopeID)-baseline.json"
-        )
-    }
-
-    private func preparedMergeURL(for key: ScopeMergeKey) -> URL {
-        self.storageDirectory.appendingPathComponent(
-            ".favorites-merge-\(key.sourceScopeID)-to-\(key.targetScopeID)-prepared.json"
-        )
-    }
-
-    // MARK: - Actions
-
-    func add(_ item: FavoriteItem) {
-        guard self.canMutate else { return }
-        guard !self.isPinned(contentId: item.contentId) else { return }
-        self.items.insert(item, at: 0)
-        self.save()
-    }
-
-    func remove(contentId: String) {
-        guard self.canMutate else { return }
-        guard let index = items.firstIndex(where: { $0.contentId == contentId }) else { return }
-        self.items.remove(at: index)
-        self.save()
-    }
-
-    func move(from source: IndexSet, to destination: Int) {
-        guard self.canMutate else { return }
-        self.items.move(fromOffsets: source, toOffset: destination)
-        self.save()
-    }
-
-    func moveToTop(contentId: String) {
-        guard self.canMutate else { return }
-        guard let index = items.firstIndex(where: { $0.contentId == contentId }) else { return }
-        let item = self.items.remove(at: index)
-        self.items.insert(item, at: 0)
-        self.save()
-    }
-
-    func moveToEnd(contentId: String) {
-        guard self.canMutate else { return }
-        guard let index = items.firstIndex(where: { $0.contentId == contentId }) else { return }
-        let item = self.items.remove(at: index)
-        self.items.append(item)
-        self.save()
-    }
-
     func isPinned(contentId: String) -> Bool {
         self.items.contains { $0.contentId == contentId }
     }
 
-    // MARK: - Testing Support
-
-    private func loadMockData() {
-        guard let jsonString = UITestConfig.environmentValue(for: UITestConfig.mockFavoritesKey),
-              let data = jsonString.data(using: .utf8),
-              let decoded = try? JSONDecoder().decode([FavoriteItem].self, from: data)
-        else {
-            self.items = []
-            return
-        }
-        self.items = decoded
-        self.pendingInitialItems = decoded
+    func add(_ item: FavoriteItem) {
+        guard !self.isPinned(contentId: item.contentId) else { return }
+        self.mutate { $0.insert(item, at: 0) }
     }
 
-    func clearAll() {
-        guard self.canMutate else { return }
-        self.items.removeAll()
-        self.save()
+    func remove(contentId: String) {
+        self.mutate { $0.removeAll { $0.contentId == contentId } }
+    }
+
+    func toggle(_ item: FavoriteItem) {
+        if self.isPinned(contentId: item.contentId) {
+            self.remove(contentId: item.contentId)
+        } else {
+            self.add(item)
+        }
+    }
+
+    func move(from source: IndexSet, to destination: Int) {
+        self.mutate { $0.move(fromOffsets: source, toOffset: destination) }
+    }
+
+    func moveToTop(contentId: String) {
+        guard let index = self.items.firstIndex(where: { $0.contentId == contentId }) else { return }
+        self.move(from: [index], to: 0)
+    }
+
+    func moveToEnd(contentId: String) {
+        guard let index = self.items.firstIndex(where: { $0.contentId == contentId }) else { return }
+        self.move(from: [index], to: self.items.count)
     }
 
     func reset(with items: [FavoriteItem]) {
-        guard self.canMutate else { return }
-        self.items = items
-        self.save()
+        self.mutate { $0 = items }
+    }
+
+    static func identityID(for identity: String) -> String {
+        self.hashID(for: Data(identity.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().utf8))
+    }
+
+    static func opaqueIdentityID(for identity: String) -> String {
+        self.hashID(for: Data(identity.utf8))
+    }
+
+    static func accountScopeID(ownerID: String, accountID: String) -> String {
+        self.hashID(for: Data(ownerID.utf8) + [0] + Data(accountID.utf8))
+    }
+
+    private static func hashID(for data: Data) -> String {
+        SHA256.hash(data: data).prefix(16).map { String(format: "%02x", $0) }.joined()
+    }
+
+    private func mutate(_ change: (inout [FavoriteItem]) -> Void) {
+        guard self.canMutate, let activeScopeID else { return }
+        change(&self.items)
+        Self.write(self.items, to: self.fileURL(for: activeScopeID))
+    }
+
+    private func switchScope(to scopeID: String?, legacyAccountID: String?) {
+        self.activeScopeID = scopeID
+        guard let scopeID else {
+            self.items = []
+            self.canMutate = false
+            return
+        }
+        if scopeID != Self.guestScopeID {
+            self.migrateLegacyFile(self.legacyGlobalURL, into: scopeID)
+            if let legacyURL = legacyAccountID.flatMap(self.legacyAccountURL) {
+                self.migrateLegacyFile(legacyURL, into: scopeID)
+            }
+        }
+        self.load(scopeID)
+    }
+
+    private func load(_ scopeID: String) {
+        let items = try? self.read(scopeID)
+        self.items = items ?? []
+        self.canMutate = items != nil
+    }
+
+    private func migrateLegacyFile(_ legacyURL: URL, into scopeID: String) {
+        let targetURL = self.fileURL(for: scopeID)
+        guard legacyURL != targetURL else { return }
+        let sourceID = Self.hashID(for: Data(legacyURL.lastPathComponent.utf8))
+        let claimURL = self.storageDirectory.appendingPathComponent(".favorites-legacy-claim-\(scopeID)-\(sourceID).json")
+        if !FileManager.default.fileExists(atPath: claimURL.path) {
+            try? FileManager.default.moveItem(at: legacyURL, to: claimURL)
+        }
+        guard let claimData = try? Data(contentsOf: claimURL),
+              let legacyItems = try? JSONDecoder().decode([FavoriteItem].self, from: claimData),
+              let targetItems = try? self.read(scopeID),
+              Self.write(Self.merging(targetItems, legacyItems), to: targetURL)
+        else { return }
+        try? FileManager.default.removeItem(at: claimURL)
+    }
+
+    private func read(_ scopeID: String) throws -> [FavoriteItem] {
+        let url = self.fileURL(for: scopeID)
+        guard FileManager.default.fileExists(atPath: url.path) else { return [] }
+        do {
+            return try JSONDecoder().decode([FavoriteItem].self, from: Data(contentsOf: url))
+        } catch {
+            DiagnosticsLogger.ui.error("Failed to load favorites: \(error.localizedDescription)")
+            throw error
+        }
+    }
+
+    private func scopePairs(_ fromOwnerID: String, _ intoOwnerID: String, _ accountIDs: [String]) -> [(String, String)] {
+        guard fromOwnerID != intoOwnerID else { return [] }
+        return Set(accountIDs).sorted().map { accountID in
+            (Self.accountScopeID(ownerID: fromOwnerID, accountID: accountID),
+             Self.accountScopeID(ownerID: intoOwnerID, accountID: accountID))
+        }
+    }
+
+    private func fileURL(for scopeID: String) -> URL {
+        self.storageDirectory.appendingPathComponent("favorites-\(scopeID).json")
+    }
+
+    private var legacyGlobalURL: URL {
+        self.storageDirectory.appendingPathComponent("favorites.json")
+    }
+
+    private var ownerStateBackupURL: URL {
+        self.storageDirectory.appendingPathComponent(".favorites-owner-state.json")
+    }
+
+    private func legacyAccountURL(accountID: String) -> URL? {
+        guard accountID.range(of: #"^[A-Za-z0-9_-]+$"#, options: .regularExpression) != nil else { return nil }
+        return self.storageDirectory.appendingPathComponent("favorites-\(accountID).json")
+    }
+
+    private static func merging(_ preferred: [FavoriteItem], _ additional: [FavoriteItem]) -> [FavoriteItem] {
+        var seen = Set(preferred.map(\.contentId))
+        return preferred + additional.filter { seen.insert($0.contentId).inserted }
+    }
+
+    @discardableResult
+    private static func write(_ items: [FavoriteItem], to url: URL) -> Bool {
+        do {
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try JSONEncoder().encode(items).write(to: url, options: .atomic)
+            return true
+        } catch {
+            DiagnosticsLogger.ui.error("Failed to save favorites: \(error.localizedDescription)")
+            return false
+        }
     }
 }

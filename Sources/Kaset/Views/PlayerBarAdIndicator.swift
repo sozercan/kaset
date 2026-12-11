@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Replaces the content timeline while either playback WebView is showing an ad.
 struct PlayerBarAdIndicator: View {
     var body: some View {
         HStack(spacing: 8) {
@@ -14,7 +13,7 @@ struct PlayerBarAdIndicator: View {
 
             Capsule()
                 .fill(.yellow)
-                .frame(height: PlayerBarSliderVisuals.trackThickness)
+                .frame(height: PlayerBarProgressLane.trackThickness)
         }
         .frame(height: 30, alignment: .bottom)
         .accessibilityElement(children: .ignore)

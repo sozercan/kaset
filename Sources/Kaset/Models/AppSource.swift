@@ -1,38 +1,61 @@
-import Foundation
-
-/// The active content source for the app-wide experience.
-///
-/// Kaset presents two parallel experiences over the same Google login:
-/// YouTube Music (the default) and regular YouTube video. The source toggle
-/// at the bottom of the sidebar flips between them. Switching sources only
-/// swaps the visible surface — playback from the other source continues.
 enum AppSource: String, CaseIterable, Identifiable {
-    /// The YouTube Music experience (default).
     case music
-
-    /// The regular YouTube video experience.
     case video
 
     var id: String {
-        rawValue
+        self.rawValue
+    }
+
+    var displayName: String {
+        self == .music ? String(localized: "Music") : String(localized: "YouTube")
+    }
+
+    var icon: String {
+        self == .music ? "music.note" : "play.rectangle.fill"
+    }
+}
+
+enum AppExperience: String, CaseIterable, Identifiable {
+    case both
+    case musicOnly
+    case videoOnly
+
+    var id: String {
+        self.rawValue
     }
 
     var displayName: String {
         switch self {
-        case .music:
-            String(localized: "Music")
-        case .video:
-            String(localized: "YouTube")
+        case .both: String(localized: "Music & YouTube")
+        case .musicOnly: String(localized: "Music Only")
+        case .videoOnly: String(localized: "YouTube Only")
         }
     }
 
-    /// SF Symbol shown on the source toggle segment.
-    var icon: String {
+    var includesMusic: Bool {
+        self != .videoOnly
+    }
+
+    var includesVideo: Bool {
+        self != .musicOnly
+    }
+
+    var showsSourceToggle: Bool {
+        self == .both
+    }
+
+    func resolvedSource(for requested: AppSource) -> AppSource {
         switch self {
-        case .music:
-            "music.note"
-        case .video:
-            "play.rectangle.fill"
+        case .both: requested
+        case .musicOnly: .music
+        case .videoOnly: .video
         }
+    }
+
+    func allows(_ content: URLHandler.ParsedContent) -> Bool {
+        if case .youtubeVideo = content {
+            return self.includesVideo
+        }
+        return self.includesMusic
     }
 }

@@ -1,30 +1,45 @@
-# SwiftLint configuration for YouTube Music
-# Matches AGENTS.md coding style requirements
-
 disabled_rules:
   - trailing_comma
   - line_length
-  - opening_brace # Allow SwiftFormat's multi-line condition style
+  - opening_brace
 
 opt_in_rules:
+  - closure_body_length
   - closure_spacing
   - contains_over_first_not_nil
+  - direct_return
+  - discouraged_optional_boolean
+  - discouraged_optional_collection
   - empty_count
   - empty_string
+  - fatal_error_message
   - first_where
+  - force_unwrapping
   - implicit_return
+  - implicitly_unwrapped_optional
   - last_where
   - modifier_order
+  - no_empty_block
   - overridden_super_call
+  - pattern_matching_keywords
+  - prefer_key_path
   - private_action
   - private_outlet
+  - private_swiftui_state
   - redundant_nil_coalescing
+  - redundant_type_annotation
+  - return_value_from_void_function
+  - shorthand_optional_binding
   - sorted_first_last
+  - superfluous_else
   - toggle_bool
+  - unhandled_throwing_task
+  - unused_parameter
   - vertical_whitespace_closing_braces
   - yoda_condition
 
 analyzer_rules:
+  - unused_declaration
   - unused_import
 
 included:
@@ -37,7 +52,6 @@ excluded:
   - Packages
   - Sources/APIExplorer
 
-# Rules configuration
 identifier_name:
   min_length: 1
   max_length: 60
@@ -49,27 +63,65 @@ type_name:
   max_length: 50
 
 file_length:
-  warning: 900
-  error: 1500
+  warning: 400
+  error: 600
 
 function_body_length:
-  warning: 100
-  error: 150
+  warning: 40
+  error: 60
+
+closure_body_length:
+  warning: 30
+  error: 50
 
 type_body_length:
-  warning: 700
-  error: 1000
+  warning: 250
+  error: 400
+
+function_parameter_count:
+  warning: 5
+  error: 7
+
+large_tuple:
+  warning: 2
+  error: 3
 
 cyclomatic_complexity:
-  warning: 15
-  error: 25
+  warning: 8
+  error: 12
+  ignores_case_statements: true
 
 nesting:
-  type_level: 3
-  function_level: 3
+  type_level: 2
+  function_level: 2
 
-# Custom rules to match AGENTS.md requirements
 custom_rules:
+  no_lint_suppression:
+    name: "No lint suppression"
+    regex: "swiftlint:disable"
+    message: "Fix the code instead of suppressing the rule; split long types and functions by responsibility"
+    severity: error
+
+  no_untyped_json:
+    name: "No untyped JSON"
+    regex: "\\[String: Any\\]|\\[Any\\]|as\\? \\[String: Any\\]"
+    message: "Use the JSON enum instead of [String: Any] / [Any]"
+    severity: error
+    excluded:
+      - "Sources/Kaset/Utilities/JSON.swift"
+
+  no_unchecked_concurrency:
+    name: "No unchecked concurrency"
+    regex: "@unchecked Sendable|nonisolated\\(unsafe\\)"
+    message: "Make the type genuinely Sendable or isolate it to an actor"
+    severity: error
+
+  no_staleness_counter:
+    name: "No staleness counters"
+    regex: "(?i)(generation|epoch|sequence)\\s*&\\+="
+    message: "Cancel the owning Task or key state by value instead of bumping a generation counter"
+    severity: error
+
   no_navigation_view:
     name: "No NavigationView"
     regex: "NavigationView"
@@ -82,7 +134,7 @@ custom_rules:
     message: "Use Swift concurrency (async/await, MainActor) instead of DispatchQueue"
     severity: error
     excluded:
-      - "Sources/Kaset/Services/NetworkMonitor.swift"  # NWPathMonitor requires DispatchQueue
+      - "Sources/Kaset/Services/NetworkMonitor.swift"
 
   no_print:
     name: "No print statements"
@@ -101,3 +153,12 @@ custom_rules:
     regex: "\\.cornerRadius\\("
     message: "Use .clipShape(.rect(cornerRadius:)) instead of .cornerRadius()"
     severity: warning
+
+  no_content_margins:
+    name: "No contentMargins"
+    regex: "\\.contentMargins\\("
+    message: "On macOS 26 .contentMargins draws scroll content offset from where it hit-tests; use .detailScrollContentInset() inside the ScrollView (see DetailContentLayout)"
+    severity: error
+    excluded_match_kinds:
+      - comment
+      - doccomment

@@ -288,6 +288,8 @@ let body = ["browseId": "FEmusic_liked_albums"]
 
 **Library mutations**: Album detail navigation uses an `MPRE...` browse ID, but `like/like` and `like/removelike` must target the album's `OLAK...` playlist ID. Album browse responses expose that playlist ID through play/queue endpoints even when the personalized Save button is unavailable.
 
+**Album playlist (`OLAK...`) browse**: A bare `OLAK...` browse ID returns HTTP 400; browse `VLOLAK...` instead. That page is a plain `musicPlaylistShelfRenderer` with no album header (no title, artwork, or artist), and each track's album column links the album's `MPRE...` browse ID. `YTMusicClient.playlistBrowseId(for:)` adds the prefix, and `PlaylistDetailViewModel` fills the missing header from the route.
+
 ---
 
 #### Liked Songs (`VLLM`)
@@ -712,6 +714,25 @@ let body: [String: Any] = [
 - Related tracks / autoplay queue
 - Feedback tokens for library actions
 - Continuation token for infinite mix (in `playlistPanelRenderer.continuations`)
+
+**Queue rating evidence (revalidated 2026-08-07)**:
+- A signed-out radio `next` probe returned HTTP 200 with 34 queue rows, zero
+  `topLevelButtons` like statuses, and zero rating toggles. Signed-out responses
+  therefore cannot validate personalized row ratings.
+- Upstream `ytmusicapi` documents that watch queues can distinguish `LIKE` from
+  “not liked,” but cannot distinguish `INDIFFERENT` from `DISLIKE` when only the
+  menu toggle is available.
+- `SongMetadataParser.parseLikeStatus` (used by `RadioQueueParser` and `getSong`)
+  accepts an explicit row-local `likeStatus` first. Otherwise it inverts the
+  rating toggle in `menu.items`, like ytmusicapi: the active endpoint
+  (`defaultServiceEndpoint`, or `toggledServiceEndpoint` when `isToggled` is
+  true) is what a click would request. A pending `INDIFFERENT` means the row
+  holds the rating the other endpoint restores (`LIKE` when that endpoint is
+  absent). A pending `LIKE`/`DISLIKE` stays unknown, and a target `videoId`
+  that does not match the row is ignored.
+- `swift run api-explorer action next '{...}'` prints a redacted queue rating
+  audit containing only counts and normalized endpoint shapes. Use it signed
+  in to confirm the toggle shape; add `--guest` for a signed-out probe.
 
 **Used for**:
 - `getLyrics(videoId:)` - Extracts lyrics browse ID
@@ -1324,7 +1345,7 @@ are listed separately in the same row.
 | Related content for the current Music track | Not implemented | No Music Related view |
 | Full radio builder | Not implemented | No form-driven station creation or saving |
 | Native YouTube transcript | Not implemented | No working transcript request or native panel |
-| Recommendation dismissal | Not implemented | Dislike and library add/remove feedback exist; Not interested for recommendations does not |
+| Recommendation dismissal | Partial | Regular YouTube Home has Not interested and Don't recommend channel with Undo; YouTube Music recommendations have none |
 | Taste profile onboarding | Not implemented | No artist-selection onboarding |
 | Account menu | Not implemented | No `account/account_menu` caller or parser; account selection uses the implemented `account/accounts_list` endpoint |
 | Uploaded albums/artists | Not implemented | Their issued browse routes return signed-in empty states; Uploaded Songs is implemented separately |
@@ -1418,7 +1439,7 @@ by, and Music metadata provided by.
 
 Kaset's [Song model](../Sources/Kaset/Models/Song.swift),
 [SongMetadataParser](../Sources/Kaset/Services/API/Parsers/SongMetadataParser.swift),
-and [song context menus](../Sources/Kaset/Views/SharedViews/SongContextMenus.swift)
+and [song context menus](../Sources/Kaset/Views/SharedViews/SongContextMenu.swift)
 do not expose credits. The browse ID comes from navigation and cannot be
 constructed from the video ID. Credit titles can be localized or unfamiliar;
 the observed four roles are not an exhaustive schema. Credits require a
@@ -1570,8 +1591,8 @@ including `ZZ` for Global.
 The [Japan request](#charts-femusic_charts) returned HTTP 200, explicitly
 selected `JP`, 40 list rows, and two carousels. Country selection is separate
 from `context.client.gl`, which the app currently sets to US.
-[ChartsViewModel](../Sources/Kaset/ViewModels/ChartsViewModel.swift) and
-[ChartsView](../Sources/Kaset/Views/ChartsView.swift) have no country selection;
+The Charts feed ([PagedViewModel](../Sources/Kaset/ViewModels/PagedViewModel.swift) and
+[MusicFeedView](../Sources/Kaset/Views/MusicFeedView.swift)) has no country selection;
 `getCharts` has no country argument or country-specific state.
 
 The read-only form handling verified here applies only to Charts. Home and
@@ -1635,7 +1656,7 @@ the response claims above come from the live probes.
 
 ## Using the API Explorer
 
-The SwiftPM `api-explorer` executable (`Sources/APIExplorer/main.swift`) provides comprehensive exploration of both public and authenticated API endpoints.
+The SwiftPM `api-explorer` executable (`Sources/APIExplorer/`; commands are declared in `CLI.swift` and `CLITables.swift`) provides comprehensive exploration of both public and authenticated API endpoints.
 
 ### Basic Usage
 
@@ -2051,6 +2072,67 @@ Treat the surface as rollout-fragile. Never commit or display cookies,
 authorization material, account identifiers, conversation identifiers, visitor
 or session values, opaque params, continuations, or server-issued commands.
 
+#### YouTube recommendation feedback (verified 2026-11-14)
+
+Signed-in Home (`FEwhat_to_watch`) and watch-next video lockups carry their
+overflow menu inline at
+`metadata.lockupMetadataViewModel.menuButton.buttonViewModel.onTap.innertubeCommand.showSheetCommand.panelLoadingStrategy.inlineContent.sheetViewModel.content.listViewModel.listItems[]`.
+Feedback entries are `listItemViewModel`s whose
+`rendererContext.commandContext.onTap.innertubeCommand` holds a
+`feedbackEndpoint` (`apiUrl` `/youtubei/v1/feedback`, `sendPost: true`).
+The entry's icon (`leadingImage.sources[0].clientResource.imageName`) is stable
+across languages while titles are localized:
+
+| Surface | Icon | Title (en) |
+|---------|------|------------|
+| Home, watch-next | `HIDE` | Not interested |
+| Home, watch-next | `REMOVE` | Don't recommend channel |
+| Subscriptions feed | `HIDE` | Hide |
+| History feed | `DELETE` | Remove from watch history |
+
+All 20 Home and 20 watch-next lockups in the probe carried both `HIDE` and
+`REMOVE`. Each `feedbackEndpoint` has `feedbackToken`,
+`uiActions.hideEnclosingContainer: true`, and an
+`actions[].replaceEnclosingAction.item.notificationMultiActionRenderer` with
+the confirmation text ("Video removed") and an Undo button whose
+`serviceEndpoint.undoFeedbackEndpoint.undoToken` also targets
+`/youtubei/v1/feedback`. Kaset sends
+`{"feedbackTokens": [token], "isFeedbackTokenUnencrypted": false, "shouldMerge": false}`
+for both the feedback and the undo token. The menu shapes were read in a
+signed-in browser session and in `api-explorer --youtube` captures of Home and a
+topic-chip continuation (78 of 78 lockups carried both entries). With the
+account owner's approval, Not interested, Don't recommend channel, and Undo were
+then sent from the app for low-traffic videos: YouTube accepted each request,
+the card disappeared, and Undo restored it.
+#### YouTube search history (verified 2026-11-14)
+
+The account's YouTube search history is what the web search box shows when it
+is focused while empty. It is not an InnerTube call:
+
+```text
+GET https://www.youtube.com/complete/search?ds=yt&hl=<hl>&client=youtube&gs_ri=youtube&tok=<PSUGGEST_TOKEN>&q=&cp=0
+```
+
+- Authentication is the account cookies only (no SAPISIDHASH).
+- `tok` is `ytcfg.SBOX_SETTINGS.PSUGGEST_TOKEN` from any signed-in YouTube page
+  (`/account` is the smallest stable one, about 850 KB). Each page load issues a
+  different token; earlier tokens kept working for at least several minutes.
+  Without `tok` the response is empty, and a made-up token returns only generic
+  suggestions.
+- The body is JSONP: `window.google.ac.h(["", [items…], {…}])`. Each item is
+  `[query, type, [subtypes…], {extras}?]`. History entries are type `35` with
+  subtype `39` (some also carry `631`); extras hold a video thumbnail
+  (`zai`), its size (`zaj`, `zak`), and video ID (`zal`). Generic suggestions
+  are type `0` without subtype `39`.
+- The web client's Remove link sends
+  `GET /complete/deleteitems?client=youtube&delq=<query>&tok=<PSUGGEST_TOKEN>`
+  (read from the shipped player bundle). With the account owner's approval, one
+  junk entry was removed from the app: it disappeared from the next suggest
+  response while a neighboring control entry stayed. Kaset still refetches the
+  list after each removal to confirm it.
+- There is no brand-account selector, so Kaset only reads it for the primary
+  account and falls back to locally recorded searches otherwise.
+
 ### Authenticated Endpoints
 
 For authenticated endpoints (🔐), sign in to the Kaset app first:
@@ -2138,6 +2220,9 @@ The `--brand` flag sets `context.user.onBehalfOfUser` in the request body. See [
 
 | Date | Changes |
 |------|---------|
+| 2026-11-14 | Verified regular YouTube recommendation feedback menus (Home, topic chips, watch-next, subscriptions, history) and live Not interested, Don't recommend channel, and Undo requests |
+| 2026-11-14 | Verified the WebView player's audio-track API |
+| 2026-11-14 | Verified the YouTube search box's search history request, its personalization token, and the web client's removal request |
 | 2026-09-05 | Tightened discovery redaction, JSON scalar validation, and token-file diagnostics and overwrite protection. Rechecked Android with a consistent OS/SDK profile and verified guest hops; corrected Account menu implementation status |
 | 2026-09-04 | Verified signed-in Library filters, sort reloads, pagination, podcast Channels, Profiles, upload empty states, and taste-builder data. Added safe selection-read extraction and blocked taste acceptance in Explorer; recorded Recap and authenticated transcript limits |
 | 2026-09-04 | Located the mobile Speed dial Home model in an existing client; verified guest `IOS_MUSIC` Home requests, added a read-only mobile profile and model/item counts to Explorer, and recorded the missing signed-in validation |
@@ -2218,6 +2303,15 @@ Regular YouTube quality selection is implemented in
 The picker reads the WebView player's available quality levels and requests
 the chosen level through `setPlaybackQualityRange`, with a
 `setPlaybackQuality` fallback. A Music video resolution picker is not implemented.
+
+The same gear menu also lists the audio tracks of videos with dubs (verified
+in a signed-in browser on 2026-11-14 with a video that has 24 tracks).
+`player.getAvailableAudioTracks()` returns player objects with minified
+fields. Their public `getLanguageInfo()` gives a stable `id` (`en-US.4` for
+the original, `ru.3` for a dub), a localized `name` ("English (US) original"),
+`isDefault`, and `isAutoDubbed`. `getAudioTrack()` returns the active track,
+and `setAudioTrack(track)` with a track object from the list switched audio
+immediately.
 
 Historical `player` responses exposed formats in `streamingData.adaptiveFormats`.
 Kaset uses WebView playback rather than those URLs. Guest responses may omit

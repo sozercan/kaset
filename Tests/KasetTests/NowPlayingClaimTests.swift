@@ -1,107 +1,133 @@
-import Foundation
 import MediaPlayer
 import Testing
 @testable import Kaset
 
 @Suite("Now playing claim", .serialized, .tags(.service))
+@MainActor
 struct NowPlayingClaimTests {
-    @Test("Actively playing or starting yields hands-off (WebKit owns the card)")
-    func activePlaybackIsHandsOff() {
-        let track = (title: "Song", artist: "Artist")
-        #expect(NowPlayingManager.desiredClaim(state: .playing, track: track, activeVideo: nil) == .handsOff)
-        #expect(NowPlayingManager.desiredClaim(state: .buffering, track: track, activeVideo: nil) == .handsOff)
-        #expect(NowPlayingManager.desiredClaim(state: .loading, track: track, activeVideo: nil) == .handsOff)
+    private static let pausedVideo = NowPlayingManager.ActiveVideoClaim(title: "Video", artist: "Channel", playbackState: .paused)
+    private static let pausedClaim = NowPlayingManager.NowPlayingClaim.claim(title: "Video", artist: "Channel", playbackState: .paused)
+
+    @Test("Music playback state maps to the expected claim")
+    func desiredClaimForMusic() {
+        #expect(NowPlayingManager.desiredClaim(state: .playing, hasTrack: true, activeVideo: nil) == .stateOnly(.playing))
+        for state in [PlayerService.PlaybackState.loading, .buffering] {
+            #expect(NowPlayingManager.desiredClaim(state: state, hasTrack: true, activeVideo: nil) == .handsOff)
+        }
+        for state in [PlayerService.PlaybackState.paused, .ended, .idle, .error("boom")] {
+            #expect(NowPlayingManager.desiredClaim(state: state, hasTrack: true, activeVideo: nil) == .stateOnly(.paused))
+        }
+        for state in [PlayerService.PlaybackState.idle, .paused] {
+            #expect(NowPlayingManager.desiredClaim(state: state, hasTrack: false, activeVideo: nil) == .release)
+        }
     }
 
-    @Test("Not playing with a track yields a minimal claim")
-    func pausedWithTrackClaims() {
-        let track = (title: "Song", artist: "Artist")
-        let expected = NowPlayingManager.NowPlayingClaim.claim(
-            title: "Song",
-            artist: "Artist",
-            playbackState: .paused
-        )
-        #expect(NowPlayingManager.desiredClaim(state: .paused, track: track, activeVideo: nil) == expected)
-        #expect(NowPlayingManager.desiredClaim(state: .ended, track: track, activeVideo: nil) == expected)
-        #expect(NowPlayingManager.desiredClaim(state: .idle, track: track, activeVideo: nil) == expected)
-        #expect(NowPlayingManager.desiredClaim(state: .error("boom"), track: track, activeVideo: nil) == expected)
+    @Test("An active video claims with its own metadata and state regardless of music state")
+    func videoClaims() {
+        let playing = NowPlayingManager.ActiveVideoClaim(title: "Video", artist: "Channel", playbackState: .playing)
+        #expect(NowPlayingManager.desiredClaim(state: .paused, hasTrack: true, activeVideo: Self.pausedVideo) == Self.pausedClaim)
+        #expect(NowPlayingManager.desiredClaim(state: .paused, hasTrack: false, activeVideo: playing)
+            == .claim(title: "Video", artist: "Channel", playbackState: .playing))
     }
 
-    @Test("Not playing with no track releases the native claim")
-    func idleWithoutTrackReleasesClaim() {
-        #expect(NowPlayingManager.desiredClaim(state: .idle, track: nil, activeVideo: nil) == .release)
-        #expect(NowPlayingManager.desiredClaim(state: .paused, track: nil, activeVideo: nil) == .release)
+    @Test("State-only drops Kaset's claim metadata but never foreign metadata")
+    func stateOnlyDropsOnlyNativeMetadata() {
+        let center = FakeNowPlayingCenter()
+        var ownership = NowPlayingManager.apply(Self.pausedClaim, to: center, ownership: .none)
+        #expect(center.claim?.title == "Video")
+
+        ownership = NowPlayingManager.apply(.stateOnly(.playing), to: center, ownership: ownership)
+        #expect(ownership == .stateOnly)
+        #expect(center.claim == nil)
+        #expect(center.playbackState == .playing)
+
+        let foreign = FakeNowPlayingCenter()
+        foreign.foreignInfo = true
+        _ = NowPlayingManager.apply(.stateOnly(.paused), to: foreign, ownership: .claim)
+        #expect(foreign.foreignInfo)
+        #expect(foreign.playbackState == .paused)
     }
 
-    @Test("Video media-key ownership uses video metadata until playback is confirmed")
-    func videoOwnershipUsesFallbackClaim() {
-        let track = (title: "Song", artist: "Artist")
-        let video = NowPlayingManager.ActiveVideoClaim(
-            title: "Video",
-            artist: "Channel",
-            playbackState: .paused,
-            isPlaybackConfirmed: false
-        )
-        let expected = NowPlayingManager.NowPlayingClaim.claim(
-            title: "Video",
-            artist: "Channel",
-            playbackState: .paused
-        )
+    @Test("Hands-off keeps an existing claim playing and never publishes a new one")
+    func handsOff() {
+        let empty = FakeNowPlayingCenter()
+        #expect(NowPlayingManager.apply(.handsOff, to: empty, ownership: .none) == .none)
+        #expect(empty.playbackState == .unknown)
 
-        #expect(NowPlayingManager.desiredClaim(
-            state: .paused,
-            track: track,
-            activeVideo: video
-        ) == expected)
+        let center = FakeNowPlayingCenter()
+        let ownership = NowPlayingManager.apply(Self.pausedClaim, to: center, ownership: .none)
+        #expect(NowPlayingManager.apply(.handsOff, to: center, ownership: ownership) == .claim)
+        #expect(center.claim != nil)
+        #expect(center.playbackState == .playing)
     }
 
-    @Test("Confirmed video playback hands the Now Playing card to WebKit")
-    func playingVideoIsHandsOff() {
-        let track = (title: "Song", artist: "Artist")
-        let video = NowPlayingManager.ActiveVideoClaim(
-            title: "Video",
-            artist: "Channel",
-            playbackState: .playing,
-            isPlaybackConfirmed: true
-        )
-
-        #expect(NowPlayingManager.desiredClaim(
-            state: .paused,
-            track: track,
-            activeVideo: video
-        ) == .handsOff)
+    @Test("Release stops Kaset's player and clears any claim", arguments: [false, true])
+    func release(fromClaim: Bool) {
+        let center = FakeNowPlayingCenter()
+        let claim = fromClaim ? Self.pausedClaim : .stateOnly(.paused)
+        let ownership = NowPlayingManager.apply(claim, to: center, ownership: .none)
+        #expect(NowPlayingManager.apply(.release, to: center, ownership: ownership) == .none)
+        #expect(center.claim == nil)
+        #expect(center.playbackState == .stopped)
     }
 
-    @Test("A loading video keeps its fallback even if the previous document was playing")
-    func loadingVideoWithStalePlayingStateKeepsClaim() {
-        let video = NowPlayingManager.ActiveVideoClaim(
-            title: "Next Video",
-            artist: "Channel",
-            playbackState: .playing,
-            isPlaybackConfirmed: false
-        )
-        let expected = NowPlayingManager.NowPlayingClaim.claim(
-            title: "Next Video",
-            artist: "Channel",
-            playbackState: .playing
-        )
-
-        #expect(NowPlayingManager.desiredClaim(
-            state: .paused,
-            track: nil,
-            activeVideo: video
-        ) == expected)
+    @Test("A video claim hands over to music's state only and stays there")
+    func videoClaimHandsOverToMusic() {
+        let center = FakeNowPlayingCenter()
+        var ownership = NowPlayingManager.apply(Self.pausedClaim, to: center, ownership: .none)
+        ownership = NowPlayingManager.apply(.handsOff, to: center, ownership: ownership)
+        ownership = NowPlayingManager.apply(.stateOnly(.paused), to: center, ownership: ownership)
+        for claim in [NowPlayingManager.NowPlayingClaim.handsOff, .stateOnly(.playing), .stateOnly(.paused)] {
+            ownership = NowPlayingManager.apply(claim, to: center, ownership: ownership)
+            #expect(ownership == .stateOnly)
+            #expect(center.claim == nil)
+        }
+        #expect(center.playbackState == .paused)
     }
 
-    @Test("Only tagged native metadata is treated as Kaset's claim")
-    func nativeClaimOwnershipTag() {
-        let nativeInfo: [String: Any] = [
-            MPNowPlayingInfoPropertyServiceIdentifier: NowPlayingManager.nativeClaimServiceIdentifier,
-        ]
-        let webKitInfo: [String: Any] = [MPMediaItemPropertyTitle: "Song"]
+    @Test("State-only music hands back to a video claim with its metadata")
+    func stateOnlyHandsBackToVideoClaim() {
+        let center = FakeNowPlayingCenter()
+        var ownership = NowPlayingManager.apply(.stateOnly(.paused), to: center, ownership: .none)
+        ownership = NowPlayingManager.apply(Self.pausedClaim, to: center, ownership: ownership)
+        #expect(ownership == .claim)
+        #expect(center.claim?.title == "Video")
+        #expect(center.playbackState == .paused)
+    }
 
-        #expect(NowPlayingManager.isNativeClaim(nativeInfo))
-        #expect(NowPlayingManager.isNativeClaim(webKitInfo) == false)
-        #expect(NowPlayingManager.isNativeClaim(nil) == false)
+    @Test("Only metadata tagged by Kaset counts as Kaset's claim")
+    func nativeClaimTag() {
+        let center = MPNowPlayingInfoCenter.default()
+        let original = center.nowPlayingInfo
+        defer { center.nowPlayingInfo = original }
+
+        center.nowPlayingInfo = [MPMediaItemPropertyTitle: "Web Page", MPNowPlayingInfoPropertyServiceIdentifier: "com.example.other"]
+        #expect(!center.hasNativeClaim)
+        center.publishNativeClaim(title: "Video", artist: "")
+        #expect(center.hasNativeClaim)
+        #expect(center.nowPlayingInfo?[MPMediaItemPropertyArtist] == nil)
+        center.clearNowPlayingInfo()
+        #expect(!center.hasNativeClaim)
+    }
+}
+
+@MainActor
+private final class FakeNowPlayingCenter: NowPlayingInfoPublishing {
+    var playbackState: MPNowPlayingPlaybackState = .unknown
+    var claim: (title: String, artist: String)?
+    var foreignInfo = false
+
+    var hasNativeClaim: Bool {
+        self.claim != nil
+    }
+
+    func publishNativeClaim(title: String, artist: String) {
+        self.foreignInfo = false
+        self.claim = (title, artist)
+    }
+
+    func clearNowPlayingInfo() {
+        self.claim = nil
+        self.foreignInfo = false
     }
 }

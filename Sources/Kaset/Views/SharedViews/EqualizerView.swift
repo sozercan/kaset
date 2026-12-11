@@ -1,140 +1,6 @@
+import AppKit
 import SwiftUI
 
-// MARK: - EqualizerView
-
-/// An animated equalizer view that shows audio levels, commonly used as a "now playing" indicator.
-/// Displays animated bars that move up and down to simulate audio visualization.
-struct EqualizerView: View {
-    /// Whether the equalizer is animating (playing state).
-    var isAnimating: Bool
-
-    /// Number of bars to display.
-    var barCount: Int = 3
-
-    /// Spacing between bars.
-    var spacing: CGFloat = 2
-
-    /// Bar width.
-    var barWidth: CGFloat = 3
-
-    /// Bar corner radius.
-    var cornerRadius: CGFloat = 1.5
-
-    /// Bar color.
-    var color: Color = .red
-
-    var body: some View {
-        HStack(spacing: self.spacing) {
-            ForEach(0 ..< self.barCount, id: \.self) { index in
-                EqualizerBar(
-                    isAnimating: self.isAnimating,
-                    barIndex: index,
-                    barWidth: self.barWidth,
-                    cornerRadius: self.cornerRadius,
-                    color: self.color
-                )
-            }
-        }
-    }
-}
-
-// MARK: - EqualizerBar
-
-/// A single animated bar in the equalizer.
-private struct EqualizerBar: View {
-    let isAnimating: Bool
-    let barIndex: Int
-    let barWidth: CGFloat
-    let cornerRadius: CGFloat
-    let color: Color
-
-    /// Each bar has different timing for natural look.
-    private var animationDelay: Double {
-        Double(self.barIndex) * 0.15
-    }
-
-    /// Each bar has different duration for variety.
-    private var animationDuration: Double {
-        switch self.barIndex % 3 {
-        case 0: 0.4
-        case 1: 0.5
-        default: 0.35
-        }
-    }
-
-    /// Height range for each bar varies.
-    private var minHeight: CGFloat {
-        switch self.barIndex % 3 {
-        case 0: 0.15
-        case 1: 0.2
-        default: 0.1
-        }
-    }
-
-    private var maxHeight: CGFloat {
-        switch self.barIndex % 3 {
-        case 0: 0.9
-        case 1: 1.0
-        default: 0.75
-        }
-    }
-
-    @State private var heightFraction: CGFloat = 0.3
-
-    var body: some View {
-        GeometryReader { geometry in
-            RoundedRectangle(cornerRadius: self.cornerRadius)
-                .fill(self.color)
-                .frame(width: self.barWidth, height: geometry.size.height * self.heightFraction)
-                .frame(maxHeight: .infinity, alignment: .bottom)
-        }
-        .frame(width: self.barWidth)
-        .onAppear {
-            self.startAnimation()
-        }
-        .onChange(of: self.isAnimating) { _, newValue in
-            if newValue {
-                self.startAnimation()
-            } else {
-                self.stopAnimation()
-            }
-        }
-    }
-
-    private func startAnimation() {
-        guard self.isAnimating else {
-            self.heightFraction = self.minHeight
-            return
-        }
-
-        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
-            self.heightFraction = 0.5
-            return
-        }
-
-        // Initial delay for staggered start
-        Task { @MainActor in
-            try? await Task.sleep(for: .seconds(self.animationDelay))
-            guard self.isAnimating else { return }
-            withAnimation(
-                .easeInOut(duration: self.animationDuration)
-                    .repeatForever(autoreverses: true)
-            ) {
-                self.heightFraction = self.maxHeight
-            }
-        }
-    }
-
-    private func stopAnimation() {
-        withAnimation(.easeOut(duration: 0.3)) {
-            self.heightFraction = self.minHeight
-        }
-    }
-}
-
-// MARK: - NowPlayingIndicator
-
-/// A compact now-playing indicator that shows equalizer when playing, or a static icon when paused.
 struct NowPlayingIndicator: View {
     var isPlaying: Bool
     var size: CGFloat = 16
@@ -142,51 +8,127 @@ struct NowPlayingIndicator: View {
     var body: some View {
         Group {
             if self.isPlaying {
-                EqualizerView(
-                    isAnimating: true,
-                    barCount: 3,
-                    spacing: 2,
-                    barWidth: 3,
-                    cornerRadius: 1.5,
-                    color: .red
-                )
+                EqualizerView()
             } else {
-                Image(systemName: "speaker.fill")
-                    .font(.system(size: self.size * 0.7))
-                    .foregroundStyle(.secondary)
+                Image(systemName: "speaker.fill").font(.system(size: self.size * 0.7)).foregroundStyle(.secondary)
             }
         }
         .frame(width: self.size, height: self.size)
     }
 }
 
-// MARK: - Preview
-
-#Preview {
-    VStack(spacing: 24) {
-        // Playing state
-        HStack(spacing: 24) {
-            Text(String(localized: "Playing:"))
-            EqualizerView(isAnimating: true)
-                .frame(width: 20, height: 20)
-        }
-
-        // Paused state
-        HStack(spacing: 24) {
-            Text(String(localized: "Paused:"))
-            EqualizerView(isAnimating: false)
-                .frame(width: 20, height: 20)
-        }
-
-        // Now Playing Indicator
-        HStack(spacing: 24) {
-            NowPlayingIndicator(isPlaying: true)
-            NowPlayingIndicator(isPlaying: false)
-        }
-
-        // Larger version
-        EqualizerView(isAnimating: true, barCount: 5, spacing: 3, barWidth: 4)
-            .frame(width: 40, height: 30)
+struct EqualizerView: NSViewRepresentable {
+    func makeNSView(context _: Context) -> EqualizerBarsView {
+        EqualizerBarsView()
     }
-    .padding()
+
+    func updateNSView(_ view: EqualizerBarsView, context: Context) {
+        view.reduceMotion = context.environment.accessibilityReduceMotion
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView _: EqualizerBarsView, context _: Context) -> CGSize? {
+        CGSize(width: EqualizerBarsView.contentWidth, height: proposal.height ?? 10)
+    }
+}
+
+final class EqualizerBarsView: NSView {
+    private struct Bar {
+        let duration: TimeInterval
+        let peak: CGFloat
+    }
+
+    private struct LayoutState: Equatable {
+        let size: CGSize
+        let reduceMotion: Bool
+        let isInWindow: Bool
+    }
+
+    private static let bars = [Bar(duration: 0.4, peak: 0.9), Bar(duration: 0.5, peak: 1.0), Bar(duration: 0.35, peak: 0.75)]
+    private static let barWidth: CGFloat = 3
+    private static let spacing: CGFloat = 2
+    static let contentWidth = CGFloat(bars.count) * barWidth + CGFloat(bars.count - 1) * spacing
+
+    var reduceMotion = false {
+        didSet {
+            if self.reduceMotion != oldValue {
+                self.needsLayout = true
+            }
+        }
+    }
+
+    private let layers = EqualizerBarsView.bars.map { _ in CALayer() }
+    private var laidOut: LayoutState?
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        self.wantsLayer = true
+        for bar in self.layers {
+            bar.anchorPoint = CGPoint(x: 0.5, y: 1)
+            bar.cornerRadius = 1.5
+            self.layer?.addSublayer(bar)
+        }
+    }
+
+    @available(*, unavailable)
+    required init?(coder _: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override var isFlipped: Bool {
+        true
+    }
+
+    override var wantsUpdateLayer: Bool {
+        true
+    }
+
+    override func hitTest(_: NSPoint) -> NSView? {
+        nil
+    }
+
+    override func updateLayer() {
+        self.effectiveAppearance.performAsCurrentDrawingAppearance {
+            let color = NSColor(PackageResourceLookup.brandAccent).cgColor
+            self.layers.forEach { $0.backgroundColor = color }
+        }
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        self.needsDisplay = true
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        self.laidOut = nil
+        self.needsLayout = true
+    }
+
+    override func layout() {
+        super.layout()
+        let state = LayoutState(size: self.bounds.size, reduceMotion: self.reduceMotion, isInWindow: self.window != nil)
+        guard state != self.laidOut else { return }
+        self.laidOut = state
+        let height = self.bounds.height
+        let originX = (self.bounds.width - Self.contentWidth) / 2
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        for (index, (layer, bar)) in zip(self.layers, Self.bars).enumerated() {
+            layer.removeAllAnimations()
+            layer.bounds.size = CGSize(width: Self.barWidth, height: height * (self.reduceMotion ? 0.5 : 0.3))
+            layer.position = CGPoint(x: originX + CGFloat(index) * (Self.barWidth + Self.spacing) + Self.barWidth / 2, y: height)
+            guard !state.reduceMotion, state.isInWindow else { continue }
+            let animation = CABasicAnimation(keyPath: "bounds.size.height")
+            animation.fromValue = height * 0.3
+            animation.toValue = height * bar.peak
+            animation.duration = bar.duration
+            animation.autoreverses = true
+            animation.repeatCount = .infinity
+            animation.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            animation.beginTime = layer.convertTime(CACurrentMediaTime(), from: nil) + Double(index) * 0.15
+            animation.fillMode = .backwards
+            layer.add(animation, forKey: "equalizer")
+        }
+        CATransaction.commit()
+    }
 }

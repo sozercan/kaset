@@ -73,3 +73,19 @@ What becomes easier or more difficult because of this change?
 | [0036](0036-music-audio-output-continuity.md) | Music audio output continuity | Accepted |
 | [0037](0037-deferred-cookie-restoration.md) | Deferred cookie restoration | Accepted |
 | [0038](0038-native-appkit-home-shelves.md) | Native AppKit cards for Home-style shelves | Accepted |
+| [0039](0039-shared-item-context-menus.md) | Shared context menus per item type | Accepted |
+| [0040](0040-core-animation-for-repeating-animations.md) | Core Animation for repeating animations | Accepted |
+| [0041](0041-non-destructive-session-loss.md) | Non-destructive session loss | Accepted |
+| [0042](0042-ratchet-source-comments.md) | Ratchet Source Comments | Accepted |
+| [0043](0043-website-progressive-enhancement.md) | Accessible and Resilient Website | Accepted |
+| [0044](0044-image-cache-and-palette-work.md) | Share Artwork Downloads Without Serializing Decodes | Accepted |
+| [0045](0045-packaged-build-and-ci-contracts.md) | Preserve Packaged App Contracts Across Toolchains | Accepted |
+| [0046](0046-native-service-lifecycle-contracts.md) | Keep Native Service Ownership Explicit | Accepted |
+| [0047](0047-view-and-viewmodel-invariants.md) | View and ViewModel Invariants | Accepted |
+| [0048](0048-test-fixture-and-isolation-invariants.md) | Test Fixture and Isolation Invariants | Accepted |
+| [0049](0049-api-contract-invariants.md) | API Request, Cache, and Pagination Invariants | Accepted |
+| [0050](0050-single-now-playing-entry.md) | Single Now Playing entry | Accepted |
+| [0051](0051-trackpad-swipe-to-go-back.md) | Trackpad swipe to go back | Accepted |
+| [0052](0052-customizable-player-bar-controls.md) | Customizable player bar controls | Accepted |
+| [0053](0053-extension-catalog-updates.md) | One-click installs, App Store copies, and automatic updates for catalog extensions | Accepted |
+| [0054](0054-open-in-kaset-browser-extension.md) | Open in Kaset browser extension | Accepted |

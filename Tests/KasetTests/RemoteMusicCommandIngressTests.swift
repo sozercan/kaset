@@ -2,112 +2,79 @@ import Foundation
 import Testing
 @testable import Kaset
 
-@Suite("Remote music command ingress", .serialized, .tags(.service))
+@Suite("Remote music commands", .serialized, .tags(.service))
+@MainActor
 struct RemoteMusicCommandIngressTests {
-    @Test("Callbacks preserve capture order under one scheduled drain")
-    func callbacksPreserveCaptureOrderUnderOneDrain() {
-        let ingress = RemoteMusicCommandIngress()
-        let admittedAt = ContinuousClock.now
+    private static let songs = ["current", "next", "last"].map { TestFixtures.makeSong(id: $0, duration: 180) }
 
-        #expect(ingress.capture(
-            .play,
-            issuedAtMilliseconds: 1000,
-            admittedAt: admittedAt
-        ))
-        #expect(!ingress.capture(
-            .nextPrevious(direction: .forward),
-            issuedAtMilliseconds: 1001,
-            admittedAt: admittedAt
-        ))
-
-        let firstBatch = ingress.takePendingCommands()
-        #expect(firstBatch.map(\.sequence) == [0, 1])
-        #expect(firstBatch.map(\.payload) == [
-            .play,
-            .nextPrevious(direction: .forward),
-        ])
-        #expect(firstBatch.map(\.issuedAtMilliseconds) == [1000, 1001])
-
-        // A callback arriving while the scheduled drain is handling its first
-        // batch must be consumed by that same drain, not schedule a competing task.
-        #expect(!ingress.capture(
-            .absoluteSeek(position: 42),
-            issuedAtMilliseconds: 1002,
-            admittedAt: admittedAt
-        ))
-        #expect(ingress.finishDrainBatch())
-
-        let secondBatch = ingress.takePendingCommands()
-        #expect(secondBatch.map(\.sequence) == [2])
-        #expect(secondBatch.map(\.payload) == [.absoluteSeek(position: 42)])
-        #expect(!ingress.finishDrainBatch())
-
-        // Once the drain atomically finishes, the next callback rearms it.
-        #expect(ingress.capture(
-            .pause,
-            issuedAtMilliseconds: 1003,
-            admittedAt: admittedAt
-        ))
+    private static func now() -> Double {
+        Date().timeIntervalSince1970 * 1000
     }
 
-    @Test("A callback captured before a newer native intent is stale when delivered")
-    @MainActor
-    func capturedCallbackCannotSupersedeNewerIntent() async {
-        let ingress = RemoteMusicCommandIngress()
-        let playerService = PlayerService()
-        await playerService.playQueue([
-            self.makeSong(id: "current"),
-            self.makeSong(id: "next"),
-        ], startingAt: 0)
-        playerService.musicPlaybackIntentIssuedAtMilliseconds = 999
+    @Test("A command captured before a newer native intent is stale when delivered")
+    func capturedCommandCannotSupersedeNewerIntent() async {
+        let harness = PlayerHarness()
+        defer { harness.tearDown() }
+        await harness.player.playQueue(Self.songs, startingAt: 0)
+        let capturedAt = Self.now() - 1000
 
-        #expect(ingress.capture(
-            .nextPrevious(direction: .forward),
-            issuedAtMilliseconds: 1000,
-            admittedAt: ContinuousClock.now
-        ))
-        let newerIntent = playerService.beginMusicPlaybackIntent(issuedAtMilliseconds: 1001)
+        await NowPlayingManager.handleMusic(.nextPrevious(direction: .forward), issuedAt: capturedAt, player: harness.player, usesSkipStyle: false)
 
-        let captured = ingress.takePendingCommands()
-        #expect(captured.count == 1)
-        if let command = captured.first {
-            playerService.enqueueRemoteMusicTransportCommand(
-                .next,
-                issuedAtMilliseconds: command.issuedAtMilliseconds
+        #expect(harness.player.currentTrack?.videoId == "current")
+    }
+
+    @Test("Commands captured together all apply in capture order")
+    func queuedCommandsApplyInOrder() async {
+        let harness = PlayerHarness()
+        defer { harness.tearDown() }
+        await harness.player.playQueue(Self.songs, startingAt: 0)
+        let capturedAt = Self.now() + 1
+
+        for offset in [0.0, 1] {
+            await NowPlayingManager.handleMusic(
+                .nextPrevious(direction: .forward), issuedAt: capturedAt + offset, player: harness.player, usesSkipStyle: false
             )
         }
 
-        #expect(playerService.currentMusicPlaybackIntent == newerIntent)
-        #expect(playerService.currentIndex == 0)
-        #expect(playerService.currentTrack?.videoId == "current")
-        #expect(playerService.remoteMusicTransportTask == nil)
-        #expect(!ingress.finishDrainBatch())
+        #expect(harness.player.currentTrack?.videoId == "last")
     }
 
-    @Test("Absolute seek routes to video only while video owns media keys")
-    func absoluteSeekRouting() {
-        #expect(NowPlayingManager.routesAbsoluteSeekToVideo(
-            routesToYouTubeVideo: true,
-            hasYouTubePlayer: true
-        ))
-        #expect(!NowPlayingManager.routesAbsoluteSeekToVideo(
-            routesToYouTubeVideo: false,
-            hasYouTubePlayer: true
-        ))
-        #expect(!NowPlayingManager.routesAbsoluteSeekToVideo(
-            routesToYouTubeVideo: true,
-            hasYouTubePlayer: false
-        ))
+    @Test("A pause delivered while a remote Next waits on radio keeps playback paused")
+    func pauseSupersedesPendingNext() async {
+        let harness = PlayerHarness()
+        defer { harness.tearDown() }
+        let gate = AsyncGate()
+        harness.client.radioQueueSongs["solo"] = PlayerHarness.songs("solo", "r1")
+        harness.client.getRadioQueueGate = gate
+        await harness.player.play(song: TestFixtures.makeSong(id: "solo", duration: 200))
+        harness.confirm()
+
+        let next = Task {
+            await NowPlayingManager.handleMusic(.nextPrevious(direction: .forward), issuedAt: Self.now() + 1, player: harness.player, usesSkipStyle: false)
+        }
+        #expect(await eventually { harness.client.getRadioQueueVideoIds == ["solo"] })
+        await NowPlayingManager.handleMusic(.pause, issuedAt: Self.now() + 2, player: harness.player, usesSkipStyle: false)
+        await gate.open()
+        await next.value
+
+        #expect(harness.player.currentTrack?.videoId == "solo")
+        #expect(harness.player.queue.isEmpty)
+        #expect(!harness.player.binding.wantsPlayback)
     }
 
-    private func makeSong(id: String) -> Song {
-        Song(
-            id: id,
-            title: id,
-            artists: [],
-            duration: 180,
-            videoId: id,
-            feedbackTokens: .init(add: nil, remove: nil)
-        )
+    @Test("Skip-style controls seek instead of changing tracks, except during ads")
+    func skipStyleSeeks() async {
+        let harness = PlayerHarness()
+        defer { harness.tearDown() }
+        await harness.player.playQueue(Self.songs, startingAt: 0)
+        harness.confirm(progress: 30, duration: 180)
+
+        await NowPlayingManager.handleMusic(.nextPrevious(direction: .forward), issuedAt: Self.now() + 1, player: harness.player, usesSkipStyle: true)
+        #expect(harness.player.currentTrack?.videoId == "current")
+        #expect(harness.player.progress == 45)
+
+        harness.player.isShowingAd = true
+        await NowPlayingManager.handleMusic(.absoluteSeek(position: 90), issuedAt: Self.now() + 2, player: harness.player, usesSkipStyle: true)
+        #expect(harness.player.progress == 45)
     }
 }

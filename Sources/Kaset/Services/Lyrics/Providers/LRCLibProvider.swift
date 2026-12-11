@@ -1,74 +1,46 @@
 import Foundation
 
-// MARK: - LRCLibModel
-
 struct LRCLibModel: Decodable {
-    let id: Int
-    let trackName: String?
-    let artistName: String?
-    let albumName: String?
     let duration: TimeInterval?
-    let instrumental: Bool?
+    let instrumental: Bool
     let plainLyrics: String?
     let syncedLyrics: String?
-}
 
-// MARK: - LRCLibProvider
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.duration = try container.decodeIfPresent(TimeInterval.self, forKey: .duration)
+        self.instrumental = try container.decodeIfPresent(Bool.self, forKey: .instrumental) ?? false
+        self.plainLyrics = try container.decodeIfPresent(String.self, forKey: .plainLyrics)
+        self.syncedLyrics = try container.decodeIfPresent(String.self, forKey: .syncedLyrics)
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case duration, instrumental, plainLyrics, syncedLyrics
+    }
+}
 
 final class LRCLibProvider: LyricsProvider {
     let name = "LRCLib"
 
     func search(info: LyricsSearchInfo) async -> LyricResult {
-        var components = URLComponents(string: "https://lrclib.net/api/search")!
-
-        let items = [
-            URLQueryItem(name: "track_name", value: info.title),
-            URLQueryItem(name: "artist_name", value: info.artist),
-        ]
-
-        components.queryItems = items
-
-        guard let url = components.url else { return .unavailable }
-
+        guard var url = URL(string: "https://lrclib.net/api/search") else { return .unavailable }
+        url.append(queryItems: [URLQueryItem(name: "track_name", value: info.title), URLQueryItem(name: "artist_name", value: info.artist)])
         var request = URLRequest(url: url)
         request.setValue("Kaset/1.0", forHTTPHeaderField: "User-Agent")
-
-        do {
-            let (data, response) = try await URLSession.shared.data(for: request)
-            guard let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 else {
-                return .unavailable
-            }
-
-            let results = try JSONDecoder().decode([LRCLibModel].self, from: data)
-
-            // Filter out purely empty entries instrumentals
-            let validParams = results.filter {
-                ($0.syncedLyrics != nil || $0.plainLyrics != nil) &&
-                    ($0.instrumental == false || $0.instrumental == nil)
-            }
-
-            guard !validParams.isEmpty else { return .unavailable }
-
-            // Find closest duration
-            var bestMatch = validParams.first!
-            if let targetDuration = info.duration {
-                bestMatch = validParams.min(by: { a, b in
-                    let diffA = abs((a.duration ?? 0) - targetDuration)
-                    let diffB = abs((b.duration ?? 0) - targetDuration)
-                    return diffA < diffB
-                }) ?? validParams.first!
-            }
-
-            if let synced = bestMatch.syncedLyrics, let parsed = LRCParser.parse(synced) {
-                let withSource = SyncedLyrics(lines: parsed.lines, source: self.name)
-                return .synced(withSource)
-            } else if let plain = bestMatch.plainLyrics {
-                return .plain(Lyrics(text: plain, source: "Source: \(self.name)"))
-            }
-
-            return .unavailable
-        } catch {
-            return .unavailable
+        guard let (data, response) = try? await URLSession.shared.data(for: request),
+              (response as? HTTPURLResponse)?.statusCode == 200,
+              let results = try? JSONDecoder().decode([LRCLibModel].self, from: data)
+        else { return .unavailable }
+        let candidates = results.filter { ($0.syncedLyrics != nil || $0.plainLyrics != nil) && !$0.instrumental }
+        let best = info.duration.flatMap { target in
+            candidates.min { abs(($0.duration ?? 0) - target) < abs(($1.duration ?? 0) - target) }
+        } ?? candidates.first
+        if let synced = best?.syncedLyrics.flatMap(LRCParser.parse) {
+            return .synced(SyncedLyrics(lines: synced.lines, source: self.name))
         }
+        if let plain = best?.plainLyrics {
+            return .plain(Lyrics(text: plain, source: "Source: \(self.name)"))
+        }
+        return .unavailable
     }
 }

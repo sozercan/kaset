@@ -1,9 +1,6 @@
 import Foundation
 import Observation
 
-// MARK: - SidebarPinnedItemsManager
-
-/// Manages playlist-like items pinned to the sidebar.
 @MainActor
 @Observable
 final class SidebarPinnedItemsManager {
@@ -12,181 +9,23 @@ final class SidebarPinnedItemsManager {
         let index: Int
     }
 
-    static let shared = SidebarPinnedItemsManager()
+    static let shared = SidebarPinnedItemsManager(
+        fileURL: UITestConfig.isUITestMode || UITestConfig.isRunningUnitTests
+            ? nil
+            : URL.applicationSupportDirectory.appendingPathComponent("Kaset/sidebar-pins.json")
+    )
 
     private(set) var items: [SidebarPinnedItem] = []
-    private(set) var committedRemovalGenerations: [String: UInt] = [:]
+    private let fileURL: URL?
 
-    var isVisible: Bool {
-        !self.items.isEmpty
-    }
-
-    private let skipPersistence: Bool
-    private var saveTask: Task<Void, Never>?
-
-    private var fileURL: URL {
-        let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-        let kasetDir = appSupport.appendingPathComponent("Kaset", isDirectory: true)
-        return kasetDir.appendingPathComponent("sidebar-pins.json")
-    }
-
-    private init() {
-        if UITestConfig.isUITestMode {
-            self.skipPersistence = true
-        } else {
-            self.skipPersistence = false
-            self.load()
-        }
-    }
-
-    /// Internal initializer for tests that never reads or writes live user data.
-    init(skipLoad: Bool) {
-        self.skipPersistence = skipLoad
-        if !skipLoad {
-            self.load()
-        }
-    }
-
-    func load() {
+    init(fileURL: URL?) {
+        self.fileURL = fileURL
+        guard let fileURL, let data = try? Data(contentsOf: fileURL) else { return }
         do {
-            guard FileManager.default.fileExists(atPath: self.fileURL.path) else {
-                DiagnosticsLogger.ui.debug("Sidebar pins file does not exist, starting fresh")
-                return
-            }
-
-            let data = try Data(contentsOf: self.fileURL)
-            let decoded = try JSONDecoder().decode([SidebarPinnedItem].self, from: data)
-            self.items = decoded
-            DiagnosticsLogger.ui.info("Loaded \(decoded.count) sidebar pinned items")
+            self.items = try JSONDecoder().decode([SidebarPinnedItem].self, from: data)
         } catch {
             DiagnosticsLogger.ui.error("Failed to load sidebar pinned items: \(error.localizedDescription)")
-            self.items = []
         }
-    }
-
-    func add(_ item: SidebarPinnedItem) {
-        guard !self.isPinned(item) else {
-            DiagnosticsLogger.ui.debug("Item already pinned to sidebar: \(item.contentId)")
-            return
-        }
-
-        self.items.append(item)
-        self.save()
-        DiagnosticsLogger.ui.info("Added to sidebar: \(item.title)")
-    }
-
-    @discardableResult
-    func removePlaylistPins(matching playlistId: String) -> [RemovedPin] {
-        self.removePlaylistPins(matching: playlistId, recordsCommittedRemoval: true)
-    }
-
-    @discardableResult
-    func stagePlaylistPinRemoval(matching playlistId: String) -> [RemovedPin] {
-        self.removePlaylistPins(matching: playlistId, recordsCommittedRemoval: false)
-    }
-
-    func commitPlaylistPinRemoval(_ removedPins: [RemovedPin]) {
-        self.recordCommittedRemoval(removedPins.map(\.item))
-    }
-
-    @discardableResult
-    private func removePlaylistPins(
-        matching playlistId: String,
-        recordsCommittedRemoval: Bool
-    ) -> [RemovedPin] {
-        let playlistKey = LibraryContentIdentity.playlistKey(for: playlistId)
-        let removedPins = self.items.enumerated().compactMap { index, item -> RemovedPin? in
-            guard self.matchesPlaylist(item, playlistKey: playlistKey) else { return nil }
-            return RemovedPin(item: item, index: index)
-        }
-        guard !removedPins.isEmpty else {
-            DiagnosticsLogger.ui.debug("Playlist not pinned to sidebar: \(playlistId)")
-            return []
-        }
-
-        self.items.removeAll { self.matchesPlaylist($0, playlistKey: playlistKey) }
-        if recordsCommittedRemoval {
-            self.recordCommittedRemoval(removedPins.map(\.item))
-        }
-        self.save()
-        DiagnosticsLogger.ui.info("Removed \(removedPins.count) playlist pin(s) from sidebar")
-        return removedPins
-    }
-
-    func restore(_ removedPins: [RemovedPin]) {
-        var restoredCount = 0
-        for removedPin in removedPins.sorted(by: { $0.index < $1.index }) {
-            guard !self.isPinned(contentId: removedPin.item.contentId) else { continue }
-            self.items.insert(removedPin.item, at: min(removedPin.index, self.items.endIndex))
-            restoredCount += 1
-        }
-        guard restoredCount > 0 else { return }
-
-        self.save()
-        DiagnosticsLogger.ui.info("Restored \(restoredCount) playlist pin(s) to sidebar")
-    }
-
-    func remove(contentId: String) {
-        guard let index = self.items.firstIndex(where: { $0.contentId == contentId }) else {
-            DiagnosticsLogger.ui.debug("Item not pinned to sidebar: \(contentId)")
-            return
-        }
-
-        let removed = self.items.remove(at: index)
-        self.recordCommittedRemoval([removed])
-        self.save()
-        DiagnosticsLogger.ui.info("Removed from sidebar: \(removed.title)")
-    }
-
-    func toggle(_ item: SidebarPinnedItem) {
-        guard self.isPinned(item) else {
-            self.add(item)
-            return
-        }
-
-        switch item.itemType {
-        case let .playlist(playlist):
-            self.removePlaylistPins(matching: playlist.id)
-        case .album:
-            self.remove(contentId: item.contentId)
-        }
-    }
-
-    func move(from source: IndexSet, to destination: Int) {
-        self.items.move(fromOffsets: source, toOffset: destination)
-        self.save()
-    }
-
-    func moveUp(contentId: String) {
-        guard let index = self.items.firstIndex(where: { $0.contentId == contentId }),
-              index > self.items.startIndex
-        else { return }
-
-        self.items.swapAt(index, self.items.index(before: index))
-        self.save()
-    }
-
-    func moveDown(contentId: String) {
-        guard let index = self.items.firstIndex(where: { $0.contentId == contentId }),
-              index < self.items.index(before: self.items.endIndex)
-        else { return }
-
-        self.items.swapAt(index, self.items.index(after: index))
-        self.save()
-    }
-
-    func moveToTop(contentId: String) {
-        guard let index = self.items.firstIndex(where: { $0.contentId == contentId }) else { return }
-        let item = self.items.remove(at: index)
-        self.items.insert(item, at: 0)
-        self.save()
-    }
-
-    func moveToEnd(contentId: String) {
-        guard let index = self.items.firstIndex(where: { $0.contentId == contentId }) else { return }
-        let item = self.items.remove(at: index)
-        self.items.append(item)
-        self.save()
     }
 
     func isPinned(contentId: String) -> Bool {
@@ -194,64 +33,85 @@ final class SidebarPinnedItemsManager {
     }
 
     func isPinned(_ item: SidebarPinnedItem) -> Bool {
-        self.items.contains { self.matchesIdentity($0, item) }
+        self.items.contains { $0.identity == item.identity }
+    }
+
+    func add(_ item: SidebarPinnedItem) {
+        guard !self.isPinned(item) else { return }
+        self.update { $0.append(item) }
+    }
+
+    func toggle(_ item: SidebarPinnedItem) {
+        if self.isPinned(item) {
+            self.update { $0.removeAll { $0.identity == item.identity } }
+        } else {
+            self.add(item)
+        }
+    }
+
+    func remove(contentId: String) {
+        self.update { $0.removeAll { $0.contentId == contentId } }
+    }
+
+    @discardableResult
+    func removePlaylistPins(matching playlistId: String) -> [RemovedPin] {
+        let identity = SidebarPinnedItem.playlistIdentity(playlistId)
+        let removed = self.items.enumerated()
+            .filter { $0.element.identity == identity }
+            .map { RemovedPin(item: $0.element, index: $0.offset) }
+        if !removed.isEmpty {
+            self.update { $0.removeAll { $0.identity == identity } }
+        }
+        return removed
+    }
+
+    func restore(_ removedPins: [RemovedPin]) {
+        let missing = removedPins.filter { !self.isPinned(contentId: $0.item.contentId) }
+        guard !missing.isEmpty else { return }
+        self.update { items in
+            for pin in missing.sorted(by: { $0.index < $1.index }) {
+                items.insert(pin.item, at: min(pin.index, items.endIndex))
+            }
+        }
+    }
+
+    func move(from source: IndexSet, to destination: Int) {
+        self.update { $0.move(fromOffsets: source, toOffset: destination) }
+    }
+
+    func moveUp(contentId: String) {
+        self.move(contentId: contentId) { max($0 - 1, 0) }
+    }
+
+    func moveDown(contentId: String) {
+        self.move(contentId: contentId) { $0 + 2 }
+    }
+
+    func moveToTop(contentId: String) {
+        self.move(contentId: contentId) { _ in 0 }
+    }
+
+    func moveToEnd(contentId: String) {
+        self.move(contentId: contentId) { _ in self.items.count }
     }
 
     func reset(with items: [SidebarPinnedItem]) {
-        self.items = items
-        self.save()
+        self.update { $0 = items }
     }
 
-    private func matchesIdentity(_ lhs: SidebarPinnedItem, _ rhs: SidebarPinnedItem) -> Bool {
-        switch (lhs.itemType, rhs.itemType) {
-        case let (.playlist(lhsPlaylist), .playlist(rhsPlaylist)):
-            LibraryContentIdentity.playlistKey(for: lhsPlaylist.id) ==
-                LibraryContentIdentity.playlistKey(for: rhsPlaylist.id)
-        case let (.album(lhsAlbum), .album(rhsAlbum)):
-            lhsAlbum.id == rhsAlbum.id
-        default:
-            false
-        }
+    private func move(contentId: String, to destination: (Int) -> Int) {
+        guard let index = self.items.firstIndex(where: { $0.contentId == contentId }) else { return }
+        self.move(from: [index], to: min(destination(index), self.items.count))
     }
 
-    private func matchesPlaylist(_ item: SidebarPinnedItem, playlistKey: String) -> Bool {
-        guard case let .playlist(playlist) = item.itemType else { return false }
-        return LibraryContentIdentity.playlistKey(for: playlist.id) == playlistKey
-    }
-
-    private func recordCommittedRemoval(_ items: [SidebarPinnedItem]) {
-        let contentIds = Set(items.map(\.contentId))
-        guard !contentIds.isEmpty else { return }
-
-        var generations = self.committedRemovalGenerations
-        for contentId in contentIds {
-            generations[contentId, default: 0] &+= 1
-        }
-        self.committedRemovalGenerations = generations
-    }
-
-    private func save() {
-        guard !self.skipPersistence else { return }
-
-        self.saveTask?.cancel()
-
-        let itemsSnapshot = self.items
-        let targetURL = self.fileURL
-
-        self.saveTask = Task.detached(priority: .utility) {
-            try? await Task.sleep(for: .milliseconds(100))
-            guard !Task.isCancelled else { return }
-
-            do {
-                let directory = targetURL.deletingLastPathComponent()
-                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-
-                let data = try JSONEncoder().encode(itemsSnapshot)
-                try data.write(to: targetURL, options: .atomic)
-                DiagnosticsLogger.ui.debug("Saved \(itemsSnapshot.count) sidebar pinned items")
-            } catch {
-                DiagnosticsLogger.ui.error("Failed to save sidebar pinned items: \(error.localizedDescription)")
-            }
+    private func update(_ change: (inout [SidebarPinnedItem]) -> Void) {
+        change(&self.items)
+        guard let fileURL else { return }
+        do {
+            try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try JSONEncoder().encode(self.items).write(to: fileURL, options: .atomic)
+        } catch {
+            DiagnosticsLogger.ui.error("Failed to save sidebar pinned items: \(error.localizedDescription)")
         }
     }
 }

@@ -2,647 +2,337 @@ import Foundation
 import Testing
 @testable import Kaset
 
-/// Tests for AppleScript ScriptCommands.
 @Suite(.serialized, .tags(.service))
 @MainActor
-struct ScriptCommandsTests {
-    // MARK: - Setup/Teardown
+final class ScriptCommandsTests {
+    static let invalidVideoIDs: [NSObject?] = [
+        nil, [] as NSArray, "" as NSString, "  " as NSString, "https://music.youtube.com/watch?v=dQw4w9WgXcQ" as NSString,
+        ["v1", ""] as NSArray, ["v1", 2] as NSArray, ["v1", "https://youtu.be/dQw4w9WgXcQ"] as NSArray, 5 as NSNumber,
+    ]
 
-    /// Clears PlayerService.shared before each test.
     init() {
-        // Ensure clean state - no shared instance
         PlayerService.shared = nil
     }
 
-    private func waitUntil(
-        timeout: Duration = .seconds(1),
-        pollInterval: Duration = .milliseconds(10),
-        _ condition: () -> Bool
-    ) async -> Bool {
-        let clock = ContinuousClock()
-        let deadline = clock.now.advanced(by: timeout)
-
-        while !condition() {
-            guard clock.now < deadline else { return condition() }
-            try? await Task.sleep(for: pollInterval)
-        }
-
-        return true
-    }
-
-    // MARK: - GetPlayerInfoCommand Tests
-
-    @Test("GetPlayerInfo returns error JSON when PlayerService is nil")
-    func getPlayerInfoReturnsErrorWhenNil() {
-        PlayerService.shared = nil
-
-        let command = GetPlayerInfoCommand()
-        let result = command.performDefaultImplementation() as? String
-
-        #expect(result?.contains("error") == true)
-        #expect(result?.contains("Player not available") == true)
-    }
-
-    @Test("GetPlayerInfo returns valid JSON with player state")
-    func getPlayerInfoReturnsValidJSON() {
-        let playerService = PlayerService()
-        PlayerService.shared = playerService
-
-        let command = GetPlayerInfoCommand()
-        let result = command.performDefaultImplementation() as? String
-
-        #expect(result != nil)
-
-        // Parse JSON to verify structure
-        if let jsonData = result?.data(using: .utf8),
-           let json = try? JSONSerialization.jsonObject(with: jsonData) as? [String: Any]
-        {
-            #expect(json["isPlaying"] != nil)
-            #expect(json["isPaused"] != nil)
-            #expect(json["volume"] != nil)
-            #expect(json["shuffling"] != nil)
-            #expect(json["repeating"] != nil)
-            #expect(json["muted"] != nil)
-            #expect(json["likeStatus"] != nil)
-        } else {
-            Issue.record("Failed to parse JSON response")
-        }
-
-        // Cleanup
+    isolated deinit {
         PlayerService.shared = nil
     }
 
-    @Test("GetPlayerInfo includes track info when track is playing")
-    func getPlayerInfoIncludesTrackInfo() {
-        let playerService = PlayerService()
-        playerService.currentTrack = Song(
-            id: "test-id",
-            title: "Test Song",
-            artists: [Artist(id: "artist-1", name: "Test Artist")],
-            album: Album(id: "album-1", title: "Test Album", artists: nil, thumbnailURL: nil, year: nil, trackCount: nil),
-            duration: 180,
-            thumbnailURL: URL(string: "https://example.com/thumb.jpg"),
-            videoId: "test-video-id"
-        )
-        PlayerService.shared = playerService
-
-        let command = GetPlayerInfoCommand()
-        let result = command.performDefaultImplementation() as? String
-
-        #expect(result != nil)
-
-        if let jsonData = result?.data(using: .utf8),
-           let json = try? JSONSerialization.jsonObject(with: jsonData) as? [String: Any],
-           let trackInfo = json["currentTrack"] as? [String: Any]
-        {
-            #expect(trackInfo["name"] as? String == "Test Song")
-            #expect(trackInfo["artist"] as? String == "Test Artist")
-            #expect(trackInfo["album"] as? String == "Test Album")
-            #expect(trackInfo["videoId"] as? String == "test-video-id")
-            #expect(trackInfo["duration"] as? TimeInterval == 180)
-        } else {
-            Issue.record("Failed to parse track info from JSON response")
-        }
-
-        // Cleanup
-        PlayerService.shared = nil
-    }
-
-    @Test("GetPlayerInfo returns correct repeat mode values")
-    func getPlayerInfoReturnsCorrectRepeatMode() {
-        let playerService = PlayerService()
-        PlayerService.shared = playerService
-
-        // Test each repeat mode
-        let repeatModes: [(action: () -> Void, expected: String)] = [
-            ({}, "off"), // Initial state
-            ({ playerService.cycleRepeatMode() }, "all"),
-            ({ playerService.cycleRepeatMode() }, "one"),
-            ({ playerService.cycleRepeatMode() }, "off"),
-        ]
-
-        for (action, expected) in repeatModes {
-            action()
-            let command = GetPlayerInfoCommand()
-            let result = command.performDefaultImplementation() as? String
-
-            if let jsonData = result?.data(using: .utf8),
-               let json = try? JSONSerialization.jsonObject(with: jsonData) as? [String: Any]
-            {
-                #expect(json["repeating"] as? String == expected, "Expected repeat mode '\(expected)'")
-            }
-        }
-
-        // Cleanup
-        PlayerService.shared = nil
-    }
-
-    // MARK: - ToggleShuffleCommand Tests
-
-    @Test("ToggleShuffle toggles shuffle state when PlayerService exists")
-    func toggleShuffleTogglesState() {
-        let playerService = PlayerService()
-        PlayerService.shared = playerService
-
-        #expect(playerService.shuffleEnabled == false)
-
-        let command = ToggleShuffleCommand()
-        _ = command.performDefaultImplementation()
-
-        #expect(playerService.shuffleEnabled == true)
-
-        _ = command.performDefaultImplementation()
-
-        #expect(playerService.shuffleEnabled == false)
-
-        // Cleanup
-        PlayerService.shared = nil
-    }
-
-    @Test("ToggleShuffle sets error when PlayerService is nil")
-    func toggleShuffleSetsErrorWhenNil() {
-        PlayerService.shared = nil
-
-        let command = ToggleShuffleCommand()
-        _ = command.performDefaultImplementation()
-
-        #expect(command.scriptErrorNumber == -1728) // errAENoSuchObject
-        #expect(command.scriptErrorString?.contains("Player service not initialized") == true)
-    }
-
-    // MARK: - CycleRepeatCommand Tests
-
-    @Test("CycleRepeat cycles through repeat modes when PlayerService exists")
-    func cycleRepeatCyclesThroughModes() {
-        let playerService = PlayerService()
-        PlayerService.shared = playerService
-
-        #expect(playerService.repeatMode == .off)
-
-        let command = CycleRepeatCommand()
-
-        _ = command.performDefaultImplementation()
-        #expect(playerService.repeatMode == .all)
-
-        _ = command.performDefaultImplementation()
-        #expect(playerService.repeatMode == .one)
-
-        _ = command.performDefaultImplementation()
-        #expect(playerService.repeatMode == .off)
-
-        // Cleanup
-        PlayerService.shared = nil
-    }
-
-    @Test("CycleRepeat sets error when PlayerService is nil")
-    func cycleRepeatSetsErrorWhenNil() {
-        PlayerService.shared = nil
-
-        let command = CycleRepeatCommand()
-        _ = command.performDefaultImplementation()
-
+    @Test("Every command reports a missing player, and info commands return error JSON", arguments: ScriptAction.allCases)
+    func missingPlayer(action: ScriptAction) throws {
+        let command = try Self.command(action)
+        let result = self.run(command, [.setVolume, .playTrackAtIndex].contains(action) ? 1 as NSNumber : "v1" as NSString)
         #expect(command.scriptErrorNumber == -1728)
-        #expect(command.scriptErrorString?.contains("Player service not initialized") == true)
+        if let result {
+            #expect(result.contains("Player not available"))
+        } else {
+            #expect(command.scriptErrorString?.contains("Player service not initialized") == true)
+        }
     }
 
-    // MARK: - SetVolumeCommand Tests
-
-    @Test("SetVolume sets error when PlayerService is nil")
-    func setVolumeSetsErrorWhenNil() {
-        PlayerService.shared = nil
-
-        let command = SetVolumeCommand()
-        command.directParameter = 50 as NSNumber
-        _ = command.performDefaultImplementation()
-
-        #expect(command.scriptErrorNumber == -1728)
-    }
-
-    @Test("SetVolume sets error for invalid parameter type")
-    func setVolumeSetsErrorForInvalidParameter() {
-        let playerService = PlayerService()
-        PlayerService.shared = playerService
-
-        let command = SetVolumeCommand()
-        command.directParameter = "not a number" as NSString
-        _ = command.performDefaultImplementation()
-
-        #expect(command.scriptErrorNumber == errAECoercionFail)
-        #expect(command.scriptErrorString?.contains("Volume must be an integer") == true)
-
-        // Cleanup
-        PlayerService.shared = nil
-    }
-
-    // MARK: - PlayCommand Tests
-
-    @Test("Play sets error when PlayerService is nil")
-    func playSetsErrorWhenNil() {
-        PlayerService.shared = nil
-
+    @Test("Play reports App Mode when Music is disabled")
+    func musicDisabled() async {
+        let settings = SettingsManager.shared
+        let original = (settings.appExperience, settings.appSource)
+        defer { (settings.appExperience, settings.appSource) = original }
+        _ = await self.player()
+        settings.appExperience = .videoOnly
         let command = PlayCommand()
-        _ = command.performDefaultImplementation()
-
-        #expect(command.scriptErrorNumber == -1728)
-        #expect(command.scriptErrorString?.contains("Player service not initialized") == true)
+        self.run(command)
+        #expect(command.scriptErrorNumber == -1728 && command.scriptErrorString?.contains("App Mode") == true)
     }
 
-    // MARK: - PlayVideoCommand Tests
-
-    @Test("PlayVideo stays hidden while keeping the first-session gate closed until playback is confirmed")
-    func playVideoKeepsFirstSessionGateClosedUntilPlaybackIsConfirmed() async {
-        let playerService = PlayerService()
-        let mockClient = MockYTMusicClient()
-        playerService.setYTMusicClient(mockClient)
-        PlayerService.shared = playerService
-
-        let firstCommand = PlayVideoCommand()
-        firstCommand.directParameter = "first-video-id" as NSString
-
-        _ = firstCommand.performDefaultImplementation()
-        let firstPlayLoaded = await self.waitUntil {
-            playerService.pendingPlayVideoId == "first-video-id" &&
-                playerService.currentTrack?.videoId == "first-video-id" &&
-                playerService.queue.count == 1 &&
-                playerService.queue.first?.videoId == "first-video-id" &&
-                playerService.showMiniPlayer == false &&
-                mockClient.getRadioQueueVideoIds == ["first-video-id"]
-        }
-
-        #expect(firstPlayLoaded)
-        #expect(playerService.pendingPlayVideoId == "first-video-id")
-        #expect(playerService.currentTrack?.videoId == "first-video-id")
-        #expect(playerService.queue.count == 1)
-        #expect(playerService.queue.first?.videoId == "first-video-id")
-        #expect(playerService.showMiniPlayer == false)
-
-        playerService.miniPlayerDismissed()
-        #expect(playerService.showMiniPlayer == false)
-
-        let secondCommand = PlayVideoCommand()
-        secondCommand.directParameter = "second-video-id" as NSString
-
-        _ = secondCommand.performDefaultImplementation()
-        let secondPlayLoaded = await self.waitUntil {
-            playerService.pendingPlayVideoId == "second-video-id" &&
-                playerService.currentTrack?.videoId == "second-video-id" &&
-                playerService.queue.count == 1 &&
-                playerService.queue.first?.videoId == "second-video-id" &&
-                playerService.showMiniPlayer == false &&
-                mockClient.getRadioQueueVideoIds == ["first-video-id", "second-video-id"]
-        }
-
-        #expect(secondPlayLoaded)
-        #expect(playerService.pendingPlayVideoId == "second-video-id")
-        #expect(playerService.currentTrack?.videoId == "second-video-id")
-        #expect(playerService.queue.count == 1)
-        #expect(playerService.queue.first?.videoId == "second-video-id")
-        #expect(playerService.showMiniPlayer == false)
-
-        playerService.confirmPlaybackStarted()
-        #expect(playerService.showMiniPlayer == false)
-
-        let thirdCommand = PlayVideoCommand()
-        thirdCommand.directParameter = "third-video-id" as NSString
-
-        _ = thirdCommand.performDefaultImplementation()
-        let thirdPlayLoaded = await self.waitUntil {
-            playerService.pendingPlayVideoId == "third-video-id" &&
-                playerService.currentTrack?.videoId == "third-video-id" &&
-                playerService.queue.count == 1 &&
-                playerService.queue.first?.videoId == "third-video-id" &&
-                playerService.showMiniPlayer == false &&
-                mockClient.getRadioQueueVideoIds == ["first-video-id", "second-video-id", "third-video-id"]
-        }
-
-        #expect(thirdPlayLoaded)
-        #expect(playerService.pendingPlayVideoId == "third-video-id")
-        #expect(playerService.currentTrack?.videoId == "third-video-id")
-        #expect(playerService.queue.count == 1)
-        #expect(playerService.queue.first?.videoId == "third-video-id")
-        #expect(playerService.showMiniPlayer == false)
-        #expect(mockClient.getRadioQueueCalled == true)
-        #expect(mockClient.getRadioQueueVideoIds == ["first-video-id", "second-video-id", "third-video-id"])
-
-        // Cleanup
-        PlayerService.shared = nil
-    }
-
-    // MARK: - PauseCommand Tests
-
-    @Test("Pause sets error when PlayerService is nil")
-    func pauseSetsErrorWhenNil() {
-        PlayerService.shared = nil
-
-        let command = PauseCommand()
-        _ = command.performDefaultImplementation()
-
-        #expect(command.scriptErrorNumber == -1728)
-    }
-
-    // MARK: - PlayPauseCommand Tests
-
-    @Test("PlayPause sets error when PlayerService is nil")
-    func playPauseSetsErrorWhenNil() {
-        PlayerService.shared = nil
-
-        let command = PlayPauseCommand()
-        _ = command.performDefaultImplementation()
-
-        #expect(command.scriptErrorNumber == -1728)
-    }
-
-    // MARK: - NextTrackCommand Tests
-
-    @Test("NextTrack sets error when PlayerService is nil")
-    func nextTrackSetsErrorWhenNil() {
-        PlayerService.shared = nil
-
-        let command = NextTrackCommand()
-        _ = command.performDefaultImplementation()
-
-        #expect(command.scriptErrorNumber == -1728)
-    }
-
-    // MARK: - PreviousTrackCommand Tests
-
-    @Test("PreviousTrack sets error when PlayerService is nil")
-    func previousTrackSetsErrorWhenNil() {
-        PlayerService.shared = nil
-
-        let command = PreviousTrackCommand()
-        _ = command.performDefaultImplementation()
-
-        #expect(command.scriptErrorNumber == -1728)
-    }
-
-    // MARK: - ToggleMuteCommand Tests
-
-    @Test("ToggleMute sets error when PlayerService is nil")
-    func toggleMuteSetsErrorWhenNil() {
-        PlayerService.shared = nil
-
-        let command = ToggleMuteCommand()
-        _ = command.performDefaultImplementation()
-
-        #expect(command.scriptErrorNumber == -1728)
-    }
-
-    // MARK: - LikeTrackCommand Tests
-
-    @Test("LikeTrack sets error when PlayerService is nil")
-    func likeTrackSetsErrorWhenNil() {
-        PlayerService.shared = nil
-
-        let command = LikeTrackCommand()
-        _ = command.performDefaultImplementation()
-
-        #expect(command.scriptErrorNumber == -1728)
-    }
-
-    // MARK: - DislikeTrackCommand Tests
-
-    @Test("DislikeTrack sets error when PlayerService is nil")
-    func dislikeTrackSetsErrorWhenNil() {
-        PlayerService.shared = nil
-
-        let command = DislikeTrackCommand()
-        _ = command.performDefaultImplementation()
-
-        #expect(command.scriptErrorNumber == -1728)
-    }
-
-    // MARK: - GetPlayQueueCommand Tests
-
-    @Test("GetPlayQueue returns error JSON when PlayerService is nil")
-    func getPlayQueueReturnsErrorWhenNil() {
-        PlayerService.shared = nil
-
-        let command = GetPlayQueueCommand()
-        let result = command.performDefaultImplementation() as? String
-
-        #expect(result?.contains("error") == true)
-        #expect(result?.contains("Player not available") == true)
-    }
-
-    @Test("GetPlayQueue returns valid JSON with empty queue")
-    func getPlayQueueReturnsValidJSONWithEmptyQueue() {
-        let playerService = PlayerService()
-        PlayerService.shared = playerService
-
-        let command = GetPlayQueueCommand()
-        let result = command.performDefaultImplementation() as? String
-
-        #expect(result != nil)
-
-        if let jsonData = result?.data(using: .utf8),
-           let json = try? JSONSerialization.jsonObject(with: jsonData) as? [String: Any]
-        {
-            #expect(json["currentIndex"] as? Int == 0)
-            #expect((json["tracks"] as? [[String: Any]])?.isEmpty == true)
-        } else {
-            Issue.record("Failed to parse JSON response")
-        }
-
-        PlayerService.shared = nil
-    }
-
-    @Test("GetPlayQueue returns valid JSON with tracks in queue")
-    func getPlayQueueReturnsTracksInQueue() async {
-        let playerService = PlayerService()
-        await playerService.playQueue([
-            Song(
-                id: "song-1",
-                title: "Song 1",
-                artists: [Artist(id: "art-1", name: "Artist 1")],
-                album: Album(id: "alb-1", title: "Album 1", artists: nil, thumbnailURL: nil, year: nil, trackCount: nil),
-                duration: 120,
-                thumbnailURL: URL(string: "https://example.com/song1.jpg"),
-                videoId: "vid-1"
-            ),
-            Song(
-                id: "song-2",
-                title: "Song 2",
-                artists: [Artist(id: "art-2", name: "Artist 2")],
-                album: nil,
-                duration: 180,
-                thumbnailURL: nil,
-                videoId: "vid-2"
-            ),
-        ], startingAt: 1)
-        PlayerService.shared = playerService
-
-        let command = GetPlayQueueCommand()
-        let result = command.performDefaultImplementation() as? String
-
-        #expect(result != nil)
-
-        if let jsonData = result?.data(using: .utf8),
-           let json = try? JSONSerialization.jsonObject(with: jsonData) as? [String: Any]
-        {
-            #expect(json["currentIndex"] as? Int == 2)
-            guard let tracks = json["tracks"] as? [[String: Any]] else {
-                Issue.record("Missing tracks array")
-                return
-            }
-
-            #expect(tracks.count == 2)
-            #expect(tracks[0]["name"] as? String == "Song 1")
-            #expect(tracks[0]["artist"] as? String == "Artist 1")
-            #expect(tracks[0]["album"] as? String == "Album 1")
-            #expect(tracks[0]["duration"] as? Double == 120)
-            #expect(tracks[0]["videoId"] as? String == "vid-1")
-            #expect(tracks[0]["audioVideoId"] as? String == "vid-1")
-            #expect(tracks[0]["artworkURL"] as? String == "https://example.com/song1.jpg")
-
-            #expect(tracks[1]["name"] as? String == "Song 2")
-            #expect(tracks[1]["artist"] as? String == "Artist 2")
-            #expect((tracks[1]["album"] as? String)?.isEmpty == true)
-            #expect(tracks[1]["duration"] as? Double == 180)
-            #expect(tracks[1]["videoId"] as? String == "vid-2")
-            #expect(tracks[1]["audioVideoId"] as? String == "vid-2")
-            #expect((tracks[1]["artworkURL"] as? String)?.isEmpty == true)
-        } else {
-            Issue.record("Failed to parse JSON response")
-        }
-
-        PlayerService.shared = nil
-    }
-
-    @Test("GetPlayQueue reports no active queue row for detached playback")
-    func getPlayQueueReportsDetachedPlayback() async {
-        let playerService = PlayerService()
-        await playerService.playQueue([
-            TestFixtures.makeSong(id: "queued-a"),
-            TestFixtures.makeSong(id: "queued-b"),
-        ], startingAt: 1)
-        await playerService.play(song: TestFixtures.makeSong(id: "detached"))
-        PlayerService.shared = playerService
-        defer { PlayerService.shared = nil }
-
-        let result = GetPlayQueueCommand().performDefaultImplementation() as? String
-        let json = result?.data(using: .utf8).flatMap {
-            try? JSONSerialization.jsonObject(with: $0) as? [String: Any]
-        }
-
-        #expect(json?["currentIndex"] as? Int == 0)
-        #expect((json?["tracks"] as? [[String: Any]])?.count == 2)
-    }
-
-    @Test("GetPlayQueue emits the audio recording ID through album playback paths", arguments: [false, true])
-    func getPlayQueueEmitsPreferredAudioVideoId(usesDetailView: Bool) async {
-        let album = Album(
-            id: "MPREb_J7wVS5GlYZK",
-            title: "BORN PINK",
-            artists: [Artist(id: "artist", name: "BLACKPINK")],
-            thumbnailURL: nil,
-            year: "2022",
-            trackCount: 1
+    @Test("Player info reports state, the current track, and each repeat mode")
+    func playerInfo() async throws {
+        let player = await self.player()
+        player.currentTrack = Song(
+            id: "test-id", title: "Test Song", artists: [Artist(id: "artist-1", name: "Test Artist")],
+            album: Album(id: "album-1", title: "Test Album", artists: nil, thumbnailURL: nil, year: nil, trackCount: nil),
+            duration: 180, thumbnailURL: nil, videoId: "test-video-id"
         )
-        let musicVideoRow = Song(
-            id: "gQlMMD8auMs",
-            title: "Pink Venom",
-            artists: [Artist(id: "artist", name: "BLACKPINK")],
-            videoId: "gQlMMD8auMs",
-            musicVideoType: .omv,
-            audioTrackVideoId: "qCDPprTDkJE"
-        )
-        let queued: [Song]
+        let info = try self.json(GetPlayerInfoCommand())
+        #expect(["isPlaying", "isPaused", "volume", "shuffling", "repeating", "muted", "likeStatus"].allSatisfy { info[$0].exists })
+        #expect(info["currentTrack", "name"].string == "Test Song" && info["currentTrack", "artist"].string == "Test Artist")
+        #expect(info["currentTrack", "album"].string == "Test Album" && info["currentTrack", "videoId"].string == "test-video-id")
+        #expect(info["currentTrack", "duration"].double == 180)
+        var modes: [String?] = []
+        for _ in 0 ..< 4 {
+            try modes.append(self.json(GetPlayerInfoCommand())["repeating"].string)
+            self.run(CycleRepeatCommand())
+        }
+        #expect(modes == ["off", "all", "one", "off"])
+        self.run(ToggleShuffleCommand())
+        #expect(player.shuffleEnabled)
+    }
+
+    @Test("Number parameters must be integers", arguments: [ScriptAction.setVolume, .playTrackAtIndex])
+    func invalidNumbers(action: ScriptAction) async throws {
+        _ = await self.player()
+        let command = try Self.command(action)
+        self.run(command, "first" as NSString)
+        #expect(command.scriptErrorNumber == errAECoercionFail && command.scriptErrorString?.contains("must be an integer") == true)
+    }
+
+    @Test("Play track at index accepts 1-based indexes within the queue", arguments: [(0, false), (-1, false), (2, true), (3, false)])
+    func playTrackAtIndex(index: Int, valid: Bool) async {
+        _ = await self.player(["v1", "v2"])
+        let command = PlayTrackAtIndexCommand()
+        self.run(command, index as NSNumber)
+        #expect(command.scriptErrorNumber == (valid ? 0 : -1728))
+        #expect(valid || command.scriptErrorString?.contains("Index out of bounds") == true)
+    }
+
+    @Test("Play queue lists tracks with the 1-based current index and audio recording IDs")
+    func playQueue() async throws {
+        let player = await self.player()
+        #expect(try self.json(GetPlayQueueCommand())["tracks"].array.isEmpty)
+        await player.playQueue([
+            Song(id: "song-1", title: "Song 1", artists: [Artist(id: "art-1", name: "Artist 1")],
+                 album: Album(id: "alb-1", title: "Album 1", artists: nil, thumbnailURL: nil, year: nil, trackCount: nil),
+                 duration: 120, thumbnailURL: URL(string: "https://example.com/song1.jpg"), videoId: "vid-1"),
+            Song(id: "mv", title: "Song 2", artists: [], videoId: "mv", audioTrackVideoId: "atv"),
+        ], startingAt: 1)
+        let queue = try self.json(GetPlayQueueCommand())
+        #expect(queue["currentIndex"].int == 2)
+        #expect(queue["tracks"].array.map { $0["name"].string } == ["Song 1", "Song 2"])
+        #expect(queue["tracks"][0]["artist"].string == "Artist 1" && queue["tracks"][0]["album"].string == "Album 1")
+        #expect(queue["tracks"][0]["duration"].double == 120 && queue["tracks"][0]["artworkURL"].string == "https://example.com/song1.jpg")
+        #expect(queue["tracks"][1]["album"].string?.isEmpty == true && queue["tracks"][1]["artworkURL"].string?.isEmpty == true)
+        #expect(queue["tracks"].array.map { $0["audioVideoId"].string } == ["vid-1", "atv"])
+
+        await player.play(song: TestFixtures.makeSong(id: "detached"))
+        #expect(try self.json(GetPlayQueueCommand())["currentIndex"].int == 0)
+    }
+
+    @Test("Album playback paths report the audio recording ID", arguments: [false, true])
+    func albumAudioVideoID(usesDetailView: Bool) async throws {
+        let album = Album(id: "MPREb_J7wVS5GlYZK", title: "BORN PINK", artists: [Artist(id: "artist", name: "BLACKPINK")], thumbnailURL: nil, year: "2022", trackCount: 1)
+        let row = Song(id: "gQlMMD8auMs", title: "Pink Venom", artists: [], videoId: "gQlMMD8auMs", musicVideoType: .omv, audioTrackVideoId: "qCDPprTDkJE")
+        var queued = QueueSongMetadata.albumSongs([row], album: album, purpose: .playback(trackCount: 1))
         if usesDetailView {
             guard #available(macOS 26.0, *) else { return }
             let playlist = TestFixtures.makePlaylist(id: album.id, title: album.title)
-            let viewModel = PlaylistDetailViewModel(playlist: playlist, client: MockYTMusicClient())
-            let view = PlaylistDetailView(playlist: playlist, viewModel: viewModel)
-            queued = view.playableTracks([musicVideoRow], fallbackArtist: nil, fallbackAlbum: album)
-        } else {
-            queued = QueueSongMetadata.albumSongs(
-                [musicVideoRow],
-                album: album,
-                purpose: .playback(trackCount: 1)
-            )
+            let view = PlaylistDetailView(playlist: playlist, viewModel: PlaylistDetailViewModel(playlist: playlist, client: MockYTMusicClient()))
+            queued = view.playableTracks([row], fallbackArtist: nil, fallbackAlbum: album)
         }
-        let playerService = PlayerService()
-        await playerService.playQueue(queued, startingAt: 0)
-        PlayerService.shared = playerService
-        defer { PlayerService.shared = nil }
+        let player = await self.player()
+        await player.playQueue(queued, startingAt: 0)
+        let track = try self.json(GetPlayQueueCommand())["tracks"][0]
+        #expect(track["videoId"].string == "gQlMMD8auMs" && track["audioVideoId"].string == "qCDPprTDkJE")
+        #expect(player.queue.first?.musicVideoType == .omv)
+    }
 
-        let result = GetPlayQueueCommand().performDefaultImplementation() as? String
-        let json = result?.data(using: .utf8).flatMap {
-            try? JSONSerialization.jsonObject(with: $0) as? [String: Any]
+    @Test("Play video stays hidden and keeps the first-session gate closed until playback is confirmed")
+    func playVideoKeepsMiniPlayerHidden() async {
+        let player = await self.player()
+        let client = MockYTMusicClient()
+        player.setYTMusicClient(client)
+        for (index, id) in ["first", "second", "third"].enumerated() {
+            self.run(PlayVideoCommand(), id as NSString)
+            #expect(await self.waitUntil { player.currentTrack?.videoId == id && client.getRadioQueueVideoIds.count == index + 1 })
+            #expect(player.pendingPlayVideoId == id && player.queue.map(\.videoId) == [id] && !player.isMiniPlayerVisible)
         }
-        let tracks = json?["tracks"] as? [[String: Any]]
-
-        #expect(tracks?.count == 1)
-        #expect(tracks?.first?["videoId"] as? String == "gQlMMD8auMs")
-        #expect(tracks?.first?["audioVideoId"] as? String == "qCDPprTDkJE")
-        #expect(playerService.queue.first?.musicVideoType == .omv)
+        #expect(client.getRadioQueueVideoIds == ["first", "second", "third"])
     }
 
-    // MARK: - PlayTrackAtIndexCommand Tests
-
-    @Test("PlayTrackAtIndex sets error when PlayerService is nil")
-    func playTrackAtIndexSetsErrorWhenNil() {
-        PlayerService.shared = nil
-
-        let command = PlayTrackAtIndexCommand()
-        command.directParameter = 1 as NSNumber
-        _ = command.performDefaultImplementation()
-
-        #expect(command.scriptErrorNumber == -1728)
-        #expect(command.scriptErrorString?.contains("Player service not initialized") == true)
-    }
-
-    @Test("PlayTrackAtIndex sets error for invalid parameter type")
-    func playTrackAtIndexSetsErrorForInvalidParameter() {
-        let playerService = PlayerService()
-        PlayerService.shared = playerService
-
-        let command = PlayTrackAtIndexCommand()
-        command.directParameter = "first" as NSString
-        _ = command.performDefaultImplementation()
-
-        #expect(command.scriptErrorNumber == errAECoercionFail)
-        #expect(command.scriptErrorString?.contains("Track index must be an integer") == true)
-
-        PlayerService.shared = nil
-    }
-
-    @Test("PlayTrackAtIndex sets error for out of bounds index")
-    func playTrackAtIndexSetsErrorForOutOfBounds() async {
-        let playerService = PlayerService()
-        await playerService.playQueue([
-            Song(id: "s1", title: "Song 1", artists: [], videoId: "v1"),
-        ], startingAt: 0)
-        PlayerService.shared = playerService
-
-        let invalidIndices = [0, -1, 2, 5]
-        for index in invalidIndices {
-            let command = PlayTrackAtIndexCommand()
-            command.directParameter = index as NSNumber
-            _ = command.performDefaultImplementation()
-
-            #expect(command.scriptErrorNumber == -1728)
-            #expect(command.scriptErrorString?.contains("Index out of bounds") == true)
+    @Test("Queue commands reject missing, empty, URL, or non-string video IDs", arguments: 0 ..< 9)
+    func invalidVideoIDs(index: Int) async {
+        let player = await self.player()
+        let parameter = Self.invalidVideoIDs[index]
+        for (command, message) in [(PlayVideosCommand(), "non-empty list"), (AddToQueueCommand(), "non-empty list"), (RemoveFromQueueCommand(), "non-empty string")] as [(KasetScriptCommand, String)] {
+            guard !(command is RemoveFromQueueCommand) || !(parameter is NSArray) else { continue }
+            self.run(command, parameter)
+            #expect(command.scriptErrorNumber == errAECoercionFail && command.scriptErrorString?.contains(message) == true)
         }
-
-        PlayerService.shared = nil
+        #expect(player.queue.isEmpty)
     }
 
-    @Test("PlayTrackAtIndex executes successfully when within bounds")
-    func playTrackAtIndexSucceedsWithinBounds() async {
-        let playerService = PlayerService()
-        await playerService.playQueue([
-            Song(id: "s1", title: "Song 1", artists: [], videoId: "v1"),
-            Song(id: "s2", title: "Song 2", artists: [], videoId: "v2"),
-        ], startingAt: 0)
-        PlayerService.shared = playerService
+    @Test("Play videos validates its starting index", arguments: ["second", "0", "-1", "3"])
+    func playVideosStartingIndex(index: String) async {
+        let player = await self.player()
+        let command = PlayVideosCommand()
+        self.run(command, ["v1", "v2"] as NSArray, ["startingAt": Int(index).map { $0 as NSNumber } ?? index as NSString])
+        #expect(command.scriptErrorNumber == (Int(index) == nil ? Int(errAECoercionFail) : -1728) && player.queue.isEmpty)
+    }
 
-        let command = PlayTrackAtIndexCommand()
-        command.directParameter = 2 as NSNumber // Play 2nd track (1-based index)
-        _ = command.performDefaultImplementation()
+    @Test("Play videos replaces the queue with trimmed placeholders and starts at the given index")
+    func playVideosReplacesQueue() async {
+        let player = await self.player(["old"])
+        self.run(PlayVideosCommand(), [" v1", "v2", "v3\n"] as NSArray, ["startingAt": 2 as NSNumber])
+        #expect(await self.waitUntil { player.queue.map(\.videoId) == ["v1", "v2", "v3"] && player.currentTrack?.videoId == "v2" })
+        #expect(player.currentIndex == 1 && player.queue.allSatisfy { $0.id == $0.videoId && $0.title == "Loading..." })
 
+        self.run(PlayVideosCommand(), "solo" as NSString)
+        #expect(await self.waitUntil { player.queue.map(\.videoId) == ["solo"] && player.currentTrack?.videoId == "solo" })
+    }
+
+    @Test("Play videos with shuffle on plays the starting video first and shuffles the rest")
+    func playVideosShuffled() async {
+        let player = await self.player()
+        player.shuffleMode = .on
+        self.run(PlayVideosCommand(), ["v1", "v2", "v3", "v4", "v5"] as NSArray, ["startingAt": 3 as NSNumber])
+        #expect(player.queue.first?.videoId == "v3" && player.queue.map(\.videoId).sorted() == ["v1", "v2", "v3", "v4", "v5"])
+        #expect(await self.waitUntil { player.currentTrack?.videoId == "v3" })
+    }
+
+    @Test("Play videos does not start playback once newer playback has begun")
+    func playVideosYieldsToNewerPlayback() async {
+        let player = await self.player(["existing"])
+        self.run(PlayVideosCommand(), ["v1", "v2"] as NSArray)
+        _ = player.beginMusicPlaybackIntent()
+        #expect(await !self.waitUntil(timeout: .milliseconds(200)) { player.currentTrack?.videoId != "existing" })
+        #expect(player.queue.map(\.videoId) == ["v1", "v2"])
+    }
+
+    @Test("Play videos replaces the queue before later commands, which apply to the new queue")
+    func laterCommandsSeeNewQueue() async {
+        let player = await self.player(["old1", "old2"])
+        self.run(PlayVideosCommand(), ["v1", "v2", "v3"] as NSArray, ["startingAt": 2 as NSNumber])
+        #expect(player.queue.map(\.videoId) == ["v1", "v2", "v3"])
+        self.run(AddToQueueCommand(), ["n1"] as NSArray, ["next": true as NSNumber])
+        self.run(RemoveFromQueueCommand(), "v3" as NSString)
+        #expect(player.queue.map(\.videoId) == ["v1", "v2", "n1"])
+        #expect(await self.waitUntil { player.currentTrack?.videoId == "v2" && player.activePlaybackQueueIndex == 1 })
+
+        self.run(PlayTrackAtIndexCommand(), 3 as NSNumber)
+        #expect(await self.waitUntil { player.currentTrack?.videoId == "n1" && player.activePlaybackQueueIndex == 2 })
+    }
+
+    @Test("Play track at index issued before PlayVideos' deferred start wins")
+    func immediatePlayTrackAtIndexWins() async {
+        let player = await self.player(["old"])
+        self.run(PlayVideosCommand(), ["v1", "v2", "v3"] as NSArray)
+        self.run(PlayTrackAtIndexCommand(), 3 as NSNumber)
+        try? await Task.sleep(for: .milliseconds(100))
+        #expect(await self.waitUntil { player.currentTrack?.videoId == "v3" && player.activePlaybackQueueIndex == 2 })
+    }
+
+    @Test("Add to queue appends or inserts next without changing the current track")
+    func addToQueue() async {
+        let player = await self.player(["a", "b", "c"], at: 1)
+        let invalid = AddToQueueCommand()
+        self.run(invalid, ["v1"] as NSArray, ["next": "yes" as NSString])
+        #expect(invalid.scriptErrorNumber == errAECoercionFail && invalid.scriptErrorString?.contains("boolean") == true)
+        self.run(AddToQueueCommand(), ["v1", "v2"] as NSArray, ["next": true as NSNumber])
+        self.run(AddToQueueCommand(), ["v3"] as NSArray)
+        #expect(player.queue.map(\.videoId) == ["a", "b", "v1", "v2", "c", "v3"])
+        #expect(player.currentIndex == 1 && player.currentTrack?.videoId == "b" && player.queue.last?.title == "Loading...")
+    }
+
+    @Test("Add to queue on an idle queue does not start playback, and play starts it at the first video")
+    func idleQueue() async {
+        let player = await self.player()
+        self.run(AddToQueueCommand(), ["v1", "v2"] as NSArray)
+        self.run(AddToQueueCommand(), ["n1"] as NSArray, ["next": true as NSNumber])
+        #expect(player.queue.map(\.videoId) == ["v1", "n1", "v2"])
+        #expect(player.currentTrack == nil && !player.isPlaying)
+        self.run(PlayCommand())
+        #expect(await self.waitUntil { player.currentTrack?.videoId == "v1" && player.activePlaybackQueueIndex == 0 })
+    }
+
+    @Test("Remove from queue removes every non-playing copy, matching audio recording IDs", arguments: [
+        (["a", "dup", "b", "dup"], 0, "dup", ["a", "b"]),
+        (["a", "dup", "b", "dup"], 1, "dup", ["a", "dup", "b"]),
+        (["a", "mv"], 0, "atv", ["a"]),
+    ])
+    func removeFromQueue(ids: [String], index: Int, target: String, expected: [String]) async {
+        let player = await self.player([], at: 0)
+        await player.playQueue(ids.map { $0 == "mv" ? Song(id: "mv", title: "MV", artists: [], videoId: "mv", audioTrackVideoId: "atv") : TestFixtures.makeSong(id: $0) }, startingAt: index)
+        let command = RemoveFromQueueCommand()
+        self.run(command, target as NSString)
         #expect(command.scriptErrorNumber == 0)
+        #expect(player.queue.map(\.videoId) == expected && player.activePlaybackQueueIndex == index)
+    }
 
-        PlayerService.shared = nil
+    @Test("Remove from queue refuses the playing video and unknown videos", arguments: [("a", Int(errAEEventFailed), "playing"), ("missing", -1728, "does not contain")])
+    func removeFromQueueRefuses(target: String, error: Int, message: String) async {
+        let player = await self.player(["a", "b"])
+        let command = RemoveFromQueueCommand()
+        self.run(command, target as NSString)
+        #expect(command.scriptErrorNumber == error && command.scriptErrorString?.contains(message) == true)
+        #expect(player.queue.map(\.videoId) == ["a", "b"])
+    }
+
+    private static func command(_ action: ScriptAction) throws -> KasetScriptCommand {
+        try #require((NSClassFromString(action.rawValue) as? KasetScriptCommand.Type)?.init())
+    }
+
+    private func player(_ ids: [String] = [], at index: Int = 0) async -> PlayerService {
+        let player = PlayerService()
+        if !ids.isEmpty {
+            await player.playQueue(ids.map { TestFixtures.makeSong(id: $0) }, startingAt: index)
+        }
+        PlayerService.shared = player
+        return player
+    }
+
+    @discardableResult
+    private func run(_ command: KasetScriptCommand, _ direct: NSObject? = nil, _ arguments: [String: NSObject] = [:]) -> String? {
+        command.directParameter = direct
+        command.arguments = arguments
+        return command.performDefaultImplementation() as? String
+    }
+
+    private func json(_ command: KasetScriptCommand) throws -> JSON {
+        try JSON(data: Data(#require(self.run(command)).utf8))
+    }
+
+    private func waitUntil(timeout: Duration = .seconds(1), _ condition: () -> Bool) async -> Bool {
+        let deadline = ContinuousClock.now + timeout
+        while !condition(), ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        return condition()
+    }
+}
+
+extension ScriptCommandsTests {
+    @Test("Player info reports music and video ad state")
+    func playerInfoAdState() async throws {
+        defer { YouTubePlayerService.shared = nil }
+        let player = await self.player()
+        #expect(try self.json(GetPlayerInfoCommand())["isAd"].bool == false)
+        #expect(try !self.json(GetPlayerInfoCommand())["video"].exists)
+        player.isShowingAd = true
+        #expect(try self.json(GetPlayerInfoCommand())["isAd"].bool == true)
+
+        let video = self.youtubePlayer()
+        video.playback.update(playbackSample("content", progress: 2, duration: 15, configure: { $0.isAd = true }))
+        let info = try self.json(GetPlayerInfoCommand())
+        #expect(info["video", "videoId"].string == "content" && info["video", "title"].string == "Content")
+        #expect(info["video", "isAd"].bool == true && info["video", "isPlaying"].bool == true)
+        #expect(info["video", "position"].double == 2 && info["video", "duration"].double == 15)
+
+        video.playback.update(playbackSample("content"))
+        #expect(try self.json(GetPlayerInfoCommand())["video", "isAd"].bool == false)
+    }
+
+    @Test("Player info reports only the video when Music is disabled")
+    func playerInfoVideoOnly() async throws {
+        let settings = SettingsManager.shared
+        let original = (settings.appExperience, settings.appSource)
+        defer {
+            (settings.appExperience, settings.appSource) = original
+            YouTubePlayerService.shared = nil
+        }
+        _ = await self.player()
+        settings.appExperience = .videoOnly
+        let idle = GetPlayerInfoCommand()
+        #expect(self.run(idle)?.contains("Player not available") == true)
+        #expect(idle.scriptErrorString?.contains("App Mode") == true)
+
+        self.youtubePlayer().playback.update(playbackSample("content", configure: { $0.isAd = true }))
+        let command = GetPlayerInfoCommand()
+        let info = try self.json(command)
+        #expect(command.scriptErrorNumber == 0)
+        #expect(Set(info.object.keys) == ["video"])
+        #expect(info["video", "videoId"].string == "content" && info["video", "isAd"].bool == true)
+    }
+
+    private func youtubePlayer() -> YouTubePlayerService {
+        let service = YouTubePlayerService(playbackController: MockYouTubeWatchPlaybackController(), shouldPopOutOnNavigateAway: { false })
+        YouTubePlayerService.shared = service
+        service.play(video: MockYouTubeClient.makeVideo(videoId: "content", title: "Content"))
+        return service
     }
 }

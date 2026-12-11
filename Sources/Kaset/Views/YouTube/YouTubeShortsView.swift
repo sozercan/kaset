@@ -1,59 +1,33 @@
 import SwiftUI
 
-// MARK: - YouTubeShortsView
-
-/// The Shorts experience: a vertical pager that autoplays one short at a
-/// time. Scrolling up advances to the next short, scrolling down returns
-/// to the previous one (snap paging).
 struct YouTubeShortsView: View {
-    let viewModel: YouTubeShortsViewModel
-
+    let loader: YouTubeLoader<[YouTubeVideo]>
     @Environment(AuthService.self) private var authService
     @Environment(YouTubePlayerService.self) private var youtubePlayer
-
-    /// The short currently snapped into view (drives autoplay).
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var currentShortId: String?
 
+    private var shorts: [YouTubeVideo] {
+        self.loader.value ?? []
+    }
+
     var body: some View {
-        Group {
-            switch self.viewModel.loadingState {
-            case .idle, .loading:
-                LoadingView()
-            case let .error(error):
-                ErrorView(
-                    title: error.title,
-                    message: error.message,
-                    isRetryable: error.isRetryable
-                ) {
-                    Task {
-                        await self.viewModel.refresh()
-                    }
-                }
-            case .loaded, .loadingMore:
-                if self.viewModel.shorts.isEmpty {
-                    ContentUnavailableView {
-                        Label(String(localized: "No Shorts right now"), systemImage: "rectangle.portrait.on.rectangle.portrait.angled")
-                    } description: {
-                        Text("Shorts from your feed appear here.", comment: "Empty Shorts surface description")
-                    }
-                } else {
-                    self.pager
-                }
-            }
+        YouTubeLoaderView(
+            loader: self.loader,
+            empty: YouTubeEmptyState(
+                title: String(localized: "No Shorts right now"),
+                systemImage: "rectangle.portrait.on.rectangle.portrait.angled",
+                description: Text("Shorts from your feed appear here.", comment: "Empty Shorts surface description")
+            ),
+            isEmpty: \.isEmpty
+        ) { _ in
+            self.pager
         }
         .navigationTitle(Text("Shorts", comment: "YouTube Shorts title"))
-        // Keyed on the view-model identity so a cold-launch account swap (which
-        // rebuilds the model) re-fires the load instead of leaving the fresh,
-        // idle model stuck. See YouTubeHomeView for the full rationale.
-        .task(id: ObjectIdentifier(self.viewModel)) {
-            // The view model is swapped on an account change; this @State is from
-            // the previous account. Reset it so the autoplay guard below selects
-            // the new model's first short instead of keeping a stale ID that is
-            // not in the new pager.
+        .task(id: ObjectIdentifier(self.loader)) {
             self.currentShortId = nil
-            await self.viewModel.load()
-            // Autoplay the first short on entry.
-            if self.currentShortId == nil, let first = self.viewModel.shorts.first {
+            await self.loader.load()
+            if self.currentShortId == nil, let first = self.shorts.first {
                 self.currentShortId = first.videoId
                 self.play(shortId: first.videoId)
             }
@@ -63,12 +37,10 @@ struct YouTubeShortsView: View {
         }
     }
 
-    // MARK: - Pager
-
     private var pager: some View {
         ScrollView(.vertical) {
             LazyVStack(spacing: 0) {
-                ForEach(self.viewModel.shorts) { short in
+                ForEach(self.shorts) { short in
                     ShortPage(
                         short: short,
                         isActive: self.isPresenting(short)
@@ -79,9 +51,6 @@ struct YouTubeShortsView: View {
             }
             .scrollTargetLayout()
         }
-        // Viewport-relative `.paging` accumulates the asymmetric navigation-bar
-        // and player-bar safe-area offset on every page. Align the explicit
-        // row targets instead so repeated wheel gestures cannot drift mid-page.
         .scrollTargetBehavior(.viewAligned(limitBehavior: .alwaysByOne))
         .scrollPosition(id: self.$currentShortId)
         .scrollIndicators(.hidden)
@@ -90,17 +59,20 @@ struct YouTubeShortsView: View {
             guard let shortId else { return }
             self.play(shortId: shortId)
         }
+        .onChange(of: self.youtubePlayer.lastVideoEnd) { _, end in
+            guard let end else { return }
+            self.advance(afterEnded: end.videoId)
+        }
         .accessibilityIdentifier(AccessibilityID.YouTubeContent.shortsPager)
     }
 
-    /// Whether the live surface belongs to this short.
     private func isPresenting(_ short: YouTubeVideo) -> Bool {
         self.youtubePlayer.currentVideo?.videoId == short.videoId
             && self.youtubePlayer.surfaceLocation == .inline
     }
 
     private func play(shortId: String) {
-        guard let short = self.viewModel.shorts.first(where: { $0.videoId == shortId }) else {
+        guard let short = self.shorts.first(where: { $0.videoId == shortId }) else {
             return
         }
         guard self.youtubePlayer.currentVideo?.videoId != short.videoId else { return }
@@ -108,12 +80,23 @@ struct YouTubeShortsView: View {
         self.youtubePlayer.activeInlineVideoId = short.videoId
     }
 
-    /// Leaving the Shorts surface ends shorts playback (a vertical short in
-    /// the 16:9 floating window would be all pillarbox).
+    private func advance(afterEnded videoId: String) {
+        guard SettingsManager.shared.autoAdvanceShorts,
+              videoId == self.currentShortId,
+              self.youtubePlayer.currentVideo?.videoId == videoId,
+              self.youtubePlayer.surfaceLocation == .inline,
+              let index = self.shorts.firstIndex(where: { $0.videoId == videoId }),
+              let next = self.shorts.dropFirst(index + 1).first
+        else { return }
+        withAnimation(self.reduceMotion ? nil : .default) {
+            self.currentShortId = next.videoId
+        }
+    }
+
     private func stopIfPlayingShort() {
         guard let current = self.youtubePlayer.currentVideo,
               current.isShort,
-              self.viewModel.shorts.contains(where: { $0.videoId == current.videoId }),
+              self.shorts.contains(where: { $0.videoId == current.videoId }),
               self.youtubePlayer.surfaceLocation == .inline
         else {
             return
@@ -122,10 +105,6 @@ struct YouTubeShortsView: View {
     }
 }
 
-// MARK: - ShortPage
-
-/// One full-height page of the Shorts pager: the live 9:16 surface when
-/// active, otherwise the thumbnail; title/channel overlaid at the bottom.
 private struct ShortPage: View {
     let short: YouTubeVideo
     let isActive: Bool
@@ -164,7 +143,6 @@ private struct ShortPage: View {
         .accessibilityLabel(self.short.title)
     }
 
-    /// Title / channel overlay at the bottom of the short, Shorts-style.
     private var infoOverlay: some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(self.short.title)
@@ -195,8 +173,6 @@ private struct ShortPage: View {
         .allowsHitTesting(false)
     }
 }
-
-// MARK: - AccessibilityID Additions
 
 extension AccessibilityID.YouTubeContent {
     static let shortsPager = "youtubeContent.shortsPager"

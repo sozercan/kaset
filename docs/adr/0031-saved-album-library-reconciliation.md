@@ -42,28 +42,29 @@ Saved albums use an explicit identity and reconciliation model:
 4. Same-account `.partial` and `.landingFallback` snapshots cannot replace a
    stronger existing album snapshot. Partial data may enrich or append albums,
    while pending optimistic additions and removals remain applied.
-5. Album mutations are serialized by canonical album identity across active
-   Library models, while model-owned generations provide scoped cancellation.
-   Playlist mutations use the same generation fence plus a shared per-playlist
-   ordering tail because additions and removals reconcile across all active
-   Library models. Account/auth services synchronously cancel every tracked
-   Library mutation and reconciliation registry before session cookies or guest
-   mode can change, so in-flight requests and delayed reconciliation cannot cross
-   account/model boundaries. Library snapshots use `AccountService.currentAccountScopeID`,
+5. Each `LibraryViewModel` keeps one `OptimisticOverlay` per content kind: an
+   ordered list of `.added(item)` / `.removed(keys)` changes matched by identity
+   keys (both `MPRE...` and `OLAK...` for albums). The visible list is the
+   backend snapshot with the overlay applied, and an authoritative refresh drops
+   every change the backend already reflects. `LibraryMutationActions` rejects a
+   second mutation for the same item while one is in flight, applies the overlay
+   to every registered Library model through `LibraryMutationBroadcaster`, and
+   schedules one delayed refresh after the request succeeds. Account/auth
+   services call `beginAccountBoundary()`, which cancels every tracked request
+   and the pending refresh and rejects new mutations until the boundary closes;
+   `awaitAccountBoundaryDrain()` waits for the cancelled work to unwind before
+   session cookies or guest mode change. Library snapshots use `AccountService.currentAccountScopeID`,
    an opaque scope derived from the authenticated Google owner and selected
    YouTube identity (with an authentication-generation fallback until the owner
    is resolved). Promoting that provisional scope to a durable owner keeps the
    initially-issued in-memory identifier stable. A known owner conflict rotates
    the provisional scope and rotates again when an owner is resolved, preventing
    ambiguous-session data from joining either owner. Switching between primary
-   Google accounts is therefore an account boundary too. A generation invalidates
-   pending work at account or model replacement boundaries. Reconciliation checks
-   that generation before and after every awaited refresh.
-6. The UI disables duplicate mutation clicks only until the server accepts the
-   mutation and the optimistic state is applied. Each click owns an operation
-   token, so an older delayed reconciliation cannot clear a newer click's loading
-   state. Delayed backend reconciliation continues without keeping the control
-   disabled.
+   Google accounts is therefore an account boundary too, and a scope change
+   resets the Library model's content and overlays.
+6. The UI disables a mutation control only until the server accepts the
+   mutation and the optimistic state is applied. Delayed backend reconciliation
+   continues without keeping the control disabled.
 7. Cancellation is propagated through initial and continuation requests rather
    than converted into fallback or partial success.
 
@@ -77,9 +78,10 @@ and mutations continue to use `YTMusicClient` API calls.
 - Temporary endpoint failures or incomplete pagination no longer erase a
   previously complete same-account album collection.
 - A genuinely empty dedicated response still clears stale albums.
-- Rapid opposite mutations converge according to the latest serialized intent.
+- A repeated mutation for an item that is still in flight is rejected rather
+  than queued; the latest overlay change for an identity wins.
 - Account switches and view-model replacement cancel stale mutation work before
   it can update the next account.
-- Parser and reconciliation code carry explicit provenance and generation state,
-  increasing implementation complexity but making eventual-consistency rules
-  testable and centralized.
+- Reconciliation needs no counters or generations: task cancellation fences
+  account boundaries, and a change leaves the overlay the first time an
+  authoritative snapshot reflects it.

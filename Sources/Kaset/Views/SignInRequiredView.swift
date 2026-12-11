@@ -1,8 +1,5 @@
 import SwiftUI
 
-/// Lightweight empty state for routes that need a YouTube account.
-/// Guest mode still supports public browsing/search/playback, while personal
-/// collections and mutations route here until the user signs in.
 struct SignInRequiredView: View {
     let title: String
     let message: String
@@ -14,14 +11,9 @@ struct SignInRequiredView: View {
         let shouldExitGuestMode = self.authService.state.isLoggedIn && self.authService.isGuestModeEnabled
 
         VStack(spacing: 16) {
-            Image(systemName: "person.crop.circle.badge.exclamationmark")
-                .font(.system(size: 48, weight: .regular))
-                .foregroundStyle(.secondary)
-
+            Image(systemName: "person.crop.circle.badge.exclamationmark").font(.system(size: 48)).foregroundStyle(.secondary)
             VStack(spacing: 6) {
-                Text(self.title)
-                    .font(.title3.weight(.semibold))
-
+                Text(self.title).font(.title3.weight(.semibold))
                 Text(self.message)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
@@ -31,9 +23,7 @@ struct SignInRequiredView: View {
 
             Button {
                 if shouldExitGuestMode {
-                    Task { @MainActor in
-                        await self.authService.exitGuestMode(activeAccountID: self.accountService.currentAccount?.id)
-                    }
+                    Task { await self.authService.exitGuestMode(activeAccountID: self.accountService.currentAccount?.id) }
                 } else {
                     self.authService.startLogin()
                 }
@@ -48,17 +38,4 @@ struct SignInRequiredView: View {
         .padding(40)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
-}
-
-#Preview {
-    let authService = AuthService()
-    let ytMusicClient = YTMusicClient(authService: authService)
-    let accountService = AccountService(ytMusicClient: ytMusicClient, authService: authService)
-
-    SignInRequiredView(
-        title: "Sign in required",
-        message: "Sign in to access your library."
-    )
-    .environment(authService)
-    .environment(accountService)
 }

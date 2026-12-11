@@ -1,34 +1,12 @@
 import Foundation
-import os
 
-/// Parser for the signed-in user's Library browse responses.
 enum LibraryContentParser {
-    private static let logger = DiagnosticsLogger.api
-
-    /// One page of saved albums and the token for the next page, when present.
     struct LibraryAlbumsPage {
         let albums: [Album]
         let nextPages: [String]
         let isRecognized: Bool
-
-        var nextPage: String? {
-            self.nextPages.first
-        }
-
-        init(albums: [Album], nextPage: String?, isRecognized: Bool) {
-            self.albums = albums
-            self.nextPages = nextPage.map { [$0] } ?? []
-            self.isRecognized = isRecognized
-        }
-
-        init(albums: [Album], nextPages: [String], isRecognized: Bool) {
-            self.albums = albums
-            self.nextPages = nextPages
-            self.isRecognized = isRecognized
-        }
     }
 
-    /// Source used for saved-album content in a combined Library response.
     enum LibraryAlbumsSource {
         case dedicated
         case landingFallback
@@ -39,13 +17,11 @@ enum LibraryContentParser {
         }
     }
 
-    /// Source used for followed-artist content in a combined Library response.
     enum LibraryArtistsSource {
         case dedicated
         case landingFallback
     }
 
-    /// Parsed Library content from YouTube Music browse responses.
     struct LibraryContent {
         let playlists: [Playlist]
         let albums: [Album]
@@ -77,663 +53,142 @@ enum LibraryContentParser {
         }
     }
 
-    private struct AlbumRendererInput {
-        let renderer: [String: Any]
-        let itemsKey: String
+    private static let albumTypeLabels: Set = ["album", "single", "ep"]
+    private static let continuationContainers = [
+        ("gridContinuation", "items"), ("musicShelfContinuation", "contents"), ("appendContinuationItemsAction", "continuationItems"),
+    ]
+
+    static func parseLibraryContent(_ json: JSON) -> LibraryContent {
+        let items = json.sectionList.flatMap { section in
+            let shelves = section["itemSectionRenderer", "contents"].array.map { $0["musicShelfRenderer"] } + [section["musicShelfRenderer"]]
+            let shelfItems = shelves.flatMap { $0["contents"].array }.filter { $0["musicResponsiveListItemRenderer"].exists }
+            return section["gridRenderer", "items"].array + shelfItems
+        }
+        let parsed = SearchResponse(items: items.compactMap(Self.item))
+        return LibraryContent(playlists: parsed.playlists, albums: parsed.albums, artists: parsed.artists, podcastShows: parsed.podcastShows)
     }
 
-    private struct ParsedAlbumRenderers {
-        let albums: [Album]
-        let nextPages: [String]
-        let isRecognized: Bool
+    static func parseLibraryArtists(_ json: JSON) -> [Artist] {
+        LibraryContentIdentity.deduplicatedArtists(self.parseLibraryContent(json).artists)
     }
 
-    private struct LibraryItemCandidate {
-        let sourceName: String
-        let browseId: String
-        let browseEndpoint: [String: Any]
-        let title: String
-        let subtitle: String?
-        let subtitleRuns: [[String: Any]]
-        let thumbnailURL: URL?
-        let allowsRadioPlaylist: Bool
-        let renderer: [String: Any]
+    static func mergedLibraryPlaylists(dedicated: [Playlist], fallback: [Playlist]) -> [Playlist] {
+        var seen = Set<String>()
+        return (dedicated + fallback).filter { seen.insert(LibraryContentIdentity.playlistKey(for: $0)).inserted }
     }
 
-    static func parseLibraryPlaylists(_ data: [String: Any]) -> [Playlist] {
-        self.parseLibraryContent(data).playlists
+    static func mergedLibraryAlbums(dedicated: [Album], fallback: [Album]) -> [Album] {
+        var seen = Set<String>()
+        return (dedicated + fallback).filter { seen.insert($0.id).inserted }
     }
 
-    /// Parses albums from the dedicated saved-albums browse response.
-    static func parseLibraryAlbums(_ data: [String: Any]) -> [Album] {
-        let pageAlbums = self.parseLibraryAlbumsPage(data).albums
-        return self.mergedLibraryAlbums(
-            dedicated: pageAlbums,
-            fallback: self.parseLibraryContent(data).albums
+    static func parseLibraryAlbumsPage(_ json: JSON) -> LibraryAlbumsPage {
+        let generic = Self.parseLibraryContent(json).albums
+        let containers = json.all("gridRenderer").map { ($0, "items") } + json.all("musicShelfRenderer").map { ($0, "contents") }
+        guard !containers.isEmpty else {
+            return LibraryAlbumsPage(albums: generic, nextPages: [], isRecognized: !generic.isEmpty)
+        }
+        let allowsEmpty = containers.count == 1 && Self.isTrustedSavedAlbumsResponse(json)
+        let pages = containers.compactMap { container, itemsKey -> LibraryAlbumsPage? in
+            guard let page = Self.albumPage(container, itemsKey: itemsKey) else { return nil }
+            let hasSentinel = container[itemsKey].array.contains { $0["continuationItemRenderer"].exists }
+            let advertises = hasSentinel || container["continuations"].exists || !page.nextPages.isEmpty
+            return !page.albums.isEmpty || advertises || (!hasSentinel && allowsEmpty) ? page : nil
+        }
+        var seenPages = Set<String>()
+        return LibraryAlbumsPage(
+            albums: Self.mergedLibraryAlbums(dedicated: generic, fallback: pages.flatMap(\.albums)),
+            nextPages: pages.flatMap(\.nextPages).filter { seenPages.insert($0).inserted },
+            isRecognized: !pages.isEmpty && pages.allSatisfy(\.isRecognized)
         )
     }
 
-    /// Parses the first saved-albums page and its continuation token.
-    static func parseLibraryAlbumsPage(_ data: [String: Any]) -> LibraryAlbumsPage {
-        let genericAlbums = self.parseLibraryContent(data).albums
-        let rendererInputs = ResponseTreeSearch.dictionaries(named: "gridRenderer", in: data).map {
-            AlbumRendererInput(renderer: $0, itemsKey: "items")
-        } + ResponseTreeSearch.dictionaries(named: "musicShelfRenderer", in: data).map {
-            AlbumRendererInput(renderer: $0, itemsKey: "contents")
-        }
-
-        if !rendererInputs.isEmpty {
-            let parsedRenderers = Self.parseAlbumRenderers(
-                rendererInputs,
-                allowAuthoritativeEmpty: Self.isTrustedSavedAlbumsResponse(data)
-            )
-            return LibraryAlbumsPage(
-                albums: self.mergedLibraryAlbums(
-                    dedicated: genericAlbums,
-                    fallback: parsedRenderers.albums
-                ),
-                nextPages: parsedRenderers.nextPages,
-                isRecognized: parsedRenderers.isRecognized
-            )
-        }
-
-        if !genericAlbums.isEmpty {
-            return LibraryAlbumsPage(albums: genericAlbums, nextPage: nil, isRecognized: true)
-        }
-
-        return LibraryAlbumsPage(albums: [], nextPage: nil, isRecognized: false)
+    static func parseLibraryAlbumsContinuation(_ json: JSON) -> LibraryAlbumsPage {
+        let match = Self.continuationContainers.lazy.compactMap { key, itemsKey in json.first(key).map { ($0, itemsKey) } }.first
+        return match.flatMap { Self.albumPage($0.0, itemsKey: $0.1) } ?? LibraryAlbumsPage(albums: [], nextPages: [], isRecognized: false)
     }
 
-    /// Parses a saved-albums continuation response in legacy or append-action format.
-    static func parseLibraryAlbumsContinuation(_ data: [String: Any]) -> LibraryAlbumsPage {
-        if let gridContinuation = ResponseTreeSearch.firstDictionary(named: "gridContinuation", in: data) {
-            guard let items = gridContinuation["items"] as? [[String: Any]] else {
-                return LibraryAlbumsPage(albums: [], nextPage: nil, isRecognized: false)
-            }
-            let parsedItems = Self.parseRecognizedAlbumItems(items)
-            let nextPage = Self.nextPage(from: gridContinuation, itemsKey: "items")
-            let hasContinuationSentinel = items.contains { $0["continuationItemRenderer"] != nil }
-            let advertisesContinuation = hasContinuationSentinel || gridContinuation["continuations"] != nil
-            return LibraryAlbumsPage(
-                albums: parsedItems.albums,
-                nextPage: nextPage,
-                isRecognized: parsedItems.isRecognized
-                    && (!advertisesContinuation || nextPage != nil)
-            )
-        }
-
-        if let shelfContinuation = ResponseTreeSearch.firstDictionary(named: "musicShelfContinuation", in: data) {
-            guard let items = shelfContinuation["contents"] as? [[String: Any]] else {
-                return LibraryAlbumsPage(albums: [], nextPage: nil, isRecognized: false)
-            }
-            let parsedItems = Self.parseRecognizedAlbumItems(items)
-            let nextPage = Self.nextPage(from: shelfContinuation, itemsKey: "contents")
-            let hasContinuationSentinel = items.contains { $0["continuationItemRenderer"] != nil }
-            let advertisesContinuation = hasContinuationSentinel || shelfContinuation["continuations"] != nil
-            return LibraryAlbumsPage(
-                albums: parsedItems.albums,
-                nextPage: nextPage,
-                isRecognized: parsedItems.isRecognized
-                    && (!advertisesContinuation || nextPage != nil)
-            )
-        }
-
-        if let appendAction = ResponseTreeSearch.firstDictionary(named: "appendContinuationItemsAction", in: data) {
-            guard let items = appendAction["continuationItems"] as? [[String: Any]] else {
-                return LibraryAlbumsPage(albums: [], nextPage: nil, isRecognized: false)
-            }
-            let parsedItems = Self.parseRecognizedAlbumItems(items)
-            let nextPage = Self.nextPage(from: appendAction, itemsKey: "continuationItems")
-            let hasContinuationSentinel = items.contains { $0["continuationItemRenderer"] != nil }
-            let advertisesContinuation = hasContinuationSentinel || appendAction["continuations"] != nil
-            return LibraryAlbumsPage(
-                albums: parsedItems.albums,
-                nextPage: nextPage,
-                isRecognized: parsedItems.isRecognized
-                    && (!advertisesContinuation || nextPage != nil)
-            )
-        }
-
-        return LibraryAlbumsPage(albums: [], nextPage: nil, isRecognized: false)
-    }
-
-    /// Parses library content from browse response, returning playlists, albums, artists, and podcast shows.
-    static func parseLibraryContent(_ data: [String: Any]) -> LibraryContent {
-        var playlists: [Playlist] = []
-        var albums: [Album] = []
-        var artists: [Artist] = []
-        var podcastShows: [PodcastShow] = []
-
-        for sectionData in Self.extractLibrarySections(from: data) {
-            Self.appendLibraryItems(
-                from: sectionData,
-                playlists: &playlists,
-                albums: &albums,
-                artists: &artists,
-                podcastShows: &podcastShows
-            )
-        }
-
-        return LibraryContent(
-            playlists: playlists,
-            albums: albums,
-            artists: artists,
-            podcastShows: podcastShows
-        )
-    }
-
-    /// Merges library playlists using the dedicated endpoint as authoritative while retaining landing-only items.
-    static func mergedLibraryPlaylists(dedicated dedicatedPlaylists: [Playlist], fallback fallbackPlaylists: [Playlist]) -> [Playlist] {
-        var mergedPlaylists = dedicatedPlaylists
-        var seenPlaylistKeys = Set(dedicatedPlaylists.map { LibraryContentIdentity.playlistKey(for: $0) })
-
-        for playlist in fallbackPlaylists {
-            let playlistKey = LibraryContentIdentity.playlistKey(for: playlist)
-            guard seenPlaylistKeys.insert(playlistKey).inserted else { continue }
-            mergedPlaylists.append(playlist)
-        }
-
-        return mergedPlaylists
-    }
-
-    /// Merges dedicated saved albums with any landing-page preview albums.
-    static func mergedLibraryAlbums(dedicated dedicatedAlbums: [Album], fallback fallbackAlbums: [Album]) -> [Album] {
-        var mergedAlbums = dedicatedAlbums
-        var seenAlbumIDs = Set(dedicatedAlbums.map(\.id))
-
-        for album in fallbackAlbums {
-            guard seenAlbumIDs.insert(album.id).inserted else { continue }
-            mergedAlbums.append(album)
-        }
-
-        return mergedAlbums
-    }
-
-    /// Parses artists from the dedicated library artists browse response.
-    static func parseLibraryArtists(_ data: [String: Any]) -> [Artist] {
-        var artists: [Artist] = []
-        var ignoredPlaylists: [Playlist] = []
-        var ignoredAlbums: [Album] = []
-        var ignoredPodcastShows: [PodcastShow] = []
-
-        for sectionData in Self.extractLibrarySections(from: data) {
-            Self.appendLibraryItems(
-                from: sectionData,
-                playlists: &ignoredPlaylists,
-                albums: &ignoredAlbums,
-                artists: &artists,
-                podcastShows: &ignoredPodcastShows
-            )
-        }
-
-        return LibraryContentIdentity.deduplicatedArtists(artists)
-    }
-
-    /// Parses the uploaded songs browse endpoint into a virtual playlist tile for Library.
-    static func parseUploadedSongsPlaylist(_ data: [String: Any]) -> Playlist? {
-        let detail = PlaylistParser.parsePlaylistWithContinuation(data, playlistId: Playlist.uploadedSongsBrowseID).detail
-        guard !detail.tracks.isEmpty || (detail.trackCount ?? 0) > 0 else {
-            return nil
-        }
-
-        let title = detail.title == "Unknown Playlist" ? "Uploaded Songs" : detail.title
+    static func parseUploadedSongsPlaylist(_ json: JSON) -> Playlist? {
+        let detail = PlaylistParser.parsePlaylistWithContinuation(json, playlistId: Playlist.uploadedSongsBrowseID).detail
+        guard !detail.tracks.isEmpty || (detail.trackCount ?? 0) > 0 else { return nil }
         return Playlist(
             id: Playlist.uploadedSongsBrowseID,
-            title: title,
+            title: detail.title == "Unknown Playlist" ? "Uploaded Songs" : detail.title,
             description: nil,
             thumbnailURL: detail.thumbnailURL ?? detail.tracks.first?.thumbnailURL,
             trackCount: max(detail.trackCount ?? 0, detail.tracks.count),
-            author: Artist.inline(name: "Uploads", namespace: "library-upload"),
-            canDelete: false
+            author: Artist.inline(name: "Uploads", namespace: "library-upload")
         )
     }
 
-    private static func extractLibrarySections(from data: [String: Any]) -> [[String: Any]] {
-        guard let contents = data["contents"] as? [String: Any],
-              let singleColumnBrowseResults = contents["singleColumnBrowseResultsRenderer"] as? [String: Any],
-              let tabs = singleColumnBrowseResults["tabs"] as? [[String: Any]],
-              let firstTab = tabs.first,
-              let tabRenderer = firstTab["tabRenderer"] as? [String: Any],
-              let tabContent = tabRenderer["content"] as? [String: Any],
-              let sectionListRenderer = tabContent["sectionListRenderer"] as? [String: Any],
-              let sectionContents = sectionListRenderer["contents"] as? [[String: Any]]
-        else {
-            return []
+    private static func albumPage(_ container: JSON, itemsKey: String) -> LibraryAlbumsPage? {
+        guard case let .array(items) = container[itemsKey] else { return nil }
+        let content = items.filter { !$0["continuationItemRenderer"].exists }
+        let albums = content.compactMap { item -> Album? in
+            guard case let .album(album) = Self.item(item) else { return nil }
+            return album
         }
-
-        return sectionContents
+        let endpoint = items.last?["continuationItemRenderer", "continuationEndpoint"] ?? .null
+        let next = container.nextContinuation
+            ?? endpoint["continuationCommand", "token"].string
+            ?? endpoint["commandExecutorCommand", "commands"].array.lazy.compactMap { $0["continuationCommand", "token"].string }.first
+        let advertises = content.count < items.count || container["continuations"].exists
+        let recognized = (content.isEmpty || albums.count == content.count) && (!advertises || next != nil)
+        return LibraryAlbumsPage(albums: albums, nextPages: [next].compactMap(\.self), isRecognized: recognized)
     }
 
-    private static func appendLibraryItems(
-        from sectionData: [String: Any],
-        playlists: inout [Playlist],
-        albums: inout [Album],
-        artists: inout [Artist],
-        podcastShows: inout [PodcastShow]
-    ) {
-        // Try gridRenderer
-        if let gridRenderer = sectionData["gridRenderer"] as? [String: Any],
-           let items = gridRenderer["items"] as? [[String: Any]]
-        {
-            for itemData in items {
-                let candidate: LibraryItemCandidate? = if let twoRowRenderer = itemData["musicTwoRowItemRenderer"] as? [String: Any] {
-                    Self.twoRowCandidate(from: twoRowRenderer)
-                } else if let responsiveRenderer = itemData["musicResponsiveListItemRenderer"] as? [String: Any] {
-                    Self.responsiveCandidate(from: responsiveRenderer)
-                } else {
-                    nil
-                }
-                Self.appendLibraryItem(
-                    candidate,
-                    playlists: &playlists,
-                    albums: &albums,
-                    artists: &artists,
-                    podcastShows: &podcastShows
-                )
-            }
+    private static func isTrustedSavedAlbumsResponse(_ json: JSON) -> Bool {
+        let groups = json["responseContext", "serviceTrackingParams"].array.map { $0["params"].array }
+        let value: (String) -> String? = { key in
+            groups.lazy.compactMap { $0.first { $0["key"].string == key } }.first?["value"].string
         }
-
-        // Try itemSectionRenderer > musicShelfRenderer
-        if let itemSectionRenderer = sectionData["itemSectionRenderer"] as? [String: Any],
-           let itemContents = itemSectionRenderer["contents"] as? [[String: Any]]
-        {
-            for itemContent in itemContents {
-                guard let shelfRenderer = itemContent["musicShelfRenderer"] as? [String: Any],
-                      let shelfContents = shelfRenderer["contents"] as? [[String: Any]]
-                else { continue }
-
-                Self.appendResponsiveLibraryItems(
-                    shelfContents,
-                    playlists: &playlists,
-                    albums: &albums,
-                    artists: &artists,
-                    podcastShows: &podcastShows
-                )
-            }
-        }
-
-        // Try musicShelfRenderer directly
-        if let shelfRenderer = sectionData["musicShelfRenderer"] as? [String: Any],
-           let shelfContents = shelfRenderer["contents"] as? [[String: Any]]
-        {
-            Self.appendResponsiveLibraryItems(
-                shelfContents,
-                playlists: &playlists,
-                albums: &albums,
-                artists: &artists,
-                podcastShows: &podcastShows
-            )
-        }
+        return value("logged_in") == "1" && value("browse_id") == "FEmusic_liked_albums"
     }
 
-    private static func appendResponsiveLibraryItems(
-        _ shelfContents: [[String: Any]],
-        playlists: inout [Playlist],
-        albums: inout [Album],
-        artists: inout [Artist],
-        podcastShows: inout [PodcastShow]
-    ) {
-        for shelfItem in shelfContents {
-            guard let responsiveRenderer = shelfItem["musicResponsiveListItemRenderer"] as? [String: Any] else { continue }
-            Self.appendLibraryItem(
-                Self.responsiveCandidate(from: responsiveRenderer),
-                playlists: &playlists,
-                albums: &albums,
-                artists: &artists,
-                podcastShows: &podcastShows
-            )
+    private static func item(_ data: JSON) -> SearchResultItem? {
+        let twoRow = data["musicTwoRowItemRenderer"]
+        let renderer = twoRow.exists ? twoRow : data["musicResponsiveListItemRenderer"]
+        let endpoint = renderer.browseEndpoint
+        guard let browseId = endpoint["browseId"].string else { return nil }
+        let title = (twoRow.exists ? renderer["title"].firstRunText : renderer.flexTitle) ?? "Unknown"
+        let runs = twoRow.exists ? renderer["subtitle", "runs"].array : renderer.flexRuns(1)
+        let thumbnailURL = renderer.thumbnailURL
+        if browseId.hasPrefix("MPSPP") {
+            let author = runs.compactMap { $0["text"].string }.joined().nonEmpty
+            return .podcastShow(PodcastShow(id: browseId, title: title, author: author, description: nil, thumbnailURL: thumbnailURL, episodeCount: nil))
         }
-    }
-
-    private static func isTrustedSavedAlbumsResponse(_ data: [String: Any]) -> Bool {
-        self.trackingValue(for: "logged_in", in: data) == "1"
-            && self.trackingValue(for: "browse_id", in: data) == "FEmusic_liked_albums"
-    }
-
-    private static func trackingValue(for key: String, in data: [String: Any]) -> String? {
-        guard let responseContext = data["responseContext"] as? [String: Any],
-              let serviceTrackingParams = responseContext["serviceTrackingParams"] as? [[String: Any]]
-        else {
-            return nil
+        if endpoint.pageType == "MUSIC_PAGE_TYPE_ALBUM" || browseId.hasPrefix("MPRE") || browseId.hasPrefix("OLAK") {
+            return .album(Self.album(id: browseId, title: title, runs: runs, renderer: renderer))
         }
-
-        for serviceTrackingParam in serviceTrackingParams {
-            guard let params = serviceTrackingParam["params"] as? [[String: Any]] else { continue }
-            if let matchingParam = params.first(where: { $0["key"] as? String == key }) {
-                return matchingParam["value"] as? String
-            }
+        if browseId.hasPrefix("VL") || browseId.hasPrefix("PL") || (twoRow.exists && browseId.hasPrefix("RDCLAK")) {
+            let author = MusicItemParser.playlistAuthor(runs: runs)
+            let canDelete = PlaylistParser.canDelete(renderer)
+            return .playlist(Playlist(id: browseId, title: title, description: nil, thumbnailURL: thumbnailURL, trackCount: nil, author: author, canDelete: canDelete))
         }
-
-        return nil
+        guard Artist.isNavigableId(browseId) else { return nil }
+        return .artist(Artist(id: browseId, name: title, thumbnailURL: thumbnailURL, profileKind: Artist.profileKind(forPageType: endpoint.pageType)))
     }
 
-    private static func parseAlbumRenderers(
-        _ rendererInputs: [AlbumRendererInput],
-        allowAuthoritativeEmpty: Bool
-    ) -> ParsedAlbumRenderers {
-        var albums: [Album] = []
-        var nextPages: [String] = []
-        var foundRelevantRenderer = false
-        var foundPartialRenderer = false
-
-        for input in rendererInputs {
-            guard let items = input.renderer[input.itemsKey] as? [[String: Any]] else { continue }
-            let parsedItems = Self.parseRecognizedAlbumItems(items)
-            let nextPage = Self.nextPage(from: input.renderer, itemsKey: input.itemsKey)
-            let hasContinuationSentinel = items.contains { $0["continuationItemRenderer"] != nil }
-            let hasRendererContinuations = input.renderer["continuations"] != nil
-            let advertisesContinuation = hasContinuationSentinel || hasRendererContinuations
-            let consumedContinuation = !advertisesContinuation || nextPage != nil
-            let rendererIsRecognized = parsedItems.isRecognized && consumedContinuation
-            let hasAlbums = !parsedItems.albums.isEmpty
-            let isContinuationOnlyRenderer = parsedItems.albums.isEmpty
-                && (advertisesContinuation || nextPage != nil)
-            let isTrustedEmptyRenderer = parsedItems.albums.isEmpty
-                && !hasContinuationSentinel
-                && rendererInputs.count == 1
-                && allowAuthoritativeEmpty
-            let isRelevantRenderer = hasAlbums || isContinuationOnlyRenderer || isTrustedEmptyRenderer
-
-            guard isRelevantRenderer else { continue }
-            foundRelevantRenderer = true
-            if !rendererIsRecognized {
-                foundPartialRenderer = true
-            }
-
-            albums = self.mergedLibraryAlbums(
-                dedicated: albums,
-                fallback: parsedItems.albums
-            )
-            if let nextPage, !nextPages.contains(nextPage) {
-                nextPages.append(nextPage)
-            }
+    private static func album(id: String, title: String, runs: [JSON], renderer: JSON) -> Album {
+        let texts = runs.compactMap(\.trimmedText).filter { !$0.isEmpty && !["•", "&", ","].contains($0) }
+        var seen = Set<String>()
+        let linked = runs.compactMap { run -> Artist? in
+            let endpoint = run.browseEndpoint
+            guard let name = run.trimmedText, !["", "•", "&", ","].contains(name),
+                  let artistId = endpoint["browseId"].string, Artist.isNavigableId(artistId), seen.insert(artistId).inserted
+            else { return nil }
+            return Artist(id: artistId, name: name, profileKind: Artist.profileKind(forPageType: endpoint.pageType))
         }
-
-        return ParsedAlbumRenderers(
-            albums: albums,
-            nextPages: nextPages,
-            isRecognized: foundRelevantRenderer && !foundPartialRenderer
-        )
-    }
-
-    private static func parseRecognizedAlbumItems(
-        _ items: [[String: Any]]
-    ) -> (albums: [Album], isRecognized: Bool) {
-        let contentItems = items.filter { $0["continuationItemRenderer"] == nil }
-        let albums = Self.parseAlbumItems(contentItems)
-        return (
-            albums: albums,
-            isRecognized: contentItems.isEmpty || albums.count == contentItems.count
-        )
-    }
-
-    private static func parseAlbumItems(_ items: [[String: Any]]) -> [Album] {
-        items.compactMap { item -> Album? in
-            let candidate: LibraryItemCandidate? = if let twoRowRenderer = item["musicTwoRowItemRenderer"] as? [String: Any] {
-                Self.twoRowCandidate(from: twoRowRenderer)
-            } else if let responsiveRenderer = item["musicResponsiveListItemRenderer"] as? [String: Any] {
-                Self.responsiveCandidate(from: responsiveRenderer)
-            } else {
-                nil
-            }
-
-            guard let candidate, Self.isAlbum(candidate) else { return nil }
-            return Self.album(from: candidate)
-        }
-    }
-
-    private static func twoRowCandidate(from data: [String: Any]) -> LibraryItemCandidate? {
-        guard let navigationEndpoint = data["navigationEndpoint"] as? [String: Any],
-              let browseEndpoint = navigationEndpoint["browseEndpoint"] as? [String: Any],
-              let browseId = browseEndpoint["browseId"] as? String
-        else {
-            self.logger.debug("parseLibraryItem: No browseId found")
-            return nil
-        }
-
-        return LibraryItemCandidate(
-            sourceName: "parseLibraryItem",
-            browseId: browseId,
-            browseEndpoint: browseEndpoint,
-            title: ParsingHelpers.extractTitle(from: data) ?? "Unknown",
-            subtitle: ParsingHelpers.extractSubtitle(from: data),
-            subtitleRuns: Self.twoRowSubtitleRuns(from: data),
-            thumbnailURL: ParsingHelpers.extractThumbnailURL(from: data),
-            allowsRadioPlaylist: true,
-            renderer: data
-        )
-    }
-
-    private static func responsiveCandidate(from data: [String: Any]) -> LibraryItemCandidate? {
-        guard let navigationEndpoint = data["navigationEndpoint"] as? [String: Any],
-              let browseEndpoint = navigationEndpoint["browseEndpoint"] as? [String: Any],
-              let browseId = browseEndpoint["browseId"] as? String
-        else {
-            self.logger.debug("parseLibraryItemFromResponsive: No browseId found, keys: \(Array(data.keys))")
-            return nil
-        }
-
-        return LibraryItemCandidate(
-            sourceName: "parseLibraryItemFromResponsive",
-            browseId: browseId,
-            browseEndpoint: browseEndpoint,
-            title: ParsingHelpers.extractTitleFromFlexColumns(data) ?? "Unknown",
-            subtitle: ParsingHelpers.extractSubtitleFromFlexColumns(data),
-            subtitleRuns: Self.responsiveSubtitleRuns(from: data),
-            thumbnailURL: ParsingHelpers.extractThumbnailURL(from: data),
-            allowsRadioPlaylist: false,
-            renderer: data
-        )
-    }
-
-    private static func appendLibraryItem(
-        _ candidate: LibraryItemCandidate?,
-        playlists: inout [Playlist],
-        albums: inout [Album],
-        artists: inout [Artist],
-        podcastShows: inout [PodcastShow]
-    ) {
-        guard let candidate else { return }
-
-        Self.logger.info("\(candidate.sourceName): browseId=\(candidate.browseId, privacy: .public), title=\(candidate.title, privacy: .public)")
-
-        if candidate.browseId.hasPrefix("MPSPP") {
-            podcastShows.append(Self.podcastShow(from: candidate))
-            Self.logger.info("\(candidate.sourceName): Added podcast show: \(candidate.title)")
-        } else if Self.isAlbum(candidate) {
-            albums.append(Self.album(from: candidate))
-            Self.logger.info("\(candidate.sourceName): Added album: \(candidate.title)")
-        } else if Self.isPlaylistBrowseID(candidate.browseId, allowsRadioPlaylist: candidate.allowsRadioPlaylist) {
-            playlists.append(Self.playlist(from: candidate))
-            Self.logger.info("\(candidate.sourceName): Added playlist: \(candidate.title)")
-        } else if Artist.isNavigableId(candidate.browseId) {
-            artists.append(Self.artist(from: candidate))
-            Self.logger.info("\(candidate.sourceName): Added artist: \(candidate.title)")
-        } else if candidate.sourceName == "parseLibraryItemFromResponsive" {
-            Self.logger.info("\(candidate.sourceName): Skipping unknown prefix: \(candidate.browseId)")
-        }
-    }
-
-    private static func podcastShow(from candidate: LibraryItemCandidate) -> PodcastShow {
-        PodcastShow(
-            id: candidate.browseId,
-            title: candidate.title,
-            author: candidate.subtitle,
-            description: nil,
-            thumbnailURL: candidate.thumbnailURL,
-            episodeCount: nil
-        )
-    }
-
-    private static func playlist(from candidate: LibraryItemCandidate) -> Playlist {
-        Playlist(
-            id: candidate.browseId,
-            title: candidate.title,
-            description: nil,
-            thumbnailURL: candidate.thumbnailURL,
-            trackCount: nil,
-            author: candidate.subtitle.map { Artist.inline(name: $0, namespace: "playlist-author") },
-            canDelete: PlaylistEditability.canDeletePlaylist(from: candidate.renderer)
-        )
-    }
-
-    private static func album(from candidate: LibraryItemCandidate) -> Album {
-        var seenArtistIDs = Set<String>()
-        let linkedArtists = candidate.subtitleRuns.compactMap { run -> Artist? in
-            guard let name = Self.normalizedRunText(run),
-                  let navigationEndpoint = run["navigationEndpoint"] as? [String: Any],
-                  let browseEndpoint = navigationEndpoint["browseEndpoint"] as? [String: Any],
-                  let artistID = browseEndpoint["browseId"] as? String,
-                  Artist.isNavigableId(artistID),
-                  seenArtistIDs.insert(artistID).inserted
-            else {
-                return nil
-            }
-
-            return Artist(
-                id: artistID,
-                name: name,
-                profileKind: Artist.profileKind(forPageType: ParsingHelpers.extractPageType(from: browseEndpoint))
-            )
-        }
-
-        let year = candidate.subtitleRuns
-            .compactMap(Self.normalizedRunText)
-            .first(where: Self.isAlbumYear)
-
-        let artists: [Artist]? = if linkedArtists.isEmpty {
-            Self.fallbackAlbumArtist(from: candidate.subtitleRuns, year: year).map {
-                [Artist.inline(name: $0, namespace: "library-album-artist")]
-            }
-        } else {
-            linkedArtists
-        }
-
+        let year = texts.first(where: ParsingHelpers.isYear)
+        let fallback = texts.last { $0 != year && !Self.albumTypeLabels.contains($0.lowercased()) }
         return Album(
-            id: candidate.browseId,
-            title: candidate.title,
-            artists: artists,
-            thumbnailURL: candidate.thumbnailURL,
+            id: id,
+            title: title,
+            artists: linked.isEmpty ? fallback.map { [Artist.inline(name: $0, namespace: "library-album-artist")] } : linked,
+            thumbnailURL: renderer.thumbnailURL,
             year: year,
             trackCount: nil,
-            libraryTargetId: ParsingHelpers.extractAlbumLibraryTargetId(from: candidate.renderer)
+            libraryTargetId: renderer.albumLibraryTargetId
         )
-    }
-
-    private static func artist(from candidate: LibraryItemCandidate) -> Artist {
-        let pageType = ParsingHelpers.extractPageType(from: candidate.browseEndpoint)
-        return Artist(
-            id: candidate.browseId,
-            name: candidate.title,
-            thumbnailURL: candidate.thumbnailURL,
-            profileKind: Artist.profileKind(forPageType: pageType)
-        )
-    }
-
-    private static func isAlbum(_ candidate: LibraryItemCandidate) -> Bool {
-        let pageType = ParsingHelpers.extractPageType(from: candidate.browseEndpoint)
-        return pageType == "MUSIC_PAGE_TYPE_ALBUM"
-            || candidate.browseId.hasPrefix("MPRE")
-            || candidate.browseId.hasPrefix("OLAK")
-    }
-
-    private static func twoRowSubtitleRuns(from data: [String: Any]) -> [[String: Any]] {
-        guard let subtitle = data["subtitle"] as? [String: Any],
-              let runs = subtitle["runs"] as? [[String: Any]]
-        else {
-            return []
-        }
-
-        return runs
-    }
-
-    private static func responsiveSubtitleRuns(from data: [String: Any]) -> [[String: Any]] {
-        guard let flexColumns = data["flexColumns"] as? [[String: Any]],
-              flexColumns.count > 1,
-              let renderer = flexColumns[1]["musicResponsiveListItemFlexColumnRenderer"] as? [String: Any],
-              let text = renderer["text"] as? [String: Any],
-              let runs = text["runs"] as? [[String: Any]]
-        else {
-            return []
-        }
-
-        return runs
-    }
-
-    private static func normalizedRunText(_ run: [String: Any]) -> String? {
-        guard let text = (run["text"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !text.isEmpty,
-              text != "•",
-              text != "&",
-              text != ","
-        else {
-            return nil
-        }
-
-        return text
-    }
-
-    private static func fallbackAlbumArtist(from runs: [[String: Any]], year: String?) -> String? {
-        let metadata = runs.compactMap(Self.normalizedRunText).filter { text in
-            text != year && !Self.albumTypeLabels.contains(text.lowercased())
-        }
-        return metadata.last
-    }
-
-    private static func isAlbumYear(_ text: String) -> Bool {
-        guard text.count == 4,
-              text.allSatisfy(\.isNumber),
-              let year = Int(text)
-        else {
-            return false
-        }
-
-        return (1900 ... 2100).contains(year)
-    }
-
-    private static func nextPage(from renderer: [String: Any], itemsKey: String) -> String? {
-        if let continuations = renderer["continuations"] as? [[String: Any]],
-           let firstContinuation = continuations.first,
-           let nextContinuationData = firstContinuation["nextContinuationData"] as? [String: Any],
-           let cursor = nextContinuationData["continuation"] as? String
-        {
-            return cursor
-        }
-
-        guard let items = renderer[itemsKey] as? [[String: Any]],
-              let lastItem = items.last,
-              let continuationItemRenderer = lastItem["continuationItemRenderer"] as? [String: Any],
-              let continuationEndpoint = continuationItemRenderer["continuationEndpoint"] as? [String: Any]
-        else {
-            return nil
-        }
-
-        if let continuationCommand = continuationEndpoint["continuationCommand"] as? [String: Any],
-           let cursor = continuationCommand["token"] as? String
-        {
-            return cursor
-        }
-
-        guard let commandExecutor = continuationEndpoint["commandExecutorCommand"] as? [String: Any],
-              let commands = commandExecutor["commands"] as? [[String: Any]]
-        else {
-            return nil
-        }
-
-        for command in commands {
-            if let continuationCommand = command["continuationCommand"] as? [String: Any],
-               let cursor = continuationCommand["token"] as? String
-            {
-                return cursor
-            }
-        }
-
-        return nil
-    }
-
-    private static let albumTypeLabels = Set(["album", "single", "ep"])
-
-    private static func isPlaylistBrowseID(_ browseID: String, allowsRadioPlaylist: Bool) -> Bool {
-        browseID.hasPrefix("VL") || browseID.hasPrefix("PL") || (allowsRadioPlaylist && browseID.hasPrefix("RDCLAK"))
     }
 }

@@ -1,78 +1,44 @@
 import SwiftUI
 
-// MARK: - CachedAsyncImageRequest
-
-private struct CachedAsyncImageRequest: Equatable {
-    let url: URL?
-    let targetSize: CGSize
-}
-
-// MARK: - CachedAsyncImage
-
-/// A cached version of AsyncImage that uses ImageCache.
-/// Includes a smooth crossfade transition when the image loads.
 struct CachedAsyncImage<Content: View, Placeholder: View>: View {
+    private struct Request: Equatable {
+        let url: URL?
+        let targetSize: CGSize
+    }
+
     let url: URL?
-    /// Target size for image downsampling. Images are downsampled to this size to reduce memory usage.
-    /// Pass the actual display size of the image for optimal memory efficiency.
     var targetSize: CGSize = .init(width: 320, height: 320)
-    /// Optional callback invoked when an image load fails.
     var onFailure: (@MainActor () -> Void)?
     @ViewBuilder let content: (Image) -> Content
     @ViewBuilder let placeholder: () -> Placeholder
 
     @Environment(\.accessibilityReduceMotion) private var accessibilityReduceMotion
-
-    @State private var image: NSImage?
-    @State private var isLoaded = false
-
-    private var request: CachedAsyncImageRequest {
-        CachedAsyncImageRequest(url: self.url, targetSize: self.targetSize)
-    }
-
-    /// Whether to animate the image appearance.
-    private var shouldAnimate: Bool {
-        !self.accessibilityReduceMotion
-    }
+    @State private var loaded: (request: Request, image: NSImage)?
 
     var body: some View {
+        let request = Request(url: self.url, targetSize: self.targetSize)
+        let image = self.loaded.flatMap { $0.request == request ? $0.image : nil }
+            ?? self.url.flatMap { ImageCache.shared.cachedImage(for: $0, targetSize: self.targetSize) }
         ZStack {
             if let image {
-                self.content(Image(nsImage: image))
-                    .opacity(self.isLoaded ? 1 : 0)
-                    .animation(self.shouldAnimate ? .easeIn(duration: 0.25) : nil, value: self.isLoaded)
+                self.content(Image(nsImage: image)).transition(.opacity)
             } else {
                 self.placeholder()
             }
         }
-        .onChange(of: self.request) { _, _ in
-            // Reset state when the underlying request changes for proper UX.
-            // Include targetSize so a reused view does not keep a stale decode.
-            self.image = nil
-            self.isLoaded = false
-        }
-        .task(id: self.request) {
-            let request = self.request
+        .animation(self.accessibilityReduceMotion ? nil : .easeIn(duration: 0.25), value: image)
+        .task(id: request) {
             guard let url = request.url else { return }
-            let loadedImage = await ImageCache.shared.image(for: url, targetSize: request.targetSize)
-            guard !Task.isCancelled, self.request == request else { return }
-
-            guard let loadedImage else {
-                self.image = nil
-                self.isLoaded = false
+            let image = await ImageCache.shared.image(for: url, targetSize: request.targetSize)
+            guard !Task.isCancelled else { return }
+            self.loaded = image.map { (request, $0) }
+            if image == nil {
                 self.onFailure?()
-                return
             }
-
-            self.image = loadedImage
-            self.isLoaded = true
         }
     }
 }
 
-// MARK: - SizedProgressView
-
-/// A simple ProgressView wrapper with proper sizing to avoid AppKit constraint warnings.
 struct SizedProgressView: View {
     var body: some View {
         ProgressView()
@@ -82,7 +48,6 @@ struct SizedProgressView: View {
 }
 
 extension CachedAsyncImage where Placeholder == SizedProgressView {
-    /// Convenience initializer with default ProgressView placeholder.
     init(
         url: URL?,
         targetSize: CGSize = .init(width: 320, height: 320),

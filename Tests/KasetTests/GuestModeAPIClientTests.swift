@@ -105,7 +105,7 @@ struct GuestModeAPIClientTests {
             apiKeyResolver:
             resolver
         )
-        let response = try await client.search(query: "swift")
+        let response = try await client.search("swift", filter: .all)
 
         #expect(response.songs.isEmpty)
         #expect(apiRequestCount == 1)
@@ -306,9 +306,9 @@ struct GuestModeAPIClientTests {
             apiKeyResolver: resolver
         )
 
-        _ = try await client.searchVideos(query: "swift videos")
-        _ = try await client.searchProfiles(query: "swift profiles")
-        _ = try await client.searchEpisodes(query: "swift episodes")
+        _ = try await client.search("swift videos", filter: .videos)
+        _ = try await client.search("swift profiles", filter: .profiles)
+        _ = try await client.search("swift episodes", filter: .episodes)
         _ = try await client.getSearchContinuation(token: "guest-mode-search-continuation")
 
         #expect(apiRequestCount == 4)
@@ -355,7 +355,7 @@ struct GuestModeAPIClientTests {
             apiKeyResolver:
             resolver
         )
-        let response = try await client.search(query: "swift")
+        let response = try await client.search("swift", filter: .all)
 
         #expect(response.songs.isEmpty)
         #expect(apiRequestCount == 1)

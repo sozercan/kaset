@@ -1,844 +1,250 @@
 import Foundation
 
-// MARK: - SearchResponseParser
-
 enum SearchResponseParser {
-    private static let logger = DiagnosticsLogger.api
+    private typealias Parsed = (items: [SearchResultItem], tokens: [String])
 
-    private enum ContentKind {
-        case song
-        case video
-        case album
-        case audiobook
-        case artist
-        case profile
-        case playlist
-        case podcastShow
-        case podcastEpisode
+    static func parse(_ json: JSON) -> SearchResponse {
+        let contents = json["contents"]
+        let direct = contents["sectionListRenderer"]
+        let lists = direct.exists ? [direct] : contents["tabbedSearchResultsRenderer", "tabs"].array.map {
+            $0["tabRenderer", "content", "sectionListRenderer"]
+        }
+        return Self.response(lists.filter(\.exists).map { list in
+            Self.merge([Self.containers(list["contents"].array), ([], Self.continuationTokens(list))])
+        })
     }
 
-    private enum BrowseKind {
-        case album
-        case audiobook
-        case artist
-        case profile
-        case playlist
-        case podcastShow
-        case podcastEpisode
-    }
-
-    private struct PlayableDestination {
-        let videoId: String
-        let musicVideoType: MusicVideoType?
-    }
-
-    private struct ParseAccumulator {
-        var items: [SearchResultItem] = []
-        var seenContentIdentities: Set<String> = []
-        var continuationToken: String?
-
-        mutating func append(_ item: SearchResultItem) {
-            guard self.seenContentIdentities.insert(item.contentIdentity).inserted else {
-                return
+    static func parseContinuation(_ json: JSON) -> SearchResponse {
+        let shelf = json["continuationContents", "musicShelfContinuation"]
+        let groups = ["onResponseReceivedCommands", "onResponseReceivedActions", "onResponseReceivedEndpoints"]
+            .flatMap { json[$0].array }
+            .flatMap { action in
+                ["appendContinuationItemsAction", "reloadContinuationItemsCommand"].map { action[$0, "continuationItems"].array }
             }
-            self.items.append(item)
-        }
-
-        mutating func captureContinuation(_ token: String?) {
-            guard self.continuationToken == nil,
-                  let token = token?.trimmingCharacters(in: .whitespacesAndNewlines),
-                  !token.isEmpty
-            else {
-                return
-            }
-            self.continuationToken = token
-        }
+        return Self.response((shelf.exists ? [Self.shelf(shelf)] : []) + groups.map(Self.containers))
     }
 
-    static func parse(_ data: [String: Any]) -> SearchResponse {
-        let sectionLists = Self.firstPageSectionLists(from: data)
-        guard !sectionLists.isEmpty else {
-            Self.logger.debug("SearchResponseParser: Failed to find a search section list. Top keys: \(data.keys.sorted())")
-            return .empty
-        }
-
-        var accumulator = ParseAccumulator()
-        for sectionList in sectionLists {
-            Self.parseSectionList(sectionList, into: &accumulator)
-        }
-
-        return SearchResponse(
-            items: accumulator.items,
-            continuationToken: accumulator.continuationToken
-        )
+    private static func response(_ parts: [Parsed]) -> SearchResponse {
+        let parsed = Self.merge(parts)
+        var seen = Set<String>()
+        let items = parsed.items.filter { seen.insert($0.contentIdentity).inserted }
+        return SearchResponse(items: items, continuationToken: parsed.tokens.first)
     }
 
-    static func parseSongsOnly(_ data: [String: Any]) -> [Song] {
-        self.parse(data).songs
+    private static func merge(_ parts: [Parsed]) -> Parsed {
+        (parts.flatMap(\.items), parts.flatMap(\.tokens))
     }
 
-    static func parseContinuation(_ data: [String: Any]) -> SearchResponse {
-        var accumulator = ParseAccumulator()
-
-        if let continuationContents = data["continuationContents"] as? [String: Any],
-           let shelf = continuationContents["musicShelfContinuation"] as? [String: Any]
-        {
-            Self.parseMusicShelf(shelf, into: &accumulator)
-        }
-
-        for items in Self.continuationActionItemGroups(from: data) {
-            accumulator.items.reserveCapacity(accumulator.items.count + items.count)
-            for item in items {
-                Self.parseContainer(item, into: &accumulator)
-            }
-        }
-
-        return SearchResponse(
-            items: accumulator.items,
-            continuationToken: accumulator.continuationToken
-        )
-    }
-}
-
-private extension SearchResponseParser {
-    private static func firstPageSectionLists(from data: [String: Any]) -> [[String: Any]] {
-        guard let contents = data["contents"] as? [String: Any] else {
-            return []
-        }
-
-        if let directSectionList = contents["sectionListRenderer"] as? [String: Any] {
-            return [directSectionList]
-        }
-
-        guard let tabbed = contents["tabbedSearchResultsRenderer"] as? [String: Any],
-              let tabs = tabbed["tabs"] as? [[String: Any]]
-        else {
-            return []
-        }
-
-        var sectionLists: [[String: Any]] = []
-        sectionLists.reserveCapacity(tabs.count)
-        for tab in tabs {
-            guard let tabRenderer = tab["tabRenderer"] as? [String: Any],
-                  let content = tabRenderer["content"] as? [String: Any],
-                  let sectionList = content["sectionListRenderer"] as? [String: Any]
-            else {
-                continue
-            }
-            sectionLists.append(sectionList)
-        }
-        return sectionLists
+    private static func tokens(_ values: [String?]) -> [String] {
+        values.compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
     }
 
-    private static func parseSectionList(
-        _ sectionList: [String: Any],
-        into accumulator: inout ParseAccumulator
-    ) {
-        if let contents = sectionList["contents"] as? [[String: Any]] {
-            accumulator.items.reserveCapacity(accumulator.items.count + contents.count)
-            for content in contents {
-                self.parseContainer(content, into: &accumulator)
-            }
+    private static func continuationTokens(_ renderer: JSON) -> [String] {
+        let data = renderer["continuations"].array.flatMap {
+            [$0["nextContinuationData", "continuation"].string, $0["reloadContinuationData", "continuation"].string]
         }
-
-        accumulator.captureContinuation(Self.extractContinuationToken(from: sectionList))
+        return Self.tokens(data + renderer["contents"].array.map(\.continuationItemToken))
     }
 
-    private static func parseContainer(
-        _ container: [String: Any],
-        into accumulator: inout ParseAccumulator
-    ) {
-        if let card = container["musicCardShelfRenderer"] as? [String: Any] {
-            self.parseCardShelf(card, into: &accumulator)
-            return
-        }
-
-        if let shelf = container["musicShelfRenderer"] as? [String: Any] {
-            Self.parseMusicShelf(shelf, into: &accumulator)
-            return
-        }
-
-        if let itemSection = container["itemSectionRenderer"] as? [String: Any] {
-            Self.parseItemSection(itemSection, into: &accumulator)
-            return
-        }
-
-        if let renderer = container["musicResponsiveListItemRenderer"] as? [String: Any],
-           let item = Self.parseResponsiveListItem(renderer)
-        {
-            accumulator.append(item)
-            return
-        }
-
-        if let renderer = container["musicTwoRowItemRenderer"] as? [String: Any],
-           let item = Self.parseTwoRowItem(renderer)
-        {
-            accumulator.append(item)
-            return
-        }
-
-        if let renderer = container["musicMultiRowListItemRenderer"] as? [String: Any],
-           let item = Self.parseMultiRowItem(renderer)
-        {
-            accumulator.append(item)
-            return
-        }
-
-        accumulator.captureContinuation(Self.extractContinuationToken(fromContinuationItem: container))
+    private static func containers(_ list: [JSON]) -> Parsed {
+        self.merge(list.map(self.container))
     }
 
-    private static func parseCardShelf(
-        _ card: [String: Any],
-        into accumulator: inout ParseAccumulator
-    ) {
-        let endpoints = Self.cardEndpointCandidates(from: card)
-        if let item = Self.parseItemRenderer(card, endpointCandidates: endpoints) {
-            accumulator.append(item)
-        }
-
-        if let contents = card["contents"] as? [[String: Any]] {
-            for content in contents {
-                Self.parseContainer(content, into: &accumulator)
-            }
-        }
-
-        accumulator.captureContinuation(Self.extractContinuationToken(from: card))
+    private static func shelf(_ shelf: JSON) -> Parsed {
+        self.merge([([], self.continuationTokens(shelf)), self.containers(shelf["contents"].array)])
     }
 
-    private static func parseMusicShelf(
-        _ shelf: [String: Any],
-        into accumulator: inout ParseAccumulator
-    ) {
-        accumulator.captureContinuation(self.extractContinuationToken(from: shelf))
-
-        guard let contents = shelf["contents"] as? [[String: Any]] else {
-            return
+    private static func container(_ container: JSON) -> Parsed {
+        let card = container["musicCardShelfRenderer"]
+        if card.exists {
+            let endpoints = [card.titleRun["navigationEndpoint"], card["navigationEndpoint"], card["onTap"]] + Self.playEndpoints(card)
+            let head = Self.item(card, endpoints: endpoints).map { [$0] } ?? []
+            return Self.merge([(head, []), Self.containers(card["contents"].array), ([], Self.continuationTokens(card))])
         }
-        accumulator.items.reserveCapacity(accumulator.items.count + contents.count)
-        for content in contents {
-            Self.parseContainer(content, into: &accumulator)
+        if container["musicShelfRenderer"].exists {
+            return Self.shelf(container["musicShelfRenderer"])
         }
+        if container["itemSectionRenderer"].exists {
+            return Self.containers(container["itemSectionRenderer", "contents"].array)
+        }
+        if let item = Self.rendererItem(container) {
+            return ([item], [])
+        }
+        return ([], Self.tokens([container.continuationItemToken]))
     }
 
-    private static func continuationActionItemGroups(
-        from data: [String: Any]
-    ) -> [[[String: Any]]] {
-        var groups: [[[String: Any]]] = []
-        for envelopeKey in [
-            "onResponseReceivedCommands",
-            "onResponseReceivedActions",
-            "onResponseReceivedEndpoints",
-        ] {
-            guard let actions = data[envelopeKey] as? [[String: Any]] else {
-                continue
-            }
-            for action in actions {
-                for commandKey in [
-                    "appendContinuationItemsAction",
-                    "reloadContinuationItemsCommand",
-                ] {
-                    guard let command = action[commandKey] as? [String: Any],
-                          let items = command["continuationItems"] as? [[String: Any]]
-                    else {
-                        continue
-                    }
-                    groups.append(items)
-                }
-            }
-        }
-        return groups
+    private static func rendererItem(_ container: JSON) -> SearchResultItem? {
+        let responsive = container["musicResponsiveListItemRenderer"]
+        let twoRow = container["musicTwoRowItemRenderer"]
+        let multiRow = container["musicMultiRowListItemRenderer"]
+        let responsiveEndpoints = [responsive["navigationEndpoint"], responsive.titleRun["navigationEndpoint"], responsive["onTap"]]
+        let twoRowEndpoints = [twoRow["navigationEndpoint"], twoRow.titleRun["navigationEndpoint"], twoRow["onTap"]]
+        let multiRowEndpoints = [multiRow["onTap"], multiRow["navigationEndpoint"], multiRow.titleRun["navigationEndpoint"]]
+        return (responsive.exists ? Self.item(responsive, endpoints: responsiveEndpoints + [Self.playEndpoint(responsive["overlay"])]) : nil)
+            ?? (twoRow.exists ? Self.item(twoRow, endpoints: twoRowEndpoints + Self.playEndpoints(twoRow)) : nil)
+            ?? (multiRow.exists ? Self.item(multiRow, endpoints: multiRowEndpoints + [Self.playEndpoint(multiRow["overlay"])]) : nil)
     }
 
-    private static func parseItemSection(
-        _ itemSection: [String: Any],
-        into accumulator: inout ParseAccumulator
-    ) {
-        guard let contents = itemSection["contents"] as? [[String: Any]] else {
-            return
-        }
-        accumulator.items.reserveCapacity(accumulator.items.count + contents.count)
-        for content in contents {
-            Self.parseContainer(content, into: &accumulator)
-        }
+    private static func playEndpoints(_ renderer: JSON) -> [JSON] {
+        [self.playEndpoint(renderer["thumbnailOverlay"]), self.playEndpoint(renderer["overlay"])]
     }
 
-    private static func parseResponsiveListItem(_ renderer: [String: Any]) -> SearchResultItem? {
-        self.parseItemRenderer(
-            renderer,
-            endpointCandidates: self.responsiveEndpointCandidates(from: renderer)
-        )
+    private static func playEndpoint(_ overlay: JSON) -> JSON {
+        overlay["musicItemThumbnailOverlayRenderer", "content", "musicPlayButtonRenderer", "playNavigationEndpoint"]
     }
 
-    private static func parseTwoRowItem(_ renderer: [String: Any]) -> SearchResultItem? {
-        self.parseItemRenderer(
-            renderer,
-            endpointCandidates: self.directItemEndpointCandidates(from: renderer)
-        )
+    private static func unwrap(_ endpoint: JSON) -> JSON? {
+        guard case .object = endpoint else { return nil }
+        if case .object = endpoint["innertubeCommand"] {
+            return endpoint["innertubeCommand"]
+        }
+        return endpoint
     }
 
-    private static func parseMultiRowItem(_ renderer: [String: Any]) -> SearchResultItem? {
-        self.parseItemRenderer(
-            renderer,
-            endpointCandidates: self.multiRowEndpointCandidates(from: renderer)
-        )
+    private static func item(_ renderer: JSON, endpoints rawEndpoints: [JSON]) -> SearchResultItem? {
+        let endpoints = rawEndpoints.compactMap(Self.unwrap)
+        let title = renderer.flexTitle ?? renderer["title"].firstRunText ?? "Unknown"
+        let kind = Self.contentKind(renderer)
+        let browseKinds = endpoints.compactMap { endpoint -> (id: String, kind: SearchContentKind)? in
+            let browse = endpoint["browseEndpoint"]
+            guard let id = browse["browseId"].string,
+                  let browseKind = SearchContentKind(browseId: id, pageType: browse.pageType, contentKind: kind)
+            else { return nil }
+            return (id, browseKind)
+        }
+        if let target = browseKinds.first(where: { $0.kind != .podcastEpisode }) {
+            return Self.browseItem(target.kind, id: target.id, title: title, renderer: renderer)
+        }
+        let watchPlaylistId = endpoints.lazy.compactMap {
+            $0["watchPlaylistEndpoint", "playlistId"].string ?? (kind == .playlist ? $0["watchEndpoint", "playlistId"].string : nil)
+        }.first(where: SearchContentKind.isPlaylistId)
+        if let watchPlaylistId {
+            return Self.browseItem(.playlist, id: watchPlaylistId, title: title, renderer: renderer)
+        }
+        guard let playable = Self.playable(renderer, endpoints: endpoints) else { return nil }
+        if !browseKinds.isEmpty || kind == .podcastEpisode || playable.type == .podcastEpisode {
+            return .podcastEpisode(Self.episode(renderer, title: title, videoId: playable.videoId))
+        }
+        let song = Self.song(renderer, title: title, videoId: playable.videoId, type: playable.type)
+        return kind == .video || [.omv, .ugc, .officialSourceMusic].contains(playable.type) ? .video(song) : .song(song)
     }
 
-    private static func parseItemRenderer(
-        _ renderer: [String: Any],
-        endpointCandidates: [[String: Any]]
-    ) -> SearchResultItem? {
-        let title = Self.itemTitle(from: renderer) ?? "Unknown"
-        let thumbnailURL = ParsingHelpers.extractThumbnailURL(from: renderer)
-        let contentKind = Self.contentKind(from: renderer)
-
-        var episodeBrowseId: String?
-        for endpoint in endpointCandidates {
-            guard let browseEndpoint = endpoint["browseEndpoint"] as? [String: Any],
-                  let browseId = browseEndpoint["browseId"] as? String,
-                  let browseKind = Self.browseKind(
-                      browseId: browseId,
-                      pageType: ParsingHelpers.extractPageType(from: browseEndpoint),
-                      contentKind: contentKind
-                  )
-            else {
-                continue
-            }
-
-            if browseKind == .podcastEpisode {
-                episodeBrowseId = episodeBrowseId ?? browseId
-                continue
-            }
-
-            return Self.makeBrowseItem(
-                kind: browseKind,
-                browseId: browseId,
-                title: title,
-                thumbnailURL: thumbnailURL,
-                renderer: renderer
-            )
+    private static func playable(_ renderer: JSON, endpoints: [JSON]) -> (videoId: String, type: MusicVideoType?)? {
+        let fallbackType = renderer.itemMusicVideoType ?? endpoints.lazy.compactMap { $0["watchEndpoint"].watchMusicVideoType }.first
+        if let videoId = renderer["playlistItemData", "videoId"].string, !videoId.isEmpty {
+            return (videoId, fallbackType)
         }
-
-        for endpoint in endpointCandidates {
-            let watchPlaylistId = (endpoint["watchPlaylistEndpoint"] as? [String: Any])?["playlistId"] as? String
-            let contextualPlaylistId = contentKind == .playlist
-                ? (endpoint["watchEndpoint"] as? [String: Any])?["playlistId"] as? String
-                : nil
-            if let playlistId = watchPlaylistId ?? contextualPlaylistId,
-               playlistId.hasPrefix("VL") || playlistId.hasPrefix("PL")
-               || playlistId.hasPrefix("VM") || playlistId.hasPrefix("RD")
-            {
-                return Self.makeBrowseItem(kind: .playlist, browseId: playlistId, title: title, thumbnailURL: thumbnailURL, renderer: renderer)
-            }
-        }
-
-        guard let playable = Self.playableDestination(
-            from: renderer,
-            endpointCandidates: endpointCandidates
-        ) else {
-            return nil
-        }
-
-        if episodeBrowseId != nil
-            || contentKind == .podcastEpisode
-            || playable.musicVideoType == .podcastEpisode
-        {
-            return .podcastEpisode(Self.makePodcastEpisode(
-                renderer: renderer,
-                title: title,
-                thumbnailURL: thumbnailURL,
-                videoId: playable.videoId
-            ))
-        }
-
-        let isVideo = contentKind == .video || Self.isVideoResult(playable.musicVideoType)
-        let song = Self.makeSong(
-            renderer: renderer,
-            title: title,
-            thumbnailURL: thumbnailURL,
-            destination: playable
-        )
-        return isVideo ? .video(song) : .song(song)
+        return endpoints.lazy.compactMap { endpoint -> (String, MusicVideoType?)? in
+            let watch = endpoint["watchEndpoint"]
+            guard let videoId = watch["videoId"].string, !videoId.isEmpty else { return nil }
+            return (videoId, watch.watchMusicVideoType ?? fallbackType)
+        }.first
     }
 
-    private static func makeBrowseItem(
-        kind: BrowseKind,
-        browseId: String,
-        title: String,
-        thumbnailURL: URL?,
-        renderer: [String: Any]
-    ) -> SearchResultItem? {
+    private static func metadataRuns(_ renderer: JSON) -> [JSON] {
+        let flex = renderer["flexColumns"].array.indices.dropFirst().flatMap(renderer.flexRuns)
+        return flex.isEmpty ? renderer["subtitle", "runs"].array + renderer["secondSubtitle", "runs"].array : flex
+    }
+
+    private static func labels(_ renderer: JSON) -> [String] {
+        self.metadataRuns(renderer).compactMap { $0["text"].string }.flatMap(SearchMetadata.components)
+    }
+
+    private static func contentKind(_ renderer: JSON) -> SearchContentKind? {
+        self.labels(renderer).lazy.compactMap(SearchContentKind.init(label:)).first
+    }
+
+    private static func metadataComponents(_ renderer: JSON) -> [String] {
+        self.labels(renderer).filter { SearchContentKind(label: $0) == nil }
+    }
+
+    private static func creator(_ renderer: JSON) -> String? {
+        self.metadataComponents(renderer).first { !SearchMetadata.isNonArtist($0) }
+    }
+
+    private static func description(_ renderer: JSON) -> String? {
+        renderer["description"].text.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.flatMap { $0.isEmpty ? nil : $0 }
+    }
+
+    private static func browseItem(_ kind: SearchContentKind, id: String, title: String, renderer: JSON) -> SearchResultItem? {
+        let thumbnailURL = renderer.thumbnailURL
+        let components = Self.metadataComponents(renderer)
         switch kind {
         case .album, .audiobook:
-            let artists = Self.itemArtists(from: renderer, allowPlainTextFallback: false)
-            let album = Album(
-                id: browseId,
-                title: title,
-                artists: artists.isEmpty ? nil : artists,
-                thumbnailURL: thumbnailURL,
-                year: Self.metadataComponents(from: renderer).first(where: Self.isYear),
-                trackCount: nil
-            )
+            let artists = Self.artists(renderer, plainTextFallback: false)
+            let year = components.first(where: ParsingHelpers.isYear)
+            let album = Album(id: id, title: title, artists: artists.isEmpty ? nil : artists, thumbnailURL: thumbnailURL, year: year, trackCount: nil)
             return kind == .audiobook ? .audiobook(album) : .album(album)
-
         case .artist, .profile:
-            let profileKind: ArtistProfileKind = kind == .profile ? .profile : .artist
-            let artist = Artist(
-                id: browseId,
-                name: title,
-                thumbnailURL: thumbnailURL,
-                subtitle: Self.semanticSubtitle(from: renderer),
-                profileKind: profileKind
-            )
+            let subtitle = components.isEmpty ? nil : components.joined(separator: " • ")
+            let artist = Artist(id: id, name: title, thumbnailURL: thumbnailURL, subtitle: subtitle, profileKind: kind == .profile ? .profile : .artist)
             return kind == .profile ? .profile(artist) : .artist(artist)
-
         case .playlist:
-            let subtitleRuns = Self.metadataRuns(from: renderer)
-            let author = ParsingHelpers.extractFirstNavigableArtist(from: subtitleRuns)
-                ?? Self.fallbackCreatorName(from: renderer).map {
-                    Artist.inline(name: $0, namespace: "playlist-author")
-                }
-            let songCount = Self.songCount(from: renderer)
-            return .playlist(Playlist(
-                id: browseId,
-                title: title,
-                description: nil,
-                thumbnailURL: thumbnailURL,
-                trackCount: songCount,
-                author: author
-            ))
-
+            let author = MusicItemParser.firstNavigableArtist(Self.metadataRuns(renderer))
+                ?? Self.creator(renderer).map { Artist.inline(name: $0, namespace: "playlist-author") }
+            let subtitle = renderer["flexColumns"].exists ? renderer.flexSubtitle : renderer["subtitle"].nonEmptyText
+            let count = subtitle.flatMap(ParsingHelpers.extractSongCount)
+            return .playlist(Playlist(id: id, title: title, description: nil, thumbnailURL: thumbnailURL, trackCount: count, author: author))
         case .podcastShow:
+            let description = Self.description(renderer)
             return .podcastShow(PodcastShow(
-                id: browseId,
-                title: title,
-                author: self.fallbackCreatorName(from: renderer),
-                description: self.descriptionText(from: renderer),
-                thumbnailURL: thumbnailURL,
-                episodeCount: nil
+                id: id, title: title, author: Self.creator(renderer), description: description, thumbnailURL: thumbnailURL, episodeCount: nil
             ))
-
-        case .podcastEpisode:
+        case .song, .video, .podcastEpisode:
             return nil
         }
     }
 
-    private static func makeSong(
-        renderer: [String: Any],
-        title: String,
-        thumbnailURL: URL?,
-        destination: PlayableDestination
-    ) -> Song {
-        let musicVideoType = destination.musicVideoType
-        return Song(
-            id: destination.videoId,
+    private static func song(_ renderer: JSON, title: String, videoId: String, type: MusicVideoType?) -> Song {
+        Song(
+            id: videoId,
             title: title,
-            artists: Self.itemArtists(from: renderer, allowPlainTextFallback: true),
-            album: ParsingHelpers.extractAlbumFromFlexColumns(renderer),
-            duration: ParsingHelpers.extractDurationFromFlexColumns(renderer),
-            thumbnailURL: thumbnailURL,
-            videoId: destination.videoId,
-            isPlayable: ParsingHelpers.isPlayableMusicItem(from: renderer),
-            hasVideo: musicVideoType?.hasVideoContent,
-            musicVideoType: musicVideoType,
-            isExplicit: ParsingHelpers.extractIsExplicit(from: renderer)
+            artists: self.artists(renderer, plainTextFallback: true),
+            album: MusicItemParser.flexAlbum(renderer),
+            duration: MusicItemParser.flexDuration(renderer),
+            thumbnailURL: renderer.thumbnailURL,
+            videoId: videoId,
+            isPlayable: renderer.isPlayable,
+            hasVideo: type?.hasVideoContent,
+            musicVideoType: type,
+            isExplicit: renderer.isExplicit
         )
     }
 
-    private static func makePodcastEpisode(
-        renderer: [String: Any],
-        title: String,
-        thumbnailURL: URL?,
-        videoId: String
-    ) -> PodcastEpisode {
-        let metadataRuns = Self.metadataRuns(from: renderer)
-        let showRun = metadataRuns.first { run in
-            guard let endpoint = Self.unwrapEndpoint(run["navigationEndpoint"]),
-                  let browseEndpoint = endpoint["browseEndpoint"] as? [String: Any],
-                  let browseId = browseEndpoint["browseId"] as? String
-            else {
-                return false
-            }
-            return browseId.hasPrefix("MPSPP")
+    private static func artists(_ renderer: JSON, plainTextFallback: Bool) -> [Artist] {
+        let flexArtists = renderer["flexColumns"].exists ? MusicItemParser.flexArtists(renderer).filter {
+            $0.hasNavigableId || SearchContentKind(label: $0.name) == nil
+        } : []
+        guard flexArtists.isEmpty else { return flexArtists }
+        let linked = Self.metadataRuns(renderer).compactMap { run -> Artist? in
+            guard let name = run.trimmedText, !name.isEmpty else { return nil }
+            return Self.unwrap(run["navigationEndpoint"])?["browseEndpoint"].artist(named: name)
         }
-        let showTitle = (showRun?["text"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let showBrowseId = showRun
-            .flatMap { Self.unwrapEndpoint($0["navigationEndpoint"]) }
-            .flatMap { $0["browseEndpoint"] as? [String: Any] }
-            .flatMap { $0["browseId"] as? String }
+        guard linked.isEmpty, plainTextFallback else { return linked }
+        return Self.creator(renderer).map { [Artist.inline(name: $0, namespace: "search-artist")] } ?? []
+    }
 
-        let components = Self.metadataComponents(from: renderer)
-        let publishedDate = components.first(where: Self.looksLikePublishedDate)
-        let durationText = components.first { component in
-            component != publishedDate && Self.looksLikeDuration(component)
-        }
-        let durationSeconds = ParsingHelpers.extractDurationFromFlexColumns(renderer)
-            ?? durationText.flatMap(Self.durationSeconds)
-        let fallbackShowTitle = components.first { component in
-            component != durationText
-                && component != publishedDate
-                && !Self.looksLikeCount(component)
-        }
-
-        let progress = Self.playbackProgress(from: renderer)
+    private static func episode(_ renderer: JSON, title: String, videoId: String) -> PodcastEpisode {
+        let showEndpoint: (JSON) -> String? = { Self.unwrap($0["navigationEndpoint"])?["browseEndpoint", "browseId"].string }
+        let showRun = Self.metadataRuns(renderer).first { showEndpoint($0)?.hasPrefix("MPSPP") == true }
+        let components = Self.metadataComponents(renderer)
+        let published = components.first(where: SearchMetadata.looksLikePublishedDate)
+        let durationText = components.first { $0 != published && SearchMetadata.durationSeconds($0) != nil }
+        let fallbackShow = components.first { $0 != durationText && $0 != published && !ParsingHelpers.hasLocalizedCountUnit($0) }
+        let progress = SearchMetadata.playbackProgress(renderer["playbackProgress"])
+        let seconds = MusicItemParser.flexDuration(renderer) ?? durationText.flatMap(SearchMetadata.durationSeconds)
         return PodcastEpisode(
             id: videoId,
             title: title,
-            showTitle: showTitle ?? fallbackShowTitle,
-            showBrowseId: showBrowseId,
-            description: Self.descriptionText(from: renderer),
-            thumbnailURL: thumbnailURL,
-            publishedDate: publishedDate,
+            showTitle: showRun?.trimmedText ?? fallbackShow,
+            showBrowseId: showRun.flatMap(showEndpoint),
+            description: Self.description(renderer),
+            thumbnailURL: renderer.thumbnailURL,
+            publishedDate: published,
             duration: durationText,
-            durationSeconds: durationSeconds.map(Int.init),
+            durationSeconds: seconds.map(Int.init),
             playbackProgress: progress,
-            isPlayed: (renderer["isPlayed"] as? Bool) ?? (progress >= 1)
+            isPlayed: renderer["isPlayed"].bool ?? (progress >= 1)
         )
-    }
-}
-
-private extension SearchResponseParser {
-    private static func responsiveEndpointCandidates(from renderer: [String: Any]) -> [[String: Any]] {
-        var endpoints: [[String: Any]] = []
-        Self.appendEndpoint(renderer["navigationEndpoint"], to: &endpoints)
-        Self.appendEndpoint(Self.titleRun(from: renderer)?["navigationEndpoint"], to: &endpoints)
-        Self.appendEndpoint(renderer["onTap"], to: &endpoints)
-        Self.appendEndpoint(Self.playEndpoint(from: renderer["overlay"]), to: &endpoints)
-        return endpoints
-    }
-
-    private static func directItemEndpointCandidates(from renderer: [String: Any]) -> [[String: Any]] {
-        var endpoints: [[String: Any]] = []
-        Self.appendEndpoint(renderer["navigationEndpoint"], to: &endpoints)
-        Self.appendEndpoint(Self.titleRun(from: renderer)?["navigationEndpoint"], to: &endpoints)
-        Self.appendEndpoint(renderer["onTap"], to: &endpoints)
-        Self.appendEndpoint(Self.playEndpoint(from: renderer["thumbnailOverlay"]), to: &endpoints)
-        Self.appendEndpoint(Self.playEndpoint(from: renderer["overlay"]), to: &endpoints)
-        return endpoints
-    }
-
-    private static func multiRowEndpointCandidates(from renderer: [String: Any]) -> [[String: Any]] {
-        var endpoints: [[String: Any]] = []
-        Self.appendEndpoint(renderer["onTap"], to: &endpoints)
-        Self.appendEndpoint(renderer["navigationEndpoint"], to: &endpoints)
-        Self.appendEndpoint(Self.titleRun(from: renderer)?["navigationEndpoint"], to: &endpoints)
-        Self.appendEndpoint(Self.playEndpoint(from: renderer["overlay"]), to: &endpoints)
-        return endpoints
-    }
-
-    private static func cardEndpointCandidates(from card: [String: Any]) -> [[String: Any]] {
-        var endpoints: [[String: Any]] = []
-        Self.appendEndpoint(Self.titleRun(from: card)?["navigationEndpoint"], to: &endpoints)
-        Self.appendEndpoint(card["navigationEndpoint"], to: &endpoints)
-        Self.appendEndpoint(card["onTap"], to: &endpoints)
-        Self.appendEndpoint(Self.playEndpoint(from: card["thumbnailOverlay"]), to: &endpoints)
-        Self.appendEndpoint(Self.playEndpoint(from: card["overlay"]), to: &endpoints)
-        return endpoints
-    }
-
-    private static func appendEndpoint(_ value: Any?, to endpoints: inout [[String: Any]]) {
-        guard let endpoint = unwrapEndpoint(value) else {
-            return
-        }
-        endpoints.append(endpoint)
-    }
-
-    private static func unwrapEndpoint(_ value: Any?) -> [String: Any]? {
-        guard let endpoint = value as? [String: Any] else {
-            return nil
-        }
-        return (endpoint["innertubeCommand"] as? [String: Any]) ?? endpoint
-    }
-
-    private static func playEndpoint(from overlayValue: Any?) -> [String: Any]? {
-        guard let overlay = overlayValue as? [String: Any],
-              let thumbnailOverlay = overlay["musicItemThumbnailOverlayRenderer"] as? [String: Any],
-              let content = thumbnailOverlay["content"] as? [String: Any],
-              let playButton = content["musicPlayButtonRenderer"] as? [String: Any]
-        else {
-            return nil
-        }
-        return Self.unwrapEndpoint(playButton["playNavigationEndpoint"])
-    }
-
-    private static func playableDestination(
-        from renderer: [String: Any],
-        endpointCandidates: [[String: Any]]
-    ) -> PlayableDestination? {
-        let musicVideoType = Self.firstMusicVideoType(
-            from: renderer,
-            endpointCandidates: endpointCandidates
-        )
-
-        if let playlistItemData = renderer["playlistItemData"] as? [String: Any],
-           let videoId = playlistItemData["videoId"] as? String,
-           !videoId.isEmpty
-        {
-            return PlayableDestination(videoId: videoId, musicVideoType: musicVideoType)
-        }
-
-        for endpoint in endpointCandidates {
-            let wrapper = ["navigationEndpoint": endpoint]
-            guard let videoId = ParsingHelpers.extractVideoId(from: wrapper),
-                  !videoId.isEmpty
-            else {
-                continue
-            }
-            let endpointType = ParsingHelpers.extractMusicVideoType(from: wrapper) ?? musicVideoType
-            return PlayableDestination(videoId: videoId, musicVideoType: endpointType)
-        }
-
-        return nil
-    }
-
-    private static func firstMusicVideoType(
-        from renderer: [String: Any],
-        endpointCandidates: [[String: Any]]
-    ) -> MusicVideoType? {
-        if let type = ParsingHelpers.extractMusicVideoType(from: renderer) {
-            return type
-        }
-
-        for endpoint in endpointCandidates {
-            if let type = ParsingHelpers.extractMusicVideoType(from: ["navigationEndpoint": endpoint]) {
-                return type
-            }
-        }
-        return nil
-    }
-
-    private static func contentKind(from renderer: [String: Any]) -> ContentKind? {
-        for run in self.metadataRuns(from: renderer) {
-            guard let text = run["text"] as? String else {
-                continue
-            }
-            for component in Self.splitMetadataText(text) {
-                if let kind = Self.contentKind(fromLabel: component) {
-                    return kind
-                }
-            }
-        }
-        return nil
-    }
-
-    private static func contentKind(fromLabel label: String) -> ContentKind? {
-        switch label.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
-        case "song", "أغنية", "titel", "canción", "morceau", "lagu", "brano", "노래",
-             "nummer", "utwór", "música", "трек", "låt", "şarkı", "пісня":
-            .song
-        case "video", "فيديو", "vídeo", "vidéo", "동영상", "wideo", "видео", "відео":
-            .video
-        case "album", "single", "ep", "ألبوم", "álbum", "앨범", "альбом", "albüm":
-            .album
-        case "audiobook", "كتاب صوتي", "hörbuch", "audiolibro", "livre audio", "buku audio",
-             "오디오북", "luisterboek", "аудиокнига", "ljudbok", "sesli kitap", "аудіокнига":
-            .audiobook
-        case "artist", "فنان", "interpret", "artista", "artiste", "artis", "아티스트",
-             "artiest", "artysta", "исполнитель", "sanatçı", "виконавець":
-            .artist
-        case "profile", "الملف الشخصي", "profil", "perfil", "profilo", "프로필", "profiel",
-             "профиль", "профіль":
-            .profile
-        case "playlist", "قائمة تشغيل", "lista de reproducción", "daftar putar", "재생목록",
-             "afspeellijst", "playlista", "lista de reprodução", "плейлист", "spellista", "çalma listesi":
-            .playlist
-        case "podcast", "بودكاست", "팟캐스트", "подкаст", "podd":
-            .podcastShow
-        case "episode", "podcast episode", "حلقة", "folge", "episodio", "épisode", "에피소드",
-             "aflevering", "odcinek", "episódio", "выпуск", "avsnitt", "bölüm", "епізод":
-            .podcastEpisode
-        default:
-            nil
-        }
-    }
-
-    private static func browseKind(
-        browseId: String,
-        pageType: String?,
-        contentKind: ContentKind?
-    ) -> BrowseKind? {
-        switch pageType {
-        case "MUSIC_PAGE_TYPE_ALBUM":
-            return .album
-        case "MUSIC_PAGE_TYPE_AUDIOBOOK":
-            return .audiobook
-        case "MUSIC_PAGE_TYPE_ARTIST", "MUSIC_PAGE_TYPE_LIBRARY_ARTIST":
-            return .artist
-        case "MUSIC_PAGE_TYPE_USER_CHANNEL":
-            return .profile
-        case "MUSIC_PAGE_TYPE_PLAYLIST":
-            return .playlist
-        case "MUSIC_PAGE_TYPE_PODCAST_SHOW_DETAIL_PAGE":
-            return .podcastShow
-        default:
-            break
-        }
-
-        if browseId.hasPrefix("MPSPP") {
-            return .podcastShow
-        }
-        if browseId.hasPrefix("MPED") || contentKind == .podcastEpisode {
-            return .podcastEpisode
-        }
-        if browseId.hasPrefix("MPRE") || browseId.hasPrefix("OLAK") {
-            return contentKind == .audiobook ? .audiobook : .album
-        }
-        if browseId.hasPrefix("VL") || browseId.hasPrefix("PL")
-            || browseId.hasPrefix("VM") || browseId.hasPrefix("RD")
-        {
-            return .playlist
-        }
-        if Artist.isNavigableId(browseId) {
-            return contentKind == .profile ? .profile : .artist
-        }
-        return nil
-    }
-
-    private static func isVideoResult(_ musicVideoType: MusicVideoType?) -> Bool {
-        switch musicVideoType {
-        case .omv, .ugc, .officialSourceMusic:
-            true
-        case .atv, .podcastEpisode, nil:
-            false
-        }
-    }
-
-    private static func itemTitle(from renderer: [String: Any]) -> String? {
-        ParsingHelpers.extractTitleFromFlexColumns(renderer)
-            ?? ParsingHelpers.extractTitle(from: renderer)
-    }
-
-    private static func titleRun(from renderer: [String: Any]) -> [String: Any]? {
-        if let flexColumns = renderer["flexColumns"] as? [[String: Any]],
-           let firstColumn = flexColumns.first,
-           let columnRenderer = firstColumn["musicResponsiveListItemFlexColumnRenderer"] as? [String: Any],
-           let text = columnRenderer["text"] as? [String: Any],
-           let runs = text["runs"] as? [[String: Any]]
-        {
-            return runs.first
-        }
-
-        if let title = renderer["title"] as? [String: Any],
-           let runs = title["runs"] as? [[String: Any]]
-        {
-            return runs.first
-        }
-        return nil
-    }
-
-    private static func metadataRuns(from renderer: [String: Any]) -> [[String: Any]] {
-        if let flexColumns = renderer["flexColumns"] as? [[String: Any]] {
-            var runs: [[String: Any]] = []
-            for column in flexColumns.dropFirst() {
-                guard let columnRenderer = column["musicResponsiveListItemFlexColumnRenderer"] as? [String: Any],
-                      let text = columnRenderer["text"] as? [String: Any],
-                      let columnRuns = text["runs"] as? [[String: Any]]
-                else { continue }
-                runs.append(contentsOf: columnRuns)
-            }
-            if !runs.isEmpty {
-                return runs
-            }
-        }
-
-        var runs: [[String: Any]] = []
-        for key in ["subtitle", "secondSubtitle"] {
-            guard let subtitle = renderer[key] as? [String: Any],
-                  let subtitleRuns = subtitle["runs"] as? [[String: Any]]
-            else {
-                continue
-            }
-            runs.append(contentsOf: subtitleRuns)
-        }
-        return runs
-    }
-
-    private static func metadataComponents(from renderer: [String: Any]) -> [String] {
-        var components: [String] = []
-        for run in Self.metadataRuns(from: renderer) {
-            guard let text = run["text"] as? String else {
-                continue
-            }
-            for component in Self.splitMetadataText(text)
-                where Self.contentKind(fromLabel: component) == nil
-            {
-                components.append(component)
-            }
-        }
-        return components
-    }
-
-    private static func semanticSubtitle(from renderer: [String: Any]) -> String? {
-        let components = Self.metadataComponents(from: renderer)
-        return components.isEmpty ? nil : components.joined(separator: " • ")
-    }
-
-    private static func itemArtists(
-        from renderer: [String: Any],
-        allowPlainTextFallback: Bool
-    ) -> [Artist] {
-        if renderer["flexColumns"] != nil {
-            let artists = ParsingHelpers.extractArtistsFromFlexColumns(renderer).filter { artist in
-                artist.hasNavigableId || Self.contentKind(fromLabel: artist.name) == nil
-            }
-            if !artists.isEmpty {
-                return artists
-            }
-        }
-
-        let runs = Self.metadataRuns(from: renderer)
-        var artists: [Artist] = []
-        for run in runs {
-            guard let name = (run["text"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
-                  !name.isEmpty,
-                  let endpoint = Self.unwrapEndpoint(run["navigationEndpoint"]),
-                  let browseEndpoint = endpoint["browseEndpoint"] as? [String: Any],
-                  let artist = ParsingHelpers.extractArtist(from: browseEndpoint, name: name)
-            else {
-                continue
-            }
-            artists.append(artist)
-        }
-        if !artists.isEmpty || !allowPlainTextFallback {
-            return artists
-        }
-
-        guard let fallbackName = Self.metadataComponents(from: renderer).first(where: { component in
-            !Self.isNonArtistMetadata(component)
-        }) else {
-            return []
-        }
-        return [Artist.inline(name: fallbackName, namespace: "search-artist")]
-    }
-
-    private static func fallbackCreatorName(from renderer: [String: Any]) -> String? {
-        self.metadataComponents(from: renderer).first { component in
-            !Self.isNonArtistMetadata(component)
-        }
-    }
-
-    private static func isNonArtistMetadata(_ text: String) -> Bool {
-        if self.contentKind(fromLabel: text) != nil {
-            return true
-        }
-        if ParsingHelpers.parseDuration(text) != nil || self.hasLocalizedCountUnit(text) {
-            return true
-        }
-
-        let patterns = [
-            #"^\s*\d+(?:[.,]\d+)?\s*(?:seconds?|secs?|minutes?|mins?|hours?|hrs?)\s*$"#,
-            #"^\s*\d+\s*(?:seconds?|secs?|minutes?|mins?|hours?|hrs?|days?|weeks?|months?|years?|[smhdwy])\s+ago\s*$"#,
-            #"^\s*(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?\s+\d{1,2}(?:,\s*\d{4})?\s*$"#,
-            #"^\s*(?:\d{4}|\d{4}-\d{1,2}-\d{1,2})\s*$"#,
-        ]
-        return patterns.contains { pattern in
-            text.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
-        }
-    }
-
-    private static func songCount(from renderer: [String: Any]) -> Int? {
-        if renderer["flexColumns"] != nil {
-            return ParsingHelpers.extractSongCountFromFlexColumns(renderer)
-        }
-        return ParsingHelpers.extractSongCountFromSubtitle(from: renderer)
     }
 }

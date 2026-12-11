@@ -2,69 +2,69 @@ import Foundation
 import Observation
 import SwiftUI
 
-/// Owns the YouTube experience's view models so they persist across
-/// source toggles and sidebar navigation (parallel to MainWindow's cached
-/// music view models, but grouped to keep MainWindow lean).
 @MainActor
 @Observable
 final class YouTubeViewModelStore {
     let client: any YouTubeClientProtocol
-
-    /// Drill-in path for the active section's stack. Lives here (not in
-    /// the content view) so toggling to Music and back restores the exact
-    /// screen — e.g. the watch view you were on.
     var navigationPath = NavigationPath()
-
     private(set) var home: YouTubeHomeViewModel
     private(set) var search: YouTubeSearchViewModel
-    private(set) var explore: YouTubeExploreViewModel
-    private(set) var shorts: YouTubeShortsViewModel
-    private(set) var subscriptions: YouTubeSubscriptionsViewModel
-    private(set) var history: YouTubeHistoryViewModel
-    private(set) var playlists: YouTubePlaylistsViewModel
+    private(set) var explore: YouTubeLoader<[YouTubeVideo]>
+    private(set) var shorts: YouTubeLoader<[YouTubeVideo]>
+    private(set) var subscriptions: YouTubeLoader<YouTubeSubscriptions>
+    private(set) var history: YouTubeLoader<[YouTubeVideo]>
+    private(set) var playlists: YouTubeLoader<[YouTubePlaylist]>
+    var exploreDestination: YouTubeDestination = .gaming {
+        didSet {
+            guard oldValue != self.exploreDestination else { return }
+            self.explore.reset()
+            self.explore = Self.explore(self.client, self.exploreDestination)
+        }
+    }
 
     init(client: any YouTubeClientProtocol) {
         self.client = client
         self.home = YouTubeHomeViewModel(client: client)
         self.search = YouTubeSearchViewModel(client: client)
-        self.explore = YouTubeExploreViewModel(client: client)
-        self.shorts = YouTubeShortsViewModel(client: client)
-        self.subscriptions = YouTubeSubscriptionsViewModel(client: client)
-        self.history = YouTubeHistoryViewModel(client: client)
-        self.playlists = YouTubePlaylistsViewModel(client: client)
+        self.explore = Self.explore(client, .gaming)
+        self.shorts = YouTubeLoader { try await client.getShorts() }
+        self.history = YouTubeLoader(pages: { token in
+            if let token {
+                return try await client.getFeedContinuation(continuation: token)
+            }
+            return try await client.getFeed(.history, forceRefresh: false)
+        })
+        self.playlists = YouTubeLoader { try await client.getUserPlaylists() }
+        self.subscriptions = YouTubeLoader(fetch: { token in
+            if let token {
+                let page = try await client.getFeedContinuation(continuation: token)
+                return (([], page.items), page.next)
+            }
+            async let channels = client.getSubscribedChannels()
+            let page = try await client.getFeed(.subscriptions, forceRefresh: false)
+            return await (((try? channels) ?? [], page.items), page.next)
+        }, merge: { ($0.channels, YouTubeFeedParser.unique($0.videos + $1.videos)) })
     }
 
-    /// Resets account-scoped state after an account switch.
     func resetForAccountChange() {
-        self.navigationPath = NavigationPath()
-        // Cancel outgoing in-flight work before discarding the models: their
-        // unstructured single-flight tasks intentionally survive SwiftUI task
-        // cancellation, so account changes must explicitly stop them before the
-        // shared client/cache scope moves to the new account.
         self.home.cancelLoad()
         self.search.cancelSearch()
-        self.explore.cancelLoad()
-        self.shorts.cancelLoad()
-        self.subscriptions.cancelLoad()
-        self.history.cancelLoad()
-        self.playlists.cancelLoad()
-
-        self.home = YouTubeHomeViewModel(client: self.client)
-        self.search = YouTubeSearchViewModel(client: self.client)
-        self.explore = YouTubeExploreViewModel(client: self.client)
-        self.shorts = YouTubeShortsViewModel(client: self.client)
-        self.subscriptions = YouTubeSubscriptionsViewModel(client: self.client)
-        self.history = YouTubeHistoryViewModel(client: self.client)
-        self.playlists = YouTubePlaylistsViewModel(client: self.client)
+        [self.explore, self.shorts, self.history].forEach { $0.reset() }
+        self.subscriptions.reset()
+        self.playlists.reset()
+        let fresh = YouTubeViewModelStore(client: self.client)
+        self.navigationPath = NavigationPath()
+        (self.home, self.search, self.explore, self.shorts) = (fresh.home, fresh.search, Self.explore(self.client, self.exploreDestination), fresh.shorts)
+        (self.subscriptions, self.history, self.playlists) = (fresh.subscriptions, fresh.history, fresh.playlists)
     }
 
-    /// Refreshes public guest-safe YouTube surfaces after sign-out.
-    ///
-    /// Signed-in-only surfaces (subscriptions, history, playlists) are reset
-    /// above and hidden in guest mode, so only public feeds should fetch here.
     func refreshGuestContent() async {
         await self.home.refresh()
         await self.explore.refresh()
         await self.shorts.refresh()
+    }
+
+    private static func explore(_ client: any YouTubeClientProtocol, _ destination: YouTubeDestination) -> YouTubeLoader<[YouTubeVideo]> {
+        YouTubeLoader { try await client.getFeed(.destination(destination), forceRefresh: false).items }
     }
 }

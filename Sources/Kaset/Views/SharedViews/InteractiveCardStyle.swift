@@ -1,238 +1,90 @@
 import SwiftUI
 
-// MARK: - InteractiveCardStyle
-
-/// A button style that provides hover and press feedback for card-like elements.
-/// Scales up on hover, scales down on press, and shows a subtle shadow.
 struct InteractiveCardStyle: ButtonStyle {
-    /// Whether to show shadow on hover.
-    var showShadow: Bool = true
-
-    /// Scale factor when hovering.
-    var hoverScale: CGFloat = 1.02
-
-    /// Scale factor when pressed.
-    var pressScale: CGFloat = 0.98
-
-    /// Optional haptic feedback type to trigger on press.
-    var hapticFeedback: HapticService.FeedbackType?
-
     @State private var isHovering = false
 
-    /// Hover tracking is skipped entirely when hovering has no visual effect.
-    /// Each `.onHover` adds a responder that SwiftUI hit-tests on every pointer
-    /// move — including during scrolling — so cards that layer their own hover
-    /// treatment on top of this style shouldn't pay for a second one.
-    private var tracksHover: Bool {
-        self.showShadow || self.hoverScale != 1
-    }
-
-    @ViewBuilder
     func makeBody(configuration: Configuration) -> some View {
-        let label = configuration.label
-            .scaleEffect(configuration.isPressed ? self.pressScale : (self.isHovering ? self.hoverScale : 1.0))
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.98 : (self.isHovering ? 1.02 : 1))
             .shadow(
-                color: self.showShadow && self.isHovering ? .black.opacity(0.15) : .clear,
+                color: self.isHovering ? .black.opacity(0.15) : .clear,
                 radius: self.isHovering ? 12 : 0,
                 x: 0,
                 y: self.isHovering ? 4 : 0
             )
             .animation(AppAnimation.spring, value: configuration.isPressed)
             .animation(AppAnimation.spring, value: self.isHovering)
-            .onChange(of: configuration.isPressed) { _, isPressed in
-                if isPressed, let feedback = hapticFeedback {
-                    HapticService.perform(feedback)
-                }
-            }
-
-        if self.tracksHover {
-            label.onHover { hovering in
-                self.isHovering = hovering
-            }
-        } else {
-            label
-        }
+            .onHover { self.isHovering = $0 }
     }
 }
 
-// MARK: - InteractiveRowStyle
-
-/// A button style for list rows with hover background highlight.
 struct InteractiveRowStyle: ButtonStyle {
-    /// Corner radius for the hover background.
-    var cornerRadius: CGFloat = 8
+    enum Hover {
+        case tracked
+        case external(Bool)
+    }
 
-    /// Hover background color.
-    var hoverColor: Color = .primary.opacity(0.06)
-
-    /// Optional haptic feedback type to trigger on press.
-    var hapticFeedback: HapticService.FeedbackType?
-
+    let cornerRadius: CGFloat
+    let hover: Hover
     @State private var isHovering = false
 
+    @ViewBuilder
     func makeBody(configuration: Configuration) -> some View {
+        switch self.hover {
+        case .tracked:
+            self.label(configuration, isHovered: self.isHovering)
+                .onHover { self.isHovering = $0 }
+        case let .external(isHovered):
+            self.label(configuration, isHovered: isHovered)
+        }
+    }
+
+    private func label(_ configuration: Configuration, isHovered: Bool) -> some View {
         configuration.label
             .background(
                 RoundedRectangle(cornerRadius: self.cornerRadius)
-                    .fill(self.isHovering || configuration.isPressed ? self.hoverColor : .clear)
+                    .fill(isHovered || configuration.isPressed ? Color.primary.opacity(0.06) : .clear)
             )
-            .opacity(configuration.isPressed ? 0.8 : 1.0)
+            .opacity(configuration.isPressed ? 0.8 : 1)
             .animation(AppAnimation.quick, value: configuration.isPressed)
-            .animation(AppAnimation.quick, value: self.isHovering)
-            .onHover { hovering in
-                self.isHovering = hovering
-            }
-            .onChange(of: configuration.isPressed) { _, isPressed in
-                if isPressed, let feedback = hapticFeedback {
-                    HapticService.perform(feedback)
-                }
-            }
+            .animation(AppAnimation.quick, value: isHovered)
     }
 }
 
-// MARK: - PressableButtonStyle
-
-/// A button style that provides subtle press feedback for icon buttons.
-struct PressableButtonStyle: ButtonStyle {
-    /// Scale factor when pressed.
-    var pressScale: CGFloat = 0.9
-
-    /// Optional haptic feedback type to trigger on press.
-    var hapticFeedback: HapticService.FeedbackType?
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed ? self.pressScale : 1.0)
-            .opacity(configuration.isPressed ? 0.7 : 1.0)
-            .animation(AppAnimation.quick, value: configuration.isPressed)
-            .onChange(of: configuration.isPressed) { _, isPressed in
-                if isPressed, let feedback = hapticFeedback {
-                    HapticService.perform(feedback)
-                }
-            }
-    }
-}
-
-// MARK: - ChipButtonStyle
-
-/// A button style for filter chips with scale and background animation.
 struct ChipButtonStyle: ButtonStyle {
-    var isSelected: Bool
-
     @State private var isHovering = false
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.95 : (self.isHovering ? 1.03 : 1.0))
+            .scaleEffect(configuration.isPressed ? 0.95 : (self.isHovering ? 1.03 : 1))
             .animation(AppAnimation.spring, value: configuration.isPressed)
             .animation(AppAnimation.spring, value: self.isHovering)
-            .onHover { hovering in
-                self.isHovering = hovering
-            }
+            .onHover { self.isHovering = $0 }
     }
 }
 
-// MARK: - Button Style Extensions
-
 extension ButtonStyle where Self == InteractiveCardStyle {
-    /// Interactive card style with hover scale and shadow effects.
     static var interactiveCard: InteractiveCardStyle {
         InteractiveCardStyle()
-    }
-
-    /// Interactive card style with custom parameters.
-    static func interactiveCard(
-        showShadow: Bool = true,
-        hoverScale: CGFloat = 1.02,
-        pressScale: CGFloat = 0.98,
-        hapticFeedback: HapticService.FeedbackType? = nil
-    ) -> InteractiveCardStyle {
-        InteractiveCardStyle(
-            showShadow: showShadow,
-            hoverScale: hoverScale,
-            pressScale: pressScale,
-            hapticFeedback: hapticFeedback
-        )
     }
 }
 
 extension ButtonStyle where Self == InteractiveRowStyle {
-    /// Interactive row style with hover background.
     static var interactiveRow: InteractiveRowStyle {
-        InteractiveRowStyle()
+        InteractiveRowStyle(cornerRadius: 8, hover: .tracked)
     }
 
-    /// Interactive row style with custom corner radius and optional haptic feedback.
-    static func interactiveRow(
-        cornerRadius: CGFloat = 8,
-        hapticFeedback: HapticService.FeedbackType? = nil
-    ) -> InteractiveRowStyle {
-        InteractiveRowStyle(cornerRadius: cornerRadius, hapticFeedback: hapticFeedback)
-    }
-}
-
-extension ButtonStyle where Self == PressableButtonStyle {
-    /// Pressable button style with scale feedback.
-    static var pressable: PressableButtonStyle {
-        PressableButtonStyle()
+    static func interactiveRow(cornerRadius: CGFloat) -> InteractiveRowStyle {
+        InteractiveRowStyle(cornerRadius: cornerRadius, hover: .tracked)
     }
 
-    /// Pressable button style with optional haptic feedback.
-    static func pressable(hapticFeedback: HapticService.FeedbackType?) -> PressableButtonStyle {
-        PressableButtonStyle(hapticFeedback: hapticFeedback)
+    static func interactiveRow(cornerRadius: CGFloat, isHovered: Bool) -> InteractiveRowStyle {
+        InteractiveRowStyle(cornerRadius: cornerRadius, hover: .external(isHovered))
     }
 }
 
 extension ButtonStyle where Self == ChipButtonStyle {
-    /// Chip button style for filter chips.
-    static func chip(isSelected: Bool) -> ChipButtonStyle {
-        ChipButtonStyle(isSelected: isSelected)
+    static var chip: ChipButtonStyle {
+        ChipButtonStyle()
     }
-}
-
-// MARK: - Preview
-
-#Preview {
-    VStack(spacing: 20) {
-        // Card style preview
-        Button {
-            // Action
-        } label: {
-            VStack {
-                Rectangle()
-                    .fill(.blue.gradient)
-                    .frame(width: 120, height: 120)
-                    .clipShape(.rect(cornerRadius: 8))
-                Text("Card")
-                    .font(.caption)
-            }
-        }
-        .buttonStyle(.interactiveCard)
-
-        // Row style preview
-        Button {
-            // Action
-        } label: {
-            HStack {
-                Circle()
-                    .fill(.green)
-                    .frame(width: 40, height: 40)
-                Text("List Row")
-                Spacer()
-            }
-            .padding(8)
-        }
-        .buttonStyle(.interactiveRow)
-        .frame(width: 200)
-
-        // Pressable button preview
-        Button {
-            // Action
-        } label: {
-            Image(systemName: "play.fill")
-                .font(.title)
-        }
-        .buttonStyle(.pressable)
-    }
-    .padding()
 }

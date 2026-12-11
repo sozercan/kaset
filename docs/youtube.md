@@ -88,6 +88,8 @@ and suggestion submissions are never retried automatically. See
 | Like / unlike | `like/like`, `like/dislike`, `like/removelike` |
 | Subscribe | `subscription/subscribe` / `subscription/unsubscribe` |
 | Watch Later edit | `browse/edit_playlist` (playlistId `WL`) |
+| Recommendation feedback | `feedback` with the `feedbackToken` from a lockup's Not interested / Don't recommend channel menu entry |
+| Search history | Cookie-authenticated `GET /complete/search` with `tok` from `ytcfg.SBOX_SETTINGS.PSUGGEST_TOKEN` (not InnerTube) |
 
 Note: YouTube retired the Trending feed (`FEtrending` → HTTP 400); the
 Explore surface uses the destination feeds that replaced it.
@@ -148,7 +150,8 @@ The bottom Liquid Glass bar adapts to the active source. In YouTube mode
 - Player bar transport buttons seek 30 seconds back/forward within the
   current video.
 - Actions: like/dislike, Watch Later, AirPlay (video picker), closed
-  captions menu (player tracks + Off), quality menu, full view, and picture in
+  captions menu (player tracks + Off), a settings menu (audio track for
+  dubbed videos and quality), full view, and picture in
   picture (pop out / pop in; hidden in fullscreen). When chapters are available,
   their break points are drawn directly into the progress bar as Liquid
   Glass-style seams with a material fallback; hovering or dragging near a break
@@ -156,24 +159,65 @@ The bottom Liquid Glass bar adapts to the active source. In YouTube mode
   in the player metadata title area, and release-near-chapter scrubs snap to
   that chapter.
 - No shuffle/repeat/lyrics/queue — those are music concepts. Chapters use a
-  horizontal scroller with chevron paging controls on the watch page.
+  horizontal scroller with chevron paging controls on the watch page; the shelf
+  hugs the cards, and the Chapters header collapses it.
 
 Every navigable YouTube view carries its own bar inset (pushed views
-don't inherit `safeAreaInset` — same rule as the music side).
+don't inherit `safeAreaInset` — same rule as the music side). The watch
+page attaches its own inset so it can hide it.
+
+### Controls on Video
+
+**Show Controls on Video** (Settings → YouTube → Player Controls, default
+off) overlays the same `YouTubePlayerBar` on the docked watch-page video,
+like a regular video player. It appears when the pointer moves over the
+video or a key is pressed (outside text fields), and fades out (hiding the
+cursor) after 3 idle seconds of playback. It stays up while paused, while
+the pointer rests on the bar, while a captions/quality menu opened from the
+bar or the volume capsule is open, while VoiceOver is running, and after
+`Tab` with Keyboard Navigation on (focus may be in the bar) until the
+pointer moves again. `YouTubeInlineControlsVisibility` holds the policy.
+
+On the watch page, exactly one bar is shown at a time. The controls move
+onto the video only while the strip at its bottom edge, where they sit,
+is fully inside the scroll view. The bottom bar takes them back when the
+user scrolls past the video (comments, related), when a tall video in a
+wide window leaves its bottom edge below the fold, while Ask Gemini is
+open (it disables and covers the page), or when the video moves to the
+pop-out window, which keeps its own hover chrome.
+
+Pages without a watch video of their own (Home, Search, Explore,
+Subscriptions, the library sections, channels, playlists) drop the bottom
+bar entirely (`youtubePagePlayerBarInset()`) because they never host a
+docked video: opening a video pushes the watch page, and a video still
+playing when the user leaves it moves to the pop-out window, which carries
+its own controls. Shorts keeps
+the bar because its vertical pager has no controls of its own. Music is
+unaffected.
 
 ## Playback
 
 Playback uses a second singleton WebView (`YouTubeWatchWebView`) that
-loads `www.youtube.com/watch?v={id}`. Two user scripts run on every watch
-page:
+loads `www.youtube.com/watch?v={id}` with a per-load document token.
+`YouTubeWatchCoordinator` applies the navigation and bridge policy of
+`YouTubeWatchDocument` (see [ADR-0026](adr/0026-generation-scoped-web-playback-bridge.md)),
+and `YouTubeVideoPlayback` owns the native phase and intent state while
+`YouTubeVideoOptions` owns captions, quality, audio tracks, storyboards and
+account actions. The user scripts are:
 
-1. **Observer script** — posts to the `youtubePlayer` message handler:
+1. **Bootstrap** (document start): reads the token, sets the volume target,
+   installs the audio guard so a muted document never starts audibly, and
+   carries any one-shot resume seek.
+2. **Fullscreen redirect** (document start): page fullscreen requests become a
+   `TOGGLE_FULLSCREEN` message, only with a user gesture.
+3. **Observer** (document end): posts to the `youtubePlayer` message handler:
    - `STATE_UPDATE` (1 Hz + media events): `isPlaying`, `progress`,
-     `duration`, `videoId`, `title`, `isAd`
-   - `VIDEO_ENDED` on natural completion
+     `duration`, `videoId`, bound media identity, `title`, `isAd`, `isLive`
+   - `VIDEO_ENDED` once per playback of a media element
+   - `SEEK_RESULT` after a resume or recovery seek lands or gives up
    It also enforces the Kaset volume target (`window.__kasetTargetVolume`)
    and disables YouTube's autonav toggle so Kaset stays in control.
-2. **Extraction script** — hides all page chrome with an ancestor-chain
+4. **Extraction** (document end): hides all page chrome with an ancestor-chain
    visibility approach (same pattern as the music video mode, see
    [video.md](video.md)): everything is `visibility: hidden` except the
    `.kaset-visible` chain from `#movie_player video` to the root, enforced
@@ -188,13 +232,17 @@ whenever Kaset's volume target is audible (YouTube persists its own mute
 state). A document-start blackout stylesheet keeps loads black until the
 extraction chain reveals the video.
 
+Audio tracks use the same API: `getAvailableAudioTracks()` /
+`setAudioTrack()`, matched by `getLanguageInfo().id`.
+
 ### Surface Placement
 
 The extracted surface lives in exactly one place at a time, tracked by
 `YouTubePlayerService.surfaceLocation`:
 
 - `.inline` — docked in `YouTubeWatchView` (the watch page); playback is
-  controlled from the player bar
+  controlled from the player bar (at the bottom, or on the video — see
+  [Controls on Video](#controls-on-video))
 - `.floating` — hosted by `YouTubeVideoWindowController`
 - `.none` — no playback
 
@@ -207,8 +255,17 @@ Handoff rules:
   playing-case pop-out is gated by the `popOutVideoOnNavigateAway` setting
   (Settings → YouTube, default on); when disabled, navigating away **stops**
   playback instead of opening the floating window. The setting gates only this
-  automatic hand-off — the player-bar PiP / Full-view buttons and the
-  `kaset://` URL scheme open the floating window regardless.
+  automatic hand-off — the player-bar PiP / Full-view buttons open the
+  floating window regardless.
+- **Incoming YouTube links** (`kaset://open`, `youtube.com/watch`,
+  `youtu.be`) switch to the YouTube source and open the video's watch view
+  in the main window through `YouTubePlayerService.watchRequest`. When the
+  YouTube content is already on screen, the watch view is pushed onto the
+  current stack, unless that video is already docked inline. When the link
+  arrives from Music or on launch, it replaces the YouTube stack instead:
+  every watch view in a restored stack runs its start-up task when it mounts,
+  so a restored watch view underneath would take playback back. Watch
+  destinations are keyed by video ID so a replaced stack gets a fresh view.
 - **Toggling to Music pauses the docked video in place** — no pop-out
   appears, and toggling back restores the same watch view (the YouTube
   drill-in path lives in `YouTubeViewModelStore`, which survives source
@@ -250,7 +307,9 @@ unchanged.
 
 The Shorts surface is a vertical snap-paging player: opening it
 autoplays the first short (9:16 surface docked in the page), trackpad
-scrolling pages between shorts, and each page autoplays as it settles.
+scrolling pages between shorts, each page autoplays as it settles, and
+the pager moves to the next short when the playing one ends (the
+`autoAdvanceShorts` setting, on by default).
 A transparent overlay forwards scroll events past the WKWebView (which
 would otherwise swallow them). Shorts are detected in feeds (reel
 endpoints, `/shorts/` URLs, portrait lockups, shorts shelves), stripped
@@ -261,8 +320,9 @@ from the regular grids, and routed to this surface.
 Below the video, the layout is two-column: title/metadata/channel and
 chapters/comments down the left, the related rail down the right.
 Chapters come from the watch page's `next` response (see Endpoints above), show
-as a horizontal scroller with chevron paging controls, and seek the active video
-natively. Comments come from the watch page's `comment-item-section` continuation
+as a horizontal scroller with chevron paging controls that hugs the cards, and
+seek the active video natively. The Chapters header collapses the shelf.
+Comments come from the watch page's `comment-item-section` continuation
 (entity-payload mutations joined to comment view models, with a legacy
 `commentRenderer` fallback): paged reading, posting via
 `comment/create_comment`, like/dislike toggles via

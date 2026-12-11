@@ -14,7 +14,7 @@ Sources/
       ├── Models/       → Data types (Song, Playlist, Album, Artist, etc.)
       ├── Services/     → Business logic
       │   ├── API/      → YTMusicClient, YouTubeClient, Parsers/
-      │   ├── Audio/    → EqualizerService, EqualizerAudioEngine, ProcessTapHelper, BiquadFilter
+      │   ├── Audio/    → EqualizerService, EqualizerAudioEngine, ProcessTap, BiquadFilter
       │   ├── Auth/     → AuthService (login state machine)
       │   ├── Library/  → Library identity and optimistic reconciliation modules
       │   ├── Player/   → PlayerService, YouTubePlayerService, PlaybackArbiter, NowPlayingManager, queue metadata and album playback actions
@@ -38,7 +38,7 @@ All major services have protocol definitions for testability:
 ```swift
 // Sources/Kaset/Services/Protocols.swift
 protocol YTMusicClientProtocol: Sendable { ... }
-protocol AuthServiceProtocol { ... }
+protocol WebKitManagerProtocol { ... }
 protocol PlayerServiceProtocol { ... }
 
 // Sources/Kaset/Services/YouTubeProtocols.swift
@@ -68,7 +68,7 @@ YouTube view models follow the same pattern with `YouTubeClientProtocol` and liv
 
 ### Library State Reconciliation
 
-`LibraryViewModel` owns observable Library UI state, while `LibraryContentReconciler` owns optimistic add/remove reconciliation for eventually-consistent YouTube Music Library responses. `LibraryMutationActions` owns mutation orchestration: calling YouTube Music, invalidating stale caches, applying optimistic state, and scheduling delayed reconciliation when backend snapshots lag. This keeps pending mutation stabilization rules behind small Library interfaces instead of spreading them across view models and action helpers.
+`LibraryViewModel` owns observable Library UI state: the last backend snapshot plus one `OptimisticOverlay` per content kind, which records pending adds and removals by identity and drops each one once an authoritative refresh reflects it. `LibraryMutationActions` owns mutation orchestration: calling YouTube Music, invalidating stale caches, applying optimistic state to every model registered with `LibraryMutationBroadcaster`, scheduling one delayed refresh, and cancelling tracked work at account boundaries (see ADR-0031). `SongLikeStatusManager` uses the same overlay to show pending likes in Liked Music.
 
 ### YouTube Ask State Boundary
 
@@ -83,17 +83,20 @@ Ask Gemini uses a route-owned, memory-only state machine. Visible messages and l
 Manages WebKit infrastructure for the app:
 
 - Owns a persistent `WKWebsiteDataStore` for runtime cookie storage
-- Backs up auth cookies to **macOS Keychain** for persistence across app updates
-- Provides cookie access via `getAllCookies()`
-- Observes cookie changes via `WKHTTPCookieStoreObserver`
+- `AuthCookieJar` restores, backs up, and clears auth cookies through one state enum (`restoring`, `settled`, `login`, `clearing`)
+- `CookieArchive` decides restoration from the restore policy and sign-out tombstone; `CredentialStore` maps it to the Keychain in release builds and `cookies.dat` in debug builds
+- Observes cookie changes via `WKHTTPCookieStoreObserver` and backs up five seconds after the last change
 - Creates WebView configurations with shared data store
 
 ```swift
 @MainActor @Observable
-final class WebKitManager {
-    static let shared = WebKitManager()
+final class WebKitManager: WebKitManagerProtocol {
+    static let shared: WebKitManager
 
-    func getAllCookies() async -> [HTTPCookie]
+    func authMaterial(for domain: String) async -> AuthMaterial
+    func beginLogin(clearingSession: Bool) async -> Bool
+    func commitLogin() async -> String?
+    func cancelLogin() async -> Bool
     func createWebViewConfiguration() -> WKWebViewConfiguration
 }
 ```
@@ -102,7 +105,7 @@ final class WebKitManager {
 
 **File**: `Sources/Kaset/Services/Auth/AuthService.swift`
 
-Manages authentication state:
+Manages authentication state. One `AuthPhase` enum (`initializing`, `restoreUnavailable`, `cleanupRequired`, `signedOut`, `signingIn`, `signedIn`) is the source of truth; `state` projects it for views:
 
 | State | Description |
 |-------|-------------|
@@ -112,7 +115,7 @@ Manages authentication state:
 
 **Key Methods**:
 - `checkLoginStatus()` — Checks cookies for valid session
-- `startLogin()` — Presents login sheet
+- `startLogin()`, `prepareLogin()`, `completeLoginIfReady()` — Run one login attempt; nothing durable changes until commit
 - `sessionExpired()` — Handles 401/403 from API
 - Authentication-boundary cleanup — Account session mutations are fenced and drained before sign-out or reauthentication clears/samples shared WebKit cookies
 
@@ -206,51 +209,69 @@ Response parsing is extracted into specialized modules:
 
 **File**: `Sources/Kaset/Services/Player/PlayerService.swift`
 
-Controls YouTube Music audio playback via the singleton Music WebView:
+The observable facade for YouTube Music playback. It holds the state views read
+and delegates behavior to one collaborator per responsibility:
 
 | Property | Type | Description |
 |----------|------|-------------|
-| `currentTrack` | `Song?` | Currently playing track |
-| `isPlaying` | `Bool` | Playback state |
-| `progress` | `Double` | Current position (seconds) |
-| `duration` | `Double` | Track length (seconds) |
-| `pendingPlayVideoId` | `String?` | Video ID to play |
-| `showMiniPlayer` | `Bool` | Mini player visibility |
-| `showLyrics` | `Bool` | Lyrics panel visibility |
+| `state` | `MusicPlaybackState` | `idle`, `loading`, `playing`, `paused`, `buffering`, `ended`, or `error` |
+| `currentTrack` | `Song?` | Track that owns playback |
+| `progress` / `duration` | `TimeInterval` | Clock reported by the page |
+| `playbackQueue` | `PlaybackQueue` | Value-type queue: entries, current index, pre-shuffle order |
+| `playingEntryID` | `UUID?` | Queue occurrence that owns playback |
+| `binding` | `MusicWebBinding` | `idle`, `deferred(resumeAt:)`, `loading(load)`, or `loaded(load)` |
 | `shuffleMode` | `ShuffleMode` | Tri-state shuffle (`off` / `on` / `smart`) |
-| `shuffleEnabled` | `Bool` | Computed shim, `true` when `shuffleMode != .off` |
+| `webPlayer` | `any MusicWebPlaying` | The WebView seam (`SingletonPlayerWebView.shared`, faked in tests) |
+
+| Collaborator | Responsibility |
+|--------------|----------------|
+| `MusicTransport` | Play, pause, seek, next/previous, track end, loads |
+| `MusicWebSync` | Applies bridge events by load token, handoff, Up Next injection |
+| `MusicQueueEditor` | Queue edits, shuffle and repeat, undo/redo |
+| `MusicQueueLoader` | Mix continuations, radio, Smart Shuffle window |
+| `QueueMetadataEnricher` | Background metadata for queued songs |
+| `CurrentTrackLibrary` | Like/dislike and library membership, serialized per song |
+| `PlaybackSessionStore` | Saves and restores the queue and position |
+| `PlayerPresentation` | Mini player, full-screen, lyrics, and queue panels |
+
+Every async path checks `MusicPlaybackIntent` or the queue context by identity
+after it suspends ([ADR-0027](adr/0027-native-music-playback-intents-and-queue-entry-identity.md)).
 
 **Key Methods**:
-- `play(videoId:)` — Loads and plays a video
-- `play(song:)` — Plays a Song model
-- `confirmPlaybackStarted()` — Dismisses mini player
+- `play(videoId:)` / `play(song:)` — Loads and plays a track
+- `playQueue(_:startingAt:)` — Replaces the queue and plays from an index
 - `toggleShuffle()` — Binary on↔off shuffle (menu ⌘S, mini player, AppleScript, AI)
 - `cycleShuffleMode()` — Player-bar control cycling off→on→smart→off (skips smart when disabled in settings)
 
-Smart Shuffle is implemented in `PlayerService+SmartShuffle.swift` as a rolling
-recommendation window (pure helpers `nextSuggestionSlot`, `dedupeSuggestions`,
-`stripSuggested` plus async `fillSmartShuffleWindow`). See
+Smart Shuffle is implemented in `MusicQueueLoader` as a rolling recommendation
+window built on the pure helpers in `SmartShuffle.swift`. See
 [ADR-0025: Smart Shuffle](adr/0025-smart-shuffle.md) and
 [docs/playback.md](playback.md#smart-shuffle) for details.
 
 ### SingletonPlayerWebView
 
-**File**: `Sources/Kaset/Views/MiniPlayerWebView.swift`
+**File**: `Sources/Kaset/Views/SingletonPlayerWebView.swift`
 
-Manages the singleton WebView for YouTube Music playback:
+Owns the one hidden WebView used for YouTube Music playback and implements
+`MusicWebPlaying`:
 
-- Creates exactly ONE WebView for app lifetime
-- Handles video loading with pause-before-load
-- JavaScript bridge for playback state updates
-- Survives window close for background audio
+- Creates exactly ONE WebView for app lifetime, which survives window close for background audio
+- Loads through the YouTube Music router when possible, and falls back to a full watch-page load
+- Installs the page scripts (`MusicPageScript`, `MusicObserverScript`,
+  `MusicMediaSessionScript`, `MusicRouterScript`, `MusicQueueInjectionScript`,
+  `MusicVideoModeScript`, `WebPlaybackAudioOutput`)
+- Accepts bridge messages only from its own main frame on `music.youtube.com`
+  and forwards them to `MusicWebSync` as `MusicBridgeEvent` values
+  ([ADR-0026](adr/0026-generation-scoped-web-playback-bridge.md))
 
 ```swift
 @MainActor
-final class SingletonPlayerWebView {
-    static let shared = SingletonPlayerWebView()
-
-    func getWebView(webKitManager:, playerService:) -> WKWebView
-    func loadVideo(videoId: String)
+protocol MusicWebPlaying: AnyObject {
+    func load(_ load: MusicWebLoad)
+    func play()
+    func pause()
+    func seek(to time: TimeInterval)
+    func injectNext(videoId: String, after sourceVideoId: String)
 }
 ```
 
@@ -285,8 +306,11 @@ Remote command center integration for media key support:
 - Registers `MPRemoteCommandCenter` handlers
 - Handles media keys (play/pause, next, previous, seek)
 - Routes commands to `PlayerService` / `YouTubePlayerService` based on the active source
+- For music, publishes playback state only: WebKit's card is the single Kaset entry, and the state keeps the Play key on Kaset after a pause. YouTube video publishes a tagged minimal entry (title, channel) ([ADR-0050](adr/0050-single-now-playing-entry.md))
+- The music page forwards its play and pause media-session actions (and next/previous in the next/previous control style) over the bridge (`REMOTE_*`), and they go through the same native transport queue as media keys
+- Admits App Intents transport commands through the same ingress (`handleAppIntentCommand`)
 
-**Note**: Now Playing display (track/video info, artwork) is handled natively by WKWebView's Media Session API. This provides better integration with YouTube Music artwork and regular YouTube video metadata.
+**Note**: Now Playing display for music (track info, artwork) is handled natively by WKWebView's Media Session API. This provides better integration with YouTube Music artwork.
 
 ### HapticService
 
@@ -332,10 +356,10 @@ Manages user-curated Favorites section on Home view:
 - **Scope**: SHA-256-derived from a local canonical owner UUID plus the selected primary/brand account ID; guest is separate
 - **Owner identity**: A local owner UUID is bound to hashed auth and email fingerprints in `UserDefaults` plus an atomic Application Support backup manifest; raw credentials and email are never persisted, while account IDs remain only for scope derivation and migration bookkeeping
 - **Format**: JSON-encoded `[FavoriteItem]`
-- **Writes**: Debounced async; flushed before account switch
+- **Writes**: Atomic and synchronous on every mutation
 - **Account discovery**: Credential aliases remain inactive until a matching email corroborates the owner in the current auth generation; staged prepare/commit/finalize migration reconciles auth and email fingerprints, and persisted pending-finalization records resume interrupted cleanup
 - **Reads**: Deferred until account discovery selects a scope; signed-out state has no persistence target
-- **Upgrade**: Old shared `favorites.json` is claimed by the first resolved scope, and every prior `favorites-<accountId>.json` file in the verified account list is atomically claimed by its corresponding opaque scope so interrupted cleanup cannot replay it into another user
+- **Upgrade**: Old shared `favorites.json` is claimed by the first resolved scope, and every prior `favorites-<accountId>.json` file merges into its corresponding opaque scope. Each legacy file is first renamed to a claim bound to its destination scope, so interrupted cleanup cannot replay it into another user
 
 **Related Files**:
 - `Sources/Kaset/Models/FavoriteItem.swift` — Data model with `ItemType` enum
@@ -359,17 +383,7 @@ Posts local notifications when the current track changes:
 
 **File**: `Sources/Kaset/Services/NetworkMonitor.swift`
 
-Monitors network connectivity using `NWPathMonitor`:
-
-| Property | Type | Description |
-|----------|------|-------------|
-| `isConnected` | `Bool` | Whether network is available |
-| `isExpensive` | `Bool` | Cellular or hotspot connection |
-| `isConstrained` | `Bool` | Low Data Mode enabled |
-| `interfaceType` | `InterfaceType` | WiFi, cellular, wired, etc. |
-| `statusDescription` | `String` | Human-readable status |
-
-**Note**: Uses `DispatchQueue` for `NWPathMonitor` callbacks (no async/await API from Apple).
+Publishes `isConnected` from an `NWPathMonitor` path update handler.
 
 ### SettingsManager
 
@@ -386,6 +400,8 @@ Manages user preferences persisted via `UserDefaults`:
 | `rememberPlaybackSettings` | `Bool` | `false` | Persist shuffle/repeat state |
 | `syncedLyricsEnabled` | `Bool` | `true` | Enable synced lyrics provider lookup before plain lyrics fallback |
 | `popOutVideoOnNavigateAway` | `Bool` | `true` | Pop a playing YouTube video into the floating window when navigating away; when off, playback stops |
+| `autoAdvanceShorts` | `Bool` | `true` | Move the Shorts pager to the next short when the playing one ends |
+| `showYouTubeControlsOnVideo` | `Bool` | `false` | Overlay the YouTube player bar on the docked watch-page video (auto-hiding while playing) instead of the bottom bar; other YouTube pages except Shorts drop the bottom bar |
 
 **Music LaunchPage Options**: Home, Explore, Charts, Moods & Genres, New Releases, Liked Music, Playlists, Last Used
 
@@ -399,11 +415,10 @@ Owns the equalizer feature's user-facing state and lifecycle. The actual DSP run
 |----------|------|-------------|
 | `settings` | `EQSettings` | Active band gains, preamp, preset, enabled flag — persisted as JSON in UserDefaults |
 | `status` | `Status` | Computed engine status (`off` / `active` / `standby` / `permissionNeeded` / `error`) surfaced to the settings UI |
-| `lastFailure` | `StartFailure?` | Last raw engine failure; the UI reads it via `status` rather than directly |
 
 **Persistence**: Every mutation triggers a JSON round-trip under the `settings.equalizer` UserDefaults key. The full settings shape (isEnabled, preampDB, bandGainsDB, preset) restores on next launch.
 
-**Engine seam**: `EqualizerAudioEngineProtocol` lets tests inject a no-op stub so `EqualizerServiceTests` can verify state transitions without touching Core Audio.
+**Engine seam**: `EqualizerAudioOutput` lets tests inject a no-op stub, and `EqualizerService.Options` injects playback, permission, and timing hooks, so `EqualizerServiceTests` can verify state transitions without touching Core Audio. Only `EqualizerService.shared` listens for default-output changes.
 
 > ⚠️ **Naming note**: `Sources/Kaset/Views/SharedViews/EqualizerView.swift` is unrelated — it's a small now-playing animation indicator (three bouncing bars). The settings UI is `EqualizerSettingsView`.
 
@@ -416,14 +431,14 @@ Coordinates synced and plain lyrics resolution for the current track:
 | Property | Type | Description |
 |----------|------|-------------|
 | `currentLyrics` | `LyricResult` | Currently displayed `.synced`, `.plain`, or `.unavailable` lyrics |
-| `activeProvider` | `String?` | Provider/source label surfaced in the lyrics UI |
-| `isLoading` | `Bool` | Whether synced provider search is currently running |
+| `isLoading` | `Bool` | Whether a provider search or the plain lyrics fallback is running |
 
 **Key Behaviors**:
 - Searches all registered `LyricsProvider` implementations concurrently using `LyricsSearchInfo`
 - Ships with `LRCLibProvider` as the default synced lyrics source and parses LRC payloads with `LRCParser`
 - Caches results in memory by `videoId` and can upgrade cached plain lyrics when synced lyrics become available later
-- Uses `fetchGeneration` to ignore stale async completions when the user changes tracks quickly
+- Ignores stale async completions by comparing request identity when the user changes tracks quickly
+- `load(_:client:)` falls back to plain YouTube Music lyrics when providers return nothing
 - Preserves plain lyrics fallback state until a higher-quality synced result is resolved
 
 **Related Files**:
@@ -439,19 +454,7 @@ See [ADR-0012: Synced Lyrics Provider Architecture](adr/0012-synced-lyrics-archi
 
 **File**: `Sources/Kaset/Services/ShareService.swift`
 
-Provides share sheet functionality via the `Shareable` protocol:
-
-```swift
-protocol Shareable {
-    var shareTitle: String { get }
-    var shareSubtitle: String? { get }
-    var shareURL: URL? { get }
-}
-```
-
-**Conforming Types**: `Song`, `Playlist`, `Album`, `Artist`
-
-**Share Text Format**: "Title by Artist" or just "Title" for artists.
+Adds `shareURL` to `Song`, `Playlist`, `Album`, `Artist`, and `PodcastShow`. Albums, artists, and podcasts without a navigable YouTube Music ID have no share URL.
 
 ### SongLikeStatusManager
 
@@ -463,10 +466,10 @@ Caches and syncs like/dislike status for songs:
 |--------|-------------|
 | `status(for:)` | Get cached status for video ID or Song |
 | `isLiked(_:)` | Check if song is liked |
-| `setStatus(_:for:)` | Update cache (optimistic update) |
-| `rate(_:status:)` | Sync rating with YouTube Music API |
+| `setStatus(_:for:)` | Update cache from a server response (ignored while a rating is pending) |
+| `enqueueRating(_:status:...)` | Apply optimistically and send the rating after any earlier one for the same song |
 
-**Optimistic Updates**: Updates cache immediately, rolls back on API failure.
+**Optimistic Updates**: Updates cache immediately, rolls back on API failure or session invalidation.
 
 ### URLHandler
 
@@ -487,7 +490,7 @@ Parses YouTube Music URLs, regular YouTube watch links, and custom `kaset://` UR
 | `kaset://album?id=xxx` | `.album(id:)` |
 | `kaset://artist?id=xxx` | `.artist(id:)` |
 
-**Usage**: Custom-scheme URLs enter through `AppDelegate.application(_:open:)`. The app delegate buffers cold-launch deliveries until the SwiftUI scene subscribes, then posts `.kasetOpenURLs` for `KasetApp.handleIncomingURL` to parse and route. Music song links play through `PlayerService`; regular YouTube watch links switch to the YouTube source and open playback in the floating video window.
+**Usage**: Custom-scheme URLs enter through `AppDelegate.application(_:open:)`. The app delegate queues URLs until startup completes and `KasetApp` installs `AppDelegate.urlHandler`, then hands each URL to `KasetApp.open(_:)` to parse and route. Music song links play through `PlayerService`; regular YouTube watch links switch to the YouTube source and open playback in the floating video window.
 
 ### ScriptCommands (AppleScript)
 
@@ -497,7 +500,8 @@ Provides AppleScript support for external automation via NSScriptCommand subclas
 
 | Command Class | AppleScript Command | Description |
 |---------------|---------------------|-------------|
-| `PlayCommand` | `play` | Resume playback |
+| `PlayCommand` | `play` | Resume playback, or start a queue that has not played yet at its current position |
+| `PlayVideoCommand` | `play video "id"` | Play a video by ID and start a radio queue from it |
 | `PauseCommand` | `pause` | Pause playback |
 | `PlayPauseCommand` | `playpause` | Toggle play/pause |
 | `NextTrackCommand` | `next track` | Skip to next track |
@@ -509,11 +513,17 @@ Provides AppleScript support for external automation via NSScriptCommand subclas
 | `LikeTrackCommand` | `like track` | Like current track |
 | `DislikeTrackCommand` | `dislike track` | Dislike current track |
 | `GetPlayerInfoCommand` | `get player info` | Returns player state as JSON |
+| `GetPlayQueueCommand` | `get play queue` | Returns the queue and active index as JSON |
+| `PlayTrackAtIndexCommand` | `play track at index N` | Play a queue entry by 1-based index |
+| `PlayVideosCommand` | `play videos {ids} [starting at N]` | Replace the queue with video IDs and start at a 1-based index |
+| `AddToQueueCommand` | `add to queue {ids} [with next]` | Append video IDs, or insert them after the current track |
+| `RemoveFromQueueCommand` | `remove from queue "id"` | Remove every entry with a video ID, except the playing one |
 
 **Implementation Details**:
 
 - Commands access `PlayerService.shared` via `MainActor.assumeIsolated` (AppleScript runs on main thread)
-- Synchronous methods (shuffle, repeat, like/dislike) execute directly
+- Synchronous methods (shuffle, repeat, like/dislike, add/remove queue entries) execute directly
+- Commands that start playback begin their playback intent before returning, and `play videos` also replaces the queue before returning, so a later command (even one sent without waiting for a reply) supersedes or acts on the result of an earlier one
 - Async methods (play, pause, volume) spawn detached Tasks
 - All commands return AppleScript errors (`-1728`) if `PlayerService.shared` is nil
 - Logging via `DiagnosticsLogger.scripting`
@@ -530,6 +540,26 @@ tell application "Kaset"
     get player info  -- Returns JSON string
 end tell
 ```
+
+### App Intents (Shortcuts, Siri, Spotlight)
+
+**Directory**: `Sources/Kaset/Services/AppIntents/` · Decision record: [ADR-0033](adr/0033-app-intents.md) · User docs: [shortcuts.md](shortcuts.md)
+
+| File | Role |
+|------|------|
+| `AppIntentsBridge.swift` | `@MainActor` singleton configured in `KasetApp.init`: services, the deep-link readiness gate, the Library snapshot, and the operations intents call |
+| `PlaybackControlIntents.swift` | Play/pause, pause, resume, next/previous (via `NowPlayingManager.handleAppIntentCommand`), get current song, like/dislike |
+| `PlayContentIntents.swift` | Play music (search), song, playlist, album, Liked Music; playlist and album intents are also the entities' `OpenIntent`s |
+| `MusicEntities.swift` | `SongEntity`, `PlaylistEntity`, `AlbumEntity` (the latter two `IndexedEntity`) and their string queries |
+| `KasetShortcuts.swift` | `AppShortcutsProvider` with Siri phrases, localized from `Resources/AppShortcuts.xcstrings` |
+| `SpotlightLibraryIndexer.swift` | Replaces the Spotlight index with the signed-in Library's playlists and albums |
+
+**Implementation Details**:
+
+- `MainWindow` publishes the Library to the bridge once it has loaded (empty when signed out); the bridge reindexes Spotlight and refreshes App Shortcut parameters.
+- Playback intents set `openAppWhenRun`, wait for `AppIntentsBridge.isReady` (the same gate as `kaset://` deep links), and show the main window before playing.
+- `Scripts/build-app.sh` generates `Metadata.appintents` with `appintentsmetadataprocessor`, since SwiftPM has no App Intents build phase, and fails if `AppShortcuts.xcstrings` is out of sync with the phrases in code.
+- Intents only run in team-signed builds and from `/Applications` or `~/Applications`.
 
 ### UpdaterService
 
@@ -640,22 +670,23 @@ User clicks Play
     ▼
 ┌─────────────────────────────────────────────────┐
 │ PlayerService.play(videoId:)                    │
-│  → Sets pendingPlayVideoId                      │
-│  → Shows mini player toast                      │
+│  → Begins a new MusicPlaybackIntent             │
+│  → MusicTransport sets binding = .loading(load) │
 └─────────────────────────────────────────────────┘
     │
     ▼
 ┌─────────────────────────────────────────────────┐
-│ PersistentPlayerView appears                    │
-│  → Gets singleton WebView                       │
-│  → Loads music.youtube.com/watch?v={videoId}    │
+│ SingletonPlayerWebView.load(load)               │
+│  → Router navigation, or watch?v={videoId}      │
+│  → Page receives window.__kasetLoad token       │
 └─────────────────────────────────────────────────┘
     │
     ▼
 ┌─────────────────────────────────────────────────┐
-│ WKWebView plays audio (DRM handled by WebKit)   │
-│  → JS bridge sends STATE_UPDATE messages        │
-│  → PlayerService updates isPlaying, progress    │
+│ WKWebView plays audio (decoded by WebKit)       │
+│  → JS bridge sends STATE_UPDATE with the token  │
+│  → MusicWebSync confirms the load (.loaded)     │
+│  → PlayerService updates state, progress        │
 └─────────────────────────────────────────────────┘
     │
     ▼
@@ -754,7 +785,7 @@ Thread-safe actor with memory and disk caching:
 | Feature | Description |
 |---------|-------------|
 | Memory cache | 200 items, 50MB limit via `NSCache` |
-| Disk cache | 200MB limit with LRU eviction |
+| Disk cache | Raw downloads, trimmed to 200MB oldest-first once per launch |
 | Downsampling | Images resized to display size before caching |
 | Prefetch | Structured cancellation for SwiftUI `.task` lifecycle |
 
@@ -810,7 +841,7 @@ SwiftUI modifier to hide AI features when unavailable:
 .requiresIntelligence()  // Hides view if Apple Intelligence unavailable
 ```
 
-Checks `FoundationModelsService.shared.isAvailable` and applies opacity/disabled state.
+Renders the view only when `FoundationModelsService.shared.isAvailable`.
 
 ### RetryPolicy
 
@@ -875,7 +906,7 @@ Thread-safe actor with memory and disk caching:
 | Feature | Description |
 |---------|-------------|
 | Memory cache | 200 items, 50MB limit via `NSCache` |
-| Disk cache | 200MB limit with LRU eviction |
+| Disk cache | Raw downloads, trimmed to 200MB oldest-first once per launch |
 | Downsampling | Images resized to display size before caching |
 | Structured cancellation | Prefetch respects SwiftUI `.task` cancellation |
 
@@ -912,23 +943,24 @@ ForEach(Array(chartItems.enumerated()), id: \.element.id) { index, item in
 }
 ```
 
-#### Throttled UI Updates
+#### Isolating Playback Progress Updates
 
-For frequently changing values (e.g., playback progress at 60Hz), cache formatted strings:
+Playback progress changes on every bridge tick. Observation invalidates exactly the views that read a property, and `.onChange(of:)` counts as a read, so keep progress reads in small leaf views instead of in a player bar or window body:
 
 ```swift
-// In PlayerBar
-@State private var formattedProgress: String = "0:00"
-@State private var lastProgressSecond: Int = -1
+// In PlayerBarTransport: owns the scrub state but never reads progress in body,
+// so ticks skip song info, artwork, and buttons.
+@State private var scrub = SeekScrub.idle
 
-.onChange(of: playerService.progress) { _, newValue in
-    let currentSecond = Int(newValue)
-    if currentSecond != lastProgressSecond {
-        lastProgressSecond = currentSecond
-        formattedProgress = formatTime(newValue)  // Only 1x per second
-    }
-}
+PlayerBarMusicTimeline(scrub: $scrub, segments: segments)
+
+// In PlayerBarMusicTimeline: the only player bar view that reads progress
+PlayerBarProgressLane(scrub: $scrub, progress: playerService.progress, duration: playerService.duration, ...)
 ```
+
+- `PlayerBarMusicTimeline`, `PlayerBarMixTracksMenu`, `SeekSlider`, and `YouTubePlayerBarTimelineLane` are the only player views that read progress. Don't add progress reads to `PlayerBar`, `MiniPlayerWindow`, `FullScreenPlayerView`, or `YouTubePlayerBar`.
+- Compute values that don't depend on progress, such as mix segments, in the parent and pass them in.
+- `SeekScrub` is a value-type state (`idle`, `scrubbing`, `settling`). Per-tick reconciliation assigns it back only when it changes (`seekScrubbing(_:progress:identity:canSeek:)`), so a steady tick never invalidates the views that own it.
 
 #### Task Cancellation
 
@@ -1016,15 +1048,13 @@ User Input (natural language)
 ┌─────────────────────────────────────────────────┐
 │ LanguageModelSession                            │
 │  → Parse input to @Generable type               │
-│  → Call tools for grounded data                 │
 │  → Return structured response                   │
 └─────────────────────────────────────────────────┘
     │
     ▼
 ┌─────────────────────────────────────────────────┐
 │ Execute Action                                  │
-│  → MusicIntent → PlayerService                  │
-│  → QueueIntent → PlayerService queue methods    │
+│  → MusicIntent → CommandExecutor → PlayerService│
 │  → LyricsSummary → Display in UI                │
 └─────────────────────────────────────────────────┘
 ```
@@ -1034,62 +1064,28 @@ User Input (natural language)
 | Component | Location | Purpose |
 |-----------|----------|---------|
 | `FoundationModelsService` | `Sources/Kaset/Services/AI/` | Singleton managing AI availability and sessions |
-| `@Generable` Models | `Sources/Kaset/Models/AI/` | Type-safe structured outputs (`MusicIntent`, `LyricsSummary`, etc.) |
-| Tools | `Sources/Kaset/Services/AI/Tools/` | Ground AI responses in real catalog data |
-| `AIErrorHandler` | `Sources/Kaset/Services/AI/` | User-friendly error messages |
-| `RequiresIntelligenceModifier` | `Sources/Kaset/Utilities/` | Hide AI features when unavailable |
-
-### AI Tools
-
-Tools ground AI responses in real data from the YouTube Music catalog, preventing hallucination.
-
-**MusicSearchTool** (`Sources/Kaset/Services/AI/Tools/MusicSearchTool.swift`)
-
-Searches the YouTube Music catalog for songs, artists, and albums:
-
-```swift
-@Generable
-struct MusicSearchResult {
-    let songs: [SongResult]
-    let artists: [ArtistResult]
-    let albums: [AlbumResult]
-}
-```
-
-**QueueTool** (`Sources/Kaset/Services/AI/Tools/QueueTool.swift`)
-
-Provides access to the current playback queue for AI-driven queue management:
-
-- Returns current queue contents
-- Used by `QueueIntent` for natural language queue manipulation
-- Enables commands like "remove duplicates" or "play upbeat songs next"
-
-### @Generable Models
-
-Type-safe structured outputs for AI responses:
-
-| Model | File | Purpose |
-|-------|------|---------|
-| `MusicIntent` | `Sources/Kaset/Models/AI/MusicIntent.swift` | Parsed user commands (play, pause, search, etc.) |
-| `LyricsSummary` | `Sources/Kaset/Models/AI/LyricsSummary.swift` | Lyrics explanation with themes and mood |
-| `PlaylistChanges` | `Sources/Kaset/Models/AI/PlaylistChanges.swift` | Queue refinement operations |
+| `@Generable` Models | `Sources/Kaset/Models/AI/` | Type-safe structured outputs (`CommandBarParseResult`, `QueueAnalysisSummary`, `LyricsSummary`, `PlaylistChanges`) |
+| `MusicIntent` | `Sources/Kaset/Models/AI/` | Typed command union executed by `CommandExecutor` |
+| `CommandIntentParser` / `MusicQueryResolver` | `Sources/Kaset/Services/AI/` | Local parsing and grounded query building |
+| `AIError` | `Sources/Kaset/Services/AI/` | Error mapping, user messages, and fallback eligibility |
+| `requiresIntelligence()` | `Sources/Kaset/Utilities/` | Hide AI features when unavailable |
 
 ### AI Features
 
 | Feature | Trigger | Model Used |
 |---------|---------|------------|
-| Command Bar | ⌘K | `MusicIntent`, `MusicQuery` |
+| Command Bar | ⌘K | `CommandBarParseResult` → `MusicIntent` |
+| Queue Analysis | "What's in my queue?" in command bar | `QueueAnalysisSummary` |
 | Lyrics Explanation | "Explain" button in lyrics view | `LyricsSummary` |
-| Queue Management | Natural language in command bar | `QueueIntent` |
-| Queue Refinement | Refine button in queue view | `QueueChanges` |
+| Playlist Refinement | Refine button in playlist view | `PlaylistChanges` |
 
 ### Best Practices
 
 1. **Token Limit**: 4,096 tokens per session. Chunk large playlists, truncate long lyrics.
 2. **Streaming**: Use `streamResponse` for long-form content (lyrics explanation).
-3. **Tools**: Always use tools to ground responses in real data—prevents hallucination.
+3. **Grounding**: Validate model output against the user's words before acting on it (`IntentGrounder`).
 4. **Graceful Degradation**: Use `.requiresIntelligence()` modifier to hide unavailable features.
-5. **Error Handling**: Use `AIErrorHandler` for user-friendly messages.
+5. **Error Handling**: Use `AIError` for user-friendly messages.
 
 ## UI Components
 
@@ -1130,12 +1126,12 @@ Right sidebar panel displaying song lyrics:
 
 Spotlight-style command palette triggered by ⌘K:
 
-- Natural language input parsed via `MusicIntent`
+- Natural language input parsed locally or via `CommandBarParseResult` into a `MusicIntent`
 - Shows suggestions and action previews
 - Supports commands: play, pause, skip, search, queue management
 - Floating overlay with glass effect
 
-**Trigger**: `@Environment(\.showCommandBar)` environment key.
+**Trigger**: `MainWindowModel.presentCommandBar()`, which sets `isCommandBarPresented`.
 
 ### ToastView
 
@@ -1163,11 +1159,12 @@ Reusable components used across the app:
 | `LoadingView` | Skeleton loading states |
 | `SkeletonView` | Shimmer placeholder for loading content |
 | `EqualizerView` | Animated bars for "now playing" indicator |
-| `HomeSectionItemCard` | Card component for carousel items |
+| `HomeItemShelfSection` | Native AppKit shelf of `HomeSectionItem` cards (ADR-0038) |
+| `MediaCard` | SwiftUI artwork card for album, artist, playlist, episode, and podcast shelves |
 | `InteractiveCardStyle` | Hover/press effects for cards |
 | `NavigationDestinationsModifier` | Centralized navigation destination handling |
 | `ShareContextMenu` | Context menu for sharing content |
-| `StartRadioContextMenu` | Context menu for starting radio/mix |
+| `ItemContextMenu` / `SongContextMenu` | Shared per-item context menus (ADR-0039) |
 | `FavoritesSection` | Horizontal scrolling favorites row |
 | `FavoritesContextMenu` | Context menu for favorites management |
 | `SongActionsHelper` | Common song action handlers |
@@ -1213,7 +1210,7 @@ GlassEffectContainer(spacing: 0) {
 The `PlayerBar` must be added to **every navigable view** via `safeAreaInset`:
 
 ```swift
-// In HomeView, LibraryView, SearchView, PlaylistDetailView
+// In MusicRootStack, LibraryView, PlaylistDetailView
 .safeAreaInset(edge: .bottom, spacing: 0) {
     PlayerBar()
 }
@@ -1223,6 +1220,47 @@ The `PlayerBar` must be added to **every navigable view** via `safeAreaInset`:
 - `NavigationSplitView` detail views have their own navigation stacks
 - Views pushed onto a `NavigationStack` don't inherit parent's `safeAreaInset`
 - Each view must explicitly include the `PlayerBar`
+
+### Swipe to Go Back
+
+A trackpad swipe to the right pops the current navigation stack one level, with
+a chevron that follows the fingers and fills once letting go would go back
+(`Views/SharedViews/NavigationSwipeBack.swift`). Two pieces wire it up:
+
+- Every `NavigationStack` that has a path applies `.navigationSwipeBack(path:)`,
+  next to `.popsNavigationStackOnSidebarReselect` where a stack has it. It puts
+  the stack's go-back action in its root content's environment.
+- The destination builders (`navigationDestinations(client:)` and
+  `youtubeNavigationDestinations(client:)`) read that action where they are
+  declared and apply `.navigationSwipeBackTarget(_:)` with it to every pushed
+  page, which tracks the gesture and draws the indicator. Add the target to any
+  new destination builder. A view that declares its own destinations uses
+  `.swipeBackNavigationDestination(for:destination:)`, which does the same.
+  The target also puts the action back into the pushed page's environment, so
+  destinations the page declares itself get it too. A page pushed with
+  `navigationDestination(isPresented:)` isn't on the path: give it a target
+  whose action clears its flag.
+- Neither half works alone. Inside a `NavigationSplitView`, pushed pages take
+  the split view's environment, not the stack's, so they can't read the action
+  themselves. And the stack can't carry the target: SwiftUI detaches a covered
+  page's views, including a background on the stack, from the window, so only
+  the page on top is reachable.
+
+How a swipe is recognized:
+
+- One app-wide local event monitor, `NavigationSwipeMonitor`, routes each
+  gesture to the innermost pushed page under the pointer.
+- It follows the "Swipe between pages" setting in System Settings → Trackpad:
+  two-finger swipes arrive as phased scroll events and are tracked by the pure
+  `NavigationSwipeTracker`; three-finger swipes arrive as one `.swipe` event.
+- The view-tree search for a scroller runs only when a gesture begins, so
+  ordinary scrolling doesn't pay for it.
+- A gesture that begins over a horizontal scroller (a shelf, a carousel) with
+  room to scroll that way, toward its leading edge with natural scrolling and
+  its trailing edge without, stays with the scroller; the swipe goes back only
+  when it begins at that edge.
+- Settings → General → Swipe to Go Back turns it off.
+- [ADR-0051](adr/0051-trackpad-swipe-to-go-back.md) records the design.
 
 ### Sidebar
 

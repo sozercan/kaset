@@ -1,66 +1,25 @@
 import SwiftUI
 
-/// View displaying the user's YouTube Music listening history.
-/// Fetches history from the API and displays songs grouped by time period.
 struct HistoryView: View {
-    @State var viewModel: HistoryViewModel
+    @State private var viewModel: HistoryViewModel
     @Environment(PlayerService.self) private var playerService
-    @Environment(FavoritesManager.self) private var favoritesManager
-    @State private var navigationPath = NavigationPath()
-    @State private var networkMonitor = NetworkMonitor.shared
-    @State private var isRefreshing = false
+
+    init(viewModel: HistoryViewModel) {
+        self._viewModel = State(initialValue: viewModel)
+    }
 
     var body: some View {
-        NavigationStack(path: self.$navigationPath) {
-            Group {
-                if !self.networkMonitor.isConnected {
-                    ErrorView(
-                        title: String(localized: "No Connection"),
-                        message: String(localized: "Please check your internet connection and try again.")
-                    ) {
-                        Task { await self.performRefresh() }
-                    }
-                } else {
-                    switch self.viewModel.loadingState {
-                    case .idle, .loading:
-                        LoadingView(String(localized: "Loading..."))
-                    case .loaded, .loadingMore:
-                        self.contentView
-                    case let .error(error):
-                        ErrorView(error: error) {
-                            Task { await self.performRefresh() }
-                        }
-                    }
-                }
+        MusicRootStack(item: .history, title: "Listening History", client: self.viewModel.client) { _ in
+            FeedStateView(state: self.viewModel.loadingState, retry: self.refresh) {
+                LoadingView()
+            } content: {
+                self.content
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .localizedNavigationTitle("Listening History")
             .toolbar {
                 ToolbarItem(placement: .automatic) {
-                    Button {
-                        Task { await self.performRefresh() }
-                    } label: {
-                        Image(systemName: "arrow.clockwise")
-                            .rotationEffect(.degrees(self.isRefreshing ? 360 : 0))
-                            .animation(
-                                self.isRefreshing ? .linear(duration: 0.8).repeatForever(autoreverses: false) : .default,
-                                value: self.isRefreshing
-                            )
-                    }
-                    .help(String(localized: "Refresh"))
-                    .disabled(self.isRefreshing)
+                    self.refreshButton
                 }
             }
-            .navigationDestinations(
-                client: self.viewModel.client,
-                playerBarNavigationAction: self.playerBarNavigationAction
-            )
-            .playerBarMusicNavigation(path: self.$navigationPath)
-        }
-        .playerBarMusicNavigation(path: self.$navigationPath)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            PlayerBar()
-                .playerBarMusicNavigation(path: self.$navigationPath)
         }
         .task {
             if self.viewModel.loadingState == .idle {
@@ -71,105 +30,66 @@ struct HistoryView: View {
         .onAppear {
             self.viewModel.schedulePlaybackRefreshIfNeeded(for: self.playerService.currentTrack?.videoId)
         }
-        .onChange(of: self.playerService.currentTrack?.videoId) { _, newVideoId in
-            self.viewModel.schedulePlaybackRefreshIfNeeded(for: newVideoId)
+        .onChange(of: self.playerService.currentTrack?.videoId) { _, videoId in
+            self.viewModel.schedulePlaybackRefreshIfNeeded(for: videoId)
         }
         .refreshable {
-            await self.performRefresh()
+            await self.viewModel.refresh()
         }
-        .popsNavigationStackOnSidebarReselect(path: self.$navigationPath, for: .history)
     }
 
-    private var playerBarNavigationAction: PlayerBarNavigationAction {
-        PlayerBarNavigationAction(
-            openArtist: { self.navigationPath.append($0) },
-            openAlbum: { self.navigationPath.append($0) }
-        )
+    private func refresh() {
+        Task { await self.viewModel.refresh() }
     }
 
-    /// Refreshes with visual feedback: spinning icon → data swap.
-    @discardableResult
-    private func performRefresh() async -> Bool {
-        self.isRefreshing = true
-        let changed = await self.viewModel.refresh()
-        self.isRefreshing = false
-        return changed
+    private var refreshButton: some View {
+        let isRefreshing = self.viewModel.isRefreshingHistory
+        return Button(action: self.refresh) {
+            Image(systemName: "arrow.clockwise")
+                .rotationEffect(.degrees(isRefreshing ? 360 : 0))
+                .animation(isRefreshing ? .linear(duration: 0.8).repeatForever(autoreverses: false) : .default, value: isRefreshing)
+        }
+        .help(String(localized: "Refresh"))
+        .disabled(isRefreshing)
     }
 
-    // MARK: - Content
-
-    private var headerView: some View {
+    private var header: some View {
         HStack(spacing: 16) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 8)
-                    .fill(
-                        LinearGradient(
-                            colors: [.blue, .purple],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
-                    .frame(width: 80, height: 80)
-
-                Image(systemName: "clock.arrow.circlepath")
-                    .font(.system(size: 32))
-                    .foregroundStyle(.white)
-            }
-
+            RoundedRectangle(cornerRadius: 8)
+                .fill(LinearGradient(colors: [.blue, .purple], startPoint: .topLeading, endPoint: .bottomTrailing))
+                .frame(width: 80, height: 80)
+                .overlay {
+                    Image(systemName: "clock.arrow.circlepath")
+                        .font(.system(size: 32))
+                        .foregroundStyle(.white)
+                }
             VStack(alignment: .leading, spacing: 4) {
                 Text(String(localized: "History"))
                     .font(.title2)
                     .fontWeight(.bold)
-
-                let todayCount = self.viewModel.sections.first?.items.count ?? 0
+                let todayCount = self.viewModel.items.first?.items.count ?? 0
                 Text(String(localized: "\(todayCount) songs listened today"))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
-
             Spacer()
         }
+        .padding(.horizontal, 24)
+        .padding(.bottom, 16)
     }
 
-    private var contentView: some View {
+    private var content: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
-                self.headerView
-                    .padding(.horizontal, 24)
-                    .padding(.bottom, 16)
-
-                ForEach(self.viewModel.sections) { section in
-                    Text(section.title)
-                        .font(.title3)
-                        .fontWeight(.semibold)
-                        .padding(.horizontal, 24)
-                        .padding(.top, 20)
-                        .padding(.bottom, 8)
-
-                    let songs = section.items.compactMap { item -> Song? in
-                        if case let .song(song) = item {
-                            return song
-                        }
-                        return nil
-                    }
-
-                    ForEach(Array(songs.enumerated()), id: \.offset) { index, song in
-                        self.songRow(song, allSongs: songs, index: index)
-                            .id("\(section.id)-\(index)")
-                        if index < songs.count - 1 {
-                            Divider()
-                                .padding(.leading, 72)
-                        }
-                    }
-                }
-
-                if self.viewModel.hasMoreSections || self.viewModel.loadingState == .loadingMore {
+                self.header
+                ForEach(self.viewModel.items, content: self.section)
+                if self.viewModel.hasMore || self.viewModel.loadingState == .loadingMore {
                     LoadMoreFooter(
                         isLoading: self.viewModel.loadingState == .loadingMore || self.viewModel.isRefreshingHistory,
                         title: "Load More History",
                         loadingTitle: "Loading more history...",
                         autoLoad: true,
-                        autoLoadTrigger: self.viewModel.sections.count
+                        autoLoadTrigger: self.viewModel.items.count
                     ) {
                         await self.viewModel.loadMore()
                     }
@@ -180,46 +100,54 @@ struct HistoryView: View {
         .accessibilityIdentifier(AccessibilityID.History.scrollView)
     }
 
-    // MARK: - Song Row
+    @ViewBuilder
+    private func section(_ section: HomeSection) -> some View {
+        Text(section.title)
+            .font(.title3)
+            .fontWeight(.semibold)
+            .padding(.horizontal, 24)
+            .padding(.top, 20)
+            .padding(.bottom, 8)
+        let songs = section.items.compactMap { item -> Song? in
+            if case let .song(song) = item {
+                song
+            } else {
+                nil
+            }
+        }
+        ForEach(Array(songs.enumerated()), id: \.offset) { index, song in
+            self.row(song, queue: songs, index: index)
+                .id("\(section.id)-\(index)")
+            if index < songs.count - 1 {
+                Divider().padding(.leading, 72)
+            }
+        }
+    }
 
-    private func songRow(_ song: Song, allSongs: [Song], index: Int) -> some View {
+    private func row(_ song: Song, queue: [Song], index: Int) -> some View {
         HoverObservingRow { isHovered in
             Button {
-                Task {
-                    await self.playerService.playQueue(allSongs, startingAt: index)
-                }
+                self.play(queue, at: index)
             } label: {
                 HStack(spacing: 12) {
                     SongThumbnailView(song: song)
-
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 6) {
-                            Text(song.title)
-                                .font(.system(size: 14))
-                                .lineLimit(1)
+                            Text(song.title).font(.system(size: 14)).lineLimit(1)
                             if song.isExplicit == true {
                                 ExplicitBadge()
                             }
                         }
-
-                        Text(song.artistsDisplay)
-                            .font(.system(size: 12))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
+                        Text(song.artistsDisplay).foregroundStyle(.secondary).lineLimit(1)
                     }
-
                     Spacer()
-
-                    Text(song.durationDisplay)
-                        .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
-
+                    Text(song.durationDisplay).foregroundStyle(.secondary)
                     LikeButton(song: song, isRowHovered: isHovered)
-
                     Image(systemName: "play.circle")
                         .font(.title2)
                         .foregroundStyle(.secondary)
                 }
+                .font(.system(size: 12))
                 .padding(.horizontal, 24)
                 .padding(.vertical, 8)
                 .contentShape(Rectangle())
@@ -227,53 +155,11 @@ struct HistoryView: View {
             .buttonStyle(.plain)
         }
         .contextMenu {
-            Button {
-                Task { await self.playerService.play(song: song) }
-            } label: {
-                Label(String(localized: "Play"), systemImage: "play.fill")
-            }
-
-            Divider()
-
-            FavoritesContextMenu.menuItem(for: song, manager: self.favoritesManager)
-
-            Divider()
-
-            StartRadioContextMenu.menuItem(for: song, playerService: self.playerService)
-
-            Divider()
-
-            ShareContextMenu.menuItem(for: song)
-
-            Divider()
-
-            AddToQueueContextMenu(song: song, playerService: self.playerService)
-
-            Divider()
-
-            AddToPlaylistContextMenu(song: song, client: self.viewModel.client)
-
-            Divider()
-
-            if let artist = song.artists.first(where: { $0.hasNavigableId }) {
-                NavigationLink(value: artist) {
-                    Label(String(localized: "Go to Artist"), systemImage: "person")
-                }
-            }
-
-            if let album = song.album, album.hasNavigableId {
-                let playlist = Playlist(
-                    id: album.id,
-                    title: album.title,
-                    description: nil,
-                    thumbnailURL: album.thumbnailURL ?? song.thumbnailURL,
-                    trackCount: album.trackCount,
-                    author: Artist.inline(name: album.artistsDisplay, namespace: "album-artist")
-                )
-                NavigationLink(value: playlist) {
-                    Label(String(localized: "Go to Album"), systemImage: "square.stack")
-                }
-            }
+            SongContextMenu(song: song, client: self.viewModel.client, play: { self.play(queue, at: index) })
         }
+    }
+
+    private func play(_ queue: [Song], at index: Int) {
+        Task { await self.playerService.playQueue(queue, startingAt: index) }
     }
 }

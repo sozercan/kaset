@@ -1,393 +1,133 @@
+import Foundation
 import Testing
 @testable import Kaset
-
-// MARK: - SyncedLyricsTests
-
-@Suite(.tags(.model))
-struct SyncedLyricsTests {
-    @Test("Line statuses computation")
-    func lineStatuses() {
-        let lines = [
-            SyncedLyricLine(timeInMs: 0, duration: 10000, text: "Wait for it...", words: nil),
-            SyncedLyricLine(timeInMs: 10000, duration: 5000, text: "Line 1", words: nil),
-            SyncedLyricLine(timeInMs: 15000, duration: 5000, text: "Line 2", words: nil),
-        ]
-        let lyrics = SyncedLyrics(lines: lines, source: "Test")
-
-        let statuses1 = lyrics.lineStatuses(at: 5000)
-        #expect(statuses1 == [.current, .upcoming, .upcoming])
-
-        let statuses2 = lyrics.lineStatuses(at: 12000)
-        #expect(statuses2 == [.previous, .current, .upcoming])
-
-        let statuses3 = lyrics.lineStatuses(at: 16000)
-        #expect(statuses3 == [.previous, .previous, .current])
-
-        let currentIdx = lyrics.currentLineIndex(at: 12000)
-        #expect(currentIdx == 1)
-    }
-}
-
-// MARK: - SyncedLyricsServiceTests
 
 @Suite(.serialized, .tags(.service))
 @MainActor
 struct SyncedLyricsServiceTests {
-    @Test("fetchLyrics prefers synced results over plain results")
-    func fetchLyricsPrefersSyncedResults() async {
-        let plain = Lyrics(text: "Plain lyrics", source: "Plain Source")
-        let synced = Self.makeSyncedLyrics(source: "Synced Source", lineText: "Synced line")
-        let service = SyncedLyricsService(providers: [
-            MockLyricsProvider(name: "PlainProvider", result: .plain(plain)),
-            MockLyricsProvider(name: "SyncedProvider", result: .synced(synced)),
-        ])
+    private struct Provider: LyricsProvider {
+        let name: String
+        let calls = LockedCounter()
+        let handler: @Sendable (LyricsSearchInfo) async -> LyricResult
 
-        await service.fetchLyrics(for: Self.makeSearchInfo(videoId: "video-synced"))
-
-        #expect(service.currentLyrics == .synced(synced))
-        #expect(service.activeProvider == "SyncedProvider")
-        #expect(service.isLoading == false)
-    }
-
-    @Test("fetchLyrics prefers YTMusic plain lyrics over other plain lyrics")
-    func fetchLyricsPrefersYTMusicPlainLyrics() async {
-        let otherPlain = Lyrics(text: "Other lyrics", source: "Other Source")
-        let ytMusicPlain = Lyrics(text: "YTMusic lyrics", source: "YTMusic Source")
-        let service = SyncedLyricsService(providers: [
-            MockLyricsProvider(name: "Genius", result: .plain(otherPlain)),
-            MockLyricsProvider(name: "YTMusic", result: .plain(ytMusicPlain)),
-        ])
-
-        await service.fetchLyrics(for: Self.makeSearchInfo(videoId: "video-ytmusic"))
-
-        #expect(service.currentLyrics == .plain(ytMusicPlain))
-        #expect(service.activeProvider == "YTMusic")
-        #expect(service.isLoading == false)
-    }
-
-    @Test("fetchLyrics prefers synced lyrics over earlier YTMusic plain lyrics")
-    func fetchLyricsPrefersDelayedSyncedLyrics() async {
-        let ytMusicPlain = Lyrics(text: "YTMusic lyrics", source: "YTMusic Source")
-        let synced = Self.makeSyncedLyrics(source: "LRCLib", lineText: "Synced line")
-        let service = SyncedLyricsService(providers: [
-            MockLyricsProvider(name: "YTMusic", result: .plain(ytMusicPlain)),
-            MockLyricsProvider(name: "LRCLib") { _ in
-                try? await Task.sleep(for: .milliseconds(50))
-                return .synced(synced)
-            },
-        ])
-
-        await service.fetchLyrics(for: Self.makeSearchInfo(videoId: "video-delayed-synced"))
-
-        #expect(service.currentLyrics == .synced(synced))
-        #expect(service.activeProvider == "LRCLib")
-        #expect(service.isLoading == false)
-    }
-
-    @Test("fetchLyrics caches results and derives activeProvider from cached source")
-    func fetchLyricsCachesResults() async {
-        let synced = Self.makeSyncedLyrics(source: "Cached Source", lineText: "Cached line")
-        let provider = MockLyricsProvider(name: "MockProvider", result: .synced(synced))
-        let service = SyncedLyricsService(providers: [provider])
-        let info = Self.makeSearchInfo(videoId: "video-cache")
-
-        await service.fetchLyrics(for: info)
-
-        #expect(await provider.callCount() == 1)
-        #expect(service.currentLyrics == .synced(synced))
-        #expect(service.activeProvider == "MockProvider")
-
-        await service.fetchLyrics(for: info)
-
-        #expect(await provider.callCount() == 1)
-        #expect(service.currentLyrics == .synced(synced))
-        #expect(service.activeProvider == "Cached Source")
-    }
-
-    @Test("fetchLyrics retries after a cached unavailable result")
-    func fetchLyricsRetriesAfterCachedUnavailableResult() async {
-        let provider = MockLyricsProvider(name: "UnavailableProvider", result: .unavailable)
-        let service = SyncedLyricsService(providers: [provider])
-        let info = Self.makeSearchInfo(videoId: "video-unavailable")
-
-        await service.fetchLyrics(for: info)
-
-        #expect(service.currentLyrics == .unavailable)
-        #expect(service.activeProvider == nil)
-        #expect(service.isLoading == false)
-        #expect(await provider.callCount() == 1)
-
-        await service.fetchLyrics(for: info)
-
-        #expect(service.currentLyrics == .unavailable)
-        #expect(service.activeProvider == nil)
-        #expect(await provider.callCount() == 2)
-    }
-
-    @Test("fetchLyrics updates loading state while a search is in flight")
-    func fetchLyricsUpdatesLoadingState() async {
-        let gate = SearchGate()
-        let synced = Self.makeSyncedLyrics(source: "Delayed Source", lineText: "Delayed line")
-        let provider = MockLyricsProvider(name: "SlowProvider", result: .synced(synced), gate: gate)
-        let service = SyncedLyricsService(providers: [provider])
-        let info = Self.makeSearchInfo(videoId: "video-loading")
-
-        let task = Task { @MainActor in
-            await service.fetchLyrics(for: info)
+        init(_ name: String, _ result: LyricResult) {
+            self.name = name
+            self.handler = { _ in result }
         }
 
-        await gate.waitUntilStarted()
+        init(_ name: String, search: @escaping @Sendable (LyricsSearchInfo) async -> LyricResult) {
+            self.name = name
+            self.handler = search
+        }
 
+        func search(info: LyricsSearchInfo) async -> LyricResult {
+            self.calls.increment()
+            return await self.handler(info)
+        }
+    }
+
+    private static let plain = Lyrics(text: "Plain lyrics", source: "Plain Source")
+    private static let ytPlain = Lyrics(text: "YTMusic lyrics", source: "YTMusic Source")
+    private static let synced = SyncedLyrics(lines: [SyncedLyricLine(timeInMs: 0, duration: 5000, text: "Synced line")], source: "LRCLib")
+
+    private static func info(_ videoId: String = "video") -> LyricsSearchInfo {
+        LyricsSearchInfo(title: "Song", artist: "Artist", album: nil, duration: 180, videoId: videoId)
+    }
+
+    @Test("Prefers synced lyrics, then YTMusic plain lyrics, then provider order")
+    func ranking() async {
+        let plainArrived = AsyncGate()
+        let (ytPlain, synced) = (Self.ytPlain, Self.synced)
+        let ytMusic = Provider("YTMusic") { _ in
+            await plainArrived.open()
+            return .plain(ytPlain)
+        }
+        let delayedSynced = Provider("LRCLib") { _ in
+            await plainArrived.wait()
+            try? await Task.sleep(for: .milliseconds(50))
+            return .synced(synced)
+        }
+        let cases: [([Provider], LyricResult)] = [
+            ([Provider("Plain", .plain(Self.plain)), Provider("LRCLib", .synced(Self.synced))], .synced(Self.synced)),
+            ([Provider("Genius", .plain(Self.plain)), Provider("YTMusic", .plain(Self.ytPlain))], .plain(Self.ytPlain)),
+            ([ytMusic, delayedSynced], .synced(Self.synced)),
+            ([Provider("A", .plain(Self.plain)), Provider("B", .plain(Self.ytPlain))], .plain(Self.plain)),
+        ]
+        for (providers, expected) in cases {
+            let service = SyncedLyricsService(providers: providers)
+            await service.fetchLyrics(for: Self.info())
+            #expect(service.currentLyrics == expected)
+            #expect(!service.isLoading)
+        }
+    }
+
+    @Test("Serves cached synced lyrics and retries unavailable results")
+    func caching() async {
+        let synced = Provider("LRCLib", .synced(Self.synced))
+        let unavailable = Provider("None", .unavailable)
+        let service = SyncedLyricsService(providers: [synced])
+        let missing = SyncedLyricsService(providers: [unavailable])
+        for _ in 0 ..< 2 {
+            await service.fetchLyrics(for: Self.info())
+            await missing.fetchLyrics(for: Self.info())
+        }
+        #expect(service.currentLyrics == .synced(Self.synced))
+        #expect(synced.calls.count == 1)
+        #expect(missing.currentLyrics == .unavailable)
+        #expect(unavailable.calls.count == 2)
+    }
+
+    @Test("Cached plain lyrics upgrade to synced results but survive failed searches")
+    func cachedPlainLyrics() async {
+        for (result, expected) in [(LyricResult.synced(Self.synced), LyricResult.synced(Self.synced)), (.unavailable, .plain(Self.plain))] {
+            let service = SyncedLyricsService(providers: [Provider("P", result)])
+            service.fallbackToPlainLyrics(Self.plain, videoId: "video")
+            #expect(service.currentLyrics == .plain(Self.plain))
+            await service.fetchLyrics(for: Self.info())
+            #expect(service.currentLyrics == expected)
+        }
+    }
+
+    @Test("Plain fallback never replaces synced lyrics")
+    func fallbackKeepsSynced() async {
+        let service = SyncedLyricsService(providers: [Provider("LRCLib", .synced(Self.synced))])
+        await service.fetchLyrics(for: Self.info())
+        service.fallbackToPlainLyrics(Self.plain, videoId: "video")
+        #expect(service.currentLyrics == .synced(Self.synced))
+    }
+
+    @Test("A stale search does not overwrite a newer one and loading clears")
+    func staleSearch() async {
+        let gate = AsyncGate()
+        let stale = SyncedLyrics(lines: [SyncedLyricLine(timeInMs: 0, duration: 1, text: "Stale")], source: "LRCLib")
+        let fresh = Self.synced
+        let provider = Provider("LRCLib") { info in
+            if info.videoId == "stale" {
+                await gate.wait()
+                return .synced(stale)
+            }
+            return .synced(fresh)
+        }
+        let service = SyncedLyricsService(providers: [provider])
+        let staleTask = Task { await service.fetchLyrics(for: Self.info("stale")) }
+        while provider.calls.isEmpty {
+            await Task.yield()
+        }
         #expect(service.isLoading)
-        #expect(service.currentLyrics == .unavailable)
-
-        await gate.release()
-        await task.value
-
-        #expect(service.isLoading == false)
-        #expect(service.currentLyrics == .synced(synced))
-        #expect(service.activeProvider == "SlowProvider")
-    }
-
-    @Test("fetchLyrics can upgrade cached plain lyrics to synced results")
-    func fetchLyricsUpgradesCachedPlainLyricsToSyncedResults() async {
-        let plain = Lyrics(text: "Fallback lyrics", source: "Lyrics by LyricFind")
-        let synced = Self.makeSyncedLyrics(source: "Synced Source", lineText: "Synced line")
-        let provider = MockLyricsProvider(
-            name: "SyncedProvider",
-            result: .synced(synced)
-        )
-        let service = SyncedLyricsService(providers: [provider])
-        let videoId = "video-fallback"
-
-        service.fallbackToPlainLyrics(plain, videoId: videoId)
-
-        #expect(service.currentLyrics == .plain(plain))
-        #expect(service.activeProvider == "Lyrics by LyricFind")
-
-        await service.fetchLyrics(for: Self.makeSearchInfo(videoId: videoId))
-
-        #expect(service.currentLyrics == .synced(synced))
-        #expect(service.activeProvider == "SyncedProvider")
-        #expect(await provider.callCount() == 1)
-    }
-
-    @Test("fetchLyrics keeps cached plain lyrics when no synced result is found")
-    func fetchLyricsKeepsCachedPlainLyricsWhenProvidersStillFail() async {
-        let plain = Lyrics(text: "Fallback lyrics", source: "Lyrics by LyricFind")
-        let provider = MockLyricsProvider(name: "UnavailableProvider", result: .unavailable)
-        let service = SyncedLyricsService(providers: [provider])
-        let videoId = "video-fallback-plain"
-
-        service.fallbackToPlainLyrics(plain, videoId: videoId)
-
-        await service.fetchLyrics(for: Self.makeSearchInfo(videoId: videoId))
-
-        #expect(service.currentLyrics == .plain(plain))
-        #expect(service.activeProvider == "Lyrics by LyricFind")
-        #expect(await provider.callCount() == 1)
-    }
-
-    @Test("stale in-flight fetches do not overwrite a newer result")
-    func staleFetchesDoNotOverwriteNewerResults() async {
-        let staleGate = SearchGate()
-        let staleLyrics = Self.makeSyncedLyrics(source: "Stale Source", lineText: "Stale line")
-        let freshLyrics = Self.makeSyncedLyrics(source: "Fresh Source", lineText: "Fresh line")
-        let provider = MockLyricsProvider(name: "RacingProvider") { info in
-            if info.videoId == "video-stale" {
-                await staleGate.markStarted()
-                await staleGate.waitUntilReleased()
-                return .synced(staleLyrics)
-            }
-
-            return .synced(freshLyrics)
-        }
-        let service = SyncedLyricsService(providers: [provider])
-
-        let staleTask = Task { @MainActor in
-            await service.fetchLyrics(for: Self.makeSearchInfo(videoId: "video-stale"))
-        }
-
-        await staleGate.waitUntilStarted()
-        await service.fetchLyrics(for: Self.makeSearchInfo(videoId: "video-fresh"))
-
-        #expect(service.currentLyrics == .synced(freshLyrics))
-        #expect(service.activeProvider == "RacingProvider")
-
-        await staleGate.release()
+        await service.fetchLyrics(for: Self.info("fresh"))
+        await gate.open()
         await staleTask.value
-
-        #expect(service.currentLyrics == .synced(freshLyrics))
-        #expect(service.activeProvider == "RacingProvider")
-        #expect(await provider.callCount() == 2)
+        #expect(service.currentLyrics == .synced(Self.synced))
+        #expect(!service.isLoading)
     }
 
-    @Test("fallbackToPlainLyrics does not overwrite synced lyrics")
-    func fallbackToPlainLyricsDoesNotOverwriteSyncedLyrics() async {
-        let synced = Self.makeSyncedLyrics(source: "Primary Synced Source", lineText: "Primary line")
-        let service = SyncedLyricsService(providers: [
-            MockLyricsProvider(name: "SyncedProvider", result: .synced(synced)),
-        ])
-
-        await service.fetchLyrics(for: Self.makeSearchInfo(videoId: "video-keep-synced"))
-        service.fallbackToPlainLyrics(
-            Lyrics(text: "Fallback lyrics", source: "Lyrics by YouTube Music"),
-            videoId: "video-keep-synced"
-        )
-
-        #expect(service.currentLyrics == .synced(synced))
-        #expect(service.activeProvider == "SyncedProvider")
-    }
-
-    @Test("toggling romanization updates current lyrics without refetching")
-    func togglingRomanizationRefreshesCurrentLyrics() async throws {
-        let originalRomanizationEnabled = SettingsManager.shared.romanizationEnabled
-        defer { SettingsManager.shared.romanizationEnabled = originalRomanizationEnabled }
-
-        SettingsManager.shared.romanizationEnabled = false
-
-        let synced = Self.makeSyncedLyrics(source: "LRCLib", lineText: "안녕하세요")
-        let provider = MockLyricsProvider(name: "LRCLib", result: .synced(synced))
-        let service = SyncedLyricsService(providers: [provider])
-
-        await service.fetchLyrics(for: Self.makeSearchInfo(videoId: "video-romanization-toggle"))
-
-        let initialLyrics = try #require(Self.syncedLyrics(from: service.currentLyrics))
-        #expect(initialLyrics.lines[0].romanizedText == nil)
-        #expect(await provider.callCount() == 1)
-
-        SettingsManager.shared.romanizationEnabled = true
-        try? await Task.sleep(for: .milliseconds(100))
-
-        let updatedLyrics = try #require(Self.syncedLyrics(from: service.currentLyrics))
-        #expect(updatedLyrics.lines[0].id == synced.lines[0].id)
-        #expect(updatedLyrics.lines[0].romanizedText != nil)
-        #expect(await provider.callCount() == 1)
-    }
-
-    private static func makeSearchInfo(videoId: String) -> LyricsSearchInfo {
-        LyricsSearchInfo(
-            title: "Test Song",
-            artist: "Test Artist",
-            album: "Test Album",
-            duration: 180,
-            videoId: videoId
-        )
-    }
-
-    private static func makeSyncedLyrics(source: String, lineText: String) -> SyncedLyrics {
-        SyncedLyrics(
-            lines: [
-                SyncedLyricLine(timeInMs: 0, duration: 5000, text: lineText, words: nil),
-            ],
-            source: source
-        )
-    }
-
-    private static func syncedLyrics(from result: LyricResult) -> SyncedLyrics? {
-        guard case let .synced(lyrics) = result else { return nil }
-        return lyrics
-    }
-}
-
-// MARK: - MockLyricsProvider
-
-private final class MockLyricsProvider: LyricsProvider, @unchecked Sendable {
-    let name: String
-
-    private let searchHandler: (LyricsSearchInfo) async -> LyricResult
-    private let counter = SearchCounter()
-
-    init(name: String, result: LyricResult, gate: SearchGate? = nil) {
-        self.name = name
-        self.searchHandler = { _ in
-            if let gate {
-                await gate.markStarted()
-                await gate.waitUntilReleased()
-            }
-
-            return result
-        }
-    }
-
-    init(name: String, searchHandler: @escaping (LyricsSearchInfo) async -> LyricResult) {
-        self.name = name
-        self.searchHandler = searchHandler
-    }
-
-    func search(info: LyricsSearchInfo) async -> LyricResult {
-        await self.counter.increment()
-        return await self.searchHandler(info)
-    }
-
-    func callCount() async -> Int {
-        await self.counter.value()
-    }
-}
-
-// MARK: - SearchCounter
-
-private actor SearchCounter {
-    private var count = 0
-
-    func increment() {
-        self.count += 1
-    }
-
-    func value() -> Int {
-        self.count
-    }
-}
-
-// MARK: - SearchGate
-
-private actor SearchGate {
-    private var didStart = false
-    private var isReleased = false
-    private var startWaiters: [CheckedContinuation<Void, Never>] = []
-    private var releaseWaiters: [CheckedContinuation<Void, Never>] = []
-
-    func markStarted() {
-        guard !self.didStart else { return }
-
-        self.didStart = true
-        let waiters = self.startWaiters
-        self.startWaiters.removeAll()
-
-        for waiter in waiters {
-            waiter.resume()
-        }
-    }
-
-    func waitUntilStarted() async {
-        if self.didStart {
-            return
-        }
-
-        await withCheckedContinuation { continuation in
-            self.startWaiters.append(continuation)
-        }
-    }
-
-    func waitUntilReleased() async {
-        if self.isReleased {
-            return
-        }
-
-        await withCheckedContinuation { continuation in
-            self.releaseWaiters.append(continuation)
-        }
-    }
-
-    func release() {
-        guard !self.isReleased else { return }
-
-        self.isReleased = true
-        let waiters = self.releaseWaiters
-        self.releaseWaiters.removeAll()
-
-        for waiter in waiters {
-            waiter.resume()
-        }
+    @Test("Loading a track falls back to plain YouTube Music lyrics")
+    func loadFallsBackToPlainLyrics() async {
+        let client = MockYTMusicClient()
+        client.lyricsResponses["video"] = Self.ytPlain
+        let service = SyncedLyricsService(providers: [Provider("LRCLib", .unavailable)])
+        await service.load(TestFixtures.makeSong(id: "video"), client: client)
+        #expect(service.currentLyrics == .plain(Self.ytPlain))
+        #expect(!service.isLoading)
     }
 }

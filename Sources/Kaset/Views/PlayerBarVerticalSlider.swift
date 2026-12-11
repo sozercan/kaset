@@ -1,141 +1,77 @@
 import SwiftUI
 
-// MARK: - PlayerBarVerticalSlider
-
 struct PlayerBarVerticalSlider: View {
     @Binding var value: Double
 
-    let accent: Color
-    let accessibilityIdentifier: String?
+    var accent = PackageResourceLookup.brandAccent
+    var accessibilityIdentifier: String?
     let accessibilityLabel: String
-    let onEditingChanged: (Bool) -> Void
-    let onValueChanged: (_ oldValue: Double, _ newValue: Double) -> Void
+    var onEditingChanged: ((Bool) -> Void)?
+    var onValueChanged: ((_ oldValue: Double, _ newValue: Double) -> Void)?
 
     @Environment(\.colorScheme) private var colorScheme
     @State private var isDragging = false
     @State private var isHovering = false
 
-    private var clampedValue: CGFloat {
-        CGFloat(min(max(0, self.value), 1))
-    }
-
     var body: some View {
         GeometryReader { proxy in
             let height = proxy.size.height
-            let fillHeight = height * self.clampedValue
-            let thumbDiameter = PlayerBarSliderVisuals.thumbDiameter(
-                isHovering: self.isHovering,
-                isDragging: self.isDragging
-            )
+            let fillHeight = height * CGFloat(min(max(0, self.value), 1))
+            let thumb: CGFloat = self.isDragging ? 14 : (self.isHovering ? 12 : 10)
 
             ZStack(alignment: .bottom) {
                 Capsule()
-                    .fill(self.trackColor)
-                    .frame(width: PlayerBarSliderVisuals.trackThickness)
-
-                UnevenRoundedRectangle(
-                    bottomLeadingRadius: 999,
-                    bottomTrailingRadius: 999
-                )
-                .fill(self.accent)
-                .frame(width: PlayerBarSliderVisuals.trackThickness, height: fillHeight)
-
+                    .fill((self.colorScheme == .dark ? Color.white : .black).opacity(self.isDragging || self.isHovering ? 0.28 : 0.18))
+                    .frame(width: PlayerBarProgressLane.trackThickness)
+                UnevenRoundedRectangle(bottomLeadingRadius: 999, bottomTrailingRadius: 999)
+                    .fill(self.accent)
+                    .frame(width: PlayerBarProgressLane.trackThickness, height: fillHeight)
                 Circle()
                     .fill(self.accent)
-                    .frame(width: thumbDiameter, height: thumbDiameter)
-                    .offset(y: -min(max(0, fillHeight - thumbDiameter / 2), max(0, height - thumbDiameter)))
+                    .frame(width: thumb, height: thumb)
+                    .offset(y: -min(max(0, fillHeight - thumb / 2), max(0, height - thumb)))
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .animation(PlayerBarSliderVisuals.trackAnimation, value: self.isHovering)
-            .animation(PlayerBarSliderVisuals.thumbAnimation, value: self.isDragging)
-            .animation(PlayerBarSliderVisuals.thumbAnimation, value: self.isHovering)
-            .padding(PlayerBarSliderVisuals.hitOutset)
-            .contentShape(Rectangle())
+            .animation(.spring(response: 0.24, dampingFraction: 0.72), value: thumb)
+            .padding(8)
+            .contentShape(.rect)
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { drag in
-                        self.beginEditingIfNeeded()
-                        self.updateValue(
-                            from: drag.location.y - PlayerBarSliderVisuals.hitOutset,
-                            height: height
-                        )
+                        self.setEditing(true)
+                        guard height > 0 else { return }
+                        self.set(dragY: drag.location.y, height: height)
                     }
-                    .onEnded { _ in
-                        self.endEditingIfNeeded()
-                    }
+                    .onEnded { _ in self.setEditing(false) }
             )
-            .padding(-PlayerBarSliderVisuals.hitOutset)
-            .onHover { hovering in
-                self.isHovering = hovering
-            }
+            .padding(-8)
+            .onHover { self.isHovering = $0 }
         }
         .frame(width: 28, height: 122)
         .accessibilityElement(children: .ignore)
-        .playerBarVerticalSliderAccessibilityIdentifier(self.accessibilityIdentifier)
-        .accessibilityLabel(self.accessibilityLabel)
-        .accessibilityValue("\(Int(self.clampedValue * 100))%")
+        .playerBarAccessibility(id: self.accessibilityIdentifier, label: self.accessibilityLabel, value: "\(Int(min(max(0, self.value), 1) * 100))%")
         .accessibilityAdjustableAction { direction in
-            switch direction {
-            case .increment:
-                self.adjustValue(by: 0.05)
-            case .decrement:
-                self.adjustValue(by: -0.05)
-            @unknown default:
-                break
-            }
+            self.setEditing(true)
+            self.set(self.value + (direction == .increment ? 0.05 : -0.05))
+            self.setEditing(false)
         }
     }
 
-    private func beginEditingIfNeeded() {
-        guard !self.isDragging else { return }
-        self.isDragging = true
-        self.onEditingChanged(true)
+    private func setEditing(_ editing: Bool) {
+        guard self.isDragging != editing else { return }
+        self.isDragging = editing
+        self.onEditingChanged?(editing)
     }
 
-    private func endEditingIfNeeded() {
-        guard self.isDragging else { return }
-        self.isDragging = false
-        self.onEditingChanged(false)
+    private func set(dragY: CGFloat, height: CGFloat) {
+        self.set(1 - (Double(dragY) - 8) / Double(height))
     }
 
-    private func updateValue(from locationY: CGFloat, height: CGFloat) {
-        guard height > 0 else { return }
-        self.setValue(1 - Double(min(max(0, locationY / height), 1)))
-    }
-
-    private func adjustValue(by delta: Double) {
-        let clamped = min(max(0, self.value + delta), 1)
-        guard self.value != clamped else { return }
-        self.beginEditingIfNeeded()
-        self.setValue(clamped)
-        self.endEditingIfNeeded()
-    }
-
-    private func setValue(_ newValue: Double) {
+    private func set(_ newValue: Double) {
         let oldValue = self.value
         let clamped = min(max(0, newValue), 1)
         guard oldValue != clamped else { return }
         self.value = clamped
-        self.onValueChanged(oldValue, clamped)
-    }
-
-    private var trackColor: Color {
-        PlayerBarSliderVisuals.trackColor(
-            colorScheme: self.colorScheme,
-            isActive: self.isHovering || self.isDragging
-        )
-    }
-}
-
-// MARK: - Accessibility Helpers
-
-private extension View {
-    @ViewBuilder
-    func playerBarVerticalSliderAccessibilityIdentifier(_ identifier: String?) -> some View {
-        if let identifier {
-            self.accessibilityIdentifier(identifier)
-        } else {
-            self
-        }
+        self.onValueChanged?(oldValue, clamped)
     }
 }

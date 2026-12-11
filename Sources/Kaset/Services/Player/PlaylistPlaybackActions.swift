@@ -1,102 +1,53 @@
 import Foundation
 
-/// Playback actions for playlist-backed queues.
 @MainActor
 enum PlaylistPlaybackActions {
     struct ContinuationContext {
         let continuationToken: String?
-        let loadGeneration: Int
+        let loadToken: UUID
         let playlist: Playlist
         let requiresAuth: Bool
         let client: any YTMusicClientProtocol
         let playerService: PlayerService
     }
 
-    /// Plays a playlist immediately, replacing the current queue.
     @discardableResult
     static func playPlaylist(
         _ playlist: Playlist,
         client: any YTMusicClientProtocol,
-        playerService: PlayerService
+        playerService: PlayerService,
+        onStart: (@MainActor (Bool) -> Void)? = nil
     ) -> Task<Void, Never> {
         let intent = playerService.beginMusicPlaybackIntent()
-        return Task { @MainActor in
-            do {
-                let response = try await client.getPlaylist(id: playlist.id)
-                guard playerService.acceptsMusicPlaybackIntent(intent) else {
-                    DiagnosticsLogger.ui.info("Discarding stale playlist playback request after newer playback intent")
-                    return
-                }
-                var songs = response.detail.tracks
-
-                if self.isRadioPlaylist(playlist.id) {
-                    do {
-                        let allTracks = try await client.getPlaylistAllTracks(playlistId: playlist.id)
-                        guard playerService.acceptsMusicPlaybackIntent(intent) else {
-                            DiagnosticsLogger.ui.info("Discarding stale playlist all-tracks request after newer playback intent")
-                            return
-                        }
-                        if allTracks.count >= songs.count, !allTracks.isEmpty {
-                            songs = self.tracksForPlaylistPlayback(
-                                browseTracks: response.detail.tracks,
-                                queueTracks: allTracks
-                            )
-                        }
-                    } catch {
-                        DiagnosticsLogger.ui.debug("Falling back to browse playlist tracks: \(error.localizedDescription)")
-                    }
-                    guard playerService.acceptsMusicPlaybackIntent(intent) else {
-                        DiagnosticsLogger.ui.info("Discarding stale radio playlist fallback after newer playback intent")
-                        return
-                    }
-                } else {
-                    let playableSongs = self.playableSongsWithPlaylistArtwork(songs, playlist: playlist)
-                    guard !playableSongs.isEmpty else { return }
-
-                    // Defer Smart Shuffle suggestions until the whole playlist is in the queue, so
-                    // they dedup against the full set; re-shuffle the complete set on finish. The
-                    // load generation is established before playback's first suspension so the premature
-                    // fill cannot slip through.
-                    let willDeferLoad = response.continuationToken != nil
-                    let loadGeneration = await playerService.playQueue(
-                        playableSongs,
-                        startingAt: 0,
-                        deferringSmartShuffleFill: willDeferLoad,
-                        intent: intent
-                    )
-                    DiagnosticsLogger.ui.info("Playing playlist '\(playlist.title)' (\(playableSongs.count) initial songs)")
-
-                    guard let loadGeneration else { return }
-
-                    await self.appendContinuations(
-                        ContinuationContext(
-                            continuationToken: response.continuationToken,
-                            loadGeneration: loadGeneration,
-                            playlist: playlist,
-                            requiresAuth: response.detail.requiresPersonalAccountForContinuations,
-                            client: client,
-                            playerService: playerService
-                        )
-                    )
-                    // Stand down if a different playback superseded this load while it paged.
-                    guard playerService.isCurrentQueueLoad(loadGeneration) else { return }
-                    await playerService.endQueueLoading(loadGeneration)
-                    return
-                }
-
-                let playableSongs = self.playableSongsWithPlaylistArtwork(songs, playlist: playlist)
-                guard !playableSongs.isEmpty else { return }
-
-                await playerService.playQueue(
-                    playableSongs,
-                    startingAt: 0,
-                    deferringSmartShuffleFill: false,
-                    intent: intent
-                )
-                DiagnosticsLogger.ui.info("Playing playlist '\(playlist.title)' (\(playableSongs.count) songs)")
-            } catch {
-                DiagnosticsLogger.ui.error("Failed to play playlist: \(error.localizedDescription)")
+        return Task {
+            guard let response = try? await client.getPlaylist(id: playlist.id), playerService.acceptsMusicPlaybackIntent(intent) else {
+                onStart?(false)
+                return
             }
+            var tracks = response.detail.tracks
+            let isRadio = self.isRadioPlaylist(playlist.id)
+            if isRadio, let allTracks = try? await client.getPlaylistAllTracks(playlistId: playlist.id),
+               allTracks.count >= tracks.count, !allTracks.isEmpty
+            {
+                tracks = self.tracksForPlaylistPlayback(browseTracks: tracks, queueTracks: allTracks)
+            }
+            let songs = self.playableSongsWithPlaylistArtwork(tracks, playlist: playlist)
+            guard playerService.acceptsMusicPlaybackIntent(intent), !songs.isEmpty else {
+                onStart?(false)
+                return
+            }
+            let continuation = isRadio ? nil : response.continuationToken
+            let token = await playerService.playQueue(
+                songs, startingAt: 0, deferringSmartShuffleFill: continuation != nil, intent: intent
+            )
+            onStart?(true)
+            guard let continuation, let token else { return }
+            await self.appendContinuations(ContinuationContext(
+                continuationToken: continuation, loadToken: token, playlist: playlist,
+                requiresAuth: response.detail.requiresPersonalAccountForContinuations,
+                client: client, playerService: playerService
+            ))
+            await playerService.queueLoader.endQueueLoading(token)
         }
     }
 
@@ -105,124 +56,60 @@ enum PlaylistPlaybackActions {
     }
 
     static func tracksForPlaylistPlayback(browseTracks: [Song], queueTracks: [Song]) -> [Song] {
-        var browsePlayabilityByVideoId: [String: Bool] = [:]
-        var browseAudioIDsByVideoId: [String: String] = [:]
-        for track in browseTracks {
-            browsePlayabilityByVideoId[track.videoId] = track.isPlayable
-            if let audioTrackVideoId = track.audioTrackVideoId {
-                browseAudioIDsByVideoId[track.videoId] = audioTrackVideoId
-            }
-        }
-
+        let playability = Dictionary(browseTracks.map { ($0.videoId, $0.isPlayable) }, uniquingKeysWith: { _, last in last })
+        let audioIDs = Dictionary(
+            browseTracks.compactMap { track in track.audioTrackVideoId.map { (track.videoId, $0) } },
+            uniquingKeysWith: { _, last in last }
+        )
         return queueTracks.map { queueTrack in
-            // Queue responses may omit the audio ID already discovered in browse rows.
             var track = queueTrack
-            track.audioTrackVideoId = track.audioTrackVideoId ?? browseAudioIDsByVideoId[track.videoId]
-            guard let browseIsPlayable = browsePlayabilityByVideoId[track.videoId],
-                  browseIsPlayable != track.isPlayable
-            else {
-                return track
-            }
-
-            return self.copy(
-                track,
-                thumbnailURL: track.thumbnailURL,
-                isPlayable: browseIsPlayable
-            )
+            track.audioTrackVideoId = track.audioTrackVideoId ?? audioIDs[track.videoId]
+            guard let isPlayable = playability[track.videoId], isPlayable != track.isPlayable else { return track }
+            return self.copy(track, thumbnailURL: track.thumbnailURL, isPlayable: isPlayable)
         }
     }
 
     static func playableSongsWithPlaylistArtwork(_ songs: [Song], playlist: Playlist) -> [Song] {
         songs.filter(\.isPlayable).map { song in
-            self.copy(
-                song,
-                thumbnailURL: song.thumbnailURL ?? playlist.thumbnailURL,
-                isPlayable: song.isPlayable
-            )
+            self.copy(song, thumbnailURL: song.thumbnailURL ?? playlist.thumbnailURL, isPlayable: true)
         }
     }
 
-    /// Returns full-playlist tracks that were not already put in the initial queue.
-    /// Uses occurrence counts per video ID so authored duplicates remain intact while
-    /// user removals from the playlist do not shift a fragile numeric offset.
     static func remainingTracks(after initialTracks: [Song], in fullTracks: [Song]) -> [Song] {
-        var unmatchedInitialCounts: [String: Int] = [:]
-        for track in initialTracks {
-            unmatchedInitialCounts[self.playlistOccurrenceIdentity(for: track), default: 0] += 1
-        }
-
+        var unmatched = Dictionary(initialTracks.map { (self.occurrenceIdentity($0), 1) }, uniquingKeysWith: +)
         return fullTracks.filter { track in
-            let identity = self.playlistOccurrenceIdentity(for: track)
-            guard let remainingCount = unmatchedInitialCounts[identity], remainingCount > 0 else {
-                return true
-            }
-            if remainingCount == 1 {
-                unmatchedInitialCounts.removeValue(forKey: identity)
-            } else {
-                unmatchedInitialCounts[identity] = remainingCount - 1
-            }
+            let identity = self.occurrenceIdentity(track)
+            guard let count = unmatched[identity], count > 0 else { return true }
+            unmatched[identity] = count - 1
             return false
         }
     }
 
-    @MainActor
     static func appendContinuations(_ context: ContinuationContext) async {
-        var nextContinuation = context.continuationToken
-
-        while let c = nextContinuation, !Task.isCancelled {
-            do {
-                let response = try await context.client.getPlaylistContinuation(
-                    token: c,
-                    requiresAuth: context.requiresAuth
-                )
-                guard !response.tracks.isEmpty else { break }
-
-                let playableSongs = Self.playableSongsWithPlaylistArtwork(response.tracks, playlist: context.playlist)
-                if !playableSongs.isEmpty {
-                    // Tolerate user edits (remove/reorder) within the same playback; only discard if a
-                    // *different* playback superseded this load (which bumps the load generation).
-                    guard context.playerService.isCurrentQueueLoad(context.loadGeneration) else {
-                        DiagnosticsLogger.ui.debug("Discarding playlist continuations because a new playback started")
-                        return
-                    }
-                    context.playerService.appendOriginalTracks(playableSongs)
-                }
-
-                nextContinuation = response.continuationToken
-            } catch {
-                DiagnosticsLogger.ui.debug("Stopped loading playlist continuations: \(error.localizedDescription)")
-                break
-            }
+        var token = context.continuationToken
+        while let current = token, !Task.isCancelled {
+            guard let response = try? await context.client.getPlaylistContinuation(token: current, requiresAuth: context.requiresAuth),
+                  !response.tracks.isEmpty,
+                  context.playerService.queueLoader.isCurrentQueueLoad(context.loadToken)
+            else { return }
+            context.playerService.queueLoader.appendOriginalTracks(
+                self.playableSongsWithPlaylistArtwork(response.tracks, playlist: context.playlist)
+            )
+            token = response.continuationToken
         }
     }
 
-    private static func copy(
-        _ song: Song,
-        thumbnailURL: URL?,
-        isPlayable: Bool
-    ) -> Song {
-        let carried = song.feedbackTokens
-        return Song(
-            id: song.id,
-            title: song.title,
-            artists: song.artists,
-            album: song.album,
-            duration: song.duration,
-            thumbnailURL: thumbnailURL,
-            videoId: song.videoId,
-            isPlayable: isPlayable,
-            hasVideo: song.hasVideo,
-            musicVideoType: song.musicVideoType,
-            likeStatus: song.likeStatus,
-            isInLibrary: song.isInLibrary,
-            feedbackTokens: carried,
-            isExplicit: song.isExplicit,
-            playlistSetVideoId: song.playlistSetVideoId,
-            audioTrackVideoId: song.audioTrackVideoId
+    private static func copy(_ song: Song, thumbnailURL: URL?, isPlayable: Bool) -> Song {
+        Song(
+            id: song.id, title: song.title, artists: song.artists, album: song.album, duration: song.duration,
+            thumbnailURL: thumbnailURL, videoId: song.videoId, isPlayable: isPlayable, hasVideo: song.hasVideo,
+            musicVideoType: song.musicVideoType, likeStatus: song.likeStatus, isInLibrary: song.isInLibrary,
+            feedbackTokens: song.feedbackTokens, isExplicit: song.isExplicit,
+            playlistSetVideoId: song.playlistSetVideoId, audioTrackVideoId: song.audioTrackVideoId
         )
     }
 
-    private static func playlistOccurrenceIdentity(for song: Song) -> String {
+    private static func occurrenceIdentity(_ song: Song) -> String {
         if let setVideoId = song.playlistSetVideoId, !setVideoId.isEmpty {
             return "set:\(setVideoId)"
         }

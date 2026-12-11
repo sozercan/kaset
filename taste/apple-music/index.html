@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Taste · Music for Mac</title>
+<style>
+  :root { --canvas: #141414; --canvas-ink: #8a8a8a; --canvas-ink-strong: #ededed; --canvas-panel: rgba(28,28,28,.92); --canvas-line: rgba(255,255,255,.1); }
+  :root {
+    --taste-ground: #1e1e1e;
+    --taste-panel: #252525;
+    --taste-ink: #dddddd;
+    --taste-ink-soft: #838383;
+    --taste-ink-faint: #6e6e6e;
+    --taste-line: #303030;
+    --taste-fill: #2f2f2f;
+    --taste-select: #424344;
+    --taste-accent: #007aff;
+    --taste-destructive: #fe4144;
+    --taste-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro", system-ui, sans-serif;
+    --taste-radius: 10px;
+    --taste-ease: cubic-bezier(.25,.1,.25,1);
+  }
+</style>
+<script src="canvas.js"></script>
+</head>
+<body>
+
+<template id="source" data-name="Source · Music for Mac, album page, 1163×785 pt window" data-w="720">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink-soft); font: 12px/16px var(--taste-sans); }
+    img { display: block; width: 100%; height: auto; }
+    p { margin: 0; padding: 10px 14px; }
+    .missing { display: none; color: var(--taste-ink); }
+  </style>
+  <img src="source.png" alt="Music for Mac showing an album page with sidebar, header, track list and floating player" onerror="this.parentNode.querySelector('.missing').style.display = 'block'; this.remove()">
+  <p class="missing">source.png isn't committed. Add a local window capture next to index.html to compare against it.</p>
+  <p>source.png · 2326×1570 window capture (2x) of Music.app 1.7.2, macOS 27.2.1, dark, window inactive</p>
+</template>
+
+<template id="palette" data-name="Palette · charcoal, two greys of ink, one system accent" data-w="640">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font: 13px/18px var(--taste-sans); }
+    .wrap { padding: 28px; }
+    .strip { display: flex; height: 120px; border-radius: 10px; overflow: hidden; outline: 1px solid rgba(255,255,255,.06); }
+    .keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 14px 16px; margin-top: 20px; }
+    .keys i { display: block; width: 14px; height: 14px; border-radius: 4px; margin-bottom: 8px; outline: 1px solid rgba(255,255,255,.12); }
+    .role { color: var(--taste-ink-soft); }
+  </style>
+  <div class="wrap">
+    <div class="strip">
+      <div style="flex:58;background:#1e1e1e"></div><div style="flex:17;background:#252525"></div><div style="flex:6;background:#2f2f2f"></div><div style="flex:3;background:#424344"></div><div style="flex:3;background:#303030"></div><div style="flex:6;background:#dddddd"></div><div style="flex:4;background:#838383"></div><div style="flex:2;background:#007aff"></div><div style="flex:1;background:#fe4144"></div>
+    </div>
+    <div class="keys">
+      <div><i style="background:#1e1e1e"></i>#1e1e1e<div class="role">ground · content</div></div>
+      <div><i style="background:#252525"></i>#252525<div class="role">sidebar, queue and lyrics columns</div></div>
+      <div><i style="background:#2f2f2f"></i>#2f2f2f<div class="role">control fill · white ≈8%</div></div>
+      <div><i style="background:#424344"></i>#424344<div class="role">sidebar selection, key window</div></div>
+      <div><i style="background:#303030"></i>#303030<div class="role">hairline between rows</div></div>
+      <div><i style="background:#dddddd"></i>#dddddd<div class="role">ink · titles, rows</div></div>
+      <div><i style="background:#838383"></i>#838383<div class="role">ink · metadata, numbers, times</div></div>
+      <div><i style="background:#007aff"></i>#007aff<div class="role">system accent · artist link, glyphs, toggles</div></div>
+      <div><i style="background:#fe4144"></i>#fe4144<div class="role">red · “Clear” text actions</div></div>
+    </div>
+  </div>
+</template>
+
+<template id="fonts" data-name="Fonts · SF Pro, four weights" data-w="560">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .card { padding: 28px; display: grid; grid-template-columns: auto 1fr; gap: 6px 28px; align-items: end; }
+    .aa { font-size: 120px; line-height: .8; font-weight: 700; letter-spacing: -0.02em; }
+    .set { font-size: 15px; line-height: 22px; color: var(--taste-ink-soft); word-break: break-all; }
+    .weights { grid-column: 1 / -1; margin-top: 22px; border-top: 1px solid var(--taste-line); }
+    .weights div { display: flex; justify-content: space-between; align-items: baseline; padding: 10px 0; border-bottom: 1px solid var(--taste-line); font-size: 22px; }
+    .weights span { font-size: 12px; font-weight: 400; color: var(--taste-ink-soft); }
+    .name { grid-column: 1 / -1; margin-top: 14px; font-size: 13px; color: var(--taste-ink-soft); }
+  </style>
+  <div class="card">
+    <div class="aa">Aa</div>
+    <div class="set">ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789</div>
+    <div class="weights">
+      <div style="font-weight:700">Late Bloom Sessions <span>700 · page titles, shelf heads, album title</span></div>
+      <div style="font-weight:600">Late Bloom Sessions <span>600 · Play label, metadata, selected sidebar row</span></div>
+      <div style="font-weight:500">Late Bloom Sessions <span>500 · “MORE”, small caps-like links</span></div>
+      <div style="font-weight:400">Late Bloom Sessions <span>400 · artist line, rows, sidebar, body</span></div>
+    </div>
+    <div class="name">SF Pro (system) → the -apple-system stack; no tracking changes anywhere</div>
+  </div>
+</template>
+
+<template id="type-scale" data-name="Type scale · page title to caption" data-w="720">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .row { display: grid; grid-template-columns: 1fr 230px; align-items: baseline; gap: 24px; padding: 14px 28px; border-top: 1px solid var(--taste-line); }
+    .row:first-child { border-top: 0; padding-top: 28px; }
+    .row:last-child { padding-bottom: 28px; }
+    .label { font-size: 12px; line-height: 16px; color: var(--taste-ink-soft); font-variant-numeric: tabular-nums; }
+  </style>
+  <div class="row"><span style="font: 700 34px/41px var(--taste-sans)">Radio</span><span class="label">page title · 700 · 34/41 · 0</span></div>
+  <div class="row"><span style="font: 700 28px/34px var(--taste-sans)">Harbour Nights</span><span class="label">album title · 700 · ≈28/34 · 0</span></div>
+  <div class="row"><span style="font: 400 28px/34px var(--taste-sans); color: var(--taste-accent)">Odile Park</span><span class="label">artist link · 400 · ≈28/34 · accent</span></div>
+  <div class="row"><span style="font: 700 17px/22px var(--taste-sans)">Hear Something New</span><span class="label">shelf head · 700 · 17/22 · 0</span></div>
+  <div class="row"><span style="font: 600 17px/22px var(--taste-sans)">Play</span><span class="label">action label · 600 · ≈17/22</span></div>
+  <div class="row"><span style="font: 400 15px/20px var(--taste-sans)">Recently Added</span><span class="label">sidebar item · 400 · 15/20</span></div>
+  <div class="row"><span style="font: 400 14px/18px var(--taste-sans)">Salt on the Window</span><span class="label">list row · 400 · 14/18</span></div>
+  <div class="row"><span style="font: 600 13px/16px var(--taste-sans); color: var(--taste-ink-soft)">Ambient · 2026 · Lossless</span><span class="label">metadata · 600 · ≈13/16 · grey</span></div>
+  <div class="row"><span style="font: 600 11px/14px var(--taste-sans); color: var(--taste-ink-faint)">Library</span><span class="label">sidebar section · 600 · 11/14 · faint</span></div>
+</template>
+
+<template id="signature" data-name="Signature · album header, track list and floating player" data-w="960" data-h="660">
+  <style>
+    :host { display: block; position: relative; height: 100%; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); overflow: hidden; }
+    .head { display: grid; grid-template-columns: 232px 1fr; gap: 32px; padding: 36px 40px 28px; }
+    .art { width: 232px; height: 232px; border-radius: 11px; position: relative; overflow: hidden;
+           background:
+             radial-gradient(34% 22% at 70% 36%, rgba(255,220,170,.95), rgba(255,170,110,.55) 45%, transparent 70%),
+             linear-gradient(180deg, #2b3a63 0%, #6b5a8a 34%, #e39a7b 52%, #1f3c5a 53%, #0e2238 100%);
+           box-shadow: 0 10px 30px rgba(0,0,0,.45), 0 2px 6px rgba(0,0,0,.3); }
+    .art::before { content: ""; position: absolute; left: 0; right: 0; top: 53%; bottom: 0;
+                   background: repeating-linear-gradient(180deg, rgba(255,200,150,.18) 0 2px, transparent 2px 9px); mask: linear-gradient(90deg, transparent 30%, #000 55%, #000 85%, transparent); }
+    .art::after { content: ""; position: absolute; left: 18%; bottom: 24%; width: 26%; height: 3px; border-radius: 2px; background: rgba(10,20,35,.9); box-shadow: 40px -6px 0 -1px rgba(10,20,35,.85); }
+    .meta { align-self: center; }
+    h2 { margin: 0; font: 700 28px/34px var(--taste-sans); }
+    .artist { display: inline-block; font: 400 28px/34px var(--taste-sans); color: var(--taste-accent); text-decoration: none; }
+    .artist:hover { text-decoration: underline; }
+    .artist:focus-visible { outline: 2px solid var(--taste-accent); outline-offset: 2px; border-radius: 4px; }
+    .facts { margin-top: 4px; font: 600 13px/16px var(--taste-sans); color: var(--taste-ink-soft); }
+    .blurb { margin: 30px 0 18px; max-width: 520px; font: 400 13px/18px var(--taste-sans); color: var(--taste-ink-soft); }
+    .blurb b { font-weight: 500; font-size: 11px; color: var(--taste-ink); letter-spacing: .02em; }
+    .acts { display: flex; gap: 10px; }
+    .acts button { height: 36px; border: 0; border-radius: 18px; background: var(--taste-fill); color: var(--taste-ink); display: grid; place-items: center; cursor: pointer; transition: background-color 120ms var(--taste-ease); }
+    .acts button:hover { background: #3a3a3a; }
+    .acts button:active { background: #454545; }
+    .acts button:focus-visible { outline: 2px solid var(--taste-accent); outline-offset: 2px; }
+    .circle { width: 36px; }
+    .play { width: 129px; font: 600 17px/1 var(--taste-sans); gap: 6px; grid-auto-flow: column; justify-content: center; }
+    ol { list-style: none; margin: 0; padding: 0 40px 0 24px; }
+    li { display: grid; grid-template-columns: 16px 30px 1fr auto 34px; align-items: center; height: 46px; font: 400 14px/18px var(--taste-sans); position: relative; }
+    li::after { content: ""; position: absolute; left: 46px; right: 0; bottom: 0; height: 1px; background: var(--taste-line); }
+    .dot { width: 5px; height: 5px; border-radius: 50%; background: #555; justify-self: center; }
+    .n { color: var(--taste-ink-soft); text-align: center; font-variant-numeric: tabular-nums; }
+    .t { padding-left: 6px; }
+    .time { color: var(--taste-ink-soft); font-variant-numeric: tabular-nums; }
+    .more { color: var(--taste-ink-faint); text-align: right; letter-spacing: 1px; font-weight: 700; }
+    .player { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); width: 700px; height: 52px; border-radius: 26px;
+              display: grid; grid-template-columns: auto 1fr auto; align-items: center; padding: 0 22px;
+              background: rgba(50,50,50,.72); backdrop-filter: blur(24px) saturate(1.6); -webkit-backdrop-filter: blur(24px) saturate(1.6);
+              box-shadow: inset 0 0 0 .5px rgba(255,255,255,.12), 0 8px 24px rgba(0,0,0,.35); }
+    .tr, .ut { display: flex; align-items: center; gap: 14px; color: var(--taste-ink); }
+    .tr .dim { color: var(--taste-ink-faint); }
+    .lcd { justify-self: center; display: grid; grid-template-columns: 34px auto; gap: 10px; align-items: center; width: 300px; }
+    .lcd i { width: 34px; height: 34px; border-radius: 5px; background: linear-gradient(180deg, #2b3a63, #e39a7b 52%, #0e2238); }
+    .lcd b { display: block; font: 600 12px/15px var(--taste-sans); }
+    .lcd span { display: block; font: 400 12px/15px var(--taste-sans); color: var(--taste-ink-soft); }
+    .lcd em { display: block; margin-top: 4px; height: 3px; border-radius: 2px; background: linear-gradient(90deg, rgba(255,255,255,.7) 38%, rgba(255,255,255,.18) 38%); width: 250px; }
+    svg { display: block; }
+    .on { color: var(--taste-accent); }
+    @media (prefers-reduced-motion: reduce) { .acts button { transition: none; } }
+  </style>
+  <div class="head">
+    <div class="art" role="img" aria-label="Album art: a low sun over striped water at dusk"></div>
+    <div class="meta">
+      <h2>Low Tide Hours</h2>
+      <a class="artist" href="#">Marlow Fen</a>
+      <div class="facts">Ambient · 2026 · Lossless</div>
+      <p class="blurb">Recorded across four nights in a harbour boathouse, the record lets tape hiss and gull calls sit inside the mix, so every slow chord feels like weather. <b>MORE</b></p>
+      <div class="acts">
+        <button class="circle" type="button" aria-label="Shuffle"><svg width="18" height="16" viewBox="0 0 18 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 4h3c3 0 5 8 9 8h3M1 12h3c1.4 0 2.5-1.2 3.4-2.6M10.6 6.6C11.5 5.2 12.6 4 14 4h2M14 1.5 16.5 4 14 6.5M14 9.5l2.5 2.5-2.5 2.5"/></svg></button>
+        <button class="play" type="button"><svg width="13" height="15" viewBox="0 0 13 15"><path d="M1 1.2v12.6c0 .7.8 1.1 1.4.7l9.8-6.3c.5-.3.5-1.1 0-1.4L2.4.5C1.8.1 1 .5 1 1.2z" fill="currentColor"/></svg>Play</button>
+        <button class="circle" type="button" aria-label="Add to library"><svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M8 2v12M2 8h12"/></svg></button>
+      </div>
+    </div>
+  </div>
+  <ol>
+    <li><span class="dot"></span><span class="n">1</span><span class="t">Salt on the Window</span><span class="time">4:12</span><span class="more">···</span></li>
+    <li><span></span><span class="n">2</span><span class="t">Ferry Lights</span><span class="time">3:05</span><span class="more">···</span></li>
+    <li><span></span><span class="n">3</span><span class="t">The Long Grey Pier</span><span class="time">5:41</span><span class="more">···</span></li>
+    <li><span class="dot"></span><span class="n">4</span><span class="t">Undertow, Slowly</span><span class="time">3:38</span><span class="more">···</span></li>
+    <li><span></span><span class="n">5</span><span class="t">Night Swimmers</span><span class="time">6:02</span><span class="more">···</span></li>
+  </ol>
+  <div class="player">
+    <div class="tr">
+      <svg class="dim" width="15" height="13" viewBox="0 0 18 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M1 4h3c3 0 5 8 9 8h3M1 12h3M14 1.5 16.5 4 14 6.5M14 9.5l2.5 2.5-2.5 2.5M10 4h6"/></svg>
+      <svg width="22" height="14" viewBox="0 0 22 14" fill="currentColor"><path d="M10 1v12L1 7zM21 1v12l-9-6z"/></svg>
+      <svg width="18" height="20" viewBox="0 0 13 15" fill="currentColor"><path d="M1 1.2v12.6c0 .7.8 1.1 1.4.7l9.8-6.3c.5-.3.5-1.1 0-1.4L2.4.5C1.8.1 1 .5 1 1.2z"/></svg>
+      <svg width="22" height="14" viewBox="0 0 22 14" fill="currentColor"><path d="M1 1v12l9-6zM12 1v12l9-6z"/></svg>
+      <svg class="dim" width="15" height="13" viewBox="0 0 16 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7V5.5A2.5 2.5 0 0 1 4.5 3H14M11.5 .5 14 3l-2.5 2.5M14 7v1.5a2.5 2.5 0 0 1-2.5 2.5H2M4.5 13.5 2 11l2.5-2.5"/></svg>
+    </div>
+    <div class="lcd"><i></i><div><b>Ferry Lights</b><span>Marlow Fen — Low Tide Hours</span><em></em></div></div>
+    <div class="ut">
+      <svg width="20" height="18" viewBox="0 0 20 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 1h12a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3h-5l-4 4v-4H4a3 3 0 0 1-3-3V4a3 3 0 0 1 3-3z"/><path d="M7 6v2M12 6v2" stroke-linecap="round"/></svg>
+      <svg class="on" width="20" height="14" viewBox="0 0 20 14" fill="currentColor"><circle cx="2" cy="2" r="1.6"/><circle cx="2" cy="7" r="1.6"/><circle cx="2" cy="12" r="1.6"/><rect x="6" y="1" width="14" height="2" rx="1"/><rect x="6" y="6" width="14" height="2" rx="1"/><rect x="6" y="11" width="14" height="2" rx="1"/></svg>
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5.5 15.5a8 8 0 1 1 9 0M7.6 12.8a4.6 4.6 0 1 1 4.8 0"/><path d="M10 12l4.5 6h-9z" fill="currentColor" stroke="none"/></svg>
+      <svg width="20" height="16" viewBox="0 0 20 16" fill="currentColor"><path d="M1 5h3l5-4v14l-5-4H1z"/><path d="M12 5a4 4 0 0 1 0 6M14.5 2.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    </div>
+  </div>
+</template>
+
+<template id="header-actions" data-name="Button · header actions, rest, hover, press and focus" data-w="600">
+  <style>
+    :host { display: block; background: var(--taste-ground); font-family: var(--taste-sans); color: var(--taste-ink); }
+    .grid { display: grid; grid-template-columns: 70px repeat(3, auto); justify-content: start; gap: 16px 18px; padding: 28px; align-items: center; }
+    .label { font-size: 12px; color: var(--taste-ink-soft); }
+    .set { display: flex; gap: 10px; }
+    button { height: 36px; border: 0; border-radius: 18px; background: var(--taste-fill); color: var(--taste-ink); display: grid; place-items: center; cursor: pointer; transition: background-color 120ms var(--taste-ease); }
+    .c { width: 36px; }
+    .p { width: 129px; font: 600 17px/1 var(--taste-sans); grid-auto-flow: column; gap: 6px; justify-content: center; }
+    button:hover, .is-hover button { background: #3a3a3a; }
+    button:active, .is-press button { background: #454545; }
+    button:focus-visible, .is-focus .p { outline: 2px solid var(--taste-accent); outline-offset: 2px; }
+    @media (prefers-reduced-motion: reduce) { button { transition: none; } }
+  </style>
+  <div class="grid">
+    <span class="label">rest</span>
+    <div class="set"><button class="c" type="button" aria-label="Shuffle">⤮</button><button class="p" type="button">▶ Play</button><button class="c" type="button" aria-label="Add">＋</button></div>
+    <span></span><span></span>
+    <span class="label">hover</span>
+    <div class="set is-hover"><button class="c" type="button" aria-label="Shuffle">⤮</button><button class="p" type="button">▶ Play</button><button class="c" type="button" aria-label="Add">＋</button></div>
+    <span></span><span></span>
+    <span class="label">press</span>
+    <div class="set is-press"><button class="c" type="button" aria-label="Shuffle">⤮</button><button class="p" type="button">▶ Play</button><button class="c" type="button" aria-label="Add">＋</button></div>
+    <span></span><span></span>
+    <span class="label">focus</span>
+    <div class="set is-focus"><button class="c" type="button" aria-label="Shuffle">⤮</button><button class="p" type="button">▶ Play</button><button class="c" type="button" aria-label="Add">＋</button></div>
+  </div>
+</template>
+
+<template id="sidebar" data-name="Sidebar · rows, selected, key and inactive window" data-w="480">
+  <style>
+    :host { display: block; background: var(--taste-ground); font-family: var(--taste-sans); }
+    .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: #000; }
+    nav { background: var(--taste-panel); padding: 14px 8px 18px; }
+    h4 { margin: 0 0 6px; padding: 0 6px; font: 600 12px/16px var(--taste-sans); color: var(--taste-ink-soft); }
+    .sec { margin: 14px 0 4px; padding: 0 8px; font: 600 11px/14px var(--taste-sans); color: var(--taste-ink-faint); }
+    a { display: flex; align-items: center; gap: 9px; height: 32px; padding: 0 9px; border-radius: 10px; font: 400 15px/20px var(--taste-sans); color: var(--taste-ink); text-decoration: none; }
+    a svg { flex: none; color: var(--g); }
+    a.sel { background: var(--s); font-weight: 600; color: #fff; }
+    a:focus-visible { outline: 2px solid var(--taste-accent); outline-offset: -2px; }
+    .key { --g: var(--taste-accent); --s: var(--taste-select); }
+    .idle { --g: #6a6a6a; --s: #333333; }
+    .idle a { color: #c8c8c8; }
+    .idle a.sel { color: var(--taste-ink); }
+  </style>
+  <div class="cols">
+    <nav class="key">
+      <h4>key window</h4>
+      <a href="#"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="5.5"/><path d="m12 12 4.5 4.5" stroke-linecap="round"/></svg>Search</a>
+      <a href="#"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M2 8 9 2l7 6v8H11v-5H7v5H2z"/></svg>Home</a>
+      <a href="#" class="sel"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="9" cy="9" r="1.4" fill="currentColor"/><path d="M6 6a4.2 4.2 0 0 0 0 6M12 6a4.2 4.2 0 0 1 0 6M3.6 3.6a7.6 7.6 0 0 0 0 10.8M14.4 3.6a7.6 7.6 0 0 1 0 10.8"/></svg>Radio</a>
+      <div class="sec">Library</div>
+      <a href="#"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="9" cy="9" r="7"/><path d="M9 4.5V9l3 2" stroke-linecap="round"/></svg>Recently Added</a>
+      <a href="#"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="5" width="12" height="11" rx="2"/><path d="M5 3h8M6.5 1h5" stroke-linecap="round"/></svg>Albums</a>
+    </nav>
+    <nav class="idle">
+      <h4>inactive window</h4>
+      <a href="#"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="5.5"/><path d="m12 12 4.5 4.5" stroke-linecap="round"/></svg>Search</a>
+      <a href="#" class="sel"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M2 8 9 2l7 6v8H11v-5H7v5H2z"/></svg>Home</a>
+      <a href="#"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="9" cy="9" r="1.4" fill="currentColor"/><path d="M6 6a4.2 4.2 0 0 0 0 6M12 6a4.2 4.2 0 0 1 0 6M3.6 3.6a7.6 7.6 0 0 0 0 10.8M14.4 3.6a7.6 7.6 0 0 1 0 10.8"/></svg>Radio</a>
+      <div class="sec">Library</div>
+      <a href="#"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="9" cy="9" r="7"/><path d="M9 4.5V9l3 2" stroke-linecap="round"/></svg>Recently Added</a>
+      <a href="#"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="5" width="12" height="11" rx="2"/><path d="M5 3h8M6.5 1h5" stroke-linecap="round"/></svg>Albums</a>
+    </nav>
+  </div>
+</template>
+
+<template id="track-row" data-name="List row · track, rest and hover" data-w="640">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); padding: 18px 24px; }
+    .label { font-size: 12px; color: var(--taste-ink-soft); margin: 6px 0 2px 46px; }
+    .r { display: grid; grid-template-columns: 16px 30px 1fr auto 34px; align-items: center; height: 46px; font: 400 14px/18px var(--taste-sans); position: relative; }
+    .r::after { content: ""; position: absolute; left: 46px; right: 0; bottom: 0; height: 1px; background: var(--taste-line); }
+    .n { color: var(--taste-ink-soft); text-align: center; font-variant-numeric: tabular-nums; }
+    .t { padding-left: 6px; }
+    .time { color: var(--taste-ink-soft); font-variant-numeric: tabular-nums; }
+    .more { color: var(--taste-ink-faint); text-align: right; font-weight: 700; letter-spacing: 1px; }
+    .dot { width: 5px; height: 5px; border-radius: 50%; background: #555; justify-self: center; }
+    .star { color: #e6c229; justify-self: center; font-size: 13px; }
+    .hover .more { color: #adadad; }
+  </style>
+  <div class="label">rest · a dot marks popular tracks</div>
+  <div class="r"><span class="dot"></span><span class="n">3</span><span class="t">The Long Grey Pier</span><span class="time">5:41</span><span class="more">···</span></div>
+  <div class="label">hover · no fill; a favourite star takes the gutter, ··· brightens</div>
+  <div class="r hover"><span class="star">☆</span><span class="n">3</span><span class="t">The Long Grey Pier</span><span class="time">5:41</span><span class="more">···</span></div>
+  <div class="label">playing · bars replace the number, title stays ink; a favourite keeps its star</div>
+  <div class="r"><span class="star">★</span><span class="n"><svg width="12" height="11" viewBox="0 0 12 11" fill="currentColor" style="color:var(--taste-ink)"><rect x="0" y="3" width="2" height="8" rx="1"/><rect x="3.3" y="0" width="2" height="11" rx="1"/><rect x="6.6" y="2" width="2" height="9" rx="1"/><rect x="9.9" y="4" width="2" height="7" rx="1"/></svg></span><span class="t">The Long Grey Pier</span><span class="time">5:41</span><span class="more">···</span></div>
+  <div class="label">playlist row · 34 art, title over album – artist</div>
+  <div class="r" style="height:56px;grid-template-columns:46px 30px 1fr auto 34px"><i style="width:34px;height:34px;border-radius:4px;background:linear-gradient(135deg,#7a4b8f,#e2795b)"></i><span class="n">1</span><span class="t">Ferry Lights<br><span style="color:var(--taste-ink-soft)">Low Tide Hours - Marlow Fen</span></span><span class="time">3:05</span><span class="more">···</span></div>
+</template>
+
+<template id="queue-panel" data-name="Panel · docked queue column" data-w="560" data-h="300">
+  <style>
+    :host { display: grid; grid-template-columns: 1fr 257px; height: 100%; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .content { padding: 24px; color: var(--taste-ink-soft); font: 400 13px/18px var(--taste-sans); }
+    aside { background: var(--taste-panel); box-shadow: inset 1px 0 0 #000; display: grid; grid-template-rows: auto auto 1fr; }
+    .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 8px 10px; }
+    .tabs span { height: 28px; border-radius: 14px; background: var(--taste-fill); display: grid; place-items: center; color: var(--taste-ink-soft); font-size: 15px; }
+    .tabs span.on { color: var(--taste-accent); }
+    header { display: flex; justify-content: space-between; align-items: baseline; padding: 6px 14px 10px; border-bottom: 1px solid var(--taste-line); }
+    header b { font: 700 15px/20px var(--taste-sans); }
+    header button { border: 0; background: none; padding: 0; font: 400 13px/16px var(--taste-sans); color: var(--taste-destructive); cursor: pointer; }
+    header button:focus-visible { outline: 2px solid var(--taste-accent); outline-offset: 2px; border-radius: 3px; }
+    .item { display: grid; grid-template-columns: 36px 1fr; gap: 10px; align-items: center; padding: 8px 14px; font: 400 13px/16px var(--taste-sans); }
+    .item i { width: 36px; height: 36px; border-radius: 4px; }
+    .item span { display: block; color: var(--taste-ink-soft); font-size: 12px; }
+  </style>
+  <div class="content">Content keeps its own width; the window grows to make room for the column.</div>
+  <aside>
+    <div class="tabs"><span class="on">∞</span><span>⤮</span></div>
+    <header><b>Continue Playing</b><button type="button">Clear</button></header>
+    <div>
+      <div class="item"><i style="background:linear-gradient(135deg,#1d5a5e,#9fd3b6)"></i><div>Kelp Garden<span>Marlow Fen</span></div></div>
+      <div class="item"><i style="background:linear-gradient(135deg,#5b2b2b,#e0a35f)"></i><div>Brass at Noon<span>Odile Park</span></div></div>
+      <div class="item"><i style="background:linear-gradient(135deg,#232a4f,#7c86d9)"></i><div>Signal Fires<span>The Low Hills</span></div></div>
+    </div>
+  </aside>
+</template>
+
+<template id="tile" data-name="Card · square tile and category tile" data-w="460">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); padding: 24px; }
+    .row { display: flex; gap: 14px; align-items: flex-start; }
+    .sq { width: 135px; }
+    .sq i { display: block; width: 135px; height: 135px; border-radius: 11px; background: #f2f2f2; position: relative; overflow: hidden; }
+    .sq i::after { content: "Drift"; position: absolute; inset: 0; display: grid; place-items: center; font: 800 34px/1 var(--taste-sans); color: #1a7a5a; letter-spacing: -0.02em; }
+    .sq p { margin: 6px 0 0; font: 400 13px/16px var(--taste-sans); }
+    .sq small { display: block; color: var(--taste-ink-soft); font-size: 12px; line-height: 15px; }
+    .cat { width: 240px; height: 135px; border-radius: 9px; position: relative; overflow: hidden; background: linear-gradient(160deg, #e2a443 0%, #c97b2a 100%); }
+    .cat::before { content: ""; position: absolute; right: 26px; bottom: -10px; width: 90px; height: 120px; border-radius: 45px 45px 10px 10px; background: rgba(60,30,5,.45); }
+    .cat b { position: absolute; left: 12px; bottom: 10px; font: 700 15px/18px var(--taste-sans); color: #fff; }
+  </style>
+  <div class="row">
+    <div class="sq"><i></i><p>Drift Radio<small>Live now</small></p></div>
+    <div class="cat"><b>Folk</b></div>
+  </div>
+</template>
+
+<template id="application" data-name="Application · sleep timer settings card" data-w="520">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); padding: 32px; }
+    h3 { margin: 0 0 4px; font: 700 17px/22px var(--taste-sans); }
+    p { margin: 0 0 18px; font: 400 13px/18px var(--taste-sans); color: var(--taste-ink-soft); }
+    .list { border-top: 1px solid var(--taste-line); }
+    label { display: grid; grid-template-columns: 1fr auto; align-items: center; height: 46px; border-bottom: 1px solid var(--taste-line); font: 400 14px/18px var(--taste-sans); cursor: pointer; }
+    label span { color: var(--taste-ink-soft); font-variant-numeric: tabular-nums; }
+    input { position: absolute; opacity: 0; }
+    .check { color: var(--taste-accent); font-weight: 600; margin-left: 10px; visibility: hidden; }
+    input:checked ~ .check { visibility: visible; }
+    label:has(input:focus-visible) .t { outline: 2px solid var(--taste-accent); outline-offset: 3px; border-radius: 3px; }
+    .acts { display: flex; gap: 10px; margin-top: 22px; }
+    button { height: 36px; border: 0; border-radius: 18px; background: var(--taste-fill); color: var(--taste-ink); padding: 0 18px; font: 600 15px/1 var(--taste-sans); cursor: pointer; transition: background-color 120ms var(--taste-ease); }
+    button:hover { background: #3a3a3a; }
+    button:active { background: #454545; }
+    button:focus-visible { outline: 2px solid var(--taste-accent); outline-offset: 2px; }
+    .link { background: none; padding: 0 4px; color: var(--taste-destructive); font-weight: 400; }
+    .link:hover { background: none; text-decoration: underline; }
+    @media (prefers-reduced-motion: reduce) { button { transition: none; } }
+  </style>
+  <h3>Sleep Timer</h3>
+  <p>Fade the music out and pause when the time runs out.</p>
+  <div class="list">
+    <label><span class="t" style="color:var(--taste-ink)">End of Current Song</span><span><input type="radio" name="sleep"><b class="check">✓</b></span></label>
+    <label><span class="t" style="color:var(--taste-ink)">15 Minutes</span><span><input type="radio" name="sleep"><b class="check">✓</b></span></label>
+    <label><span class="t" style="color:var(--taste-ink)">30 Minutes</span><span><input type="radio" name="sleep" checked><b class="check">✓</b></span></label>
+    <label><span class="t" style="color:var(--taste-ink)">1 Hour</span><span><input type="radio" name="sleep"><b class="check">✓</b></span></label>
+  </div>
+  <div class="acts"><button type="button">Start Timer</button><button class="link" type="button">Turn Off</button></div>
+</template>
+</body>
+</html>

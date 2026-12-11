@@ -2,8 +2,6 @@ import AppKit
 import Testing
 @testable import Kaset
 
-// MARK: - MiniPlayerWindowControllerTests
-
 @Suite("Mini player playback hosting", .serialized, .tags(.service))
 @MainActor
 struct MiniPlayerWindowControllerTests {
@@ -13,7 +11,7 @@ struct MiniPlayerWindowControllerTests {
     ])
     func miniaturizationTransfersPlaybackHosting(mode: PlayerService.MiniPlayerMode) {
         let playerService = PlayerService()
-        playerService.openMiniPlayer(mode: mode)
+        playerService.presentation.openMiniPlayer(mode: mode)
         let window = Self.makeWindow()
         let controller = MiniPlayerWindowController.makeTestInstance(window: window, playerService: playerService)
         defer { controller.close() }
@@ -45,7 +43,7 @@ struct MiniPlayerWindowControllerTests {
     @Test("Closing a minimized window clears its state and ignores late notifications")
     func closingMinimizedWindowClearsState() {
         let playerService = PlayerService()
-        playerService.openMiniPlayer()
+        playerService.presentation.openMiniPlayer()
         let window = Self.makeWindow()
         let controller = MiniPlayerWindowController.makeTestInstance(window: window, playerService: playerService)
         defer { controller.close() }
@@ -58,7 +56,7 @@ struct MiniPlayerWindowControllerTests {
         #expect(!playerService.isMiniPlayerMiniaturized)
         #expect(!playerService.shouldHostPlaybackInMiniPlayer)
 
-        playerService.openMiniPlayer()
+        playerService.presentation.openMiniPlayer()
         NotificationCenter.default.post(name: NSWindow.didMiniaturizeNotification, object: window)
         #expect(!playerService.isMiniPlayerMiniaturized)
         #expect(playerService.shouldHostPlaybackInMiniPlayer)
@@ -75,8 +73,6 @@ struct MiniPlayerWindowControllerTests {
         return window
     }
 }
-
-// MARK: - MiniPlayerTestWindow
 
 @MainActor
 private final class MiniPlayerTestWindow: NSWindow {

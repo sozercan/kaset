@@ -1,141 +1,74 @@
 import SwiftUI
 
-// MARK: - NavigationDestinationsModifier
-
-/// View modifier that adds common navigation destinations for Playlist, Artist, MoodCategory, and TopSongsDestination.
-/// Note: Lyrics sidebar is handled globally in MainWindow, outside the NavigationSplitView.
-struct NavigationDestinationsModifier: ViewModifier {
-    let client: any YTMusicClientProtocol
-    let playerBarNavigationAction: PlayerBarNavigationAction
-    @Environment(\.libraryViewModel) private var libraryViewModel: LibraryViewModel?
+struct PlaylistDetailScreen: View {
+    let playlist: Playlist
+    let viewModel: PlaylistDetailViewModel
     @Environment(\.usesLegacyMacOS15UI) private var usesLegacyMacOS15UI
 
-    // swiftlint:disable:next function_body_length
+    var body: some View {
+        if !self.usesLegacyMacOS15UI, #available(macOS 26.0, *) {
+            PlaylistDetailView(playlist: self.playlist, viewModel: self.viewModel)
+        } else {
+            SimplePlaylistDetailView(playlist: self.playlist, viewModel: self.viewModel)
+        }
+    }
+}
+
+struct NavigationDestinationsModifier: ViewModifier {
+    let client: any YTMusicClientProtocol
+    @Environment(\.libraryViewModel) private var libraryViewModel
+    @Environment(\.navigationSwipeBackAction) private var swipeBackAction
+    @Environment(\.playerBarNavigationAction) private var playerBarNavigationAction
+
     func body(content: Content) -> some View {
         content
-            .navigationDestination(for: Playlist.self) { playlist in
-                // Check if this is a mood/genre category disguised as a playlist
-                if playlist.resolvedMoodCategoryEndpoint != nil {
-                    if let parsed = playlist.resolvedMoodCategoryEndpoint {
-                        let category = MoodCategory(
-                            browseId: parsed.browseId,
-                            params: parsed.params,
-                            title: playlist.title
-                        )
-                        MoodCategoryDetailView(
-                            viewModel: MoodCategoryViewModel(
-                                category: category,
-                                client: self.client
-                            )
-                        )
-                    } else {
-                        // Fallback - shouldn't happen
-                        if !self.usesLegacyMacOS15UI, #available(macOS 26.0, *) {
-                            PlaylistDetailView(
-                                playlist: playlist,
-                                viewModel: PlaylistDetailViewModel(
-                                    playlist: playlist,
-                                    client: self.client
-                                ),
-                                playerBarNavigationAction: self.playerBarNavigationAction
-                            )
-                            .environment(\.libraryViewModel, self.libraryViewModel)
-                        } else {
-                            SimplePlaylistDetailView(
-                                playlist: playlist,
-                                viewModel: PlaylistDetailViewModel(
-                                    playlist: playlist,
-                                    client: self.client
-                                ),
-                                playerBarNavigationAction: self.playerBarNavigationAction
-                            )
-                            .environment(\.libraryViewModel, self.libraryViewModel)
-                        }
-                    }
-                } else {
-                    if !self.usesLegacyMacOS15UI, #available(macOS 26.0, *) {
-                        PlaylistDetailView(
-                            playlist: playlist,
-                            viewModel: PlaylistDetailViewModel(
-                                playlist: playlist,
-                                client: self.client
-                            ),
-                            playerBarNavigationAction: self.playerBarNavigationAction
-                        )
-                        .environment(\.libraryViewModel, self.libraryViewModel)
-                    } else {
-                        SimplePlaylistDetailView(
-                            playlist: playlist,
-                            viewModel: PlaylistDetailViewModel(
-                                playlist: playlist,
-                                client: self.client
-                            ),
-                            playerBarNavigationAction: self.playerBarNavigationAction
-                        )
-                        .environment(\.libraryViewModel, self.libraryViewModel)
-                    }
-                }
-            }
-            .navigationDestination(for: MoodCategory.self) { (category: MoodCategory) in
-                MoodCategoryDetailView(
-                    viewModel: MoodCategoryViewModel(
-                        category: category,
-                        client: self.client
-                    )
-                )
-            }
+            .navigationDestination(for: Playlist.self) { self.destination(self.playlist($0)) }
+            .navigationDestination(for: MoodCategory.self) { self.destination(self.mood($0)) }
             .navigationDestination(for: Artist.self) { artist in
-                ArtistDetailView(
+                self.destination(ArtistDetailView(
                     artist: artist,
-                    viewModel: ArtistDetailViewModel(
-                        artist: artist,
-                        client: self.client,
-                        libraryViewModel: self.libraryViewModel
-                    ),
-                    playerBarNavigationAction: self.playerBarNavigationAction
-                )
-            }
-            .navigationDestination(for: TopSongsDestination.self) { destination in
-                TopSongsView(viewModel: TopSongsViewModel(
-                    destination: destination,
-                    client: self.client
+                    viewModel: ArtistDetailViewModel(artist: artist, client: self.client, libraryViewModel: self.libraryViewModel)
                 ))
             }
-            .navigationDestination(for: PodcastShow.self) { [libraryViewModel] show in
-                PodcastShowView(show: show, client: self.client)
-                    .environment(\.libraryViewModel, libraryViewModel)
+            .navigationDestination(for: TopSongsDestination.self) {
+                self.destination(TopSongsView(viewModel: PagedViewModel(topSongs: $0, client: self.client)))
             }
-            .navigationDestination(for: ArtistSeeAllDestination.self) { destination in
-                switch destination.endpoint.pageType {
-                case .discography:
-                    ArtistDiscographyView(viewModel: ArtistDiscographyViewModel(
-                        destination: destination,
-                        client: self.client
-                    ))
-                case .artist:
-                    ArtistEpisodesListView(viewModel: ArtistEpisodesListViewModel(
-                        destination: destination,
-                        client: self.client
-                    ))
-                case .playlist:
-                    // Playlist destinations route through the `Playlist` value
-                    // instead of `ArtistSeeAllDestination`, so this branch is
-                    // structurally unreachable. Fall back gracefully.
-                    EmptyView()
-                }
-            }
+            .navigationDestination(for: PodcastShow.self) { self.destination(PodcastShowView(show: $0, client: self.client)) }
+            .navigationDestination(for: ArtistSeeAllDestination.self) { self.destination(self.seeAll($0)) }
+    }
+
+    private func destination(_ page: some View) -> some View {
+        page
+            .environment(\.libraryViewModel, self.libraryViewModel)
+            .navigationSwipeBackTarget(self.swipeBackAction)
+            .environment(\.playerBarNavigationAction, self.playerBarNavigationAction)
+    }
+
+    @ViewBuilder
+    private func playlist(_ playlist: Playlist) -> some View {
+        if let endpoint = playlist.resolvedMoodCategoryEndpoint {
+            self.mood(MoodCategory(browseId: endpoint.browseId, params: endpoint.params, title: playlist.title))
+        } else {
+            PlaylistDetailScreen(playlist: playlist, viewModel: PlaylistDetailViewModel(playlist: playlist, client: self.client))
+        }
+    }
+
+    private func mood(_ category: MoodCategory) -> some View {
+        MoodCategoryDetailView(viewModel: PagedViewModel(category: category, client: self.client))
+    }
+
+    @ViewBuilder
+    private func seeAll(_ destination: ArtistSeeAllDestination) -> some View {
+        switch destination.endpoint.pageType {
+        case .discography: ArtistDiscographyView(viewModel: PagedViewModel(discography: destination, client: self.client))
+        case .artist: ArtistEpisodesListView(viewModel: PagedViewModel(episodes: destination, client: self.client))
+        case .playlist: EmptyView()
+        }
     }
 }
 
 extension View {
-    /// Adds common navigation destinations for Playlist, Artist, MoodCategory, and TopSongsDestination.
-    func navigationDestinations(
-        client: any YTMusicClientProtocol,
-        playerBarNavigationAction: PlayerBarNavigationAction = .disabled
-    ) -> some View {
-        modifier(NavigationDestinationsModifier(
-            client: client,
-            playerBarNavigationAction: playerBarNavigationAction
-        ))
+    func navigationDestinations(client: any YTMusicClientProtocol) -> some View {
+        modifier(NavigationDestinationsModifier(client: client))
     }
 }

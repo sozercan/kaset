@@ -1,205 +1,169 @@
+import CoreAudio
 import Foundation
 import Testing
 @testable import Kaset
 
-/// Tests for `BiquadFilter`. These exercise the DSP path directly so we can
-/// verify coefficient correctness, parameter slewing and stability without
-/// involving Core Audio.
 @Suite(.tags(.service))
 struct BiquadFilterTests {
-    // MARK: - Helpers
+    enum Shape: Sendable {
+        case flat
+        case peaking(Float, Float)
+        case lowShelf(Float, Float)
+        case highShelf(Float, Float)
 
-    private static let sampleRate: Float = 48000
-
-    /// Drives a freshly configured filter with `frameCount` samples of the
-    /// chosen test signal and returns the output, also reporting the peak
-    /// absolute value. Long-enough runs let the slewing one-pole settle and
-    /// give the steady-state response.
-    private static func steadyStatePeak(
-        configure: (BiquadFilter) -> Void,
-        signal: (Int) -> Float,
-        frameCount: Int = 8192
-    ) -> Float {
-        let filter = BiquadFilter()
-        configure(filter)
-
-        let buffer = UnsafeMutablePointer<Float>.allocate(capacity: frameCount)
-        defer { buffer.deallocate() }
-        for index in 0 ..< frameCount {
-            buffer[index] = signal(index)
+        func make() -> BiquadFilter {
+            let (band, gain): (EQBand, Float) = switch self {
+            case .flat: (EQBand(frequencyHz: 1000, q: 1, type: .peaking), 0)
+            case let .peaking(hz, gain): (EQBand(frequencyHz: hz, q: 1, type: .peaking), gain)
+            case let .lowShelf(hz, gain): (EQBand(frequencyHz: hz, q: 0.71, type: .lowShelf), gain)
+            case let .highShelf(hz, gain): (EQBand(frequencyHz: hz, q: 0.71, type: .highShelf), gain)
+            }
+            let filter = BiquadFilter(band: band)
+            filter.configure(gainDB: gain, sampleRate: BiquadFilterTests.sampleRate)
+            return filter
         }
-        filter.processMono(samples: buffer, frameCount: frameCount)
+    }
 
-        // Inspect only the last quarter — by then the smoothing one-pole has
-        // settled and we're reading the genuine steady-state response.
-        let analysisStart = frameCount * 3 / 4
-        var peak: Float = 0
-        for index in analysisStart ..< frameCount {
-            peak = max(peak, abs(buffer[index]))
+    struct ResponseCase: Sendable, CustomTestStringConvertible {
+        let shape: Shape
+        let signalHz: Float
+        let peak: ClosedRange<Float>
+        var testDescription: String {
+            "\(self.shape) @ \(self.signalHz) Hz"
         }
-        return peak
     }
 
-    private static func sine(frequencyHz: Float, sampleRate: Float) -> (Int) -> Float {
-        let omega = 2 * Float.pi * frequencyHz / sampleRate
-        return { index in sinf(omega * Float(index)) }
+    static let sampleRate: Float = 48000
+
+    static let responses = [
+        ResponseCase(shape: .flat, signalHz: 1000, peak: 0.99 ... 1.01),
+        ResponseCase(shape: .peaking(1000, 6), signalHz: 1000, peak: 1.7 ... 2.3),
+        ResponseCase(shape: .peaking(1000, -6), signalHz: 1000, peak: 0.4 ... 0.6),
+        ResponseCase(shape: .peaking(60, 12), signalHz: 8000, peak: 0.85 ... 1.15),
+        ResponseCase(shape: .lowShelf(200, 6), signalHz: 60, peak: 1.6 ... 2.2),
+        ResponseCase(shape: .lowShelf(200, 12), signalHz: 8000, peak: 0.85 ... 1.15),
+        ResponseCase(shape: .highShelf(5000, 6), signalHz: 12000, peak: 1.6 ... 2.2),
+        ResponseCase(shape: .highShelf(5000, 12), signalHz: 100, peak: 0.9 ... 1.1),
+    ]
+
+    static func sine(_ hz: Float, count: Int) -> [Float] {
+        let omega = 2 * Float.pi * hz / self.sampleRate
+        return (0 ..< count).map { sinf(omega * Float($0)) }
     }
 
-    // MARK: - Default state
-
-    @Test("Default coefficients pass the signal through unchanged")
-    func defaultIsUnityGain() {
-        let peak = Self.steadyStatePeak(
-            configure: { _ in },
-            signal: Self.sine(frequencyHz: 1000, sampleRate: Self.sampleRate)
-        )
-        // Allow a tiny bit of headroom for floating-point round-off.
-        #expect(abs(peak - 1) < 0.01)
+    static func filtered(_ filter: BiquadFilter, _ channels: [Float]...) -> [[Float]] {
+        var left = channels[0]
+        var right = channels.dropFirst().first ?? []
+        let stereo = channels.count > 1
+        left.withUnsafeMutableBufferPointer { leftBuffer in
+            right.withUnsafeMutableBufferPointer { rightBuffer in
+                guard let base = leftBuffer.baseAddress else { return }
+                filter.process(base, stereo ? rightBuffer.baseAddress : nil, frameCount: leftBuffer.count)
+            }
+        }
+        return stereo ? [left, right] : [left]
     }
 
-    // MARK: - Peaking EQ
-
-    @Test("Peaking EQ at +6 dB roughly doubles the on-centre amplitude")
-    func peakingEQBoostsCentreFrequency() {
-        let peak = Self.steadyStatePeak(
-            configure: {
-                $0.setPeakingEQ(frequency: 1000, q: 1.0, gainDB: 6, sampleRate: Self.sampleRate)
-            },
-            signal: Self.sine(frequencyHz: 1000, sampleRate: Self.sampleRate)
-        )
-        // +6 dB is a 2x amplitude boost — within ±15% of expected after slew.
-        #expect(peak > 1.7 && peak < 2.3)
+    @Test("Each filter shape produces the expected steady-state gain", arguments: Self.responses)
+    func frequencyResponse(_ testCase: ResponseCase) {
+        let output = Self.filtered(testCase.shape.make(), Self.sine(testCase.signalHz, count: 8192))[0]
+        let peak = output.suffix(2048).map(abs).max() ?? 0
+        #expect(testCase.peak.contains(peak))
     }
-
-    @Test("Peaking EQ at −6 dB roughly halves the on-centre amplitude")
-    func peakingEQCutsCentreFrequency() {
-        let peak = Self.steadyStatePeak(
-            configure: {
-                $0.setPeakingEQ(frequency: 1000, q: 1.0, gainDB: -6, sampleRate: Self.sampleRate)
-            },
-            signal: Self.sine(frequencyHz: 1000, sampleRate: Self.sampleRate)
-        )
-        // −6 dB ≈ 0.5 amplitude.
-        #expect(peak > 0.4 && peak < 0.6)
-    }
-
-    @Test("Peaking EQ leaves a far-away frequency untouched")
-    func peakingEQNarrowEnoughToSpareDistantBands() {
-        let peak = Self.steadyStatePeak(
-            configure: {
-                $0.setPeakingEQ(frequency: 60, q: 1.0, gainDB: 12, sampleRate: Self.sampleRate)
-            },
-            signal: Self.sine(frequencyHz: 8000, sampleRate: Self.sampleRate)
-        )
-        // 8 kHz is 7 octaves above a 60 Hz peaking band — the boost should
-        // not noticeably reach it. Allow ~1 dB skirt residue.
-        #expect(abs(peak - 1) < 0.15)
-    }
-
-    // MARK: - Shelving
-
-    @Test("Low-shelf boost lifts a sub-centre frequency")
-    func lowShelfBoostsBelowCentre() {
-        let peak = Self.steadyStatePeak(
-            configure: {
-                $0.setLowShelf(frequency: 200, slope: 0.71, gainDB: 6, sampleRate: Self.sampleRate)
-            },
-            signal: Self.sine(frequencyHz: 60, sampleRate: Self.sampleRate)
-        )
-        // 60 Hz is well below the 200 Hz shelf knee — should be boosted
-        // close to the full +6 dB (≈ 2.0×).
-        #expect(peak > 1.6 && peak < 2.2)
-    }
-
-    @Test("Low-shelf leaves a high frequency unchanged")
-    func lowShelfDoesNotAffectHighFrequencies() {
-        let peak = Self.steadyStatePeak(
-            configure: {
-                $0.setLowShelf(frequency: 200, slope: 0.71, gainDB: 12, sampleRate: Self.sampleRate)
-            },
-            signal: Self.sine(frequencyHz: 8000, sampleRate: Self.sampleRate)
-        )
-        // The shelf transitions through its full +12 dB → 0 dB rolloff well
-        // before 8 kHz, but allow a ~1 dB residual ripple from the slope.
-        #expect(abs(peak - 1) < 0.15)
-    }
-
-    @Test("High-shelf boost lifts a super-centre frequency")
-    func highShelfBoostsAboveCentre() {
-        let peak = Self.steadyStatePeak(
-            configure: {
-                $0.setHighShelf(frequency: 5000, slope: 0.71, gainDB: 6, sampleRate: Self.sampleRate)
-            },
-            signal: Self.sine(frequencyHz: 12000, sampleRate: Self.sampleRate)
-        )
-        #expect(peak > 1.6 && peak < 2.2)
-    }
-
-    @Test("High-shelf leaves a low frequency unchanged")
-    func highShelfDoesNotAffectLowFrequencies() {
-        let peak = Self.steadyStatePeak(
-            configure: {
-                $0.setHighShelf(frequency: 5000, slope: 0.71, gainDB: 12, sampleRate: Self.sampleRate)
-            },
-            signal: Self.sine(frequencyHz: 100, sampleRate: Self.sampleRate)
-        )
-        #expect(abs(peak - 1) < 0.1)
-    }
-
-    // MARK: - Stability
 
     @Test("Extreme gains stay numerically stable over a long run")
     func extremeGainStaysStable() {
-        let frameCount = 48000
-        let buffer = UnsafeMutablePointer<Float>.allocate(capacity: frameCount)
-        defer { buffer.deallocate() }
-        let sineGen = Self.sine(frequencyHz: 1000, sampleRate: Self.sampleRate)
-        for index in 0 ..< frameCount {
-            buffer[index] = sineGen(index)
-        }
-
-        let filter = BiquadFilter()
-        filter.setPeakingEQ(frequency: 1000, q: 1.0, gainDB: 12, sampleRate: Self.sampleRate)
-        filter.processMono(samples: buffer, frameCount: frameCount)
-
-        // No NaN, no infinite — pole/zero placement remained inside the unit
-        // circle for the whole run.
-        for index in 0 ..< frameCount {
-            #expect(buffer[index].isFinite)
-        }
+        let output = Self.filtered(Shape.peaking(1000, 12).make(), Self.sine(1000, count: 48000))[0]
+        let finite = output.allSatisfy(\.isFinite)
+        #expect(finite)
     }
 
-    // MARK: - Stereo independence
+    @Test("Stereo channels share coefficients but not state")
+    func stereoMatchesMonoPerChannel() {
+        let signal = Self.sine(1000, count: 4096)
+        let stereo = Self.filtered(Shape.peaking(1000, 6).make(), signal, Array(repeating: 0, count: signal.count))
+        let mono = Self.filtered(Shape.peaking(1000, 6).make(), signal)[0]
+        #expect(stereo[0] == mono)
+        #expect(stereo[1].allSatisfy { abs($0) < 1e-6 })
+        #expect((stereo[0].suffix(1024).map(abs).max() ?? 0) > 1.5)
+    }
 
-    @Test("Stereo channels use independent state (no L↔R bleed)")
-    func stereoChannelsAreIndependent() {
-        let frameCount = 4096
-        let leftBuffer = UnsafeMutablePointer<Float>.allocate(capacity: frameCount)
-        let rightBuffer = UnsafeMutablePointer<Float>.allocate(capacity: frameCount)
+    @Test("Filters publish the latest coefficients", arguments: [6, -6] as [Float])
+    func filterPublishesLatestTargets(gain: Float) {
+        let filter = Shape.peaking(1000, -gain).make()
+        filter.configure(gainDB: gain, sampleRate: Self.sampleRate)
+        #expect(filter.target.withLock { $0 } == Shape.peaking(1000, gain).make().target.withLock { $0 })
+    }
+
+    @Test("Rendering while a publish holds the lock keeps the last coefficients instead of blocking")
+    func contendedRenderKeepsLatest() {
+        let signal = Self.sine(1000, count: 4096)
+        let reference = Shape.peaking(1000, 6).make()
+        let contended = Shape.peaking(1000, 6).make()
+        _ = Self.filtered(reference, signal)
+        _ = Self.filtered(contended, signal)
+        let flat = Shape.flat.make().target.withLock { $0 }
+        let output = contended.target.withLockUnchecked { target in
+            target = flat
+            return Self.filtered(contended, signal)
+        }
+        #expect(output == Self.filtered(reference, signal))
+    }
+}
+
+struct EqualizerRenderTests {
+    static func settings(enabled: Bool, gainDB: Float) -> EQSettings {
+        EQSettings(isEnabled: enabled, preampDB: 3, bandGainsDB: Array(repeating: gainDB, count: EQBand.defaultBands.count), preset: .custom)
+    }
+
+    static func render(_ engine: EqualizerAudioEngine, channels: Int, blocks: Int) -> [[Float]] {
+        let frames = 256
+        let dry = BiquadFilterTests.sine(1000, count: frames).map { $0 * 0.5 }
+        let pointers = (0 ..< channels * 2).map { _ in UnsafeMutablePointer<Float>.allocate(capacity: frames) }
+        let inList = AudioBufferList.allocate(maximumBuffers: channels)
+        let outList = AudioBufferList.allocate(maximumBuffers: channels)
         defer {
-            leftBuffer.deallocate()
-            rightBuffer.deallocate()
+            pointers.forEach { $0.deallocate() }
+            free(inList.unsafeMutablePointer)
+            free(outList.unsafeMutablePointer)
         }
-        let sineGen = Self.sine(frequencyHz: 1000, sampleRate: Self.sampleRate)
-        for index in 0 ..< frameCount {
-            leftBuffer[index] = sineGen(index)
-            rightBuffer[index] = 0 // silent right channel
+        let bytes = UInt32(frames * MemoryLayout<Float>.size)
+        for channel in 0 ..< channels {
+            inList[channel] = AudioBuffer(mNumberChannels: 1, mDataByteSize: bytes, mData: pointers[channel])
+            outList[channel] = AudioBuffer(mNumberChannels: 1, mDataByteSize: bytes, mData: pointers[channels + channel])
         }
+        for _ in 0 ..< blocks {
+            pointers.prefix(channels).forEach { $0.update(from: dry, count: frames) }
+            engine.performRender(input: inList.unsafePointer, output: outList.unsafeMutablePointer, frameCount: frames)
+        }
+        return pointers.suffix(channels).map { output in (0 ..< frames).map { output[$0] - dry[$0] } }
+    }
 
-        let filter = BiquadFilter()
-        filter.setPeakingEQ(frequency: 1000, q: 1.0, gainDB: 6, sampleRate: Self.sampleRate)
-        filter.processNonInterleavedStereo(
-            left: leftBuffer,
-            right: rightBuffer,
-            frameCount: frameCount
-        )
+    @Test("Render publishes the latest parameters")
+    func publishesParameters() {
+        let engine = EqualizerAudioEngine()
+        let settings = Self.settings(enabled: false, gainDB: -6)
+        engine.apply(settings: settings)
+        #expect(engine.parameters.withLock { $0 } == .init(preampLinear: powf(10, (settings.preampDB + settings.autoTrimDB) / 20), wetMixTarget: 0))
+    }
 
-        // Right channel was silent in, must stay silent out.
-        let rightPeak = (0 ..< frameCount).map { abs(rightBuffer[$0]) }.max() ?? 0
-        #expect(rightPeak < 1e-6)
+    @Test("Disabled EQ crossfades to the dry signal", arguments: [1, 2])
+    func disabledIsDry(channels: Int) {
+        let engine = EqualizerAudioEngine()
+        engine.apply(settings: Self.settings(enabled: false, gainDB: 6))
+        let delta = Self.render(engine, channels: channels, blocks: 200)
+        #expect(delta.allSatisfy { $0.allSatisfy { abs($0) < 1e-4 } })
+        #expect(engine.hasObservedAudio)
+    }
 
-        // Left channel still produced output.
-        let leftPeak = (frameCount * 3 / 4 ..< frameCount).map { abs(leftBuffer[$0]) }.max() ?? 0
-        #expect(leftPeak > 1.5)
+    @Test("Enabled EQ changes the signal and stays finite", arguments: [1, 2])
+    func enabledIsWet(channels: Int) {
+        let engine = EqualizerAudioEngine()
+        engine.apply(settings: Self.settings(enabled: true, gainDB: 6))
+        let delta = Self.render(engine, channels: channels, blocks: 200)
+        let finite = delta.allSatisfy { $0.allSatisfy(\.isFinite) }
+        #expect(finite)
+        #expect(delta.allSatisfy { ($0.map(abs).max() ?? 0) > 0.05 })
+        #expect(channels == 1 || delta[0] == delta[1])
     }
 }
