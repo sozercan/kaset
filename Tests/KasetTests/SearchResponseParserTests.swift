@@ -46,7 +46,7 @@ struct SearchResponseParserTests {
         let video = try #require(response.videos.first)
         #expect(video.videoId == "official-source-video")
         #expect(video.musicVideoType == .officialSourceMusic)
-        #expect(video.hasVideo == nil)
+        #expect(video.hasVideo != true)
     }
 
     @Test("Mixed search parses podcast shows and episodes")

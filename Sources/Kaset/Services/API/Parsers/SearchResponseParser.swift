@@ -205,7 +205,7 @@ enum SearchResponseParser {
             thumbnailURL: renderer.thumbnailURL,
             videoId: videoId,
             isPlayable: renderer.isPlayable,
-            hasVideo: type?.hasVideoContent == true ? true : nil,
+            hasVideo: type?.hasVideoContent,
             musicVideoType: type,
             isExplicit: renderer.isExplicit
         )
