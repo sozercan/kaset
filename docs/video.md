@@ -201,8 +201,8 @@ Track becomes current (MusicTransport.begin)
     ├── updateVideoAvailability(Song.hasVideoContent)
     │   (musicVideoType when known, otherwise Song.hasVideo)
     │
-    └── Song has no feedback tokens (no next-endpoint metadata yet)
-        └── fetchSongMetadata() once for that track
+    └── Song lacks feedback tokens, a known like status, or video metadata
+        └── fetchSongMetadata() for that play
             └── musicVideoType parsed
                 └── updateVideoAvailability() called again
 ```

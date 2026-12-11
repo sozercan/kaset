@@ -27,6 +27,10 @@ final class CurrentTrackLibrary {
         self.player.songLikeStatusManager
     }
 
+    func needsPlaybackMetadata(_ track: Song) -> Bool {
+        track.feedbackTokens == nil || self.manager.status(for: track) == nil || (track.musicVideoType == nil && track.hasVideo == nil)
+    }
+
     var canPerformAccountMutation: Bool {
         self.player.authService?.hasPersonalAccount ?? false
     }

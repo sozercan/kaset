@@ -67,6 +67,7 @@ final class YouTubeWatchCoordinator: NSObject, WKNavigationDelegate, WKScriptMes
         self.navigation = nil
         webView.stopLoading()
         webView.evaluateJavaScript(Helpers.mediaSuppressionScript, completionHandler: nil)
+        webView.pauseAllMediaPlayback(completionHandler: nil)
         self.installScripts(on: webView)
     }
 

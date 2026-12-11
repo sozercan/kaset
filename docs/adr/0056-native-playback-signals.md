@@ -37,8 +37,9 @@ rejects by load token, and WebKit's `pauseAllMediaPlayback(completionHandler:)`.
   reads only `currentTrackHasVideo`.
 - Like status comes from the like-status cache, the song's parsed `likeStatus`, and
   `fetchSongMetadata`. `MusicTransport` already fetches `next` metadata once for any track that
-  becomes current without feedback tokens, including gapless queue handoffs, so no new request
-  path is needed.
+  becomes current without feedback tokens, including gapless queue handoffs. It now also fetches
+  when a track has tokens but no known like status or video metadata, which the page used to
+  correct.
 
 ### Synced lyrics timing
 

@@ -11,7 +11,7 @@ struct NativePlaybackMetadataTests {
         self.harness.player
     }
 
-    private static func song(_ id: String, type: MusicVideoType?, hasVideo: Bool = false, likeStatus: LikeStatus? = nil) -> Song {
+    private static func song(_ id: String, type: MusicVideoType?, hasVideo: Bool = false, likeStatus: LikeStatus? = .indifferent) -> Song {
         var song = TestFixtures.makeSong(id: id, duration: 200)
         song.musicVideoType = type
         song.hasVideo = hasVideo ? true : nil
@@ -81,6 +81,30 @@ struct NativePlaybackMetadataTests {
         #expect(self.player.currentIndex == 2)
         #expect(self.player.currentTrackHasVideo)
         #expect(self.harness.client.playback.getSongVideoIds == ["a"])
+    }
+
+    @Test("A track with feedback tokens but no known like status fetches it once")
+    func missingLikeStatusIsFetched() async {
+        defer { self.harness.tearDown() }
+        self.harness.client.playback.songResponses["unrated"] = Self.song("unrated", type: .atv, likeStatus: .like)
+        await self.player.playQueue([Self.song("unrated", type: .atv, likeStatus: nil), Self.song("rated", type: .atv)], startingAt: 0)
+        #expect(await eventually { self.player.currentTrackLikeStatus == .like })
+
+        await self.player.next()
+        await self.player.playFromQueue(at: 0)
+
+        #expect(self.player.currentTrackLikeStatus == .like)
+        #expect(self.harness.client.playback.getSongVideoIds == ["unrated"])
+    }
+
+    @Test("A track with account metadata but no video metadata fetches it")
+    func missingVideoMetadataIsFetched() async {
+        defer { self.harness.tearDown() }
+        self.harness.client.playback.songResponses["untyped"] = Self.song("untyped", type: .omv)
+        await self.player.playQueue([Self.song("untyped", type: nil)], startingAt: 0)
+
+        #expect(await eventually { self.player.currentTrackHasVideo })
+        #expect(self.harness.client.playback.getSongVideoIds == ["untyped"])
     }
 
     @Test("A gapless handoff to a track without account metadata fetches its like and video state")

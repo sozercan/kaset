@@ -128,7 +128,7 @@ matches Kaset's queue or whether YouTube autoplay needs to be corrected.
 
 Like status and video availability are not read from the page. Swift takes them
 from the current track's API metadata and fetches it from the `next` endpoint when
-a track starts without feedback tokens. Synced-lyrics highlighting extrapolates
+a track starts without feedback tokens, a known like status, or video metadata. Synced-lyrics highlighting extrapolates
 from accepted `STATE_UPDATE` samples in `SyncedLyricsTimeline` instead of polling
 the page. See [ADR-0056](adr/0056-native-playback-signals.md).
 
