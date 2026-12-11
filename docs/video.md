@@ -187,7 +187,7 @@ The `MusicVideoType` enum classifies content:
 | `MUSIC_VIDEO_TYPE_UGC` | `.ugc` | ❌ No (user-generated placeholder) |
 | `MUSIC_VIDEO_TYPE_PODCAST_EPISODE` | `.podcastEpisode` | ❌ No |
 
-Only Official Music Videos (OMV) have actual video content. ATV tracks show a static album art "video" unless YouTube Music links them to an OMV: the `next` row is then a `playlistPanelVideoWrapperRenderer` whose `counterpart` is the OMV, the parser sets `Song.hasVideo = true`, and video mode switches the page to that video.
+Only Official Music Videos (OMV) have actual video content. ATV tracks show a static album art "video."
 
 **Files**:
 - [Sources/Kaset/Models/MusicVideoType.swift](../Sources/Kaset/Models/MusicVideoType.swift) — Enum definition with `hasVideoContent` property
@@ -199,9 +199,9 @@ Only Official Music Videos (OMV) have actual video content. ATV tracks show a st
 ```
 Track becomes current (MusicTransport.begin)
     ├── updateVideoAvailability(Song.hasVideoContent)
-    │   (OMV, or an ATV with a linked OMV)
+    │   (musicVideoType when known, otherwise Song.hasVideo)
     │
-    └── Song has no feedback tokens or an unknown linked-video state
+    └── Song has no feedback tokens (no next-endpoint metadata yet)
         └── fetchSongMetadata() once for that track
             └── musicVideoType parsed
                 └── updateVideoAvailability() called again

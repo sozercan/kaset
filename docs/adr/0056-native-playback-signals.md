@@ -11,9 +11,8 @@ The hidden YouTube Music WebView reported more than playback state:
 
 - **Video availability.** Every `STATE_UPDATE` scanned every button on the page
   (`querySelectorAll('tp-yt-paper-button, button, [role="button"]')` plus `textContent`) for a
-  "Song"/"Video" toggle. The scan ran on every state update and only matched the English labels.
-  The toggle appears for official music videos and for audio-track (`ATV`) songs that YouTube Music
-  links to an official music video; video mode clicks it to switch to that video.
+  "Song"/"Video" toggle. The scan ran on every state update, only matched the English labels, and
+  also matched audio-track (`ATV`) songs that have a companion video.
 - **Like status.** The observer read the player bar's like renderer or toggle buttons. The selectors
   break whenever YouTube redesigns the player bar.
 - **Synced lyrics timing.** While a lyrics view was open, an in-page `setTimeout` loop (up to every
@@ -32,17 +31,14 @@ rejects by load token, and WebKit's `pauseAllMediaPlayback(completionHandler:)`.
 - `STATE_UPDATE` no longer carries `hasVideo` or `likeStatus`. The button scan, the like scraping
   and their selectors are gone, and the player-bar mutation observer no longer watches
   `like-status` or `aria-pressed`.
-- The `next` parsers record the linked video natively: a queue row wrapped in
-  `playlistPanelVideoWrapperRenderer` whose `counterpart` is an `OMV` sets `Song.hasVideo = true`,
-  and any other `next` row sets it to `false`. `hasVideo == nil` therefore means the linked-video
-  state is unknown.
-- `MusicTransport.begin` sets `currentTrackHasVideo` from `Song.hasVideoContent`: the track is an
-  `OMV`, or `hasVideo` is true. The Video button reads only `currentTrackHasVideo`.
+- `MusicTransport.begin` sets `currentTrackHasVideo` from `Song.hasVideoContent`:
+  `musicVideoType.hasVideoContent` when the type is known, otherwise `Song.hasVideo`. Only official
+  music videos (`OMV`) enable the Video button, as documented in `docs/video.md`, and the button
+  reads only `currentTrackHasVideo`.
 - Like status comes from the like-status cache, the song's parsed `likeStatus`, and
-  `fetchSongMetadata`. `MusicTransport` fetches `next` metadata once for any track that becomes
-  current without feedback tokens or with an unknown linked-video state, including gapless queue
-  handoffs and queues saved by earlier versions. The fetched video fields are copied to every queue
-  entry for that video.
+  `fetchSongMetadata`. `MusicTransport` already fetches `next` metadata once for any track that
+  becomes current without feedback tokens, including gapless queue handoffs, so no new request
+  path is needed.
 
 ### Synced lyrics timing
 
@@ -82,5 +78,4 @@ rejects by load token, and WebKit's `pauseAllMediaPlayback(completionHandler:)`.
   `next` request returns, not when the page renders its player bar.
 - Lyrics highlighting depends on the state update cadence (about every 500 ms while playing). After
   a stall ends, the highlight can lag by up to one update.
-- Signed-out `next` responses omit the linked video, so in guest mode only official music videos
-  enable the Video button.
+- Audio-track songs that have a companion video no longer enable the Video button.

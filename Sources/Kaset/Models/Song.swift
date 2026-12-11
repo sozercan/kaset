@@ -36,11 +36,7 @@ struct Song: Identifiable, Codable, Hashable {
     }
 
     var hasVideoContent: Bool {
-        self.musicVideoType?.hasVideoContent == true || self.hasVideo == true
-    }
-
-    var needsPlaybackMetadata: Bool {
-        self.feedbackTokens == nil || (self.hasVideo == nil && self.musicVideoType?.hasVideoContent != true)
+        self.musicVideoType?.hasVideoContent ?? self.hasVideo ?? false
     }
 
     func replacingDisplayMetadata(title: String, artists: [Artist], thumbnailURL: URL?) -> Song {

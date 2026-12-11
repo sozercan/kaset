@@ -5,13 +5,11 @@ enum SongMetadataParser {
     private static let removeIcons: Set = ["LIBRARY_REMOVE", "BOOKMARK"]
 
     static func parse(_ json: JSON, videoId: String) throws -> Song {
-        let item = json.queuePanel["contents"][0]
-        let panel = MusicItemParser.panelRenderer(item)
+        let panel = MusicItemParser.panelRenderer(json.queuePanel["contents"][0])
         guard var song = MusicItemParser.panelSong(panel, videoId: videoId) else {
             throw YTMusicError.parseError(message: "Failed to parse song metadata for \(videoId)")
         }
         song.musicVideoType = panel["navigationEndpoint", "watchEndpoint"].watchMusicVideoType
-        song.hasVideo = MusicItemParser.hasLinkedVideo(item)
         song.isInLibrary = false
         for item in panel["menu", "menuRenderer", "items"].array {
             Self.applyServiceItem(item["menuServiceItemRenderer"], to: &song)
@@ -24,7 +22,7 @@ enum SongMetadataParser {
         let panel = json.queuePanel
         let source = panel.exists ? panel : json["continuationContents", "playlistPanelContinuation"]
         return RadioQueueResult(
-            songs: source["contents"].array.compactMap(MusicItemParser.queueSong),
+            songs: source["contents"].array.compactMap { MusicItemParser.panelSong(MusicItemParser.panelRenderer($0)) },
             continuationToken: source["continuations"][0]["nextRadioContinuationData", "continuation"].string
         )
     }

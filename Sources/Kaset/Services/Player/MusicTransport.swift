@@ -338,8 +338,7 @@ private extension MusicTransport {
     func afterTrackChange() {
         let player = self.player
         self.metadataTask?.cancel()
-        if let track = player.currentTrack, track.needsPlaybackMetadata {
-            let videoId = track.videoId
+        if let videoId = player.currentTrack?.videoId, player.currentTrack?.feedbackTokens == nil {
             self.metadataTask = Task { [player] in
                 await player.library.fetchSongMetadata(videoId: videoId)
             }
