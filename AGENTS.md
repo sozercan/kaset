@@ -27,7 +27,7 @@ Kaset is a native macOS client for YouTube Music and YouTube, written in Swift 6
 ```bash
 swift build                              # Build
 swift test --skip KasetUITests --no-parallel  # Unit tests, serial like CI (UI tests live in a separate Xcode project)
-swiftlint --strict --baseline .swiftlint-baseline.json && swiftformat .  # Lint & format
+swiftlint --strict && swiftformat .  # Lint & format
 ```
 
 A code change is done when these pass for the code you touched. Stay CLI-first; use Xcode or `xcodebuild` only for UI tests, runtime debugging, screenshots, or scheme-specific investigation.
@@ -50,7 +50,7 @@ Project rules that differ from standard Swift/SwiftUI conventions and aren't mec
 - Throw `YTMusicError.authExpired` on HTTP 401/403.
 - Use `.task` instead of `.onAppear { Task { } }`.
 
-`swiftlint --strict` enforces the mechanically checkable bans (`print()`, `DispatchQueue`, `NavigationView`, `foregroundColor`, `cornerRadius`, `contentMargins`, untyped JSON, lint suppression, unchecked concurrency, staleness counters) and tight size and complexity budgets, and names the replacement in each message; see `.swiftlint.yml` and [ADR-0055](docs/adr/0055-simplified-architecture.md). `.swiftlint-baseline.json` records pre-existing violations; never add to it, and regenerate it with `swiftlint lint --write-baseline .swiftlint-baseline.json` only after removing violations.
+`swiftlint --strict` enforces the mechanically checkable bans (`print()`, `DispatchQueue`, `NavigationView`, `foregroundColor`, `cornerRadius`, `contentMargins`, untyped JSON, lint suppression, unchecked concurrency, staleness counters) and tight size and complexity budgets, and names the replacement in each message; see `.swiftlint.yml` and [ADR-0055](docs/adr/0055-simplified-architecture.md). There is no baseline: fix every violation. The few Apple-API boundaries that cannot comply are listed by path in the custom rules' `excluded` entries in `.swiftlint.yml`; add to that list only for an API signature you cannot change.
 
 ## Localization
 
