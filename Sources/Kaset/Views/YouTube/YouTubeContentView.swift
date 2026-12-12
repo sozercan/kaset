@@ -65,8 +65,9 @@ struct YouTubeContentView: View {
         self.store.navigationPath.append(YouTubeRoute.watch(video))
     }
 
-    private func handleWatchRequest(_ request: YouTubeVideo?, replacingPath: Bool) {
-        guard let video = request, self.selection != nil else { return }
+    private func handleWatchRequest(_ request: YouTubePlayerService.WatchRequest?, replacingPath: Bool) {
+        guard let request, self.selection != nil else { return }
+        let video = request.video
         defer {
             self.youtubePlayer.watchRequest = nil
         }
@@ -74,10 +75,6 @@ struct YouTubeContentView: View {
         if let current = self.youtubePlayer.currentVideo, current.isShort, current.videoId == video.videoId {
             self.youtubePlayer.stop()
         }
-
-        let isPausedCurrentVideo = self.youtubePlayer.currentVideo?.videoId == video.videoId
-            && !self.youtubePlayer.isPlaying
-            && !self.youtubePlayer.isPlaybackLoading
 
         if replacingPath {
             self.store.navigationPath = NavigationPath([YouTubeRoute.watch(video)])
@@ -89,9 +86,11 @@ struct YouTubeContentView: View {
             self.youtubePlayer.dockInline()
         }
 
-        if isPausedCurrentVideo {
-            self.youtubePlayer.resume()
-        }
+        YouTubeWatchPlaybackLifecycle.openLink(
+            request,
+            player: self.youtubePlayer,
+            usesCookieFreeDataStore: self.authService.shouldUseCookieFreePlaybackDataStore
+        )
     }
 
     private func handlePopInRequest(_ request: YouTubeVideo?) {

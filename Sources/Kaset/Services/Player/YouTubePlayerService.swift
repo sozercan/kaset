@@ -18,7 +18,13 @@ final class YouTubePlayerService {
     private(set) var skipNavigationRequest: YouTubeVideo?
     private(set) var upNext: [YouTubeVideo] = []
     var activeInlineVideoId: String?
-    var watchRequest: YouTubeVideo?
+    var watchRequest: WatchRequest?
+
+    struct WatchRequest: Equatable {
+        let video: YouTubeVideo
+        let startAt: Double?
+    }
+
     var windowFullscreenPhase = YouTubeVideoWindowFullscreenPhase.windowed
     let playback: YouTubeVideoPlayback
     let options: YouTubeVideoOptions
