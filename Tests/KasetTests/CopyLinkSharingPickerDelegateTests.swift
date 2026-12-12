@@ -17,7 +17,9 @@ struct CopyLinkSharingPickerDelegateTests {
     }
 
     private func service(titled title: String) -> NSSharingService {
-        NSSharingService(title: title, image: NSImage(), alternateImage: nil) {}
+        NSSharingService(title: title, image: NSImage(), alternateImage: nil) {
+            Issue.record("Unexpected perform of the \(title) sharing service")
+        }
     }
 
     @Test("Copy Link comes first, followed by the proposed services in order")

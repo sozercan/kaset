@@ -7,73 +7,7 @@ struct MockUITestYTMusicClientSearchTests {
     @Test("Legacy grouped search schema supports every semantic family")
     @MainActor
     func groupedSchemaSupportsEverySemanticFamily() async throws {
-        let payload: [String: Any] = [
-            "songs": [[
-                "id": "song-1",
-                "title": "Configured Song",
-                "artist": "Song Artist",
-                "videoId": "song-video-1",
-                "albumId": "MPREbConfiguredAlbum",
-                "albumTitle": "Configured Song Album",
-            ]],
-            "videos": [[
-                "id": "video-1",
-                "title": "Configured Video",
-                "artist": "Video Artist",
-                "videoId": "video-id-1",
-                "musicVideoType": "MUSIC_VIDEO_TYPE_OMV",
-            ]],
-            "albums": [[
-                "id": "MPREbAlbum1",
-                "title": "Configured Album",
-                "artist": "Album Artist",
-                "year": "2026",
-                "trackCount": 12,
-            ]],
-            "audiobooks": [[
-                "id": "MPREbAudiobook1",
-                "title": "Configured Audiobook",
-                "artist": "Audiobook Author",
-                "year": "2025",
-            ]],
-            "artists": [[
-                "id": "UCArtist1",
-                "name": "Configured Artist",
-                "subtitle": "Artist subtitle",
-            ]],
-            "profiles": [[
-                "id": "UCProfile1",
-                "name": "Configured Profile",
-                "subtitle": "Profile subtitle",
-            ]],
-            "playlists": [[
-                "id": "VLPlaylist1",
-                "title": "Configured Playlist",
-                "description": "Playlist description",
-                "trackCount": 24,
-                "author": "Playlist Author",
-            ]],
-            "podcastShows": [[
-                "id": "MPSPPShow1",
-                "title": "Configured Podcast",
-                "author": "Podcast Host",
-                "description": "Show description",
-                "episodeCount": 40,
-            ]],
-            "podcastEpisodes": [[
-                "id": "episode-video-1",
-                "title": "Configured Episode",
-                "showTitle": "Configured Podcast",
-                "showBrowseId": "MPSPPShow1",
-                "publishedDate": "Jul 19, 2026",
-                "duration": "42 min",
-                "durationSeconds": 2520,
-                "playbackProgress": 0.25,
-                "isPlayed": false,
-            ]],
-        ]
-
-        try await self.withMockSearchResults(payload) { client in
+        try await self.withMockSearchResults(Self.groupedPayload) { client in
             let response = try await client.search("configured", filter: .all)
 
             #expect(response.songs.map(\.title) == ["Configured Song"])
@@ -94,49 +28,7 @@ struct MockUITestYTMusicClientSearchTests {
     @Test("Explicit items preserve mixed semantic order")
     @MainActor
     func explicitItemsPreserveMixedSemanticOrder() async throws {
-        let payload: [String: Any] = [
-            "items": [
-                [
-                    "type": "profile",
-                    "id": "UCProfileFirst",
-                    "name": "First Profile",
-                ],
-                [
-                    "type": "podcastEpisode",
-                    "id": "episode-second",
-                    "title": "Second Episode",
-                    "showTitle": "Ordered Show",
-                ],
-                [
-                    "type": "video",
-                    "id": "video-third",
-                    "title": "Third Video",
-                    "artist": "Ordered Artist",
-                    "videoId": "video-third",
-                ],
-                [
-                    "type": "audiobook",
-                    "id": "MPREbFourth",
-                    "title": "Fourth Audiobook",
-                    "artist": "Ordered Author",
-                ],
-                [
-                    "type": "song",
-                    "id": "song-fifth",
-                    "title": "Fifth Song",
-                    "artist": "Ordered Artist",
-                    "videoId": "song-fifth",
-                ],
-            ],
-            "songs": [[
-                "id": "grouped-song",
-                "title": "Grouped Song Should Not Be Appended",
-                "artist": "Grouped Artist",
-                "videoId": "grouped-song",
-            ]],
-        ]
-
-        try await self.withMockSearchResults(payload) { client in
+        try await self.withMockSearchResults(Self.explicitItemsPayload) { client in
             let response = try await client.search("ordered", filter: .all)
 
             #expect(response.allItems.map(\.title) == [
@@ -170,10 +62,10 @@ struct MockUITestYTMusicClientSearchTests {
 
     @MainActor
     private func withMockSearchResults(
-        _ payload: [String: Any],
+        _ payload: JSON,
         operation: @MainActor (MockUITestYTMusicClient) async throws -> Void
     ) async throws {
-        let data = try JSONSerialization.data(withJSONObject: payload)
+        let data = try payload.data()
         let json = try #require(String(data: data, encoding: .utf8))
         try await self.withEnvironmentValue(json, operation: operation)
     }
@@ -208,4 +100,112 @@ struct MockUITestYTMusicClientSearchTests {
 
         try await operation(MockUITestYTMusicClient())
     }
+
+    private static let groupedPayload: JSON = [
+        "songs": [[
+            "id": "song-1",
+            "title": "Configured Song",
+            "artist": "Song Artist",
+            "videoId": "song-video-1",
+            "albumId": "MPREbConfiguredAlbum",
+            "albumTitle": "Configured Song Album",
+        ]],
+        "videos": [[
+            "id": "video-1",
+            "title": "Configured Video",
+            "artist": "Video Artist",
+            "videoId": "video-id-1",
+            "musicVideoType": "MUSIC_VIDEO_TYPE_OMV",
+        ]],
+        "albums": [[
+            "id": "MPREbAlbum1",
+            "title": "Configured Album",
+            "artist": "Album Artist",
+            "year": "2026",
+            "trackCount": 12,
+        ]],
+        "audiobooks": [[
+            "id": "MPREbAudiobook1",
+            "title": "Configured Audiobook",
+            "artist": "Audiobook Author",
+            "year": "2025",
+        ]],
+        "artists": [[
+            "id": "UCArtist1",
+            "name": "Configured Artist",
+            "subtitle": "Artist subtitle",
+        ]],
+        "profiles": [[
+            "id": "UCProfile1",
+            "name": "Configured Profile",
+            "subtitle": "Profile subtitle",
+        ]],
+        "playlists": [[
+            "id": "VLPlaylist1",
+            "title": "Configured Playlist",
+            "description": "Playlist description",
+            "trackCount": 24,
+            "author": "Playlist Author",
+        ]],
+        "podcastShows": [[
+            "id": "MPSPPShow1",
+            "title": "Configured Podcast",
+            "author": "Podcast Host",
+            "description": "Show description",
+            "episodeCount": 40,
+        ]],
+        "podcastEpisodes": [[
+            "id": "episode-video-1",
+            "title": "Configured Episode",
+            "showTitle": "Configured Podcast",
+            "showBrowseId": "MPSPPShow1",
+            "publishedDate": "Jul 19, 2026",
+            "duration": "42 min",
+            "durationSeconds": 2520,
+            "playbackProgress": .number(0.25),
+            "isPlayed": false,
+        ]],
+    ]
+
+    private static let explicitItemsPayload: JSON = [
+        "items": [
+            [
+                "type": "profile",
+                "id": "UCProfileFirst",
+                "name": "First Profile",
+            ],
+            [
+                "type": "podcastEpisode",
+                "id": "episode-second",
+                "title": "Second Episode",
+                "showTitle": "Ordered Show",
+            ],
+            [
+                "type": "video",
+                "id": "video-third",
+                "title": "Third Video",
+                "artist": "Ordered Artist",
+                "videoId": "video-third",
+            ],
+            [
+                "type": "audiobook",
+                "id": "MPREbFourth",
+                "title": "Fourth Audiobook",
+                "artist": "Ordered Author",
+            ],
+            [
+                "type": "song",
+                "id": "song-fifth",
+                "title": "Fifth Song",
+                "artist": "Ordered Artist",
+                "videoId": "song-fifth",
+            ],
+        ],
+        "songs": [[
+            "id": "grouped-song",
+            "title": "Grouped Song Should Not Be Appended",
+            "artist": "Grouped Artist",
+            "videoId": "grouped-song",
+        ]],
+    ]
 }
