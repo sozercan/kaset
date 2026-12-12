@@ -218,7 +218,7 @@ extension QueueSongMetadata {
             likeStatus: likeStatus,
             isInLibrary: includesLibrary ? fetched.isInLibrary : track.isInLibrary,
             feedbackTokens: includesLibrary ? fetched.feedbackTokens : track.feedbackTokens,
-            isExplicit: fetched.isExplicit || track.isExplicit,
+            isExplicit: fetched.isExplicit,
             playlistSetVideoId: track.playlistSetVideoId ?? fetched.playlistSetVideoId,
             audioTrackVideoId: fetched.audioTrackVideoId ?? track.audioTrackVideoId,
             videoCounterpartId: fetched.videoCounterpartId ?? track.videoCounterpartId

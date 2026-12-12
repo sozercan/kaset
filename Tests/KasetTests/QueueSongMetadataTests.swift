@@ -78,6 +78,16 @@ struct QueueSongMetadataTests {
         #expect(mergedFetched.playlistSetVideoId == "playlist-occurrence-1")
     }
 
+    @Test("Refreshed metadata decides the explicit badge")
+    func refreshedMetadataDecidesExplicitBadge() {
+        let track = Song(id: "v1", title: "Title", artists: [], videoId: "v1", isExplicit: true)
+        let clean = Song(id: "v1", title: "Title", artists: [], videoId: "v1")
+        let explicit = Song(id: "v1", title: "Title", artists: [], videoId: "v1", isExplicit: true)
+
+        #expect(!QueueSongMetadata.mergingFetched(clean, into: track, likeStatus: nil, includesLibrary: true).isExplicit)
+        #expect(QueueSongMetadata.mergingFetched(explicit, into: clean, likeStatus: nil, includesLibrary: true).isExplicit)
+    }
+
     @Test("Album playback songs preserve album year and use loaded track count")
     func albumPlaybackSongsPreserveAlbumYearAndLoadedTrackCount() {
         let album = TestFixtures.makeAlbum(id: "MPRE-album", title: "Album Title", artistName: "Album, Album Artist", year: "1999")
