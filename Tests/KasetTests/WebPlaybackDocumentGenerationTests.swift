@@ -110,6 +110,21 @@ struct WebPlaybackDocumentGenerationTests {
         ))
     }
 
+    @Test("Internal blank responses need explicit allowance and insecure origins are rejected")
+    func internalBlankAndInsecureResponses() throws {
+        let blank = try Self.plainResponse("about:blank#kasetBlankGeneration=7")
+        let encodedBlank = try Self.plainResponse("about:blank%23kasetBlankGeneration=7")
+        let data = try Self.plainResponse("data:text/html,")
+        let insecure = try Self.response(#require(URL(string: "http://music.youtube.com/watch?v=video")), status: 200)
+
+        for response in [blank, encodedBlank, data] {
+            #expect(!Self.acceptsPlayback(response))
+            #expect(Self.acceptsPlayback(response, allowsInternalBlank: true))
+        }
+        #expect(!Self.acceptsPlayback(insecure))
+        #expect(!Self.acceptsPlayback(insecure, allowsInternalBlank: true))
+    }
+
     @Test("Playback response requires 2xx status and the expected watch identity")
     func playbackResponseRequiresSuccessAndExpectedIdentity() throws {
         let generation = 42
@@ -136,12 +151,16 @@ struct WebPlaybackDocumentGenerationTests {
         try #require(HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil))
     }
 
-    private static func acceptsPlayback(_ response: URLResponse) -> Bool {
+    private static func plainResponse(_ string: String) throws -> URLResponse {
+        try URLResponse(url: #require(URL(string: string)), mimeType: nil, expectedContentLength: 0, textEncodingName: nil)
+    }
+
+    private static func acceptsPlayback(_ response: URLResponse, allowsInternalBlank: Bool = false) -> Bool {
         WebPlaybackDocumentGeneration.acceptsMainFrameResponse(
             response,
             expectedHost: "music.youtube.com",
             expectedVideoID: "video",
-            allowsInternalBlank: false
+            allowsInternalBlank: allowsInternalBlank
         )
     }
 }
