@@ -1,16 +1,11 @@
 import SwiftUI
 
-private struct CachedAsyncImageRequest: Equatable {
-    let url: URL?
-    let targetSize: CGSize
-}
-
-private struct CachedAsyncImageTaskID: Equatable {
-    let request: CachedAsyncImageRequest
-    let isMemoryHit: Bool
-}
-
 struct CachedAsyncImage<Content: View, Placeholder: View>: View {
+    private struct Request: Equatable {
+        let url: URL?
+        let targetSize: CGSize
+    }
+
     let url: URL?
     var targetSize: CGSize = .init(width: 320, height: 320)
     var onFailure: (@MainActor () -> Void)?
@@ -18,54 +13,28 @@ struct CachedAsyncImage<Content: View, Placeholder: View>: View {
     @ViewBuilder let placeholder: () -> Placeholder
 
     @Environment(\.accessibilityReduceMotion) private var accessibilityReduceMotion
-
-    @State private var image: NSImage?
-    @State private var isLoaded = false
-
-    private var request: CachedAsyncImageRequest {
-        CachedAsyncImageRequest(url: self.url, targetSize: self.targetSize)
-    }
-
-    private var shouldAnimate: Bool {
-        !self.accessibilityReduceMotion
-    }
-
-    private var memoryCachedImage: NSImage? {
-        guard self.image == nil, let url = self.url else { return nil }
-        return ImageCache.shared.cachedImage(for: url, targetSize: self.targetSize)
-    }
+    @State private var loaded: (request: Request, image: NSImage)?
 
     var body: some View {
-        let cached = self.memoryCachedImage
-        let isMemoryHit = cached != nil
+        let request = Request(url: self.url, targetSize: self.targetSize)
+        let image = self.loaded.flatMap { $0.request == request ? $0.image : nil }
+            ?? self.url.flatMap { ImageCache.shared.cachedImage(for: $0, targetSize: self.targetSize) }
         ZStack {
-            if let image = self.image ?? cached {
-                self.content(Image(nsImage: image))
-                    .opacity(self.isLoaded || isMemoryHit ? 1 : 0)
-                    .animation(self.shouldAnimate ? .easeIn(duration: 0.25) : nil, value: self.isLoaded)
+            if let image {
+                self.content(Image(nsImage: image)).transition(.opacity)
             } else {
                 self.placeholder()
             }
         }
-        .onChange(of: self.request) { _, _ in
-            self.image = nil
-            self.isLoaded = false
-        }
-        .task(id: CachedAsyncImageTaskID(request: self.request, isMemoryHit: isMemoryHit)) {
-            let request = self.request
-            guard !isMemoryHit, let url = request.url else { return }
-            let loadedImage = await ImageCache.shared.image(for: url, targetSize: request.targetSize)
-            guard !Task.isCancelled, self.request == request else { return }
-
-            guard let loadedImage else {
-                self.image = nil
-                self.isLoaded = false
+        .animation(self.accessibilityReduceMotion ? nil : .easeIn(duration: 0.25), value: image)
+        .task(id: request) {
+            guard let url = request.url else { return }
+            let image = await ImageCache.shared.image(for: url, targetSize: request.targetSize)
+            guard !Task.isCancelled else { return }
+            self.loaded = image.map { (request, $0) }
+            if image == nil {
                 self.onFailure?()
-                return
             }
-
-            self.image = loadedImage
-            self.isLoaded = true
         }
     }
 }

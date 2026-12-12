@@ -6,72 +6,36 @@ struct AppStoreExtensionSource: Codable, Hashable, Sendable {
 }
 
 struct ExtensionCatalogEntry: Identifiable, Equatable, Sendable {
-    enum AssetMatch: Equatable, Sendable {
-        case exact(String)
-        case suffix(String)
-
-        func matches(_ assetName: String) -> Bool {
-            switch self {
-            case let .exact(name):
-                assetName == name
-            case let .suffix(suffix):
-                assetName.hasSuffix(suffix)
-            }
-        }
-    }
-
     let id: String
     let name: String
+    let summary: String
     let repository: String
-    let asset: AssetMatch
-    let appStore: AppStoreExtensionSource?
-    let appStoreID: String?
-
-    var summary: String {
-        switch self.id {
-        case ExtensionCatalog.uBlockOriginLiteID:
-            String(localized: "Blocks ads and trackers.")
-        case ExtensionCatalog.sponsorBlockID:
-            String(localized: "Skips sponsored segments in YouTube videos.")
-        default:
-            ""
-        }
-    }
-
-    var repositoryURL: URL? {
-        URL(string: "https://github.com/\(self.repository)")
-    }
-
-    var appStoreURL: URL? {
-        self.appStoreID.flatMap { URL(string: "macappstore://apps.apple.com/app/id\($0)") }
-    }
+    let assetSuffix: String
+    let appStore: AppStoreExtensionSource
+    let appStoreID: String
 }
 
 enum ExtensionCatalog {
     static let uBlockOriginLiteID = "ublock-origin-lite"
     static let sponsorBlockID = "sponsorblock"
 
-    static let entries: [ExtensionCatalogEntry] = [
+    static let entries = [
         ExtensionCatalogEntry(
             id: Self.uBlockOriginLiteID,
             name: "uBlock Origin Lite",
+            summary: String(localized: "Blocks ads and trackers."),
             repository: "uBlockOrigin/uBOL-home",
-            asset: .suffix(".safari.zip"),
-            appStore: AppStoreExtensionSource(
-                appBundleID: "net.raymondhill.uBlock-Origin-Lite",
-                extensionBundleID: "net.raymondhill.uBlock-Origin-Lite.Extension"
-            ),
+            assetSuffix: ".safari.zip",
+            appStore: AppStoreExtensionSource(appBundleID: "net.raymondhill.uBlock-Origin-Lite", extensionBundleID: "net.raymondhill.uBlock-Origin-Lite.Extension"),
             appStoreID: "6745342698"
         ),
         ExtensionCatalogEntry(
             id: Self.sponsorBlockID,
             name: "SponsorBlock",
+            summary: String(localized: "Skips sponsored segments in YouTube videos."),
             repository: "ajayyy/SponsorBlock",
-            asset: .exact("SafariExtension.zip"),
-            appStore: AppStoreExtensionSource(
-                appBundleID: "app.ajay.sponsor.macos",
-                extensionBundleID: "app.ajay.sponsor.macos.extension"
-            ),
+            assetSuffix: "/SafariExtension.zip",
+            appStore: AppStoreExtensionSource(appBundleID: "app.ajay.sponsor.macos", extensionBundleID: "app.ajay.sponsor.macos.extension"),
             appStoreID: "1573461917"
         ),
     ]

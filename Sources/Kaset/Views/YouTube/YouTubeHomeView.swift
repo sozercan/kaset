@@ -3,10 +3,6 @@ import SwiftUI
 struct YouTubeHomeView: View {
     let viewModel: YouTubeHomeViewModel
 
-    private static let columns = [
-        GridItem(.adaptive(minimum: 210, maximum: 320), spacing: 16),
-    ]
-
     var body: some View {
         Group {
             switch self.viewModel.loadingState {
@@ -29,11 +25,11 @@ struct YouTubeHomeView: View {
                    !self.viewModel.hasMoreTopicRails,
                    !self.viewModel.isLoadingTopicRails
                 {
-                    ContentUnavailableView {
-                        Label(String(localized: "No recommendations yet"), systemImage: "play.rectangle")
-                    } description: {
-                        Text("Watch some videos to build your feed.", comment: "Empty YouTube home feed description")
-                    }
+                    YouTubeEmptyState(
+                        title: String(localized: "No recommendations yet"),
+                        systemImage: "play.rectangle",
+                        description: Text("Watch some videos to build your feed.", comment: "Empty YouTube home feed description")
+                    )
                 } else {
                     self.feedContent
                 }
@@ -54,7 +50,6 @@ struct YouTubeHomeView: View {
             LazyVStack(alignment: .leading, spacing: 32) {
                 ForEach(self.viewModel.sections) { section in
                     self.sectionRail(section)
-                        .transition(.opacity)
                 }
 
                 if self.viewModel.hasMoreTopicRails || self.viewModel.isLoadingTopicRails {
@@ -67,7 +62,6 @@ struct YouTubeHomeView: View {
                     ) {
                         await self.viewModel.loadMoreTopicRails()
                     }
-                    .transition(.opacity)
                 }
 
                 if !self.viewModel.videos.isEmpty || self.viewModel.hasMoreVideos {
@@ -75,7 +69,6 @@ struct YouTubeHomeView: View {
                 }
             }
             .padding(.vertical, 20)
-            .animation(AppAnimation.smooth, value: self.viewModel.sections.map(\.id))
         }
         .pullToRefresh {
             await self.viewModel.refresh()
@@ -113,7 +106,7 @@ struct YouTubeHomeView: View {
                     .padding(.horizontal, DetailContentLayout.horizontalInset)
             }
 
-            LazyVGrid(columns: Self.columns, spacing: 20) {
+            LazyVGrid(columns: YouTubeVideoGrid.columns, spacing: 20) {
                 ForEach(self.viewModel.videos) { video in
                     NavigationLink(value: YouTubeRoute.watch(video)) {
                         VideoCard(video: video)
@@ -124,11 +117,11 @@ struct YouTubeHomeView: View {
                     }
                 }
 
-                if self.viewModel.hasMoreVideos {
+                if let next = self.viewModel.next {
                     ProgressView()
                         .controlSize(.small)
                         .gridCellColumns(1)
-                        .task(id: "\(self.viewModel.videos.count)-\(self.viewModel.paginationCursorGeneration)") {
+                        .task(id: next) {
                             await self.viewModel.loadMore()
                         }
                 }
@@ -157,7 +150,7 @@ struct YouTubeHomeView: View {
 
     private var loadingGrid: some View {
         ScrollView {
-            LazyVGrid(columns: Self.columns, spacing: 20) {
+            LazyVGrid(columns: YouTubeVideoGrid.columns, spacing: 20) {
                 ForEach(0 ..< 12, id: \.self) { _ in
                     VStack(alignment: .leading, spacing: 8) {
                         SkeletonView.rectangle(cornerRadius: 8)

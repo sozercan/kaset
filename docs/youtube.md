@@ -198,16 +198,26 @@ unaffected.
 ## Playback
 
 Playback uses a second singleton WebView (`YouTubeWatchWebView`) that
-loads `www.youtube.com/watch?v={id}`. Two user scripts run on every watch
-page:
+loads `www.youtube.com/watch?v={id}` with a per-load document token.
+`YouTubeWatchCoordinator` applies the navigation and bridge policy of
+`YouTubeWatchDocument` (see [ADR-0026](adr/0026-generation-scoped-web-playback-bridge.md)),
+and `YouTubeVideoPlayback` owns the native phase and intent state while
+`YouTubeVideoOptions` owns captions, quality, audio tracks, storyboards and
+account actions. The user scripts are:
 
-1. **Observer script** — posts to the `youtubePlayer` message handler:
+1. **Bootstrap** (document start): reads the token, sets the volume target,
+   installs the audio guard so a muted document never starts audibly, and
+   carries any one-shot resume seek.
+2. **Fullscreen redirect** (document start): page fullscreen requests become a
+   `TOGGLE_FULLSCREEN` message, only with a user gesture.
+3. **Observer** (document end): posts to the `youtubePlayer` message handler:
    - `STATE_UPDATE` (1 Hz + media events): `isPlaying`, `progress`,
-     `duration`, `videoId`, `title`, `isAd`
-   - `VIDEO_ENDED` on natural completion
+     `duration`, `videoId`, bound media identity, `title`, `isAd`, `isLive`
+   - `VIDEO_ENDED` once per playback of a media element
+   - `SEEK_RESULT` after a resume or recovery seek lands or gives up
    It also enforces the Kaset volume target (`window.__kasetTargetVolume`)
    and disables YouTube's autonav toggle so Kaset stays in control.
-2. **Extraction script** — hides all page chrome with an ancestor-chain
+4. **Extraction** (document end): hides all page chrome with an ancestor-chain
    visibility approach (same pattern as the music video mode, see
    [video.md](video.md)): everything is `visibility: hidden` except the
    `.kaset-visible` chain from `#movie_player video` to the root, enforced

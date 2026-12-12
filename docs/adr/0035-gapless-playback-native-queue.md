@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted
+Accepted. The implementation was restructured as described in "Amendment:
+playback engine rewrite" below; the queue-injection strategy is unchanged.
 
 ## Context
 
@@ -135,3 +136,34 @@ duplicate video IDs, navigation races, native handoff confirmation/wrong-track/t
 fallbacks, active queue-entry identity preservation, empty/edited queues, manual
 Next/Previous, repeat modes, restored playback seeks, autoplay blocking, and
 account-scoped like/dislike completion races.
+
+## Amendment: playback engine rewrite
+
+The music engine was split into one type per responsibility. The gapless design
+above still applies, with these changes to how it is built:
+
+- `MusicWebSync` owns injection state as one enum (`none`, `pending` with an
+  attempt count, `confirmed`, `failed`) instead of separate pending and injected
+  video IDs. Injection is synchronized after a load is confirmed and after every
+  queue change. A "queue source not ready" result is retried every two seconds,
+  up to five attempts.
+- On a token-matched track end, Kaset hands off to YouTube Music only when the
+  confirmed injected video is still the expected next entry. The handoff waits
+  up to three seconds, and keeps waiting while ad progress keeps advancing
+  (15-second stall grace). When the page reports the injected video under the
+  current token, the native queue adopts that entry without a reload; a timeout
+  or an unexpected video falls back to a deterministic load.
+- Loads try the YouTube Music router first and fall back to a full watch-page
+  load if the router is unavailable or the load is not confirmed in time.
+  The fallback waits while an ad is still progressing.
+- The page observer binds the playing media to a video ID and source URL, so
+  `TRACK_ENDED` reports the video that actually played, even after YouTube
+  Music has advanced its own player data. Music `TRACK_ENDED` is not posted
+  while an ad is showing.
+- Document-scoped observer epochs, media generations, and retried ended
+  signals were removed; the load token (ADR-0026) plus bound media identity
+  replace them.
+- Regression coverage moved to tests of the public seams: `MusicWebSyncTests`,
+  `MusicTransportTests`, `MusicQueueEditorTests`, `MusicQueueLoaderTests`,
+  `PlaybackQueueTests`, and `MusicScriptTests`. A `FakeMusicWebPlayer` stands in
+  for the WebView behind the `MusicWebPlaying` protocol.

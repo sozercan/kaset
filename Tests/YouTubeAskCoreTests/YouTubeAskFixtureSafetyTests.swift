@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+@testable import YouTubeAskCore
 
 @Suite("YouTubeAsk fixture and source safety")
 struct YouTubeAskFixtureSafetyTests {
@@ -29,7 +30,7 @@ struct YouTubeAskFixtureSafetyTests {
 
             let data = try Data(contentsOf: url)
             let text = try #require(String(data: data, encoding: .utf8))
-            let json = try JSONSerialization.jsonObject(with: data)
+            let json = try YouTubeAskTestFixture.value(from: data)
             let violations = Self.rawTextViolations(in: text)
                 + Self.jsonViolations(in: json, path: "$")
             for violation in violations {
@@ -43,9 +44,9 @@ struct YouTubeAskFixtureSafetyTests {
     @Test("Safety scanner rejects authorization material and realistic opaque values")
     func scannerRejectsUnsafeSyntheticExamples() {
         let syntheticOpaque = String(repeating: "Ab3_Cd4-Ef5.Gh6_", count: 4)
-        let sample: [String: Any] = [
+        let sample: YouTubeAskJSONValue = [
             "authorization": "Bearer REDACTED",
-            "continuation": syntheticOpaque,
+            "continuation": .string(syntheticOpaque),
             "contact": "placeholder@example.invalid",
         ]
 
@@ -79,151 +80,6 @@ struct YouTubeAskFixtureSafetyTests {
                 .filter { $0.hasPrefix("import ") }
             #expect(imports == ["import Foundation"])
         }
-    }
-
-    @Test("API Explorer free text delegates parsing and request encoding to YouTubeAskCore")
-    func apiExplorerUsesSharedFreeTextCore() throws {
-        let repositoryRoot = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-        let sourceURL = repositoryRoot
-            .appendingPathComponent("Sources", isDirectory: true)
-            .appendingPathComponent("APIExplorer", isDirectory: true)
-            .appendingPathComponent("AskVideoAudit.swift")
-        let source = try String(contentsOf: sourceURL, encoding: .utf8)
-
-        let loadStart = try #require(source.range(of: "private func loadAskFreeTextCommand("))
-        let sendStart = try #require(source.range(
-            of: "private func sendAskFreeTextRequest(",
-            range: loadStart.upperBound ..< source.endIndex
-        ))
-        let liveStart = try #require(source.range(
-            of: "func liveTestAskVideoFreeText(",
-            range: sendStart.upperBound ..< source.endIndex
-        ))
-        let loadFunction = source[loadStart.lowerBound ..< sendStart.lowerBound]
-        let sendFunction = source[sendStart.lowerBound ..< liveStart.lowerBound]
-
-        #expect(loadFunction.contains("YouTubeAskParser.parseBootstrap"))
-        #expect(loadFunction.contains("YouTubeAskRequestBuilder.makePanelBootstrapBody"))
-        #expect(loadFunction.contains("YouTubeAskParser.parseConversation"))
-        #expect(loadFunction.contains("panelConversation.freeTextCommand"))
-        #expect(sendFunction.contains("YouTubeAskRequestBuilder.makeFreeTextBody"))
-        #expect(sendFunction.contains("YouTubeAskRequestBuilder.makeFreeTextClickTrackingContext"))
-        #expect(!source.contains("private struct AskFreeTextCommand"))
-        #expect(!source.contains("collectAskFreeTextCommands"))
-    }
-
-    @Test("API Explorer freezes one authenticated request snapshot for guarded free text")
-    func apiExplorerFreeTextUsesSingleRequestSnapshot() throws {
-        let repositoryRoot = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-        let sourceURL = repositoryRoot
-            .appendingPathComponent("Sources", isDirectory: true)
-            .appendingPathComponent("APIExplorer", isDirectory: true)
-            .appendingPathComponent("AskVideoAudit.swift")
-        let source = try String(contentsOf: sourceURL, encoding: .utf8)
-
-        let captureStart = try #require(source.range(
-            of: "private func captureAskFreeTextRequestSnapshot()"
-        ))
-        let wireStart = try #require(source.range(
-            of: "private func makeRuntimeAskFreeTextWireRequest(",
-            range: captureStart.upperBound ..< source.endIndex
-        ))
-        let loadStart = try #require(source.range(
-            of: "private func loadAskFreeTextCommand(",
-            range: wireStart.upperBound ..< source.endIndex
-        ))
-        let sendStart = try #require(source.range(
-            of: "private func sendAskFreeTextRequest(",
-            range: loadStart.upperBound ..< source.endIndex
-        ))
-        let liveStart = try #require(source.range(
-            of: "func liveTestAskVideoFreeText(",
-            range: sendStart.upperBound ..< source.endIndex
-        ))
-        let nextFunctionStart = try #require(source.range(
-            of: "private func makeAskSummaryRequest(",
-            range: liveStart.upperBound ..< source.endIndex
-        ))
-
-        let captureFunction = source[captureStart.lowerBound ..< wireStart.lowerBound]
-        let wireFunction = source[wireStart.lowerBound ..< loadStart.lowerBound]
-        let loadFunction = source[loadStart.lowerBound ..< sendStart.lowerBound]
-        let sendFunction = source[sendStart.lowerBound ..< liveStart.lowerBound]
-        let liveFunction = source[liveStart.lowerBound ..< nextFunctionStart.lowerBound]
-
-        #expect(captureFunction.contains("resolveAskRuntimeWEBConfiguration(cookies: cookies)"))
-        #expect(captureFunction.contains("currentAskFreeTextBackingState()"))
-        #expect(captureFunction.contains("requestSnapshotChanged"))
-
-        #expect(wireFunction.contains("requestSnapshot.contextData"))
-        #expect(wireFunction.contains("requestSnapshot.headers"))
-        #expect(wireFunction.contains("requestSnapshot.runtimeAPIIdentifier"))
-        #expect(wireFunction.contains("validateAskFreeTextRequestSnapshot(requestSnapshot)"))
-        #expect(!wireFunction.contains("resolveAPIKey("))
-        #expect(!wireFunction.contains("buildContext("))
-        #expect(!wireFunction.contains("buildHeaders("))
-        #expect(!wireFunction.contains("loadCookiesFromAppBackup("))
-
-        #expect(loadFunction.contains("requestSnapshot: AskFreeTextRequestSnapshot"))
-        #expect(loadFunction.contains("requestSnapshot: requestSnapshot"))
-        #expect(loadFunction.contains("endpoint: \"get_panel\""))
-        #expect(loadFunction.contains("bodyData: panelBody"))
-        #expect(loadFunction.contains("validateBackingStateBeforeSending: true"))
-        #expect(!loadFunction.contains("YouTubeAskRequestBuilder.makeFreeTextBody"))
-        #expect(sendFunction.contains("requestSnapshot: AskFreeTextRequestSnapshot"))
-        #expect(sendFunction.contains("validateBackingStateBeforeSending: true"))
-        #expect(liveFunction.contains("let requestSnapshot = try await captureAskFreeTextRequestSnapshot()"))
-        #expect(liveFunction.contains("requestSnapshot: requestSnapshot"))
-        let rawVideoIDOutput = "pri" + "nt(\"Video ID: \\(videoID)\")"
-        #expect(!liveFunction.contains(rawVideoIDOutput))
-    }
-
-    @Test("API Explorer reports free-text capability provenance without opaque values")
-    func apiExplorerReportsRedactedFreeTextCapability() throws {
-        let repositoryRoot = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-        let sourceURL = repositoryRoot
-            .appendingPathComponent("Sources", isDirectory: true)
-            .appendingPathComponent("APIExplorer", isDirectory: true)
-            .appendingPathComponent("AskVideoAudit.swift")
-        let source = try String(contentsOf: sourceURL, encoding: .utf8)
-
-        let reportStart = try #require(source.range(of: "private struct AskParityReport"))
-        let evaluationStart = try #require(source.range(
-            of: "private struct AskParityEvaluation",
-            range: reportStart.upperBound ..< source.endIndex
-        ))
-        let nextStart = try #require(source.range(of: "private func evaluateAskParityNext("))
-        let panelStart = try #require(source.range(
-            of: "private func evaluateAskParityPanel(",
-            range: nextStart.upperBound ..< source.endIndex
-        ))
-        let profileStart = try #require(source.range(
-            of: "private func evaluateAskParityProfile(",
-            range: panelStart.upperBound ..< source.endIndex
-        ))
-        let reportFunction = source[reportStart.lowerBound ..< evaluationStart.lowerBound]
-        let nextFunction = source[nextStart.lowerBound ..< panelStart.lowerBound]
-        let panelFunction = source[panelStart.lowerBound ..< profileStart.lowerBound]
-
-        #expect(reportFunction.contains("free-text-capability: next="))
-        #expect(reportFunction.contains("panelFreeTextCapability.rawValue"))
-        #expect(!reportFunction.contains("continuation"))
-        #expect(!reportFunction.contains("clickTrackingParams"))
-        #expect(nextFunction.contains("bootstrap.freeTextCommand == nil ? .absent : .present"))
-        #expect(
-            panelFunction.contains(
-                "panelConversation.freeTextCommand == nil ? .absent : .present"
-            )
-        )
     }
 
     private struct Violation {
@@ -270,11 +126,12 @@ struct YouTubeAskFixtureSafetyTests {
     }
 
     private static func jsonViolations(
-        in value: Any,
+        in value: YouTubeAskJSONValue,
         path: String
     ) -> [Violation] {
-        if let object = value as? [String: Any] {
-            return object.flatMap { key, nested -> [Violation] in
+        switch value {
+        case let .object(object):
+            object.flatMap { key, nested -> [Violation] in
                 let canonicalKey = Self.canonical(key)
                 let nestedPath = "\(path).\(key)"
                 var violations: [Violation] = []
@@ -282,7 +139,7 @@ struct YouTubeAskFixtureSafetyTests {
                     violations.append(Violation(rule: "sensitive-key", path: nestedPath))
                 }
                 if Self.opaqueValueKeys.contains(canonicalKey),
-                   let string = nested as? String,
+                   let string = nested.stringValue,
                    !Self.isSafePlaceholder(string)
                 {
                     violations.append(Violation(
@@ -293,14 +150,18 @@ struct YouTubeAskFixtureSafetyTests {
                 violations.append(contentsOf: Self.jsonViolations(in: nested, path: nestedPath))
                 return violations
             }
-        }
-        if let array = value as? [Any] {
-            return array.enumerated().flatMap { index, nested in
+        case let .array(array):
+            array.enumerated().flatMap { index, nested in
                 Self.jsonViolations(in: nested, path: "\(path)[\(index)]")
             }
+        case let .string(string):
+            Self.stringViolations(in: string, path: path)
+        default:
+            []
         }
-        guard let string = value as? String else { return [] }
+    }
 
+    private static func stringViolations(in string: String, path: String) -> [Violation] {
         var violations: [Violation] = []
         if string.range(
             of: #"(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b"#,

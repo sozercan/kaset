@@ -1,26 +1,10 @@
 import Foundation
 
-struct WhatsNewVersionStore: @unchecked Sendable {
-    private static let keyPrefix = "com.kaset.whatsNew.presented."
-
-    private let defaults: UserDefaults
-
-    init(defaults: UserDefaults = .standard) {
-        self.defaults = defaults
-    }
+struct WhatsNewVersionStore {
+    var defaults: UserDefaults = .standard
 
     func hasPresented(_ version: WhatsNew.Version) -> Bool {
         self.defaults.bool(forKey: Self.key(for: version))
-    }
-
-    var presentedVersions: [WhatsNew.Version] {
-        self.defaults.dictionaryRepresentation()
-            .keys
-            .filter { $0.hasPrefix(Self.keyPrefix) }
-            .map { key in
-                let versionString = String(key.dropFirst(Self.keyPrefix.count))
-                return WhatsNew.Version(stringLiteral: versionString)
-            }
     }
 
     func markPresented(_ version: WhatsNew.Version) {
@@ -28,6 +12,6 @@ struct WhatsNewVersionStore: @unchecked Sendable {
     }
 
     private static func key(for version: WhatsNew.Version) -> String {
-        "\(self.keyPrefix)\(version.description)"
+        "com.kaset.whatsNew.presented.\(version)"
     }
 }

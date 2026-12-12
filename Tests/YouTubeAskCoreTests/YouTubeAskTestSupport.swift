@@ -12,8 +12,61 @@ enum YouTubeAskTestFixture {
         try YouTubeAskWireDecoder.decode(self.data(name))
     }
 
-    static func object(from data: Data) throws -> [String: Any] {
-        try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+    static func value(from data: Data) throws -> YouTubeAskJSONValue {
+        var budget = YouTubeAskJSONReader.Budget()
+        let bytes = Array(data)
+        let unmarked = bytes.starts(with: [0xEF, 0xBB, 0xBF]) ? Array(bytes.dropFirst(3)) : bytes
+        return try YouTubeAskJSONReader.read(unmarked, budget: &budget)
+    }
+}
+
+extension YouTubeAskJSONValue: ExpressibleByDictionaryLiteral, ExpressibleByArrayLiteral,
+    ExpressibleByStringLiteral, ExpressibleByIntegerLiteral, ExpressibleByBooleanLiteral
+{
+    public init(dictionaryLiteral elements: (String, YouTubeAskJSONValue)...) {
+        self = .object(Dictionary(elements) { _, last in last })
+    }
+
+    public init(arrayLiteral elements: YouTubeAskJSONValue...) {
+        self = .array(elements)
+    }
+
+    public init(stringLiteral value: String) {
+        self = .string(value)
+    }
+
+    public init(integerLiteral value: Int) {
+        self = .number(Double(value))
+    }
+
+    public init(booleanLiteral value: Bool) {
+        self = .bool(value)
+    }
+
+    var allKeys: Set<String> {
+        switch self {
+        case let .object(object):
+            object.values.reduce(into: Set(object.keys)) { $0.formUnion($1.allKeys) }
+        case let .array(array):
+            array.reduce(into: []) { $0.formUnion($1.allKeys) }
+        default:
+            []
+        }
+    }
+
+    func encoded() throws -> Data {
+        try JSONSerialization.data(withJSONObject: self.foundationValue, options: [.fragmentsAllowed])
+    }
+
+    private var foundationValue: Any {
+        switch self {
+        case let .object(object): object.mapValues(\.foundationValue)
+        case let .array(array): array.map(\.foundationValue)
+        case let .string(string): string
+        case let .number(number): number
+        case let .bool(bool): bool
+        case .null: NSNull()
+        }
     }
 }
 

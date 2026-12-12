@@ -65,7 +65,6 @@
 "Calculating..." = "Calculando…";
 "Cancel" = "Cancelar";
 "Category" = "Categoría";
-"Change your system language to English or another supported language." = "Cambia el idioma del sistema a inglés u otro idioma compatible.";
 "Channels" = "Canales";
 "Chapter" = "Capítulo";
 "Chapters" = "Capítulos";
@@ -163,7 +162,6 @@
 "Failed to load accounts" = "No se pudieron cargar las cuentas";
 "Failed to load accounts. Please try again." = "No se pudieron cargar las cuentas. Vuelve a intentarlo.";
 "Failed to switch account. Please try again." = "No se pudo cambiar de cuenta. Vuelve a intentarlo.";
-"Fans might also like" = "A los fans también les puede gustar";
 "Fashion & Beauty" = "Moda y belleza";
 "Favorites" = "Favoritos";
 "Featured playlists" = "Playlists destacadas";
@@ -226,7 +224,6 @@
 "Keep the mini player visible above other windows" = "Mantener el mini reproductor visible sobre otras ventanas";
 "Keep the video above standard windows on this Space." = "Mantén el video por encima de las ventanas estándar en este escritorio.";
 "Language" = "Idioma";
-"Language Not Supported" = "Idioma no compatible";
 "Last checked: %@" = "Última comprobación: %@";
 "Last Used" = "Último usado";
 "Later" = "Más tarde";
@@ -397,7 +394,6 @@
 "Remove from Playlist" = "Quitar de la playlist";
 "Remove from Queue" = "Quitar de la cola";
 "Remove from Sidebar" = "Quitar de la barra lateral";
-"Remove Like" = "Quitar Me gusta";
 "Repeat" = "Repetir";
 "Repeat All" = "Repetir todo";
 "Repeat Off" = "Repetición desactivada";
@@ -469,7 +465,6 @@
 "Songs" = "Canciones";
 "songs" = "canciones";
 "Songs you like will appear here" = "Las canciones que te gustan aparecerán aquí";
-"Songs you play next will appear here." = "Las canciones que reproduzcas después aparecerán aquí.";
 "Spoken Word" = "Palabra hablada";
 "Sports" = "Deportes";
 "Start Radio" = "Iniciar radio";
@@ -493,8 +488,6 @@
 "Tap to retry" = "Haz clic para volver a intentarlo";
 "The command bar stays available even if Apple Intelligence is off, with AI enhancing only the richer interpretations and summaries." = "La barra de comandos sigue disponible aunque Apple Intelligence esté desactivado; la IA solo mejora las interpretaciones y los resúmenes más avanzados.";
 "The equalizer activates as soon as you press play." = "El ecualizador se activa en cuanto pulsas Reproducir.";
-"The equalizer activates as soon as you start playback." = "El ecualizador se activa en cuanto inicias la reproducción.";
-"The equalizer requires macOS 14.2 or later." = "El ecualizador requiere macOS 14.2 o posterior.";
 "The system didn't report a valid audio format for Kaset's output. Try disabling the equalizer, starting playback, then enabling it again." = "El sistema no informó de un formato de audio válido para la salida de Kaset. Prueba a desactivar el ecualizador, iniciar la reproducción y volver a activarlo.";
 "There aren't any lyrics available for this song." = "No hay letras disponibles para esta canción.";
 "This list is empty." = "Esta lista está vacía.";
@@ -508,7 +501,6 @@
 "Try Again" = "Volver a intentarlo";
 "Try commands like:" = "Prueba comandos como:";
 "Try searching for something else" = "Prueba a buscar otra cosa";
-"Unable to determine availability" = "No se pudo determinar la disponibilidad";
 "Unable to load artist" = "No se pudo cargar el artista";
 "Unable to load content" = "No se pudo cargar el contenido";
 "Unable to load playlist" = "No se pudo cargar la playlist";

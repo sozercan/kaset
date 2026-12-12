@@ -95,7 +95,7 @@ struct YouTubePlayerBarTests {
             self.chapter(title: "Closing", start: 180),
         ]
 
-        let segments = YouTubePlayerBar.chapterProgressSegments(chapters: chapters, duration: 300)
+        let segments = YouTubeChapterProgress.segments(chapters: chapters, duration: 300)
         #expect(segments.count == 3)
 
         let opening = try #require(segments.first)
@@ -130,7 +130,7 @@ struct YouTubePlayerBarTests {
             self.chapter(title: "Past duration", start: 100, end: 500),
         ]
 
-        let segments = YouTubePlayerBar.chapterProgressSegments(chapters: chapters, duration: 240)
+        let segments = YouTubeChapterProgress.segments(chapters: chapters, duration: 240)
         #expect(segments.count == 2)
 
         let first = try #require(segments.first)
@@ -158,7 +158,7 @@ struct YouTubePlayerBarTests {
             self.chapter(title: "Past duration", start: 450, end: nil),
         ]
 
-        let segments = YouTubePlayerBar.chapterProgressSegments(chapters: chapters, duration: 300)
+        let segments = YouTubeChapterProgress.segments(chapters: chapters, duration: 300)
 
         #expect(segments.count == 3)
         #expect(segments.map(\.index) == [0, 1, 2])

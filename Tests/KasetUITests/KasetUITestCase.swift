@@ -71,29 +71,34 @@ enum TestAccessibilityID {
 
 @MainActor
 class KasetUITestCase: XCTestCase {
-    var app: XCUIApplication!
+    private struct MockTrack: Encodable {
+        let id: String
+        let title: String
+        let artist: String
+        let videoId: String
+        let duration: Int
+        let hasVideo: Bool
+    }
+
+    private(set) lazy var app = Self.makeApplication()
 
     override func setUpWithError() throws {
         try super.setUpWithError()
 
         continueAfterFailure = false
-
-        let appURL = URL(fileURLWithPath: "/Applications/Kaset.app")
-        if FileManager.default.fileExists(atPath: appURL.path) {
-            self.app = XCUIApplication(url: appURL)
-        } else {
-            self.app = XCUIApplication(bundleIdentifier: "com.sertacozercan.Kaset")
-        }
-
-        self.app.launchArguments += ["-UITestMode", "YES", "-SkipAuth", "YES"]
-
-        self.app.launchEnvironment["UI_TEST_MODE"] = "1"
-        self.app.launchEnvironment["SKIP_AUTH"] = "1"
     }
 
-    override func tearDownWithError() throws {
-        self.app = nil
-        try super.tearDownWithError()
+    private static func makeApplication() -> XCUIApplication {
+        let appURL = URL(fileURLWithPath: "/Applications/Kaset.app")
+        let app = FileManager.default.fileExists(atPath: appURL.path)
+            ? XCUIApplication(url: appURL)
+            : XCUIApplication(bundleIdentifier: "com.sertacozercan.Kaset")
+
+        app.launchArguments += ["-UITestMode", "YES", "-SkipAuth", "YES"]
+
+        app.launchEnvironment["UI_TEST_MODE"] = "1"
+        app.launchEnvironment["SKIP_AUTH"] = "1"
+        return app
     }
 
     func launchWithMockHome(sectionCount: Int = 3, itemsPerSection: Int = 5) {
@@ -162,16 +167,16 @@ class KasetUITestCase: XCTestCase {
     }
 
     func launchWithMockPlayer(isPlaying: Bool = true, hasVideo: Bool = false) {
-        let track: [String: Any] = [
-            "id": "current-track",
-            "title": "Now Playing Song",
-            "artist": "Current Artist",
-            "videoId": "current-video",
-            "duration": 180,
-            "hasVideo": hasVideo,
-        ]
+        let track = MockTrack(
+            id: "current-track",
+            title: "Now Playing Song",
+            artist: "Current Artist",
+            videoId: "current-video",
+            duration: 180,
+            hasVideo: hasVideo
+        )
 
-        if let jsonData = try? JSONSerialization.data(withJSONObject: track),
+        if let jsonData = try? JSONEncoder().encode(track),
            let jsonString = String(data: jsonData, encoding: .utf8)
         {
             self.app.launchEnvironment["MOCK_CURRENT_TRACK"] = jsonString

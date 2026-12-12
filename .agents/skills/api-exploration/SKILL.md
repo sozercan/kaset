@@ -11,7 +11,7 @@ metadata:
 
 1. Run `swift run api-explorer auth` if the task touches sign-in-backed endpoints.
 2. Check what already exists with `swift run api-explorer list`.
-3. Probe the endpoint with `browse`, `action`, or `continuation` before touching production code. If the explorer can't express the request you need, add that capability to `Sources/APIExplorer/main.swift`.
+3. Probe the endpoint with `browse`, `action`, or `continuation` before touching production code. If the explorer can't express the request you need, add a `Command` case and its `CommandTable.specs` entry in `Sources/APIExplorer/` (`CLI.swift`, `CLITables.swift`).
 4. Save representative payloads with `-o` when parser work or regression tests need fixtures. `-o` and `-v` emit the raw response, which can include account names, emails, and channel IDs: write captures outside the repo, and redact them before they go into `Tests/KasetTests/Fixtures/` or get quoted in your output.
 5. Update `docs/api-discovery.md` when you confirm a new endpoint, parameter, or auth constraint.
 
@@ -29,7 +29,8 @@ swift run api-explorer action search '{"query":"never gonna give you up"}'
 
 ## Landmarks
 
-- `Sources/APIExplorer/main.swift`
+- `Sources/APIExplorer/CLI.swift` and `CLITables.swift` (commands and flags)
+- `Sources/APIExplorer/InnerTube.swift` (request primitive)
 - `docs/api-discovery.md`
 - `Tests/KasetTests/Fixtures/`
 

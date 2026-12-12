@@ -10,10 +10,7 @@ struct YouTubeDocumentStartAudioGuardTests {
     func mutedDocumentGatesFirstPlay() throws {
         let context = try #require(JSContext())
         context.evaluateScript(Self.mediaHarness)
-        context.evaluateScript(YouTubeWatchWebView.pageBootstrapScript(
-            targetVolume: 0,
-            documentGeneration: 1
-        ))
+        context.evaluateScript(YouTubeWatchScripts.bootstrap(volume: 0, seek: nil, seekVideoId: nil))
         context.evaluateScript("video = new HTMLMediaElement(); video.play();")
 
         #expect(context.evaluateScript("audibleStartCount").toInt32() == 0)
@@ -25,10 +22,7 @@ struct YouTubeDocumentStartAudioGuardTests {
     func mutedDocumentGatesNativeAutoplay() throws {
         let context = try #require(JSContext())
         context.evaluateScript(Self.mediaHarness)
-        context.evaluateScript(YouTubeWatchWebView.pageBootstrapScript(
-            targetVolume: 0,
-            documentGeneration: 1
-        ))
+        context.evaluateScript(YouTubeWatchScripts.bootstrap(volume: 0, seek: nil, seekVideoId: nil))
         context.evaluateScript("video = new HTMLMediaElement(); documentListeners.play({ target: video });")
 
         #expect(context.evaluateScript("video.volume").toDouble() == 0)
@@ -39,10 +33,7 @@ struct YouTubeDocumentStartAudioGuardTests {
     func mutedDocumentGatesReplacementMedia() throws {
         let context = try #require(JSContext())
         context.evaluateScript(Self.mediaHarness)
-        context.evaluateScript(YouTubeWatchWebView.pageBootstrapScript(
-            targetVolume: 0,
-            documentGeneration: 1
-        ))
+        context.evaluateScript(YouTubeWatchScripts.bootstrap(volume: 0, seek: nil, seekVideoId: nil))
         context.evaluateScript("video = new HTMLMediaElement(); mutationCallback([{ addedNodes: [video] }]);")
 
         #expect(context.evaluateScript("video.volume").toDouble() == 0)
@@ -53,10 +44,7 @@ struct YouTubeDocumentStartAudioGuardTests {
     func mutedDocumentReassertsVolumeAfterReset() throws {
         let context = try #require(JSContext())
         context.evaluateScript(Self.mediaHarness)
-        context.evaluateScript(YouTubeWatchWebView.pageBootstrapScript(
-            targetVolume: 0,
-            documentGeneration: 1
-        ))
+        context.evaluateScript(YouTubeWatchScripts.bootstrap(volume: 0, seek: nil, seekVideoId: nil))
         context.evaluateScript(
             "video = new HTMLMediaElement(); video.play(); video.volume = 0.73; video.muted = false; documentListeners.volumechange({ target: video });"
         )
@@ -73,10 +61,7 @@ struct YouTubeDocumentStartAudioGuardTests {
         ] {
             let context = try #require(JSContext())
             context.evaluateScript(Self.mediaHarness)
-            context.evaluateScript(YouTubeWatchWebView.pageBootstrapScript(
-                targetVolume: 0,
-                documentGeneration: 1
-            ))
+            context.evaluateScript(YouTubeWatchScripts.bootstrap(volume: 0, seek: nil, seekVideoId: nil))
             context.evaluateScript(
                 "video = new HTMLMediaElement(); video.play(); audibleStateTransitionCount = 0; \(restorationScript)"
             )
@@ -92,10 +77,7 @@ struct YouTubeDocumentStartAudioGuardTests {
     func audibleDocumentAppliesTargetBeforePlay() throws {
         let context = try #require(JSContext())
         context.evaluateScript(Self.mediaHarness)
-        context.evaluateScript(YouTubeWatchWebView.pageBootstrapScript(
-            targetVolume: 0.4,
-            documentGeneration: 1
-        ))
+        context.evaluateScript(YouTubeWatchScripts.bootstrap(volume: 0.4, seek: nil, seekVideoId: nil))
         context.evaluateScript("video = new HTMLMediaElement(); video.muted = true; video.play();")
 
         #expect(abs(context.evaluateScript("volumeAtPlay").toDouble() - 0.4) < 0.001)
@@ -110,10 +92,7 @@ struct YouTubeDocumentStartAudioGuardTests {
         ] {
             let context = try #require(JSContext())
             context.evaluateScript(Self.mediaHarness)
-            context.evaluateScript(YouTubeWatchWebView.pageBootstrapScript(
-                targetVolume: 0.4,
-                documentGeneration: 1
-            ))
+            context.evaluateScript(YouTubeWatchScripts.bootstrap(volume: 0.4, seek: nil, seekVideoId: nil))
             context.evaluateScript(
                 "video = new HTMLMediaElement(); video.play(); \(restorationScript)"
             )
@@ -140,10 +119,7 @@ struct YouTubeDocumentStartAudioGuardTests {
             };
             """
         )
-        context.evaluateScript(YouTubeWatchWebView.pageBootstrapScript(
-            targetVolume: 0,
-            documentGeneration: 1
-        ))
+        context.evaluateScript(YouTubeWatchScripts.bootstrap(volume: 0, seek: nil, seekVideoId: nil))
 
         #expect(context.evaluateScript("moviePlayer.volume").toInt32() == 0)
         #expect(context.evaluateScript("moviePlayer.muted").toBool())
@@ -153,10 +129,7 @@ struct YouTubeDocumentStartAudioGuardTests {
     func updatedTargetReusesAudioGuard() throws {
         let context = try #require(JSContext())
         context.evaluateScript(Self.mediaHarness)
-        context.evaluateScript(YouTubeWatchWebView.pageBootstrapScript(
-            targetVolume: 0,
-            documentGeneration: 1
-        ))
+        context.evaluateScript(YouTubeWatchScripts.bootstrap(volume: 0, seek: nil, seekVideoId: nil))
         context.evaluateScript(
             "video = new HTMLMediaElement(); video.play(); window.__kasetTargetVolume = 0.4; window.__kasetApplyTargetVolumeToAllMedia = function() { window.__kasetApplyTargetVolume(video); }; window.__kasetApplyTargetVolumeToAllMedia();"
         )
@@ -167,14 +140,11 @@ struct YouTubeDocumentStartAudioGuardTests {
 
     @Test("The audio guard is installed at document start")
     func audioGuardUsesDocumentStartInjection() throws {
-        let contentController = WKUserContentController()
-        YouTubeWatchWebView.shared.installUserScripts(
-            on: contentController,
-            targetVolume: 0,
-            documentGeneration: 1
-        )
+        let webView = WKWebView()
+        let service = YouTubePlayerService(playbackController: MockYouTubeWatchPlaybackController())
+        YouTubeWatchCoordinator(playerService: service, webKitManager: nil).installScripts(on: webView)
 
-        let bootstrap = try #require(contentController.userScripts.first)
+        let bootstrap = try #require(webView.configuration.userContentController.userScripts.first)
         #expect(bootstrap.injectionTime == .atDocumentStart)
         #expect(bootstrap.isForMainFrameOnly)
         #expect(bootstrap.source.contains("__kasetApplyTargetVolume"))

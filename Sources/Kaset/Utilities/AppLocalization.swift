@@ -1,76 +1,47 @@
 import Foundation
 import SwiftUI
+import Synchronization
 
 enum AppLocalization {
     static let baseBundle = PackageResourceLookup.localizationBundle ?? Bundle.main
 
-    // swiftformat:disable modifierOrder
-    nonisolated(unsafe) static var overrideBundle: Bundle?
-    nonisolated(unsafe) static var overrideLanguageCode: String?
-    // swiftformat:enable modifierOrder
+    private static let override = Mutex<(code: String?, bundle: Bundle?)>((nil, nil))
+
+    private static let appBundleURLs = Set([Self.baseBundle.bundleURL, Bundle.main.bundleURL].map(Self.canonical))
 
     static var bundle: Bundle {
-        self.overrideBundle ?? self.baseBundle
+        self.override.withLock { $0.bundle } ?? self.baseBundle
     }
 
-    private static let appBundleURLs: Set<URL> = [
-        Self.baseBundle.bundleURL.resolvingSymlinksInPath().standardizedFileURL,
-        Bundle.main.bundleURL.resolvingSymlinksInPath().standardizedFileURL,
-    ]
-
     static func setLanguage(_ languageCode: String?) {
-        self.overrideLanguageCode = languageCode
-
-        guard let code = languageCode else {
-            self.overrideBundle = nil
-            return
-        }
-
-        self.overrideBundle = Self.bundle(forLocalization: code)
+        let bundle = languageCode.flatMap(Self.bundle(forLocalization:))
+        self.override.withLock { $0 = (languageCode, bundle) }
     }
 
     static func bundle(forLocalization localization: String) -> Bundle? {
-        if let bundlePath = self.baseBundle.path(forResource: localization, ofType: "lproj"),
-           let bundle = Bundle(path: bundlePath)
-        {
+        if let path = self.baseBundle.path(forResource: localization, ofType: "lproj"), let bundle = Bundle(path: path) {
             return bundle
         }
-
-        guard let stringsPath = self.baseBundle.path(
-            forResource: "Localizable",
-            ofType: "strings",
-            inDirectory: nil,
-            forLocalization: localization
-        ) else {
-            return nil
-        }
-
-        let localizationDirectory = URL(fileURLWithPath: stringsPath).deletingLastPathComponent()
-        return Bundle(url: localizationDirectory)
+        let stringsPath = self.baseBundle.path(forResource: "Localizable", ofType: "strings", inDirectory: nil, forLocalization: localization)
+        return stringsPath.flatMap { Bundle(url: URL(fileURLWithPath: $0).deletingLastPathComponent()) }
     }
 
     static func localizedString(forKey key: String, value: String? = nil, table: String? = nil) -> String {
-        if self.overrideBundle == nil,
-           self.overrideLanguageCode == self.baseBundle.developmentLocalization
-        {
+        let (code, bundle) = self.override.withLock { $0 }
+        if bundle == nil, code == self.baseBundle.developmentLocalization {
             return value ?? key
         }
-
-        return self.bundle.localizedString(forKey: key, value: value, table: table)
-    }
-
-    static func shouldOverrideLocalization(for bundle: Bundle) -> Bool {
-        self.appBundleURLs.contains(bundle.bundleURL.resolvingSymlinksInPath().standardizedFileURL)
+        return (bundle ?? self.baseBundle).localizedString(forKey: key, value: value, table: table)
     }
 
     static func lookupBundle(for bundle: Bundle) -> Bundle {
-        guard let overrideBundle = self.overrideBundle,
-              self.shouldOverrideLocalization(for: bundle)
-        else {
-            return bundle
-        }
+        guard let override = self.override.withLock({ $0.bundle }), self.appBundleURLs.contains(Self.canonical(bundle.bundleURL))
+        else { return bundle }
+        return override
+    }
 
-        return overrideBundle
+    private static func canonical(_ url: URL) -> URL {
+        url.resolvingSymlinksInPath().standardizedFileURL
     }
 }
 
@@ -80,36 +51,31 @@ extension String {
     }
 }
 
-private struct LocalizedNavigationTitleModifier: ViewModifier {
+private struct LocalizedNavigationTitle: ViewModifier {
     let key: String
     @Environment(\.locale) private var locale
 
     func body(content: Content) -> some View {
-        let _ = self.locale // swiftlint:disable:this redundant_discardable_let
-        content.navigationTitle(AppLocalization.localizedString(forKey: self.key, value: nil, table: nil))
+        _ = self.locale
+        return content.navigationTitle(AppLocalization.localizedString(forKey: self.key))
     }
 }
 
 extension View {
     func localizedNavigationTitle(_ key: String) -> some View {
-        self.modifier(LocalizedNavigationTitleModifier(key: key))
+        self.modifier(LocalizedNavigationTitle(key: key))
     }
 }
 
 extension Bundle {
     static func enableAppLocalizationOverride() {
-        let original = #selector(localizedString(forKey:value:table:))
-        let swizzled = #selector(_appOverrideLocalizedString(forKey:value:table:))
-
-        guard let originalMethod = class_getInstanceMethod(Bundle.self, original),
-              let swizzledMethod = class_getInstanceMethod(Bundle.self, swizzled)
+        guard let original = class_getInstanceMethod(Bundle.self, #selector(localizedString(forKey:value:table:))),
+              let swizzled = class_getInstanceMethod(Bundle.self, #selector(_appOverrideLocalizedString(forKey:value:table:)))
         else { return }
-
-        method_exchangeImplementations(originalMethod, swizzledMethod)
+        method_exchangeImplementations(original, swizzled)
     }
 
     @objc private func _appOverrideLocalizedString(forKey key: String, value: String?, table tableName: String?) -> String {
-        let bundle = AppLocalization.lookupBundle(for: self)
-        return bundle._appOverrideLocalizedString(forKey: key, value: value, table: tableName)
+        AppLocalization.lookupBundle(for: self)._appOverrideLocalizedString(forKey: key, value: value, table: tableName)
     }
 }
