@@ -253,6 +253,26 @@ extension LibraryMutationSerialTests {
             #expect(playerService.currentTrack?.videoId == current.videoId)
         }
 
+        @Test("A fetched removal replaces the confirmed save for later rollbacks")
+        func fetchedRemovalReplacesConfirmedSave() async {
+            let playerService = self.makeLibraryPlayer()
+            let tokens = FeedbackTokens(add: "mock-add", remove: "mock-remove")
+            let song = Song(id: "fetched-remove", title: "Fetched Remove", artists: [], videoId: "fetched-remove", feedbackTokens: tokens)
+            let other = TestFixtures.makeSong(id: "fetched-remove-other")
+            await playerService.playQueue([song, other], startingAt: 0)
+            self.mockClient.songResponses[song.videoId] = song
+            await playerService.library.addToLibrary(song: song).value
+            #expect(playerService.currentTrackInLibrary)
+
+            self.mockClient.songResponses[song.videoId] = Song(id: song.id, title: song.title, artists: [], videoId: song.videoId)
+            await playerService.library.fetchSongMetadata(videoId: song.videoId)
+            playerService.currentTrack = other
+            self.mockClient.shouldThrowError = URLError(.notConnectedToInternet)
+            await playerService.library.addToLibrary(song: song).value
+
+            #expect(playerService.queue.first { $0.videoId == song.videoId }?.isInLibrary == false)
+        }
+
         @Test("A previous successful save does not suppress saving after an external removal")
         func addToLibraryRespectsExternallyRemovedState() async {
             let playerService = self.makeLibraryPlayer()

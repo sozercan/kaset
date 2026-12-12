@@ -187,6 +187,7 @@ final class CurrentTrackLibrary {
         player.currentTrack = track
         player.currentTrackLikeStatus = likeStatus ?? player.currentTrackLikeStatus
         if libraryIsCurrent {
+            self.confirmed[key] = LibraryState(inLibrary: fetched.isInLibrary, tokens: fetched.feedbackTokens)
             self.applyLibraryState(videoId: videoId, inLibrary: fetched.isInLibrary, tokens: fetched.feedbackTokens)
         }
         player.updateVideoAvailability(hasVideo: track.hasVideoContent)
