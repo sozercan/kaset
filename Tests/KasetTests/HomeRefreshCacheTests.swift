@@ -1,4 +1,5 @@
 import Foundation
+import os
 import Testing
 @testable import Kaset
 
@@ -16,15 +17,7 @@ struct HomeRefreshCacheTests {
         }
         defer { MockURLProtocol.reset(session: session) }
 
-        let webKitManager = WebKitManager.makeTestInstance()
-        let authService = AuthService(webKitManager: webKitManager)
-        await authService.checkLoginStatus()
-        let client = YouTubeClient(
-            authService: authService,
-            webKitManager: webKitManager,
-            session: session,
-            cache: APICache()
-        )
+        let client = await Self.makeClient(session: session)
 
         let initial = try await client.getHomeBundle(forceRefresh: false)
         let cached = try await client.getHomeBundle(forceRefresh: false)
@@ -74,15 +67,7 @@ struct HomeRefreshCacheTests {
             HomeRefreshControlledURLProtocol.reset()
         }
 
-        let webKitManager = WebKitManager.makeTestInstance()
-        let authService = AuthService(webKitManager: webKitManager)
-        await authService.checkLoginStatus()
-        let client = YouTubeClient(
-            authService: authService,
-            webKitManager: webKitManager,
-            session: session,
-            cache: APICache()
-        )
+        let client = await Self.makeClient(session: session)
 
         let staleTask = Task {
             try await client.getHomeTopicFeed(continuation: "topic", forceRefresh: false)
@@ -116,27 +101,38 @@ struct HomeRefreshCacheTests {
         #expect(HomeRefreshControlledURLProtocol.requestCount == 2)
     }
 
+    static func makeClient(session: URLSession) async -> YouTubeClient {
+        let webKitManager = WebKitManager.makeTestInstance()
+        let authService = AuthService(webKitManager: webKitManager)
+        await authService.checkLoginStatus()
+        return YouTubeClient(
+            authService: authService,
+            webKitManager: webKitManager,
+            session: session,
+            cache: APICache()
+        )
+    }
+
     nonisolated static func response(
         for request: URLRequest,
-        payload: Any
+        payload: JSON
     ) throws -> (HTTPURLResponse, Data) {
         let url = try #require(request.url)
-        let data = try JSONSerialization.data(withJSONObject: payload)
+        let data = try payload.data()
         let response = try #require(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil))
         return (response, data)
     }
 
-    nonisolated static func requestBody(from request: URLRequest) throws -> [String: Any] {
-        let data = try InnerTubeServer.body(request)
-        return try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+    nonisolated static func requestBody(from request: URLRequest) throws -> JSON {
+        try JSON(data: InnerTubeServer.body(request))
     }
 
-    nonisolated static func youtubeHomePayload(title: String, continuation: String? = nil) -> Any {
+    nonisolated static func youtubeHomePayload(title: String, continuation: String? = nil) -> JSON {
         let video: JSON = ["richItemRenderer": ["content": ["videoRenderer": ["videoId": "video", "title": InnerTubeFixtures.runs("Video")]]]]
         let shelf: JSON = ["richSectionRenderer": ["content": ["richShelfRenderer": ["title": InnerTubeFixtures.runs(title), "contents": [video]]]]]
         let contents = [shelf] + (continuation.map { [InnerTubeFixtures.continuationItem($0)] } ?? [])
         let grid: JSON = ["richGridRenderer": ["contents": .array(contents)]]
-        return JSON.object(["contents": ["twoColumnBrowseResultsRenderer": ["tabs": [["tabRenderer": ["content": grid]]]]]]).any
+        return ["contents": ["twoColumnBrowseResultsRenderer": ["tabs": [["tabRenderer": ["content": grid]]]]]]
     }
 
     nonisolated static func youtubeHomeContinuationPayload(continuation: String? = nil) throws -> Data {
@@ -154,16 +150,16 @@ struct HomeRefreshCacheTests {
 }
 
 private final class HomeRefreshControlledURLProtocol: URLProtocol {
-    private static let lock = NSLock()
-    // swiftlint:disable:next modifier_order
-    private nonisolated(unsafe) static var pendingRequests: [HomeRefreshControlledURLProtocol] = []
-    // swiftlint:disable:next modifier_order
-    private nonisolated(unsafe) static var automaticResponse: Data?
-    // swiftlint:disable:next modifier_order
-    private nonisolated(unsafe) static var observedRequestCount = 0
+    private struct State {
+        var pendingRequests: [HomeRefreshControlledURLProtocol] = []
+        var automaticResponse: Data?
+        var observedRequestCount = 0
+    }
+
+    private static let state = OSAllocatedUnfairLock(uncheckedState: State())
 
     static var requestCount: Int {
-        lock.withLock { Self.observedRequestCount }
+        self.state.withLockUnchecked { $0.observedRequestCount }
     }
 
     override static func canInit(with _: URLRequest) -> Bool {
@@ -175,12 +171,12 @@ private final class HomeRefreshControlledURLProtocol: URLProtocol {
     }
 
     override func startLoading() {
-        let automaticResponse: Data? = Self.lock.withLock {
-            Self.observedRequestCount += 1
-            if let automaticResponse = Self.automaticResponse {
+        let automaticResponse: Data? = Self.state.withLockUnchecked { state in
+            state.observedRequestCount += 1
+            if let automaticResponse = state.automaticResponse {
                 return automaticResponse
             }
-            Self.pendingRequests.append(self)
+            state.pendingRequests.append(self)
             return nil
         }
 
@@ -194,11 +190,8 @@ private final class HomeRefreshControlledURLProtocol: URLProtocol {
     @MainActor
     static func nextRequest() async -> HomeRefreshControlledURLProtocol {
         while true {
-            let request: HomeRefreshControlledURLProtocol? = Self.lock.withLock {
-                if !Self.pendingRequests.isEmpty {
-                    return Self.pendingRequests.removeFirst()
-                }
-                return nil
+            let request: HomeRefreshControlledURLProtocol? = Self.state.withLockUnchecked { state in
+                state.pendingRequests.isEmpty ? nil : state.pendingRequests.removeFirst()
             }
             if let request {
                 return request
@@ -208,17 +201,11 @@ private final class HomeRefreshControlledURLProtocol: URLProtocol {
     }
 
     static func setAutomaticResponse(_ data: Data) {
-        self.lock.withLock {
-            Self.automaticResponse = data
-        }
+        self.state.withLockUnchecked { $0.automaticResponse = data }
     }
 
     static func reset() {
-        self.lock.withLock {
-            Self.pendingRequests = []
-            Self.automaticResponse = nil
-            Self.observedRequestCount = 0
-        }
+        self.state.withLockUnchecked { $0 = State() }
     }
 
     static func respond(_ protocolInstance: HomeRefreshControlledURLProtocol, data: Data) {
