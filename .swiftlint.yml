@@ -138,6 +138,22 @@ custom_rules:
       - doccomment
       - string
 
+  no_empty_function:
+    name: "No empty function"
+    regex: "\\bfunc\\b[^{}]*\\{\\s*\\}"
+    message: "Give the function a body or remove it; only required no-op overrides are exempt"
+    severity: error
+    excluded:
+      - "Sources/Kaset/Views/LoginWebView.swift"
+      - "Sources/Kaset/Views/WindowDragHandle.swift"
+      - "Tests/KasetTests/Helpers/MockURLProtocol.swift"
+      - "Tests/KasetTests/HomeRefreshCacheTests.swift"
+      - "Tests/KasetTests/MiniPlayerWindowControllerTests.swift"
+    excluded_match_kinds:
+      - comment
+      - doccomment
+      - string
+
   no_staleness_counter:
     name: "No staleness counters"
     regex: "(?i)(generation|epoch|sequence)\\s*&\\+="
