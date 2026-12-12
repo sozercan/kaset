@@ -15,7 +15,7 @@ enum SongMetadataParser {
             song.videoCounterpartId = type == .atv ? Self.videoCounterpartId(item) : nil
             song.videoAvailability = VideoAvailability(type.hasVideoContent || song.videoCounterpartId != nil)
         }
-        song.isInLibrary = false
+        song.libraryMembership = .notSaved
         for item in panel["menu", "menuRenderer", "items"].array {
             Self.applyServiceItem(item["menuServiceItemRenderer"], to: &song)
             Self.applyToggleItem(item["toggleMenuServiceItemRenderer"], to: &song)
@@ -75,7 +75,7 @@ enum SongMetadataParser {
         guard let icon = service["icon", "iconType"].string else { return }
         let token = service["serviceEndpoint", "feedbackEndpoint", "feedbackToken"].string
         if Self.removeIcons.contains(icon) {
-            song.isInLibrary = true
+            song.libraryMembership = .saved
         }
         guard let token else { return }
         if Self.addIcons.contains(icon) {
@@ -93,7 +93,7 @@ enum SongMetadataParser {
         if Self.addIcons.contains(icon) {
             song.feedbackTokens = FeedbackTokens(add: defaultToken, remove: toggledToken)
         } else if Self.removeIcons.contains(icon) {
-            song.isInLibrary = true
+            song.libraryMembership = .saved
             song.feedbackTokens = FeedbackTokens(add: toggledToken, remove: defaultToken)
         }
     }

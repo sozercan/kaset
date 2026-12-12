@@ -147,7 +147,7 @@ enum QueueSongMetadata {
             videoAvailability: song.videoAvailability,
             musicVideoType: song.musicVideoType,
             likeStatus: song.likeStatus,
-            isInLibrary: song.isInLibrary,
+            libraryMembership: song.libraryMembership,
             feedbackTokens: carried,
             isExplicit: song.isExplicit,
             playlistSetVideoId: song.playlistSetVideoId,
@@ -175,7 +175,7 @@ extension QueueSongMetadata {
             videoAvailability: current.videoAvailability.resolved(or: response.videoAvailability),
             musicVideoType: current.musicVideoType ?? response.musicVideoType,
             likeStatus: includesAccountMetadata ? current.likeStatus ?? response.likeStatus : current.likeStatus,
-            isInLibrary: current.isInLibrary || (includesAccountMetadata && response.isInLibrary),
+            libraryMembership: includesAccountMetadata ? current.libraryMembership.resolved(or: response.libraryMembership) : current.libraryMembership,
             feedbackTokens: includesAccountMetadata ? current.feedbackTokens ?? response.feedbackTokens : current.feedbackTokens,
             isExplicit: current.isExplicit || response.isExplicit,
             playlistSetVideoId: current.playlistSetVideoId ?? response.playlistSetVideoId,
@@ -216,7 +216,7 @@ extension QueueSongMetadata {
             videoAvailability: fetched.videoAvailability.resolved(or: track.videoAvailability),
             musicVideoType: fetched.musicVideoType ?? track.musicVideoType,
             likeStatus: likeStatus,
-            isInLibrary: includesLibrary ? fetched.isInLibrary : track.isInLibrary,
+            libraryMembership: includesLibrary ? fetched.libraryMembership : track.libraryMembership,
             feedbackTokens: includesLibrary ? fetched.feedbackTokens : track.feedbackTokens,
             isExplicit: fetched.isExplicit,
             playlistSetVideoId: track.playlistSetVideoId ?? fetched.playlistSetVideoId,
@@ -228,7 +228,7 @@ extension QueueSongMetadata {
     static func strippingAccountMetadata(_ song: Song) -> Song {
         var stripped = song
         stripped.likeStatus = nil
-        stripped.isInLibrary = false
+        stripped.libraryMembership = .unknown
         stripped.feedbackTokens = nil
         return stripped
     }

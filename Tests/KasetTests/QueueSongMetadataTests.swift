@@ -40,7 +40,7 @@ struct QueueSongMetadataTests {
             videoAvailability: .available,
             musicVideoType: .omv,
             likeStatus: .like,
-            isInLibrary: true,
+            libraryMembership: .saved,
             isExplicit: true,
             playlistSetVideoId: "playlist-occurrence-1",
             audioTrackVideoId: "audio-1"
@@ -59,7 +59,7 @@ struct QueueSongMetadataTests {
         #expect(preparedSong?.videoAvailability == .available)
         #expect(preparedSong?.musicVideoType == .omv)
         #expect(preparedSong?.likeStatus == .like)
-        #expect(preparedSong?.isInLibrary == true)
+        #expect(preparedSong?.libraryMembership == .saved)
         #expect(preparedSong?.isExplicit == true)
         #expect(preparedSong?.playlistSetVideoId == "playlist-occurrence-1")
         #expect(preparedSong?.audioTrackVideoId == "audio-1")

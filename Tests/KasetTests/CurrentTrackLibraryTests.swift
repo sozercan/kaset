@@ -24,7 +24,7 @@ extension LibraryMutationSerialTests {
             let playerService = self.makeLibraryPlayer()
             let song = Song(
                 id: "chained-toggle", title: "Chained Toggle", artists: [], videoId: "chained-toggle",
-                isInLibrary: false,
+                libraryMembership: .notSaved,
                 feedbackTokens: FeedbackTokens(add: "mock-add", remove: "mock-remove")
             )
             await playerService.playQueue([song], startingAt: 0)
@@ -39,7 +39,7 @@ extension LibraryMutationSerialTests {
             #expect(await eventually { !playerService.library.hasPendingMutations })
             #expect(self.mockClient.editSongLibraryStatusTokens == [["mock-add"], ["mock-remove"]])
             #expect(!playerService.currentTrackInLibrary)
-            #expect(playerService.queue.first?.isInLibrary == false)
+            #expect(playerService.queue.first?.libraryMembership == .notSaved)
         }
     }
 }

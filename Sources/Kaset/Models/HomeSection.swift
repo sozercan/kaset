@@ -197,7 +197,7 @@ enum HomeSectionItem: Identifiable, Hashable {
             && lhsSong.videoAvailability == rhsSong.videoAvailability
             && lhsSong.musicVideoType == rhsSong.musicVideoType
             && lhsSong.likeStatus == rhsSong.likeStatus
-            && lhsSong.isInLibrary == rhsSong.isInLibrary
+            && lhsSong.libraryMembership == rhsSong.libraryMembership
             && lhsSong.feedbackTokens == rhsSong.feedbackTokens
             && lhsSong.isExplicit == rhsSong.isExplicit
             && lhsSong.playlistSetVideoId == rhsSong.playlistSetVideoId

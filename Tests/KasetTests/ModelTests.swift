@@ -85,7 +85,7 @@ struct ModelTests {
         #expect(song.artists.first?.profileKind == .unknown)
         #expect(song.isPlayable)
         #expect(!song.isExplicit)
-        #expect(!song.isInLibrary)
+        #expect(song.libraryMembership == .unknown)
         #expect(song.videoAvailability == .unresolved)
     }
 
@@ -103,6 +103,16 @@ struct ModelTests {
             let encoded = try JSON(data: JSONEncoder().encode(song))
             #expect(encoded["hasVideo"].bool == (availability == .unresolved ? nil : availability == .available))
             #expect(try JSONDecoder().decode(Song.self, from: JSONEncoder().encode(song)).videoAvailability == availability)
+        }
+    }
+
+    @Test("Library membership keeps the isInLibrary key and its nullable Bool encoding")
+    func libraryMembershipEncoding() throws {
+        for membership in [LibraryMembership.unknown, .notSaved, .saved] {
+            let song = Song(id: "v", title: "T", artists: [], videoId: "v", libraryMembership: membership)
+            let encoded = try JSON(data: JSONEncoder().encode(song))
+            #expect(encoded["isInLibrary"].bool == (membership == .unknown ? nil : membership == .saved))
+            #expect(try JSONDecoder().decode(Song.self, from: JSONEncoder().encode(song)).libraryMembership == membership)
         }
     }
 

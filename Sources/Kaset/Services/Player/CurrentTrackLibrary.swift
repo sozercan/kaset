@@ -60,7 +60,7 @@ final class CurrentTrackLibrary {
     }
 
     func trackDidChange(_ song: Song?) {
-        self.player.currentTrackInLibrary = song?.feedbackTokens == nil ? false : song?.isInLibrary ?? false
+        self.player.currentTrackInLibrary = song?.feedbackTokens == nil ? false : song?.libraryMembership.isSaved ?? false
         self.player.currentTrackFeedbackTokens = song?.feedbackTokens
         self.player.currentTrackLikeStatus = song.flatMap { self.manager.status(for: $0) ?? $0.likeStatus } ?? .indifferent
     }
@@ -144,7 +144,7 @@ final class CurrentTrackLibrary {
             let prior = self.confirmed[key]
             let fetched = try await client.getSong(videoId: song.videoId)
             guard session == self.accountSession, self.canPerformAccountMutation else { throw CancellationError() }
-            if !fetched.isInLibrary || prior?.inLibrary == false {
+            if fetched.libraryMembership != .saved || prior?.inLibrary == false {
                 guard let token = fetched.feedbackTokens?.add ?? prior?.tokens?.add else {
                     throw YTMusicError.parseError(message: "Song library token is unavailable")
                 }
@@ -160,11 +160,13 @@ final class CurrentTrackLibrary {
             return LibraryState(inLibrary: player.currentTrackInLibrary, tokens: player.currentTrackFeedbackTokens)
         }
         let queued = player.playbackQueue.entries.first {
-            $0.song.videoId == song.videoId && ($0.song.isInLibrary || $0.song.feedbackTokens != nil)
+            $0.song.videoId == song.videoId && ($0.song.libraryMembership != .unknown || $0.song.feedbackTokens != nil)
         }?.song
         let confirmed = self.confirmed[self.key(song.videoId)]
         return LibraryState(
-            inLibrary: queued?.isInLibrary ?? confirmed?.inLibrary ?? song.isInLibrary,
+            inLibrary: (queued?.libraryMembership ?? .unknown)
+                .resolved(or: confirmed.map { LibraryMembership($0.inLibrary) } ?? .unknown)
+                .resolved(or: song.libraryMembership).isSaved,
             tokens: queued?.feedbackTokens ?? confirmed?.tokens ?? song.feedbackTokens
         )
     }
@@ -187,8 +189,7 @@ final class CurrentTrackLibrary {
         player.currentTrack = track
         player.currentTrackLikeStatus = likeStatus ?? player.currentTrackLikeStatus
         if libraryIsCurrent {
-            self.confirmed[key] = LibraryState(inLibrary: fetched.isInLibrary, tokens: fetched.feedbackTokens)
-            self.applyLibraryState(videoId: videoId, inLibrary: fetched.isInLibrary, tokens: fetched.feedbackTokens)
+            self.applyLibraryState(videoId: videoId, inLibrary: fetched.libraryMembership.isSaved, tokens: fetched.feedbackTokens)
         }
         player.updateVideoAvailability(hasVideo: track.hasVideoContent)
         self.applyVideoMetadata(from: fetched, videoId: videoId)
@@ -201,7 +202,7 @@ final class CurrentTrackLibrary {
                     thumbnailURL: merged.thumbnailURL
                 )
                 merged.likeStatus = likeStatus ?? merged.likeStatus
-                merged.isInLibrary = player.currentTrackInLibrary
+                merged.libraryMembership = LibraryMembership(player.currentTrackInLibrary)
                 merged.feedbackTokens = player.currentTrackFeedbackTokens
                 return merged
             }
@@ -291,7 +292,7 @@ private extension CurrentTrackLibrary {
         let fetched = self.player.currentTrack?.videoId == videoId ? await self.fetchSongMetadata(videoId: videoId) : nil
         guard self.latestMutation[key]?.id == id else { return }
         self.latestMutation[key] = nil
-        if let fetched, fetched.isInLibrary == expected {
+        if let fetched, fetched.libraryMembership == LibraryMembership(expected) {
             self.applyLibraryState(videoId: videoId, inLibrary: expected, tokens: fetched.feedbackTokens)
         }
     }
@@ -312,14 +313,14 @@ private extension CurrentTrackLibrary {
         if var track = player.currentTrack, track.videoId == videoId {
             player.currentTrackInLibrary = inLibrary
             player.currentTrackFeedbackTokens = tokens
-            track.isInLibrary = inLibrary
+            track.libraryMembership = LibraryMembership(inLibrary)
             track.feedbackTokens = tokens
             player.currentTrack = track
         }
         player.playbackQueue.mapSongs { song in
             guard song.videoId == videoId else { return song }
             var updated = song
-            updated.isInLibrary = inLibrary
+            updated.libraryMembership = LibraryMembership(inLibrary)
             updated.feedbackTokens = tokens
             return updated
         }
