@@ -1,5 +1,30 @@
 @MainActor
 enum YouTubeWatchPlaybackLifecycle {
+    static func openLink(
+        _ request: YouTubePlayerService.WatchRequest,
+        player: YouTubePlayerService,
+        usesCookieFreeDataStore: Bool
+    ) {
+        guard let current = player.currentVideo, current.videoId == request.video.videoId else {
+            if let startAt = request.startAt {
+                player.play(video: request.video, usesCookieFreeDataStore: usesCookieFreeDataStore, startAt: startAt)
+            }
+            return
+        }
+        if let startAt = request.startAt {
+            if player.isShowingAd || player.isPlaybackLoading {
+                let data = WatchNextData(related: player.upNext, chapters: player.options.chapters)
+                player.play(video: current, usesCookieFreeDataStore: usesCookieFreeDataStore, startAt: startAt)
+                self.synchronizeLoadedData(videoId: current.videoId, player: player, data: data)
+                return
+            }
+            player.seek(to: startAt)
+        }
+        if !player.isPlaying, !player.isPlaybackLoading {
+            player.resume()
+        }
+    }
+
     static func presentSurface(
         video: YouTubeVideo,
         player: YouTubePlayerService,

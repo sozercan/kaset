@@ -15,6 +15,36 @@ struct YouTubeWatchPlaybackLifecycleTests {
         )
     }
 
+    @Test("A timestamped link starts once and the watch page adopts the load")
+    func timestampedLink() {
+        YouTubeWatchPlaybackLifecycle.openLink(
+            .init(video: self.video, startAt: 90), player: self.player, usesCookieFreeDataStore: true
+        )
+        self.present()
+        #expect(self.controller.loads.map(\.resumeAt) == [90])
+        self.player.playback.update(playbackSample(self.video.videoId, progress: 90))
+
+        YouTubeWatchPlaybackLifecycle.openLink(
+            .init(video: self.video, startAt: 12), player: self.player, usesCookieFreeDataStore: true
+        )
+        #expect(self.controller.loads.count == 1)
+        #expect(self.player.playback.pendingSeek == 12)
+    }
+
+    @Test("A newer link supersedes a loading offset without losing the queue")
+    func replacePendingOffset() {
+        self.player.play(video: self.video, startAt: 30)
+        let next = MockYouTubeClient.makeVideo(videoId: "video-b")
+        self.player.setUpNext([next])
+
+        YouTubeWatchPlaybackLifecycle.openLink(
+            .init(video: self.video, startAt: 45), player: self.player, usesCookieFreeDataStore: false
+        )
+
+        #expect(self.controller.loads.last?.resumeAt == 45)
+        #expect(self.player.upNext == [next])
+    }
+
     @Test("Initial presentation starts a new video inline")
     func initialPresentationStartsInline() {
         self.present()
