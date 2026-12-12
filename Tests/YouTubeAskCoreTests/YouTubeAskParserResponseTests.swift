@@ -2,7 +2,8 @@ import Foundation
 import Testing
 @testable import YouTubeAskCore
 
-extension YouTubeAskParserTests {
+@Suite("YouTubeAsk parser responses")
+struct YouTubeAskParserResponseTests {
     @Test("Preserves duplicate assistant messages")
     func preservesDuplicateAssistantMessages() throws {
         let duplicateMessage: YouTubeAskJSONValue = [
@@ -10,7 +11,7 @@ extension YouTubeAskParserTests {
                 "text": ["content": "First assistant message"],
             ],
         ]
-        let conversation = try YouTubeAskParser.parseConversation(from: Self.conversationEnvelope(items: [
+        let conversation = try YouTubeAskParser.parseConversation(from: YouTubeAskParserFixtures.conversationEnvelope(items: [
             duplicateMessage,
             duplicateMessage,
         ]))
@@ -29,7 +30,7 @@ extension YouTubeAskParserTests {
                 "text": ["content": "YouChat-shaped decoy"],
             ],
         ]
-        let envelope = try Self.envelope([
+        let envelope = try YouTubeAskParserFixtures.envelope([
             "youChatTextMessageViewModel": [
                 "text": ["content": "Top-level decoy"],
             ],
@@ -57,7 +58,7 @@ extension YouTubeAskParserTests {
 
     @Test("Parses the confirmed list-mutation response container")
     func parsesConfirmedListMutationResponse() throws {
-        var object = Self.listMutationObject(insertItemSectionContent: [
+        var object = YouTubeAskParserFixtures.listMutationObject(insertItemSectionContent: [
             "contents": Self.confirmedListMutationContents,
             "insertByPositionInSection": [
                 "position": "INSERTION_POSITION_LAST",
@@ -68,7 +69,7 @@ extension YouTubeAskParserTests {
             "entityBatchUpdate": ["mutations": []],
         ]
 
-        let conversation = try YouTubeAskParser.parseConversation(from: Self.envelope(.object(object)))
+        let conversation = try YouTubeAskParser.parseConversation(from: YouTubeAskParserFixtures.envelope(.object(object)))
         #expect(conversation.messages.map(\.text) == ["Synthetic summary response"])
         #expect(conversation.suggestions.map(\.label) == ["Continue"])
         #expect(conversation.suggestions.first?.command.continuation == "fixture-mutation-follow-up")
@@ -81,11 +82,11 @@ extension YouTubeAskParserTests {
                 "text": ["content": "Unsupported message"],
             ],
         ]
-        let suggestion = Self.chipItem([[
+        let suggestion = YouTubeAskParserFixtures.chipItem([[
             "text": ["simpleText": "Unsupported suggestion"],
             "continuation": "fixture-unsupported-continuation",
         ]])
-        let envelope = try Self.envelope([
+        let envelope = try YouTubeAskParserFixtures.envelope([
             "onResponseReceivedActions": [[
                 "appendContinuationItemsAction": [
                     "continuationItems": [message, suggestion],
@@ -105,10 +106,10 @@ extension YouTubeAskParserTests {
 
     @Test(
         "Fails closed on malformed or ambiguous supported response containers",
-        arguments: YouTubeAskParserTests.malformedResponseContainers
+        arguments: YouTubeAskParserResponseTests.malformedResponseContainers
     )
     func malformedSupportedResponseContainersFailClosed(object: YouTubeAskJSONValue) throws {
-        let envelope = try Self.envelope(object)
+        let envelope = try YouTubeAskParserFixtures.envelope(object)
         expectYouTubeAskError(.malformedWireResponse) {
             _ = try YouTubeAskParser.parseConversation(from: envelope)
         }
@@ -149,10 +150,10 @@ extension YouTubeAskParserTests {
                 "transparentBackground": true,
             ],
         ],
-        YouTubeAskParserTests.chipItem([[
+        YouTubeAskParserFixtures.chipItem([[
             "text": ["content": "Continue"],
             "continuation": "fixture-mutation-follow-up",
-            "onClick": YouTubeAskParserTests.localListMutationCallback(visibleText: "Continue"),
+            "onClick": YouTubeAskParserFixtures.localListMutationCallback(visibleText: "Continue"),
         ]]),
     ]
 
@@ -172,15 +173,15 @@ extension YouTubeAskParserTests {
                 "listMutationCommand": ["operations": ["unexpected": true]],
             ],
         ],
-        YouTubeAskParserTests.listMutationObject(insertItemSectionContent: ["contents": []]),
-        YouTubeAskParserTests.listMutationObject(insertItemSectionContent: [
+        YouTubeAskParserFixtures.listMutationObject(insertItemSectionContent: ["contents": []]),
+        YouTubeAskParserFixtures.listMutationObject(insertItemSectionContent: [
             "contents": [],
             "insertByPositionInSection": [
                 "position": "ITEM_SECTION_POSITION_START",
                 "sectionTargetId": "fixture-response-section",
             ],
         ]),
-        YouTubeAskParserTests.conversationObject(items: [[
+        YouTubeAskParserFixtures.conversationObject(items: [[
             "youChatTextMessageViewModel": [
                 "text": ["content": "Ambiguous message"],
             ],

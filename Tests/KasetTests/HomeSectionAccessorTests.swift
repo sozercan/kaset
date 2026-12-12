@@ -2,7 +2,8 @@ import Foundation
 import Testing
 @testable import Kaset
 
-extension HomeSectionTests {
+@Suite(.tags(.model))
+struct HomeSectionAccessorTests {
     @Test("Song item returns song thumbnail")
     func songItemThumbnailURL() {
         let url = URL(string: "https://example.com/song.jpg")

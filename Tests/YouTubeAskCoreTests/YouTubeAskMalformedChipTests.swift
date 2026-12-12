@@ -2,13 +2,14 @@ import Foundation
 import Testing
 @testable import YouTubeAskCore
 
-extension YouTubeAskParserTests {
+@Suite("YouTubeAsk malformed chips")
+struct YouTubeAskMalformedChipTests {
     @Test(
         "Fails the entire chip set on decorated chips",
-        arguments: YouTubeAskParserTests.decoratedChips
+        arguments: YouTubeAskMalformedChipTests.decoratedChips
     )
     func decoratedChipsFailClosed(chip: YouTubeAskJSONValue) throws {
-        let envelope = try Self.conversationEnvelope(chips: [chip])
+        let envelope = try YouTubeAskParserFixtures.conversationEnvelope(chips: [chip])
         expectYouTubeAskError(.unsupportedChipDecorator) {
             _ = try YouTubeAskParser.parseConversation(from: envelope)
         }
@@ -16,10 +17,10 @@ extension YouTubeAskParserTests {
 
     @Test(
         "Fails the entire chip set on malformed chips",
-        arguments: YouTubeAskParserTests.malformedChips
+        arguments: YouTubeAskMalformedChipTests.malformedChips
     )
     func malformedChipsFailClosed(chip: YouTubeAskJSONValue) throws {
-        let envelope = try Self.conversationEnvelope(chips: [chip])
+        let envelope = try YouTubeAskParserFixtures.conversationEnvelope(chips: [chip])
         expectYouTubeAskError(.malformedChip) {
             _ = try YouTubeAskParser.parseConversation(from: envelope)
         }
@@ -28,7 +29,7 @@ extension YouTubeAskParserTests {
     @Test("Rejects overlong chip labels and empty sanitized messages")
     func enforcesVisibleTextRules() throws {
         let oversizedLabel = String(repeating: "a", count: YouTubeAskLimits.maximumChipCharacters + 1)
-        let oversized = try Self.conversationEnvelope(chips: [[
+        let oversized = try YouTubeAskParserFixtures.conversationEnvelope(chips: [[
             "text": ["simpleText": .string(oversizedLabel)],
             "continuation": "fixture-overlong-label-continuation",
         ]])
@@ -36,7 +37,7 @@ extension YouTubeAskParserTests {
             _ = try YouTubeAskParser.parseConversation(from: oversized)
         }
 
-        let emptyMessage = try Self.conversationEnvelope(items: [[
+        let emptyMessage = try YouTubeAskParserFixtures.conversationEnvelope(items: [[
             "youChatTextMessageViewModel": [
                 "text": ["content": "\u{0000}\u{0007}"],
             ],
@@ -89,14 +90,14 @@ extension YouTubeAskParserTests {
         [
             "text": ["simpleText": "Visible suggestion"],
             "continuation": "fixture-mismatched-callback-continuation",
-            "onClick": YouTubeAskParserTests.localListMutationCallback(
+            "onClick": YouTubeAskParserFixtures.localListMutationCallback(
                 visibleText: "Different suggestion"
             ),
         ],
         [
             "text": ["simpleText": "Unsafe loading callback"],
             "continuation": "fixture-unsafe-loading-continuation",
-            "onClick": YouTubeAskParserTests.localListMutationCallback(
+            "onClick": YouTubeAskParserFixtures.localListMutationCallback(
                 visibleText: "Unsafe loading callback",
                 loadingExtraFields: [
                     "sendUserQueryCommand": ["placeholder": true],

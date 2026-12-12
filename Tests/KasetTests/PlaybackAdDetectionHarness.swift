@@ -3,22 +3,23 @@ import JavaScriptCore
 import Testing
 @testable import Kaset
 
-extension PlaybackAdDetectionTests {
-    func installObserver(isMusic: Bool, in context: JSContext) throws {
+@MainActor
+enum PlaybackAdDetectionHarness {
+    static func installObserver(isMusic: Bool, in context: JSContext) throws {
         try self.evaluate(
             isMusic ? MusicObserverScript.source : YouTubeWatchObserverScript.source,
             in: context
         )
     }
 
-    func makeContext(isMusic: Bool) throws -> JSContext {
+    static func makeContext(isMusic: Bool) throws -> JSContext {
         let context = try #require(JSContext())
-        try self.evaluate("var isMusicPage = \(isMusic);", in: context)
-        try self.evaluate(Self.harnessScript, in: context)
+        try Self.evaluate("var isMusicPage = \(isMusic);", in: context)
+        try Self.evaluate(Self.harnessScript, in: context)
         return context
     }
 
-    func evaluate(_ script: String, in context: JSContext) throws {
+    static func evaluate(_ script: String, in context: JSContext) throws {
         context.exception = nil
         context.evaluateScript(script)
         try #require(context.exception == nil, "JavaScript exception: \(context.exception?.toString() ?? "")")

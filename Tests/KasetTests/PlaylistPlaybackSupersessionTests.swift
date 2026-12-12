@@ -2,7 +2,11 @@ import Foundation
 import Testing
 @testable import Kaset
 
-extension PlaylistPlaybackActionsTests {
+@Suite(.serialized, .tags(.viewModel), .timeLimit(.minutes(1)))
+@MainActor
+struct PlaylistPlaybackSupersessionTests {
+    var mockClient = MockYTMusicClient()
+
     @Test("Playlist playback starts before continuation loading completes")
     func playlistPlaybackStartsBeforeContinuationLoadingCompletes() async {
         let playlist = TestFixtures.makePlaylist(id: "VL-test-playlist", title: "Test Playlist")

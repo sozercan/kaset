@@ -113,6 +113,7 @@ custom_rules:
     excluded:
       - "Sources/Kaset/Utilities/JSON.swift"
       - "Sources/Kaset/Views/SharedViews/CopyLinkSharingPickerDelegate.swift"
+      - "Tests/KasetTests/CopyLinkSharingPickerDelegateTests.swift"
       - "Sources/KasetSafariExtension/SafariWebExtensionHandler.swift"
 
   no_unchecked_concurrency:

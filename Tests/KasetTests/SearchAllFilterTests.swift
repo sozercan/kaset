@@ -2,7 +2,42 @@ import Foundation
 import Testing
 @testable import Kaset
 
-extension SearchViewModelTests {
+@Suite(.serialized, .tags(.viewModel), .timeLimit(.minutes(1)))
+@MainActor
+struct SearchAllFilterTests {
+    var mockClient: MockYTMusicClient
+    var viewModel: SearchViewModel
+
+    init() {
+        self.mockClient = MockYTMusicClient()
+        self.viewModel = SearchViewModel(client: self.mockClient)
+    }
+
+    func waitUntil(
+        _ condition: @autoclosure () -> Bool,
+        description: String,
+        timeout: Duration = .seconds(3)
+    ) async {
+        let clock = ContinuousClock()
+        let deadline = clock.now + timeout
+
+        while clock.now < deadline {
+            if condition() {
+                return
+            }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+
+        Issue.record("Timed out waiting for \(description)")
+    }
+
+    var isErrorLoadingState: Bool {
+        if case .error = self.viewModel.loadingState {
+            return true
+        }
+        return false
+    }
+
     @Test("All filter aggregates category-specific search results when mixed search is empty")
     func allFilterAggregatesCategorySpecificSearchResults() async {
         self.mockClient.searchResponses.merge(Self.aggregateCategoryResponses()) { _, new in new }

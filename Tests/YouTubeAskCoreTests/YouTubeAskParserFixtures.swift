@@ -1,7 +1,7 @@
 import Foundation
 @testable import YouTubeAskCore
 
-extension YouTubeAskParserTests {
+enum YouTubeAskParserFixtures {
     static func localListMutationCallback(
         visibleText: String,
         loadingExtraFields: [String: YouTubeAskJSONValue] = [:]

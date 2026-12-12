@@ -2,7 +2,11 @@ import Foundation
 import Testing
 @testable import Kaset
 
-extension PlaylistPlaybackActionsTests {
+@Suite(.serialized, .tags(.viewModel), .timeLimit(.minutes(1)))
+@MainActor
+struct PendingPlaylistPlaybackTests {
+    var mockClient = MockYTMusicClient()
+
     @Test("Playlist playback continuation auth uses loaded ownership")
     func playlistPlaybackContinuationAuthUsesLoadedOwnership() async {
         let routePlaylist = TestFixtures.makePlaylist(
@@ -121,5 +125,15 @@ extension PlaylistPlaybackActionsTests {
 
         #expect(playerService.queue.map(\.videoId) == ["repeat", "repeat"])
         #expect(playerService.queue.map(\.title) == ["Repeat", "Repeat Again"])
+    }
+
+    func awaitQueueCount(_ expectedCount: Int, in playerService: PlayerService) async {
+        let clock = ContinuousClock()
+        let deadline = clock.now.advanced(by: .seconds(1))
+
+        while playerService.queue.count != expectedCount {
+            guard clock.now < deadline else { return }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
     }
 }

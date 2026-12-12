@@ -2,13 +2,15 @@ import JavaScriptCore
 import Testing
 @testable import Kaset
 
-extension PlaybackAdDetectionTests {
+@Suite("Playback ad player API", .tags(.service))
+@MainActor
+struct PlaybackAdPlayerAPITests {
     @Test("Player replacement reconnects ad observation without stale listeners", arguments: [false, true])
     func replacementPlayer(isMusic: Bool) throws {
-        let context = try self.makeContext(isMusic: isMusic)
+        let context = try PlaybackAdDetectionHarness.makeContext(isMusic: isMusic)
         let playerAPI = isMusic ? "musicPlayer.playerApi" : "moviePlayer"
-        try self.installObserver(isMusic: isMusic, in: context)
-        try self.evaluate(
+        try PlaybackAdDetectionHarness.installObserver(isMusic: isMusic, in: context)
+        try PlaybackAdDetectionHarness.evaluate(
             """
             var oldPlayer = \(playerAPI);
             var replacementPlayer = makePlayer();
@@ -24,13 +26,13 @@ extension PlaybackAdDetectionTests {
         #expect(context.evaluateScript("lastState().isAd").toBool())
         #expect(context.evaluateScript("replacementPlayer.listeners.onAdStart.length").toInt32() == 1)
 
-        try self.evaluate("postedMessages = []; oldPlayer.fire('onAdStart');", in: context)
+        try PlaybackAdDetectionHarness.evaluate("postedMessages = []; oldPlayer.fire('onAdStart');", in: context)
         #expect(context.evaluateScript("stateCount()").toInt32() == 0)
-        try self.evaluate("replacementPlayer.presentingType = 1; replacementPlayer.fire('onAdEnd');", in: context)
+        try PlaybackAdDetectionHarness.evaluate("replacementPlayer.presentingType = 1; replacementPlayer.fire('onAdEnd');", in: context)
         #expect(context.evaluateScript("stateCount()").toInt32() == 1)
         #expect(!context.evaluateScript("lastState().isAd").toBool())
 
-        try self.evaluate(
+        try PlaybackAdDetectionHarness.evaluate(
             "postedMessages = []; moviePlayer.classes['ad-showing'] = true; notifyClassChange(moviePlayer);",
             in: context
         )
@@ -40,8 +42,8 @@ extension PlaybackAdDetectionTests {
 
     @Test("Ad listeners attach when the player API initializes late", arguments: [false, true], [false, true])
     func latePlayerAPI(isMusic: Bool, notifiesChildren: Bool) throws {
-        let context = try self.makeContext(isMusic: isMusic)
-        try self.evaluate(
+        let context = try PlaybackAdDetectionHarness.makeContext(isMusic: isMusic)
+        try PlaybackAdDetectionHarness.evaluate(
             """
             var activeApi = \(isMusic ? "musicApi" : "moviePlayer");
             var playerAddEventListener = activeApi.addEventListener;
@@ -51,8 +53,8 @@ extension PlaybackAdDetectionTests {
             """,
             in: context
         )
-        try self.installObserver(isMusic: isMusic, in: context)
-        try self.evaluate(
+        try PlaybackAdDetectionHarness.installObserver(isMusic: isMusic, in: context)
+        try PlaybackAdDetectionHarness.evaluate(
             """
             activeApi.getPresentingPlayerType = presentingPlayerType;
             activeApi.addEventListener = playerAddEventListener;
@@ -71,11 +73,11 @@ extension PlaybackAdDetectionTests {
 
     @Test("Music ad listeners attach when the API object appears without DOM changes")
     func lateMusicAPIObject() throws {
-        let context = try self.makeContext(isMusic: true)
-        try self.evaluate("delete musicPlayer.playerApi;", in: context)
-        try self.installObserver(isMusic: true, in: context)
+        let context = try PlaybackAdDetectionHarness.makeContext(isMusic: true)
+        try PlaybackAdDetectionHarness.evaluate("delete musicPlayer.playerApi;", in: context)
+        try PlaybackAdDetectionHarness.installObserver(isMusic: true, in: context)
 
-        try self.evaluate(
+        try PlaybackAdDetectionHarness.evaluate(
             """
             musicPlayer.playerApi = musicApi;
             timers.splice(0).forEach(function(callback) { callback(); });
@@ -92,8 +94,8 @@ extension PlaybackAdDetectionTests {
 
     @Test("API hookup retries stop after readiness or the retry limit", arguments: [false, true])
     func apiAttachmentRetriesStop(apiBecomesReady: Bool) throws {
-        let context = try self.makeContext(isMusic: false)
-        try self.evaluate(
+        let context = try PlaybackAdDetectionHarness.makeContext(isMusic: false)
+        try PlaybackAdDetectionHarness.evaluate(
             """
             var presentingPlayerType = moviePlayer.getPresentingPlayerType;
             delete moviePlayer.getPresentingPlayerType;
@@ -121,9 +123,9 @@ extension PlaybackAdDetectionTests {
 
     @Test("Ad-end events clear ads first observed through media updates", arguments: [false, true])
     func adEndAfterMediaSample(isMusic: Bool) throws {
-        let context = try self.makeContext(isMusic: isMusic)
-        try self.installObserver(isMusic: isMusic, in: context)
-        try self.evaluate(
+        let context = try PlaybackAdDetectionHarness.makeContext(isMusic: isMusic)
+        try PlaybackAdDetectionHarness.installObserver(isMusic: isMusic, in: context)
+        try PlaybackAdDetectionHarness.evaluate(
             """
             var activeApi = \(isMusic ? "musicApi" : "moviePlayer");
             activeApi.presentingType = 2;
@@ -133,7 +135,7 @@ extension PlaybackAdDetectionTests {
         )
         #expect(context.evaluateScript("lastState().isAd").toBool())
 
-        try self.evaluate(
+        try PlaybackAdDetectionHarness.evaluate(
             """
             postedMessages = [];
             activeApi.presentingType = 1;
@@ -147,16 +149,16 @@ extension PlaybackAdDetectionTests {
 
     @Test("Ad endings are never reported as content endings", arguments: [false, true], [false, true])
     func adEndsAreNotContentEnds(isMusic: Bool, signalClearsFirst: Bool) throws {
-        let context = try self.makeContext(isMusic: isMusic)
-        try self.evaluate(
+        let context = try PlaybackAdDetectionHarness.makeContext(isMusic: isMusic)
+        try PlaybackAdDetectionHarness.evaluate(
             "currentData = { video_id: 'creative', title: 'Advertisement' }; moviePlayer.presentingType = 2; musicApi.presentingType = 2;",
             in: context
         )
-        try self.installObserver(isMusic: isMusic, in: context)
+        try PlaybackAdDetectionHarness.installObserver(isMusic: isMusic, in: context)
         if signalClearsFirst {
-            try self.evaluate("moviePlayer.presentingType = 1; musicApi.presentingType = 1;", in: context)
+            try PlaybackAdDetectionHarness.evaluate("moviePlayer.presentingType = 1; musicApi.presentingType = 1;", in: context)
         }
-        try self.evaluate("postedMessages = []; video.ended = true; fireVideoEvent('ended');", in: context)
+        try PlaybackAdDetectionHarness.evaluate("postedMessages = []; video.ended = true; fireVideoEvent('ended');", in: context)
 
         let ended = "postedMessages.filter(function(message) { return message.type === '\(isMusic ? "TRACK_ENDED" : "VIDEO_ENDED")'; })"
         if isMusic {
@@ -168,11 +170,11 @@ extension PlaybackAdDetectionTests {
 
     @Test("Music ad state clears once the ad class is removed")
     func musicMetadataWaitsForContent() throws {
-        let context = try self.makeContext(isMusic: true)
-        try self.evaluate("moviePlayer.classes['ad-showing'] = true;", in: context)
-        try self.installObserver(isMusic: true, in: context)
+        let context = try PlaybackAdDetectionHarness.makeContext(isMusic: true)
+        try PlaybackAdDetectionHarness.evaluate("moviePlayer.classes['ad-showing'] = true;", in: context)
+        try PlaybackAdDetectionHarness.installObserver(isMusic: true, in: context)
 
-        try self.evaluate(
+        try PlaybackAdDetectionHarness.evaluate(
             """
             delete moviePlayer.classes['ad-showing'];
             fireVideoEvent('waiting');
@@ -184,9 +186,9 @@ extension PlaybackAdDetectionTests {
 
     @Test("Music ad creatives report ad state until content returns")
     func musicAdCreativeMetadata() throws {
-        let context = try self.makeContext(isMusic: true)
-        try self.installObserver(isMusic: true, in: context)
-        try self.evaluate(
+        let context = try PlaybackAdDetectionHarness.makeContext(isMusic: true)
+        try PlaybackAdDetectionHarness.installObserver(isMusic: true, in: context)
+        try PlaybackAdDetectionHarness.evaluate(
             """
             var contentData = currentData;
             currentData = { video_id: 'creative', title: 'Advertisement', author: 'Advertiser' };
@@ -197,7 +199,7 @@ extension PlaybackAdDetectionTests {
         )
         #expect(context.evaluateScript("lastState().isAd").toBool())
 
-        try self.evaluate(
+        try PlaybackAdDetectionHarness.evaluate(
             """
             currentData = contentData;
             delete moviePlayer.classes['ad-showing'];

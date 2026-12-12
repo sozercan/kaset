@@ -37,7 +37,7 @@ struct YouTubeAskParserTests {
 
     @Test("Excludes sendUserQueryCommand continuations from bootstrap selection")
     func excludesSendUserQueryCommand() throws {
-        let envelope = try Self.envelope([
+        let envelope = try YouTubeAskParserFixtures.envelope([
             "engagementPanels": [[
                 "panelIdentifier": "PAyouchat",
                 "sendUserQueryCommand": [
@@ -65,7 +65,7 @@ struct YouTubeAskParserTests {
 
     @Test("Fails closed on distinct bootstrap commands but permits repeated identical commands")
     func bootstrapAmbiguity() throws {
-        let ambiguous = try Self.envelope(Self.bootstrapObject(tokens: [
+        let ambiguous = try YouTubeAskParserFixtures.envelope(YouTubeAskParserFixtures.bootstrapObject(tokens: [
             "fixture-panel-continuation-a",
             "fixture-panel-continuation-b",
         ]))
@@ -73,7 +73,7 @@ struct YouTubeAskParserTests {
             _ = try YouTubeAskParser.parseBootstrap(from: ambiguous)
         }
 
-        let repeated = try Self.envelope(Self.bootstrapObject(tokens: [
+        let repeated = try YouTubeAskParserFixtures.envelope(YouTubeAskParserFixtures.bootstrapObject(tokens: [
             "fixture-panel-continuation-a",
             "fixture-panel-continuation-a",
         ]))
@@ -84,7 +84,7 @@ struct YouTubeAskParserTests {
 
     @Test("Keeps direct chips when panel bootstrap commands are ambiguous")
     func directChipsSurvivePanelCommandAmbiguity() throws {
-        let envelope = try Self.envelope([
+        let envelope = try YouTubeAskParserFixtures.envelope([
             "engagementPanels": [[
                 "panelIdentifier": "PAyouchat",
                 "commands": [
@@ -144,7 +144,7 @@ struct YouTubeAskParserTests {
                 ],
             ],
         ]
-        let envelope = try Self.envelope([
+        let envelope = try YouTubeAskParserFixtures.envelope([
             "decoy": decoy,
             "items": [decoy],
             "onResponseReceivedCommands": [[
@@ -187,7 +187,7 @@ struct YouTubeAskParserTests {
 
     @Test("Accepts the observed local list-mutation callback without executing it")
     func acceptsObservedOnClickListMutation() throws {
-        let envelope = try Self.envelope([
+        let envelope = try YouTubeAskParserFixtures.envelope([
             "engagementPanels": [[
                 "panelIdentifier": "PAyouchat",
                 "content": [
@@ -196,7 +196,7 @@ struct YouTubeAskParserTests {
                             "chipData": [[
                                 "text": ["simpleText": "Supported suggestion"],
                                 "continuation": "fixture-supported-continuation",
-                                "onClick": Self.localListMutationCallback(
+                                "onClick": YouTubeAskParserFixtures.localListMutationCallback(
                                     visibleText: "Supported suggestion"
                                 ),
                             ]],
