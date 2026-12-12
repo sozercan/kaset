@@ -118,11 +118,13 @@ custom_rules:
 
   no_unchecked_concurrency:
     name: "No unchecked concurrency"
-    regex: "@unchecked Sendable|nonisolated\\(unsafe\\)"
+    regex: "@unchecked Sendable|nonisolated\\(unsafe\\)|uncheckedState:|withLockUnchecked"
     message: "Make the type genuinely Sendable or isolate it to an actor"
     severity: error
     excluded:
       - "Sources/KasetSafariExtension/SafariWebExtensionHandler.swift"
+      - "Tests/KasetTests/BiquadFilterTests.swift"
+      - "Tests/KasetTests/HomeRefreshCacheTests.swift"
 
   no_optional_boolean:
     name: "No optional Bool"
