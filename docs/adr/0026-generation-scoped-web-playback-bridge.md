@@ -3,8 +3,10 @@
 ## Status
 
 Accepted. Amended for YouTube Music by the load-token bridge described in
-"Amendment: YouTube Music load tokens" below; the document-generation design
-remains in force for regular YouTube.
+"Amendment: YouTube Music load tokens" below. Regular YouTube later moved to
+per-document random tokens (see below), and the generation counter was removed;
+`WebPlaybackDocumentGeneration` keeps only the URL, request and response
+helpers.
 
 ## Context
 

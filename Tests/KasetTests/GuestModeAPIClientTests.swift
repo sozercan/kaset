@@ -8,53 +8,28 @@ struct GuestModeAPIClientTests {
     @MainActor
     func youTubePublicRequestsOmitAuthHeadersWhenLoggedOut() async throws {
         APICache.shared.invalidateAll()
-        let webKitManager = MockWebKitManager()
-        let authService = AuthService(webKitManager: webKitManager)
+        let authService = AuthService(webKitManager: MockWebKitManager())
         await authService.checkLoginStatus()
 
         let session = MockURLProtocol.makeMockSession()
-        nonisolated(unsafe) var apiRequestCount = 0
-        MockURLProtocol.setRequestHandler(for: session) { request in
-            apiRequestCount += 1
-            #expect(request.url?.host == "www.youtube.com")
-            let authHeader = ["Author", "ization"].joined()
-            let cookieHeader = ["Coo", "kie"].joined()
-            #expect(request.value(forHTTPHeaderField: authHeader) == nil)
-            #expect(request.value(forHTTPHeaderField: cookieHeader) == nil)
-            #expect(request.httpShouldHandleCookies == false)
-
-            let data = try JSONSerialization.data(withJSONObject: [:])
-            let response = HTTPURLResponse(
-                url: request.url!,
-                statusCode: 200,
-                httpVersion: nil,
-                headerFields: ["Content-Type": "application/json"]
-            )!
-            return (response, data)
-        }
+        let apiRequestCount = Self.servePublicRequests(on: session, host: "www.youtube.com")
         defer { MockURLProtocol.reset(session: session) }
 
         let client = YouTubeClient(authService: authService, session: session)
         let response = try await client.search(query: "swift", filter: .all)
 
         #expect(response.videos.isEmpty)
-        #expect(apiRequestCount == 1)
+        #expect(apiRequestCount.count == 1)
     }
 
     @Test("YouTube private requests fail before network when logged out")
     @MainActor
     func youTubePrivateRequestsFailBeforeNetworkWhenLoggedOut() async throws {
-        let webKitManager = MockWebKitManager()
-        let authService = AuthService(webKitManager: webKitManager)
+        let authService = AuthService(webKitManager: MockWebKitManager())
         await authService.checkLoginStatus()
 
         let session = MockURLProtocol.makeMockSession()
-        nonisolated(unsafe) var requestCount = 0
-        MockURLProtocol.setRequestHandler(for: session) { request in
-            requestCount += 1
-            let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
-            return (response, Data(#"{}"#.utf8))
-        }
+        let requestCount = Self.countRequests(on: session)
         defer { MockURLProtocol.reset(session: session) }
 
         let client = YouTubeClient(authService: authService, session: session)
@@ -62,7 +37,7 @@ struct GuestModeAPIClientTests {
         await #expect(throws: YTMusicError.self) {
             _ = try await client.getUserPlaylists()
         }
-        #expect(requestCount == 0)
+        #expect(requestCount.isEmpty)
     }
 
     @Test("YouTube Music public requests omit auth headers when logged out")
@@ -74,41 +49,14 @@ struct GuestModeAPIClientTests {
         await authService.checkLoginStatus()
 
         let session = MockURLProtocol.makeMockSession()
-        nonisolated(unsafe) var apiRequestCount = 0
-        MockURLProtocol.setRequestHandler(for: session) { request in
-            apiRequestCount += 1
-            #expect(request.url?.host == "music.youtube.com")
-            let authHeader = ["Author", "ization"].joined()
-            let cookieHeader = ["Coo", "kie"].joined()
-            #expect(request.value(forHTTPHeaderField: authHeader) == nil)
-            #expect(request.value(forHTTPHeaderField: cookieHeader) == nil)
-            #expect(request.httpShouldHandleCookies == false)
-
-            let data = try JSONSerialization.data(withJSONObject: [:])
-            let response = HTTPURLResponse(
-                url: request.url!,
-                statusCode: 200,
-                httpVersion: nil,
-                headerFields: ["Content-Type": "application/json"]
-            )!
-            return (response, data)
-        }
+        let apiRequestCount = Self.servePublicRequests(on: session, host: "music.youtube.com")
         defer { MockURLProtocol.reset(session: session) }
 
-        let resolver = YTMusicAPIKeyResolver(session: session, environment: { name in
-            name == YTMusicAPIKeyResolver.environmentVariable ? "mock-token" : nil
-        })
-        let client = YTMusicClient(
-            authService: authService,
-            webKitManager: webKitManager,
-            session: session,
-            apiKeyResolver:
-            resolver
-        )
+        let client = Self.musicClient(authService: authService, webKitManager: webKitManager, session: session)
         let response = try await client.search("swift", filter: .all)
 
         #expect(response.songs.isEmpty)
-        #expect(apiRequestCount == 1)
+        #expect(apiRequestCount.count == 1)
     }
 
     @Test("YouTube Music private requests fail before network when logged out")
@@ -119,84 +67,45 @@ struct GuestModeAPIClientTests {
         await authService.checkLoginStatus()
 
         let session = MockURLProtocol.makeMockSession()
-        nonisolated(unsafe) var requestCount = 0
-        MockURLProtocol.setRequestHandler(for: session) { request in
-            requestCount += 1
-            let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
-            return (response, Data(#"{}"#.utf8))
-        }
+        let requestCount = Self.countRequests(on: session)
         defer { MockURLProtocol.reset(session: session) }
 
-        let resolver = YTMusicAPIKeyResolver(session: session, environment: { name in
-            name == YTMusicAPIKeyResolver.environmentVariable ? "mock-token" : nil
-        })
-        let client = YTMusicClient(
-            authService: authService,
-            webKitManager: webKitManager,
-            session: session,
-            apiKeyResolver:
-            resolver
-        )
+        let client = Self.musicClient(authService: authService, webKitManager: webKitManager, session: session)
 
         await #expect(throws: YTMusicError.self) {
             try await client.rateSong(videoId: "video", rating: .like)
         }
-        #expect(requestCount == 0)
+        #expect(requestCount.isEmpty)
     }
 
     @Test("YouTube public requests omit auth headers in logged-in guest mode")
     @MainActor
     func youTubePublicRequestsOmitAuthHeadersInLoggedInGuestMode() async throws {
         APICache.shared.invalidateAll()
-        let webKitManager = MockWebKitManager()
-        let authService = AuthService(webKitManager: webKitManager)
+        let authService = AuthService(webKitManager: MockWebKitManager())
         authService.completeLogin(sapisid: "test-sapisid")
         await authService.enterGuestMode()
 
         let session = MockURLProtocol.makeMockSession()
-        nonisolated(unsafe) var apiRequestCount = 0
-        MockURLProtocol.setRequestHandler(for: session) { request in
-            apiRequestCount += 1
-            #expect(request.url?.host == "www.youtube.com")
-            let authHeader = ["Author", "ization"].joined()
-            let cookieHeader = ["Coo", "kie"].joined()
-            #expect(request.value(forHTTPHeaderField: authHeader) == nil)
-            #expect(request.value(forHTTPHeaderField: cookieHeader) == nil)
-            #expect(request.httpShouldHandleCookies == false)
-
-            let data = try JSONSerialization.data(withJSONObject: [:])
-            let response = HTTPURLResponse(
-                url: request.url!,
-                statusCode: 200,
-                httpVersion: nil,
-                headerFields: ["Content-Type": "application/json"]
-            )!
-            return (response, data)
-        }
+        let apiRequestCount = Self.servePublicRequests(on: session, host: "www.youtube.com")
         defer { MockURLProtocol.reset(session: session) }
 
         let client = YouTubeClient(authService: authService, session: session)
         let response = try await client.search(query: "swift", filter: .all)
 
         #expect(response.videos.isEmpty)
-        #expect(apiRequestCount == 1)
+        #expect(apiRequestCount.count == 1)
     }
 
     @Test("YouTube private requests fail before network in logged-in guest mode")
     @MainActor
     func youTubePrivateRequestsFailBeforeNetworkInLoggedInGuestMode() async throws {
-        let webKitManager = MockWebKitManager()
-        let authService = AuthService(webKitManager: webKitManager)
+        let authService = AuthService(webKitManager: MockWebKitManager())
         authService.completeLogin(sapisid: "test-sapisid")
         await authService.enterGuestMode()
 
         let session = MockURLProtocol.makeMockSession()
-        nonisolated(unsafe) var requestCount = 0
-        MockURLProtocol.setRequestHandler(for: session) { request in
-            requestCount += 1
-            let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
-            return (response, Data(#"{}"#.utf8))
-        }
+        let requestCount = Self.countRequests(on: session)
         defer { MockURLProtocol.reset(session: session) }
 
         let client = YouTubeClient(authService: authService, session: session)
@@ -204,7 +113,7 @@ struct GuestModeAPIClientTests {
         await #expect(throws: YTMusicError.self) {
             _ = try await client.getUserPlaylists()
         }
-        #expect(requestCount == 0)
+        #expect(requestCount.isEmpty)
     }
 
     @Test("Account-list refresh can use the preserved session in guest mode")
@@ -223,45 +132,29 @@ struct GuestModeAPIClientTests {
         await authService.enterGuestMode()
 
         let session = MockURLProtocol.makeMockSession()
-        nonisolated(unsafe) var accountRequestCount = 0
+        let accountRequestCount = LockedCounter()
         MockURLProtocol.setRequestHandler(for: session) { request in
-            if request.url?.path.contains("account/accounts_list") == true {
-                accountRequestCount += 1
-                #expect(request.value(forHTTPHeaderField: "Authorization") != nil)
-                #expect(request.value(forHTTPHeaderField: "Cookie") != nil)
-                #expect(request.httpShouldHandleCookies)
-
-                let data = try JSONSerialization.data(withJSONObject: [:])
-                let response = HTTPURLResponse(
-                    url: request.url!,
-                    statusCode: 200,
-                    httpVersion: nil,
-                    headerFields: ["Content-Type": "application/json"]
-                )!
-                return (response, data)
+            guard request.url?.path.contains("account/accounts_list") == true else {
+                return try Self.response(
+                    for: request,
+                    contentType: "text/html",
+                    body: Data(#"{"INNERTUBE_API_KEY":"mock-token"}"#.utf8)
+                )
             }
-
-            let html = #"{"INNERTUBE_API_KEY":"mock-token"}"#
-            let response = HTTPURLResponse(
-                url: request.url!,
-                statusCode: 200,
-                httpVersion: nil,
-                headerFields: ["Content-Type": "text/html"]
-            )!
-            return (response, Data(html.utf8))
+            accountRequestCount.increment()
+            #expect(request.value(forHTTPHeaderField: "Authorization") != nil)
+            #expect(request.value(forHTTPHeaderField: "Cookie") != nil)
+            #expect(request.httpShouldHandleCookies)
+            return try Self.emptyJSONResponse(for: request)
         }
         defer { MockURLProtocol.reset(session: session) }
 
-        let client = YTMusicClient(
-            authService: authService,
-            webKitManager: webKitManager,
-            session: session
-        )
+        let client = YTMusicClient(authService: authService, webKitManager: webKitManager, session: session)
 
         _ = try await client.fetchAccountsList(allowGuestMode: true)
 
         #expect(authService.isGuestModeEnabled)
-        #expect(accountRequestCount == 1)
+        #expect(accountRequestCount.count == 1)
     }
 
     @Test("YouTube Music filtered search and continuation remain public in logged-in guest mode")
@@ -274,44 +167,21 @@ struct GuestModeAPIClientTests {
         await authService.enterGuestMode()
 
         let session = MockURLProtocol.makeMockSession()
-        nonisolated(unsafe) var apiRequestCount = 0
-        MockURLProtocol.setRequestHandler(for: session) { request in
-            apiRequestCount += 1
-            #expect(request.url?.host == "music.youtube.com")
-            #expect(request.url?.path == "/youtubei/v1/search")
-            let authHeader = ["Author", "ization"].joined()
-            let cookieHeader = ["Coo", "kie"].joined()
-            #expect(request.value(forHTTPHeaderField: authHeader) == nil)
-            #expect(request.value(forHTTPHeaderField: cookieHeader) == nil)
-            #expect(request.httpShouldHandleCookies == false)
-
-            let data = try JSONSerialization.data(withJSONObject: [:])
-            let response = HTTPURLResponse(
-                url: request.url!,
-                statusCode: 200,
-                httpVersion: nil,
-                headerFields: ["Content-Type": "application/json"]
-            )!
-            return (response, data)
-        }
+        let apiRequestCount = Self.servePublicRequests(
+            on: session,
+            host: "music.youtube.com",
+            path: "/youtubei/v1/search"
+        )
         defer { MockURLProtocol.reset(session: session) }
 
-        let resolver = YTMusicAPIKeyResolver(session: session, environment: { name in
-            name == YTMusicAPIKeyResolver.environmentVariable ? "mock-token" : nil
-        })
-        let client = YTMusicClient(
-            authService: authService,
-            webKitManager: webKitManager,
-            session: session,
-            apiKeyResolver: resolver
-        )
+        let client = Self.musicClient(authService: authService, webKitManager: webKitManager, session: session)
 
         _ = try await client.search("swift videos", filter: .videos)
         _ = try await client.search("swift profiles", filter: .profiles)
         _ = try await client.search("swift episodes", filter: .episodes)
         _ = try await client.getSearchContinuation(token: "guest-mode-search-continuation")
 
-        #expect(apiRequestCount == 4)
+        #expect(apiRequestCount.count == 4)
     }
 
     @Test("YouTube Music public requests omit auth headers in logged-in guest mode")
@@ -324,40 +194,80 @@ struct GuestModeAPIClientTests {
         await authService.enterGuestMode()
 
         let session = MockURLProtocol.makeMockSession()
-        nonisolated(unsafe) var apiRequestCount = 0
+        let apiRequestCount = Self.servePublicRequests(on: session, host: "music.youtube.com")
+        defer { MockURLProtocol.reset(session: session) }
+
+        let client = Self.musicClient(authService: authService, webKitManager: webKitManager, session: session)
+        let response = try await client.search("swift", filter: .all)
+
+        #expect(response.songs.isEmpty)
+        #expect(apiRequestCount.count == 1)
+    }
+
+    private static func servePublicRequests(
+        on session: URLSession,
+        host: String,
+        path: String? = nil
+    ) -> LockedCounter {
+        let requestCount = LockedCounter()
         MockURLProtocol.setRequestHandler(for: session) { request in
-            apiRequestCount += 1
-            #expect(request.url?.host == "music.youtube.com")
+            requestCount.increment()
+            #expect(request.url?.host == host)
+            if let path {
+                #expect(request.url?.path == path)
+            }
             let authHeader = ["Author", "ization"].joined()
             let cookieHeader = ["Coo", "kie"].joined()
             #expect(request.value(forHTTPHeaderField: authHeader) == nil)
             #expect(request.value(forHTTPHeaderField: cookieHeader) == nil)
             #expect(request.httpShouldHandleCookies == false)
-
-            let data = try JSONSerialization.data(withJSONObject: [:])
-            let response = HTTPURLResponse(
-                url: request.url!,
-                statusCode: 200,
-                httpVersion: nil,
-                headerFields: ["Content-Type": "application/json"]
-            )!
-            return (response, data)
+            return try Self.emptyJSONResponse(for: request)
         }
-        defer { MockURLProtocol.reset(session: session) }
+        return requestCount
+    }
 
+    private static func countRequests(on session: URLSession) -> LockedCounter {
+        let requestCount = LockedCounter()
+        MockURLProtocol.setRequestHandler(for: session) { request in
+            requestCount.increment()
+            return try Self.response(for: request, contentType: nil, body: Data(#"{}"#.utf8))
+        }
+        return requestCount
+    }
+
+    private static func emptyJSONResponse(for request: URLRequest) throws -> (HTTPURLResponse, Data) {
+        try self.response(for: request, contentType: "application/json", body: JSON.object([:]).data())
+    }
+
+    private static func response(
+        for request: URLRequest,
+        contentType: String?,
+        body: Data
+    ) throws -> (HTTPURLResponse, Data) {
+        let url = try #require(request.url)
+        let response = try #require(HTTPURLResponse(
+            url: url,
+            statusCode: 200,
+            httpVersion: nil,
+            headerFields: contentType.map { ["Content-Type": $0] }
+        ))
+        return (response, body)
+    }
+
+    @MainActor
+    private static func musicClient(
+        authService: AuthService,
+        webKitManager: WebKitManager,
+        session: URLSession
+    ) -> YTMusicClient {
         let resolver = YTMusicAPIKeyResolver(session: session, environment: { name in
             name == YTMusicAPIKeyResolver.environmentVariable ? "mock-token" : nil
         })
-        let client = YTMusicClient(
+        return YTMusicClient(
             authService: authService,
             webKitManager: webKitManager,
             session: session,
-            apiKeyResolver:
-            resolver
+            apiKeyResolver: resolver
         )
-        let response = try await client.search("swift", filter: .all)
-
-        #expect(response.songs.isEmpty)
-        #expect(apiRequestCount == 1)
     }
 }

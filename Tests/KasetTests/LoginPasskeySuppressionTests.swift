@@ -110,15 +110,15 @@ private final class NavigationWaiter: NSObject, WKNavigationDelegate {
         }
     }
 
-    func webView(_: WKWebView, didFinish _: WKNavigation!) {
+    func webView(_: WKWebView, didFinish _: WKNavigation?) {
         self.finish()
     }
 
-    func webView(_: WKWebView, didFail _: WKNavigation!, withError error: any Error) {
+    func webView(_: WKWebView, didFail _: WKNavigation?, withError error: any Error) {
         self.finish(throwing: error)
     }
 
-    func webView(_: WKWebView, didFailProvisionalNavigation _: WKNavigation!, withError error: any Error) {
+    func webView(_: WKWebView, didFailProvisionalNavigation _: WKNavigation?, withError error: any Error) {
         self.finish(throwing: error)
     }
 

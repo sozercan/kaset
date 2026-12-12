@@ -1,22 +1,4 @@
-import CoreFoundation
 import Foundation
-
-struct WebPlaybackTrackedNavigation: Equatable {
-    let generation: UInt64
-    var pendingSeek: Double?
-    var didCommit = false
-    var didActivatePlaybackOrigin = false
-
-    init(generation: UInt64, pendingSeek: Double? = nil) {
-        self.generation = generation
-        self.pendingSeek = pendingSeek
-    }
-}
-
-struct WebPlaybackCancelledNavigation {
-    let generation: UInt64
-    let shouldReportFailure: Bool
-}
 
 enum WebPlaybackNavigationFailure {
     private static let webKitErrorDomain = "WebKitErrorDomain"
@@ -32,9 +14,8 @@ enum WebPlaybackNavigationFailure {
     }
 }
 
-struct WebPlaybackDocumentGeneration: Equatable {
+enum WebPlaybackDocumentGeneration {
     static let urlQueryKey = "kasetDocumentGeneration"
-    static let blankURLFragmentKey = "kasetBlankGeneration"
     private static let trustedRedirectHosts: Set<String> = [
         "accounts.google.com",
         "consent.google.com",
@@ -60,199 +41,6 @@ struct WebPlaybackDocumentGeneration: Equatable {
     })();
     """
 
-    private(set) var currentGeneration: UInt64 = 0
-    private(set) var pendingGeneration: UInt64?
-    private(set) var inFlightGeneration: UInt64?
-    private(set) var committedIntermediaryGeneration: UInt64?
-    private(set) var blankNavigationGeneration: UInt64?
-    private var nextGeneration: UInt64 = 0
-    private var startedGenerations: Set<UInt64> = []
-    private var validatedPlaybackResponse: ValidatedPlaybackResponse?
-
-    private struct ValidatedPlaybackResponse: Equatable {
-        let generation: UInt64
-        let videoID: String
-    }
-
-    var userScriptGeneration: UInt64 {
-        self.pendingGeneration ?? self.inFlightGeneration ?? self.currentGeneration
-    }
-
-    mutating func beginNavigation() -> UInt64 {
-        self.nextGeneration &+= 1
-        self.pendingGeneration = self.nextGeneration
-        self.committedIntermediaryGeneration = nil
-        self.blankNavigationGeneration = nil
-        self.validatedPlaybackResponse = nil
-        return self.nextGeneration
-    }
-
-    @discardableResult
-    mutating func startNavigation(_ generation: UInt64) -> Bool {
-        guard self.pendingGeneration == generation else { return false }
-        self.startedGenerations.insert(generation)
-        self.inFlightGeneration = generation
-        self.pendingGeneration = nil
-        return true
-    }
-
-    @discardableResult
-    mutating func commitNavigation(
-        _ generation: UInt64,
-        expectedVideoID: String? = nil
-    ) -> Bool {
-        if let expectedVideoID {
-            guard self.validatedPlaybackResponse == ValidatedPlaybackResponse(
-                generation: generation,
-                videoID: expectedVideoID
-            ) else { return false }
-        }
-        guard self.startedGenerations.remove(generation) != nil else { return false }
-        let didAdvance = generation > self.currentGeneration
-        let didCommitCurrentProvisional = self.inFlightGeneration == generation
-        if didAdvance {
-            self.currentGeneration = generation
-        }
-        if didCommitCurrentProvisional {
-            self.inFlightGeneration = nil
-        }
-        self.committedIntermediaryGeneration = nil
-        self.blankNavigationGeneration = nil
-        self.validatedPlaybackResponse = nil
-        return didAdvance || didCommitCurrentProvisional
-    }
-
-    @discardableResult
-    mutating func commitIntermediaryNavigation(_ generation: UInt64) -> Bool {
-        guard self.startedGenerations.contains(generation),
-              self.inFlightGeneration == generation,
-              self.pendingGeneration == nil
-        else { return false }
-        self.committedIntermediaryGeneration = generation
-        self.validatedPlaybackResponse = nil
-        return true
-    }
-
-    @discardableResult
-    mutating func recordSuccessfulPlaybackResponse(
-        url: URL?,
-        host expectedHost: String,
-        videoID: String
-    ) -> Bool {
-        guard let generation = self.inFlightGeneration,
-              Self.generation(from: url) == generation,
-              Self.isExpectedPlaybackURL(
-                  url,
-                  host: expectedHost,
-                  videoID: videoID
-              )
-        else { return false }
-        self.validatedPlaybackResponse = ValidatedPlaybackResponse(
-            generation: generation,
-            videoID: videoID
-        )
-        return true
-    }
-
-    mutating func cancelPendingNavigation() {
-        self.pendingGeneration = nil
-        self.committedIntermediaryGeneration = nil
-        self.validatedPlaybackResponse = nil
-    }
-
-    @discardableResult
-    mutating func cancelInFlightNavigation(_ generation: UInt64) -> Bool {
-        guard self.startedGenerations.remove(generation) != nil else { return false }
-        let didCancelCurrentProvisional = self.inFlightGeneration == generation
-        if didCancelCurrentProvisional {
-            self.inFlightGeneration = nil
-            self.committedIntermediaryGeneration = nil
-            self.validatedPlaybackResponse = nil
-        }
-        return didCancelCurrentProvisional
-    }
-
-    mutating func invalidate() {
-        self.nextGeneration &+= 1
-        self.currentGeneration = self.nextGeneration
-        self.pendingGeneration = nil
-        self.inFlightGeneration = nil
-        self.committedIntermediaryGeneration = nil
-        self.blankNavigationGeneration = nil
-        self.startedGenerations.removeAll()
-        self.validatedPlaybackResponse = nil
-    }
-
-    mutating func beginBlankNavigation() -> UInt64 {
-        self.invalidate()
-        self.blankNavigationGeneration = self.currentGeneration
-        return self.currentGeneration
-    }
-
-    func ownsBlankNavigation(_ url: URL?) -> Bool {
-        guard let blankNavigationGeneration else { return false }
-        return Self.blankGeneration(from: url) == blankNavigationGeneration
-    }
-
-    func accepts(generation: UInt64) -> Bool {
-        self.pendingGeneration == nil
-            && self.inFlightGeneration == nil
-            && generation == self.currentGeneration
-    }
-
-    func acceptsUserCommand(
-        generation: UInt64,
-        issuedAtMilliseconds: Double?,
-        navigationStartedAtMilliseconds: Double?
-    ) -> Bool {
-        guard generation == self.currentGeneration else { return false }
-        guard self.pendingGeneration != nil || self.inFlightGeneration != nil else {
-            return true
-        }
-        guard let issuedAtMilliseconds,
-              issuedAtMilliseconds.isFinite,
-              let navigationStartedAtMilliseconds,
-              navigationStartedAtMilliseconds.isFinite
-        else { return false }
-        return issuedAtMilliseconds >= navigationStartedAtMilliseconds
-    }
-
-    func canFinishNavigation(_ generation: UInt64) -> Bool {
-        self.pendingGeneration == nil
-            && self.inFlightGeneration == nil
-            && generation == self.currentGeneration
-    }
-
-    func accepts(rawGeneration: Any?) -> Bool {
-        guard let generation = Self.decode(rawGeneration) else { return false }
-        return self.accepts(generation: generation)
-    }
-
-    static func decode(_ rawGeneration: Any?) -> UInt64? {
-        guard let rawGeneration else { return nil }
-
-        if let generation = rawGeneration as? NSNumber {
-            guard CFGetTypeID(generation) != CFBooleanGetTypeID() else { return nil }
-            return Self.decodeFloatingPoint(generation.doubleValue)
-        }
-        if let generation = rawGeneration as? UInt64 {
-            return generation
-        }
-        if let generation = rawGeneration as? UInt {
-            return UInt64(generation)
-        }
-        if let generation = rawGeneration as? Int {
-            return generation >= 0 ? UInt64(generation) : nil
-        }
-        if let generation = rawGeneration as? Double {
-            return Self.decodeFloatingPoint(generation)
-        }
-        if let generation = rawGeneration as? Float {
-            return Self.decodeFloatingPoint(Double(generation))
-        }
-        return nil
-    }
-
     static func generation(from url: URL?) -> UInt64? {
         let components = url.flatMap {
             URLComponents(url: $0, resolvingAgainstBaseURL: false)
@@ -266,16 +54,6 @@ struct WebPlaybackDocumentGeneration: Equatable {
         let rawGeneration = queryGeneration ?? fragmentGeneration
         guard let rawGeneration else { return nil }
         return UInt64(rawGeneration)
-    }
-
-    static func request(_ request: URLRequest, belongsTo generation: UInt64) -> Bool {
-        let requestGeneration = Self.generation(from: request.url)
-        let mainDocumentGeneration = Self.generation(from: request.mainDocumentURL)
-        guard requestGeneration == nil
-            || mainDocumentGeneration == nil
-            || requestGeneration == mainDocumentGeneration
-        else { return false }
-        return (requestGeneration ?? mainDocumentGeneration) == generation
     }
 
     static func isExpectedPlaybackURL(_ url: URL?, host expectedHost: String) -> Bool {
@@ -388,10 +166,6 @@ struct WebPlaybackDocumentGeneration: Equatable {
         return literal
     }
 
-    static func locationReplacementScript(for url: URL) -> String {
-        "window.location.replace(\(self.javaScriptStringLiteral(url.absoluteString)));"
-    }
-
     static func isFragmentOnlyNavigation(from currentURL: URL?, to proposedURL: URL?) -> Bool {
         guard var current = currentURL.flatMap({
             URLComponents(url: $0, resolvingAgainstBaseURL: false)
@@ -420,55 +194,6 @@ struct WebPlaybackDocumentGeneration: Equatable {
         return decodedURL == "about:blank" || decodedURL.hasPrefix("about:blank#")
     }
 
-    static func blankURL(generation: UInt64) -> URL? {
-        URL(string: "about:blank#\(self.blankURLFragmentKey)=\(generation)")
-    }
-
-    static func shouldSuppressCancelledNavigationCommit(
-        cancelledGeneration: UInt64,
-        committedURL: URL?,
-        pendingGeneration: UInt64?,
-        inFlightGeneration: UInt64?,
-        currentGeneration: UInt64
-    ) -> Bool {
-        if self.generation(from: committedURL) == cancelledGeneration {
-            return true
-        }
-        let replacementGeneration = pendingGeneration
-            ?? inFlightGeneration
-            ?? currentGeneration
-        if self.generation(from: committedURL) == replacementGeneration {
-            return false
-        }
-        return true
-    }
-
-    static func blankGeneration(from url: URL?) -> UInt64? {
-        guard self.isInternalBlankNavigation(url),
-              let fragment = self.internalBlankFragment(from: url),
-              let rawGeneration = URLComponents(string: "?\(fragment)")?.queryItems?
-              .first(where: { $0.name == Self.blankURLFragmentKey })?.value
-        else { return nil }
-        return UInt64(rawGeneration)
-    }
-
-    private static func internalBlankFragment(from url: URL?) -> String? {
-        if let fragment = url.flatMap({
-            URLComponents(url: $0, resolvingAgainstBaseURL: false)
-        })?.fragment {
-            return fragment
-        }
-        guard let decodedURL = url?.absoluteString.removingPercentEncoding,
-              let fragmentStart = decodedURL.firstIndex(of: "#")
-        else { return nil }
-        return String(decodedURL[decodedURL.index(after: fragmentStart)...])
-    }
-
-    static func acceptsMainFrameResponse(_ url: URL?, expectedHost: String) -> Bool {
-        guard !self.isInternalBlankNavigation(url) else { return false }
-        return self.isAllowedPlaybackNavigationURL(url, playbackHost: expectedHost)
-    }
-
     static func acceptsMainFrameResponse(
         _ response: URLResponse,
         expectedHost: String,
@@ -495,14 +220,5 @@ struct WebPlaybackDocumentGeneration: Equatable {
             )
         }
         return true
-    }
-
-    private static func decodeFloatingPoint(_ value: Double) -> UInt64? {
-        guard value.isFinite,
-              value >= 0,
-              value.rounded(.towardZero) == value,
-              value < Double(UInt64.max)
-        else { return nil }
-        return UInt64(value)
     }
 }

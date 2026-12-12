@@ -51,7 +51,7 @@ struct ModelTests {
     func albumArtistsDisplay() {
         let artists = [Artist(id: "a1", name: "Artist A"), Artist(id: "a2", name: "Artist B")]
         #expect(Album(id: "al", title: "Album", artists: artists, thumbnailURL: nil, year: nil, trackCount: nil).artistsDisplay == "Artist A, Artist B")
-        #expect(Album(id: "al", title: "Album", artists: nil, thumbnailURL: nil, year: nil, trackCount: nil).artistsDisplay.isEmpty)
+        #expect(Album(id: "al", title: "Album", artists: [], thumbnailURL: nil, year: nil, trackCount: nil).artistsDisplay.isEmpty)
     }
 
     @Test(
@@ -77,14 +77,50 @@ struct ModelTests {
         #expect(artist.profileKind == .unknown)
     }
 
-    @Test("Legacy song payloads default to playable with unknown explicitness")
+    @Test("Legacy song payloads default to playable, not explicit, and unresolved video")
     func decodeLegacySong() throws {
         let json = #"{"id": "song-1", "title": "Legacy Song", "artists": [{"id": "UC123", "name": "Legacy Artist"}], "videoId": "video-1"}"#
         let song = try JSONDecoder().decode(Song.self, from: Data(json.utf8))
         #expect(song.title == "Legacy Song")
         #expect(song.artists.first?.profileKind == .unknown)
         #expect(song.isPlayable)
-        #expect(song.isExplicit == nil)
+        #expect(!song.isExplicit)
+        #expect(song.libraryMembership == .unknown)
+        #expect(song.videoAvailability == .unresolved)
+    }
+
+    @Test("Video availability keeps the hasVideo key and its nullable Bool encoding")
+    func videoAvailabilityEncoding() throws {
+        let base = #""id": "v", "title": "T", "artists": [], "videoId": "v""#
+        let decode = { (hasVideo: String) throws -> VideoAvailability in
+            try JSONDecoder().decode(Song.self, from: Data("{\(base), \"hasVideo\": \(hasVideo)}".utf8)).videoAvailability
+        }
+        #expect(try decode("true") == .available)
+        #expect(try decode("false") == .unavailable)
+        #expect(try decode("null") == .unresolved)
+        for availability in [VideoAvailability.unresolved, .unavailable, .available] {
+            let song = Song(id: "v", title: "T", artists: [], videoId: "v", videoAvailability: availability)
+            let encoded = try JSON(data: JSONEncoder().encode(song))
+            #expect(encoded["hasVideo"].bool == (availability == .unresolved ? nil : availability == .available))
+            #expect(try JSONDecoder().decode(Song.self, from: JSONEncoder().encode(song)).videoAvailability == availability)
+        }
+    }
+
+    @Test("Library membership keeps the isInLibrary key and its nullable Bool encoding")
+    func libraryMembershipEncoding() throws {
+        for membership in [LibraryMembership.unknown, .notSaved, .saved] {
+            let song = Song(id: "v", title: "T", artists: [], videoId: "v", libraryMembership: membership)
+            let encoded = try JSON(data: JSONEncoder().encode(song))
+            #expect(encoded["isInLibrary"].bool == (membership == .unknown ? nil : membership == .saved))
+            #expect(try JSONDecoder().decode(Song.self, from: JSONEncoder().encode(song)).libraryMembership == membership)
+        }
+    }
+
+    @Test("Legacy album payloads without artists decode to an empty list")
+    func decodeLegacyAlbum() throws {
+        let album = try JSONDecoder().decode(Album.self, from: Data(#"{"id": "MPREb_1", "title": "Album"}"#.utf8))
+        #expect(album.artists.isEmpty)
+        #expect(album.artistsDisplay.isEmpty)
     }
 
     @Test("Song Codable round-trip preserves its metadata")

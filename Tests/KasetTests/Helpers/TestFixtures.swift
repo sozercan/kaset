@@ -41,7 +41,7 @@ enum TestFixtures {
         Album(
             id: id,
             title: title,
-            artists: artistName.isEmpty ? nil : [Artist(id: "UC123", name: artistName)],
+            artists: artistName.isEmpty ? [] : [Artist(id: "UC123", name: artistName)],
             thumbnailURL: URL(string: "https://example.com/album.jpg"),
             year: year,
             trackCount: 12,

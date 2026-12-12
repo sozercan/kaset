@@ -33,7 +33,7 @@ jobs:
 
       - name: Run SwiftLint
         run: |
-          swiftlint lint --strict --baseline .swiftlint-baseline.json --reporter github-actions-logging
+          swiftlint lint --strict --reporter github-actions-logging
 
   swiftformat:
     name: SwiftFormat

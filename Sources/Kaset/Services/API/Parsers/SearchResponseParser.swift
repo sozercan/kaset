@@ -173,7 +173,7 @@ enum SearchResponseParser {
         case .album, .audiobook:
             let artists = Self.artists(renderer, plainTextFallback: false)
             let year = components.first(where: ParsingHelpers.isYear)
-            let album = Album(id: id, title: title, artists: artists.isEmpty ? nil : artists, thumbnailURL: thumbnailURL, year: year, trackCount: nil)
+            let album = Album(id: id, title: title, artists: artists, thumbnailURL: thumbnailURL, year: year, trackCount: nil)
             return kind == .audiobook ? .audiobook(album) : .album(album)
         case .artist, .profile:
             let subtitle = components.isEmpty ? nil : components.joined(separator: " • ")
@@ -205,7 +205,7 @@ enum SearchResponseParser {
             thumbnailURL: renderer.thumbnailURL,
             videoId: videoId,
             isPlayable: renderer.isPlayable,
-            hasVideo: type?.hasVideoContent == true ? true : nil,
+            videoAvailability: type?.hasVideoContent == true ? .available : .unresolved,
             musicVideoType: type,
             isExplicit: renderer.isExplicit
         )

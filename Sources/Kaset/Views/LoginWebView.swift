@@ -35,7 +35,7 @@ struct LoginWebView: NSViewRepresentable {
             self.onNavigationToYouTubeMusic = onNavigationToYouTubeMusic
         }
 
-        func webView(_ webView: WKWebView, didFinish _: WKNavigation!) {
+        func webView(_ webView: WKWebView, didFinish _: WKNavigation?) {
             if let url = webView.url,
                url.host?.contains("music.youtube.com") == true
             {

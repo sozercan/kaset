@@ -56,7 +56,7 @@ struct PlaybackSessionStoreTests {
     func guestSessionsStripAccountMetadata() {
         defer { self.harness.tearDown() }
         var song = TestFixtures.makeSong(id: "a")
-        song.isInLibrary = true
+        song.libraryMembership = .saved
         song.feedbackTokens = FeedbackTokens(add: "mock-add", remove: "mock-remove")
         let player = self.harness.player
         player.playbackQueue = PlaybackQueue(songs: [song])
@@ -68,7 +68,7 @@ struct PlaybackSessionStoreTests {
         restored.session.restore()
         #expect(restored.session.restoredOwnerScope == PersistedPlaybackSession.guestScope)
         #expect(restored.queue.first?.feedbackTokens == nil)
-        #expect(restored.queue.first?.isInLibrary == nil)
+        #expect(restored.queue.first?.libraryMembership == .unknown)
     }
 
     @Test("A legacy queue restores and a corrupt session falls back to it")
