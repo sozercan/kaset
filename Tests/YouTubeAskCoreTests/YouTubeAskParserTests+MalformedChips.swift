@@ -1,0 +1,120 @@
+import Foundation
+import Testing
+@testable import YouTubeAskCore
+
+extension YouTubeAskParserTests {
+    @Test(
+        "Fails the entire chip set on decorated chips",
+        arguments: YouTubeAskParserTests.decoratedChips
+    )
+    func decoratedChipsFailClosed(chip: YouTubeAskJSONValue) throws {
+        let envelope = try Self.conversationEnvelope(chips: [chip])
+        expectYouTubeAskError(.unsupportedChipDecorator) {
+            _ = try YouTubeAskParser.parseConversation(from: envelope)
+        }
+    }
+
+    @Test(
+        "Fails the entire chip set on malformed chips",
+        arguments: YouTubeAskParserTests.malformedChips
+    )
+    func malformedChipsFailClosed(chip: YouTubeAskJSONValue) throws {
+        let envelope = try Self.conversationEnvelope(chips: [chip])
+        expectYouTubeAskError(.malformedChip) {
+            _ = try YouTubeAskParser.parseConversation(from: envelope)
+        }
+    }
+
+    @Test("Rejects overlong chip labels and empty sanitized messages")
+    func enforcesVisibleTextRules() throws {
+        let oversizedLabel = String(repeating: "a", count: YouTubeAskLimits.maximumChipCharacters + 1)
+        let oversized = try Self.conversationEnvelope(chips: [[
+            "text": ["simpleText": .string(oversizedLabel)],
+            "continuation": "fixture-overlong-label-continuation",
+        ]])
+        expectYouTubeAskError(.malformedChip) {
+            _ = try YouTubeAskParser.parseConversation(from: oversized)
+        }
+
+        let emptyMessage = try Self.conversationEnvelope(items: [[
+            "youChatTextMessageViewModel": [
+                "text": ["content": "\u{0000}\u{0007}"],
+            ],
+        ]])
+        expectYouTubeAskError(.malformedMessage) {
+            _ = try YouTubeAskParser.parseConversation(from: emptyMessage)
+        }
+    }
+
+    static let decoratedChips: [YouTubeAskJSONValue] = [
+        [
+            "text": ["simpleText": "Decorated"],
+            "continuation": "fixture-decorated-continuation",
+            "onClick": [
+                "sendUserQueryCommand": ["placeholder": true],
+            ],
+        ],
+        [
+            "text": ["simpleText": "Alternative command"],
+            "continuation": "fixture-root-continuation",
+            "onClick": [
+                "continuationCommand": [
+                    "request": "CONTINUATION_REQUEST_TYPE_GET_PANEL",
+                    "token": "fixture-alternative-continuation",
+                ],
+            ],
+        ],
+        [
+            "text": ["simpleText": "Malformed callback"],
+            "continuation": "fixture-malformed-callback-continuation",
+            "onClick": "unsupported-callback",
+        ],
+        [
+            "text": ["simpleText": "Multiple callbacks"],
+            "continuation": "fixture-multiple-callback-continuation",
+            "onClick": [
+                "recordClickCommand": ["placeholder": true],
+                "recordVisibilityCommand": ["placeholder": true],
+            ],
+        ],
+        [
+            "text": ["simpleText": "Unknown callback"],
+            "continuation": "fixture-unknown-callback-continuation",
+            "onClick": [
+                "loadContinuationCommand": [
+                    "continuationToken": "fixture-hidden-continuation",
+                ],
+            ],
+        ],
+        [
+            "text": ["simpleText": "Visible suggestion"],
+            "continuation": "fixture-mismatched-callback-continuation",
+            "onClick": YouTubeAskParserTests.localListMutationCallback(
+                visibleText: "Different suggestion"
+            ),
+        ],
+        [
+            "text": ["simpleText": "Unsafe loading callback"],
+            "continuation": "fixture-unsafe-loading-continuation",
+            "onClick": YouTubeAskParserTests.localListMutationCallback(
+                visibleText: "Unsafe loading callback",
+                loadingExtraFields: [
+                    "sendUserQueryCommand": ["placeholder": true],
+                ]
+            ),
+        ],
+    ]
+
+    static let malformedChips: [YouTubeAskJSONValue] = [
+        [
+            "text": ["simpleText": "Missing command"],
+        ],
+        [
+            "text": [
+                "content": "First representation",
+                "simpleText": "Second representation",
+            ],
+            "continuation": "fixture-ambiguous-text-continuation",
+        ],
+    ]
+}
