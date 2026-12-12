@@ -71,6 +71,7 @@ struct AccountScopes {
     static let defaultsKey = "favorites.ownerState"
 
     private let defaults: UserDefaults?
+    private let favorites: FavoritesManager
     private var ownerID: String?
     private var verifiedOwnerID: String?
     private var ownerIDByAlias: [String: String] = [:]
@@ -81,17 +82,18 @@ struct AccountScopes {
     private var contentScopes: [String: ContentScope] = [:]
     private let logger = DiagnosticsLogger.auth
 
-    init(defaults: UserDefaults?) {
+    init(defaults: UserDefaults?, favorites: FavoritesManager = .shared) {
         self.defaults = defaults
+        self.favorites = favorites
         guard let defaults else { return }
-        let candidates = [FavoritesManager.shared.loadOwnerStateBackup(), defaults.data(forKey: Self.defaultsKey)]
+        let candidates = [favorites.loadOwnerStateBackup(), defaults.data(forKey: Self.defaultsKey)]
         for case let data? in candidates {
             guard let state = try? JSONDecoder().decode(Persisted.self, from: data) else { continue }
             self.ownerIDByAlias = state.ownerIDsByAliasID
             self.accountIDsByOwner = state.accountIDsByOwnerID.mapValues(Set.init)
             self.emailAliasIDs = Set(state.emailAliasIDs)
             self.pending = Set(state.pendingFinalizations)
-            _ = FavoritesManager.shared.saveOwnerStateBackup(data)
+            _ = favorites.saveOwnerStateBackup(data)
             defaults.set(data, forKey: Self.defaultsKey)
             break
         }
@@ -119,7 +121,7 @@ struct AccountScopes {
             let scopes = response.accounts.map { ($0.id, FavoritesManager.accountScopeID(ownerID: owner, accountID: $0.id)) }
             self.favoritesScopes = Dictionary(scopes) { $1 }
             for (accountID, scopeID) in self.favoritesScopes {
-                FavoritesManager.shared.recoverLegacyAccountFavorites(accountID: accountID, toScopeID: scopeID)
+                self.favorites.recoverLegacyAccountFavorites(accountID: accountID, toScopeID: scopeID)
             }
         } else {
             self.favoritesScopes = [:]
@@ -159,8 +161,8 @@ struct AccountScopes {
         var finalizations: [Finalization] = []
         for source in sources.sorted() {
             let migrated = self.accountIDsByOwner[source, default: []].union(accountIDs)
-            guard FavoritesManager.shared.prepareAccountScopeMerge(fromOwnerID: source, intoOwnerID: owner, accountIDs: Array(migrated)),
-                  FavoritesManager.shared.commitAccountScopeMerge(fromOwnerID: source, intoOwnerID: owner, accountIDs: Array(migrated))
+            guard self.favorites.prepareAccountScopeMerge(fromOwnerID: source, intoOwnerID: owner, accountIDs: Array(migrated)),
+                  self.favorites.commitAccountScopeMerge(fromOwnerID: source, intoOwnerID: owner, accountIDs: Array(migrated))
             else { return self.activatableOwnerID(source) }
             finalizations.append(Finalization(sourceOwnerID: source, targetOwnerID: owner, accountIDs: migrated))
         }
@@ -172,7 +174,7 @@ struct AccountScopes {
         }
         self.accountIDsByOwner[owner, default: []].formUnion(accountIDs)
         guard self.persist() else { return nil }
-        self.pending.subtract(finalizations.filter(Self.finalize))
+        self.pending.subtract(finalizations.filter(self.finalize))
         _ = self.persist()
         return self.verifiedOwnerID == owner ? self.activatableOwnerID(owner) : nil
     }
@@ -220,7 +222,7 @@ struct AccountScopes {
     }
 
     private mutating func resumePendingFinalizations() {
-        let finalized = self.pending.filter(Self.finalize)
+        let finalized = self.pending.filter(self.finalize)
         guard !finalized.isEmpty else { return }
         self.pending.subtract(finalized)
         _ = self.persist()
@@ -229,14 +231,14 @@ struct AccountScopes {
     private func persist() -> Bool {
         guard let defaults else { return true }
         guard let data = try? JSONEncoder().encode(Persisted(scopes: self)),
-              FavoritesManager.shared.saveOwnerStateBackup(data)
+              self.favorites.saveOwnerStateBackup(data)
         else { return false }
         defaults.set(data, forKey: Self.defaultsKey)
         return true
     }
 
-    private static func finalize(_ finalization: Finalization) -> Bool {
-        FavoritesManager.shared.finalizeAccountScopeMerge(
+    private func finalize(_ finalization: Finalization) -> Bool {
+        self.favorites.finalizeAccountScopeMerge(
             fromOwnerID: finalization.sourceOwnerID,
             intoOwnerID: finalization.targetOwnerID,
             accountIDs: finalization.accountIDs
