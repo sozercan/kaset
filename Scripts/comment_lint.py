@@ -173,8 +173,6 @@ def javascript_comments(source):
 
 
 def language(path):
-    if path.startswith(".agents/skills/autoreview/"):
-        return None
     if path in {".gitignore", ".swiftformat"}:
         return "hash"
     return LANGUAGES.get(Path(path).suffix)
