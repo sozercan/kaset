@@ -107,7 +107,7 @@ python3 "$AUTOREVIEW" --mode branch --base origin/<base> --max-priority P3 \
 
 Review findings are advisory, including P2 and P3: check each one against the real code path, fix the ones that hold up, and reject the rest only with a reason. After review-driven code changes, rerun the focused tests and the review once. When you report back, include the review command, the tests you ran, which findings you accepted or rejected and why, and the result of the final run.
 
-The skill is installed per machine from [`sozercan/skills`](https://github.com/sozercan/skills/tree/main/skills/autoreview), not vendored here. `.agents/skills/autoreview/SKILL.md` is only an entrypoint, copied from that repository's template: if `~/.agents/skills/autoreview` is missing, clone `sozercan/skills` and run `python3 scripts/install-skills autoreview` from the checkout. That links the skill to the checkout, so `git pull` there updates it. Fix the helper in `sozercan/skills`, never in this repository.
+The skill is installed per machine from [`sozercan/skills`](https://github.com/sozercan/skills/tree/main/skills/autoreview), not vendored here. `.agents/skills/autoreview/SKILL.md` is only an entrypoint, copied from that repository's template: if `~/.agents/skills/autoreview` is missing, clone `sozercan/skills` (or `git pull` an existing checkout) and run `python3 scripts/install-skills autoreview` from the checkout. That links the skill to the checkout, so `git pull` there updates it. Fix the helper in `sozercan/skills`, never in this repository.
 
 ## Skills
 
