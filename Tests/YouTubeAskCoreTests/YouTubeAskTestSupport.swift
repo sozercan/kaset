@@ -14,7 +14,9 @@ enum YouTubeAskTestFixture {
 
     static func value(from data: Data) throws -> YouTubeAskJSONValue {
         var budget = YouTubeAskJSONReader.Budget()
-        return try YouTubeAskJSONReader.read(Array(data), budget: &budget)
+        let bytes = Array(data)
+        let unmarked = bytes.starts(with: [0xEF, 0xBB, 0xBF]) ? Array(bytes.dropFirst(3)) : bytes
+        return try YouTubeAskJSONReader.read(unmarked, budget: &budget)
     }
 }
 

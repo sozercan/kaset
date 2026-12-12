@@ -9,7 +9,7 @@ struct YouTubeAskMalformedChipTests {
         arguments: YouTubeAskMalformedChipTests.decoratedChips
     )
     func decoratedChipsFailClosed(chip: YouTubeAskJSONValue) throws {
-        let envelope = try YouTubeAskParserFixtures.conversationEnvelope(chips: [chip])
+        let envelope = try YouTubeAskParserFixtures.conversationEnvelope(chips: [Self.validChip, chip])
         expectYouTubeAskError(.unsupportedChipDecorator) {
             _ = try YouTubeAskParser.parseConversation(from: envelope)
         }
@@ -20,7 +20,7 @@ struct YouTubeAskMalformedChipTests {
         arguments: YouTubeAskMalformedChipTests.malformedChips
     )
     func malformedChipsFailClosed(chip: YouTubeAskJSONValue) throws {
-        let envelope = try YouTubeAskParserFixtures.conversationEnvelope(chips: [chip])
+        let envelope = try YouTubeAskParserFixtures.conversationEnvelope(chips: [Self.validChip, chip])
         expectYouTubeAskError(.malformedChip) {
             _ = try YouTubeAskParser.parseConversation(from: envelope)
         }
@@ -46,6 +46,11 @@ struct YouTubeAskMalformedChipTests {
             _ = try YouTubeAskParser.parseConversation(from: emptyMessage)
         }
     }
+
+    static let validChip: YouTubeAskJSONValue = [
+        "text": ["simpleText": "Valid sibling"],
+        "continuation": "fixture-valid-sibling-continuation",
+    ]
 
     static let decoratedChips: [YouTubeAskJSONValue] = [
         [

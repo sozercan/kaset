@@ -8,7 +8,7 @@ struct CopyLinkSharingPickerDelegateTests {
     private static let link = "https://music.youtube.com/watch?v=test-video"
     private let delegate = CopyLinkSharingPickerDelegate()
 
-    private func services(for items: [Any], proposed: [NSSharingService]) -> [NSSharingService] {
+    private func services(for items: [some Any], proposed: [NSSharingService]) -> [NSSharingService] {
         self.delegate.sharingServicePicker(
             NSSharingServicePicker(items: items),
             sharingServicesForItems: items,
