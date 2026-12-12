@@ -66,7 +66,7 @@ enum ArtistParser {
             }
             let title = renderer["title"].firstRunText ?? "Unknown Album"
             let year = renderer["subtitle", "runs"].array.last?["text"].string
-            return Album(id: browseId, title: title, artists: nil, thumbnailURL: renderer.thumbnailURL, year: year, trackCount: nil)
+            return Album(id: browseId, title: title, artists: [], thumbnailURL: renderer.thumbnailURL, year: year, trackCount: nil)
         }
     }
 
@@ -139,7 +139,7 @@ enum ArtistParser {
         let thumbnailURL = renderer.thumbnailURL
         if browseId.hasPrefix("MPRE") || browseId.hasPrefix("OLAK") {
             let year = runs.array.last?["text"].string
-            return .album(Album(id: browseId, title: title, artists: nil, thumbnailURL: thumbnailURL, year: year, trackCount: nil))
+            return .album(Album(id: browseId, title: title, artists: [], thumbnailURL: thumbnailURL, year: year, trackCount: nil))
         }
         if endpoint.pageType == "MUSIC_PAGE_TYPE_PLAYLIST" || ["VL", "PL", "RD"].contains(where: browseId.hasPrefix) {
             let author = runs.exists ? MusicItemParser.playlistAuthor(runs: runs.array) : nil

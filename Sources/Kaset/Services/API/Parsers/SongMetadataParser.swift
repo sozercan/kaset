@@ -13,7 +13,7 @@ enum SongMetadataParser {
         song.musicVideoType = panel["navigationEndpoint", "watchEndpoint"].watchMusicVideoType
         if let type = song.musicVideoType {
             song.videoCounterpartId = type == .atv ? Self.videoCounterpartId(item) : nil
-            song.hasVideo = type.hasVideoContent || song.videoCounterpartId != nil
+            song.videoAvailability = VideoAvailability(type.hasVideoContent || song.videoCounterpartId != nil)
         }
         song.isInLibrary = false
         for item in panel["menu", "menuRenderer", "items"].array {

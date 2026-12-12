@@ -102,7 +102,7 @@ enum PlaylistPlaybackActions {
     private static func copy(_ song: Song, thumbnailURL: URL?, isPlayable: Bool) -> Song {
         Song(
             id: song.id, title: song.title, artists: song.artists, album: song.album, duration: song.duration,
-            thumbnailURL: thumbnailURL, videoId: song.videoId, isPlayable: isPlayable, hasVideo: song.hasVideo,
+            thumbnailURL: thumbnailURL, videoId: song.videoId, isPlayable: isPlayable, videoAvailability: song.videoAvailability,
             musicVideoType: song.musicVideoType, likeStatus: song.likeStatus, isInLibrary: song.isInLibrary,
             feedbackTokens: song.feedbackTokens, isExplicit: song.isExplicit,
             playlistSetVideoId: song.playlistSetVideoId, audioTrackVideoId: song.audioTrackVideoId,

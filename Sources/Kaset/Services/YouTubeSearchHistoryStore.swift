@@ -1,6 +1,6 @@
 import Foundation
 
-struct YouTubeSearchHistoryStore: @unchecked Sendable {
+struct YouTubeSearchHistoryStore {
     static let maxEntries = 50
 
     private static let key = "com.kaset.youtube.searchHistory"

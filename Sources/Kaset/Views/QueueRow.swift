@@ -18,7 +18,7 @@ struct QueueRow: View {
                 HStack(spacing: 6) {
                     Text(song.title)
                         .font(.system(size: 13, weight: self.isCurrent ? .semibold : .regular))
-                    if song.isExplicit == true {
+                    if song.isExplicit {
                         ExplicitBadge()
                     }
                 }

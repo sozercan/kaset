@@ -66,7 +66,7 @@ enum LibraryContentIdentity {
         return Album(
             id: existing.id.hasPrefix("MPRE") ? existing.id : incoming.id,
             title: keepsTitle ? existing.title : incoming.title,
-            artists: incoming.artists?.isEmpty == false ? incoming.artists : existing.artists,
+            artists: incoming.artists.isEmpty ? existing.artists : incoming.artists,
             thumbnailURL: incoming.thumbnailURL ?? existing.thumbnailURL,
             year: incoming.year ?? existing.year,
             trackCount: incoming.trackCount ?? existing.trackCount,

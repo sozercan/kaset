@@ -68,7 +68,7 @@ struct PlaybackSessionStoreTests {
         restored.session.restore()
         #expect(restored.session.restoredOwnerScope == PersistedPlaybackSession.guestScope)
         #expect(restored.queue.first?.feedbackTokens == nil)
-        #expect(restored.queue.first?.isInLibrary == nil)
+        #expect(restored.queue.first?.isInLibrary == false)
     }
 
     @Test("A legacy queue restores and a corrupt session falls back to it")

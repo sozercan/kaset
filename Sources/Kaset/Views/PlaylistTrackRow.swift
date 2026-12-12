@@ -77,7 +77,7 @@ struct PlaylistTrackRow<Menu: View>: View {
                     .foregroundStyle(.primary)
                     .lineLimit(1)
                     .accessibilityHidden(true)
-                if self.track.isExplicit == true {
+                if self.track.isExplicit {
                     ExplicitBadge()
                 }
             }

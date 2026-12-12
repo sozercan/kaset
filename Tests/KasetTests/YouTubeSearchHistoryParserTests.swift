@@ -5,7 +5,7 @@ import Testing
 @Suite("YouTubeSearchHistoryParser", .tags(.parser))
 struct YouTubeSearchHistoryParserTests {
     @Test("Keeps personal history entries and drops generic suggestions")
-    func parsesPersonalHistory() {
+    func parsesPersonalHistory() throws {
         let body = """
         window.google.ac.h(["",[["first query",35,[39,362]],\
         ["second query",35,[39,362],{"zai":"//i.ytimg.com/vi/mock/hq.jpg","zaj":320,"zak":180,"zal":"mock"}],\
@@ -14,23 +14,23 @@ struct YouTubeSearchHistoryParserTests {
         ["older query",35,[631,39,362]]],{"j":"0","k":1}])
         """
 
-        let queries = YouTubeSearchHistoryParser.queries(fromSuggestResponse: Data(body.utf8))
+        let queries = try YouTubeSearchHistoryParser.queries(fromSuggestResponse: Data(body.utf8))
 
         #expect(queries == ["first query", "second query", "older query"])
     }
 
     @Test("Unexpected bodies are rejected, unlike an empty history")
-    func handlesUnexpectedBodies() {
-        #expect(YouTubeSearchHistoryParser.queries(fromSuggestResponse: Data()) == nil)
-        #expect(YouTubeSearchHistoryParser.queries(fromSuggestResponse: Data("<html></html>".utf8)) == nil)
-        #expect(YouTubeSearchHistoryParser.queries(fromSuggestResponse: Data(#"window.google.ac.h({"k":1})"#.utf8)) == nil)
+    func handlesUnexpectedBodies() throws {
+        #expect(throws: YTMusicError.self) { try YouTubeSearchHistoryParser.queries(fromSuggestResponse: Data()) }
+        #expect(throws: YTMusicError.self) { try YouTubeSearchHistoryParser.queries(fromSuggestResponse: Data("<html></html>".utf8)) }
+        #expect(throws: YTMusicError.self) { try YouTubeSearchHistoryParser.queries(fromSuggestResponse: Data(#"window.google.ac.h({"k":1})"#.utf8)) }
         let empty = #"window.google.ac.h(["",[],{"k":1}])"#
-        #expect(YouTubeSearchHistoryParser.queries(fromSuggestResponse: Data(empty.utf8)) == [])
-        #expect(YouTubeSearchHistoryParser.queries(fromSuggestResponse: Data("\(empty);\n".utf8)) == [])
+        #expect(try YouTubeSearchHistoryParser.queries(fromSuggestResponse: Data(empty.utf8)) == [])
+        #expect(try YouTubeSearchHistoryParser.queries(fromSuggestResponse: Data("\(empty);\n".utf8)) == [])
         let garbled = #"not JSONP! (["",[]]) trailing garbage"#
-        #expect(YouTubeSearchHistoryParser.queries(fromSuggestResponse: Data(garbled.utf8)) == nil)
-        #expect(YouTubeSearchHistoryParser.queries(fromSuggestResponse: Data(#"(["",[]])"#.utf8)) == nil)
-        #expect(YouTubeSearchHistoryParser.queries(fromSuggestResponse: Data(#"window.google.ac.h(["",[]]) x"#.utf8)) == nil)
+        #expect(throws: YTMusicError.self) { try YouTubeSearchHistoryParser.queries(fromSuggestResponse: Data(garbled.utf8)) }
+        #expect(throws: YTMusicError.self) { try YouTubeSearchHistoryParser.queries(fromSuggestResponse: Data(#"(["",[]])"#.utf8)) }
+        #expect(throws: YTMusicError.self) { try YouTubeSearchHistoryParser.queries(fromSuggestResponse: Data(#"window.google.ac.h(["",[]]) x"#.utf8)) }
     }
 
     @Test("Extracts the suggest token from the page's ytcfg")

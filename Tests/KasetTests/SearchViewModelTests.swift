@@ -131,7 +131,7 @@ struct SearchViewModelTests {
         let album = Album(
             id: "MPREalbum",
             title: "Album",
-            artists: nil,
+            artists: [],
             thumbnailURL: nil,
             year: nil,
             trackCount: nil
@@ -139,7 +139,7 @@ struct SearchViewModelTests {
         let audiobook = Album(
             id: "MPREb_audiobook",
             title: "Audiobook",
-            artists: nil,
+            artists: [],
             thumbnailURL: nil,
             year: nil,
             trackCount: nil

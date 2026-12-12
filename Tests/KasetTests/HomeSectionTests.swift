@@ -25,7 +25,7 @@ struct HomeSectionTests {
         let album = Album(
             id: "album456",
             title: "Test Album",
-            artists: nil,
+            artists: [],
             thumbnailURL: nil,
             year: nil,
             trackCount: nil
@@ -79,7 +79,7 @@ struct HomeSectionTests {
         let album = Album(
             id: "1",
             title: "Great Album",
-            artists: nil,
+            artists: [],
             thumbnailURL: nil,
             year: nil,
             trackCount: nil
@@ -251,7 +251,7 @@ struct HomeSectionTests {
         let album = Album(
             id: "1",
             title: "Album",
-            artists: nil,
+            artists: [],
             thumbnailURL: url,
             year: nil,
             trackCount: nil
@@ -304,7 +304,7 @@ struct HomeSectionTests {
 
     @Test("Album item has no videoId")
     func albumItemVideoId() {
-        let album = Album(id: "1", title: "Album", artists: nil, thumbnailURL: nil, year: nil, trackCount: nil)
+        let album = Album(id: "1", title: "Album", artists: [], thumbnailURL: nil, year: nil, trackCount: nil)
         let item = HomeSectionItem.album(album)
         #expect(item.videoId == nil)
     }
@@ -332,7 +332,7 @@ struct HomeSectionTests {
 
     @Test("Album item returns album ID as browseId")
     func albumItemBrowseId() {
-        let album = Album(id: "album123", title: "Album", artists: nil, thumbnailURL: nil, year: nil, trackCount: nil)
+        let album = Album(id: "album123", title: "Album", artists: [], thumbnailURL: nil, year: nil, trackCount: nil)
         let item = HomeSectionItem.album(album)
         #expect(item.browseId == "album123")
     }
@@ -363,7 +363,7 @@ struct HomeSectionTests {
 
     @Test("Album item extracts album")
     func albumItemExtraction() {
-        let album = Album(id: "AL1", title: "My Album", artists: nil, thumbnailURL: nil, year: "2024", trackCount: nil)
+        let album = Album(id: "AL1", title: "My Album", artists: [], thumbnailURL: nil, year: "2024", trackCount: nil)
         let item = HomeSectionItem.album(album)
 
         #expect(item.album != nil)

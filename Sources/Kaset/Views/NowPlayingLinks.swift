@@ -32,7 +32,7 @@ struct NowPlayingLinks: Equatable {
         if let title = track.album?.title,
            let response = try? await client.search("\(title) \(artistName)", filter: .albums),
            let album = response.albums.first(where: { album in
-               album.hasNavigableId && Self.matches(album.title, title) && (album.artists ?? []).contains { Self.matches($0.name, artistName) }
+               album.hasNavigableId && Self.matches(album.title, title) && album.artists.contains { Self.matches($0.name, artistName) }
            })
         {
             return Self.playlist(from: album, track: track)

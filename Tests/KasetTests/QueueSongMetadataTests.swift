@@ -37,7 +37,7 @@ struct QueueSongMetadataTests {
             duration: 120,
             videoId: "video-1",
             isPlayable: false,
-            hasVideo: true,
+            videoAvailability: .available,
             musicVideoType: .omv,
             likeStatus: .like,
             isInLibrary: true,
@@ -56,7 +56,7 @@ struct QueueSongMetadataTests {
         #expect(preparedSong?.album == fallbackAlbum)
         #expect(preparedSong?.thumbnailURL == fallbackAlbum.thumbnailURL)
         #expect(preparedSong?.isPlayable == false)
-        #expect(preparedSong?.hasVideo == true)
+        #expect(preparedSong?.videoAvailability == .available)
         #expect(preparedSong?.musicVideoType == .omv)
         #expect(preparedSong?.likeStatus == .like)
         #expect(preparedSong?.isInLibrary == true)
@@ -98,7 +98,7 @@ struct QueueSongMetadataTests {
         #expect(preparedTrack?.artists.map(\.name) == ["Album Artist"])
         #expect(preparedTrack?.album?.id == "MPRE-album")
         #expect(preparedTrack?.album?.title == "Album Title")
-        #expect(preparedTrack?.album?.artists?.map(\.name) == ["Album Artist"])
+        #expect(preparedTrack?.album?.artists.map(\.name) == ["Album Artist"])
         #expect(preparedTrack?.album?.year == "1999")
         #expect(preparedTrack?.album?.trackCount == 1)
         #expect(preparedTrack?.thumbnailURL == album.thumbnailURL)

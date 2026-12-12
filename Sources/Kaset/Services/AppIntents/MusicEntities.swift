@@ -126,7 +126,7 @@ struct AlbumEntityQuery: EntityStringQuery {
     func entities(for identifiers: [AlbumEntity.ID]) async throws -> [AlbumEntity] {
         let known = AppIntentsBridge.shared.library.playableAlbums
         return identifiers.map { id in
-            AlbumEntity(album: known.first { $0.id == id } ?? Album(id: id, title: id, artists: nil, thumbnailURL: nil, year: nil, trackCount: nil))
+            AlbumEntity(album: known.first { $0.id == id } ?? Album(id: id, title: id, artists: [], thumbnailURL: nil, year: nil, trackCount: nil))
         }
     }
 

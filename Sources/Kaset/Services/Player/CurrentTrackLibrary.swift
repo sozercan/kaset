@@ -28,7 +28,7 @@ final class CurrentTrackLibrary {
     }
 
     func needsPlaybackMetadata(_ track: Song) -> Bool {
-        track.feedbackTokens == nil || self.manager.status(for: track) == nil || (track.hasVideo == nil && track.musicVideoType?.hasVideoContent != true)
+        track.feedbackTokens == nil || self.manager.status(for: track) == nil || (track.videoAvailability == .unresolved && track.musicVideoType?.hasVideoContent != true)
     }
 
     var canPerformAccountMutation: Bool {
@@ -144,7 +144,7 @@ final class CurrentTrackLibrary {
             let prior = self.confirmed[key]
             let fetched = try await client.getSong(videoId: song.videoId)
             guard session == self.accountSession, self.canPerformAccountMutation else { throw CancellationError() }
-            if fetched.isInLibrary != true || prior?.inLibrary == false {
+            if !fetched.isInLibrary || prior?.inLibrary == false {
                 guard let token = fetched.feedbackTokens?.add ?? prior?.tokens?.add else {
                     throw YTMusicError.parseError(message: "Song library token is unavailable")
                 }
@@ -160,11 +160,11 @@ final class CurrentTrackLibrary {
             return LibraryState(inLibrary: player.currentTrackInLibrary, tokens: player.currentTrackFeedbackTokens)
         }
         let queued = player.playbackQueue.entries.first {
-            $0.song.videoId == song.videoId && ($0.song.isInLibrary != nil || $0.song.feedbackTokens != nil)
+            $0.song.videoId == song.videoId && ($0.song.isInLibrary || $0.song.feedbackTokens != nil)
         }?.song
         let confirmed = self.confirmed[self.key(song.videoId)]
         return LibraryState(
-            inLibrary: queued?.isInLibrary ?? confirmed?.inLibrary ?? song.isInLibrary ?? false,
+            inLibrary: queued?.isInLibrary ?? confirmed?.inLibrary ?? song.isInLibrary,
             tokens: queued?.feedbackTokens ?? confirmed?.tokens ?? song.feedbackTokens
         )
     }
@@ -187,7 +187,7 @@ final class CurrentTrackLibrary {
         player.currentTrack = track
         player.currentTrackLikeStatus = likeStatus ?? player.currentTrackLikeStatus
         if libraryIsCurrent {
-            self.applyLibraryState(videoId: videoId, inLibrary: fetched.isInLibrary ?? false, tokens: fetched.feedbackTokens)
+            self.applyLibraryState(videoId: videoId, inLibrary: fetched.isInLibrary, tokens: fetched.feedbackTokens)
         }
         player.updateVideoAvailability(hasVideo: track.hasVideoContent)
         self.applyVideoMetadata(from: fetched, videoId: videoId)
@@ -300,7 +300,7 @@ private extension CurrentTrackLibrary {
             guard song.videoId == videoId else { return song }
             var updated = song
             updated.musicVideoType = fetched.musicVideoType ?? song.musicVideoType
-            updated.hasVideo = fetched.hasVideo ?? song.hasVideo
+            updated.videoAvailability = fetched.videoAvailability.resolved(or: song.videoAvailability)
             updated.videoCounterpartId = fetched.videoCounterpartId ?? song.videoCounterpartId
             return updated
         }
