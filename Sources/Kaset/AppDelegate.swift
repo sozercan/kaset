@@ -62,6 +62,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func applicationDidBecomeActive(_: Notification) {
         SingletonPlayerWebView.shared.reassertMediaControlOverride()
+        self.playerService?.webSync.startRecovery.resumeIfStalled()
         let application = NSApplication.shared
         guard !self.revealMiniPlayer(),
               ![application.keyWindow, application.mainWindow].contains(where: { $0.map(Self.isAuxiliary) == true })

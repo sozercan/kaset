@@ -22,6 +22,7 @@ final class MusicWebSync {
     var adStallGrace: Duration = .seconds(15)
     var injectionRetryDelay: Duration = .seconds(2)
 
+    let startRecovery: MusicStartRecovery
     private unowned let player: PlayerService
     private(set) var injection: Injection = .none
     private var retryTask: Task<Void, Never>?
@@ -31,6 +32,7 @@ final class MusicWebSync {
 
     init(player: PlayerService) {
         self.player = player
+        self.startRecovery = MusicStartRecovery(player: player)
     }
 
     var isHandingOff: Bool {
@@ -49,6 +51,7 @@ final class MusicWebSync {
         self.endingToken = nil
         self.injection = .none
         self.lastAdProgress = nil
+        self.startRecovery.reset()
     }
 
     func handle(_ event: MusicBridgeEvent) {
@@ -113,6 +116,7 @@ final class MusicWebSync {
         default:
             return
         }
+        self.startRecovery.observe(state)
     }
 
     private func confirm(_ load: MusicWebLoad, state: MusicWebState) {
