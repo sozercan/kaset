@@ -1,20 +1,34 @@
 ---
 name: autoreview
-description: Structured code review through the shared sozercan/skills autoreview installation. Use for the default post-commit review described in AGENTS.md, or when asked to review a branch, commit, or local changes.
+description: Structured code review through the shared sozercan/skills installation.
 ---
 
 # Auto Review
 
-This repository entrypoint contains no review implementation. Use the shared [`autoreview` skill](https://github.com/sozercan/skills/tree/main/skills/autoreview).
+## Contract
 
-1. Before reviewing, read the complete installed `~/.agents/skills/autoreview/SKILL.md` and the references it requires. If the operator installed it elsewhere, use that installation.
-2. If it is missing, install it, then read it:
+- Use canonical [autoreview skill](https://github.com/sozercan/skills/tree/main/skills/autoreview).
+- Before reviewing: read complete installed `~/.agents/skills/autoreview/SKILL.md`
+  + required references. Another operator-selected location: use that installation.
+- Repository entrypoint contains no review implementation.
 
-   ```bash
-   npx skills@latest add sozercan/skills --skill autoreview --global -y
-   ```
+- Skill missing: reuse or clone `https://github.com/sozercan/skills`;
+  run `python3 scripts/install-skills autoreview` from checkout.
+- Installed link present but `SKILL.md` missing (moved or deleted checkout):
+  rerun with `--force` to replace that link; the installer otherwise skips it.
+- Windows: use `python`. Symlinks unavailable: `--mode copy` available.
+- Can't install: report the review as unavailable; don't skip it silently.
 
-   Rerun the same command to update an existing installation. If it can't be installed, report the review as unavailable; don't skip it silently.
-3. Run the installed `scripts/autoreview` helper from the repository root with the Kaset settings in `AGENTS.md` under **Code Review**. For an installation outside `~/.agents/skills/autoreview`, set `AUTOREVIEW` to its `scripts/autoreview` path first.
+- Run shared `scripts/autoreview` helper with Python 3 from reviewed repository;
+  preserve working directory. Follow repository review requirements + canonical skill.
+- Kaset review requirements: the command and settings in `AGENTS.md` under
+  **Code Review**. Installation outside `~/.agents/skills/autoreview`: set
+  `AUTOREVIEW` to its `scripts/autoreview` path first.
+- Codex CLI unavailable: follow the canonical skill's Copilot subagent route,
+  preferring an accessible Codex model or a comparable model. Preserve repository
+  scope and severity requirements; disclose host/model and limitations. This is
+  not a helper engine and does not provide helper isolation or validated status.
 
-Keep fixes and instructions in [`sozercan/skills`](https://github.com/sozercan/skills). Don't add repository-local helpers, patches, or copies of the skill here.
+- Keep shared fixes/instructions upstream in `sozercan/skills`.
+- Update shared checkout once for all symlinked consumers; reinstall copy-mode
+  skills after source update. Never add repository-local helpers or test copies.
