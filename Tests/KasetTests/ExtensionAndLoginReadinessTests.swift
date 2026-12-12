@@ -25,26 +25,7 @@ struct ExtensionAndLoginReadinessTests {
         let libraryViewModel = LibraryViewModel(client: mockClient)
         await libraryViewModel.load()
         let initialLibraryLoads = mockClient.getLibraryContentCallCount
-
-        let playlist = Playlist(
-            id: "VL-refine",
-            title: "Refine Me",
-            description: nil,
-            thumbnailURL: nil,
-            trackCount: 3,
-            canDelete: true
-        )
-        let dup1 = Song(id: "s1", title: "Dup", artists: [], videoId: "vid-dup", playlistSetVideoId: "set-1")
-        let dup2 = Song(id: "s2", title: "Dup", artists: [], videoId: "vid-dup", playlistSetVideoId: "set-2")
-        let other = Song(id: "s3", title: "Other", artists: [], videoId: "vid-other", playlistSetVideoId: "set-3")
-        mockClient.playlistDetails[playlist.id] = PlaylistDetail(
-            playlist: playlist,
-            tracks: [dup1, dup2, other],
-            duration: nil
-        )
-
-        let viewModel = PlaylistDetailViewModel(playlist: playlist, client: mockClient)
-        await viewModel.load()
+        let viewModel = await Self.makeRefinementViewModel(client: mockClient)
         let initialDetail = try #require(viewModel.playlistDetail)
 
         var shouldFailSet3 = true
@@ -60,15 +41,7 @@ struct ExtensionAndLoginReadinessTests {
             viewModel: viewModel,
             libraryViewModel: libraryViewModel
         )
-        #expect(partial.removedAny == true)
-        #expect(partial.cancelled == false)
-        #expect(partial.remainingRemovals == ["vid-other"])
-        #expect(partial.errorMessage != nil)
-        #expect(mockClient.removeSongFromPlaylistCalls == [
-            MockYTMusicClient.RemoveSongFromPlaylistCall(videoId: "vid-dup", setVideoId: "set-1", playlistId: "VL-refine"),
-            MockYTMusicClient.RemoveSongFromPlaylistCall(videoId: "vid-other", setVideoId: "set-3", playlistId: "VL-refine"),
-        ])
-        #expect(viewModel.playlistDetail?.tracks.map(\.playlistSetVideoId) == ["set-2", "set-3"])
+        Self.expectPartialRemoval(partial, client: mockClient, viewModel: viewModel)
 
         await libraryViewModel.reloadIfNeededOnActivation()
         #expect(mockClient.getLibraryContentCallCount == initialLibraryLoads + 1)
@@ -86,9 +59,62 @@ struct ExtensionAndLoginReadinessTests {
         #expect(retried.errorMessage == nil)
         #expect(viewModel.playlistDetail?.tracks.map(\.playlistSetVideoId) == ["set-2"])
 
+        try await Self.expectAccountBoundaryCancelsRemoval(
+            client: mockClient,
+            viewModel: viewModel,
+            libraryViewModel: libraryViewModel
+        )
+    }
+
+    private static func makeRefinementViewModel(client: MockYTMusicClient) async -> PlaylistDetailViewModel {
+        let playlist = Playlist(
+            id: "VL-refine",
+            title: "Refine Me",
+            description: nil,
+            thumbnailURL: nil,
+            trackCount: 3,
+            canDelete: true
+        )
+        let dup1 = Song(id: "s1", title: "Dup", artists: [], videoId: "vid-dup", playlistSetVideoId: "set-1")
+        let dup2 = Song(id: "s2", title: "Dup", artists: [], videoId: "vid-dup", playlistSetVideoId: "set-2")
+        let other = Song(id: "s3", title: "Other", artists: [], videoId: "vid-other", playlistSetVideoId: "set-3")
+        client.playlistDetails[playlist.id] = PlaylistDetail(
+            playlist: playlist,
+            tracks: [dup1, dup2, other],
+            duration: nil
+        )
+
+        let viewModel = PlaylistDetailViewModel(playlist: playlist, client: client)
+        await viewModel.load()
+        return viewModel
+    }
+
+    @available(macOS 26.0, *)
+    private static func expectPartialRemoval(
+        _ partial: PlaylistDetailView.RefinementRemovalOutcome,
+        client: MockYTMusicClient,
+        viewModel: PlaylistDetailViewModel
+    ) {
+        #expect(partial.removedAny == true)
+        #expect(partial.cancelled == false)
+        #expect(partial.remainingRemovals == ["vid-other"])
+        #expect(partial.errorMessage != nil)
+        #expect(client.removeSongFromPlaylistCalls == [
+            MockYTMusicClient.RemoveSongFromPlaylistCall(videoId: "vid-dup", setVideoId: "set-1", playlistId: "VL-refine"),
+            MockYTMusicClient.RemoveSongFromPlaylistCall(videoId: "vid-other", setVideoId: "set-3", playlistId: "VL-refine"),
+        ])
+        #expect(viewModel.playlistDetail?.tracks.map(\.playlistSetVideoId) == ["set-2", "set-3"])
+    }
+
+    @available(macOS 26.0, *)
+    private static func expectAccountBoundaryCancelsRemoval(
+        client: MockYTMusicClient,
+        viewModel: PlaylistDetailViewModel,
+        libraryViewModel: LibraryViewModel
+    ) async throws {
         let gateEntered = AsyncGate()
         let gateRelease = AsyncGate()
-        mockClient.removeSongFromPlaylistHandler = { _, _, _ in
+        client.removeSongFromPlaylistHandler = { _, _, _ in
             await gateEntered.open()
             await gateRelease.wait()
         }
