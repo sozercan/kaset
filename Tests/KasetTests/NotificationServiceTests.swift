@@ -64,12 +64,15 @@ struct NotificationServiceTests {
     }
 
     @Test("Posts once when returning to a track whose artwork is still loading")
-    func postsOnceAfterReturningToTrack() async {
+    func postsOnceAfterReturningToTrack() async throws {
         let gate = AsyncGate()
         var delivered: [String] = []
         var finishedLoads = 0
+        let settings = try IsolatedSettings()
+        defer { settings.tearDown() }
         let service = NotificationService(
             playerService: self.player,
+            settingsManager: settings.make(),
             loadArtwork: { _ in
                 await gate.wait()
                 finishedLoads += 1
@@ -95,11 +98,14 @@ struct NotificationServiceTests {
     @Test("Notifies again after a discarded attempt", arguments: [
         PlayerService.PlaybackState.playing, .loading, .paused,
     ])
-    func notifiesAfterDiscardedAttempt(interveningState: PlayerService.PlaybackState) async {
+    func notifiesAfterDiscardedAttempt(interveningState: PlayerService.PlaybackState) async throws {
         let gate = AsyncGate()
         var delivered: [String] = []
+        let settings = try IsolatedSettings()
+        defer { settings.tearDown() }
         let service = NotificationService(
             playerService: self.player,
+            settingsManager: settings.make(),
             loadArtwork: { _ in
                 await gate.wait()
                 return nil
@@ -123,11 +129,14 @@ struct NotificationServiceTests {
     }
 
     @Test("Waits for playback to resume when paused while artwork loads")
-    func pausedWhileArtworkLoads() async {
+    func pausedWhileArtworkLoads() async throws {
         let gate = AsyncGate()
         var delivered: [String] = []
+        let settings = try IsolatedSettings()
+        defer { settings.tearDown() }
         let service = NotificationService(
             playerService: self.player,
+            settingsManager: settings.make(),
             loadArtwork: { _ in
                 await gate.wait()
                 return nil
@@ -159,8 +168,11 @@ struct NotificationServiceTests {
         defer { try? FileManager.default.removeItem(at: artwork) }
 
         var attachmentCounts: [Int] = []
+        let settings = try IsolatedSettings()
+        defer { settings.tearDown() }
         let service = NotificationService(
             playerService: self.player,
+            settingsManager: settings.make(),
             loadArtwork: { _ in artwork },
             deliverRequest: { request in
                 attachmentCounts.append(request.content.attachments.count)
