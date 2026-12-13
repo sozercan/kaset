@@ -9,7 +9,7 @@ final class NotificationService {
     private let loadArtwork: @MainActor (Song) async -> URL?
     private let deliverRequest: (@MainActor (UNNotificationRequest) async throws -> Void)?
     private let logger = DiagnosticsLogger.notification
-    private var latestAttempt = 0
+    private var postTask: Task<Void, Never>?
     private(set) var lastNotifiedTrackId: String?
 
     private var canPost: Bool {
@@ -44,7 +44,8 @@ final class NotificationService {
            self.playerService.isPlaying, track.id != self.lastNotifiedTrackId
         {
             self.lastNotifiedTrackId = track.id
-            Task { await self.post(track) }
+            self.postTask?.cancel()
+            self.postTask = Task { await self.post(track) }
         }
         withObservationTracking {
             _ = (self.playerService.currentTrack, self.playerService.state, self.playerService.progress)
@@ -55,9 +56,6 @@ final class NotificationService {
 
     private func post(_ track: Song) async {
         guard self.canPost, self.settingsManager.showNowPlayingNotifications else { return }
-        self.latestAttempt += 1
-        let attempt = self.latestAttempt
-
         let artworkFile = await self.loadArtwork(track)
         defer {
             if let artworkFile {
@@ -65,7 +63,7 @@ final class NotificationService {
             }
         }
 
-        guard self.isCurrent(attempt, track) else { return }
+        guard self.isCurrent(track) else { return }
 
         let content = UNMutableNotificationContent()
         content.title = track.title
@@ -77,7 +75,7 @@ final class NotificationService {
             try await self.deliver(content, for: track)
         } catch {
             self.logger.error("Failed to post notification: \(error.localizedDescription)")
-            guard !content.attachments.isEmpty, self.isCurrent(attempt, track) else { return }
+            guard !content.attachments.isEmpty, self.isCurrent(track) else { return }
             content.attachments = []
             do {
                 try await self.deliver(content, for: track)
@@ -97,8 +95,8 @@ final class NotificationService {
         }
     }
 
-    private func isCurrent(_ attempt: Int, _ track: Song) -> Bool {
-        guard attempt == self.latestAttempt else { return false }
+    private func isCurrent(_ track: Song) -> Bool {
+        guard !Task.isCancelled else { return false }
         guard self.playerService.currentTrack?.id == track.id else {
             if self.lastNotifiedTrackId == track.id {
                 self.lastNotifiedTrackId = nil
