@@ -4,6 +4,7 @@ enum WebPlaybackAudioOutput {
         if (window.__kasetAudioOutput) return;
         let output = null;
         let releaseTimer = null;
+        const wantsPlayback = () => !!(window.__kasetLoad && window.__kasetLoad.playing);
 
         function clearReleaseTimer() {
             if (releaseTimer !== null) clearTimeout(releaseTimer);
@@ -23,8 +24,7 @@ enum WebPlaybackAudioOutput {
 
         function start() {
             const video = document.querySelector('video');
-            if (window.__kasetPlaybackSuppressed || window.__kasetBlockAutoplay
-                || (video && video.webkitCurrentPlaybackTargetIsWireless)) {
+            if (!wantsPlayback() || (video && video.webkitCurrentPlaybackTargetIsWireless)) {
                 stop();
                 return;
             }
@@ -72,15 +72,11 @@ enum WebPlaybackAudioOutput {
         observe('play', prepare);
         observe('playing', start);
         observe('loadstart', () => {
-            if (window.__kasetAutoplayPending) prepare();
+            if (wantsPlayback()) prepare();
         });
         observe('pause', video => {
-            if (!window.__kasetPlaybackSuppressed && !window.__kasetBlockAutoplay
-                && (video.ended || window.__kasetAutoplayPending)) {
-                releaseAfterTransition();
-            } else {
-                stop();
-            }
+            if (wantsPlayback() && (video.ended || video.readyState < 3)) releaseAfterTransition();
+            else stop();
         });
         observe('ended', releaseAfterTransition);
         observe('emptied', releaseAfterTransition);
@@ -103,10 +99,7 @@ enum WebPlaybackAudioOutput {
             stop();
         });
         window.__kasetAudioOutput = { prepare, stop };
-        if (window.__kasetAutoplayPending) prepare();
+        if (wantsPlayback()) prepare();
     })();
     """
-
-    nonisolated static let stopScript = "window.__kasetAudioOutput?.stop();"
-    nonisolated static let prepareScript = "window.__kasetAudioOutput?.prepare();"
 }

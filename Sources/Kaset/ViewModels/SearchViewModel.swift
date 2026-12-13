@@ -1,217 +1,99 @@
 import Foundation
 import Observation
-import os
 
 @MainActor
 @Observable
 final class SearchViewModel {
+    let client: any YTMusicClientProtocol
     private(set) var loadingState: LoadingState = .idle
+    private(set) var results: SearchResponse = .empty
+    private(set) var suggestions: [SearchSuggestion] = []
+    private var lastSearchedQuery: String?
+    private var isSearchingAll = false
+    @ObservationIgnored private var searchTask: Task<Void, Never>?
+    @ObservationIgnored private var suggestionsTask: Task<Void, Never>?
+    @ObservationIgnored private var suppressedSuggestionsQuery: String?
 
-    var query: String = "" {
+    var query = "" {
         didSet {
-            if oldValue != self.query {
-                self.resultGeneration &+= 1
-            }
-            self.searchTask?.cancel()
+            self.cancelSearch()
             self.suggestionsTask?.cancel()
-            self.allSearchEnrichmentID = nil
             if self.query != self.suppressedSuggestionsQuery {
                 self.suppressedSuggestionsQuery = nil
             }
             if self.query.isEmpty {
-                self.results = .empty
                 self.suggestions = []
-                self.loadingState = .idle
                 self.lastSearchedQuery = nil
                 self.suppressedSuggestionsQuery = nil
-            } else if self.query != self.lastSearchedQuery {
+            }
+            if self.query.isEmpty || self.query != self.lastSearchedQuery {
                 self.results = .empty
                 self.loadingState = .idle
             }
         }
-    }
-
-    private(set) var results: SearchResponse = .empty
-
-    private var lastSearchedQuery: String?
-
-    private var lastSearchedFilter: SearchFilter?
-
-    private(set) var suggestions: [SearchSuggestion] = []
-
-    var shouldShowFilters: Bool {
-        guard !self.query.isEmpty,
-              self.lastSearchedQuery == self.query,
-              self.allSearchEnrichmentID == nil
-        else {
-            return false
-        }
-
-        switch self.loadingState {
-        case .loading, .loaded, .loadingMore:
-            return true
-        case .idle, .error:
-            return false
-        }
-    }
-
-    var showSuggestions: Bool {
-        !self.query.isEmpty &&
-            self.query != self.suppressedSuggestionsQuery &&
-            !self.suggestions.isEmpty &&
-            self.results.isEmpty &&
-            self.loadingState == .idle
     }
 
     var selectedFilter: SearchFilter = .all {
         didSet {
             guard oldValue != self.selectedFilter, !self.query.isEmpty else { return }
-
-            if self.lastSearchedQuery != nil {
-                self.searchWithFilter()
-            } else {
+            if self.lastSearchedQuery == nil {
                 self.searchImmediately()
+            } else {
+                self.start(after: nil)
             }
         }
     }
-
-    var hasMoreResults: Bool {
-        guard self.selectedFilter != .all else { return false }
-        return self.results.hasMore
-    }
-
-    enum SearchFilter: String, CaseIterable, Identifiable {
-        case all = "All"
-        case songs = "Songs"
-        case videos = "Videos"
-        case albums = "Albums"
-        case artists = "Artists"
-        case profiles = "Profiles"
-        case featuredPlaylists = "Featured playlists"
-        case communityPlaylists = "Community playlists"
-        case podcasts = "Podcasts"
-        case episodes = "Episodes"
-
-        var id: String {
-            rawValue
-        }
-
-        var displayName: String {
-            switch self {
-            case .all:
-                String(localized: "All")
-            case .songs:
-                String(localized: "Songs")
-            case .videos:
-                String(localized: "Videos")
-            case .albums:
-                String(localized: "Albums")
-            case .artists:
-                String(localized: "Artists")
-            case .profiles:
-                String(localized: "Profiles")
-            case .featuredPlaylists:
-                String(localized: "Featured playlists")
-            case .communityPlaylists:
-                String(localized: "Community playlists")
-            case .podcasts:
-                String(localized: "Podcasts")
-            case .episodes:
-                String(localized: "Episodes")
-            }
-        }
-    }
-
-    var filteredItems: [SearchResultItem] {
-        switch self.selectedFilter {
-        case .all:
-            self.results.allItems
-        case .songs:
-            self.results.songs.map { .song($0) }
-        case .videos:
-            self.results.videos.map { .video($0) }
-        case .albums:
-            self.results.allItems.filter { item in
-                switch item {
-                case .album, .audiobook:
-                    true
-                default:
-                    false
-                }
-            }
-        case .artists:
-            self.results.artists.map { .artist($0) }
-        case .profiles:
-            self.results.profiles.map { .profile($0) }
-        case .featuredPlaylists, .communityPlaylists:
-            self.results.playlists.map { .playlist($0) }
-        case .podcasts:
-            self.results.podcastShows.map { .podcastShow($0) }
-        case .episodes:
-            self.results.podcastEpisodes.map { .podcastEpisode($0) }
-        }
-    }
-
-    let client: any YTMusicClientProtocol
-    private let logger = DiagnosticsLogger.api
-    // swiftformat:disable modifierOrder
-    @ObservationIgnored private var searchTask: Task<Void, Never>?
-    @ObservationIgnored private var suggestionsTask: Task<Void, Never>?
-    @ObservationIgnored private var resultGeneration: UInt = 0
-    @ObservationIgnored private var suppressedSuggestionsQuery: String?
-    // swiftformat:enable modifierOrder
-
-    private struct SearchAllAttempt {
-        let response: SearchResponse?
-        let error: (any Error)?
-    }
-
-    private var allSearchEnrichmentID: UUID?
 
     init(client: any YTMusicClientProtocol) {
         self.client = client
     }
 
     deinit {
-        searchTask?.cancel()
-        suggestionsTask?.cancel()
+        self.searchTask?.cancel()
+        self.suggestionsTask?.cancel()
+    }
+
+    var shouldShowFilters: Bool {
+        guard !self.query.isEmpty, self.lastSearchedQuery == self.query, !self.isSearchingAll else { return false }
+        switch self.loadingState {
+        case .loading, .loaded, .loadingMore: return true
+        case .idle, .error: return false
+        }
+    }
+
+    var showSuggestions: Bool {
+        !self.query.isEmpty && self.query != self.suppressedSuggestionsQuery && !self.suggestions.isEmpty
+            && self.results.isEmpty && self.loadingState == .idle
+    }
+
+    var hasMoreResults: Bool {
+        self.selectedFilter != .all && self.results.hasMore
+    }
+
+    var filteredItems: [SearchResultItem] {
+        self.results.items.filter(self.selectedFilter.matches)
     }
 
     func fetchSuggestions() {
         self.suggestionsTask?.cancel()
-
         guard !self.query.isEmpty, self.query != self.suppressedSuggestionsQuery else {
             self.suggestions = []
             return
         }
-
+        let query = self.query
         self.suggestionsTask = Task {
             try? await Task.sleep(for: .milliseconds(150))
-
-            guard !Task.isCancelled else { return }
-
-            await self.performFetchSuggestions()
-        }
-    }
-
-    private func performFetchSuggestions() async {
-        let currentQuery = self.query
-
-        do {
-            let fetchedSuggestions = try await client.getSearchSuggestions(query: currentQuery)
-            if self.query == currentQuery, currentQuery != self.suppressedSuggestionsQuery {
-                self.suggestions = fetchedSuggestions
+            guard !Task.isCancelled, let suggestions = try? await self.client.getSearchSuggestions(query: query),
+                  self.query == query, query != self.suppressedSuggestionsQuery
+            else {
+                return
             }
-        } catch {
-            if !Task.isCancelled {
-                self.logger.debug("Failed to fetch suggestions: \(error.localizedDescription)")
-            }
+            self.suggestions = suggestions
         }
     }
 
     func selectSuggestion(_ suggestion: SearchSuggestion) {
-        self.suggestionsTask?.cancel()
-        self.suggestions = []
+        self.clearSuggestions()
         self.suppressedSuggestionsQuery = suggestion.query
         self.query = suggestion.query
         self.search()
@@ -223,323 +105,143 @@ final class SearchViewModel {
     }
 
     func search() {
-        self.resultGeneration &+= 1
-        self.searchTask?.cancel()
-        self.suggestionsTask?.cancel()
-        self.allSearchEnrichmentID = nil
-        self.suggestions = []
+        self.clearSuggestions()
         self.suppressedSuggestionsQuery = self.query
-
-        guard !self.query.isEmpty else {
-            self.results = .empty
-            self.loadingState = .idle
-            return
-        }
-
-        self.searchTask = Task {
-            try? await Task.sleep(for: .milliseconds(300))
-
-            guard !Task.isCancelled else { return }
-
-            await self.performSearch()
-        }
+        self.start(after: .milliseconds(300))
     }
 
     func searchImmediately() {
-        self.resultGeneration &+= 1
-        self.searchTask?.cancel()
-        self.suggestionsTask?.cancel()
-        self.allSearchEnrichmentID = nil
-        self.suggestions = []
+        self.clearSuggestions()
         self.suppressedSuggestionsQuery = self.query
+        self.start(after: nil)
+    }
 
-        guard !self.query.isEmpty else {
-            self.results = .empty
-            self.loadingState = .idle
-            return
+    func loadMore() async {
+        guard self.hasMoreResults, self.loadingState == .loaded, let token = self.results.continuationToken else { return }
+        let base = self.results
+        self.loadingState = .loadingMore
+        let task = Task {
+            let more = try? await self.client.getSearchContinuation(token: token)
+            guard !Task.isCancelled else { return }
+            if let more {
+                self.results = Self.merged([base, more], next: more.continuationToken)
+            }
+            self.loadingState = .loaded
         }
+        self.searchTask = task
+        await task.value
+    }
 
-        self.searchTask = Task {
-            await self.performSearch()
+    func clear() {
+        self.query = ""
+        self.results = .empty
+        self.suggestions = []
+        self.lastSearchedQuery = nil
+        self.suppressedSuggestionsQuery = nil
+        self.loadingState = .idle
+    }
+
+    private func cancelSearch() {
+        self.searchTask?.cancel()
+        self.isSearchingAll = false
+        if self.loadingState == .loadingMore {
+            self.loadingState = .loaded
         }
     }
 
-    private func searchWithFilter() {
-        self.resultGeneration &+= 1
-        self.searchTask?.cancel()
-        self.allSearchEnrichmentID = nil
-
+    private func start(after delay: Duration?) {
+        self.cancelSearch()
         guard !self.query.isEmpty else {
             self.results = .empty
             self.loadingState = .idle
             return
         }
-
         self.searchTask = Task {
+            if let delay {
+                try? await Task.sleep(for: delay)
+            }
             await self.performSearch()
         }
     }
 
     private func performSearch() async {
         guard !Task.isCancelled else { return }
-
+        let query = self.query
+        let filter = self.selectedFilter
         self.loadingState = .loading
-        let currentQuery = self.query
-        let currentFilter = self.selectedFilter
-        let allSearchEnrichmentID = currentFilter == .all ? UUID() : nil
-        if let allSearchEnrichmentID {
-            self.allSearchEnrichmentID = allSearchEnrichmentID
-        }
+        self.isSearchingAll = filter == .all
         defer {
-            if let allSearchEnrichmentID, self.allSearchEnrichmentID == allSearchEnrichmentID {
-                self.allSearchEnrichmentID = nil
+            if !Task.isCancelled {
+                self.isSearchingAll = false
             }
         }
-        self.logger.info("Searching for: \(currentQuery) with filter: \(currentFilter.rawValue)")
-
         do {
-            let searchResults = try await self.executeSearch(
-                query: currentQuery,
-                filter: currentFilter
-            )
-
-            guard self.isCurrentSearch(query: currentQuery, filter: currentFilter) else {
-                self.logger.debug("Search results discarded: query/filter changed or task cancelled")
-                return
-            }
-
-            self.publishSearchResults(searchResults, query: currentQuery, filter: currentFilter)
-            self.logger.info("Search complete: \(searchResults.allItems.count) results, hasMore: \(searchResults.hasMore)")
+            let response = try await filter == .all ? self.searchAll(query) : self.client.search(query, filter: filter)
+            guard !Task.isCancelled else { return }
+            self.results = response
+            self.lastSearchedQuery = query
+            self.loadingState = .loaded
         } catch {
-            if self.isCurrentSearch(query: currentQuery, filter: currentFilter) {
-                self.logger.error("Search failed: \(error.localizedDescription)")
-                self.loadingState = .error(LoadingError(from: error))
-            }
+            guard !Task.isCancelled else { return }
+            self.loadingState = .error(LoadingError(from: error))
         }
     }
 
-    private func executeSearch(query: String, filter: SearchFilter) async throws -> SearchResponse {
-        switch filter {
-        case .all:
-            try await self.searchAll(query: query, filter: filter)
-        case .songs:
-            try await self.client.searchSongsWithPagination(query: query)
-        case .videos:
-            try await self.client.searchVideos(query: query)
-        case .albums:
-            try await self.client.searchAlbums(query: query)
-        case .artists:
-            try await self.client.searchArtists(query: query)
-        case .profiles:
-            try await self.client.searchProfiles(query: query)
-        case .featuredPlaylists:
-            try await self.client.searchFeaturedPlaylists(query: query)
-        case .communityPlaylists:
-            try await self.client.searchCommunityPlaylists(query: query)
-        case .podcasts:
-            try await self.client.searchPodcasts(query: query)
-        case .episodes:
-            try await self.client.searchEpisodes(query: query)
+    private func searchAll(_ query: String) async throws -> SearchResponse {
+        let mixed = await self.attempts(query, filters: [.all])
+        if case let .success(response) = mixed[0], !response.isEmpty {
+            return response
         }
-    }
-
-    private func isCurrentSearch(query: String, filter: SearchFilter) -> Bool {
-        !Task.isCancelled && self.query == query && self.selectedFilter == filter
-    }
-
-    private func publishSearchResults(_ results: SearchResponse, query: String, filter: SearchFilter) {
-        self.results = results
-        self.lastSearchedQuery = query
-        self.lastSearchedFilter = filter
-        self.loadingState = .loaded
-    }
-
-    private func searchAll(query: String, filter: SearchFilter) async throws -> SearchResponse {
-        let mixedAttempt = await self.attemptSearch(label: "mixed search") {
-            try await self.client.search(query: query)
+        if let reauth = Self.reauthError(in: mixed) {
+            throw reauth
         }
-
-        if let authError = mixedAttempt.error.flatMap(Self.authenticationError) {
-            throw authError
+        guard !Task.isCancelled else { throw CancellationError() }
+        let fallbacks = await self.attempts(query, filters: SearchFilter.chips.filter { $0 != .all })
+        if let reauth = Self.reauthError(in: fallbacks) {
+            throw reauth
         }
-
-        if let mixedResponse = mixedAttempt.response, !mixedResponse.isEmpty {
-            return mixedResponse
-        }
-
-        guard self.isCurrentSearch(query: query, filter: filter) else {
-            throw CancellationError()
-        }
-
-        return try await self.searchAllCategoryFallback(
-            query: query,
-            mixedError: mixedAttempt.error
-        )
-    }
-
-    private func searchAllCategoryFallback(query: String, mixedError: (any Error)?) async throws -> SearchResponse {
-        async let songResults = self.attemptSearch(label: "songs search") {
-            try await self.client.searchSongsWithPagination(query: query)
-        }
-        async let videoResults = self.attemptSearch(label: "videos search") {
-            try await self.client.searchVideos(query: query)
-        }
-        async let albumResults = self.attemptSearch(label: "albums search") {
-            try await self.client.searchAlbums(query: query)
-        }
-        async let artistResults = self.attemptSearch(label: "artists search") {
-            try await self.client.searchArtists(query: query)
-        }
-        async let profileResults = self.attemptSearch(label: "profiles search") {
-            try await self.client.searchProfiles(query: query)
-        }
-        async let featuredPlaylistResults = self.attemptSearch(label: "featured playlists search") {
-            try await self.client.searchFeaturedPlaylists(query: query)
-        }
-        async let communityPlaylistResults = self.attemptSearch(label: "community playlists search") {
-            try await self.client.searchCommunityPlaylists(query: query)
-        }
-        async let podcastResults = self.attemptSearch(label: "podcasts search") {
-            try await self.client.searchPodcasts(query: query)
-        }
-        async let episodeResults = self.attemptSearch(label: "episodes search") {
-            try await self.client.searchEpisodes(query: query)
-        }
-
-        let attempts = await [
-            songResults,
-            videoResults,
-            albumResults,
-            artistResults,
-            profileResults,
-            featuredPlaylistResults,
-            communityPlaylistResults,
-            podcastResults,
-            episodeResults,
-        ]
-
-        if let authError = attempts.compactMap(\.error).compactMap(Self.authenticationError).first {
-            throw authError
-        }
-
-        let responses = attempts.compactMap(\.response)
+        let responses = fallbacks.compactMap { try? $0.get() }
         guard !responses.isEmpty else {
-            throw attempts.compactMap(\.error).first ?? mixedError ?? YTMusicError.unknown(message: "All-filter search failed")
+            throw Self.errors(in: fallbacks + mixed).first ?? YTMusicError.unknown(message: "All-filter search failed")
         }
-
-        return Self.mergeSearchResponses(responses)
+        return Self.merged(responses, next: nil)
     }
 
-    private func attemptSearch(
-        label: String,
-        operation: @escaping @Sendable () async throws -> SearchResponse
-    ) async -> SearchAllAttempt {
+    private func attempts(_ query: String, filters: [SearchFilter]) async -> [Result<SearchResponse, any Error>] {
+        await withTaskGroup(of: (Int, Result<SearchResponse, any Error>).self) { group in
+            for (index, filter) in filters.enumerated() {
+                group.addTask { await (index, self.attempt(query, filter: filter)) }
+            }
+            var results = [Result<SearchResponse, any Error>?](repeating: nil, count: filters.count)
+            for await (index, result) in group {
+                results[index] = result
+            }
+            return results.compactMap(\.self)
+        }
+    }
+
+    private func attempt(_ query: String, filter: SearchFilter) async -> Result<SearchResponse, any Error> {
         do {
-            let response = try await operation()
-            return SearchAllAttempt(response: response, error: nil)
+            return try await .success(self.client.search(query, filter: filter))
         } catch {
-            self.logger.debug("All-filter \(label) failed: \(error.localizedDescription)")
-            return SearchAllAttempt(response: nil, error: error)
+            return .failure(error)
         }
     }
 
-    private static func isAuthenticationError(_ error: any Error) -> Bool {
-        self.authenticationError(error) != nil
-    }
-
-    private static func authenticationError(_ error: (any Error)?) -> YTMusicError? {
-        guard let ytError = error as? YTMusicError, ytError.requiresReauth else { return nil }
-        return ytError
-    }
-
-    private static func mergeSearchResponses(_ responses: [SearchResponse]) -> SearchResponse {
-        var items: [SearchResultItem] = []
-        var seenContent: Set<String> = []
-
-        for response in responses {
-            for item in response.allItems where seenContent.insert(item.contentIdentity).inserted {
-                items.append(item)
-            }
-        }
-
-        return SearchResponse(items: items, continuationToken: nil)
-    }
-
-    func loadMore() async {
-        guard self.selectedFilter != .all else { return }
-        guard self.loadingState == .loaded else { return }
-        guard self.hasMoreResults else { return }
-        guard let continuationToken = self.results.continuationToken else { return }
-
-        let generation = self.resultGeneration
-        let currentQuery = self.query
-        let currentFilter = self.selectedFilter
-        let baseResults = self.results
-
-        self.loadingState = .loadingMore
-        self.logger.info("Loading more search results")
-
-        do {
-            let continuation = try await self.client.getSearchContinuation(token: continuationToken)
-
-            guard self.isCurrentPagination(
-                query: currentQuery,
-                filter: currentFilter,
-                token: continuationToken,
-                generation: generation
-            ) else {
-                self.logger.debug("Search continuation discarded: query/filter/results changed")
-                return
-            }
-
-            let mergedResults = Self.mergeSearchResponses([baseResults, continuation])
-            let paginatedResults = SearchResponse(
-                items: mergedResults.allItems,
-                continuationToken: continuation.continuationToken
-            )
-
-            self.results = paginatedResults
-            self.loadingState = .loaded
-            self.logger.info("Loaded more results: now \(paginatedResults.allItems.count) total, hasMore: \(paginatedResults.hasMore)")
-        } catch {
-            guard self.isCurrentPagination(
-                query: currentQuery,
-                filter: currentFilter,
-                token: continuationToken,
-                generation: generation
-            ) else {
-                return
-            }
-            self.logger.error("Failed to load more: \(error.localizedDescription)")
-            self.loadingState = .loaded
+    private static func errors(in attempts: [Result<SearchResponse, any Error>]) -> [any Error] {
+        attempts.compactMap { attempt in
+            guard case let .failure(error) = attempt else { return nil }
+            return error
         }
     }
 
-    private func isCurrentPagination(
-        query: String,
-        filter: SearchFilter,
-        token: String,
-        generation: UInt
-    ) -> Bool {
-        !Task.isCancelled
-            && self.resultGeneration == generation
-            && self.query == query
-            && self.selectedFilter == filter
-            && self.results.continuationToken == token
-            && self.loadingState == .loadingMore
+    private static func reauthError(in attempts: [Result<SearchResponse, any Error>]) -> YTMusicError? {
+        self.errors(in: attempts).lazy.compactMap { $0 as? YTMusicError }.first(where: \.requiresReauth)
     }
 
-    func clear() {
-        self.resultGeneration &+= 1
-        self.searchTask?.cancel()
-        self.suggestionsTask?.cancel()
-        self.query = ""
-        self.results = .empty
-        self.suggestions = []
-        self.lastSearchedQuery = nil
-        self.lastSearchedFilter = nil
-        self.suppressedSuggestionsQuery = nil
-        self.allSearchEnrichmentID = nil
-        self.loadingState = .idle
+    private static func merged(_ responses: [SearchResponse], next: String?) -> SearchResponse {
+        var seen = Set<String>()
+        let items = responses.flatMap(\.items).filter { seen.insert($0.contentIdentity).inserted }
+        return SearchResponse(items: items, continuationToken: next)
     }
 }

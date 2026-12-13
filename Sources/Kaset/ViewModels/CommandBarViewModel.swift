@@ -3,214 +3,96 @@ import Observation
 
 @available(macOS 26.0, *)
 @MainActor
-private final class CommandBarTimeoutRace<Value: Sendable> {
-    private var continuation: CheckedContinuation<Value, any Error>?
-    private var pendingResult: Result<Value, any Error>?
-    private var isResolved = false
-
-    func install(_ continuation: CheckedContinuation<Value, any Error>) {
-        if let pendingResult {
-            self.isResolved = true
-            continuation.resume(with: pendingResult)
-            self.pendingResult = nil
-        } else {
-            self.continuation = continuation
-        }
-    }
-
-    func resolve(_ result: Result<Value, any Error>) {
-        guard !self.isResolved else { return }
-        guard let continuation else {
-            self.pendingResult = result
-            return
-        }
-        self.isResolved = true
-        self.continuation = nil
-        continuation.resume(with: result)
-    }
-}
-
-@available(macOS 26.0, *)
-@MainActor
 @Observable
 final class CommandBarViewModel {
-    enum Phase: String, Equatable {
+    enum Activity: Equatable {
         case idle
-        case localCommand
-        case aiParsing
-        case executing
-        case fallback
+        case processing
+        case dismissing
     }
 
-    enum FallbackReason: String, Equatable {
-        case aiUnavailable
-        case unsupportedLocale
-        case timedOut
-        case decodingFailure
-        case sessionBusy
-        case contextWindowExceeded
-        case modelNotReady
-        case unknown
+    enum Message: Equatable {
+        case result(String)
+        case error(String)
+    }
+
+    struct Timing {
+        var request: Duration = .seconds(12)
+        var queueDescription: Duration = .seconds(18)
+        var autoDismiss: Duration = .seconds(1)
     }
 
     struct AIClient {
-        let refreshAvailability: @Sendable @MainActor () -> Void
-        let isAvailable: @Sendable @MainActor () -> Bool
-        let supportsCurrentLocale: @Sendable @MainActor () -> Bool
-        let prewarm: @Sendable @MainActor (_ promptPrefix: String) -> Void
-        let resolveCommand: @Sendable (_ query: String, _ instructions: String) async throws -> CommandBarParseResult
-        let describeQueue:
-            @Sendable (
-                _ prompt: String,
-                _ instructions: String,
-                _ onPartial: @escaping @MainActor (QueueAnalysisSummary.PartiallyGenerated) -> Void
-            ) async throws -> QueueAnalysisSummary
-        let fittedQueueLineCount:
-            @Sendable (
-                _ lines: [String],
-                _ totalTracks: Int,
-                _ instructions: String,
-                _ version: FoundationModelsPromptVersion
-            ) async -> Int
+        typealias QueueDescriber = @MainActor @Sendable (
+            _ queue: [Song],
+            _ currentIndex: Int?,
+            _ isPlaying: Bool,
+            _ onPartial: @escaping @MainActor (String) -> Void
+        ) async throws -> String
 
-        static var live: Self {
-            Self(
-                refreshAvailability: {
-                    FoundationModelsService.shared.refreshAvailability()
+        let prewarm: @MainActor @Sendable () -> Void
+        let resolveCommand: @MainActor @Sendable (_ command: String) async throws -> CommandBarParseResult
+        let describeQueue: QueueDescriber
+
+        @MainActor static var live: Self {
+            let service = FoundationModelsService.shared
+            return Self(
+                prewarm: {
+                    service.refreshAvailability()
+                    service.prewarm(promptPrefix: CommandBarPrompts.commandBarInstructions())
+                    service.prewarm(promptPrefix: CommandBarPrompts.queueDescriptionInstructions())
                 },
-                isAvailable: {
-                    FoundationModelsService.shared.isAvailable
-                },
-                supportsCurrentLocale: {
-                    FoundationModelsService.shared.supportsLocale(Locale.current)
-                },
-                prewarm: { promptPrefix in
-                    FoundationModelsService.shared.prewarmCommandBar(promptPrefix: promptPrefix)
-                },
-                resolveCommand: { query, instructions in
-                    try await FoundationModelsService.shared.resolveCommand(
-                        query: query,
-                        instructions: instructions
-                    )
-                },
-                describeQueue: { prompt, instructions, onPartial in
-                    try await FoundationModelsService.shared.analyzeQueue(
-                        prompt: prompt,
-                        instructions: instructions,
-                        onPartial: onPartial
-                    )
-                },
-                fittedQueueLineCount: { lines, totalTracks, instructions, version in
-                    await FoundationModelsService.shared.fittedLineCount(
-                        context: "queue description",
-                        instructions: instructions,
-                        lines: lines,
-                        generationSchema: QueueAnalysisSummary.generationSchema
-                    ) { candidateLines in
-                        FoundationModelsPromptLibrary.queueDescriptionPrompt(
-                            trackList: candidateLines.joined(separator: "\n"),
-                            totalTracks: totalTracks,
-                            shownTracks: candidateLines.count,
-                            version: version
-                        )
-                    }
-                }
+                resolveCommand: { try await service.resolveCommand($0) },
+                describeQueue: { try await service.describeQueue($0, currentIndex: $1, isPlaying: $2, onPartial: $3) }
             )
         }
     }
 
-    typealias SearchRouter = @MainActor (_ query: String) async -> Void
-    typealias DismissAction = @MainActor () -> Void
-
     var inputText = ""
-    private(set) var isProcessing = false
-    private(set) var isInteractionDisabled = false
-    private(set) var errorMessage: String?
-    private(set) var resultMessage: String?
-    private(set) var phase: Phase = .idle
-    private(set) var lastFallbackReason: FallbackReason?
+    private(set) var activity = Activity.idle
+    private(set) var message: Message?
 
     @ObservationIgnored private var requestTask: Task<Void, Never>?
-    @ObservationIgnored private var activeRequestID: UUID?
-    @ObservationIgnored private let parser = CommandIntentParser()
     @ObservationIgnored private let executor: CommandExecutor
-    @ObservationIgnored private let playerService: any PlayerServiceProtocol
-    @ObservationIgnored private let searchRouter: SearchRouter
-    @ObservationIgnored private let dismissAction: DismissAction
     @ObservationIgnored private let aiClient: AIClient
-    @ObservationIgnored private let requestTimeout: Duration
-    @ObservationIgnored private let queueDescriptionTimeout: Duration
-    @ObservationIgnored private let autoDismissDelay: Duration
-
-    private let logger = DiagnosticsLogger.ai
-    private let aiPromptVersion: FoundationModelsPromptVersion
-
-    private struct QueueSnapshot {
-        let trackList: String
-        let totalTracks: Int
-        let shownTracks: Int
-    }
-
-    private var aiSystemInstructions: String {
-        FoundationModelsPromptLibrary.commandBarInstructions(version: self.aiPromptVersion)
-    }
-
-    private var queueDescriptionInstructions: String {
-        FoundationModelsPromptLibrary.queueDescriptionInstructions(version: self.aiPromptVersion)
-    }
+    @ObservationIgnored private let timing: Timing
+    @ObservationIgnored private let searchRouter: @MainActor (String) async -> Void
+    @ObservationIgnored private let dismissAction: @MainActor () -> Void
 
     init(
-        client: any YTMusicClientProtocol,
-        playerService: any PlayerServiceProtocol,
-        searchRouter: @escaping SearchRouter,
-        dismissAction: @escaping DismissAction,
+        executor: CommandExecutor,
         aiClient: AIClient = .live,
-        requestTimeout: Duration = .seconds(12),
-        queueDescriptionTimeout: Duration = .seconds(18),
-        autoDismissDelay: Duration = .seconds(1),
-        aiPromptVersion: FoundationModelsPromptVersion = .current
+        timing: Timing = Timing(),
+        searchRouter: @escaping @MainActor (String) async -> Void,
+        dismissAction: @escaping @MainActor () -> Void
     ) {
-        self.playerService = playerService
-        self.executor = CommandExecutor(client: client, playerService: playerService)
+        self.executor = executor
+        self.aiClient = aiClient
+        self.timing = timing
         self.searchRouter = searchRouter
         self.dismissAction = dismissAction
-        self.aiClient = aiClient
-        self.requestTimeout = requestTimeout
-        self.queueDescriptionTimeout = queueDescriptionTimeout
-        self.autoDismissDelay = autoDismissDelay
-        self.aiPromptVersion = aiPromptVersion
     }
 
     func handleAppear() {
-        self.aiClient.refreshAvailability()
-        self.aiClient.prewarm(self.aiSystemInstructions)
-        self.aiClient.prewarm(self.queueDescriptionInstructions)
+        self.aiClient.prewarm()
     }
 
     func submit() {
-        let query = self.inputText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return }
-        guard self.requestTask == nil else {
-            self.logger.warning("Ignoring overlapping command bar request")
-            return
-        }
-
-        let requestID = UUID()
-        self.startRequest(id: requestID)
-        let playbackReservation = self.playerService.reserveMusicPlaybackIntent()
-
-        self.requestTask = Task { [weak self] in
-            guard let self else { return }
-            await self.process(
-                query: query,
-                playbackReservation: playbackReservation,
-                requestID: requestID
-            )
+        let command = self.inputText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !command.isEmpty, self.activity == .idle else { return }
+        self.activity = .processing
+        self.message = nil
+        let reservation = self.executor.playerService.reserveMusicPlaybackIntent()
+        self.requestTask = Task {
+            await self.process(command, reservation: reservation)
+            if !Task.isCancelled {
+                self.finish()
+            }
         }
     }
 
     func executeSuggestion(_ command: String) {
-        guard self.requestTask == nil else { return }
+        guard self.activity == .idle else { return }
         self.inputText = command
         self.submit()
     }
@@ -222,363 +104,123 @@ final class CommandBarViewModel {
 
     func cancelActiveRequest() {
         self.requestTask?.cancel()
-        guard let activeRequestID else { return }
-        self.finishRequest(id: activeRequestID)
+        self.finish()
     }
 
-    private func process(
-        query: String,
-        playbackReservation: MusicPlaybackReservation,
-        requestID: UUID
-    ) async {
-        self.logger.info("Processing command: \(query)")
-        self.logger.debug("Using Foundation Models command prompt version \(self.aiPromptVersion.logDescription)")
+    private func finish() {
+        self.requestTask = nil
+        self.activity = .idle
+    }
 
-        defer {
-            self.finishRequest(id: requestID)
+    private func process(_ command: String, reservation: MusicPlaybackReservation) async {
+        guard let intent = await self.intent(for: command) else { return }
+        if intent == .inspectQueue {
+            await self.describeQueue()
+        } else {
+            await self.apply(self.executor.execute(intent, reservation: reservation))
         }
+    }
 
-        if let localRequest = self.parser.deterministicRequest(for: query) {
-            self.phase = .localCommand
-            await self.applyOutcome(self.executor.execute(
-                localRequest,
-                reservation: playbackReservation
-            ))
-            return
+    private func intent(for command: String) async -> MusicIntent? {
+        if let intent = CommandIntentParser.localIntent(for: command) {
+            return intent
         }
-
-        if self.parser.isQueueInspectionQuery(query) {
-            self.phase = .localCommand
-            await self.describeQueue(requestID: requestID)
-            return
-        }
-
-        self.aiClient.refreshAvailability()
-
-        guard self.aiClient.isAvailable() else {
-            await self.handleFallback(
-                query: query,
-                reason: .aiUnavailable,
-                playbackReservation: playbackReservation
-            )
-            return
-        }
-
-        guard self.aiClient.supportsCurrentLocale() else {
-            await self.handleFallback(
-                query: query,
-                reason: .unsupportedLocale,
-                playbackReservation: playbackReservation
-            )
-            return
-        }
-
         do {
-            self.phase = .aiParsing
-            let parsedCommand = try await self.resolveCommand(query: query)
-            await self.executeParsedCommand(
-                parsedCommand,
-                originalQuery: query,
-                playbackReservation: playbackReservation,
-                requestID: requestID
-            )
+            let resolve = self.aiClient.resolveCommand
+            return try await self.withTimeout(self.timing.request) { try await resolve(command) }.intent(for: command)
         } catch {
-            let handledError = AIErrorHandler.handle(error)
-
-            switch handledError {
+            switch AIError(error) {
             case .cancelled:
-                self.logger.info("Command processing cancelled")
-            case .timedOut:
-                await self.handleFallback(query: query, reason: .timedOut, playbackReservation: playbackReservation)
-            case .decodingFailure:
-                await self.handleFallback(query: query, reason: .decodingFailure, playbackReservation: playbackReservation)
-            case .sessionBusy:
-                await self.handleFallback(query: query, reason: .sessionBusy, playbackReservation: playbackReservation)
-            case .contextWindowExceeded:
-                await self.handleFallback(query: query, reason: .contextWindowExceeded, playbackReservation: playbackReservation)
-            case .modelNotReady:
-                await self.handleFallback(query: query, reason: .modelNotReady, playbackReservation: playbackReservation)
-            case .notAvailable:
-                await self.handleFallback(query: query, reason: .aiUnavailable, playbackReservation: playbackReservation)
-            case .contentBlocked, .unknown:
-                if let message = AIErrorHandler.handleAndMessage(error, context: "command processing") {
-                    self.errorMessage = message
-                }
+                return nil
+            case let error where error.isFallbackEligible:
+                DiagnosticsLogger.ai.info("Command bar falling back to local parsing: \(error.localizedDescription)")
+                return CommandIntentParser.fallbackIntent(for: command)
+            case let error:
+                self.message = error.userMessage.map(Message.error)
+                return nil
             }
         }
     }
 
-    private func resolveCommand(query: String) async throws -> CommandBarParseResult {
-        let resolveCommand = self.aiClient.resolveCommand
-        let instructions = self.aiSystemInstructions
-        return try await self.withHardTimeout(self.requestTimeout) {
-            try await resolveCommand(query, instructions)
-        }
-    }
-
-    private func executeParsedCommand(
-        _ parsedCommand: CommandBarParseResult,
-        originalQuery: String,
-        playbackReservation: MusicPlaybackReservation,
-        requestID: UUID
-    ) async {
-        if parsedCommand.isQueueInspection {
-            await self.describeQueue(requestID: requestID)
+    private func describeQueue() async {
+        let player = self.executor.playerService
+        guard !player.queue.isEmpty else {
+            await self.apply(.info(self.executor.queueSummary()))
             return
         }
-
-        if let directRequest = parsedCommand.directRequest {
-            self.phase = .executing
-            await self.applyOutcome(self.executor.execute(
-                directRequest,
-                reservation: playbackReservation
-            ))
-            return
-        }
-
-        guard let intent = parsedCommand.musicIntent else {
-            self.errorMessage = String(localized: "I couldn't understand that request")
-            return
-        }
-
-        self.phase = .executing
-        await self.applyOutcome(self.executor.execute(
-            .musicIntent(intent, originalQuery: originalQuery),
-            reservation: playbackReservation
-        ))
-    }
-
-    private func describeQueue(requestID: UUID) async {
-        guard !self.playerService.queue.isEmpty else {
-            await self.applyOutcome(self.executor.describeQueueLocally())
-            return
-        }
-
-        self.aiClient.refreshAvailability()
-
-        guard self.aiClient.isAvailable() else {
-            await self.applyLocalQueueDescription(reason: .aiUnavailable)
-            return
-        }
-
-        guard self.aiClient.supportsCurrentLocale() else {
-            await self.applyLocalQueueDescription(reason: .unsupportedLocale)
-            return
-        }
-
+        let describe = self.aiClient.describeQueue
+        let (queue, index, isPlaying) = (player.queue, player.activePlaybackQueueIndex, player.isPlaying)
         do {
-            self.phase = .aiParsing
-            let summary = try await self.withHardTimeout(self.queueDescriptionTimeout) { [weak self] in
-                guard let self, self.activeRequestID == requestID else {
-                    throw CancellationError()
+            let summary = try await self.withTimeout(self.timing.queueDescription) {
+                try await describe(queue, index, isPlaying) { [weak self] partial in
+                    if !Task.isCancelled {
+                        self?.message = .result(partial)
+                    }
                 }
-                let queueSnapshot = await self.queueSnapshot(maxLimit: 20)
-                guard self.activeRequestID == requestID else {
-                    throw CancellationError()
-                }
-                return try await self.resolveQueueDescription(
-                    queueSnapshot: queueSnapshot,
-                    requestID: requestID
-                )
             }
-            self.phase = .executing
-            await self.applyOutcome(.result(summary.displayText, shouldDismiss: false))
+            await self.apply(.info(summary))
         } catch {
-            let handledError = AIErrorHandler.handle(error)
-
-            switch handledError {
-            case .cancelled:
-                self.logger.info("Queue description cancelled")
-            case .timedOut:
-                await self.applyLocalQueueDescription(reason: .timedOut)
-            case .decodingFailure:
-                await self.applyLocalQueueDescription(reason: .decodingFailure)
-            case .sessionBusy:
-                await self.applyLocalQueueDescription(reason: .sessionBusy)
-            case .contextWindowExceeded:
-                await self.applyLocalQueueDescription(reason: .contextWindowExceeded)
-            case .modelNotReady:
-                await self.applyLocalQueueDescription(reason: .modelNotReady)
-            case .notAvailable:
-                await self.applyLocalQueueDescription(reason: .aiUnavailable)
-            case .contentBlocked, .unknown:
-                await self.applyLocalQueueDescription(reason: .unknown)
+            let lead = switch AIError(error) {
+            case .cancelled: ""
+            case .notAvailable: "Apple Intelligence wasn't available for a fuller queue analysis, so here's a quick summary:"
+            case .timedOut, .sessionBusy: "Queue analysis took too long, so here's a quick summary:"
+            default: "I couldn't finish the queue analysis cleanly, so here's a quick summary:"
+            }
+            if !lead.isEmpty {
+                await self.apply(.info("\(lead) \(self.executor.queueSummary())"))
             }
         }
     }
 
-    private func resolveQueueDescription(
-        queueSnapshot: QueueSnapshot,
-        requestID: UUID
-    ) async throws -> QueueAnalysisSummary {
-        let describeQueue = self.aiClient.describeQueue
-        let instructions = self.queueDescriptionInstructions
-        let prompt = FoundationModelsPromptLibrary.queueDescriptionPrompt(
-            trackList: queueSnapshot.trackList,
-            totalTracks: queueSnapshot.totalTracks,
-            shownTracks: queueSnapshot.shownTracks,
-            version: self.aiPromptVersion
-        )
-
-        return try await describeQueue(prompt, instructions) { [weak self] partial in
-            guard let self,
-                  self.activeRequestID == requestID,
-                  let displayText = partial.displayText
-            else { return }
-            self.resultMessage = displayText
+    private func apply(_ outcome: CommandExecutor.Outcome) async {
+        switch outcome {
+        case let .done(text):
+            self.message = .result(text)
+            self.activity = .dismissing
+            try? await Task.sleep(for: self.timing.autoDismiss)
+            if !Task.isCancelled {
+                self.dismissAction()
+            }
+        case let .info(text):
+            self.message = .result(text)
+        case let .failed(text):
+            self.message = .error(text)
+        case let .openSearch(query):
+            await self.searchRouter(query)
+        case .ignored:
+            break
         }
     }
 
-    private func handleFallback(
-        query: String,
-        reason: FallbackReason,
-        playbackReservation: MusicPlaybackReservation
-    ) async {
-        self.phase = .fallback
-        self.lastFallbackReason = reason
-        self.logger.info("Falling back from AI for command '\(query)' due to \(reason.rawValue)")
-        await self.applyOutcome(self.executor.execute(
-            self.parser.fallbackRequest(for: query),
-            reservation: playbackReservation
-        ))
-    }
-
-    private func applyLocalQueueDescription(reason: FallbackReason) async {
-        self.phase = .fallback
-        self.lastFallbackReason = reason
-        self.logger.info("Falling back to local queue description due to \(reason.rawValue)")
-        let outcome = self.executor.describeQueueLocally()
-
-        guard let summary = outcome.resultMessage else {
-            await self.applyOutcome(outcome)
-            return
-        }
-
-        await self.applyOutcome(
-            .result(
-                "\(self.queueFallbackLead(for: reason)) \(summary)",
-                shouldDismiss: false
-            )
-        )
-    }
-
-    private func queueSnapshot(maxLimit: Int) async -> QueueSnapshot {
-        let candidateLines = FoundationModelsPromptLibrary.queueTrackLines(
-            from: self.playerService.queue,
-            currentIndex: self.playerService.activePlaybackQueueIndex ?? -1,
-            isPlaying: self.playerService.isPlaying,
-            limit: maxLimit
-        )
-        let fittedLineCount = await self.aiClient.fittedQueueLineCount(
-            candidateLines,
-            self.playerService.queue.count,
-            self.queueDescriptionInstructions,
-            self.aiPromptVersion
-        )
-        let finalLineCount = min(
-            max(1, fittedLineCount),
-            maxLimit,
-            max(1, self.playerService.queue.count)
-        )
-        let lines = FoundationModelsPromptLibrary.queueTrackLines(
-            from: self.playerService.queue,
-            currentIndex: self.playerService.activePlaybackQueueIndex ?? -1,
-            isPlaying: self.playerService.isPlaying,
-            limit: finalLineCount
-        )
-
-        return QueueSnapshot(
-            trackList: lines.joined(separator: "\n"),
-            totalTracks: self.playerService.queue.count,
-            shownTracks: lines.count
-        )
-    }
-
-    private func queueFallbackLead(for reason: FallbackReason) -> String {
-        switch reason {
-        case .aiUnavailable, .unsupportedLocale, .modelNotReady:
-            "Apple Intelligence wasn't available for a fuller queue analysis, so here's a quick summary:"
-        case .timedOut, .sessionBusy:
-            "Queue analysis took too long, so here's a quick summary:"
-        case .decodingFailure, .contextWindowExceeded, .unknown:
-            "I couldn't finish the queue analysis cleanly, so here's a quick summary:"
-        }
-    }
-
-    private func applyOutcome(_ outcome: CommandExecutor.Outcome) async {
-        self.isProcessing = false
-
-        if let errorMessage = outcome.errorMessage {
-            self.errorMessage = errorMessage
-            return
-        }
-
-        if let searchQuery = outcome.searchQueryToOpen {
-            await self.searchRouter(searchQuery)
-            return
-        }
-
-        if let resultMessage = outcome.resultMessage {
-            self.resultMessage = resultMessage
-        }
-
-        guard outcome.shouldDismiss else { return }
-
-        try? await Task.sleep(for: self.autoDismissDelay)
-        guard !Task.isCancelled else { return }
-        self.dismissAction()
-    }
-
-    private func withHardTimeout<Value: Sendable>(
+    private func withTimeout<Value: Sendable>(
         _ timeout: Duration,
         operation: @escaping @MainActor @Sendable () async throws -> Value
     ) async throws -> Value {
-        let race = CommandBarTimeoutRace<Value>()
-        let operationTask = Task<Value, any Error> {
-            try await operation()
+        let (stream, continuation) = AsyncThrowingStream.makeStream(of: Value.self)
+        let work = Task { @MainActor in
+            do {
+                try await continuation.yield(operation())
+                continuation.finish()
+            } catch {
+                continuation.finish(throwing: error)
+            }
         }
-        let timeoutTask = Task<Value, any Error> {
-            try await Task.sleep(for: timeout)
-            throw AIError.timedOut
+        let timer = Task {
+            if await (try? Task.sleep(for: timeout)) != nil {
+                continuation.finish(throwing: AIError.timedOut)
+            }
         }
-
+        defer {
+            work.cancel()
+            timer.cancel()
+        }
         return try await withTaskCancellationHandler {
-            try await withCheckedThrowingContinuation { continuation in
-                race.install(continuation)
-                Task { @MainActor in
-                    await race.resolve(operationTask.result)
-                    timeoutTask.cancel()
-                }
-                Task { @MainActor in
-                    await race.resolve(timeoutTask.result)
-                    operationTask.cancel()
-                }
+            for try await value in stream {
+                return value
             }
+            throw CancellationError()
         } onCancel: {
-            operationTask.cancel()
-            timeoutTask.cancel()
-            Task { @MainActor in
-                race.resolve(.failure(CancellationError()))
-            }
+            work.cancel()
         }
-    }
-
-    private func startRequest(id: UUID) {
-        self.activeRequestID = id
-        self.isProcessing = true
-        self.isInteractionDisabled = true
-        self.errorMessage = nil
-        self.resultMessage = nil
-        self.lastFallbackReason = nil
-        self.phase = .idle
-    }
-
-    private func finishRequest(id: UUID) {
-        guard self.activeRequestID == id else { return }
-        self.activeRequestID = nil
-        self.requestTask = nil
-        self.isProcessing = false
-        self.isInteractionDisabled = false
-        self.phase = .idle
     }
 }

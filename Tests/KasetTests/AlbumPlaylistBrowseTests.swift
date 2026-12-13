@@ -19,8 +19,7 @@ struct AlbumPlaylistBrowseTests {
 
     @Test("An album's VL playlist page parses its tracks and keeps the OLAK library target")
     func parseHeaderlessAlbumPlaylist() throws {
-        let url = try #require(Bundle.module.url(forResource: "album_playlist_without_header", withExtension: "json"))
-        let data = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        let data = try TestFixtures.json("album_playlist_without_header")
 
         let detail = PlaylistParser.parsePlaylistWithContinuation(data, playlistId: Self.albumPlaylistID).detail
 

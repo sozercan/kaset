@@ -1,0 +1,192 @@
+import Foundation
+import Testing
+@testable import Kaset
+
+@Suite("Music web sync", .serialized, .tags(.service))
+@MainActor
+struct MusicWebSyncTests {
+    private let harness = PlayerHarness()
+
+    private var player: PlayerService {
+        self.harness.player
+    }
+
+    private func startConfirmed(_ ids: String...) async {
+        await self.player.playQueue(ids.map { TestFixtures.makeSong(id: $0, duration: 200) }, startingAt: 0)
+        self.harness.confirm()
+    }
+
+    private func injectionResult(_ videoId: String, reason: String) {
+        self.harness.send([
+            "type": "QUEUE_INJECTION_RESULT", "videoId": .string(videoId),
+            "success": .bool(reason == "queue-readback-confirmed"), "reason": .string(reason),
+        ])
+    }
+
+    @Test("A confirmed load injects the next entry, and a confirmed injection is adopted gaplessly")
+    func gaplessHandoffAdoptsInjectedTrack() async {
+        defer { self.harness.tearDown() }
+        await self.startConfirmed("a", "b", "c")
+        #expect(self.harness.web.calls.contains(.inject(videoId: "b", after: "a")))
+        self.injectionResult("b", reason: "queue-readback-confirmed")
+        let token = self.harness.load?.token
+        self.harness.web.reset()
+
+        self.harness.end()
+        #expect(self.player.state == .loading)
+        self.harness.confirm("b", progress: 1)
+
+        #expect(self.player.currentTrack?.videoId == "b")
+        #expect(self.player.currentIndex == 1)
+        #expect(self.harness.load?.token == token)
+        #expect(self.harness.web.loads.isEmpty)
+        #expect(await eventually { self.harness.web.calls.contains(.inject(videoId: "c", after: "b")) })
+    }
+
+    @Test("A handoff that never arrives falls back to loading the next track")
+    func handoffTimeoutFallsBack() async {
+        defer { self.harness.tearDown() }
+        await self.startConfirmed("a", "b")
+        self.injectionResult("b", reason: "queue-readback-confirmed")
+        self.harness.end()
+
+        #expect(await eventually { self.harness.load?.videoId == "b" })
+        #expect(self.harness.web.loads.last?.videoId == "b")
+    }
+
+    @Test("Injection retries only while the page queue is not ready")
+    func injectionRetry() async {
+        defer { self.harness.tearDown() }
+        await self.startConfirmed("a", "b")
+        self.injectionResult("b", reason: "queue-source-not-ready")
+        #expect(await eventually { self.player.webSync.injection == .pending(videoId: "b", attempt: 2) })
+
+        self.injectionResult("b", reason: "menu-timeout")
+        #expect(self.player.webSync.injection == .failed(videoId: "b"))
+        self.harness.end()
+        #expect(await eventually { self.harness.load?.videoId == "b" })
+    }
+
+    @Test("Unexpected page drift reloads the bound track, and drift near the end advances")
+    func driftRecovery() async {
+        defer { self.harness.tearDown() }
+        await self.startConfirmed("a", "b")
+        self.harness.confirm(progress: 50)
+        self.harness.web.reset()
+
+        self.harness.confirm("other", progress: 0)
+        #expect(self.harness.web.loads.map(\.videoId) == ["a"])
+        #expect(self.harness.load?.startAt == 50)
+
+        self.harness.confirm(progress: 50)
+        self.harness.confirm(progress: 199)
+        self.harness.confirm("other")
+        #expect(await eventually { self.harness.load?.videoId == "b" })
+    }
+
+    @Test("A track end and a near-end drift for the same load advance only once")
+    func duplicateEndSignalsAdvanceOnce() async {
+        defer { self.harness.tearDown() }
+        await self.startConfirmed("a", "b", "c")
+        self.harness.confirm(progress: 199)
+
+        self.harness.end()
+        self.harness.confirm("autoplay", progress: 199)
+
+        #expect(await eventually { self.harness.load?.videoId == "b" })
+        try? await Task.sleep(for: .milliseconds(30))
+        #expect(self.player.currentTrack?.videoId == "b")
+        #expect(self.harness.web.loads.map(\.videoId).filter { $0 == "c" }.isEmpty)
+    }
+
+    @Test("Ads mark the player without moving the clock or ending the track")
+    func adsAreIsolated() async {
+        defer { self.harness.tearDown() }
+        await self.startConfirmed("a", "b")
+        self.harness.confirm(progress: 30)
+        self.harness.confirm("creative", progress: 2, duration: 15, isAd: true)
+
+        #expect(self.player.isShowingAd)
+        #expect(self.player.progress == 30)
+        #expect(self.player.webSync.isAdProgressing)
+        #expect(self.player.currentTrack?.videoId == "a")
+
+        self.harness.confirm(progress: 31)
+        #expect(!self.player.isShowingAd)
+        #expect(self.player.progress == 31)
+    }
+
+    @Test("A deferred track keeps the page paused until the user resumes")
+    func deferredBindingSuppressesPlayback() async {
+        defer { self.harness.tearDown() }
+        self.player.playbackQueue = PlaybackQueue(songs: PlayerHarness.songs("a"))
+        self.player.currentTrack = self.player.queue.first
+        self.player.binding = .deferred(resumeAt: 42)
+
+        self.harness.send(["type": "STATE_UPDATE", "token": "home", "videoId": "x", "isPlaying": true])
+        #expect(self.harness.web.calls == [.pause])
+
+        await self.player.resume()
+        #expect(self.harness.load?.startAt == 42)
+        #expect(self.harness.load?.wantsPlayback == true)
+    }
+
+    @Test("Navigation failure defers the track and a crashed page reloads it")
+    func pageFailureRecovery() async {
+        defer { self.harness.tearDown() }
+        await self.startConfirmed("a")
+        self.harness.confirm(progress: 20)
+
+        self.player.webSync.contentProcessTerminated()
+        #expect(self.harness.load?.startAt == 20)
+        #expect(self.harness.load?.wantsPlayback == true)
+
+        self.player.webSync.navigationFailed()
+        #expect(self.player.binding == .deferred(resumeAt: 20))
+        #expect(self.player.state == .paused)
+    }
+
+    @Test("AirPlay events update the player")
+    func airPlayEvents() async {
+        defer { self.harness.tearDown() }
+        await self.startConfirmed("a")
+        self.harness.send(["type": "AIRPLAY_STATUS", "isConnected": true])
+        #expect(self.player.isAirPlayConnected)
+    }
+
+    @Test("Accepted state updates and seeks drive the synced-lyrics line; ad samples hold it")
+    func lyricsFollowAcceptedState() async {
+        defer { self.harness.tearDown() }
+        await self.startConfirmed("a")
+        self.player.lyricsTimeline.start(lineRanges: [
+            SyncedLyricLineRange(startMs: 0, endMs: 1000),
+            SyncedLyricLineRange(startMs: 1000, endMs: 5000),
+        ])
+        defer { self.player.lyricsTimeline.stop() }
+
+        self.harness.confirm(progress: 1.5)
+        #expect(self.player.currentLyricsLineIndex == 1)
+        #expect((self.player.currentLyricsDisplayTimeMs ?? 0) >= 1500)
+
+        self.harness.confirm(progress: 0.2, isAd: true)
+        #expect(self.player.currentLyricsLineIndex == 1)
+
+        await self.player.seek(to: 0.3)
+        #expect(self.player.currentLyricsLineIndex == 0)
+    }
+
+    @Test("Changing tracks drops the previous track's lyrics position")
+    func trackChangeResetsLyricsClock() async {
+        defer { self.harness.tearDown() }
+        await self.startConfirmed("a", "b")
+        self.player.lyricsTimeline.start(lineRanges: [SyncedLyricLineRange(startMs: 1000, endMs: 5000)])
+        defer { self.player.lyricsTimeline.stop() }
+        self.harness.confirm(progress: 1.5)
+        #expect(self.player.currentLyricsLineIndex == 0)
+
+        await self.player.next()
+        #expect(self.player.currentTrack?.videoId == "b")
+        #expect(self.player.currentLyricsLineIndex == nil)
+        #expect(self.player.lyricsTimeline.clock.anchor == nil)
+    }
+}

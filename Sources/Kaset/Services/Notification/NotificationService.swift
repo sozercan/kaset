@@ -9,16 +9,12 @@ final class NotificationService {
     private let loadArtwork: @MainActor (Song) async -> URL?
     private let deliverRequest: (@MainActor (UNNotificationRequest) async throws -> Void)?
     private let logger = DiagnosticsLogger.notification
-    private static let loadingResolutionCheckInterval: Duration = .milliseconds(10)
-    private static let loadingResolutionMaxChecks = 50
-    private var isObservationActive = false
-    private var observationGeneration = 0
-    private var latestNotificationAttempt = 0
-    private var loadingResolutionTask: Task<Void, Never>?
-    private var pendingLoadingTrackId: String?
-    private var previousObservedTrackId: String?
-    private var previousObservedIsPlaying = false
+    private var latestAttempt = 0
     private(set) var lastNotifiedTrackId: String?
+
+    private var canPost: Bool {
+        self.deliverRequest != nil || (Bundle.main.bundleIdentifier != nil && !UITestConfig.isRunningUnitTests)
+    }
 
     init(
         playerService: PlayerService,
@@ -30,205 +26,38 @@ final class NotificationService {
         self.settingsManager = settingsManager
         self.loadArtwork = loadArtwork
         self.deliverRequest = deliverRequest
-        self.requestAuthorization()
-        self.startObserving()
-    }
-
-    private func requestAuthorization() {
-        guard Bundle.main.bundleIdentifier != nil, !UITestConfig.isRunningUnitTests else { return }
-        Task {
-            do {
-                let granted = try await UNUserNotificationCenter.current()
-                    .requestAuthorization(options: [.alert])
-                self.logger.info("Notification authorization: \(granted)")
-            } catch {
-                self.logger.error("Notification authorization failed: \(error.localizedDescription, privacy: .public)")
-            }
-        }
-    }
-
-    private func startObserving() {
-        guard !self.isObservationActive else { return }
-
-        self.isObservationActive = true
-        self.observationGeneration += 1
-        let generation = self.observationGeneration
-
-        self.previousObservedTrackId = nil
-        self.previousObservedIsPlaying = self.playerService.isPlaying
-        let initialTrackToNotify = self.notificationCandidateForCurrentState()
-
-        self.registerPlayerObservation(generation: generation)
-
-        guard let initialTrackToNotify else { return }
-        Task { @MainActor [weak self] in
-            guard let self, self.isObserving(generation: generation) else { return }
-            await self.postTrackNotification(initialTrackToNotify)
-        }
-    }
-
-    private func registerPlayerObservation(generation: Int) {
-        guard self.isObserving(generation: generation) else { return }
-
-        let playerService = self.playerService
-        withObservationTracking {
-            _ = playerService.currentTrack
-            _ = playerService.currentTrack?.id
-            _ = playerService.currentTrack?.title
-            _ = playerService.state
-        } onChange: { [weak self] in
-            Task { @MainActor [weak self] in
-                await self?.handlePlayerObservationChanged(generation: generation)
-            }
-        }
-    }
-
-    private func handlePlayerObservationChanged(generation: Int) async {
-        guard self.isObserving(generation: generation) else { return }
-
-        let trackToNotify = self.notificationCandidateForCurrentState()
-
-        self.registerPlayerObservation(generation: generation)
-
-        guard let trackToNotify, self.isObserving(generation: generation) else { return }
-        await self.postTrackNotification(trackToNotify)
-    }
-
-    private func notificationCandidateForCurrentState() -> Song? {
-        let currentTrack = self.playerService.currentTrack
-        let isPlaying = self.playerService.isPlaying
-
-        defer {
-            if currentTrack == nil {
-                self.previousObservedTrackId = nil
-            } else if currentTrack?.title != "Loading..." {
-                self.previousObservedTrackId = currentTrack?.id
-            }
-            self.previousObservedIsPlaying = isPlaying
-        }
-
-        guard let track = currentTrack else { return nil }
-
-        if track.title == "Loading..." {
-            if isPlaying, track.id != self.lastNotifiedTrackId {
-                self.scheduleLoadingResolutionCheck(for: track.id)
-            }
-            return nil
-        }
-
-        guard track.id != self.lastNotifiedTrackId else { return nil }
-
-        let trackChanged = track.id != self.previousObservedTrackId
-        let playbackJustStarted = isPlaying && !self.previousObservedIsPlaying
-
-        guard isPlaying, trackChanged || playbackJustStarted else { return nil }
-
-        self.clearLoadingResolutionCheck()
-        self.lastNotifiedTrackId = track.id
-        return track
-    }
-
-    private func scheduleLoadingResolutionCheck(for trackId: String) {
-        guard self.pendingLoadingTrackId != trackId else { return }
-
-        self.loadingResolutionTask?.cancel()
-        self.pendingLoadingTrackId = trackId
-        let generation = self.observationGeneration
-
-        self.loadingResolutionTask = Task { @MainActor [weak self] in
-            guard let self else { return }
-
-            for _ in 0 ..< Self.loadingResolutionMaxChecks {
-                guard self.isObserving(generation: generation), !Task.isCancelled else { return }
-
-                await Task.yield()
-                if let trackToNotify = self.loadingResolutionNotificationCandidate(for: trackId) ?? self.notificationCandidateForCurrentState(),
-                   self.isObserving(generation: generation)
-                {
-                    await self.postTrackNotification(trackToNotify)
-                    return
-                }
-
-                guard self.playerService.currentTrack?.id == trackId,
-                      self.playerService.currentTrack?.title == "Loading..."
-                else {
-                    self.clearLoadingResolutionCheck()
-                    return
-                }
-
+        if self.deliverRequest == nil, self.canPost {
+            Task {
                 do {
-                    try await Task.sleep(for: Self.loadingResolutionCheckInterval)
+                    let granted = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert])
+                    self.logger.info("Notification authorization: \(granted)")
                 } catch {
-                    return
+                    self.logger.error("Notification authorization failed: \(error.localizedDescription, privacy: .public)")
                 }
             }
+        }
+        self.observe()
+    }
 
-            self.clearLoadingResolutionCheck()
+    private func observe() {
+        if let track = self.playerService.currentTrack, track.title != "Loading...",
+           self.playerService.isPlaying, track.id != self.lastNotifiedTrackId
+        {
+            self.lastNotifiedTrackId = track.id
+            Task { await self.post(track) }
+        }
+        withObservationTracking {
+            _ = (self.playerService.currentTrack, self.playerService.state, self.playerService.progress)
+        } onChange: { [weak self] in
+            Task { @MainActor [weak self] in self?.observe() }
         }
     }
 
-    private func loadingResolutionNotificationCandidate(for trackId: String) -> Song? {
-        guard let track = self.playerService.currentTrack,
-              track.id == trackId,
-              track.title != "Loading...",
-              self.playerService.isPlaying,
-              track.id != self.lastNotifiedTrackId
-        else { return nil }
+    private func post(_ track: Song) async {
+        guard self.canPost, self.settingsManager.showNowPlayingNotifications else { return }
+        self.latestAttempt += 1
+        let attempt = self.latestAttempt
 
-        self.previousObservedTrackId = track.id
-        self.previousObservedIsPlaying = true
-        self.clearLoadingResolutionCheck()
-        self.lastNotifiedTrackId = track.id
-        return track
-    }
-
-    private func clearLoadingResolutionCheck() {
-        self.pendingLoadingTrackId = nil
-        self.loadingResolutionTask = nil
-    }
-
-    private func isObserving(generation: Int) -> Bool {
-        self.isObservationActive && self.observationGeneration == generation
-    }
-
-    var isObserving: Bool {
-        self.isObservationActive
-    }
-
-    func stopObserving() {
-        guard self.isObservationActive else { return }
-
-        self.isObservationActive = false
-        self.observationGeneration += 1
-        self.loadingResolutionTask?.cancel()
-        self.clearLoadingResolutionCheck()
-    }
-
-    private func forgetDiscardedTrack(_ trackId: String) {
-        if self.lastNotifiedTrackId == trackId {
-            self.lastNotifiedTrackId = nil
-        }
-        if self.previousObservedTrackId == trackId {
-            self.previousObservedTrackId = nil
-        }
-    }
-
-    private func postTrackNotification(_ track: Song) async {
-        guard self.deliverRequest != nil || (Bundle.main.bundleIdentifier != nil && !UITestConfig.isRunningUnitTests)
-        else { return }
-        guard self.settingsManager.showNowPlayingNotifications else {
-            self.logger.debug("Notifications disabled in settings, skipping: \(track.title)")
-            return
-        }
-
-        let content = UNMutableNotificationContent()
-        content.title = track.title
-        content.body = track.artistsDisplay.isEmpty ? "Unknown Artist" : track.artistsDisplay
-        content.sound = nil
-
-        let generation = self.observationGeneration
-        self.latestNotificationAttempt += 1
-        let attempt = self.latestNotificationAttempt
         let artworkFile = await self.loadArtwork(track)
         defer {
             if let artworkFile {
@@ -236,40 +65,55 @@ final class NotificationService {
             }
         }
 
-        guard self.isObserving(generation: generation),
-              self.latestNotificationAttempt == attempt
-        else { return }
+        guard self.isCurrent(attempt, track) else { return }
 
-        guard self.playerService.currentTrack?.id == track.id else {
-            self.forgetDiscardedTrack(track.id)
-            return
-        }
-
-        guard self.settingsManager.showNowPlayingNotifications else { return }
-
-        if let artworkFile {
-            do {
-                content.attachments = try [UNNotificationAttachment(identifier: "artwork", url: artworkFile)]
-            } catch {
-                self.logger.error("Failed to attach notification artwork: \(error.localizedDescription)")
-            }
-        }
-
-        let request = UNNotificationRequest(
-            identifier: "track-change-\(track.id)",
-            content: content,
-            trigger: nil
-        )
+        let content = UNMutableNotificationContent()
+        content.title = track.title
+        content.body = track.artistsDisplay.isEmpty ? "Unknown Artist" : track.artistsDisplay
+        content.sound = nil
+        content.attachments = self.attachments(from: artworkFile)
 
         do {
-            if let deliverRequest = self.deliverRequest {
-                try await deliverRequest(request)
-            } else {
-                try await UNUserNotificationCenter.current().add(request)
-            }
-            self.logger.debug("Posted notification for: \(track.title)")
+            try await self.deliver(content, for: track)
         } catch {
             self.logger.error("Failed to post notification: \(error.localizedDescription)")
+            guard !content.attachments.isEmpty, self.isCurrent(attempt, track) else { return }
+            content.attachments = []
+            do {
+                try await self.deliver(content, for: track)
+            } catch {
+                self.logger.error("Failed to post notification: \(error.localizedDescription)")
+            }
+        }
+    }
+
+    private func attachments(from artworkFile: URL?) -> [UNNotificationAttachment] {
+        guard let artworkFile else { return [] }
+        do {
+            return try [UNNotificationAttachment(identifier: "artwork", url: artworkFile)]
+        } catch {
+            self.logger.error("Failed to attach notification artwork: \(error.localizedDescription)")
+            return []
+        }
+    }
+
+    private func isCurrent(_ attempt: Int, _ track: Song) -> Bool {
+        guard attempt == self.latestAttempt else { return false }
+        guard self.playerService.currentTrack?.id == track.id else {
+            if self.lastNotifiedTrackId == track.id {
+                self.lastNotifiedTrackId = nil
+            }
+            return false
+        }
+        return self.settingsManager.showNowPlayingNotifications
+    }
+
+    private func deliver(_ content: UNNotificationContent, for track: Song) async throws {
+        let request = UNNotificationRequest(identifier: "track-change-\(track.id)", content: content, trigger: nil)
+        if let deliverRequest = self.deliverRequest {
+            try await deliverRequest(request)
+        } else {
+            try await UNUserNotificationCenter.current().add(request)
         }
     }
 }

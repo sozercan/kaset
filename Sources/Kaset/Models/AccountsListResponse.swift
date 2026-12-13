@@ -6,11 +6,7 @@ public struct AccountsListResponse: Sendable {
     public let accounts: [UserAccount]
 
     public var selectedAccount: UserAccount? {
-        self.accounts.first { $0.isSelected }
-    }
-
-    public var hasMultipleAccounts: Bool {
-        self.accounts.count > 1
+        self.accounts.first(where: \.isSelected)
     }
 
     public init(googleEmail: String?, accounts: [UserAccount]) {

@@ -5,13 +5,13 @@ import Testing
 extension YouTubeAskParserTests {
     @Test("Selects the first content-equivalent mirrored Ask panel")
     func selectsFirstMirroredBootstrapPanel() throws {
-        let envelope = try Self.envelope([
+        let envelope = try YouTubeAskParserFixtures.envelope([
             "engagementPanels": [
-                Self.eligiblePanel(chips: [
+                YouTubeAskParserFixtures.eligiblePanel(chips: [
                     ("Summarize the video", "fixture-summary-primary"),
                     ("Recommend related content", "fixture-related-primary"),
                 ]),
-                Self.eligiblePanel(chips: [
+                YouTubeAskParserFixtures.eligiblePanel(chips: [
                     ("Summarize the video", "fixture-summary-mirror"),
                     ("Recommend related content", "fixture-related-mirror"),
                 ]),
@@ -33,12 +33,12 @@ extension YouTubeAskParserTests {
 
     @Test("Rejects mirrored Ask panels with different visible choices")
     func rejectsInconsistentMirroredBootstrapPanel() throws {
-        let envelope = try Self.envelope([
+        let envelope = try YouTubeAskParserFixtures.envelope([
             "engagementPanels": [
-                Self.eligiblePanel(chips: [
+                YouTubeAskParserFixtures.eligiblePanel(chips: [
                     ("Summarize the video", "fixture-summary-primary"),
                 ]),
-                Self.eligiblePanel(chips: [
+                YouTubeAskParserFixtures.eligiblePanel(chips: [
                     ("Recommend related content", "fixture-related-mirror"),
                 ]),
             ],
@@ -51,14 +51,14 @@ extension YouTubeAskParserTests {
 
     @Test("Selects the first complete mirror after an earlier chips-only panel")
     func selectsFirstCompleteMirror() throws {
-        let envelope = try Self.envelope([
+        let envelope = try YouTubeAskParserFixtures.envelope([
             "engagementPanels": [
-                Self.eligiblePanel(chips: [
+                YouTubeAskParserFixtures.eligiblePanel(chips: [
                     ("Summarize the video", "fixture-summary-preview"),
                 ]),
-                Self.eligiblePanel(
+                YouTubeAskParserFixtures.eligiblePanel(
                     chips: [("Summarize the video", "fixture-summary-complete")],
-                    freeTextCommand: Self.freeTextCommand(
+                    freeTextCommand: YouTubeAskParserFixtures.freeTextCommand(
                         continuation: "fixture-free-text-complete"
                     )
                 ),
@@ -75,17 +75,17 @@ extension YouTubeAskParserTests {
 
     @Test("Keeps the first complete content-equivalent mirrored panel")
     func keepsFirstCompleteMirroredPanel() throws {
-        let envelope = try Self.envelope([
+        let envelope = try YouTubeAskParserFixtures.envelope([
             "engagementPanels": [
-                Self.eligiblePanel(
+                YouTubeAskParserFixtures.eligiblePanel(
                     chips: [("Summarize the video", "fixture-summary-primary")],
-                    freeTextCommand: Self.freeTextCommand(
+                    freeTextCommand: YouTubeAskParserFixtures.freeTextCommand(
                         continuation: "fixture-free-text-primary"
                     )
                 ),
-                Self.eligiblePanel(
+                YouTubeAskParserFixtures.eligiblePanel(
                     chips: [("Summarize the video", "fixture-summary-mirror")],
-                    freeTextCommand: Self.freeTextCommand(
+                    freeTextCommand: YouTubeAskParserFixtures.freeTextCommand(
                         continuation: "fixture-free-text-mirror"
                     )
                 ),
@@ -102,10 +102,10 @@ extension YouTubeAskParserTests {
 
     @Test("Free-text capability survives ambiguous mirrored panel continuations")
     func freeTextSurvivesAmbiguousPanelContinuations() throws {
-        let freeTextCommand = Self.freeTextCommand(
+        let freeTextCommand = YouTubeAskParserFixtures.freeTextCommand(
             continuation: "fixture-free-text-command"
         )
-        let envelope = try Self.envelope([
+        let envelope = try YouTubeAskParserFixtures.envelope([
             "engagementPanels": [
                 [
                     "panelIdentifier": "PAyouchat",

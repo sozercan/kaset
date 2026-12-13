@@ -4,7 +4,7 @@ import Sparkle
 @MainActor
 @Observable
 final class UpdaterService {
-    private let updaterController: SPUStandardUpdaterController
+    private let updaterController = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
 
     var automaticChecksEnabled: Bool {
         get { self.updaterController.updater.automaticallyChecksForUpdates }
@@ -19,18 +19,7 @@ final class UpdaterService {
         self.updaterController.updater.lastUpdateCheckDate
     }
 
-    init() {
-        self.updaterController = SPUStandardUpdaterController(
-            startingUpdater: true,
-            updaterDelegate: nil,
-            userDriverDelegate: nil
-        )
-
-        DiagnosticsLogger.updater.info("UpdaterService initialized")
-    }
-
     func checkForUpdates() {
-        DiagnosticsLogger.updater.info("Manually checking for updates")
         self.updaterController.checkForUpdates(nil)
     }
 }

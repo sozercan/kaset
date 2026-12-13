@@ -1,29 +1,8 @@
 import Foundation
 
 enum EQPreset: String, CaseIterable, Identifiable, Codable {
-    case flat
-    case acoustic
-    case bassBooster
-    case bassReducer
-    case classical
-    case dance
-    case deep
-    case electronic
-    case hipHop
-    case jazz
-    case latin
-    case loudness
-    case lounge
-    case piano
-    case pop
-    case rnb
-    case rock
-    case smallSpeakers
-    case spokenWord
-    case trebleBooster
-    case trebleReducer
-    case vocalBooster
-    case custom
+    case flat, acoustic, bassBooster, bassReducer, classical, dance, deep, electronic, hipHop, jazz, latin, loudness
+    case lounge, piano, pop, rnb, rock, smallSpeakers, spokenWord, trebleBooster, trebleReducer, vocalBooster, custom
 
     var id: String {
         self.rawValue
@@ -59,54 +38,28 @@ enum EQPreset: String, CaseIterable, Identifiable, Codable {
 
     var bandGainsDB: [Float] {
         switch self {
-        case .flat, .custom:
-            [0, 0, 0, 0, 0, 0]
-        case .acoustic:
-            [4, 3, 2, 1, 2, 3]
-        case .bassBooster:
-            [5, 4, 3, 0, 0, 0]
-        case .bassReducer:
-            [-5, -4, -3, -1, 0, 0]
-        case .classical:
-            [4, 3, 0, 0, 2, 4]
-        case .dance:
-            [4, 5, 2, -1, 2, 4]
-        case .deep:
-            [4, 3, 1, 0, -2, -3]
-        case .electronic:
-            [4, 3, -1, 1, 2, 4]
-        case .hipHop:
-            [5, 3, 1, 0, 1, 3]
-        case .jazz:
-            [3, 2, 1, 2, 1, 3]
-        case .latin:
-            [4, 1, -1, 0, 1, 4]
-        case .loudness:
-            [5, 3, 0, 0, 2, 5]
-        case .lounge:
-            [-2, 0, 2, 3, 2, -1]
-        case .piano:
-            [2, 1, 0, 2, 3, 2]
-        case .pop:
-            [-1, 1, 3, 4, 2, -1]
-        case .rnb:
-            [3, 4, 2, -1, 2, 3]
-        case .rock:
-            [4, 3, -1, -1, 2, 4]
-        case .smallSpeakers:
-            [4, 3, 1, 0, -2, -3]
-        case .spokenWord:
-            [-2, -1, 1, 4, 3, -1]
-        case .trebleBooster:
-            [0, 0, 0, 1, 3, 5]
-        case .trebleReducer:
-            [0, 0, 0, -1, -3, -5]
-        case .vocalBooster:
-            [-1, 0, 3, 5, 3, 0]
+        case .flat, .custom: [0, 0, 0, 0, 0, 0]
+        case .acoustic: [4, 3, 2, 1, 2, 3]
+        case .bassBooster: [5, 4, 3, 0, 0, 0]
+        case .bassReducer: [-5, -4, -3, -1, 0, 0]
+        case .classical: [4, 3, 0, 0, 2, 4]
+        case .dance: [4, 5, 2, -1, 2, 4]
+        case .deep: [4, 3, 1, 0, -2, -3]
+        case .electronic: [4, 3, -1, 1, 2, 4]
+        case .hipHop: [5, 3, 1, 0, 1, 3]
+        case .jazz: [3, 2, 1, 2, 1, 3]
+        case .latin: [4, 1, -1, 0, 1, 4]
+        case .loudness: [5, 3, 0, 0, 2, 5]
+        case .lounge: [-2, 0, 2, 3, 2, -1]
+        case .piano: [2, 1, 0, 2, 3, 2]
+        case .pop: [-1, 1, 3, 4, 2, -1]
+        case .rnb: [3, 4, 2, -1, 2, 3]
+        case .rock: [4, 3, -1, -1, 2, 4]
+        case .smallSpeakers: [4, 3, 1, 0, -2, -3]
+        case .spokenWord: [-2, -1, 1, 4, 3, -1]
+        case .trebleBooster: [0, 0, 0, 1, 3, 5]
+        case .trebleReducer: [0, 0, 0, -1, -3, -5]
+        case .vocalBooster: [-1, 0, 3, 5, 3, 0]
         }
-    }
-
-    static var pickerOrder: [EQPreset] {
-        allCases.filter { $0 != .custom }
     }
 }

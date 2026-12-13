@@ -62,12 +62,7 @@ struct NotificationArtworkProviderTests {
         defer { MockURLProtocol.reset(session: session) }
 
         let provider = NotificationArtworkProvider(
-            imageCache: ImageCache(
-                diskCacheURL: directory.appendingPathComponent("cache", isDirectory: true),
-                startsEvictionTask: false,
-                monitorsMemoryPressure: false,
-                session: session
-            ),
+            imageCache: ImageCache(directory: directory.appendingPathComponent("cache", isDirectory: true), session: session),
             directory: directory,
             timeout: timeout
         )

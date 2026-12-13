@@ -1,22 +1,21 @@
-import Foundation
+import Synchronization
 
-final class LockedCounter: @unchecked Sendable {
-    private let lock = NSLock()
-    private var value = 0
+final class LockedCounter: Sendable {
+    private let value = Mutex(0)
 
     @discardableResult
     func increment() -> Int {
-        self.lock.withLock {
-            self.value += 1
-            return self.value
+        self.value.withLock { value in
+            value += 1
+            return value
         }
     }
 
     var count: Int {
-        self.lock.withLock { self.value }
+        self.value.withLock { $0 }
     }
 
     var isEmpty: Bool {
-        self.lock.withLock { self.value == 0 }
+        self.value.withLock { $0 == 0 }
     }
 }

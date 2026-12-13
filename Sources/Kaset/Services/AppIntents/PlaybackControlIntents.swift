@@ -1,59 +1,57 @@
 import AppIntents
 import Foundation
 
-struct TogglePlaybackIntent: AudioPlaybackIntent {
+protocol TransportIntent: AudioPlaybackIntent {
+    static var command: RemoteMusicCommandPayload { get }
+}
+
+extension TransportIntent {
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        try AppIntentsBridge.shared.sendTransportCommand(Self.command)
+        return .result()
+    }
+}
+
+protocol RatingIntent: AppIntent {
+    static var rating: LikeStatus { get }
+}
+
+extension RatingIntent {
+    @MainActor
+    func perform() async throws -> some IntentResult & ReturnsValue<SongEntity> {
+        try await .result(value: SongEntity(song: AppIntentsBridge.shared.rateCurrentSong(Self.rating)))
+    }
+}
+
+struct TogglePlaybackIntent: TransportIntent {
     static let title: LocalizedStringResource = "Play or Pause"
     static let description = IntentDescription("Pauses Kaset if it is playing, otherwise resumes playback.")
-
-    @MainActor
-    func perform() async throws -> some IntentResult {
-        try AppIntentsBridge.shared.sendTransportCommand(.togglePlayPause)
-        return .result()
-    }
+    static let command = RemoteMusicCommandPayload.togglePlayPause
 }
 
-struct PausePlaybackIntent: AudioPlaybackIntent {
+struct PausePlaybackIntent: TransportIntent {
     static let title: LocalizedStringResource = "Pause"
     static let description = IntentDescription("Pauses playback in Kaset.")
-
-    @MainActor
-    func perform() async throws -> some IntentResult {
-        try AppIntentsBridge.shared.sendTransportCommand(.pause)
-        return .result()
-    }
+    static let command = RemoteMusicCommandPayload.pause
 }
 
-struct ResumePlaybackIntent: AudioPlaybackIntent {
+struct ResumePlaybackIntent: TransportIntent {
     static let title: LocalizedStringResource = "Resume Playback"
     static let description = IntentDescription("Resumes playback in Kaset.")
-
-    @MainActor
-    func perform() async throws -> some IntentResult {
-        try AppIntentsBridge.shared.sendTransportCommand(.play)
-        return .result()
-    }
+    static let command = RemoteMusicCommandPayload.play
 }
 
-struct NextTrackIntent: AudioPlaybackIntent {
+struct NextTrackIntent: TransportIntent {
     static let title: LocalizedStringResource = "Next Track"
     static let description = IntentDescription("Skips to the next track in Kaset.")
-
-    @MainActor
-    func perform() async throws -> some IntentResult {
-        try AppIntentsBridge.shared.sendTransportCommand(.trackNavigation(direction: .forward))
-        return .result()
-    }
+    static let command = RemoteMusicCommandPayload.trackNavigation(direction: .forward)
 }
 
-struct PreviousTrackIntent: AudioPlaybackIntent {
+struct PreviousTrackIntent: TransportIntent {
     static let title: LocalizedStringResource = "Previous Track"
     static let description = IntentDescription("Goes back to the previous track in Kaset.")
-
-    @MainActor
-    func perform() async throws -> some IntentResult {
-        try AppIntentsBridge.shared.sendTransportCommand(.trackNavigation(direction: .backward))
-        return .result()
-    }
+    static let command = RemoteMusicCommandPayload.trackNavigation(direction: .backward)
 }
 
 struct GetCurrentSongIntent: AppIntent {
@@ -73,24 +71,14 @@ struct GetCurrentSongIntent: AppIntent {
     }
 }
 
-struct LikeCurrentSongIntent: AppIntent {
+struct LikeCurrentSongIntent: RatingIntent {
     static let title: LocalizedStringResource = "Like Current Song"
     static let description = IntentDescription("Likes the song playing in Kaset. A song that is already liked stays liked.")
-
-    @MainActor
-    func perform() async throws -> some IntentResult & ReturnsValue<SongEntity> {
-        let song = try await AppIntentsBridge.shared.rateCurrentSong(.like)
-        return .result(value: SongEntity(song: song))
-    }
+    static let rating = LikeStatus.like
 }
 
-struct DislikeCurrentSongIntent: AppIntent {
+struct DislikeCurrentSongIntent: RatingIntent {
     static let title: LocalizedStringResource = "Dislike Current Song"
     static let description = IntentDescription("Dislikes the song playing in Kaset. A song that is already disliked stays disliked.")
-
-    @MainActor
-    func perform() async throws -> some IntentResult & ReturnsValue<SongEntity> {
-        let song = try await AppIntentsBridge.shared.rateCurrentSong(.dislike)
-        return .result(value: SongEntity(song: song))
-    }
+    static let rating = LikeStatus.dislike
 }

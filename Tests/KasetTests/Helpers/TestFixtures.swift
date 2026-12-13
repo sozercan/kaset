@@ -41,7 +41,7 @@ enum TestFixtures {
         Album(
             id: id,
             title: title,
-            artists: artistName.isEmpty ? nil : [Artist(id: "UC123", name: artistName)],
+            artists: artistName.isEmpty ? [] : [Artist(id: "UC123", name: artistName)],
             thumbnailURL: URL(string: "https://example.com/album.jpg"),
             year: year,
             trackCount: 12,
@@ -201,5 +201,12 @@ enum TestFixtures {
             thumbnailURL: URL(string: "https://example.com/podcast.jpg"),
             episodeCount: 50
         )
+    }
+
+    static func json(_ name: String) throws -> JSON {
+        guard let url = Bundle.module.url(forResource: name, withExtension: "json") else {
+            throw URLError(.fileDoesNotExist)
+        }
+        return try JSON(data: Data(contentsOf: url))
     }
 }

@@ -24,27 +24,6 @@ struct AppSourceTests {
         #expect(AppSource.allCases.first == .music)
     }
 
-    @Test("SettingsManager persists appSource to UserDefaults")
-    func settingsManagerPersistsAppSource() {
-        let manager = SettingsManager.shared
-        let original = manager.appSource
-        defer {
-            manager.appSource = original
-        }
-
-        manager.appSource = .video
-        #expect(
-            UserDefaults.standard.string(forKey: SettingsManager.Keys.appSource)
-                == AppSource.video.rawValue
-        )
-
-        manager.appSource = .music
-        #expect(
-            UserDefaults.standard.string(forKey: SettingsManager.Keys.appSource)
-                == AppSource.music.rawValue
-        )
-    }
-
     @Test("AppExperience raw values, identifiers, and display names")
     func appExperienceBasics() {
         for experience in AppExperience.allCases {
@@ -82,52 +61,32 @@ struct AppSourceTests {
         #expect(AppExperience.videoOnly.allows(.youtubeVideo(videoId: "xyz")))
     }
 
-    @Test("SettingsManager loads and clamps appExperience and appSource from UserDefaults")
-    func settingsManagerLoadsAppExperience() throws {
-        let suiteName = "AppSourceTests.appExperience.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suiteName))
-        defer { defaults.removePersistentDomain(forName: suiteName) }
+    @Test("SettingsManager persists and reconciles appExperience and appSource")
+    func settingsManagerReconcilesExperience() throws {
+        let isolated = try IsolatedSettings()
+        defer { isolated.tearDown() }
+        let fresh = isolated.make()
+        #expect(fresh.appExperience == .both)
+        #expect(fresh.appSource == .music)
 
-        #expect(SettingsManager.loadAppExperience(from: defaults) == .both)
-        #expect(SettingsManager.loadAppSource(from: defaults, experience: .both) == .music)
+        fresh.appSource = .video
+        #expect(isolated.stored(.appSource) as? String == "video")
 
-        defaults.set(AppExperience.videoOnly.rawValue, forKey: SettingsManager.Keys.appExperience)
-        defaults.set(AppSource.music.rawValue, forKey: SettingsManager.Keys.appSource)
-        let loadedVideoOnly = SettingsManager.loadAppExperience(from: defaults)
-        #expect(loadedVideoOnly == .videoOnly)
-        #expect(SettingsManager.loadAppSource(from: defaults, experience: loadedVideoOnly) == .video)
+        isolated.set(AppExperience.videoOnly.rawValue, .appExperience)
+        isolated.set(AppSource.music.rawValue, .appSource)
+        #expect(isolated.make().appSource == .video)
 
-        defaults.set(AppExperience.musicOnly.rawValue, forKey: SettingsManager.Keys.appExperience)
-        defaults.set(AppSource.video.rawValue, forKey: SettingsManager.Keys.appSource)
-        let loadedMusicOnly = SettingsManager.loadAppExperience(from: defaults)
-        #expect(loadedMusicOnly == .musicOnly)
-        #expect(SettingsManager.loadAppSource(from: defaults, experience: loadedMusicOnly) == .music)
-    }
-
-    @Test("SettingsManager enforces appSource when appExperience restricts it")
-    func settingsManagerEnforcesAppExperience() {
-        let manager = SettingsManager.shared
-        let originalExperience = manager.appExperience
-        let originalSource = manager.appSource
-        defer {
-            manager.appExperience = originalExperience
-            manager.appSource = originalSource
-        }
-
-        manager.appExperience = .both
-        manager.appSource = .video
-
-        manager.appExperience = .musicOnly
+        isolated.set(AppExperience.musicOnly.rawValue, .appExperience)
+        isolated.set(AppSource.video.rawValue, .appSource)
+        let manager = isolated.make()
         #expect(manager.appSource == .music)
-        #expect(
-            UserDefaults.standard.string(forKey: SettingsManager.Keys.appExperience)
-                == AppExperience.musicOnly.rawValue
-        )
+        #expect(isolated.stored(.appSource) as? String == "music")
         manager.appSource = .video
         #expect(manager.appSource == .music)
 
         manager.appExperience = .videoOnly
         #expect(manager.appSource == .video)
+        #expect(isolated.stored(.appExperience) as? String == "videoOnly")
         manager.appSource = .music
         #expect(manager.appSource == .video)
 
@@ -140,22 +99,22 @@ struct AppSourceTests {
     func experienceTeardownPreservesSavedSessionAcrossRepeatedSaves() {
         let player = PlayerService()
         let song = TestFixtures.makeSong(id: "preserve-session-song")
-        player.setQueue([song])
-        player.saveQueueForPersistence()
+        player.playbackQueue = PlaybackQueue(songs: [song])
+        player.session.save()
         player.progress = 47
         defer {
-            player.clearPlaybackForSignOut()
+            player.session.clearPlaybackForSignOut()
         }
 
-        player.tearDownForExperienceChange()
-        #expect(player.preservesSavedSessionWhileDisabled)
+        player.session.tearDownForExperienceChange()
+        #expect(player.session.preservesSavedSessionWhileDisabled)
         #expect(player.queue.isEmpty)
 
-        player.saveQueueForPersistence()
-        player.saveQueueForPersistence()
+        player.session.save()
+        player.session.save()
 
-        player.resumeAfterExperienceChange()
-        #expect(!player.preservesSavedSessionWhileDisabled)
+        player.session.resumeAfterExperienceChange()
+        #expect(!player.session.preservesSavedSessionWhileDisabled)
         #expect(player.queue.map(\.videoId) == ["preserve-session-song"])
         #expect(player.progress == 47)
     }
@@ -164,14 +123,14 @@ struct AppSourceTests {
     func signOutClearsSavedSessionAfterExperienceTeardown() {
         let player = PlayerService()
         let song = TestFixtures.makeSong(id: "signout-after-teardown")
-        player.setQueue([song])
-        player.saveQueueForPersistence()
+        player.playbackQueue = PlaybackQueue(songs: [song])
+        player.session.save()
 
-        player.tearDownForExperienceChange()
-        player.clearPlaybackForSignOut()
+        player.session.tearDownForExperienceChange()
+        player.session.clearPlaybackForSignOut()
 
         let restored = PlayerService()
-        #expect(!restored.restoreQueueFromPersistence())
+        #expect(!restored.session.restore())
         #expect(restored.queue.isEmpty)
     }
 
@@ -179,20 +138,20 @@ struct AppSourceTests {
     func disabledMusicStartupPreservesGuestOwnerScope() {
         let player = PlayerService()
         let song = TestFixtures.makeSong(id: "guest-session-song")
-        player.setQueue([song])
-        player.saveQueueForPersistence(ownerScopeOverride: PlayerService.playbackSessionScopeGuest)
+        player.playbackQueue = PlaybackQueue(songs: [song])
+        player.session.save(ownerScope: PersistedPlaybackSession.guestScope)
         defer {
-            player.clearPlaybackForSignOut()
+            player.session.clearPlaybackForSignOut()
         }
 
         let startupPlayer = PlayerService()
-        startupPlayer.loadPersistedPlaybackSessionOwnerScopeWithoutRestoring()
-        #expect(startupPlayer.preservesSavedSessionWhileDisabled)
+        startupPlayer.session.loadOwnerScopeWithoutRestoring()
+        #expect(startupPlayer.session.preservesSavedSessionWhileDisabled)
         #expect(startupPlayer.queue.isEmpty)
-        #expect(startupPlayer.restoredPlaybackSessionOwnerScope == PlayerService.playbackSessionScopeGuest)
+        #expect(startupPlayer.session.restoredOwnerScope == PersistedPlaybackSession.guestScope)
 
-        startupPlayer.clearPlaybackForGuestStartup()
-        startupPlayer.resumeAfterExperienceChange()
+        startupPlayer.session.clearPlaybackForGuestStartup()
+        startupPlayer.session.resumeAfterExperienceChange()
         #expect(startupPlayer.queue.map(\.videoId) == ["guest-session-song"])
     }
 }

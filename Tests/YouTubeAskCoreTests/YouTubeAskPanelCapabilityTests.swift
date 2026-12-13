@@ -87,70 +87,70 @@ struct YouTubeAskPanelCapabilityTests {
 
     @Test("Rejects distinct materialized commands and ignores unconfirmed decoys")
     func ambiguityAndDecoyHandling() throws {
-        let ambiguous = try Self.envelope(
-            #"""
-            {
-              "onResponseReceivedCommands": [
-                {
-                  "appendContinuationItemsAction": {
-                    "continuationItems": [
-                      {
-                        "youChatItemViewModel": {
-                          "sendUserQueryCommand": {
-                            "innertubeCommand": {
-                              "clickTrackingParams": "fixture-click-a",
-                              "continuationCommand": {
-                                "request": "CONTINUATION_REQUEST_TYPE_GET_PANEL",
-                                "token": "fixture-command-a"
-                              }
-                            }
-                          }
-                        }
-                      },
-                      {
-                        "youChatItemViewModel": {
-                          "sendUserQueryCommand": {
-                            "innertubeCommand": {
-                              "clickTrackingParams": "fixture-click-b",
-                              "continuationCommand": {
-                                "request": "CONTINUATION_REQUEST_TYPE_GET_PANEL",
-                                "token": "fixture-command-b"
-                              }
-                            }
-                          }
-                        }
-                      }
-                    ]
-                  }
-                }
-              ]
-            }
-            """#
-        )
+        let ambiguous = try Self.envelope(Self.ambiguousCommandsJSON)
         expectYouTubeAskError(.ambiguousBootstrap) {
             _ = try YouTubeAskParser.parseConversation(from: ambiguous)
         }
 
-        let decoy = try Self.envelope(
-            #"""
-            {
-              "youChatItemViewModel": {
-                "sendUserQueryCommand": {
-                  "innertubeCommand": {
-                    "clickTrackingParams": "fixture-decoy-click",
-                    "continuationCommand": {
-                      "request": "CONTINUATION_REQUEST_TYPE_GET_PANEL",
-                      "token": "fixture-decoy-command"
+        let decoy = try Self.envelope(Self.unconfirmedDecoyJSON)
+        let conversation = try YouTubeAskParser.parseConversation(from: decoy)
+        #expect(conversation.freeTextCommand == nil)
+    }
+
+    private static let ambiguousCommandsJSON = #"""
+    {
+      "onResponseReceivedCommands": [
+        {
+          "appendContinuationItemsAction": {
+            "continuationItems": [
+              {
+                "youChatItemViewModel": {
+                  "sendUserQueryCommand": {
+                    "innertubeCommand": {
+                      "clickTrackingParams": "fixture-click-a",
+                      "continuationCommand": {
+                        "request": "CONTINUATION_REQUEST_TYPE_GET_PANEL",
+                        "token": "fixture-command-a"
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "youChatItemViewModel": {
+                  "sendUserQueryCommand": {
+                    "innertubeCommand": {
+                      "clickTrackingParams": "fixture-click-b",
+                      "continuationCommand": {
+                        "request": "CONTINUATION_REQUEST_TYPE_GET_PANEL",
+                        "token": "fixture-command-b"
+                      }
                     }
                   }
                 }
               }
-            }
-            """#
-        )
-        let conversation = try YouTubeAskParser.parseConversation(from: decoy)
-        #expect(conversation.freeTextCommand == nil)
+            ]
+          }
+        }
+      ]
     }
+    """#
+
+    private static let unconfirmedDecoyJSON = #"""
+    {
+      "youChatItemViewModel": {
+        "sendUserQueryCommand": {
+          "innertubeCommand": {
+            "clickTrackingParams": "fixture-decoy-click",
+            "continuationCommand": {
+              "request": "CONTINUATION_REQUEST_TYPE_GET_PANEL",
+              "token": "fixture-decoy-command"
+            }
+          }
+        }
+      }
+    }
+    """#
 
     private static func envelope(_ json: String) throws -> YouTubeAskWireEnvelope {
         try YouTubeAskWireDecoder.decode(Data(json.utf8))

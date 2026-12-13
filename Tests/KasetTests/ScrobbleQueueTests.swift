@@ -5,308 +5,66 @@ import Testing
 @Suite(.serialized, .tags(.service))
 @MainActor
 struct ScrobbleQueueTests {
-    private func makeTemporaryDirectory() throws -> URL {
-        let tempDir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("ScrobbleQueueTests-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
-        return tempDir
+    private let directory = FileManager.default.temporaryDirectory.appending(path: "ScrobbleQueueTests-\(UUID().uuidString)")
+
+    @Test("Persists queued tracks with their timestamps across instances")
+    func persistence() {
+        defer { try? FileManager.default.removeItem(at: self.directory) }
+        let track = ScrobbleTrack(title: "Song", artist: "Artist", album: "Album", duration: 200, timestamp: Date(timeIntervalSince1970: 1_700_000_000), videoId: "v")
+        ScrobbleQueue(directory: self.directory).enqueue(track)
+        #expect(ScrobbleQueue(directory: self.directory).pendingTracks == [track])
+        #expect(ScrobbleQueue(directory: self.directory).pendingTracks.first?.timestamp == track.timestamp)
     }
 
-    private func cleanupDirectory(_ dir: URL) {
-        try? FileManager.default.removeItem(at: dir)
+    @Test("Starts empty when the file is missing or corrupt")
+    func corruptFile() throws {
+        defer { try? FileManager.default.removeItem(at: self.directory) }
+        #expect(ScrobbleQueue(directory: self.directory).isEmpty)
+        try Data("not json".utf8).write(to: self.directory.appending(path: "scrobble-queue.json"))
+        #expect(ScrobbleQueue(directory: self.directory).isEmpty)
     }
 
-    private func makeTrack(
-        title: String = "Test Song",
-        artist: String = "Test Artist",
-        album: String? = "Test Album",
-        duration: TimeInterval? = 200,
-        timestamp: Date = Date(),
-        videoId: String? = "test-video-id"
-    ) -> ScrobbleTrack {
-        ScrobbleTrack(
-            title: title,
-            artist: artist,
-            album: album,
-            duration: duration,
-            timestamp: timestamp,
-            videoId: videoId
-        )
-    }
-
-    @Test("Empty queue has zero count")
-    func emptyQueue() throws {
-        let dir = try self.makeTemporaryDirectory()
-        defer { self.cleanupDirectory(dir) }
-
-        let queue = ScrobbleQueue(directory: dir)
-        #expect(queue.isEmpty)
-        #expect(queue.isEmpty)
-        #expect(queue.pendingTracks.isEmpty)
-    }
-
-    @Test("Enqueue adds track to queue")
-    func enqueueAddsTrack() throws {
-        let dir = try self.makeTemporaryDirectory()
-        defer { self.cleanupDirectory(dir) }
-
-        let queue = ScrobbleQueue(directory: dir)
-        let track = self.makeTrack()
-
-        queue.enqueue(track)
-
-        #expect(queue.count == 1)
-        #expect(!queue.isEmpty)
-        #expect(queue.pendingTracks.first?.title == "Test Song")
-    }
-
-    @Test("Enqueue multiple tracks preserves order")
-    func enqueueMultiplePreservesOrder() throws {
-        let dir = try self.makeTemporaryDirectory()
-        defer { self.cleanupDirectory(dir) }
-
-        let queue = ScrobbleQueue(directory: dir)
-        let track1 = self.makeTrack(title: "Song 1")
-        let track2 = self.makeTrack(title: "Song 2")
-        let track3 = self.makeTrack(title: "Song 3")
-
-        queue.enqueue(track1)
-        queue.enqueue(track2)
-        queue.enqueue(track3)
-
-        #expect(queue.count == 3)
-        #expect(queue.pendingTracks[0].title == "Song 1")
-        #expect(queue.pendingTracks[1].title == "Song 2")
-        #expect(queue.pendingTracks[2].title == "Song 3")
-    }
-
-    @Test("Dequeue returns items without removing them")
-    func dequeueDoesNotRemove() throws {
-        let dir = try self.makeTemporaryDirectory()
-        defer { self.cleanupDirectory(dir) }
-
-        let queue = ScrobbleQueue(directory: dir)
-        queue.enqueue(self.makeTrack(title: "Song 1"))
-        queue.enqueue(self.makeTrack(title: "Song 2"))
-
-        let batch = queue.dequeue(limit: 1)
-
-        #expect(batch.count == 1)
-        #expect(batch.first?.title == "Song 1")
-        #expect(queue.count == 2)
-    }
-
-    @Test("Dequeue respects limit")
-    func dequeueRespectsLimit() throws {
-        let dir = try self.makeTemporaryDirectory()
-        defer { self.cleanupDirectory(dir) }
-
-        let queue = ScrobbleQueue(directory: dir)
-        for i in 0 ..< 10 {
-            queue.enqueue(self.makeTrack(title: "Song \(i)"))
+    @Test("Flush removes accepted and expired tracks and keeps rejected ones")
+    func flush() async {
+        defer { try? FileManager.default.removeItem(at: self.directory) }
+        let queue = ScrobbleQueue(directory: self.directory)
+        for title in ["Accepted", "Rejected"] {
+            queue.enqueue(ScrobbleTrack(title: title, artist: "Artist"))
         }
-
-        let batch = queue.dequeue(limit: 3)
-        #expect(batch.count == 3)
-        #expect(queue.count == 10)
+        queue.enqueue(ScrobbleTrack(title: "Expired", artist: "Artist", timestamp: Date().addingTimeInterval(-ScrobbleQueue.maxAge - 60)))
+        let service = MockScrobbleService()
+        service.rejectedTitles = ["Rejected"]
+        await queue.flush(to: [service])
+        #expect(service.scrobbledBatches.map { $0.map(\.title) } == [["Accepted", "Rejected"]])
+        #expect(queue.pendingTracks.map(\.title) == ["Rejected"])
+        #expect(ScrobbleQueue(directory: self.directory).pendingTracks.map(\.title) == ["Rejected"])
     }
 
-    @Test("Dequeue with limit larger than queue returns all items")
-    func dequeueLargerThanQueue() throws {
-        let dir = try self.makeTemporaryDirectory()
-        defer { self.cleanupDirectory(dir) }
-
-        let queue = ScrobbleQueue(directory: dir)
-        queue.enqueue(self.makeTrack(title: "Song 1"))
-        queue.enqueue(self.makeTrack(title: "Song 2"))
-
-        let batch = queue.dequeue(limit: 50)
-        #expect(batch.count == 2)
-    }
-
-    @Test("MarkCompleted removes specified tracks")
-    func markCompletedRemovesTracks() throws {
-        let dir = try self.makeTemporaryDirectory()
-        defer { self.cleanupDirectory(dir) }
-
-        let queue = ScrobbleQueue(directory: dir)
-        let track1 = self.makeTrack(title: "Song 1")
-        let track2 = self.makeTrack(title: "Song 2")
-        let track3 = self.makeTrack(title: "Song 3")
-
-        queue.enqueue(track1)
-        queue.enqueue(track2)
-        queue.enqueue(track3)
-
-        queue.markCompleted(Set([track1.id, track3.id]))
-
-        #expect(queue.count == 1)
-        #expect(queue.pendingTracks.first?.title == "Song 2")
-    }
-
-    @Test("MarkCompleted with unknown IDs does nothing")
-    func markCompletedUnknownIds() throws {
-        let dir = try self.makeTemporaryDirectory()
-        defer { self.cleanupDirectory(dir) }
-
-        let queue = ScrobbleQueue(directory: dir)
-        queue.enqueue(self.makeTrack())
-
-        queue.markCompleted(Set([UUID()]))
-
-        #expect(queue.count == 1)
-    }
-
-    @Test("Queue persists across instances")
-    func persistenceRoundTrip() throws {
-        let dir = try self.makeTemporaryDirectory()
-        defer { self.cleanupDirectory(dir) }
-
-        let queue1 = ScrobbleQueue(directory: dir)
-        let track = self.makeTrack(title: "Persisted Song", artist: "Persisted Artist", album: "Persisted Album")
-        queue1.enqueue(track)
-
-        let queue2 = ScrobbleQueue(directory: dir)
-
-        #expect(queue2.count == 1)
-        #expect(queue2.pendingTracks.first?.title == "Persisted Song")
-        #expect(queue2.pendingTracks.first?.artist == "Persisted Artist")
-        #expect(queue2.pendingTracks.first?.album == "Persisted Album")
-        #expect(queue2.pendingTracks.first?.id == track.id)
-    }
-
-    @Test("Queue preserves timestamp across persistence")
-    func timestampPersistence() throws {
-        let dir = try self.makeTemporaryDirectory()
-        defer { self.cleanupDirectory(dir) }
-
-        let timestamp = Date(timeIntervalSince1970: 1_708_560_000)
-        let track = self.makeTrack(timestamp: timestamp)
-
-        let queue1 = ScrobbleQueue(directory: dir)
-        queue1.enqueue(track)
-
-        let queue2 = ScrobbleQueue(directory: dir)
-        #expect(queue2.pendingTracks.first?.timestamp == timestamp)
-    }
-
-    @Test("PruneExpired removes scrobbles older than 14 days")
-    func pruneExpiredTracks() throws {
-        let dir = try self.makeTemporaryDirectory()
-        defer { self.cleanupDirectory(dir) }
-
-        let queue = ScrobbleQueue(directory: dir)
-
-        let oldTrack = self.makeTrack(
-            title: "Old Song",
-            timestamp: Date().addingTimeInterval(-15 * 24 * 60 * 60)
-        )
-        queue.enqueue(oldTrack)
-
-        let recentTrack = self.makeTrack(title: "Recent Song", timestamp: Date())
-        queue.enqueue(recentTrack)
-
-        let pruned = queue.pruneExpired()
-
-        #expect(pruned == 1)
-        #expect(queue.count == 1)
-        #expect(queue.pendingTracks.first?.title == "Recent Song")
-    }
-
-    @Test("PruneExpired keeps tracks within 14 days")
-    func pruneKeepsRecentTracks() throws {
-        let dir = try self.makeTemporaryDirectory()
-        defer { self.cleanupDirectory(dir) }
-
-        let queue = ScrobbleQueue(directory: dir)
-
-        let track = self.makeTrack(
-            title: "Almost Expired",
-            timestamp: Date().addingTimeInterval(-13 * 24 * 60 * 60)
-        )
-        queue.enqueue(track)
-
-        let pruned = queue.pruneExpired()
-
-        #expect(pruned == 0)
-        #expect(queue.count == 1)
-    }
-
-    @Test("PruneExpired returns zero when nothing to prune")
-    func pruneEmptyQueue() throws {
-        let dir = try self.makeTemporaryDirectory()
-        defer { self.cleanupDirectory(dir) }
-
-        let queue = ScrobbleQueue(directory: dir)
-        let pruned = queue.pruneExpired()
-        #expect(pruned == 0)
-    }
-
-    @Test("Clear removes all items")
-    func clearRemovesAll() throws {
-        let dir = try self.makeTemporaryDirectory()
-        defer { self.cleanupDirectory(dir) }
-
-        let queue = ScrobbleQueue(directory: dir)
-        for i in 0 ..< 5 {
-            queue.enqueue(self.makeTrack(title: "Song \(i)"))
+    @Test("Flush sends at most one batch and keeps tracks on failure or cancellation")
+    func flushBatchAndFailures() async {
+        defer { try? FileManager.default.removeItem(at: self.directory) }
+        let queue = ScrobbleQueue(directory: self.directory)
+        for index in 0 ..< ScrobbleQueue.batchSize + 1 {
+            queue.enqueue(ScrobbleTrack(title: "\(index)", artist: "Artist"))
         }
-
-        queue.clear()
-
-        #expect(queue.isEmpty)
-        #expect(queue.isEmpty)
+        let service = MockScrobbleService()
+        for error in [ScrobbleError.serviceUnavailable, CancellationError()] as [Error] {
+            service.scrobbleError = error
+            await queue.flush(to: [service])
+            #expect(queue.count == ScrobbleQueue.batchSize + 1)
+        }
+        service.scrobbleError = nil
+        await queue.flush(to: [service])
+        #expect(service.scrobbledBatches.map(\.count) == [50, 50, 50])
+        #expect(queue.pendingTracks.map(\.title) == ["50"])
     }
 
-    @Test("Clear persists empty state")
-    func clearPersistsEmptyState() throws {
-        let dir = try self.makeTemporaryDirectory()
-        defer { self.cleanupDirectory(dir) }
-
-        let queue1 = ScrobbleQueue(directory: dir)
-        queue1.enqueue(self.makeTrack())
-        queue1.clear()
-
-        let queue2 = ScrobbleQueue(directory: dir)
-        #expect(queue2.isEmpty)
-    }
-
-    @Test("ScrobbleTrack initializes from Song correctly")
-    func scrobbleTrackFromSong() {
-        let song = TestFixtures.makeSong(
-            id: "abc123",
-            title: "Blinding Lights",
-            artistName: "The Weeknd",
-            duration: 200
-        )
-        let timestamp = Date()
-        let track = ScrobbleTrack(from: song, timestamp: timestamp)
-
-        #expect(track.title == "Blinding Lights")
-        #expect(track.artist == "The Weeknd")
+    @Test("Builds scrobble tracks from songs")
+    func trackFromSong() {
+        let song = TestFixtures.makeSong(id: "v", title: "Song", artistName: "Artist", duration: 200)
+        let track = ScrobbleTrack(from: song, timestamp: Date(timeIntervalSince1970: 1))
+        #expect([track.title, track.artist, track.videoId] == ["Song", "Artist", "v"])
         #expect(track.duration == 200)
-        #expect(track.videoId == "abc123")
-        #expect(track.timestamp == timestamp)
-    }
-
-    @Test("Queue handles missing file gracefully")
-    func missingFileGraceful() throws {
-        let dir = try self.makeTemporaryDirectory()
-        defer { self.cleanupDirectory(dir) }
-
-        let queue = ScrobbleQueue(directory: dir)
-        #expect(queue.isEmpty)
-    }
-
-    @Test("Queue handles corrupted file gracefully")
-    func corruptedFileGraceful() throws {
-        let dir = try self.makeTemporaryDirectory()
-        defer { self.cleanupDirectory(dir) }
-
-        let fileURL = dir.appendingPathComponent("scrobble-queue.json")
-        try Data("not valid json {{[".utf8).write(to: fileURL)
-
-        let queue = ScrobbleQueue(directory: dir)
-        #expect(queue.isEmpty)
+        #expect(track.album == nil)
     }
 }
