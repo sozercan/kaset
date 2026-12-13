@@ -32,8 +32,10 @@ struct NotificationArtworkProviderTests {
 
     @Test("Stops waiting for slow artwork")
     func stopsWaitingForSlowArtwork() async throws {
+        let start = ContinuousClock.now
         let data = try await Self.artworkData(timeout: .milliseconds(50)) { _ in (200, 1) }
         #expect(data == nil)
+        #expect(ContinuousClock.now - start < .milliseconds(800))
     }
 
     private static func artworkData(

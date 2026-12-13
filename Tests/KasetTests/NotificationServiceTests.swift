@@ -122,6 +122,34 @@ struct NotificationServiceTests {
         #expect(delivered == ["A"])
     }
 
+    @Test("Waits for playback to resume when paused while artwork loads")
+    func pausedWhileArtworkLoads() async {
+        let gate = AsyncGate()
+        var delivered: [String] = []
+        let service = NotificationService(
+            playerService: self.player,
+            loadArtwork: { _ in
+                await gate.wait()
+                return nil
+            },
+            deliverRequest: { delivered.append($0.content.title) }
+        )
+
+        await self.set("A", title: "A", state: .playing)
+        #expect(await self.notified(service, "A"))
+
+        self.player.state = .paused
+        await self.settle()
+        await gate.open()
+        await self.waitUntil { service.lastNotifiedTrackId == nil }
+        #expect(delivered.isEmpty)
+
+        self.player.state = .playing
+        await self.waitUntil { !delivered.isEmpty }
+
+        #expect(delivered == ["A"])
+    }
+
     @Test("Retries without artwork when the attachment is rejected")
     func retriesWithoutArtwork() async throws {
         let artwork = FileManager.default.temporaryDirectory

@@ -97,7 +97,7 @@ final class NotificationService {
 
     private func isCurrent(_ track: Song) -> Bool {
         guard !Task.isCancelled else { return false }
-        guard self.playerService.currentTrack?.id == track.id else {
+        guard self.playerService.currentTrack?.id == track.id, self.playerService.isPlaying else {
             if self.lastNotifiedTrackId == track.id {
                 self.lastNotifiedTrackId = nil
             }
