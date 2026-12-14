@@ -112,9 +112,10 @@ struct AppServices {
             settings.appSource = .music
             let intent = self.player.beginMusicPlaybackIntent()
             Task { await self.player.playWithRadio(song: Song.placeholder(videoId: videoId), intent: intent) }
-        case let .youtubeVideo(videoId):
+        case let .youtubeVideo(videoId, startAt):
             settings.appSource = .video
-            self.youtubePlayer.watchRequest = YouTubeVideo(videoId: videoId, title: String(localized: "YouTube video"))
+            let video = YouTubeVideo(videoId: videoId, title: String(localized: "YouTube video"))
+            self.youtubePlayer.watchRequest = .init(video: video, startAt: startAt)
         case .playlist, .album, .artist:
             DiagnosticsLogger.app.info("URL scheme only supports song playback")
         }
