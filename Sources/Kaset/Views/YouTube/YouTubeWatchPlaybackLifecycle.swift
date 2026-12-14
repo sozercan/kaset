@@ -19,6 +19,7 @@ enum YouTubeWatchPlaybackLifecycle {
                 return
             }
             player.seek(to: startAt)
+            guard player.playback.pendingSeek != nil else { return }
         }
         if !player.isPlaying, !player.isPlaybackLoading {
             player.resume()

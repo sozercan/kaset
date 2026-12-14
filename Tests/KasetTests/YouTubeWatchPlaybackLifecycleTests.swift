@@ -31,6 +31,34 @@ struct YouTubeWatchPlaybackLifecycleTests {
         #expect(self.player.playback.pendingSeek == 12)
     }
 
+    @Test("A link at or past the end leaves the current video paused", arguments: [100.0, 120.0])
+    func linkAtEnd(startAt: Double) {
+        self.player.play(video: self.video)
+        self.player.playback.update(playbackSample(self.video.videoId, progress: 90))
+        self.controller.clearLog()
+
+        YouTubeWatchPlaybackLifecycle.openLink(
+            .init(video: self.video, startAt: startAt), player: self.player, usesCookieFreeDataStore: false
+        )
+
+        #expect(self.player.watchConclusion != nil)
+        #expect(self.controller.log == ["cancelSeek", "seek(99.5)", "pause"])
+    }
+
+    @Test("A link before the end resumes a video that has concluded")
+    func linkBeforeEnd() {
+        self.player.play(video: self.video)
+        self.player.playback.update(playbackSample(self.video.videoId, progress: 90))
+        self.player.seek(to: 100)
+        self.controller.clearLog()
+
+        YouTubeWatchPlaybackLifecycle.openLink(
+            .init(video: self.video, startAt: 30), player: self.player, usesCookieFreeDataStore: false
+        )
+
+        #expect(self.controller.log == ["recoverySeek(30.0,video-a)", "play"])
+    }
+
     @Test("A newer link supersedes a loading offset without losing the queue")
     func replacePendingOffset() {
         self.player.play(video: self.video, startAt: 30)
