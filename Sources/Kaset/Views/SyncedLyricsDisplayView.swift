@@ -78,7 +78,7 @@ struct SyncedLineView: View {
                 .font(.system(size: self.status == .current ? 26 : 20, weight: self.status == .current ? .bold : .medium, design: .default))
                 .foregroundStyle(self.status == .current ? .primary : (self.status == .previous ? .secondary : .tertiary))
 
-            if let romaji = self.line.romanizedText {
+            if SettingsManager.shared.romanizationEnabled, let romaji = Romanizer.romanize(self.line.text) {
                 Text(romaji)
                     .font(.system(size: self.status == .current ? 18 : 14, weight: .regular, design: .default))
                     .italic()

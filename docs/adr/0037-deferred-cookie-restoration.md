@@ -25,8 +25,8 @@ policy clears it. A readable archive remains authoritative, and invalid archive
 contents retain the existing quarantine behavior.
 
 A partial Google session without a primary YouTube authentication cookie can
-start login. Its native archive baseline is empty, while rollback retains the
-complete live Google and YouTube cookie jar captured before login.
+start login. Rollback restores the live Google and YouTube cookies captured
+before login and leaves the archive untouched (ADR-0041).
 
 The root task follows startup readiness and authentication state and owns account
 loading for startup, sign-in, and recovery. Unavailable storage and pending
@@ -47,9 +47,8 @@ alert available for another attempt.
 
 Initializing or active-login tasks cannot continue into playback cleanup.
 Cancelling an early sign-in resumes the status check; its resolved state starts
-the task that performs cleanup and account loading. A newly presented cleanup
-sheet captures the last login attempt's identity so Retry retains ownership
-after cancellation releases the active attempt.
+the task that performs cleanup and account loading. Recovery state lives in the
+authentication phase itself, so Retry works without holding a login attempt.
 
 ## Consequences
 

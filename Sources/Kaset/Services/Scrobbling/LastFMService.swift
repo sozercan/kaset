@@ -5,20 +5,14 @@ import Foundation
 @Observable
 final class LastFMService: ScrobbleServiceProtocol {
     let serviceName = "Last.fm"
-
-    private(set) var authState: ScrobbleAuthState = .disconnected
+    private(set) var authState = ScrobbleAuthState.disconnected
 
     private let credentialStore: KeychainCredentialStore
     private let session: URLSession
+    private let workerBaseURL: URL?
     private let logger = DiagnosticsLogger.scrobbling
-
-    private let workerBaseURL: URL
-
     private var sessionKey: String?
-
-    // swiftformat:disable modifierOrder
     @ObservationIgnored private var authPollingTask: Task<Void, Never>?
-    // swiftformat:enable modifierOrder
 
     init(
         credentialStore: KeychainCredentialStore = KeychainCredentialStore(),
@@ -27,56 +21,38 @@ final class LastFMService: ScrobbleServiceProtocol {
     ) {
         self.credentialStore = credentialStore
         self.session = session
-
-        if let url = workerBaseURL {
-            self.workerBaseURL = url
-        } else if let envURL = ProcessInfo.processInfo.environment["KASET_LASTFM_WORKER_URL"],
-                  let url = URL(string: envURL)
-        {
-            self.workerBaseURL = url
-        } else if let bundleURL = Bundle.main.object(forInfoDictionaryKey: "LastFMWorkerURL") as? String,
-                  let url = URL(string: bundleURL)
-        {
-            self.workerBaseURL = url
-        } else {
-            self.workerBaseURL = URL(string: "https://kaset-lastfm.sozercan.workers.dev")!
-        }
-    }
-
-    deinit {
-        authPollingTask?.cancel()
+        let candidates = [
+            ProcessInfo.processInfo.environment["KASET_LASTFM_WORKER_URL"],
+            Bundle.main.object(forInfoDictionaryKey: "LastFMWorkerURL") as? String,
+            "https://kaset-lastfm.sozercan.workers.dev",
+        ]
+        self.workerBaseURL = workerBaseURL ?? candidates.lazy.compactMap { $0.flatMap(URL.init(string:)) }.first
     }
 
     func restoreSession() {
-        if let sessionKey = self.credentialStore.getLastFMSessionKey(),
-           let username = self.credentialStore.getLastFMUsername()
-        {
-            self.sessionKey = sessionKey
-            self.authState = .connected(username: username)
-            self.logger.info("Restored Last.fm session for user: \(username)")
-        }
+        guard let key = self.credentialStore.value(for: .lastFMSessionKey),
+              let username = self.credentialStore.value(for: .lastFMUsername)
+        else { return }
+        self.sessionKey = key
+        self.authState = .connected(username: username)
     }
 
     func authenticate() async throws {
         self.authState = .authenticating
-        self.logger.info("Starting Last.fm authentication")
-
         do {
-            let token = try await self.getAuthToken()
-            self.logger.debug("Received auth token")
-
-            let authURL = try await self.getAuthURL(token: token)
+            guard let token = try await self.get("auth/token")["token"].string else {
+                throw ScrobbleError.invalidResponse("Missing auth token in response")
+            }
+            guard let authURL = try await self.get("auth/url", token: token)["url"].string.flatMap(URL.init(string:)) else {
+                throw ScrobbleError.invalidResponse("Missing auth URL in response")
+            }
             NSWorkspace.shared.open(authURL)
-            self.logger.info("Opened Last.fm authorization page in browser")
-
             self.authPollingTask?.cancel()
-            self.authPollingTask = Task { @MainActor [weak self] in
-                guard let self else { return }
-                await self.pollForSession(token: token)
+            self.authPollingTask = Task { [weak self] in
+                await self?.pollForSession(token: token)
             }
         } catch {
             self.authState = .error(error.localizedDescription)
-            self.logger.error("Authentication failed: \(error.localizedDescription)")
             throw error
         }
     }
@@ -85,279 +61,116 @@ final class LastFMService: ScrobbleServiceProtocol {
         self.authPollingTask?.cancel()
         self.authPollingTask = nil
         self.sessionKey = nil
-        self.credentialStore.removeLastFMCredentials()
+        self.credentialStore.remove(.lastFMSessionKey)
+        self.credentialStore.remove(.lastFMUsername)
         self.authState = .disconnected
-        self.logger.info("Disconnected from Last.fm")
     }
 
     func updateNowPlaying(_ track: ScrobbleTrack) async throws {
-        guard let sessionKey = self.sessionKey else {
-            throw ScrobbleError.sessionExpired
-        }
-
-        var body: [String: Any] = [
-            "sk": sessionKey,
-            "artist": track.artist,
-            "track": track.title,
-        ]
-        if let album = track.album {
-            body["album"] = album
-        }
-        if let duration = track.duration {
-            body["duration"] = Int(duration)
-        }
-
-        let bodyData = try JSONSerialization.data(withJSONObject: body)
-        let response = try await self.postJSON(endpoint: "nowplaying", bodyData: bodyData, baseURL: self.workerBaseURL)
-        try self.checkForErrors(response)
-
-        self.logger.debug("Now playing: \(track.title) by \(track.artist)")
+        guard let sessionKey else { throw ScrobbleError.sessionExpired }
+        var body = Self.payload(for: track)
+        body["sk"] = .string(sessionKey)
+        try await Self.checkForErrors(self.post("nowplaying", body: .object(body)))
     }
 
     func scrobble(_ tracks: [ScrobbleTrack]) async throws -> [ScrobbleResult] {
-        guard let sessionKey = self.sessionKey else {
-            throw ScrobbleError.sessionExpired
+        guard let sessionKey else { throw ScrobbleError.sessionExpired }
+        guard !tracks.isEmpty else { return [] }
+        let scrobbles = tracks.map { track in
+            var payload = Self.payload(for: track)
+            payload["timestamp"] = .number(track.timestamp.timeIntervalSince1970.rounded(.down))
+            return JSON.object(payload)
         }
-
-        guard !tracks.isEmpty else {
-            return []
-        }
-
-        let scrobblePayloads: [[String: Any]] = tracks.map { track in
-            var payload: [String: Any] = [
-                "artist": track.artist,
-                "track": track.title,
-                "timestamp": Int(track.timestamp.timeIntervalSince1970),
-            ]
-            if let album = track.album {
-                payload["album"] = album
-            }
-            if let duration = track.duration {
-                payload["duration"] = Int(duration)
-            }
-            return payload
-        }
-
-        let body: [String: Any] = [
-            "sk": sessionKey,
-            "scrobbles": scrobblePayloads,
-        ]
-
-        let bodyData = try JSONSerialization.data(withJSONObject: body)
-        let response = try await self.postJSON(endpoint: "scrobble", bodyData: bodyData, baseURL: self.workerBaseURL)
-        try self.checkForErrors(response)
-
-        self.logger.info("Scrobbled \(tracks.count) track(s)")
-
+        let response = try await self.post("scrobble", body: ["sk": .string(sessionKey), "scrobbles": .array(scrobbles)])
+        try Self.checkForErrors(response)
         return Self.parseScrobbleResponse(response, tracks: tracks)
     }
 
-    func validateSession() async throws -> Bool {
-        guard let sessionKey = self.sessionKey else {
-            return false
+    static func parseScrobbleResponse(_ response: JSON, tracks: [ScrobbleTrack]) -> [ScrobbleResult] {
+        guard case .object = response["scrobbles"] else {
+            return tracks.map { ScrobbleResult(track: $0, accepted: false, errorMessage: "Malformed response: missing scrobbles key") }
         }
-
-        let body: [String: Any] = ["sk": sessionKey]
-        let bodyData = try JSONSerialization.data(withJSONObject: body)
-
-        do {
-            let response = try await self.postJSON(endpoint: "auth/validate", bodyData: bodyData, baseURL: self.workerBaseURL)
-            if response["error"] != nil {
-                self.logger.warning("Session validation failed")
-                return false
-            }
-            return true
-        } catch {
-            return false
+        let scrobble = response["scrobbles", "scrobble"]
+        let entries = if case .object = scrobble {
+            [scrobble]
+        } else {
+            scrobble.array
         }
-    }
-
-    private func getAuthToken() async throws -> String {
-        let url = self.workerBaseURL.appendingPathComponent("auth/token")
-        let (data, _) = try await self.session.data(from: url)
-
-        guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let token = json["token"] as? String
-        else {
-            throw ScrobbleError.invalidResponse("Missing auth token in response")
+        return tracks.enumerated().map { index, track in
+            let ignored = (entries.indices.contains(index) ? entries[index] : .null)["ignoredMessage"]
+            let code = ignored["code"].string
+            guard let code, code != "0" else { return ScrobbleResult(track: track, accepted: true) }
+            let text = ignored["#text"].string ?? ""
+            return ScrobbleResult(track: track, accepted: false, errorMessage: text.isEmpty ? "Ignored (code \(code))" : text)
         }
-
-        return token
-    }
-
-    private func getAuthURL(token: String) async throws -> URL {
-        let url = self.workerBaseURL
-            .appendingPathComponent("auth/url")
-            .appending(queryItems: [URLQueryItem(name: "token", value: token)])
-
-        let (data, _) = try await self.session.data(from: url)
-
-        guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let urlString = json["url"] as? String,
-              let authURL = URL(string: urlString)
-        else {
-            throw ScrobbleError.invalidResponse("Missing auth URL in response")
-        }
-
-        return authURL
     }
 
     private func pollForSession(token: String) async {
-        let maxAttempts = 60
-        var attempts = 0
-
-        while !Task.isCancelled, attempts < maxAttempts {
-            attempts += 1
-
-            do {
-                try await Task.sleep(for: .seconds(2))
-            } catch {
+        for _ in 0 ..< 60 {
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
+            guard let json = try? await self.get("auth/session", token: token), json["error"].int != 14 else { continue }
+            if let key = json["session", "key"].string, let name = json["session", "name"].string {
+                do {
+                    try self.credentialStore.set(key, for: .lastFMSessionKey)
+                    try self.credentialStore.set(name, for: .lastFMUsername)
+                } catch {
+                    self.logger.error("Failed to store Last.fm session: \(error.localizedDescription)")
+                    continue
+                }
+                self.sessionKey = key
+                self.authState = .connected(username: name)
                 return
             }
-
-            guard !Task.isCancelled else { return }
-
-            do {
-                let url = self.workerBaseURL
-                    .appendingPathComponent("auth/session")
-                    .appending(queryItems: [URLQueryItem(name: "token", value: token)])
-
-                let (data, _) = try await self.session.data(from: url)
-
-                guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-                    continue
-                }
-
-                if let errorCode = json["error"] as? Int, errorCode == 14 {
-                    continue
-                }
-
-                if let session = json["session"] as? [String: Any],
-                   let key = session["key"] as? String,
-                   let name = session["name"] as? String
-                {
-                    try self.credentialStore.saveLastFMSessionKey(key)
-                    try self.credentialStore.saveLastFMUsername(name)
-                    self.sessionKey = key
-                    self.authState = .connected(username: name)
-                    self.logger.info("Successfully authenticated as: \(name)")
-                    return
-                }
-
-                if let errorMsg = json["message"] as? String {
-                    self.authState = .error(errorMsg)
-                    self.logger.error("Auth session error: \(errorMsg)")
-                    return
-                }
-            } catch {
-                if Task.isCancelled {
-                    return
-                }
-                self.logger.debug("Auth polling attempt \(attempts) failed: \(error.localizedDescription)")
+            if let message = json["message"].string {
+                self.authState = .error(message)
+                return
             }
         }
-
-        if !Task.isCancelled {
-            self.authState = .error("Authorization timed out. Please try again.")
-            self.logger.warning("Auth polling timed out after \(maxAttempts) attempts")
-        }
+        self.authState = .error("Authorization timed out. Please try again.")
     }
 
-    // swiftformat:disable modifierOrder
-    nonisolated private func postJSON(endpoint: String, bodyData: Data, baseURL: URL) async throws -> [String: Any] {
-        let url = baseURL.appendingPathComponent(endpoint)
-        var request = URLRequest(url: url)
+    private func url(_ endpoint: String) throws -> URL {
+        guard let workerBaseURL else { throw ScrobbleError.serviceUnavailable }
+        return workerBaseURL.appending(path: endpoint)
+    }
+
+    private func get(_ endpoint: String, token: String? = nil) async throws -> JSON {
+        let url = try self.url(endpoint).appending(queryItems: token.map { [URLQueryItem(name: "token", value: $0)] } ?? [])
+        return try await JSON(data: self.session.data(from: url).0)
+    }
+
+    private func post(_ endpoint: String, body: JSON) async throws -> JSON {
+        var request = try URLRequest(url: self.url(endpoint))
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = bodyData
-
-        let (data, httpResponse) = try await self.session.data(for: request)
-
-        guard let response = httpResponse as? HTTPURLResponse else {
-            throw ScrobbleError.invalidResponse("Non-HTTP response")
-        }
-
-        guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            throw ScrobbleError.invalidResponse("Invalid JSON response (status \(response.statusCode))")
-        }
-
-        return json
+        request.httpBody = try body.data()
+        let response = try await JSON(data: self.session.data(for: request).0)
+        guard case .object = response else { throw ScrobbleError.invalidResponse("Invalid JSON response") }
+        return response
     }
 
-    // swiftformat:disable modifierOrder
-    nonisolated private func checkForErrors(_ response: [String: Any]) throws {
-        if let errorCode = response["error"] as? Int {
-            let message = response["message"] as? String ?? "Unknown error"
-
-            switch errorCode {
-            case 4:
-                throw ScrobbleError.sessionExpired
-            case 9:
-                throw ScrobbleError.invalidCredentials
-            case 11, 16:
-                throw ScrobbleError.serviceUnavailable
-            case 17:
-                throw ScrobbleError.serviceUnavailable
-            case 29:
-                throw ScrobbleError.rateLimited(retryAfter: nil)
-            default:
-                throw ScrobbleError.invalidResponse("Last.fm error \(errorCode): \(message)")
-            }
-        }
-
-        if let errorMessage = response["error"] as? String {
-            throw ScrobbleError.invalidResponse("Worker error: \(errorMessage)")
-        }
+    private static func payload(for track: ScrobbleTrack) -> [String: JSON] {
+        var payload: [String: JSON] = ["artist": .string(track.artist), "track": .string(track.title)]
+        payload["album"] = track.album.map(JSON.string)
+        payload["duration"] = track.duration.map { .number($0.rounded(.towardZero)) }
+        return payload
     }
 
-    // swiftformat:disable modifierOrder
-    nonisolated static func parseScrobbleResponse(
-        _ response: [String: Any],
-        tracks: [ScrobbleTrack]
-    ) -> [ScrobbleResult] {
-        guard let scrobblesWrapper = response["scrobbles"] as? [String: Any] else {
-            return tracks.map { ScrobbleResult(track: $0, accepted: false, errorMessage: "Malformed response: missing scrobbles key") }
-        }
-
-        let scrobbleEntries: [[String: Any]]
-        if let single = scrobblesWrapper["scrobble"] as? [String: Any] {
-            scrobbleEntries = [single]
-        } else if let array = scrobblesWrapper["scrobble"] as? [[String: Any]] {
-            scrobbleEntries = array
-        } else {
-            return tracks.map { ScrobbleResult(track: $0, accepted: true) }
-        }
-
-        var results: [ScrobbleResult] = []
-        for (index, track) in tracks.enumerated() {
-            if index < scrobbleEntries.count {
-                let entry = scrobbleEntries[index]
-                let ignoredObj = entry["ignoredMessage"] as? [String: Any]
-                let ignoredCode = ignoredObj?["code"] as? String
-                let ignoredText = ignoredObj?["#text"] as? String
-                let accepted = ignoredCode == nil || ignoredCode == "0"
-
-                let correctedArtistFlag = (entry["artist"] as? [String: Any])?["corrected"] as? String
-                let correctedTrackFlag = (entry["track"] as? [String: Any])?["corrected"] as? String
-                let correctedArtist = correctedArtistFlag == "1"
-                    ? (entry["artist"] as? [String: Any])?["#text"] as? String
-                    : nil
-                let correctedTrack = correctedTrackFlag == "1"
-                    ? (entry["track"] as? [String: Any])?["#text"] as? String
-                    : nil
-
-                results.append(ScrobbleResult(
-                    track: track,
-                    accepted: accepted,
-                    correctedArtist: correctedArtist,
-                    correctedTrack: correctedTrack,
-                    errorMessage: accepted ? nil : (ignoredText?.isEmpty == false ? ignoredText : "Ignored (code \(ignoredCode ?? "unknown"))")
-                ))
-            } else {
-                results.append(ScrobbleResult(track: track, accepted: true))
+    private static func checkForErrors(_ response: JSON) throws {
+        switch response["error"] {
+        case let .number(code):
+            switch Int(code) {
+            case 4: throw ScrobbleError.sessionExpired
+            case 9: throw ScrobbleError.invalidCredentials
+            case 11, 16, 17: throw ScrobbleError.serviceUnavailable
+            case 29: throw ScrobbleError.rateLimited
+            default: throw ScrobbleError.invalidResponse("Last.fm error \(Int(code)): \(response["message"].string ?? "Unknown error")")
             }
+        case let .string(message):
+            throw ScrobbleError.invalidResponse("Worker error: \(message)")
+        default:
+            return
         }
-
-        return results
     }
 }

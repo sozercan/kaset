@@ -1,0 +1,66 @@
+import SwiftUI
+
+struct YouTubePlayerBarTransportControls: View {
+    let hiddenControls: Set<YouTubePlayerBarControl>
+    let isLive: Bool
+    let canSeek: Bool
+    let playerNamespace: Namespace.ID
+    @Binding var showsVolumeOverlay: Bool
+
+    @Environment(YouTubePlayerService.self) private var youtubePlayer
+
+    var body: some View {
+        HStack(spacing: 6) {
+            if !self.isLive, !self.hiddenControls.contains(.seekBackward) {
+                self.seekButton(isForward: false)
+            }
+
+            PlayerBarIconButton(
+                action: {
+                    HapticService.playback()
+                    self.youtubePlayer.playPause()
+                },
+                accessibilityID: AccessibilityID.YouTubeContent.watchPlayPause,
+                accessibilityLabel: self.youtubePlayer.isPlaying ? String(localized: "Pause") : String(localized: "Play"),
+                icon: {
+                    Image(systemName: self.youtubePlayer.isPlaying ? "pause.fill" : "play.fill")
+                        .font(.system(size: 20, weight: .regular))
+                        .frame(width: 12, height: 20)
+                        .foregroundStyle(.primary)
+                        .contentTransition(.symbolEffect(.replace))
+                }
+            )
+            .compatGlassID("youtubePlayPause", in: self.playerNamespace)
+            .disabled(self.youtubePlayer.currentVideo == nil)
+
+            if !self.isLive, !self.hiddenControls.contains(.seekForward) {
+                self.seekButton(isForward: true)
+            }
+
+            if !self.hiddenControls.contains(.volume) {
+                YouTubePlayerBarVolumeButton(showsOverlay: self.$showsVolumeOverlay)
+            }
+        }
+    }
+
+    private func seekButton(isForward: Bool) -> some View {
+        PlayerBarIconButton(
+            action: {
+                HapticService.playback()
+                if isForward {
+                    self.youtubePlayer.seekForward()
+                } else {
+                    self.youtubePlayer.seekBackward()
+                }
+            },
+            accessibilityLabel: isForward ? String(localized: "Forward 30 seconds") : String(localized: "Back 30 seconds"),
+            icon: {
+                Image(systemName: isForward ? "goforward.30" : "gobackward.30")
+                    .font(.system(size: 16, weight: .regular))
+                    .frame(width: 16, height: 16)
+                    .foregroundStyle(.primary)
+            }
+        )
+        .disabled(!self.canSeek)
+    }
+}

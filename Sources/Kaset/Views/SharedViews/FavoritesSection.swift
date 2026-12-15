@@ -20,7 +20,7 @@ struct FavoritesSection: View {
         ) {
             Text(String(localized: "Favorites"))
                 .font(.title2)
-                .fontWeight(.semibold)
+                .fontWeight(.bold)
         } itemContent: { item in
             FavoriteItemCard(
                 item: item,
@@ -40,7 +40,7 @@ struct FavoritesSection: View {
     }
 
     private func dragPreview(for item: FavoriteItem) -> some View {
-        FavoriteItemCard(item: item, onTap: {})
+        FavoriteItemCard(item: item, onTap: { self.handleTap(item) })
             .opacity(0.8)
             .onAppear {
                 self.draggedItem = item
@@ -55,19 +55,9 @@ struct FavoritesSection: View {
     private func handleTap(_ item: FavoriteItem) {
         switch item.itemType {
         case let .song(song):
-            Task {
-                await self.playerService.playWithRadio(song: song)
-            }
+            Task { await self.playerService.playWithRadio(song: song) }
         case let .album(album):
-            let playlist = Playlist(
-                id: album.id,
-                title: album.title,
-                description: nil,
-                thumbnailURL: album.thumbnailURL,
-                trackCount: album.trackCount,
-                author: Artist.inline(name: album.artistsDisplay, namespace: "album-artist")
-            )
-            self.onNavigate?(playlist)
+            self.onNavigate?(album.detailPlaylist())
         case let .playlist(playlist):
             self.onNavigate?(playlist)
         case let .artist(artist):
@@ -94,24 +84,12 @@ struct FavoritesSection: View {
 
     @ViewBuilder
     private func contextMenu(for item: FavoriteItem) -> some View {
-        let client = self.playerService.ytMusicClient
-
-        switch item.itemType {
-        case let .song(song):
-            SongContextMenu(song: song, client: client, play: { self.handleTap(item) }, navigate: self.onNavigate)
-        case let .album(album):
-            if let client {
-                AlbumContextMenu(album: album, client: client, navigate: self.onNavigate)
-            }
-        case let .playlist(playlist):
-            if let client {
-                PlaylistContextMenu(playlist: playlist, client: client, navigate: self.onNavigate)
-            }
-        case let .artist(artist):
-            ArtistContextMenu(artist: artist, navigate: self.onNavigate)
-        case let .podcastShow(show):
-            PodcastShowContextMenu(show: show, navigate: self.onNavigate)
-        }
+        ItemContextMenu(
+            item: item,
+            client: self.playerService.ytMusicClient,
+            play: { self.handleTap(item) },
+            navigate: self.onNavigate
+        )
 
         if self.favoritesManager.canMutate {
             Divider()
@@ -129,144 +107,4 @@ struct FavoritesSection: View {
             }
         }
     }
-}
-
-private struct FavoriteItemCard: View {
-    let item: FavoriteItem
-    let onTap: () -> Void
-
-    private static let cardWidth: CGFloat = 160
-    private static let cardHeight: CGFloat = 160
-    private static let thumbnailTargetSize = CGSize(width: cardWidth, height: cardHeight)
-
-    @State private var isHovering = false
-
-    var body: some View {
-        Button(action: self.onTap) {
-            VStack(alignment: .leading, spacing: 8) {
-                self.thumbnail
-                self.titleAndSubtitle
-            }
-        }
-        .buttonStyle(.interactiveCard)
-        .onHover { hovering in
-            withAnimation(AppAnimation.quick) {
-                self.isHovering = hovering
-            }
-        }
-        .accessibilityLabel("\(self.item.title), \(self.item.typeLabel), \(self.item.subtitle ?? "")")
-        .accessibilityHint(String(localized: "Drag to reorder"))
-    }
-
-    private var thumbnail: some View {
-        ZStack {
-            if let url = item.thumbnailURL?.highQualityThumbnailURL {
-                CachedAsyncImage(url: url, targetSize: Self.thumbnailTargetSize) { image in
-                    image
-                        .resizable()
-                        .scaledToFill()
-                } placeholder: {
-                    self.placeholderView
-                }
-            } else {
-                self.placeholderView
-            }
-        }
-        .frame(width: Self.cardWidth, height: Self.cardHeight)
-        .clipShape(.rect(cornerRadius: 8))
-        .overlay {
-            if case .song = self.item.itemType, self.isHovering {
-                Circle()
-                    .fill(.ultraThinMaterial)
-                    .frame(width: 48, height: 48)
-                    .overlay {
-                        Image(systemName: "play.fill")
-                            .font(.title2)
-                            .foregroundStyle(.primary)
-                            .offset(x: 2)
-                    }
-                    .transition(.scale.combined(with: .opacity))
-            }
-        }
-    }
-
-    private var placeholderView: some View {
-        Rectangle()
-            .fill(Self.gradientForTitle(self.item.title))
-            .overlay {
-                Image(systemName: self.placeholderIcon)
-                    .font(.system(size: 36))
-                    .foregroundStyle(.white.opacity(0.8))
-            }
-    }
-
-    private var placeholderIcon: String {
-        switch self.item.itemType {
-        case .song: "music.note"
-        case .album: "square.stack"
-        case .playlist: "music.note.list"
-        case .artist: "person.fill"
-        case .podcastShow: "mic.fill"
-        }
-    }
-
-    private static func gradientForTitle(_ title: String) -> LinearGradient {
-        let hash = abs(title.hashValue)
-        let hue1 = Double(hash % 360) / 360.0
-        let hue2 = (hue1 + 0.1).truncatingRemainder(dividingBy: 1.0)
-
-        let color1 = Color(hue: hue1, saturation: 0.6, brightness: 0.5)
-        let color2 = Color(hue: hue2, saturation: 0.7, brightness: 0.35)
-
-        return LinearGradient(
-            colors: [color1, color2],
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
-        )
-    }
-
-    private var titleAndSubtitle: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(self.item.title)
-                .font(.system(size: 13, weight: .medium))
-                .lineLimit(2)
-                .multilineTextAlignment(.leading)
-                .frame(width: Self.cardWidth, alignment: .leading)
-
-            if let subtitle = item.subtitle {
-                Text(subtitle)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .frame(width: Self.cardWidth, alignment: .leading)
-            }
-        }
-    }
-}
-
-#Preview {
-    let manager = FavoritesManager(skipLoad: true)
-    manager.setActiveAccountScopeID("preview")
-    let song = Song(
-        id: "test",
-        title: "Test Song",
-        artists: [Artist(id: "artist1", name: "Test Artist")],
-        videoId: "test"
-    )
-    manager.add(.from(song))
-
-    let album = Album(
-        id: "MPRE123",
-        title: "Test Album",
-        artists: [Artist(id: "artist1", name: "Test Artist")],
-        thumbnailURL: nil,
-        year: "2024",
-        trackCount: 12
-    )
-    manager.add(.from(album))
-
-    return FavoritesSection()
-        .environment(manager)
-        .environment(PlayerService())
-        .padding()
 }

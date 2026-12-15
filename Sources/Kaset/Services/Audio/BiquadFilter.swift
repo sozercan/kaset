@@ -1,264 +1,87 @@
 import Foundation
-import Synchronization
+import os
 
 final class BiquadFilter {
-    struct TargetCoefficients: Equatable {
-        let b0: Double
-        let b1: Double
-        let b2: Double
-        let a1: Double
-        let a2: Double
+    struct Coefficients: Equatable {
+        var b0: Double, b1: Double, b2: Double, a1: Double, a2: Double
 
-        static let identity = Self(b0: 1, b1: 0, b2: 0, a1: 0, a2: 0)
-    }
+        init() {
+            (self.b0, self.b1, self.b2, self.a1, self.a2) = (1, 0, 0, 0, 0)
+        }
 
-    private var b0: Double = 1
-    private var b1: Double = 0
-    private var b2: Double = 0
-    private var a1: Double = 0
-    private var a2: Double = 0
-
-    private let targetSlots: UnsafeMutablePointer<TargetCoefficients>
-    private let publishedSlotIndex = Atomic<Int>(0)
-    private let readerReservedSlot = Atomic<Int>(-1)
-    private let writerLock = NSLock()
-    private var writerSlotIndex = 0
-    private var renderTarget = TargetCoefficients.identity
-
-    private let smoothingAlpha: Double = 0.004
-
-    private var leftZ1: Double = 0
-    private var leftZ2: Double = 0
-    private var rightZ1: Double = 0
-    private var rightZ2: Double = 0
-
-    init() {
-        self.targetSlots = UnsafeMutablePointer<TargetCoefficients>.allocate(capacity: 3)
-        self.targetSlots.initialize(repeating: .identity, count: 3)
-    }
-
-    deinit {
-        self.targetSlots.deinitialize(count: 3)
-        self.targetSlots.deallocate()
-    }
-
-    func setPeakingEQ(frequency: Float, q: Float, gainDB: Float, sampleRate: Float) {
-        guard let terms = Self.commonTerms(frequency: frequency, gainDB: gainDB, sampleRate: sampleRate),
-              q > 0
-        else { return }
-
-        let alpha = terms.sinOmega / (2 * Double(q))
-        let capitalA = terms.capitalA
-
-        self.installTargets(Coefficients(
-            b0: 1 + alpha * capitalA,
-            b1: -2 * terms.cosOmega,
-            b2: 1 - alpha * capitalA,
-            a0: 1 + alpha / capitalA,
-            a1: -2 * terms.cosOmega,
-            a2: 1 - alpha / capitalA
-        ))
-    }
-
-    func setLowShelf(frequency: Float, slope: Float, gainDB: Float, sampleRate: Float) {
-        self.setShelf(kind: .low, frequency: frequency, slope: slope, gainDB: gainDB, sampleRate: sampleRate)
-    }
-
-    func setHighShelf(frequency: Float, slope: Float, gainDB: Float, sampleRate: Float) {
-        self.setShelf(kind: .high, frequency: frequency, slope: slope, gainDB: gainDB, sampleRate: sampleRate)
-    }
-
-    private enum ShelfKind {
-        case low
-        case high
-
-        var sign: Double {
-            switch self {
-            case .low: 1
-            case .high: -1
+        init?(band: EQBand, gainDB: Float, sampleRate: Float) {
+            guard sampleRate > 0, band.frequencyHz > 0, band.q > 0 else { return nil }
+            let omega = 2 * Double.pi * Double(band.frequencyHz) / Double(sampleRate)
+            let (a, cosW, sinW) = (pow(10, Double(gainDB) / 40), cos(omega), sin(omega))
+            let raw = switch band.type {
+            case .peaking: Self.peaking(a: a, cosW: cosW, alpha: sinW / (2 * Double(band.q)))
+            case .lowShelf: Self.shelf(sign: 1, a: a, cosW: cosW, sinW: sinW, slope: Double(band.q))
+            case .highShelf: Self.shelf(sign: -1, a: a, cosW: cosW, sinW: sinW, slope: Double(band.q))
             }
+            let a0 = raw[3]
+            guard a0.isFinite, abs(a0) > 1e-10 else { return nil }
+            (self.b0, self.b1, self.b2, self.a1, self.a2) = (raw[0] / a0, raw[1] / a0, raw[2] / a0, raw[4] / a0, raw[5] / a0)
+        }
+
+        private static func peaking(a: Double, cosW: Double, alpha: Double) -> [Double] {
+            [1 + alpha * a, -2 * cosW, 1 - alpha * a, 1 + alpha / a, -2 * cosW, 1 - alpha / a]
+        }
+
+        private static func shelf(sign: Double, a: Double, cosW: Double, sinW: Double, slope: Double) -> [Double] {
+            let alpha = sinW / 2 * sqrt((a + 1 / a) * (1 / min(slope, 1) - 1) + 2)
+            let (plus, minus, root) = (a + 1, sign * (a - 1), 2 * sqrt(a) * alpha)
+            return [
+                a * (plus - minus * cosW + root), 2 * a * (minus - plus * cosW), a * (plus - minus * cosW - root),
+                plus + minus * cosW + root, -2 * (minus + plus * cosW), plus + minus * cosW - root,
+            ]
+        }
+
+        fileprivate mutating func approach(_ target: Self) {
+            let alpha = 0.004
+            self.b0 += (target.b0 - self.b0) * alpha
+            self.b1 += (target.b1 - self.b1) * alpha
+            self.b2 += (target.b2 - self.b2) * alpha
+            self.a1 += (target.a1 - self.a1) * alpha
+            self.a2 += (target.a2 - self.a2) * alpha
         }
     }
 
-    private func setShelf(
-        kind: ShelfKind,
-        frequency: Float,
-        slope: Float,
-        gainDB: Float,
-        sampleRate: Float
-    ) {
-        guard let terms = Self.commonTerms(frequency: frequency, gainDB: gainDB, sampleRate: sampleRate),
-              slope > 0
-        else { return }
+    let band: EQBand
+    let target = OSAllocatedUnfairLock(initialState: Coefficients())
+    private var current = Coefficients()
+    private var latest = Coefficients()
+    private var delays = [(0.0, 0.0), (0.0, 0.0)]
 
-        let safeSlope = min(Double(slope), 1)
-        let capitalA = terms.capitalA
-        let sqrtA = sqrt(capitalA)
-        let alpha = terms.sinOmega / 2 * sqrt((capitalA + 1 / capitalA) * (1 / safeSlope - 1) + 2)
-        let cosOmega = terms.cosOmega
-        let sign = kind.sign
-        let aPlus1 = capitalA + 1
-        let aMinus1 = capitalA - 1
-        let twoSqrtAAlpha = 2 * sqrtA * alpha
-
-        self.installTargets(Coefficients(
-            b0: capitalA * (aPlus1 - sign * aMinus1 * cosOmega + twoSqrtAAlpha),
-            b1: 2 * capitalA * (sign * aMinus1 - aPlus1 * cosOmega),
-            b2: capitalA * (aPlus1 - sign * aMinus1 * cosOmega - twoSqrtAAlpha),
-            a0: aPlus1 + sign * aMinus1 * cosOmega + twoSqrtAAlpha,
-            a1: -2 * (sign * aMinus1 + aPlus1 * cosOmega),
-            a2: aPlus1 + sign * aMinus1 * cosOmega - twoSqrtAAlpha
-        ))
+    init(band: EQBand) {
+        self.band = band
     }
 
-    func processNonInterleavedStereo(
-        left: UnsafeMutablePointer<Float>,
-        right: UnsafeMutablePointer<Float>,
-        frameCount: Int
-    ) {
-        var b0 = self.b0, b1 = self.b1, b2 = self.b2
-        var a1 = self.a1, a2 = self.a2
-        let targets = self.readPublishedTargets()
-        let tb0 = targets.b0, tb1 = targets.b1, tb2 = targets.b2
-        let ta1 = targets.a1, ta2 = targets.a2
-        let alpha = self.smoothingAlpha
+    func configure(gainDB: Float, sampleRate: Float) {
+        guard let coefficients = Coefficients(band: self.band, gainDB: gainDB, sampleRate: sampleRate) else { return }
+        self.target.withLock { $0 = coefficients }
+    }
 
-        var lz1 = self.leftZ1, lz2 = self.leftZ2
-        var rz1 = self.rightZ1, rz2 = self.rightZ2
-
-        for index in 0 ..< frameCount {
-            b0 += (tb0 - b0) * alpha
-            b1 += (tb1 - b1) * alpha
-            b2 += (tb2 - b2) * alpha
-            a1 += (ta1 - a1) * alpha
-            a2 += (ta2 - a2) * alpha
-
-            let xLeft = Double(left[index])
-            let yLeft = b0 * xLeft + lz1
-            lz1 = b1 * xLeft - a1 * yLeft + lz2
-            lz2 = b2 * xLeft - a2 * yLeft
-            left[index] = Float(yLeft)
-
-            let xRight = Double(right[index])
-            let yRight = b0 * xRight + rz1
-            rz1 = b1 * xRight - a1 * yRight + rz2
-            rz2 = b2 * xRight - a2 * yRight
-            right[index] = Float(yRight)
+    func process(_ left: UnsafeMutablePointer<Float>, _ right: UnsafeMutablePointer<Float>?, frameCount: Int) {
+        self.latest = self.target.withLockIfAvailable { $0 } ?? self.latest
+        let end = self.run(left, frameCount, toward: self.latest, channel: 0)
+        if let right {
+            _ = self.run(right, frameCount, toward: self.latest, channel: 1)
         }
-
-        self.b0 = b0
-        self.b1 = b1
-        self.b2 = b2
-        self.a1 = a1
-        self.a2 = a2
-        self.leftZ1 = lz1
-        self.leftZ2 = lz2
-        self.rightZ1 = rz1
-        self.rightZ2 = rz2
+        self.current = end
     }
 
-    func processMono(
-        samples: UnsafeMutablePointer<Float>,
-        frameCount: Int
-    ) {
-        var b0 = self.b0, b1 = self.b1, b2 = self.b2
-        var a1 = self.a1, a2 = self.a2
-        let targets = self.readPublishedTargets()
-        let tb0 = targets.b0, tb1 = targets.b1, tb2 = targets.b2
-        let ta1 = targets.a1, ta2 = targets.a2
-        let alpha = self.smoothingAlpha
-
-        var z1 = self.leftZ1
-        var z2 = self.leftZ2
-
+    private func run(_ samples: UnsafeMutablePointer<Float>, _ frameCount: Int, toward target: Coefficients, channel: Int) -> Coefficients {
+        var c = self.current
+        var (z1, z2) = self.delays[channel]
         for index in 0 ..< frameCount {
-            b0 += (tb0 - b0) * alpha
-            b1 += (tb1 - b1) * alpha
-            b2 += (tb2 - b2) * alpha
-            a1 += (ta1 - a1) * alpha
-            a2 += (ta2 - a2) * alpha
-
+            c.approach(target)
             let x = Double(samples[index])
-            let y = b0 * x + z1
-            z1 = b1 * x - a1 * y + z2
-            z2 = b2 * x - a2 * y
+            let y = c.b0 * x + z1
+            z1 = c.b1 * x - c.a1 * y + z2
+            z2 = c.b2 * x - c.a2 * y
             samples[index] = Float(y)
         }
-
-        self.b0 = b0
-        self.b1 = b1
-        self.b2 = b2
-        self.a1 = a1
-        self.a2 = a2
-        self.leftZ1 = z1
-        self.leftZ2 = z2
-    }
-
-    private struct CommonTerms {
-        let capitalA: Double
-        let cosOmega: Double
-        let sinOmega: Double
-    }
-
-    private static func commonTerms(frequency: Float, gainDB: Float, sampleRate: Float) -> CommonTerms? {
-        guard sampleRate > 0, frequency > 0 else { return nil }
-        let omega = 2 * Double.pi * Double(frequency) / Double(sampleRate)
-        return CommonTerms(
-            capitalA: pow(10, Double(gainDB) / 40),
-            cosOmega: cos(omega),
-            sinOmega: sin(omega)
-        )
-    }
-
-    private struct Coefficients {
-        let b0: Double
-        let b1: Double
-        let b2: Double
-        let a0: Double
-        let a1: Double
-        let a2: Double
-    }
-
-    func readPublishedTargets(
-        onSlotReserved: (() -> Void)? = nil
-    ) -> TargetCoefficients {
-        var index = self.publishedSlotIndex.load(ordering: .acquiring)
-        for _ in 0 ..< 4 {
-            self.readerReservedSlot.store(index, ordering: .sequentiallyConsistent)
-            let confirmed = self.publishedSlotIndex.load(ordering: .sequentiallyConsistent)
-            if confirmed == index {
-                onSlotReserved?()
-                let snapshot = self.targetSlots[index]
-                self.readerReservedSlot.store(-1, ordering: .releasing)
-                self.renderTarget = snapshot
-                return snapshot
-            }
-            index = confirmed
-        }
-        self.readerReservedSlot.store(-1, ordering: .releasing)
-        return self.renderTarget
-    }
-
-    private func installTargets(_ coeffs: Coefficients) {
-        guard coeffs.a0.isFinite, abs(coeffs.a0) > 1e-10 else { return }
-        let inverseA0 = 1 / coeffs.a0
-        let snapshot = TargetCoefficients(
-            b0: coeffs.b0 * inverseA0,
-            b1: coeffs.b1 * inverseA0,
-            b2: coeffs.b2 * inverseA0,
-            a1: coeffs.a1 * inverseA0,
-            a2: coeffs.a2 * inverseA0
-        )
-        self.writerLock.lock()
-        let published = self.writerSlotIndex
-        let reserved = self.readerReservedSlot.load(ordering: .sequentiallyConsistent)
-        var nextSlot = (published + 1) % 3
-        if nextSlot == reserved {
-            nextSlot = (nextSlot + 1) % 3
-        }
-        self.targetSlots[nextSlot] = snapshot
-        self.publishedSlotIndex.store(nextSlot, ordering: .sequentiallyConsistent)
-        self.writerSlotIndex = nextSlot
-        self.writerLock.unlock()
+        self.delays[channel] = (z1, z2)
+        return c
     }
 }

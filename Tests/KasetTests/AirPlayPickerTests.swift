@@ -33,7 +33,7 @@ struct AirPlayPickerTests {
             let player = YouTubePlayerService(playbackController: watch)
             player.showAirPlayPicker(at: screenPoint)
         } else {
-            let singleton = SingletonPlayerWebView.makeTestInstance(webView: webView)
+            let singleton = SingletonPlayerWebView(webView: webView)
             defer { singleton.tearDown() }
             singleton.showAirPlayPicker(at: screenPoint)
         }

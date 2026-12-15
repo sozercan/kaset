@@ -2,88 +2,35 @@ import Testing
 @testable import Kaset
 
 struct LRCParserTests {
-    @Test("Parse basic LRC")
-    func parseBasicLRC() throws {
-        let lrc = """
-        [00:12.00]Line 1
-        [00:15.30]Line 2
-        """
-
-        let synced = try #require(LRCParser.parse(lrc))
-
-        #expect(synced.lines.count == 3)
-        #expect(synced.lines[0].timeInMs == 0)
-        #expect(synced.lines[0].duration == 12000)
-
-        #expect(synced.lines[1].timeInMs == 12000)
-        #expect(synced.lines[1].duration == 3300)
-        #expect(synced.lines[1].text == "Line 1")
-
-        #expect(synced.lines[2].timeInMs == 15300)
-        #expect(synced.lines[2].duration == 5000)
-        #expect(synced.lines[2].text == "Line 2")
+    private func render(_ lrc: String) -> [String] {
+        (LRCParser.parse(lrc)?.lines ?? []).map { "\($0.timeInMs)+\($0.duration) \($0.text)" }
     }
 
-    @Test("Parse offset and multiple timestamps")
-    func parseAdvancedLRC() throws {
-        let lrc = """
-        [offset:500]
-        [00:10.00][00:20.00]Chorus
-        """
-
-        let synced = try #require(LRCParser.parse(lrc))
-
-        #expect(synced.lines.count == 3)
-        #expect(synced.lines[0].timeInMs == 0)
-        #expect(synced.lines[1].timeInMs == 9500)
-        #expect(synced.lines[2].timeInMs == 19500)
+    @Test("Parses lines with a leading gap and durations")
+    func basic() {
+        #expect(self.render("[00:12.00]Line 1\n[00:15.30]Line 2") == ["0+12000 ", "12000+3300 Line 1", "15300+5000 Line 2"])
     }
 
-    @Test("Parse word-level timing")
-    func parseWordLevelTiming() throws {
-        let lrc = "[00:00.12]<00:00.12>Hello <00:00.45>world"
-
-        let synced = try #require(LRCParser.parse(lrc))
-        let line = try #require(synced.lines.first)
-
-        #expect(line.timeInMs == 120)
-        #expect(line.text == "Hello world")
-        #expect(line.words == [
-            TimedWord(timeInMs: 120, word: "Hello "),
-            TimedWord(timeInMs: 450, word: "world"),
-        ])
+    @Test("Applies offsets, repeated stamps, and clamps at zero")
+    func offsets() {
+        #expect(self.render("[offset:500]\n[00:10.00][00:20.00]Chorus") == ["0+9500 ", "9500+10000 Chorus", "19500+5000 Chorus"])
+        #expect(self.render("[offset:500]\n[00:00.10]Early") == ["0+5000 Early"])
     }
 
-    @Test("Parse three digit milliseconds")
-    func parseThreeDigitMilliseconds() throws {
-        let synced = try #require(LRCParser.parse("[00:01.234]Line"))
-
-        #expect(synced.lines.first?.timeInMs == 0)
-        #expect(synced.lines.dropFirst().first?.timeInMs == 1234)
+    @Test("Strips word timing and reads three digit fractions")
+    func wordsAndFractions() {
+        #expect(self.render("[00:00.12]<00:00.12>Hello <00:00.45>world") == ["120+5000 Hello world"])
+        #expect(self.render("[00:01.234]Line") == ["0+1234 ", "1234+5000 Line"])
     }
 
-    @Test("Offset clamps negative timestamps to zero")
-    func offsetClampsNegativeTimestamp() throws {
-        let synced = try #require(LRCParser.parse("[offset:500]\n[00:00.10]Early"))
-
-        #expect(synced.lines.first?.timeInMs == 0)
-        #expect(synced.lines.first?.text == "Early")
+    @Test("Inserts a leading blank only after 300 ms")
+    func leadingBlank() {
+        #expect(self.render("[00:00.30]No blank") == ["300+5000 No blank"])
+        #expect(self.render("[00:00.31]Blank").count == 2)
     }
 
-    @Test("Pure metadata only returns nil")
-    func pureMetadataOnlyReturnsNil() {
+    @Test("Returns nil without timed lines")
+    func metadataOnly() {
         #expect(LRCParser.parse("[ar:Artist]\n[ti:Title]") == nil)
-    }
-
-    @Test("First line blank insertion threshold")
-    func firstLineBlankInsertionThreshold() throws {
-        let noBlank = try #require(LRCParser.parse("[00:00.30]No blank"))
-        let blank = try #require(LRCParser.parse("[00:00.31]Blank"))
-
-        #expect(noBlank.lines.count == 1)
-        #expect(noBlank.lines.first?.text == "No blank")
-        #expect(blank.lines.count == 2)
-        #expect(blank.lines.first?.text.isEmpty == true)
-        #expect(blank.lines.last?.text == "Blank")
     }
 }

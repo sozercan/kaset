@@ -19,9 +19,9 @@ Kaset currently has no way to report listening activity to external services. Us
 
 Implement scrobbling with three layers:
 
-1. **`ScrobbleServiceProtocol`** — A protocol that defines the contract for any scrobbling backend (authenticate, now playing, scrobble, validate session). `LastFMService` is the first conforming implementation.
+1. **`ScrobbleServiceProtocol`** — A protocol that defines the contract for any scrobbling backend (authenticate, restore session, now playing, scrobble). `LastFMService` is the first conforming implementation.
 
-2. **`ScrobblingCoordinator`** — An `@MainActor @Observable` service that polls `PlayerService` (matching the `NotificationService` polling pattern at 500ms intervals), tracks accumulated play time, detects track changes, and triggers scrobbles when thresholds are met.
+2. **`ScrobblingCoordinator`** — An `@MainActor @Observable` service that observes `PlayerService`, records each track's playback as a history of played spans and seeks (`PlaybackHistory`), and recomputes the scrobbles owed from that history: one per qualifying play for a regular track, or one per qualifying entry credit for a mix. Each scrobble has a stable key, so recomputing never enqueues a play twice.
 
 3. **`ScrobbleQueue`** — A persistent JSON queue (`~/Library/Application Support/Kaset/scrobble-queue.json`) that ensures every scrobble is written to disk before network submission.
 
@@ -66,11 +66,10 @@ Session keys are stored in macOS Keychain using the Security framework (`kSecCla
 - **Accurate tracking** — Accumulated play time prevents inflated scrobbles
 - **Extensible** — Protocol-based design makes adding ListenBrainz straightforward
 - **Testable** — `ScrobbleServiceProtocol` enables mocking; queue uses injectable directories
-- **Consistent patterns** — Follows existing `NotificationService` polling and `@MainActor @Observable` patterns
+- **Consistent patterns** — Follows the `@MainActor @Observable` service pattern
 
 ### Negative
 - **Worker dependency** — Requires a deployed Cloudflare Worker (adds operational overhead)
-- **Polling overhead** — 500ms polling adds minimal CPU usage (same as existing `NotificationService`)
 - **Keychain complexity** — Direct Security framework usage is more complex than UserDefaults
 
 ### Neutral

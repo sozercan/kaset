@@ -1,44 +1,30 @@
 import SwiftUI
 
-struct ArtistDetailView: View { // swiftlint:disable:this type_body_length
+struct ArtistDetailView: View {
     let artist: Artist
-    @State var viewModel: ArtistDetailViewModel
+    @State private var viewModel: ArtistDetailViewModel
     @Environment(PlayerService.self) private var playerService
-    @Environment(AuthService.self) private var authService
 
     init(artist: Artist, viewModel: ArtistDetailViewModel) {
         self.artist = artist
-        _viewModel = State(initialValue: viewModel)
+        self._viewModel = State(initialValue: viewModel)
     }
 
     var body: some View {
-        Group {
-            switch self.viewModel.loadingState {
-            case .idle, .loading:
-                LoadingView(String(localized: "Loading artist..."))
-            case .loaded, .loadingMore:
-                if let detail = viewModel.artistDetail {
-                    self.contentView(detail)
-                } else {
-                    ErrorView(title: String(localized: "Unable to load artist"), message: String(localized: "Artist not found")) {
-                        Task { await self.viewModel.load() }
-                    }
-                }
-            case let .error(error):
-                ErrorView(error: error) {
-                    Task { await self.viewModel.load() }
-                }
+        FeedStateView(state: self.viewModel.loadingState, requiresConnection: false, retry: self.reload) {
+            LoadingView(String(localized: "Loading artist..."))
+        } content: {
+            if let detail = self.viewModel.artistDetail {
+                self.content(detail)
+            } else {
+                ErrorView(title: String(localized: "Unable to load artist"), message: String(localized: "Artist not found"), retryAction: self.reload)
             }
         }
         .accentBackground(from: self.viewModel.artistDetail?.thumbnailURL?.highQualityThumbnailURL)
         .navigationTitle(self.artist.name)
         .toolbarBackgroundVisibility(.hidden, for: .automatic)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if case .error = self.viewModel.loadingState {} else {
-                PlayerBar()
-                    .environment(\.playerBarCurrentArtistID, self.artist.id)
-            }
-        }
+        .playerBarInset(hiddenOn: self.viewModel.loadingState)
+        .environment(\.playerBarCurrentArtistID, self.artist.id)
         .task {
             if self.viewModel.loadingState == .idle {
                 await self.viewModel.load()
@@ -49,59 +35,34 @@ struct ArtistDetailView: View { // swiftlint:disable:this type_body_length
         }
     }
 
-    private func contentView(_ detail: ArtistDetail) -> some View {
+    private func reload() {
+        Task { await self.viewModel.load() }
+    }
+
+    private func content(_ detail: ArtistDetail) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                self.headerView(detail)
-                    .padding(.horizontal, DetailContentLayout.horizontalInset)
-
-                Divider()
-                    .padding(.horizontal, DetailContentLayout.horizontalInset)
-
-                if !detail.songs.isEmpty {
-                    self.songsSection()
-                        .padding(.horizontal, DetailContentLayout.horizontalInset)
+                Group {
+                    ArtistHeaderView(detail: detail, viewModel: self.viewModel)
+                    Divider()
+                    if !detail.songs.isEmpty {
+                        ArtistTopSongsSection(detail: detail, viewModel: self.viewModel)
+                    }
                 }
-
+                .padding(.horizontal, DetailContentLayout.horizontalInset)
                 if !detail.episodes.isEmpty {
-                    self.episodesSection(detail.episodes)
+                    self.episodesShelf(detail)
                 }
-
-                if !detail.orderedSections.isEmpty {
-                    ForEach(detail.orderedSections) { section in
-                        switch section.content {
-                        case let .albums(albums):
-                            self.albumsSection(
-                                albums,
-                                title: section.title,
-                                shelfKind: self.albumShelfKind(for: section.title)
-                            )
-                        case let .artists(artists):
-                            self.artistsSection(artists, title: section.title)
-                        case let .playlists(playlists):
-                            self.playlistsSection(playlists, title: section.title)
-                        }
-                    }
-                } else {
-                    if !detail.albums.isEmpty {
-                        self.albumsSection(detail.albums)
-                    }
-
-                    if !detail.singles.isEmpty {
-                        self.singlesSection(detail.singles)
-                    }
-
-                    if !detail.playlistsByArtist.isEmpty {
-                        self.playlistsByArtistSection(detail.playlistsByArtist)
-                    }
-
-                    if !detail.relatedArtists.isEmpty {
-                        self.relatedArtistsSection(detail.relatedArtists)
-                    }
+                ForEach(detail.orderedSections) { section in
+                    self.section(section, detail: detail)
                 }
-
                 if !detail.podcasts.isEmpty {
-                    self.podcastsSection(detail.podcasts)
+                    self.shelf(detail, title: "Podcasts", kind: .podcasts, items: detail.podcasts) { show in
+                        NavigationLink(value: show) {
+                            MediaCard(title: show.title, thumbnailURL: show.thumbnailURL, placeholder: "mic")
+                        }
+                        .contextMenu { PodcastShowContextMenu(show: show) }
+                    }
                 }
             }
             .padding(.vertical, 24)
@@ -109,781 +70,74 @@ struct ArtistDetailView: View { // swiftlint:disable:this type_body_length
         .topFade(style: .contentMask)
     }
 
-    private func headerView(_ detail: ArtistDetail) -> some View {
-        HStack(alignment: .top, spacing: 20) {
-            CachedAsyncImage(url: detail.thumbnailURL?.highQualityThumbnailURL, targetSize: CGSize(width: 180, height: 180)) { image in
-                image
-                    .resizable()
-                    .scaledToFill()
-            } placeholder: {
-                Rectangle()
-                    .fill(.quaternary)
-                    .overlay {
-                        Image(systemName: "person.fill")
-                            .font(.system(size: 40))
-                            .foregroundStyle(.secondary)
-                    }
-            }
-            .frame(width: 180, height: 180)
-            .clipShape(.circle)
-
-            VStack(alignment: .leading, spacing: 8) {
-                if let headerTypeLabel = self.headerTypeLabel(for: detail) {
-                    Text(headerTypeLabel)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .textCase(.uppercase)
-                }
-
-                Text(detail.name)
-                    .font(.title)
-                    .fontWeight(.bold)
-
-                if let monthlyAudience = detail.monthlyAudience {
-                    Text(monthlyAudience)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
-
-                if let description = detail.description, !description.isEmpty {
-                    Text(description)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(3)
-                }
-
-                Spacer()
-
-                HStack(spacing: 12) {
-                    if detail.profileKind == .artist {
-                        Button {
-                            let intent = self.playerService.beginMusicPlaybackIntent()
-                            Task {
-                                await self.shuffleAllSongs(intent: intent)
-                            }
-                        } label: {
-                            Label(String(localized: "Shuffle"), systemImage: "shuffle")
-                        }
-                        .buttonStyle(.bordered)
-                        .controlSize(.large)
-                        .disabled(detail.songs.isEmpty && !detail.hasMoreSongs)
-                    }
-
-                    if let mixPlaylistId = detail.mixPlaylistId {
-                        Button {
-                            self.playMix(playlistId: mixPlaylistId, startVideoId: nil)
-                        } label: {
-                            Label(String(localized: "Mix"), systemImage: "play.circle")
-                        }
-                        .buttonStyle(.bordered)
-                        .controlSize(.large)
-                    }
-
-                    if detail.channelId != nil, self.hasPersonalAccount {
-                        self.subscribeButton(detail)
-                    }
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-    }
-
-    private func subscribeButtonText(_ detail: ArtistDetail) -> String {
-        let baseText = detail.isSubscribed
-            ? (detail.subscribedButtonText ?? String(localized: "Subscribed"))
-            : (detail.unsubscribedButtonText ?? String(localized: "Subscribe"))
-
-        if let subscriberCount = detail.subscriberCount, !subscriberCount.isEmpty {
-            return "\(baseText) \(subscriberCount)"
-        }
-        return baseText
-    }
-
-    private func headerTypeLabel(for detail: ArtistDetail) -> String? {
-        switch detail.profileKind {
-        case .artist:
-            String(localized: "Artist")
-        case .profile:
-            String(localized: "Profile")
-        case .unknown:
-            nil
-        }
-    }
-
-    @ViewBuilder
-    private func subscribeButton(_ detail: ArtistDetail) -> some View {
-        if detail.isSubscribed {
-            Button {
-                HapticService.toggle()
-                Task {
-                    await self.viewModel.toggleSubscription()
-                }
-            } label: {
-                if self.viewModel.isSubscribing {
-                    ProgressView()
-                        .controlSize(.small)
-                        .frame(width: 16, height: 16)
-                } else {
-                    Text(self.subscribeButtonText(detail))
-                }
-            }
-            .buttonStyle(.bordered)
-            .controlSize(.large)
-            .disabled(self.viewModel.isSubscribing)
-        } else {
-            Button {
-                HapticService.toggle()
-                Task {
-                    await self.viewModel.toggleSubscription()
-                }
-            } label: {
-                if self.viewModel.isSubscribing {
-                    ProgressView()
-                        .controlSize(.small)
-                        .frame(width: 16, height: 16)
-                } else {
-                    Text(self.subscribeButtonText(detail))
-                }
-            }
-            .compatGlassProminentButton()
-            .controlSize(.large)
-            .disabled(self.viewModel.isSubscribing)
-        }
-    }
-
-    private func songsSection() -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text(self.viewModel.artistDetail?.songsSectionTitle ?? String(localized: "Top songs"))
-                    .font(.title2)
-                    .fontWeight(.semibold)
-
-                Spacer()
-
-                if self.viewModel.hasMoreSongs, let detail = viewModel.artistDetail {
-                    NavigationLink(value: TopSongsDestination(
-                        artistId: detail.id,
-                        artistName: detail.name,
-                        title: detail.songsSectionTitle ?? String(localized: "Top songs"),
-                        songs: detail.songs,
-                        songsBrowseId: detail.songsBrowseId,
-                        songsParams: detail.songsParams
-                    )) {
-                        Text(String(localized: "See all"))
-                            .font(.subheadline)
-                    }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(Color.accentColor)
-                }
-            }
-
-            VStack(spacing: 0) {
-                ForEach(Array(self.viewModel.displayedSongs.enumerated()), id: \.offset) { index, song in
-                    self.topSongRow(song, index: index)
-
-                    if index < self.viewModel.displayedSongs.count - 1 {
-                        Divider()
-                            .padding(.leading, 44)
-                    }
-                }
-            }
-        }
-    }
-
-    private func topSongRow(_ song: Song, index: Int) -> some View {
-        HoverObservingRow { isHovered in
-            Button {
-                self.playTopSong(song, displayedIndex: index)
-            } label: {
-                HStack(spacing: 12) {
-                    SongThumbnailView(song: song, size: 40, cornerRadius: 4)
-
-                    HStack(spacing: 6) {
-                        Text(song.title)
-                            .font(.system(size: 14))
-                            .foregroundStyle(.primary)
-                            .lineLimit(1)
-                        if song.isExplicit == true {
-                            ExplicitBadge()
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-
-                    Text(song.artistsDisplay)
-                        .font(.system(size: 14))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .frame(width: 150, alignment: .leading)
-
-                    if let album = song.album {
-                        Text(album.title)
-                            .font(.system(size: 14))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                            .frame(width: 150, alignment: .leading)
-                    } else {
-                        Text(String(localized: ""))
-                            .frame(width: 150, alignment: .leading)
-                    }
-
-                    LikeButton(song: song, isRowHovered: isHovered, allowsActions: self.hasPersonalAccount)
-
-                    Text(song.durationDisplay)
-                        .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 50, alignment: .trailing)
-                }
-                .padding(.vertical, 8)
-                .padding(.horizontal, 4)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-        }
-        .contextMenu {
-            SongContextMenu(
-                song: song,
-                client: self.viewModel.client,
-                play: { self.playTopSong(song, displayedIndex: index) },
-                showsGoToArtist: false
-            )
-        }
-    }
-
-    private func playTopSong(_ song: Song, displayedIndex: Int) {
-        let intent = self.playerService.beginMusicPlaybackIntent()
-        let exactOrdinal = self.viewModel.displayedSongs
-            .prefix(displayedIndex)
-            .count(where: { $0.id == song.id && $0.videoId == song.videoId })
-        let videoOrdinal = self.viewModel.displayedSongs
-            .prefix(displayedIndex)
-            .count(where: { $0.videoId == song.videoId })
-        Task {
-            let allSongs = await self.viewModel.getAllSongs()
-            guard self.playerService.acceptsMusicPlaybackIntent(intent) else { return }
-            let exactMatches = allSongs.indices.filter {
-                allSongs[$0].id == song.id && allSongs[$0].videoId == song.videoId
-            }
-            let videoMatches = allSongs.indices.filter { allSongs[$0].videoId == song.videoId }
-            let startIndex = exactMatches[safe: exactOrdinal]
-                ?? videoMatches[safe: videoOrdinal]
-                ?? (allSongs.indices.contains(displayedIndex) ? displayedIndex : 0)
-            await self.playerService.playQueue(
-                allSongs,
-                startingAt: startIndex,
-                deferringSmartShuffleFill: false,
-                intent: intent
-            )
-        }
-    }
-
-    private func albumsSection(
-        _ albums: [Album],
-        title: String = "Albums",
-        shelfKind: ArtistShelfKind = .albums
-    ) -> some View {
-        CarouselShelfSection(
-            accessibilityLabel: title,
-            items: albums,
-            contentInset: DetailContentLayout.horizontalInset
-        ) {
-            self.sectionHeader(title: title, shelfKind: shelfKind)
-        } itemContent: { album in
-            NavigationLink(value: self.playlistFromAlbum(album)) {
-                self.albumCard(album)
-            }
-            .buttonStyle(.plain)
-            .contextMenu {
-                AlbumContextMenu(album: album, client: self.viewModel.client)
-            }
-        }
-    }
-
-    private func playlistsSection(_ playlists: [Playlist], title: String) -> some View {
-        CarouselShelfSection(
-            accessibilityLabel: title,
-            items: playlists,
-            contentInset: DetailContentLayout.horizontalInset
-        ) {
-            self.sectionHeader(title: title, shelfKind: .playlistsByArtist)
-        } itemContent: { playlist in
-            NavigationLink(value: playlist) {
-                self.playlistCard(playlist)
-            }
-            .buttonStyle(.plain)
-            .contextMenu {
-                PlaylistContextMenu(playlist: playlist, client: self.viewModel.client)
-            }
-        }
-    }
-
-    private func artistsSection(_ artists: [Artist], title: String) -> some View {
-        CarouselShelfSection(
-            accessibilityLabel: title,
-            items: artists,
-            contentInset: DetailContentLayout.horizontalInset
-        ) {
-            self.sectionHeader(title: title, shelfKind: .relatedArtists)
-        } itemContent: { artist in
-            NavigationLink(value: artist) {
-                self.artistCard(artist)
-            }
-            .buttonStyle(.plain)
-            .contextMenu {
-                ArtistContextMenu(artist: artist)
-            }
-        }
-    }
-
-    private func playlistFromAlbum(_ album: Album) -> Playlist {
-        Playlist(
-            id: album.id,
-            title: album.title,
-            description: nil,
-            thumbnailURL: album.thumbnailURL,
-            trackCount: album.trackCount,
-            author: Artist.inline(name: album.artistsDisplay, namespace: "album-artist")
-        )
-    }
-
-    private func albumCard(_ album: Album) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            CachedAsyncImage(url: album.thumbnailURL?.highQualityThumbnailURL, targetSize: CGSize(width: 140, height: 140)) { image in
-                image
-                    .resizable()
-                    .scaledToFill()
-            } placeholder: {
-                Rectangle()
-                    .fill(.quaternary)
-                    .overlay {
-                        Image(systemName: "square.stack")
-                            .font(.largeTitle)
-                            .foregroundStyle(.secondary)
-                    }
-            }
-            .frame(width: 140, height: 140)
-            .clipShape(.rect(cornerRadius: 8))
-
-            Text(album.title)
-                .font(.system(size: 12, weight: .medium))
-                .lineLimit(2)
-                .multilineTextAlignment(.leading)
-                .frame(width: 140, alignment: .leading)
-
-            if let year = album.year {
-                Text(year)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 140, alignment: .leading)
-            }
-        }
-    }
-
-    private func playlistCard(_ playlist: Playlist) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            CachedAsyncImage(url: playlist.thumbnailURL?.highQualityThumbnailURL, targetSize: CGSize(width: 140, height: 140)) { image in
-                image
-                    .resizable()
-                    .scaledToFill()
-            } placeholder: {
-                Rectangle()
-                    .fill(.quaternary)
-                    .overlay {
-                        Image(systemName: "music.note.list")
-                            .font(.largeTitle)
-                            .foregroundStyle(.secondary)
-                    }
-            }
-            .frame(width: 140, height: 140)
-            .clipShape(.rect(cornerRadius: 8))
-
-            Text(playlist.title)
-                .font(.system(size: 12, weight: .medium))
-                .lineLimit(2)
-                .multilineTextAlignment(.leading)
-                .frame(width: 140, alignment: .leading)
-
-            if let authorName = playlist.author?.name, !authorName.isEmpty {
-                Text(authorName)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .frame(width: 140, alignment: .leading)
-            } else if let trackCount = playlist.trackCount {
-                Text(trackCount == 1 ? "1 song" : "\(trackCount) songs")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 140, alignment: .leading)
-            }
-        }
-    }
-
-    private func artistCard(_ artist: Artist) -> some View {
-        VStack(alignment: .center, spacing: 8) {
-            CachedAsyncImage(url: artist.thumbnailURL?.highQualityThumbnailURL, targetSize: CGSize(width: 140, height: 140)) { image in
-                image
-                    .resizable()
-                    .scaledToFill()
-            } placeholder: {
-                Rectangle()
-                    .fill(.quaternary)
-                    .overlay {
-                        Image(systemName: "person.fill")
-                            .font(.largeTitle)
-                            .foregroundStyle(.secondary)
-                    }
-            }
-            .frame(width: 140, height: 140)
-            .clipShape(.circle)
-
-            Text(artist.name)
-                .font(.system(size: 12, weight: .medium))
-                .lineLimit(2)
-                .multilineTextAlignment(.center)
-                .frame(width: 140, alignment: .center)
-
-            if let subtitle = artist.subtitle {
-                Text(subtitle)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.center)
-                    .frame(width: 140, alignment: .center)
-            }
-        }
-    }
-
-    private func playMix(playlistId: String, startVideoId: String?) {
-        let intent = self.playerService.beginMusicPlaybackIntent()
-        Task {
-            await self.playerService.playWithMix(
-                playlistId: playlistId,
-                startVideoId: startVideoId,
-                intent: intent
-            )
-        }
-    }
-
-    private func playAll(_ songs: [Song]) {
-        guard !songs.isEmpty else { return }
-        let intent = self.playerService.beginMusicPlaybackIntent()
-        Task {
-            await self.playerService.playQueue(
-                songs,
-                startingAt: 0,
-                deferringSmartShuffleFill: false,
-                intent: intent
-            )
-        }
-    }
-
-    private func shuffleAllSongs(intent: MusicPlaybackIntent) async {
-        let allSongs = await self.viewModel.getAllSongs()
-        guard !allSongs.isEmpty,
-              self.playerService.acceptsMusicPlaybackIntent(intent)
-        else { return }
-        let shuffledSongs = allSongs.shuffled()
-        await self.playerService.playQueue(
-            shuffledSongs,
-            startingAt: 0,
-            deferringSmartShuffleFill: false,
-            intent: intent
-        )
-    }
-
-    private func episodesSection(_ episodes: [ArtistEpisode]) -> some View {
-        CarouselShelfSection(
-            accessibilityLabel: String(localized: "Latest episodes"),
-            items: episodes,
-            contentInset: DetailContentLayout.horizontalInset
-        ) {
-            self.sectionHeader(title: "Latest episodes", shelfKind: .episodes)
-        } itemContent: { episode in
+    private func episodesShelf(_ detail: ArtistDetail) -> some View {
+        self.shelf(detail, title: "Latest episodes", kind: .episodes, items: detail.episodes) { episode in
             Button {
                 let intent = self.playerService.beginMusicPlaybackIntent()
-                Task {
-                    await self.playerService.playEpisode(episode, intent: intent)
-                }
+                Task { await self.playerService.playEpisode(episode, intent: intent) }
             } label: {
-                self.episodeCard(episode)
-            }
-            .buttonStyle(.plain)
-        }
-    }
-
-    private func episodeCard(_ episode: ArtistEpisode) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ZStack(alignment: .topLeading) {
-                CachedAsyncImage(url: episode.thumbnailURL?.highQualityThumbnailURL, targetSize: CGSize(width: 220, height: 124)) { image in
-                    image
-                        .resizable()
-                        .scaledToFill()
-                } placeholder: {
-                    Rectangle()
-                        .fill(.quaternary)
-                        .overlay {
-                            Image(systemName: "play.rectangle")
-                                .font(.largeTitle)
-                                .foregroundStyle(.secondary)
-                        }
-                }
-                .frame(width: 220, height: 124)
-                .clipShape(.rect(cornerRadius: 8))
-
-                if episode.isLive {
-                    HStack(spacing: 4) {
-                        Circle()
-                            .fill(.white)
-                            .frame(width: 6, height: 6)
-                        Text("LIVE", comment: "Live badge on artist episode card")
-                            .font(.system(size: 10, weight: .bold))
-                            .foregroundStyle(.white)
-                            .tracking(0.5)
-                    }
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(.red, in: .capsule)
-                    .padding(8)
-                }
-            }
-
-            Text(episode.title)
-                .font(.system(size: 12, weight: .medium))
-                .lineLimit(2)
-                .multilineTextAlignment(.leading)
-                .frame(width: 220, alignment: .leading)
-
-            if let subtitle = episode.subtitle {
-                Text(subtitle)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 220, alignment: .leading)
-            }
-        }
-    }
-
-    private func singlesSection(_ singles: [Album]) -> some View {
-        CarouselShelfSection(
-            accessibilityLabel: String(localized: "Singles & EPs"),
-            items: singles,
-            contentInset: DetailContentLayout.horizontalInset
-        ) {
-            self.sectionHeader(title: "Singles & EPs", shelfKind: .singles)
-        } itemContent: { album in
-            NavigationLink(value: self.playlistFromAlbum(album)) {
-                self.albumCard(album)
-            }
-            .buttonStyle(.plain)
-            .contextMenu {
-                AlbumContextMenu(album: album, client: self.viewModel.client)
-            }
-        }
-    }
-
-    private func playlistsByArtistSection(_ playlists: [Playlist]) -> some View {
-        CarouselShelfSection(
-            accessibilityLabel: String(localized: "Playlists"),
-            items: playlists,
-            contentInset: DetailContentLayout.horizontalInset
-        ) {
-            self.sectionHeader(title: "Playlists", shelfKind: .playlistsByArtist)
-        } itemContent: { playlist in
-            NavigationLink(value: playlist) {
-                VStack(alignment: .leading, spacing: 8) {
-                    CachedAsyncImage(url: playlist.thumbnailURL?.highQualityThumbnailURL, targetSize: CGSize(width: 140, height: 140)) { image in
-                        image
-                            .resizable()
-                            .scaledToFill()
-                    } placeholder: {
-                        Rectangle()
-                            .fill(.quaternary)
-                            .overlay {
-                                Image(systemName: "music.note.list")
-                                    .font(.largeTitle)
-                                    .foregroundStyle(.secondary)
-                            }
-                    }
-                    .frame(width: 140, height: 140)
-                    .clipShape(.rect(cornerRadius: 8))
-
-                    Text(playlist.title)
-                        .font(.system(size: 12, weight: .medium))
-                        .lineLimit(2)
-                        .multilineTextAlignment(.leading)
-                        .frame(width: 140, alignment: .leading)
-                }
-            }
-            .buttonStyle(.plain)
-            .contextMenu {
-                PlaylistContextMenu(playlist: playlist, client: self.viewModel.client)
-            }
-        }
-    }
-
-    private func podcastsSection(_ podcasts: [PodcastShow]) -> some View {
-        CarouselShelfSection(
-            accessibilityLabel: String(localized: "Podcasts"),
-            items: podcasts,
-            contentInset: DetailContentLayout.horizontalInset
-        ) {
-            self.sectionHeader(title: "Podcasts", shelfKind: .podcasts)
-        } itemContent: { show in
-            NavigationLink(value: show) {
-                self.podcastCard(show)
-            }
-            .buttonStyle(.plain)
-            .contextMenu {
-                PodcastShowContextMenu(show: show)
-            }
-        }
-    }
-
-    private func podcastCard(_ show: PodcastShow) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            CachedAsyncImage(url: show.thumbnailURL?.highQualityThumbnailURL, targetSize: CGSize(width: 140, height: 140)) { image in
-                image
-                    .resizable()
-                    .scaledToFill()
-            } placeholder: {
-                Rectangle()
-                    .fill(.quaternary)
-                    .overlay {
-                        Image(systemName: "mic")
-                            .font(.largeTitle)
-                            .foregroundStyle(.secondary)
-                    }
-            }
-            .frame(width: 140, height: 140)
-            .clipShape(.rect(cornerRadius: 8))
-
-            Text(show.title)
-                .font(.system(size: 12, weight: .medium))
-                .lineLimit(2)
-                .multilineTextAlignment(.leading)
-                .frame(width: 140, alignment: .leading)
-        }
-    }
-
-    private func relatedArtistsSection(_ artists: [Artist]) -> some View {
-        CarouselShelfSection(
-            accessibilityLabel: String(localized: "Fans might also like"),
-            items: artists,
-            contentInset: DetailContentLayout.horizontalInset
-        ) {
-            self.sectionHeader(title: "Fans might also like", shelfKind: .relatedArtists)
-        } itemContent: { artist in
-            NavigationLink(value: artist) {
-                self.relatedArtistCard(artist)
-            }
-            .buttonStyle(.plain)
-            .contextMenu {
-                ArtistContextMenu(artist: artist)
-            }
-        }
-    }
-
-    private func relatedArtistCard(_ artist: Artist) -> some View {
-        VStack(alignment: .center, spacing: 8) {
-            CachedAsyncImage(url: artist.thumbnailURL?.highQualityThumbnailURL, targetSize: CGSize(width: 120, height: 120)) { image in
-                image
-                    .resizable()
-                    .scaledToFill()
-            } placeholder: {
-                Rectangle()
-                    .fill(.quaternary)
-                    .overlay {
-                        Image(systemName: "person.fill")
-                            .font(.largeTitle)
-                            .foregroundStyle(.secondary)
-                    }
-            }
-            .frame(width: 120, height: 120)
-            .clipShape(.circle)
-
-            Text(artist.name)
-                .font(.system(size: 12, weight: .medium))
-                .lineLimit(2)
-                .multilineTextAlignment(.center)
-                .frame(width: 120, alignment: .center)
-        }
-    }
-
-    private func albumShelfKind(for title: String) -> ArtistShelfKind {
-        let lowercasedTitle = title.lowercased()
-        return lowercasedTitle.contains("single")
-            || lowercasedTitle.contains(" ep")
-            || lowercasedTitle.hasPrefix("ep")
-            ? .singles
-            : .albums
-    }
-
-    private var hasPersonalAccount: Bool {
-        self.authService.hasPersonalAccount
-    }
-
-    private func sectionHeader(title: String, shelfKind: ArtistShelfKind) -> some View {
-        HStack {
-            Text(LocalizedStringKey(title))
-                .font(.title2)
-                .fontWeight(.semibold)
-
-            Spacer()
-
-            if let detail = viewModel.artistDetail,
-               let more = detail.moreEndpoints[shelfKind]
-            {
-                self.seeAllLink(more: more, sectionTitle: title, artistName: detail.name)
+                MediaCard(
+                    title: episode.title,
+                    subtitle: episode.subtitle,
+                    thumbnailURL: episode.thumbnailURL,
+                    placeholder: "play.rectangle",
+                    size: CGSize(width: 220, height: 124),
+                    isLive: episode.isLive
+                )
             }
         }
     }
 
     @ViewBuilder
-    private func seeAllLink(
-        more: ShelfMoreEndpoint,
-        sectionTitle: String,
-        artistName: String
-    ) -> some View {
-        switch more.pageType {
-        case .playlist:
-            NavigationLink(value: Playlist(
-                id: more.browseId,
-                title: sectionTitle,
-                description: nil,
-                thumbnailURL: nil,
-                trackCount: nil,
-                author: Artist.inline(name: artistName, namespace: "playlist-author")
-            )) {
-                Text(String(localized: "See all")).font(.subheadline)
+    private func section(_ section: ArtistDetailSection, detail: ArtistDetail) -> some View {
+        switch section.content {
+        case let .albums(albums):
+            self.shelf(detail, title: section.title, kind: Self.albumShelfKind(for: section.title), items: albums) { album in
+                NavigationLink(value: album.detailPlaylist()) {
+                    MediaCard(title: album.title, subtitle: album.year, thumbnailURL: album.thumbnailURL, placeholder: "square.stack")
+                }
+                .contextMenu { AlbumContextMenu(album: album, client: self.viewModel.client) }
             }
-            .buttonStyle(.plain)
-            .foregroundStyle(Color.accentColor)
-        case .artist, .discography:
-            NavigationLink(value: ArtistSeeAllDestination(
-                artistName: artistName,
-                sectionTitle: sectionTitle,
-                endpoint: more
-            )) {
-                Text(String(localized: "See all")).font(.subheadline)
+        case let .artists(artists):
+            self.shelf(detail, title: section.title, kind: .relatedArtists, items: artists) { artist in
+                NavigationLink(value: artist) {
+                    MediaCard(title: artist.name, subtitle: artist.subtitle, thumbnailURL: artist.thumbnailURL, placeholder: "person.fill", isCircular: true)
+                }
+                .contextMenu { ArtistContextMenu(artist: artist) }
             }
-            .buttonStyle(.plain)
-            .foregroundStyle(Color.accentColor)
+        case let .playlists(playlists):
+            self.shelf(detail, title: section.title, kind: .playlistsByArtist, items: playlists) { playlist in
+                NavigationLink(value: playlist) {
+                    MediaCard(title: playlist.title, subtitle: Self.subtitle(for: playlist), thumbnailURL: playlist.thumbnailURL, placeholder: "music.note.list")
+                }
+                .contextMenu { PlaylistContextMenu(playlist: playlist, client: self.viewModel.client) }
+            }
         }
     }
-}
 
-#Preview {
-    let artist = Artist(
-        id: "test",
-        name: "Test Artist",
-        thumbnailURL: nil
-    )
-    let authService = AuthService()
-    let client = YTMusicClient(authService: authService, webKitManager: .shared)
-    ArtistDetailView(
-        artist: artist,
-        viewModel: ArtistDetailViewModel(
-            artist: artist,
-            client: client
-        )
-    )
-    .environment(PlayerService())
+    private func shelf<Item: Identifiable>(
+        _ detail: ArtistDetail,
+        title: String,
+        kind: ArtistShelfKind,
+        items: [Item],
+        @ViewBuilder card: @escaping (Item) -> some View
+    ) -> some View {
+        CarouselShelfSection(accessibilityLabel: String(localized: String.LocalizationValue(title)), items: items, contentInset: DetailContentLayout.horizontalInset) {
+            ArtistShelfHeader(title: title, artistName: detail.name, more: detail.moreEndpoints[kind])
+        } itemContent: { item in
+            card(item).buttonStyle(.plain)
+        }
+    }
+
+    private static func subtitle(for playlist: Playlist) -> String? {
+        if let author = playlist.author?.name, !author.isEmpty {
+            return author
+        }
+        return playlist.trackCount.map { $0 == 1 ? String(localized: "1 song") : String(localized: "\($0) songs") }
+    }
+
+    private static func albumShelfKind(for title: String) -> ArtistShelfKind {
+        let title = title.lowercased()
+        return title.contains("single") || title.contains(" ep") || title.hasPrefix("ep") ? .singles : .albums
+    }
 }

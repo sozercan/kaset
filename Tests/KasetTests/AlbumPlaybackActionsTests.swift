@@ -68,13 +68,13 @@ struct AlbumPlaybackActionsTests {
             videoId: "replacement"
         )
         await self.playerService.playQueue([replacement], startingAt: 0)
-        let replacementEntryIDs = self.playerService.queueEntryIDs
+        let replacementEntryIDs = self.playerService.queueEntries.map(\.id)
 
         await releaseRequest.open()
         await albumTask.value
 
         #expect(self.playerService.queue == [replacement])
-        #expect(self.playerService.queueEntryIDs == replacementEntryIDs)
+        #expect(self.playerService.queueEntries.map(\.id) == replacementEntryIDs)
         #expect(self.playerService.currentTrack?.videoId == replacement.videoId)
     }
 
@@ -109,13 +109,13 @@ struct AlbumPlaybackActionsTests {
             videoId: "replacement"
         )
         await self.playerService.playQueue([replacement], startingAt: 0)
-        let replacementEntryIDs = self.playerService.queueEntryIDs
+        let replacementEntryIDs = self.playerService.queueEntries.map(\.id)
 
         await releaseRequest.open()
         await additionTask.value
 
         #expect(self.playerService.queue == [replacement])
-        #expect(self.playerService.queueEntryIDs == replacementEntryIDs)
+        #expect(self.playerService.queueEntries.map(\.id) == replacementEntryIDs)
     }
 
     @Test("Pausing does not cancel a pending album addition")

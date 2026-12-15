@@ -1,76 +1,18 @@
 import SwiftUI
 
-struct SongThumbnailSource: Equatable {
-    struct PrimaryFailureKey: Equatable {
-        let videoId: String
-        let url: URL
-    }
-
-    let videoId: String
-    let primaryURL: URL?
-    let fallbackURL: URL?
-
-    var primaryFailureKey: PrimaryFailureKey? {
-        guard let primaryURL, let fallbackURL, primaryURL != fallbackURL else { return nil }
-        return PrimaryFailureKey(videoId: self.videoId, url: primaryURL)
-    }
-
-    func activeURL(failedPrimaryKey: PrimaryFailureKey?) -> URL? {
-        if failedPrimaryKey == self.primaryFailureKey {
-            return self.fallbackURL
-        }
-        return self.primaryURL ?? self.fallbackURL
-    }
-}
-
 struct SongThumbnailView: View {
     let song: Song
     var size: CGFloat = 48
     var cornerRadius: CGFloat = 6
 
-    @State private var failedPrimaryKey: SongThumbnailSource.PrimaryFailureKey?
-
-    private var primaryURL: URL? {
-        self.song.thumbnailURL?.highQualityThumbnailURL
-    }
-
-    private var fallbackURL: URL? {
-        self.song.fallbackThumbnailURL
-    }
-
-    private var thumbnailSource: SongThumbnailSource {
-        SongThumbnailSource(
-            videoId: self.song.videoId,
-            primaryURL: self.primaryURL,
-            fallbackURL: self.fallbackURL
-        )
-    }
-
-    private var activeURL: URL? {
-        self.thumbnailSource.activeURL(failedPrimaryKey: self.failedPrimaryKey)
-    }
-
-    private var failureHandler: (@MainActor () -> Void)? {
-        let source = self.thumbnailSource
-
-        guard self.activeURL == source.primaryURL,
-              let primaryFailureKey = source.primaryFailureKey
-        else {
-            return nil
-        }
-
-        return {
-            self.failedPrimaryKey = primaryFailureKey
-        }
-    }
-
-    private var targetSize: CGSize {
-        let dimension = max(self.size, 1)
-        return CGSize(width: dimension, height: dimension)
-    }
+    @State private var failedURL: URL?
 
     var body: some View {
-        CachedAsyncImage(url: self.activeURL, targetSize: self.targetSize, onFailure: self.failureHandler) { image in
+        CachedAsyncImage(
+            url: self.activeURL,
+            targetSize: CGSize(width: max(self.size, 1), height: max(self.size, 1)),
+            onFailure: self.failureHandler
+        ) { image in
             image
                 .resizable()
                 .scaledToFill()
@@ -84,5 +26,25 @@ struct SongThumbnailView: View {
         }
         .frame(width: self.size, height: self.size)
         .clipShape(.rect(cornerRadius: self.cornerRadius))
+    }
+
+    private var primaryURL: URL? {
+        self.song.thumbnailURL?.highQualityThumbnailURL
+    }
+
+    private var activeURL: URL? {
+        Self.url(primary: self.primaryURL, fallback: self.song.fallbackThumbnailURL, failed: self.failedURL)
+    }
+
+    private var failureHandler: (@MainActor () -> Void)? {
+        guard let primary = self.primaryURL, self.activeURL == primary,
+              let fallback = self.song.fallbackThumbnailURL, fallback != primary
+        else { return nil }
+        return { self.failedURL = primary }
+    }
+
+    static func url(primary: URL?, fallback: URL?, failed: URL?) -> URL? {
+        guard let primary, primary != failed || fallback == nil else { return fallback }
+        return primary
     }
 }

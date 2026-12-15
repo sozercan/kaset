@@ -129,7 +129,7 @@ was considered but rejected — see *Alternatives*.
   podcasts probe. A late account result uses the existing account-switch refresh
   path. Post-login and reauthentication refreshes observe the same deadline so
   they do not fetch primary-account content while brand restoration is pending.
-  The window redirects `navigationSelection = .home` if availability flips to
+  The window redirects `musicRoute = .item(.home)` if availability flips to
   `.unavailable` while the user is on the Podcasts tab.
 - **`PodcastsViewModel.load()`** on `apiError(code: 404)` calls
   `service.markUnavailable(for:)` and lands on `.loaded` with empty

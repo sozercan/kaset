@@ -22,22 +22,13 @@ struct CoreSpotlightLibraryIndex: LibrarySpotlightIndex {
 
 @MainActor
 final class SpotlightLibraryIndexer {
-    static let defaultDebounce: Duration = .seconds(1)
-    static let defaultRetryDelay: Duration = .seconds(5)
-    static let maxAttempts = 3
-
     private let index: any LibrarySpotlightIndex
     private let debounce: Duration
     private let retryDelay: Duration
     private var indexedLibrary: AppIntentsLibrary?
     private var pendingTask: Task<Void, Never>?
-    private let logger = DiagnosticsLogger.appIntents
 
-    init(
-        index: any LibrarySpotlightIndex = CoreSpotlightLibraryIndex(),
-        debounce: Duration = defaultDebounce,
-        retryDelay: Duration = defaultRetryDelay
-    ) {
+    init(index: any LibrarySpotlightIndex = CoreSpotlightLibraryIndex(), debounce: Duration = .seconds(1), retryDelay: Duration = .seconds(5)) {
         self.index = index
         self.debounce = debounce
         self.retryDelay = retryDelay
@@ -46,27 +37,23 @@ final class SpotlightLibraryIndexer {
     func update(_ library: AppIntentsLibrary) {
         guard library != self.indexedLibrary else { return }
         self.indexedLibrary = library
-
         let playlists = library.playablePlaylists.map(PlaylistEntity.init(playlist:))
         let albums = library.playableAlbums.map(AlbumEntity.init(album:))
-        let previousTask = self.pendingTask
-        previousTask?.cancel()
-        self.pendingTask = Task { [index, debounce, retryDelay, logger] in
+        let previous = self.pendingTask
+        previous?.cancel()
+        self.pendingTask = Task { [index, debounce, retryDelay] in
             try? await Task.sleep(for: debounce)
-            await previousTask?.value
-            var delay = retryDelay
-            for attempt in 1 ... Self.maxAttempts {
+            await previous?.value
+            for attempt in 0 ..< 3 {
                 guard !Task.isCancelled else { return }
                 do {
-                    try await index.replaceAll(playlists: playlists, albums: albums)
-                    logger.info("Indexed \(playlists.count) playlists and \(albums.count) albums in Spotlight")
-                    return
+                    return try await index.replaceAll(playlists: playlists, albums: albums)
                 } catch {
-                    logger.error("Spotlight indexing attempt \(attempt) failed: \(error.localizedDescription)")
+                    DiagnosticsLogger.appIntents.error("Spotlight indexing attempt \(attempt + 1) failed: \(error.localizedDescription)")
                 }
-                guard attempt < Self.maxAttempts else { return }
-                try? await Task.sleep(for: delay)
-                delay *= 2
+                if attempt < 2 {
+                    try? await Task.sleep(for: retryDelay * (1 << attempt))
+                }
             }
         }
     }

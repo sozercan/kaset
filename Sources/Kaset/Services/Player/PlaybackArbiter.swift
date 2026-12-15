@@ -8,7 +8,6 @@ final class PlaybackArbiter {
 
     private let playerService: PlayerService
     private let youtubePlayerService: YouTubePlayerService
-    private let logger = DiagnosticsLogger.player
 
     init(playerService: PlayerService, youtubePlayerService: YouTubePlayerService) {
         self.playerService = playerService
@@ -22,15 +21,13 @@ final class PlaybackArbiter {
     func videoWillStartPlaying() {
         self.activeSource = .video
         let intent = self.playerService.beginMusicPlaybackIntent()
-
         let hasActiveOrPendingMusic = self.playerService.isPlaying
             || self.playerService.state == .loading
-            || self.playerService.isAwaitingPlaybackConfirmation
             || self.playerService.pendingPlayVideoId != nil
         guard hasActiveOrPendingMusic else { return }
-        self.logger.info("Arbiter: pausing music for video playback")
         Task {
-            await self.playerService.pause(intent: intent)
+            guard self.playerService.acceptsMusicPlaybackIntent(intent) else { return }
+            await self.playerService.pause()
         }
     }
 
@@ -39,7 +36,6 @@ final class PlaybackArbiter {
         self.activeSource = .music
 
         guard self.youtubePlayerService.isPlaying else { return }
-        self.logger.info("Arbiter: pausing video for music playback")
         self.youtubePlayerService.pause()
     }
 

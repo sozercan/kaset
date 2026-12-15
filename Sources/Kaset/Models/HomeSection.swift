@@ -194,10 +194,10 @@ enum HomeSectionItem: Identifiable, Hashable {
             && lhsSong.duration == rhsSong.duration
             && lhsSong.thumbnailURL == rhsSong.thumbnailURL
             && lhsSong.isPlayable == rhsSong.isPlayable
-            && lhsSong.hasVideo == rhsSong.hasVideo
+            && lhsSong.videoAvailability == rhsSong.videoAvailability
             && lhsSong.musicVideoType == rhsSong.musicVideoType
             && lhsSong.likeStatus == rhsSong.likeStatus
-            && lhsSong.isInLibrary == rhsSong.isInLibrary
+            && lhsSong.libraryMembership == rhsSong.libraryMembership
             && lhsSong.feedbackTokens == rhsSong.feedbackTokens
             && lhsSong.isExplicit == rhsSong.isExplicit
             && lhsSong.playlistSetVideoId == rhsSong.playlistSetVideoId

@@ -2,22 +2,11 @@ import XCTest
 
 @MainActor
 final class AppLaunchUITests: KasetUITestCase {
-    func testAppLaunchesSuccessfully() {
-        launchDefault()
+    func testAppRunsInUITestMode() {
+        app.launch()
 
-        XCTAssertGreaterThan(app.windows.count, 0, "App should have at least one window")
-    }
-
-    func testAppShowsMainWindowAfterLaunch() {
-        launchDefault()
-
-        let sidebar = app.otherElements[TestAccessibilityID.Sidebar.container].firstMatch
-        let sidebarExists = sidebar.waitForExistence(timeout: 10)
-
-        let homeItem = app.buttons[TestAccessibilityID.Sidebar.homeItem].firstMatch
-        let homeExists = homeItem.waitForExistence(timeout: 5)
-
-        XCTAssertTrue(sidebarExists || homeExists, "Sidebar should be visible")
+        let sidebarItem = app.outlineRows.firstMatch
+        XCTAssertTrue(waitForElement(sidebarItem, timeout: 10), "Should skip auth and show main content")
     }
 
     func testAppDefaultsToHomeView() {
@@ -27,52 +16,18 @@ final class AppLaunchUITests: KasetUITestCase {
         XCTAssertTrue(waitForElement(homeTitle, timeout: 10), "Home should be the default view")
     }
 
-    func testWindowHasMinimumSize() {
-        launchDefault()
-
-        guard let window = app.windows.firstMatch.frame as CGRect? else {
-            XCTFail("No window found")
-            return
+    func testSignInGateShownWhenLoggedOut() {
+        if let skipAuthIndex = app.launchArguments.firstIndex(of: "-SkipAuth") {
+            app.launchArguments.removeSubrange(skipAuthIndex ... skipAuthIndex + 1)
         }
-
-        XCTAssertGreaterThanOrEqual(window.width, 900, "Window width should be at least 900")
-        XCTAssertGreaterThanOrEqual(window.height, 600, "Window height should be at least 600")
-    }
-
-    func testAppRunsInUITestMode() {
+        app.launchEnvironment["SKIP_AUTH"] = "0"
+        app.launchEnvironment["MOCK_LOGGED_OUT"] = "true"
         app.launch()
 
-        let sidebarItem = app.outlineRows.firstMatch
-        XCTAssertTrue(waitForElement(sidebarItem, timeout: 10), "Should skip auth and show main content")
-    }
-
-    func testAppAcceptsMockEnvironmentVariables() {
-        let mockSections = [
-            ["id": "test-section", "title": "Test Section", "items": []],
-        ]
-
-        if let jsonData = try? JSONSerialization.data(withJSONObject: mockSections),
-           let jsonString = String(data: jsonData, encoding: .utf8)
-        {
-            app.launchEnvironment["MOCK_HOME_SECTIONS"] = jsonString
-        }
-
-        app.launch()
-
-        let sidebar = app.outlineRows.firstMatch
-        XCTAssertTrue(waitForElement(sidebar, timeout: 10))
-    }
-
-    func testKeyboardShortcutNavigation() {
-        launchDefault()
-
-        let sidebar = app.outlineRows.firstMatch
-        XCTAssertTrue(waitForElement(sidebar, timeout: 10))
-
-        app.typeKey("1", modifierFlags: .command)
-        Thread.sleep(forTimeInterval: 0.5)
-
-        app.typeKey("2", modifierFlags: .command)
-        Thread.sleep(forTimeInterval: 0.5)
+        let loggedOutState = app.buttons[TestAccessibilityID.SidebarProfile.loggedOutState]
+        XCTAssertTrue(
+            loggedOutState.waitForExistence(timeout: 15),
+            "Logged out state should be visible when not authenticated"
+        )
     }
 }

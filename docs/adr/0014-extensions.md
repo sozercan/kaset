@@ -29,18 +29,21 @@ Permission review covers the access requested at load time, including content-sc
 
 ```
 ExtensionsManager (singleton, @MainActor @Observable)
-  ├── extensions: [ManagedExtension]  persisted to extensions.json
+  ├── extensions: [ManagedExtension]  persisted through ExtensionStore
   ├── resolvedURLs() -> [(id, URL)]   resolves copied extension directories
   ├── addExtension(at:)               copies files, reads manifest.json, stores metadata
-  ├── removeExtension(id:)
-  └── toggleExtension(id:)
+  ├── approveExtension(_:) / disableExtension(id:)
+  └── removeExtension(id:)
+
+ExtensionStore
+  └── reads and writes extensions.json and the ManagedExtensions folders
 
 WebKitManager
   ├── loadExtensions()  iterates ExtensionsManager.resolvedURLs(), loads via WKWebExtensionController
   └── KasetWebExtensionHost exposes playback WebViews as WKWebExtension tabs/windows
 
 ExtensionsSettingsView
-  └── renders manager.extensions, calls add/remove/toggle
+  └── renders manager.extensions, runs add/remove/approve/disable and restart prompts
 ```
 
 ### ManagedExtension model
@@ -51,9 +54,8 @@ ExtensionsSettingsView
 | `name` | String | Display name (from manifest.json or directory name) |
 | `isEnabled` | Bool | Whether to load at next launch |
 | `relativePath` | String | Relative path to the copied extension inside `ManagedExtensions/` |
-| `optionsPath` | String? | Relative path to an extension-provided options page, when present |
-| `popupPath` | String? | Relative path to an extension-provided popup page, when present |
-| `localBookmark` | Data? | Optional security-scoped bookmark for the copied local folder |
+
+The copied folder lives in the app container, so no security-scoped bookmark is stored; an old `localBookmark` key is ignored when the list is decoded.
 
 ### Playback WebView hosting
 

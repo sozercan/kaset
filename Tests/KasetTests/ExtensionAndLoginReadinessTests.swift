@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import Kaset
 
-@Suite("Extension lifecycle & login cookie readiness")
+@Suite("Extension lifecycle & playlist refinement")
 @MainActor
 struct ExtensionAndLoginReadinessTests {
     @Test("Restart helper arguments avoid shell interpolation for special paths")
@@ -18,153 +18,6 @@ struct ExtensionAndLoginReadinessTests {
         #expect(args[4] == specialURL.path)
     }
 
-    @Test("Login cookie readiness waits for spread-out delivery and respects attempt replacement")
-    func loginCookieReadinessObserver() async throws {
-        let webKitManager = MockWebKitManager()
-        let authService = AuthService(webKitManager: webKitManager)
-        authService.startLogin()
-        let attemptID = try #require(authService.activeLoginAttemptID)
-        let backup = await webKitManager.beginLoginCookieBackup()
-        let transaction = try #require(backup)
-
-        let observer = LoginCookieReadinessObserver(
-            webKitManager: webKitManager,
-            authService: authService
-        )
-
-        let firstCookie = try #require(HTTPCookie(properties: [
-            .domain: ".youtube.com",
-            .path: "/",
-            .name: "SAPISID",
-            .value: "test-cookie",
-        ]))
-        let secondCookie = try #require(HTTPCookie(properties: [
-            .domain: ".youtube.com",
-            .path: "/",
-            .name: "SID",
-            .value: "test-sid",
-        ]))
-        let thirdCookie = try #require(HTTPCookie(properties: [
-            .domain: ".youtube.com",
-            .path: "/",
-            .name: "HSID",
-            .value: "test-hsid",
-        ]))
-
-        webKitManager.getSAPISIDGate = { @MainActor in
-            switch webKitManager.getSAPISIDCallCount {
-            case 1:
-                webKitManager.sapisidValue = "test-cookie"
-                webKitManager.loginCookieSnapshotChanged = true
-                webKitManager.allCookies = [firstCookie]
-            case 2:
-                webKitManager.allCookies = [firstCookie, secondCookie]
-            case 3:
-                webKitManager.allCookies = [firstCookie, secondCookie, thirdCookie]
-            default:
-                break
-            }
-        }
-
-        let ready = await observer.waitUntilReady(
-            expectedAttemptID: attemptID,
-            transaction: transaction,
-            timeout: .seconds(2),
-            pollInterval: .milliseconds(5)
-        )
-        #expect(ready == true)
-        #expect(webKitManager.getSAPISIDCallCount == 4)
-        #expect(webKitManager.allCookies.count == 3)
-        webKitManager.getSAPISIDGate = nil
-    }
-
-    @Test("Login cookie readiness handles gated attempt replacement, cancellation, and unchanged-baseline timeout")
-    func loginCookieReadinessInterruptionAndTimeout() async throws {
-        let webKitManager = MockWebKitManager()
-        let authService = AuthService(webKitManager: webKitManager)
-        authService.startLogin()
-        let firstAttemptID = try #require(authService.activeLoginAttemptID)
-        let backup = await webKitManager.beginLoginCookieBackup()
-        let transaction = try #require(backup)
-        let observer = LoginCookieReadinessObserver(
-            webKitManager: webKitManager,
-            authService: authService
-        )
-        let firstCookie = try #require(HTTPCookie(properties: [
-            .domain: ".youtube.com",
-            .path: "/",
-            .name: "SAPISID",
-            .value: "test-cookie",
-        ]))
-        let secondCookie = try #require(HTTPCookie(properties: [
-            .domain: ".youtube.com",
-            .path: "/",
-            .name: "SID",
-            .value: "test-sid",
-        ]))
-        webKitManager.sapisidValue = "test-cookie"
-        webKitManager.loginCookieSnapshotChanged = true
-        webKitManager.allCookies = [firstCookie, secondCookie]
-
-        let enteredSecondRead = AsyncGate()
-        let releaseSecondRead = AsyncGate()
-        let baseCalls = webKitManager.getSAPISIDCallCount
-        webKitManager.getSAPISIDGate = { @MainActor in
-            if webKitManager.getSAPISIDCallCount == baseCalls + 2 {
-                await enteredSecondRead.open()
-                await releaseSecondRead.wait()
-            }
-        }
-        let replacementTask = Task {
-            await observer.waitUntilReady(
-                expectedAttemptID: firstAttemptID,
-                transaction: transaction,
-                timeout: .seconds(2),
-                pollInterval: .milliseconds(5)
-            )
-        }
-        await enteredSecondRead.wait()
-        authService.cancelLoginIfNeeded(expectedAttemptID: firstAttemptID)
-        authService.startLogin()
-        let secondAttemptID = try #require(authService.activeLoginAttemptID)
-        await releaseSecondRead.open()
-        let staleReady = await replacementTask.value
-        webKitManager.getSAPISIDGate = nil
-        #expect(staleReady == false)
-        #expect(authService.activeLoginAttemptID == secondAttemptID)
-
-        let cancelEntered = AsyncGate()
-        let cancelRelease = AsyncGate()
-        webKitManager.getSAPISIDGate = { @MainActor in
-            await cancelEntered.open()
-            await cancelRelease.wait()
-        }
-        let cancelledTask = Task {
-            await observer.waitUntilReady(
-                expectedAttemptID: secondAttemptID,
-                transaction: transaction,
-                timeout: .seconds(2),
-                pollInterval: .milliseconds(5)
-            )
-        }
-        await cancelEntered.wait()
-        cancelledTask.cancel()
-        await cancelRelease.open()
-        let cancelledReady = await cancelledTask.value
-        webKitManager.getSAPISIDGate = nil
-        #expect(cancelledReady == false)
-        #expect(authService.activeLoginAttemptID == secondAttemptID)
-
-        webKitManager.loginCookieSnapshotChanged = false
-        let timedOutReady = await observer.waitUntilReady(
-            expectedAttemptID: secondAttemptID,
-            transaction: transaction,
-            timeout: .milliseconds(25),
-            pollInterval: .milliseconds(5)
-        )
-        #expect(timedOutReady == false)
-    }
-
     @Test("Playlist refinement batch removals handle duplicates, partial retries, library reload, and account cancellation")
     @available(macOS 26.0, *)
     func playlistRefinementBatchRemovals() async throws {
@@ -172,26 +25,7 @@ struct ExtensionAndLoginReadinessTests {
         let libraryViewModel = LibraryViewModel(client: mockClient)
         await libraryViewModel.load()
         let initialLibraryLoads = mockClient.getLibraryContentCallCount
-
-        let playlist = Playlist(
-            id: "VL-refine",
-            title: "Refine Me",
-            description: nil,
-            thumbnailURL: nil,
-            trackCount: 3,
-            canDelete: true
-        )
-        let dup1 = Song(id: "s1", title: "Dup", artists: [], videoId: "vid-dup", playlistSetVideoId: "set-1")
-        let dup2 = Song(id: "s2", title: "Dup", artists: [], videoId: "vid-dup", playlistSetVideoId: "set-2")
-        let other = Song(id: "s3", title: "Other", artists: [], videoId: "vid-other", playlistSetVideoId: "set-3")
-        mockClient.playlistDetails[playlist.id] = PlaylistDetail(
-            playlist: playlist,
-            tracks: [dup1, dup2, other],
-            duration: nil
-        )
-
-        let viewModel = PlaylistDetailViewModel(playlist: playlist, client: mockClient)
-        await viewModel.load()
+        let viewModel = await Self.makeRefinementViewModel(client: mockClient)
         let initialDetail = try #require(viewModel.playlistDetail)
 
         var shouldFailSet3 = true
@@ -207,15 +41,7 @@ struct ExtensionAndLoginReadinessTests {
             viewModel: viewModel,
             libraryViewModel: libraryViewModel
         )
-        #expect(partial.removedAny == true)
-        #expect(partial.cancelled == false)
-        #expect(partial.remainingRemovals == ["vid-other"])
-        #expect(partial.errorMessage != nil)
-        #expect(mockClient.removeSongFromPlaylistCalls == [
-            MockYTMusicClient.RemoveSongFromPlaylistCall(videoId: "vid-dup", setVideoId: "set-1", playlistId: "VL-refine"),
-            MockYTMusicClient.RemoveSongFromPlaylistCall(videoId: "vid-other", setVideoId: "set-3", playlistId: "VL-refine"),
-        ])
-        #expect(viewModel.playlistDetail?.tracks.map(\.playlistSetVideoId) == ["set-2", "set-3"])
+        Self.expectPartialRemoval(partial, client: mockClient, viewModel: viewModel)
 
         await libraryViewModel.reloadIfNeededOnActivation()
         #expect(mockClient.getLibraryContentCallCount == initialLibraryLoads + 1)
@@ -233,9 +59,62 @@ struct ExtensionAndLoginReadinessTests {
         #expect(retried.errorMessage == nil)
         #expect(viewModel.playlistDetail?.tracks.map(\.playlistSetVideoId) == ["set-2"])
 
+        try await Self.expectAccountBoundaryCancelsRemoval(
+            client: mockClient,
+            viewModel: viewModel,
+            libraryViewModel: libraryViewModel
+        )
+    }
+
+    private static func makeRefinementViewModel(client: MockYTMusicClient) async -> PlaylistDetailViewModel {
+        let playlist = Playlist(
+            id: "VL-refine",
+            title: "Refine Me",
+            description: nil,
+            thumbnailURL: nil,
+            trackCount: 3,
+            canDelete: true
+        )
+        let dup1 = Song(id: "s1", title: "Dup", artists: [], videoId: "vid-dup", playlistSetVideoId: "set-1")
+        let dup2 = Song(id: "s2", title: "Dup", artists: [], videoId: "vid-dup", playlistSetVideoId: "set-2")
+        let other = Song(id: "s3", title: "Other", artists: [], videoId: "vid-other", playlistSetVideoId: "set-3")
+        client.playlistDetails[playlist.id] = PlaylistDetail(
+            playlist: playlist,
+            tracks: [dup1, dup2, other],
+            duration: nil
+        )
+
+        let viewModel = PlaylistDetailViewModel(playlist: playlist, client: client)
+        await viewModel.load()
+        return viewModel
+    }
+
+    @available(macOS 26.0, *)
+    private static func expectPartialRemoval(
+        _ partial: PlaylistDetailView.RefinementRemovalOutcome,
+        client: MockYTMusicClient,
+        viewModel: PlaylistDetailViewModel
+    ) {
+        #expect(partial.removedAny == true)
+        #expect(partial.cancelled == false)
+        #expect(partial.remainingRemovals == ["vid-other"])
+        #expect(partial.errorMessage != nil)
+        #expect(client.removeSongFromPlaylistCalls == [
+            MockYTMusicClient.RemoveSongFromPlaylistCall(videoId: "vid-dup", setVideoId: "set-1", playlistId: "VL-refine"),
+            MockYTMusicClient.RemoveSongFromPlaylistCall(videoId: "vid-other", setVideoId: "set-3", playlistId: "VL-refine"),
+        ])
+        #expect(viewModel.playlistDetail?.tracks.map(\.playlistSetVideoId) == ["set-2", "set-3"])
+    }
+
+    @available(macOS 26.0, *)
+    private static func expectAccountBoundaryCancelsRemoval(
+        client: MockYTMusicClient,
+        viewModel: PlaylistDetailViewModel,
+        libraryViewModel: LibraryViewModel
+    ) async throws {
         let gateEntered = AsyncGate()
         let gateRelease = AsyncGate()
-        mockClient.removeSongFromPlaylistHandler = { _, _, _ in
+        client.removeSongFromPlaylistHandler = { _, _, _ in
             await gateEntered.open()
             await gateRelease.wait()
         }

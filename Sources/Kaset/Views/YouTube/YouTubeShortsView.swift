@@ -1,46 +1,33 @@
 import SwiftUI
 
 struct YouTubeShortsView: View {
-    let viewModel: YouTubeShortsViewModel
-
+    let loader: YouTubeLoader<[YouTubeVideo]>
     @Environment(AuthService.self) private var authService
     @Environment(YouTubePlayerService.self) private var youtubePlayer
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
     @State private var currentShortId: String?
 
+    private var shorts: [YouTubeVideo] {
+        self.loader.value ?? []
+    }
+
     var body: some View {
-        Group {
-            switch self.viewModel.loadingState {
-            case .idle, .loading:
-                LoadingView()
-            case let .error(error):
-                ErrorView(
-                    title: error.title,
-                    message: error.message,
-                    isRetryable: error.isRetryable
-                ) {
-                    Task {
-                        await self.viewModel.refresh()
-                    }
-                }
-            case .loaded, .loadingMore:
-                if self.viewModel.shorts.isEmpty {
-                    ContentUnavailableView {
-                        Label(String(localized: "No Shorts right now"), systemImage: "rectangle.portrait.on.rectangle.portrait.angled")
-                    } description: {
-                        Text("Shorts from your feed appear here.", comment: "Empty Shorts surface description")
-                    }
-                } else {
-                    self.pager
-                }
-            }
+        YouTubeLoaderView(
+            loader: self.loader,
+            empty: YouTubeEmptyState(
+                title: String(localized: "No Shorts right now"),
+                systemImage: "rectangle.portrait.on.rectangle.portrait.angled",
+                description: Text("Shorts from your feed appear here.", comment: "Empty Shorts surface description")
+            ),
+            isEmpty: \.isEmpty
+        ) { _ in
+            self.pager
         }
         .navigationTitle(Text("Shorts", comment: "YouTube Shorts title"))
-        .task(id: ObjectIdentifier(self.viewModel)) {
+        .task(id: ObjectIdentifier(self.loader)) {
             self.currentShortId = nil
-            await self.viewModel.load()
-            if self.currentShortId == nil, let first = self.viewModel.shorts.first {
+            await self.loader.load()
+            if self.currentShortId == nil, let first = self.shorts.first {
                 self.currentShortId = first.videoId
                 self.play(shortId: first.videoId)
             }
@@ -53,7 +40,7 @@ struct YouTubeShortsView: View {
     private var pager: some View {
         ScrollView(.vertical) {
             LazyVStack(spacing: 0) {
-                ForEach(self.viewModel.shorts) { short in
+                ForEach(self.shorts) { short in
                     ShortPage(
                         short: short,
                         isActive: self.isPresenting(short)
@@ -85,7 +72,7 @@ struct YouTubeShortsView: View {
     }
 
     private func play(shortId: String) {
-        guard let short = self.viewModel.shorts.first(where: { $0.videoId == shortId }) else {
+        guard let short = self.shorts.first(where: { $0.videoId == shortId }) else {
             return
         }
         guard self.youtubePlayer.currentVideo?.videoId != short.videoId else { return }
@@ -98,7 +85,8 @@ struct YouTubeShortsView: View {
               videoId == self.currentShortId,
               self.youtubePlayer.currentVideo?.videoId == videoId,
               self.youtubePlayer.surfaceLocation == .inline,
-              let next = self.viewModel.short(after: videoId)
+              let index = self.shorts.firstIndex(where: { $0.videoId == videoId }),
+              let next = self.shorts.dropFirst(index + 1).first
         else { return }
         withAnimation(self.reduceMotion ? nil : .default) {
             self.currentShortId = next.videoId
@@ -108,7 +96,7 @@ struct YouTubeShortsView: View {
     private func stopIfPlayingShort() {
         guard let current = self.youtubePlayer.currentVideo,
               current.isShort,
-              self.viewModel.shorts.contains(where: { $0.videoId == current.videoId }),
+              self.shorts.contains(where: { $0.videoId == current.videoId }),
               self.youtubePlayer.surfaceLocation == .inline
         else {
             return
