@@ -15,7 +15,7 @@ enum YouTubeCommentTimestamps {
 
     static func matches(in text: String, videoDuration: TimeInterval?) -> [Match] {
         guard text.contains(":") else { return [] }
-        let pattern = #/(?:[0-9]{1,2}:[0-5][0-9]|[0-9]{1,3}):[0-5][0-9](?![0-9:])(?!(?:[AaPp]\.?[Mm]| ?(?:AM|PM|pm|[ap]\.m))\b)/#
+        let pattern = #/(?:[0-9]{1,2}:[0-5][0-9]|[0-9]{1,3}):[0-5][0-9](?![0-9:])(?!(?:[AaPp]\.?[Mm]| ?(?:AM|PM|pm|[ap]\.m|[AP]\.M))\b)/#
         return text.matches(of: pattern).compactMap { match in
             guard self.canStart(at: match.range.lowerBound, in: text),
                   let time = ParsingHelpers.parseDuration(String(text[match.range])),

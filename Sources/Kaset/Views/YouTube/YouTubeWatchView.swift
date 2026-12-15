@@ -134,7 +134,7 @@ struct YouTubeWatchView: View {
 
             YouTubeWatchCommentsSection(
                 comments: self.viewModel.comments,
-                videoDuration: self.video.lengthText.flatMap(ParsingHelpers.parseDuration),
+                videoDuration: self.videoDuration,
                 hasPersonalAccount: self.authService.hasPersonalAccount,
                 replyAuthor: self.accountService.currentAccount.map { account in
                     (name: account.handle ?? account.name, avatarURL: account.thumbnailURL)
@@ -142,6 +142,18 @@ struct YouTubeWatchView: View {
             )
             .environment(\.openURL, OpenURLAction { self.openCommentLink($0) })
         }
+    }
+
+    private var videoDuration: TimeInterval? {
+        if let duration = self.video.lengthText.flatMap(ParsingHelpers.parseDuration) {
+            return duration
+        }
+        guard self.isCurrentVideo,
+              self.youtubePlayer.duration > 0,
+              !self.youtubePlayer.isShowingAd,
+              self.youtubePlayer.currentVideo?.isLive != true
+        else { return nil }
+        return self.youtubePlayer.duration
     }
 
     private var askPlayerOffsetMilliseconds: Int64 {

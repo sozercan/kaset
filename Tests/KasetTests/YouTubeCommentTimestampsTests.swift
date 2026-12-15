@@ -37,6 +37,7 @@ struct YouTubeCommentTimestampsTests {
         "woke up at 5:30pm",
         "woke up at 5:30 PM",
         "woke up at 5:30 a.m.",
+        "woke up at 5:30 P.M.",
     ])
     func ignoresOtherText(text: String) {
         #expect(Self.times(text).isEmpty)
