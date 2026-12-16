@@ -7,6 +7,8 @@ struct ArtworkStyle: ShapeStyle {
         case accent
         case onAccent
         case surface
+        case onArtwork
+        case onArtworkSecondary
     }
 
     let role: Role
@@ -20,6 +22,8 @@ struct ArtworkStyle: ShapeStyle {
         case .accent: theme.accent.color
         case .onAccent: theme.onAccent.color
         case .surface: theme.surface.color.opacity(DeepColorTheme.surfaceOpacity)
+        case .onArtwork: .white
+        case .onArtworkSecondary: .white.opacity(0.86)
         }
     }
 }

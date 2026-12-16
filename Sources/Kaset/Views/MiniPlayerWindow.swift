@@ -78,7 +78,7 @@ struct MiniPlayerWindow: View {
             HStack(spacing: 10) {
                 self.artwork(size: 42)
                     .overlay { WindowDragHandle() }
-                self.titles(titleWeight: .semibold, artistOpacity: 0.8)
+                self.titles(titleWeight: .semibold, artistOpacity: 0.8, titleRole: .primary, artistRole: .secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 self.trackActions
             }
@@ -101,13 +101,12 @@ struct MiniPlayerWindow: View {
                 .frame(height: 104)
                 .frame(maxHeight: .infinity, alignment: .top)
                 .allowsHitTesting(false)
-            LinearGradient(colors: [.clear, .black.opacity(0.40), .black.opacity(0.86)], startPoint: .top, endPoint: .bottom)
-                .frame(height: 170)
+            MiniPlayerArtworkShade()
                 .allowsHitTesting(false)
                 .opacity(self.isHovering ? 1 : 0)
             VStack(spacing: 8) {
                 HStack(spacing: 12) {
-                    self.titles(titleWeight: .bold, artistOpacity: 0.76)
+                    self.titles(titleWeight: .bold, artistOpacity: 0.76, titleRole: .onArtwork, artistRole: .onArtworkSecondary)
                     Spacer()
                     self.trackActions
                 }
@@ -171,17 +170,17 @@ struct MiniPlayerWindow: View {
         .accessibilityLabel(label)
     }
 
-    private func titles(titleWeight: Font.Weight, artistOpacity: Double) -> some View {
+    private func titles(titleWeight: Font.Weight, artistOpacity: Double, titleRole: ArtworkStyle.Role, artistRole: ArtworkStyle.Role) -> some View {
         let track = self.playerService.currentTrack
         let artist = track?.artistsDisplay ?? ""
         return VStack(alignment: .leading, spacing: 2) {
             Text(track?.title ?? String(localized: "Not Playing"))
                 .font(.system(size: 13, weight: titleWeight))
-                .foregroundStyle(.artwork(.primary, else: .white.opacity(0.96)))
+                .foregroundStyle(.artwork(titleRole, else: .white.opacity(0.96)))
                 .accessibilityIdentifier(AccessibilityID.MiniPlayer.trackTitle)
             Text(artist.isEmpty ? String(localized: "Kaset") : artist)
                 .font(.system(size: 10, weight: .medium))
-                .foregroundStyle(.artwork(.secondary, else: .white.opacity(0.78 * artistOpacity)))
+                .foregroundStyle(.artwork(artistRole, else: .white.opacity(0.78 * artistOpacity)))
                 .accessibilityIdentifier(AccessibilityID.MiniPlayer.trackArtist)
         }
         .lineLimit(1)
@@ -247,6 +246,20 @@ struct MiniPlayerWindow: View {
                 .accessibilityIdentifier(AccessibilityID.MiniPlayer.repeatButton)
         }
         .environment(\.playerControlStyle, .overlay)
+    }
+}
+
+private struct MiniPlayerArtworkShade: View {
+    @Environment(\.deepColorTheme) private var theme
+
+    var body: some View {
+        let isThemed = self.theme != nil
+        LinearGradient(
+            colors: [.clear, .black.opacity(isThemed ? 0.66 : 0.40), .black.opacity(isThemed ? 0.88 : 0.86)],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+        .frame(height: isThemed ? 210 : 170)
     }
 }
 
