@@ -28,7 +28,7 @@ struct MediaCard: View {
             if let subtitle {
                 Text(subtitle)
                     .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.artworkSecondary)
                     .lineLimit(self.isCircular ? 2 : 1)
                     .multilineTextAlignment(self.textAlignment)
                     .frame(width: self.size.width, alignment: self.alignment)
@@ -45,7 +45,7 @@ struct MediaCard: View {
                 .overlay {
                     Image(systemName: self.placeholder)
                         .font(.largeTitle)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.artworkSecondary)
                 }
         }
         .frame(width: self.size.width, height: self.size.height)

@@ -55,6 +55,7 @@
 "Automatically check for updates" = "Sök efter uppdateringar automatiskt";
 "Available" = "Tillgänglig";
 "Back 30 seconds" = "Tillbaka 30 sekunder";
+"Background Animation" = "Bakgrundsanimation";
 "Background Playback" = "Uppspelning i bakgrunden";
 "Bands" = "Band";
 "Bass Booster" = "Basförstärkare";
@@ -89,6 +90,9 @@
 "Close side panel" = "Stäng sidopanelen";
 "Closed captions" = "Textning";
 "Collection" = "Samling";
+"Color Match" = "Färgmatchning";
+"Colors the background of Home and other browsing pages to match the current track" = "Anpassar bakgrunden på startsidan och andra bläddringssidor efter aktuell låt";
+"Colors the window, text, and controls to match the open page or the current track" = "Anpassar färgerna på fönster, text och reglage efter den öppna sidan eller aktuell låt";
 "Command Bar" = "Kommandofält";
 "Comments" = "Kommentarer";
 "Community playlists" = "Spellistor från communityn";
@@ -135,7 +139,13 @@
 "Downloading" = "Laddar ned";
 "Drag to reorder" = "Dra för att ändra ordning";
 "E" = "E";
+"Gradually blurs content under the page title and behind the player" = "Gör innehåll gradvis oskarpt under sidtiteln och bakom spelaren";
+"Home Background" = "Startsidans bakgrund";
+"Keeps the background colors moving slowly. Turn off to save energy." = "Låter bakgrundsfärgerna röra sig långsamt. Stäng av för att spara energi.";
+"Not supported by this version of macOS" = "Stöds inte av den här versionen av macOS";
 "Number %lld, %@" = "Nummer %1$lld, %2$@";
+"Progressive Blur" = "Gradvis oskärpa";
+"Unavailable while Reduce Transparency is on in System Settings" = "Inte tillgängligt när Minska genomskinlighet är på i Systeminställningar";
 "e.g., Remove slow songs, reorder by energy..." = "t.ex. ta bort långsamma låtar, ordna om efter energi…";
 "Edit" = "Redigera";
 "Electronic" = "Elektronisk";

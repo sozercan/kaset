@@ -55,6 +55,7 @@
 "Automatically check for updates" = "Automatisch op updates controleren";
 "Available" = "Beschikbaar";
 "Back 30 seconds" = "30 seconden terug";
+"Background Animation" = "Achtergrondanimatie";
 "Background Playback" = "Achtergrondweergave";
 "Bands" = "Banden";
 "Bass Booster" = "Basversterking";
@@ -89,6 +90,9 @@
 "Close side panel" = "Sluit zijpaneel";
 "Closed captions" = "Ondertiteling";
 "Collection" = "Verzameling";
+"Color Match" = "Kleuren afstemmen";
+"Colors the background of Home and other browsing pages to match the current track" = "Stemt de achtergrond van Home en andere bladerpagina’s af op het huidige nummer";
+"Colors the window, text, and controls to match the open page or the current track" = "Stemt de kleuren van het venster, de tekst en de bediening af op de geopende pagina of het huidige nummer";
 "Command Bar" = "Opdrachtenbalk";
 "Comments" = "Reacties";
 "Community playlists" = "Community-afspeellijsten";
@@ -135,7 +139,13 @@
 "Downloading" = "Downloaden";
 "Drag to reorder" = "Sleep om opnieuw te ordenen";
 "E" = "E";
+"Gradually blurs content under the page title and behind the player" = "Vervaagt inhoud geleidelijk onder de paginatitel en achter de speler";
+"Home Background" = "Achtergrond van Home";
+"Keeps the background colors moving slowly. Turn off to save energy." = "Laat de achtergrondkleuren langzaam bewegen. Schakel uit om energie te besparen.";
+"Not supported by this version of macOS" = "Niet ondersteund door deze versie van macOS";
 "Number %lld, %@" = "Nummer %1$lld, %2$@";
+"Progressive Blur" = "Geleidelijke vervaging";
+"Unavailable while Reduce Transparency is on in System Settings" = "Niet beschikbaar zolang ‘Verminder transparantie’ aanstaat in Systeeminstellingen";
 "e.g., Remove slow songs, reorder by energy..." = "bijv. langzame nummers verwijderen, opnieuw ordenen op energie…";
 "Edit" = "Wijzig";
 "Electronic" = "Elektronisch";

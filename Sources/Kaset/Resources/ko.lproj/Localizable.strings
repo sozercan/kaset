@@ -55,6 +55,7 @@
 "Automatically check for updates" = "자동으로 업데이트 확인";
 "Available" = "사용 가능";
 "Back 30 seconds" = "30초 뒤로";
+"Background Animation" = "배경 애니메이션";
 "Background Playback" = "백그라운드 재생";
 "Bands" = "밴드";
 "Bass Booster" = "베이스 부스터";
@@ -89,6 +90,9 @@
 "Close side panel" = "사이드 패널 닫기";
 "Closed captions" = "자막";
 "Collection" = "컬렉션";
+"Color Match" = "색상 맞춤";
+"Colors the background of Home and other browsing pages to match the current track" = "홈과 다른 탐색 페이지의 배경색을 현재 곡에 맞춥니다";
+"Colors the window, text, and controls to match the open page or the current track" = "창, 텍스트 및 컨트롤의 색상을 열린 페이지나 현재 곡에 맞춥니다";
 "Command Bar" = "명령 막대";
 "Comments" = "댓글";
 "Community playlists" = "커뮤니티 재생목록";
@@ -135,7 +139,13 @@
 "Downloading" = "다운로드 중";
 "Drag to reorder" = "드래그하여 순서 변경";
 "E" = "E";
+"Gradually blurs content under the page title and behind the player" = "페이지 제목 아래와 플레이어 뒤의 콘텐츠를 점차 흐리게 합니다";
+"Home Background" = "홈 배경";
+"Keeps the background colors moving slowly. Turn off to save energy." = "배경 색상이 천천히 움직입니다. 에너지를 절약하려면 끄세요.";
+"Not supported by this version of macOS" = "이 macOS 버전에서는 지원되지 않습니다";
 "Number %lld, %@" = "%1$lld위, %2$@";
+"Progressive Blur" = "점진적 흐림 효과";
+"Unavailable while Reduce Transparency is on in System Settings" = "시스템 설정에서 ‘투명도 줄이기’가 켜져 있는 동안에는 사용할 수 없습니다";
 "e.g., Remove slow songs, reorder by energy..." = "예: 느린 곡 제거, 에너지순으로 재정렬...";
 "Edit" = "편집";
 "Electronic" = "일렉트로닉";

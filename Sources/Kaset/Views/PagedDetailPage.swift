@@ -26,6 +26,7 @@ struct PagedDetailPage<Item: Sendable, Content: View>: View {
                 self.content(self.viewModel.items)
             }
         }
+        .deepColorText()
         .navigationTitle(self.viewModel.title)
         .toolbarBackgroundVisibility(.hidden, for: .automatic)
         .topFade()

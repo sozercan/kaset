@@ -2,6 +2,7 @@ import SwiftUI
 
 struct QueueSidePanelView: View {
     @Environment(PlayerService.self) private var playerService
+    @Environment(\.deepColorTheme) private var theme
 
     var body: some View {
         VStack(spacing: 0) {
@@ -12,6 +13,7 @@ struct QueueSidePanelView: View {
             QueueFooterActions()
         }
         .frame(width: 400)
+        .background(self.theme?.glassFill ?? .clear)
         .background(.regularMaterial)
         .clipShape(.rect(cornerRadius: 20))
         .accessibilityIdentifier(AccessibilityID.Queue.container)
@@ -24,7 +26,7 @@ struct QueueSidePanelView: View {
             Spacer()
             Text("\(self.playerService.queue.count) songs", comment: "Queue song count")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.artworkSecondary)
             QueueFooterIconButton(
                 systemImage: "arrow.triangle.merge",
                 helpText: String(localized: "Remove Duplicates: delete repeated songs from the queue and keep the first occurrence of each."),
@@ -39,7 +41,7 @@ struct QueueSidePanelView: View {
             } label: {
                 Label(String(localized: "Done"), systemImage: "checkmark")
                     .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.artworkSecondary)
             }
             .buttonStyle(.plain)
             .help(String(localized: "Close side panel"))

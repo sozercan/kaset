@@ -18,8 +18,11 @@ enum PlayerControlStyle {
         }
     }
 
-    func foreground(isActive: Bool) -> Color {
-        switch (self, isActive) {
+    func foreground(isActive: Bool, theme: DeepColorTheme?) -> Color {
+        if let theme, self != .chrome || !isActive {
+            return isActive ? theme.accent.color : theme.primary.color.opacity(self == .bar ? 0.85 : 0.94)
+        }
+        return switch (self, isActive) {
         case (.chrome, true): .black.opacity(0.85)
         case (_, true): PackageResourceLookup.brandAccent
         case (.bar, false): .primary
@@ -78,6 +81,7 @@ struct PlayerControlLabel: View {
     var size: CGFloat = 16
 
     @Environment(\.playerControlStyle) private var style
+    @Environment(\.deepColorTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
     @State private var isHovering = false
 
@@ -88,10 +92,12 @@ struct PlayerControlLabel: View {
         case .overlay:
             self.glyph
                 .frame(width: max(21, self.size + 7), height: max(21, self.size + 7))
+                .background(self.activeFill, in: .rect(cornerRadius: 8, style: .continuous))
                 .shadow(color: .black.opacity(0.62), radius: 2, y: 1)
         case .fullScreen:
             self.glyph
                 .frame(minWidth: 36, minHeight: 40)
+                .background(self.activeFill, in: .rect(cornerRadius: 10, style: .continuous))
                 .contentShape(.rect)
         case .glass:
             self.glassGlyph
@@ -106,15 +112,20 @@ struct PlayerControlLabel: View {
         }
     }
 
+    private var activeFill: Color {
+        guard let theme, self.isActive else { return .clear }
+        return theme.accent.color.opacity(0.22)
+    }
+
     private var glyph: some View {
         Image(systemName: self.symbol)
             .font(.system(size: self.size, weight: self.style.weight))
-            .foregroundStyle(self.style.foreground(isActive: self.isActive))
+            .foregroundStyle(self.style.foreground(isActive: self.isActive, theme: self.theme))
             .overlay(alignment: .topTrailing) {
                 if let badge = self.badge {
                     Image(systemName: badge)
                         .font(.system(size: 8, weight: .bold))
-                        .foregroundStyle(PackageResourceLookup.brandAccent)
+                        .foregroundStyle(.artworkAccent)
                         .offset(x: 5, y: -5)
                 }
             }
@@ -135,7 +146,7 @@ struct PlayerControlLabel: View {
     }
 
     private var glassGlyph: some View {
-        let accent = PackageResourceLookup.brandAccent
+        let accent = self.theme?.accent.color ?? PackageResourceLookup.brandAccent
         let isActive = self.isActive
         return self.glyph
             .symbolRenderingMode(.hierarchical)

@@ -55,6 +55,7 @@
 "Automatically check for updates" = "Automatisch nach Updates suchen";
 "Available" = "Verfügbar";
 "Back 30 seconds" = "30 Sekunden zurück";
+"Background Animation" = "Hintergrundanimation";
 "Background Playback" = "Wiedergabe im Hintergrund";
 "Bands" = "Bänder";
 "Bass Booster" = "Bassverstärker";
@@ -89,6 +90,9 @@
 "Close side panel" = "Seitenleiste schließen";
 "Closed captions" = "Untertitel";
 "Collection" = "Sammlung";
+"Color Match" = "Farbabgleich";
+"Colors the background of Home and other browsing pages to match the current track" = "Passt den Hintergrund der Startseite und anderer Übersichtsseiten an den aktuellen Titel an";
+"Colors the window, text, and controls to match the open page or the current track" = "Passt die Farben von Fenster, Text und Bedienelementen an die geöffnete Seite oder den aktuellen Titel an";
 "Command Bar" = "Befehlsleiste";
 "Comments" = "Kommentare";
 "Community playlists" = "Community-Playlists";
@@ -135,7 +139,13 @@
 "Downloading" = "Wird geladen";
 "Drag to reorder" = "Zum Neuanordnen ziehen";
 "E" = "E";
+"Gradually blurs content under the page title and behind the player" = "Zeichnet Inhalte unter dem Seitentitel und hinter dem Player allmählich weich";
+"Home Background" = "Hintergrund der Startseite";
+"Keeps the background colors moving slowly. Turn off to save energy." = "Lässt die Hintergrundfarben langsam fließen. Zum Energiesparen ausschalten.";
+"Not supported by this version of macOS" = "Von dieser macOS-Version nicht unterstützt";
 "Number %lld, %@" = "Nummer %1$lld, %2$@";
+"Progressive Blur" = "Verlaufende Unschärfe";
+"Unavailable while Reduce Transparency is on in System Settings" = "Nicht verfügbar, solange „Transparenz reduzieren“ in den Systemeinstellungen aktiviert ist";
 "e.g., Remove slow songs, reorder by energy..." = "z. B. langsame Titel entfernen, nach Energie neu anordnen…";
 "Edit" = "Bearbeiten";
 "Electronic" = "Elektronisch";

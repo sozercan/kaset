@@ -55,6 +55,7 @@
 "Automatically check for updates" = "التحقق تلقائيًا من التحديثات";
 "Available" = "متاح";
 "Back 30 seconds" = "رجوع 30 ثانية";
+"Background Animation" = "حركة الخلفية";
 "Background Playback" = "التشغيل في الخلفية";
 "Bands" = "النطاقات";
 "Bass Booster" = "معزز الجهير";
@@ -89,6 +90,9 @@
 "Close side panel" = "إغلاق اللوحة الجانبية";
 "Closed captions" = "الترجمة المصاحبة";
 "Collection" = "المجموعة";
+"Color Match" = "مطابقة الألوان";
+"Colors the background of Home and other browsing pages to match the current track" = "يلوّن خلفية الصفحة الرئيسية وصفحات التصفح الأخرى لتتناسب مع المقطع الحالي";
+"Colors the window, text, and controls to match the open page or the current track" = "يلوّن النافذة والنصوص وعناصر التحكم لتتناسب مع الصفحة المفتوحة أو المقطع الحالي";
 "Command Bar" = "شريط الأوامر";
 "Comments" = "التعليقات";
 "Community playlists" = "قوائم تشغيل المجتمع";
@@ -135,7 +139,13 @@
 "Downloading" = "جارٍ التنزيل";
 "Drag to reorder" = "اسحب لإعادة الترتيب";
 "E" = "E";
+"Gradually blurs content under the page title and behind the player" = "يموّه المحتوى تدريجيًا أسفل عنوان الصفحة وخلف المشغّل";
+"Home Background" = "خلفية الرئيسية";
+"Keeps the background colors moving slowly. Turn off to save energy." = "يُبقي ألوان الخلفية تتحرك ببطء. أوقفه لتوفير الطاقة.";
+"Not supported by this version of macOS" = "غير مدعوم في هذا الإصدار من macOS";
 "Number %lld, %@" = "رقم %1$lld، %2$@";
+"Progressive Blur" = "تمويه تدريجي";
+"Unavailable while Reduce Transparency is on in System Settings" = "غير متاح أثناء تشغيل «تقليل الشفافية» في إعدادات النظام";
 "e.g., Remove slow songs, reorder by energy..." = "مثال: أزل الأغاني البطيئة، أعد الترتيب حسب الحيوية...";
 "Edit" = "تعديل";
 "Electronic" = "إلكتروني";

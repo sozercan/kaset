@@ -1,10 +1,12 @@
 import SwiftUI
 
 struct MusicSettingsView: View {
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @State private var settings = SettingsManager.shared
 
     var body: some View {
         Form {
+            self.appearanceSection
             Section(String(localized: "Now Playing")) {
                 Toggle("Show Now Playing Notifications", isOn: self.$settings.showNowPlayingNotifications)
                     .help(String(localized: "Show a notification when a new track starts playing"))
@@ -34,6 +36,41 @@ struct MusicSettingsView: View {
         .formStyle(.grouped)
         .frame(minWidth: 400, minHeight: 300)
         .localizedNavigationTitle("Music")
+    }
+
+    private var appearanceSection: some View {
+        Section(String(localized: "Appearance")) {
+            Toggle(isOn: self.$settings.deepColorMatchEnabled) {
+                Text(String(localized: "Color Match"))
+                Text(String(localized: "Colors the window, text, and controls to match the open page or the current track"))
+            }
+            Group {
+                Toggle(isOn: self.$settings.matchesHomeBackground) {
+                    Text(String(localized: "Home Background"))
+                    Text(String(localized: "Colors the background of Home and other browsing pages to match the current track"))
+                }
+                Toggle(isOn: self.$settings.animatesBackground) {
+                    Text(String(localized: "Background Animation"))
+                    Text(String(localized: "Keeps the background colors moving slowly. Turn off to save energy."))
+                }
+            }
+            .disabled(!self.settings.deepColorMatchEnabled)
+            self.progressiveBlurToggle
+        }
+    }
+
+    private var progressiveBlurToggle: some View {
+        let availability = ProgressiveBlur.Availability.current(reduceTransparency: self.reduceTransparency)
+        let isAvailable = availability == .available
+        return Toggle(isOn: isAvailable ? self.$settings.progressiveBlurEnabled : .constant(false)) {
+            Text(String(localized: "Progressive Blur"))
+            switch availability {
+            case .available: Text(String(localized: "Gradually blurs content under the page title and behind the player"))
+            case .reducedTransparency: Text(String(localized: "Unavailable while Reduce Transparency is on in System Settings"))
+            case .unsupported: Text(String(localized: "Not supported by this version of macOS"))
+            }
+        }
+        .disabled(!isAvailable)
     }
 
     private var smartShuffleSection: some View {

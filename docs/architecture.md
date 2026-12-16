@@ -802,7 +802,11 @@ Extracts dominant colors from album art for dynamic theming:
 
 - Uses `CIAreaAverage` filter for color extraction
 - Caches extracted colors to avoid repeated processing
-- Used by `AccentBackground` for gradient overlays
+- Used by `AccentBackground` for gradient overlays when Deep Color Match is off
+
+### Deep Color Match
+
+An opt-in setting (Settings → Music → Appearance → Color Match) that colors the music window from artwork. `DeepColorService` tracks the current track's and open page's `ArtworkPalette`, `DeepColorScope` puts the resulting `DeepColorTheme` in the environment, and `DeepColorMeshView` draws the moving background with Metal. Use the `artwork…` shape styles in music views so they follow the theme. See [ADR-0058](adr/0058-deep-color-match.md). `ProgressiveBlur` handles the blurred window edges, see [ADR-0059](adr/0059-progressive-blur.md).
 
 ### AnimationConfiguration
 

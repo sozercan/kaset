@@ -60,6 +60,7 @@
 "Automatically check for updates" = "アップデートを自動的に確認";
 "Available" = "利用可能";
 "Back 30 seconds" = "30秒戻る";
+"Background Animation" = "背景のアニメーション";
 "Background Playback" = "バックグラウンド再生";
 "Bands" = "バンド";
 "Bass Booster" = "バスブースター";
@@ -95,6 +96,9 @@
 "Closed captions" = "クローズドキャプション";
 "Collapse Ask Gemini" = "「Gemini に質問」を折りたたむ";
 "Collection" = "コレクション";
+"Color Match" = "カラーマッチ";
+"Colors the background of Home and other browsing pages to match the current track" = "ホームやその他の一覧ページの背景色を再生中の曲に合わせます";
+"Colors the window, text, and controls to match the open page or the current track" = "ウインドウ、テキスト、コントロールの色を、開いているページや再生中の曲に合わせます";
 "Command Bar" = "コマンドバー";
 "Comments" = "コメント";
 "Community playlists" = "コミュニティプレイリスト";
@@ -187,6 +191,7 @@
 "Glow" = "グロー";
 "Go to Album" = "アルバムへ移動";
 "Go to Artist" = "アーティストへ移動";
+"Gradually blurs content under the page title and behind the player" = "ページタイトルの下とプレーヤーの背後のコンテンツを徐々にぼかします";
 "Guest Mode" = "ゲストモード";
 "Guest Mode, browse without personalization" = "ゲストモード、パーソナライズなしで閲覧";
 "Guest mode. Sign in for your library." = "ゲストモードです。ライブラリを見るにはサインインしてください。";
@@ -200,6 +205,7 @@
 "Hip-Hop" = "ヒップホップ";
 "History" = "履歴";
 "Home" = "ホーム";
+"Home Background" = "ホームの背景";
 "How far apart suggestions are placed (every N of your playlist's songs)" = "おすすめの配置間隔（プレイリストの N 曲ごと）";
 "How many recommendations to keep ready ahead of the current track" = "現在のトラックより先に用意しておくおすすめの数";
 "How many recommended tracks to drop in at each insertion point" = "各挿入位置で追加するおすすめトラックの数";
@@ -226,6 +232,7 @@
 "Keep suggestions queued ahead" = "キューに先出ししておくおすすめの数";
 "Keep the mini player visible above other windows" = "ミニプレイヤーを他のウィンドウの上に表示し続ける";
 "Keep the video above standard windows on this Space." = "このデスクトップで動画を通常のウィンドウの上に保持します。";
+"Keeps the background colors moving slowly. Turn off to save energy." = "背景の色をゆっくり動かします。オフにすると電力を節約できます。";
 "LIVE" = "ライブ";
 "Language" = "言語";
 "Last Used" = "最後に使用";
@@ -323,6 +330,7 @@
 "Not disliked" = "低く評価していません";
 "Not liked" = "高く評価していません";
 "Not signed in" = "サインインしていません";
+"Not supported by this version of macOS" = "このバージョンのmacOSではサポートされていません";
 "Nothing here right now" = "現在ここには何もありません";
 "Nothing to show" = "表示するものはありません";
 "Now Playing" = "再生中";
@@ -380,6 +388,7 @@
 "Processing..." = "処理中…";
 "Profile" = "プロフィール";
 "Profiles" = "プロフィール";
+"Progressive Blur" = "段階的なぼかし";
 "Provide tactile feedback for actions on Force Touch trackpads" = "Force Touch トラックパッドでの操作に触覚フィードバックを提供";
 "Queue" = "キュー";
 "Quick Access" = "クイックアクセス";
@@ -518,6 +527,7 @@
 "Unable to load content" = "コンテンツを読み込めません";
 "Unable to load playlist" = "プレイリストを読み込めません";
 "Unavailable" = "利用不可";
+"Unavailable while Reduce Transparency is on in System Settings" = "システム設定で「透明度を下げる」がオンの間は利用できません";
 "Undo" = "元に戻す";
 "Undo the last queue change." = "最後のキューの変更を元に戻します。";
 "Unknown" = "不明";

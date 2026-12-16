@@ -134,6 +134,7 @@ final class PlayerBarMarqueeView: NSView {
     private(set) var configuration: Configuration?
     private(set) var cycle: PlayerBarMarqueeCycle?
     private var needsCycleRestart = true
+    private var fadesColor = false
     private var textSize: CGSize = .zero
 
     override init(frame frameRect: NSRect) {
@@ -174,6 +175,7 @@ final class PlayerBarMarqueeView: NSView {
         guard configuration != self.configuration else { return }
         let previous = self.configuration
         self.configuration = configuration
+        self.fadesColor = previous.map { $0.color != configuration.color } ?? false
         if previous?.text != configuration.text || previous?.font != configuration.font {
             let size = (configuration.text as NSString).size(withAttributes: [.font: configuration.font])
             self.textSize = CGSize(width: ceil(size.width), height: ceil(size.height))
@@ -220,7 +222,12 @@ final class PlayerBarMarqueeView: NSView {
     override func updateLayer() {
         guard let configuration else { return }
         CATransaction.begin()
-        CATransaction.setDisableActions(true)
+        if self.fadesColor {
+            CATransaction.setAnimationDuration(0.35)
+        } else {
+            CATransaction.setDisableActions(true)
+        }
+        self.fadesColor = false
         self.effectiveAppearance.performAsCurrentDrawingAppearance {
             let color = configuration.color.cgColor
             self.textLayers.forEach { $0.foregroundColor = color }

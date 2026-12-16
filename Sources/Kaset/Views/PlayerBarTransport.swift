@@ -71,7 +71,7 @@ struct PlayerBarTransport: View {
             Text(message)
                 .font(.system(size: 12))
                 .lineLimit(1)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.artworkSecondary)
             Button {
                 guard let track = self.playerService.currentTrack else { return }
                 Task { await self.playerService.play(song: track) }

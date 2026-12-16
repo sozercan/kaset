@@ -55,6 +55,7 @@
 "Automatically check for updates" = "Güncellemeleri otomatik denetle";
 "Available" = "Kullanılabilir";
 "Back 30 seconds" = "30 saniye geri";
+"Background Animation" = "Arka Plan Animasyonu";
 "Background Playback" = "Arka Planda Oynatma";
 "Bands" = "Bantlar";
 "Bass Booster" = "Bas Yükseltici";
@@ -89,6 +90,9 @@
 "Close side panel" = "Yan paneli kapat";
 "Closed captions" = "Kapalı altyazılar";
 "Collection" = "Koleksiyon";
+"Color Match" = "Renk Eşleştirme";
+"Colors the background of Home and other browsing pages to match the current track" = "Ana Sayfa ve diğer gezinme sayfalarının arka planını geçerli parçaya uydurur";
+"Colors the window, text, and controls to match the open page or the current track" = "Pencere, metin ve denetim renklerini açık sayfaya veya geçerli parçaya uydurur";
 "Command Bar" = "Komut Çubuğu";
 "Comments" = "Yorumlar";
 "Community playlists" = "Topluluk Çalma Listeleri";
@@ -135,7 +139,13 @@
 "Downloading" = "İndiriliyor";
 "Drag to reorder" = "Yeniden sıralamak için sürükleyin";
 "E" = "E";
+"Gradually blurs content under the page title and behind the player" = "Sayfa başlığının altındaki ve oynatıcının arkasındaki içeriği kademeli olarak bulanıklaştırır";
+"Home Background" = "Ana Sayfa Arka Planı";
+"Keeps the background colors moving slowly. Turn off to save energy." = "Arka plan renklerini yavaşça hareket ettirir. Enerji tasarrufu için kapatın.";
+"Not supported by this version of macOS" = "Bu macOS sürümünde desteklenmiyor";
 "Number %lld, %@" = "%1$lld numara, %2$@";
+"Progressive Blur" = "Kademeli Bulanıklık";
+"Unavailable while Reduce Transparency is on in System Settings" = "Sistem Ayarları’nda Saydamlığı Azalt açıkken kullanılamaz";
 "e.g., Remove slow songs, reorder by energy..." = "örn. Yavaş şarkıları kaldır, enerjiye göre yeniden sırala...";
 "Edit" = "Düzenle";
 "Electronic" = "Elektronik";

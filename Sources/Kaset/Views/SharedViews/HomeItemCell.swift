@@ -78,6 +78,10 @@ final class HomeItemCell: NSView {
             self.reload(sameItem: previous?.item.id == card.item.id)
             return
         }
+        if previous.caption != card.caption {
+            self.overlays.fadeNextText()
+            self.needsDisplay = true
+        }
         self.updateOverlays()
         if self.isHovered {
             self.updatePlayOverlay()

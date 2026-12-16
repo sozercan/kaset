@@ -26,6 +26,7 @@ struct MiniPlayerWindow: View {
                     .allowsHitTesting(false)
             }
         }
+        .deepColorScope(.nowPlaying)
         .environment(\.usesLegacyMacOS15UI, self.settings.useLegacyMacOS15UI)
         .contentShape(.rect)
         .onHover { self.isHovering = $0 }
@@ -176,11 +177,11 @@ struct MiniPlayerWindow: View {
         return VStack(alignment: .leading, spacing: 2) {
             Text(track?.title ?? String(localized: "Not Playing"))
                 .font(.system(size: 13, weight: titleWeight))
-                .foregroundStyle(.white.opacity(0.96))
+                .foregroundStyle(.artwork(.primary, else: .white.opacity(0.96)))
                 .accessibilityIdentifier(AccessibilityID.MiniPlayer.trackTitle)
             Text(artist.isEmpty ? String(localized: "Kaset") : artist)
                 .font(.system(size: 10, weight: .medium))
-                .foregroundStyle(.white.opacity(0.78))
+                .foregroundStyle(.artwork(.secondary, else: .white.opacity(0.78)))
                 .opacity(artistOpacity)
                 .accessibilityIdentifier(AccessibilityID.MiniPlayer.trackArtist)
         }
@@ -253,6 +254,8 @@ struct MiniPlayerWindow: View {
 struct MiniPlayerSurface: View {
     let isExpanded: Bool
 
+    @Environment(\.deepColorTheme) private var theme
+
     static var shape: AnyShape {
         if #available(macOS 26.0, *) {
             AnyShape(ConcentricRectangle())
@@ -264,8 +267,8 @@ struct MiniPlayerSurface: View {
     var body: some View {
         let shape = Self.shape
         shape
-            .fill(.black.opacity(self.isExpanded ? 0.76 : 0.50))
-            .compatGlass(interactive: true, in: shape)
+            .fill(.black.opacity(self.theme == nil ? (self.isExpanded ? 0.76 : 0.50) : 0))
+            .compatGlass(interactive: true, in: shape, isEnabled: self.theme == nil)
             .overlay {
                 shape.stroke(.white.opacity(0.20), lineWidth: 1)
             }

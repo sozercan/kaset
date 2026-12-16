@@ -43,7 +43,8 @@ struct InteractiveRowStyle: ButtonStyle {
         configuration.label
             .background(
                 RoundedRectangle(cornerRadius: self.cornerRadius)
-                    .fill(isHovered || configuration.isPressed ? Color.primary.opacity(0.06) : .clear)
+                    .fill(.artwork(.surface, else: .primary.opacity(0.06)))
+                    .opacity(isHovered || configuration.isPressed ? 1 : 0)
             )
             .opacity(configuration.isPressed ? 0.8 : 1)
             .animation(AppAnimation.quick, value: configuration.isPressed)

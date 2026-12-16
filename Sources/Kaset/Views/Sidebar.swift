@@ -84,7 +84,7 @@ struct Sidebar: View {
                 Button(String(localized: "Create Playlist"), systemImage: "plus", action: self.createPlaylist)
                     .labelStyle(.iconOnly)
                     .buttonStyle(.plain)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.artworkSecondary)
                     .opacity(self.isHoveringPlaylistsHeader ? 1 : 0)
                     .padding(.trailing, 8)
                     .help(String(localized: "Create Playlist"))

@@ -13,7 +13,7 @@ struct ArtistHeaderView: View {
             } placeholder: {
                 Rectangle()
                     .fill(.quaternary)
-                    .overlay { Image(systemName: "person.fill").font(.system(size: 40)).foregroundStyle(.secondary) }
+                    .overlay { Image(systemName: "person.fill").font(.system(size: 40)).foregroundStyle(.artworkSecondary) }
             }
             .frame(width: 180, height: 180)
             .clipShape(.circle)
@@ -47,14 +47,14 @@ struct ArtistHeaderView: View {
     private static func caption(_ text: String) -> some View {
         Text(text)
             .font(.subheadline)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(.artworkSecondary)
     }
 
     private var buttons: some View {
         HStack(spacing: 12) {
             if self.detail.profileKind == .artist {
                 Button(String(localized: "Shuffle"), systemImage: "shuffle", action: self.shuffle)
-                    .buttonStyle(.bordered)
+                    .artworkButton()
                     .disabled(self.detail.songs.isEmpty && !self.detail.hasMoreSongs)
             }
             if let mixPlaylistId = self.detail.mixPlaylistId {
@@ -62,7 +62,7 @@ struct ArtistHeaderView: View {
                     let intent = self.playerService.beginMusicPlaybackIntent()
                     Task { await self.playerService.playWithMix(playlistId: mixPlaylistId, startVideoId: nil, intent: intent) }
                 }
-                .buttonStyle(.bordered)
+                .artworkButton()
             }
             if self.detail.channelId != nil, self.authService.hasPersonalAccount {
                 self.subscribeButton
@@ -87,7 +87,7 @@ struct ArtistHeaderView: View {
             }
         }
         if self.detail.isSubscribed {
-            button.buttonStyle(.bordered)
+            button.artworkButton()
         } else {
             button.compatGlassProminentButton()
         }

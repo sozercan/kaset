@@ -14,7 +14,7 @@ final class SettingsManager {
         case smartShuffleEnabled, smartShuffleSuggestEveryN, smartShuffleBurst, smartShuffleSuggestionsAhead
         case ambientBackdropEnabled, ambientBackdropStyle, popOutVideoOnNavigateAway, autoAdvanceShorts
         case showYouTubeControlsOnVideo, swipeToGoBackEnabled, hiddenPlayerBarControls, hiddenYouTubePlayerBarControls
-        case useLegacyMacOS15UI
+        case deepColorMatchEnabled, matchesHomeBackground, animatesBackground, progressiveBlurEnabled, useLegacyMacOS15UI
 
         var name: String {
             self == .useLegacyMacOS15UI ? "settings.debug.\(rawValue)" : "settings.\(rawValue)"
@@ -171,17 +171,29 @@ final class SettingsManager {
         didSet { self.save(self.showYouTubeControlsOnVideo, .showYouTubeControlsOnVideo) }
     }
 
+    var deepColorMatchEnabled: Bool {
+        didSet { self.save(self.deepColorMatchEnabled, .deepColorMatchEnabled) }
+    }
+
+    var matchesHomeBackground: Bool {
+        didSet { self.save(self.matchesHomeBackground, .matchesHomeBackground) }
+    }
+
+    var animatesBackground: Bool {
+        didSet { self.save(self.animatesBackground, .animatesBackground) }
+    }
+
+    var progressiveBlurEnabled: Bool {
+        didSet { self.save(self.progressiveBlurEnabled, .progressiveBlurEnabled) }
+    }
+
     var useLegacyMacOS15UI: Bool {
         didSet { self.save(self.useLegacyMacOS15UI, .useLegacyMacOS15UI) }
     }
 
     init(defaults: UserDefaults = .standard, applyLocalization: ((String?) -> Void)? = nil) {
         self.defaults = defaults
-        self.applyLocalization = applyLocalization ?? {
-            if defaults === UserDefaults.standard {
-                AppLocalization.setLanguage($0)
-            }
-        }
+        self.applyLocalization = applyLocalization ?? Self.localization(for: defaults)
         let load = Loader(defaults: defaults)
         self.appearance = load.raw(.appearance, .system)
         let experience = load.raw(.appExperience, AppExperience.both)
@@ -213,8 +225,16 @@ final class SettingsManager {
         self.hiddenPlayerBarControls = load.set(.hiddenPlayerBarControls)
         self.hiddenYouTubePlayerBarControls = load.set(.hiddenYouTubePlayerBarControls)
         self.enabledServices = load.enabledServices()
+        self.deepColorMatchEnabled = load.value(.deepColorMatchEnabled, false)
+        self.matchesHomeBackground = load.value(.matchesHomeBackground, false)
+        self.animatesBackground = load.value(.animatesBackground, false)
+        self.progressiveBlurEnabled = load.value(.progressiveBlurEnabled, false)
         self.useLegacyMacOS15UI = load.debugFlag(.useLegacyMacOS15UI)
         self.applyLocalization(self.contentLanguage.languageCode)
+    }
+
+    private static func localization(for defaults: UserDefaults) -> (String?) -> Void {
+        defaults === UserDefaults.standard ? { AppLocalization.setLanguage($0) } : { _ = $0 }
     }
 
     var lastFMEnabled: Bool {

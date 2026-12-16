@@ -105,7 +105,7 @@ struct FavoriteItemCard: View {
             if let subtitle = item.subtitle {
                 Text(subtitle)
                     .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.artworkSecondary)
                     .lineLimit(1)
                     .frame(width: Self.cardWidth, alignment: .leading)
             }

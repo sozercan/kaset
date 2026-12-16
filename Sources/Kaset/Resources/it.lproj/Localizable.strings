@@ -55,6 +55,7 @@
 "Automatically check for updates" = "Controlla automaticamente gli aggiornamenti";
 "Available" = "Disponibile";
 "Back 30 seconds" = "Indietro di 30 secondi";
+"Background Animation" = "Animazione dello sfondo";
 "Background Playback" = "Riproduzione in background";
 "Bands" = "Bande";
 "Bass Booster" = "Bass Booster";
@@ -89,6 +90,9 @@
 "Close side panel" = "Chiudi pannello laterale";
 "Closed captions" = "Sottotitoli";
 "Collection" = "Raccolta";
+"Color Match" = "Colori abbinati";
+"Colors the background of Home and other browsing pages to match the current track" = "Adatta lo sfondo della Home e delle altre pagine di esplorazione al brano corrente";
+"Colors the window, text, and controls to match the open page or the current track" = "Adatta i colori della finestra, del testo e dei controlli alla pagina aperta o al brano corrente";
 "Command Bar" = "Barra dei comandi";
 "Comments" = "Commenti";
 "Community playlists" = "Playlist della community";
@@ -135,7 +139,13 @@
 "Downloading" = "Download in corso";
 "Drag to reorder" = "Trascina per riordinare";
 "E" = "E";
+"Gradually blurs content under the page title and behind the player" = "Sfoca gradualmente i contenuti sotto il titolo della pagina e dietro il player";
+"Home Background" = "Sfondo della Home";
+"Keeps the background colors moving slowly. Turn off to save energy." = "Mantiene i colori dello sfondo in lento movimento. Disattiva per risparmiare energia.";
+"Not supported by this version of macOS" = "Non supportato da questa versione di macOS";
 "Number %lld, %@" = "Numero %1$lld, %2$@";
+"Progressive Blur" = "Sfocatura progressiva";
+"Unavailable while Reduce Transparency is on in System Settings" = "Non disponibile quando «Riduci trasparenza» è attivo in Impostazioni di Sistema";
 "e.g., Remove slow songs, reorder by energy..." = "ad es. rimuovi i brani lenti, riordina per energia…";
 "Edit" = "Modifica";
 "Electronic" = "Elettronica";

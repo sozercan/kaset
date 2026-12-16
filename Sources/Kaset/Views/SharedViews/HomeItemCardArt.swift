@@ -23,9 +23,10 @@ enum HomeItemCardArt {
         let isExplicit: Bool
         let width: CGFloat
         let isRightToLeft: Bool
+        var caption: NSColor?
 
         var key: String {
-            [self.title, self.subtitle, "\(self.isExplicit)", "\(self.width)", "\(self.isRightToLeft)"].joined(separator: "\u{1F}")
+            [self.title, self.subtitle, "\(self.isExplicit)", "\(self.width)", "\(self.isRightToLeft)", self.caption?.description ?? ""].joined(separator: "\u{1F}")
         }
     }
 
@@ -55,7 +56,7 @@ enum HomeItemCardArt {
         var image: CGImage?
         appearance.performAsCurrentDrawingAppearance {
             let size = NSSize(width: text.width, height: HomeItemCell.height - HomeItemCell.artworkHeight)
-            let grayscale = !self.mayContainColorGlyphs(text.title + text.subtitle)
+            let grayscale = text.caption == nil && !self.mayContainColorGlyphs(text.title + text.subtitle)
             image = self.render(size: size, scale: scale, flipped: true, grayscale: grayscale) { _ in self.draw(text) }
         }
         if let image {
@@ -130,18 +131,18 @@ enum HomeItemCardArt {
         if text.isExplicit {
             let used = min(ceil(bounds.width), titleWidth)
             let x = text.isRightToLeft ? text.width - used - 6 - badgeSize : used + 6
-            self.drawBadge(in: NSRect(x: x, y: top + (lineHeight - badgeSize) / 2, width: badgeSize, height: badgeSize))
+            self.drawBadge(in: NSRect(x: x, y: top + (lineHeight - badgeSize) / 2, width: badgeSize, height: badgeSize), color: text.caption ?? .secondaryLabelColor)
         }
         guard !text.subtitle.isEmpty else { return }
         let subtitle = NSAttributedString(string: text.subtitle, attributes: [
-            .font: self.subtitleFont, .foregroundColor: NSColor.secondaryLabelColor, .paragraphStyle: self.paragraph(.byTruncatingTail, alignment),
+            .font: self.subtitleFont, .foregroundColor: text.caption ?? .secondaryLabelColor, .paragraphStyle: self.paragraph(.byTruncatingTail, alignment),
         ])
         let height = ceil(self.subtitleFont.ascender - self.subtitleFont.descender) + 2
         subtitle.draw(with: NSRect(x: 0, y: titleRect.maxY + 4, width: text.width, height: height), options: [.usesLineFragmentOrigin])
     }
 
-    private static func drawBadge(in rect: NSRect) {
-        NSColor.secondaryLabelColor.setFill()
+    private static func drawBadge(in rect: NSRect, color: NSColor) {
+        color.setFill()
         NSBezierPath(roundedRect: rect, xRadius: 2.5, yRadius: 2.5).fill()
         let letter = NSAttributedString(string: String(localized: "E"), attributes: [.font: self.badgeFont, .foregroundColor: NSColor.windowBackgroundColor])
         let size = letter.size()

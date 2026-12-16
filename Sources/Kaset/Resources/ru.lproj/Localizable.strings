@@ -55,6 +55,7 @@
 "Automatically check for updates" = "Автоматически проверять обновления";
 "Available" = "Доступно";
 "Back 30 seconds" = "Назад на 30 секунд";
+"Background Animation" = "Анимация фона";
 "Background Playback" = "Фоновое воспроизведение";
 "Bands" = "Полосы";
 "Bass Booster" = "Усиление басов";
@@ -89,6 +90,9 @@
 "Close side panel" = "Закрыть боковую панель";
 "Closed captions" = "Субтитры";
 "Collection" = "Коллекция";
+"Color Match" = "Подбор цвета";
+"Colors the background of Home and other browsing pages to match the current track" = "Подстраивает фон главной и других страниц обзора под текущий трек";
+"Colors the window, text, and controls to match the open page or the current track" = "Подстраивает цвета окна, текста и элементов управления под открытую страницу или текущий трек";
 "Command Bar" = "Панель команд";
 "Comments" = "Комментарии";
 "Community playlists" = "Плейлисты сообщества";
@@ -135,7 +139,13 @@
 "Downloading" = "Загрузка";
 "Drag to reorder" = "Перетащите, чтобы изменить порядок";
 "E" = "E";
+"Gradually blurs content under the page title and behind the player" = "Плавно размывает содержимое под заголовком страницы и за плеером";
+"Home Background" = "Фон главной страницы";
+"Keeps the background colors moving slowly. Turn off to save energy." = "Цвета фона медленно движутся. Выключите, чтобы экономить энергию.";
+"Not supported by this version of macOS" = "Не поддерживается этой версией macOS";
 "Number %lld, %@" = "Номер %1$lld, %2$@";
+"Progressive Blur" = "Прогрессивное размытие";
+"Unavailable while Reduce Transparency is on in System Settings" = "Недоступно, пока в Системных настройках включено «Уменьшение прозрачности»";
 "e.g., Remove slow songs, reorder by energy..." = "например, убрать медленные треки, перестроить по энергии…";
 "Edit" = "Правка";
 "Electronic" = "Электроника";

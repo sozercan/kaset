@@ -42,8 +42,13 @@ struct HomeItemCard {
             subtitle: self.item.homeCardSubtitle ?? "",
             isExplicit: self.isExplicit,
             width: self.width,
-            isRightToLeft: self.isRightToLeft
+            isRightToLeft: self.isRightToLeft,
+            caption: self.caption
         )
+    }
+
+    var caption: NSColor? {
+        self.environment.deepColorTheme?.secondary.nsColor
     }
 
     var accessibilityLabel: String {

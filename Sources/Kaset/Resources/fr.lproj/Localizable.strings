@@ -55,6 +55,7 @@
 "Automatically check for updates" = "Vérifier automatiquement les mises à jour";
 "Available" = "Disponible";
 "Back 30 seconds" = "Reculer de 30 secondes";
+"Background Animation" = "Animation de l’arrière-plan";
 "Background Playback" = "Lecture en arrière-plan";
 "Bands" = "Bandes";
 "Bass Booster" = "Amplificateur de basses";
@@ -89,6 +90,9 @@
 "Close side panel" = "Fermer le panneau latéral";
 "Closed captions" = "Sous-titres codés";
 "Collection" = "Collection";
+"Color Match" = "Couleurs assorties";
+"Colors the background of Home and other browsing pages to match the current track" = "Accorde l’arrière-plan de l’accueil et des autres pages de navigation au titre en cours";
+"Colors the window, text, and controls to match the open page or the current track" = "Accorde les couleurs de la fenêtre, du texte et des commandes à la page ouverte ou au titre en cours";
 "Command Bar" = "Barre de commandes";
 "Comments" = "Commentaires";
 "Community playlists" = "Playlists de la communauté";
@@ -135,7 +139,13 @@
 "Downloading" = "Téléchargement";
 "Drag to reorder" = "Glissez pour réorganiser";
 "E" = "E";
+"Gradually blurs content under the page title and behind the player" = "Floute progressivement le contenu sous le titre de la page et derrière le lecteur";
+"Home Background" = "Arrière-plan de l’accueil";
+"Keeps the background colors moving slowly. Turn off to save energy." = "Garde les couleurs de l’arrière-plan en mouvement lent. Désactivez pour économiser l’énergie.";
+"Not supported by this version of macOS" = "Non pris en charge par cette version de macOS";
 "Number %lld, %@" = "Numéro %1$lld, %2$@";
+"Progressive Blur" = "Flou progressif";
+"Unavailable while Reduce Transparency is on in System Settings" = "Indisponible tant que « Réduire la transparence » est activé dans Réglages Système";
 "e.g., Remove slow songs, reorder by energy..." = "p. ex. Supprimer les morceaux lents, réorganiser par énergie...";
 "Edit" = "Modifier";
 "Electronic" = "Électronique";

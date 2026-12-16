@@ -55,6 +55,7 @@
 "Automatically check for updates" = "Автоматично перевіряти оновлення";
 "Available" = "Доступно";
 "Back 30 seconds" = "Назад на 30 секунд";
+"Background Animation" = "Анімація фону";
 "Background Playback" = "Відтворення у фоновому режимі";
 "Bands" = "Смуги";
 "Bass Booster" = "Посилення басів";
@@ -89,6 +90,9 @@
 "Close side panel" = "Закрити бічну панель";
 "Closed captions" = "Субтитри";
 "Collection" = "Колекція";
+"Color Match" = "Добір кольору";
+"Colors the background of Home and other browsing pages to match the current track" = "Підлаштовує фон головної та інших сторінок огляду під поточний трек";
+"Colors the window, text, and controls to match the open page or the current track" = "Підлаштовує кольори вікна, тексту й елементів керування під відкриту сторінку або поточний трек";
 "Command Bar" = "Панель команд";
 "Comments" = "Коментарі";
 "Community playlists" = "Плейлисти спільноти";
@@ -135,7 +139,13 @@
 "Downloading" = "Завантаження";
 "Drag to reorder" = "Перетягніть, щоб змінити порядок";
 "E" = "E";
+"Gradually blurs content under the page title and behind the player" = "Плавно розмиває вміст під заголовком сторінки та за плеєром";
+"Home Background" = "Фон головної сторінки";
+"Keeps the background colors moving slowly. Turn off to save energy." = "Кольори фону повільно рухаються. Вимкніть, щоб заощаджувати енергію.";
+"Not supported by this version of macOS" = "Не підтримується цією версією macOS";
 "Number %lld, %@" = "Номер %1$lld, %2$@";
+"Progressive Blur" = "Прогресивне розмиття";
+"Unavailable while Reduce Transparency is on in System Settings" = "Недоступно, доки в Системних параметрах увімкнено «Зменшити прозорість»";
 "e.g., Remove slow songs, reorder by energy..." = "напр., прибрати повільні пісні, змінити порядок за енергією...";
 "Edit" = "Редагувати";
 "Electronic" = "Електроніка";

@@ -55,6 +55,7 @@
 "Automatically check for updates" = "Procurar atualizações automaticamente";
 "Available" = "Disponível";
 "Back 30 seconds" = "Recuar 30 segundos";
+"Background Animation" = "Animação do fundo";
 "Background Playback" = "Reprodução em segundo plano";
 "Bands" = "Bandas";
 "Bass Booster" = "Reforço de graves";
@@ -89,6 +90,9 @@
 "Close side panel" = "Fechar painel lateral";
 "Closed captions" = "Legendas ocultas";
 "Collection" = "Coleção";
+"Color Match" = "Cores combinadas";
+"Colors the background of Home and other browsing pages to match the current track" = "Ajusta o fundo do Início e de outras páginas de navegação à faixa atual";
+"Colors the window, text, and controls to match the open page or the current track" = "Ajusta as cores da janela, do texto e dos controles à página aberta ou à faixa atual";
 "Command Bar" = "Barra de comandos";
 "Comments" = "Comentários";
 "Community playlists" = "Listas de reprodução da comunidade";
@@ -135,7 +139,13 @@
 "Downloading" = "A transferir";
 "Drag to reorder" = "Arraste para reordenar";
 "E" = "E";
+"Gradually blurs content under the page title and behind the player" = "Desfoca gradualmente o conteúdo sob o título da página e atrás do player";
+"Home Background" = "Fundo do Início";
+"Keeps the background colors moving slowly. Turn off to save energy." = "Mantém as cores do fundo em movimento lento. Desative para economizar energia.";
+"Not supported by this version of macOS" = "Não compatível com esta versão do macOS";
 "Number %lld, %@" = "Número %1$lld, %2$@";
+"Progressive Blur" = "Desfoque progressivo";
+"Unavailable while Reduce Transparency is on in System Settings" = "Indisponível enquanto “Reduzir Transparência” estiver ativado nos Ajustes do Sistema";
 "e.g., Remove slow songs, reorder by energy..." = "por exemplo, remover músicas lentas, reordenar por energia…";
 "Edit" = "Editar";
 "Electronic" = "Eletrónica";

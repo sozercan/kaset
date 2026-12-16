@@ -22,7 +22,7 @@ struct MusicDetail: View {
                 self.pinned(item)
             case nil:
                 Text("Select an item from the sidebar", comment: "Placeholder shown when no sidebar item is selected")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.artworkSecondary)
             }
         }
         .environment(\.libraryViewModel, self.pages.library)

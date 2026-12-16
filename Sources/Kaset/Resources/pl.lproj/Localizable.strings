@@ -55,6 +55,7 @@
 "Automatically check for updates" = "Automatycznie sprawdzaj uaktualnienia";
 "Available" = "Dostępne";
 "Back 30 seconds" = "Cofnij o 30 sekund";
+"Background Animation" = "Animacja tła";
 "Background Playback" = "Odtwarzanie w tle";
 "Bands" = "Pasma";
 "Bass Booster" = "Wzmocnienie basów";
@@ -89,6 +90,9 @@
 "Close side panel" = "Zamknij panel boczny";
 "Closed captions" = "Napisy";
 "Collection" = "Kolekcja";
+"Color Match" = "Dopasowanie kolorów";
+"Colors the background of Home and other browsing pages to match the current track" = "Dopasowuje tło strony głównej i innych stron przeglądania do bieżącego utworu";
+"Colors the window, text, and controls to match the open page or the current track" = "Dopasowuje kolory okna, tekstu i elementów sterujących do otwartej strony lub bieżącego utworu";
 "Command Bar" = "Pasek poleceń";
 "Comments" = "Komentarze";
 "Community playlists" = "Playlisty społeczności";
@@ -135,7 +139,13 @@
 "Downloading" = "Pobieranie";
 "Drag to reorder" = "Przeciągnij, aby zmienić kolejność";
 "E" = "E";
+"Gradually blurs content under the page title and behind the player" = "Stopniowo rozmywa treść pod tytułem strony i za odtwarzaczem";
+"Home Background" = "Tło strony głównej";
+"Keeps the background colors moving slowly. Turn off to save energy." = "Powoli porusza kolorami tła. Wyłącz, aby oszczędzać energię.";
+"Not supported by this version of macOS" = "Nieobsługiwane przez tę wersję macOS";
 "Number %lld, %@" = "Numer %1$lld, %2$@";
+"Progressive Blur" = "Stopniowe rozmycie";
+"Unavailable while Reduce Transparency is on in System Settings" = "Niedostępne, gdy w Ustawieniach systemowych włączono „Zmniejsz przezroczystość”";
 "e.g., Remove slow songs, reorder by energy..." = "np. usuń wolne utwory, zmień kolejność według energii…";
 "Edit" = "Edytuj";
 "Electronic" = "Elektroniczna";

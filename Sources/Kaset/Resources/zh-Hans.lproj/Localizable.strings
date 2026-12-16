@@ -61,6 +61,7 @@
 "Automatically check for updates" = "自动检查更新";
 "Available" = "可用";
 "Back 30 seconds" = "后退 30 秒";
+"Background Animation" = "背景动画";
 "Background Playback" = "后台播放";
 "Bands" = "频段";
 "Bass Booster" = "低音增强";
@@ -96,6 +97,9 @@
 "Closed captions" = "字幕";
 "Collapse Ask Gemini" = "收起询问 Gemini";
 "Collection" = "我的内容";
+"Color Match" = "颜色匹配";
+"Colors the background of Home and other browsing pages to match the current track" = "让首页和其他浏览页面的背景颜色与正在播放的歌曲相匹配";
+"Colors the window, text, and controls to match the open page or the current track" = "让窗口、文字和控件的颜色与当前打开的页面或正在播放的歌曲相匹配";
 "Command Bar" = "命令栏";
 "Comments" = "评论";
 "Community playlists" = "社区播放列表";
@@ -188,6 +192,7 @@
 "Glow" = "光晕";
 "Go to Album" = "前往专辑";
 "Go to Artist" = "前往艺人";
+"Gradually blurs content under the page title and behind the player" = "逐渐模糊页面标题下方和播放器后方的内容";
 "Guest Mode" = "访客模式";
 "Guest Mode, browse without personalization" = "访客模式，以非个性化方式浏览";
 "Guest mode. Sign in for your library." = "访客模式。登录以使用你的音乐库。";
@@ -201,6 +206,7 @@
 "Hip-Hop" = "嘻哈";
 "History" = "历史记录";
 "Home" = "首页";
+"Home Background" = "首页背景";
 "How far apart suggestions are placed (every N of your playlist's songs)" = "推荐曲目的插入间隔（每 N 首歌曲插入一次）";
 "How many recommendations to keep ready ahead of the current track" = "在当前曲目之前预备多少条推荐";
 "How many recommended tracks to drop in at each insertion point" = "每个插入点放入多少首推荐曲目";
@@ -217,8 +223,11 @@
 "Kaset can't access its own audio output. Open System Settings → Privacy & Security → Screen & System Audio Recording and enable Kaset, then toggle the equalizer on again." = "Kaset 无法访问自身的音频输出。请打开“系统设置 → 隐私与安全性 → 屏幕与系统音频录制”并启用 Kaset，然后重新打开均衡器。";
 "Kaset could not remove saved sign-in data. Try signing out again before quitting." = "Kaset 无法移除已保存的登录数据。请在退出前重新尝试退出登录。";
 "Kaset could not safely clear saved sign-in data. Retry before signing in again." = "Kaset 无法安全地清除已保存的登录数据。请重试后再登录。";
+"Keeps the background colors moving slowly. Turn off to save energy." = "让背景颜色缓慢流动。关闭可节省电量。";
+"Not supported by this version of macOS" = "此版本的 macOS 不支持";
 "Number %lld, %@" = "第 %1$lld 名，%2$@";
 "Playback speed" = "播放速度";
+"Progressive Blur" = "渐进模糊";
 "Sign-In Temporarily Unavailable" = "暂时无法登录";
 "Kaset could not read saved sign-in data. Retry to restore your session." = "Kaset 无法读取已保存的登录数据。请重试以恢复会话。";
 "Kaset creates fresh AI sessions per request. Refresh the status if Apple Intelligence finishes downloading or becomes available while the app is open." = "Kaset 会为每个请求创建全新的 AI 会话。如果 Apple Intelligence 在应用运行期间完成下载或变为可用，请刷新状态。";
@@ -519,6 +528,7 @@
 "Unable to load content" = "无法加载内容";
 "Unable to load playlist" = "无法加载播放列表";
 "Unavailable" = "不可用";
+"Unavailable while Reduce Transparency is on in System Settings" = "在“系统设置”中打开“降低透明度”时不可用";
 "Undo" = "撤销";
 "Undo the last queue change." = "撤销上一次队列更改。";
 "Unknown" = "未知";

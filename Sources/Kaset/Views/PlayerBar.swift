@@ -1,7 +1,12 @@
 import SwiftUI
 
 struct PlayerBar: View {
+    private static let blurHeight: CGFloat = 140
+    private static let gradientHeight: CGFloat = 112
+
     @Environment(PlayerService.self) private var playerService
+    @Environment(\.deepColorTheme) private var theme
+    @Environment(\.usesProgressiveBlur) private var usesProgressiveBlur
     @State private var settings = SettingsManager.shared
 
     var body: some View {
@@ -20,20 +25,15 @@ struct PlayerBar: View {
             }
             .frame(maxWidth: .infinity)
             .frame(height: 52)
+            .deepColorText()
             .compatGlass(interactive: true, in: .capsule)
         }
         .padding(.horizontal, 16)
         .padding(.bottom, 8)
         .background(alignment: .bottom) {
-            LinearGradient(
-                colors: [Color(nsColor: .windowBackgroundColor).opacity(0), Color(nsColor: .windowBackgroundColor).opacity(0.22)],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .frame(height: 44)
-            .padding(.bottom, -8)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
+            self.underlay
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
         }
         .background {
             if !self.visibleOptions.contains(.video) {
@@ -46,6 +46,31 @@ struct PlayerBar: View {
             }
         }
         .zIndex(1)
+    }
+
+    @ViewBuilder
+    private var underlay: some View {
+        if self.usesProgressiveBlur {
+            ZStack(alignment: .bottom) {
+                ProgressiveBlur(edge: .bottom)
+                    .frame(height: Self.blurHeight)
+                LinearGradient(gradient: EdgeFalloff.gradient(self.theme?.bottomEdge.color ?? self.shade), startPoint: .bottom, endPoint: .top)
+                    .frame(height: Self.gradientHeight)
+            }
+            .padding(.horizontal, -ProgressiveBlur.sidebarReach)
+        } else {
+            LinearGradient(
+                colors: [self.shade.opacity(0), self.shade.opacity(self.theme == nil ? 0.22 : 0.5)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .frame(height: 44)
+            .padding(.bottom, -8)
+        }
+    }
+
+    private var shade: Color {
+        self.theme?.base.color ?? Color(nsColor: .windowBackgroundColor)
     }
 
     private var visibleOptions: [PlayerBarControl] {

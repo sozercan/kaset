@@ -198,7 +198,7 @@ struct NowPlayingQueueRow: View {
                 if self.entry.source == .suggested {
                     Image(systemName: "sparkles")
                         .font(.system(size: self.isCompact ? 9 : 10, weight: .semibold))
-                        .foregroundStyle(PackageResourceLookup.brandAccent)
+                        .foregroundStyle(.artworkAccent)
                         .accessibilityLabel(String(localized: "Suggested"))
                 }
             }

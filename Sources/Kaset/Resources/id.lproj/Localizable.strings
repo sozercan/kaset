@@ -55,6 +55,7 @@
 "Automatically check for updates" = "Periksa pembaruan secara otomatis";
 "Available" = "Tersedia";
 "Back 30 seconds" = "Mundur 30 detik";
+"Background Animation" = "Animasi Latar";
 "Background Playback" = "Putar di Latar Belakang";
 "Bands" = "Band";
 "Bass Booster" = "Penguat Bass";
@@ -89,6 +90,9 @@
 "Close side panel" = "Tutup panel samping";
 "Closed captions" = "Takarir";
 "Collection" = "Koleksi";
+"Color Match" = "Pencocokan Warna";
+"Colors the background of Home and other browsing pages to match the current track" = "Menyesuaikan latar Beranda dan halaman jelajah lainnya dengan lagu saat ini";
+"Colors the window, text, and controls to match the open page or the current track" = "Menyesuaikan warna jendela, teks, dan kontrol dengan halaman yang dibuka atau lagu saat ini";
 "Command Bar" = "Panel Perintah";
 "Comments" = "Komentar";
 "Community playlists" = "Daftar putar komunitas";
@@ -135,7 +139,13 @@
 "Downloading" = "Mengunduh";
 "Drag to reorder" = "Seret untuk mengurutkan ulang";
 "E" = "E";
+"Gradually blurs content under the page title and behind the player" = "Memburamkan konten secara bertahap di bawah judul halaman dan di belakang pemutar";
+"Home Background" = "Latar Beranda";
+"Keeps the background colors moving slowly. Turn off to save energy." = "Membuat warna latar bergerak perlahan. Matikan untuk menghemat energi.";
+"Not supported by this version of macOS" = "Tidak didukung oleh versi macOS ini";
 "Number %lld, %@" = "Nomor %1$lld, %2$@";
+"Progressive Blur" = "Blur Bertahap";
+"Unavailable while Reduce Transparency is on in System Settings" = "Tidak tersedia saat Kurangi Transparansi aktif di Pengaturan Sistem";
 "e.g., Remove slow songs, reorder by energy..." = "mis. Hapus lagu lambat, urutkan ulang berdasarkan energi...";
 "Edit" = "Edit";
 "Electronic" = "Elektronik";

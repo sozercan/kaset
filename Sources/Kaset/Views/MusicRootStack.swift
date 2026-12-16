@@ -11,6 +11,7 @@ struct MusicRootStack<Content: View>: View {
         NavigationStack(path: self.$navigationPath) {
             self.content { self.navigationPath.append($0) }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .deepColorText()
                 .localizedNavigationTitle(self.title)
                 .navigationDestinations(client: self.client)
                 .playerBarMusicNavigation(path: self.$navigationPath)

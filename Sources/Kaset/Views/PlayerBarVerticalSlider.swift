@@ -3,7 +3,7 @@ import SwiftUI
 struct PlayerBarVerticalSlider: View {
     @Binding var value: Double
 
-    var accent = PackageResourceLookup.brandAccent
+    var accent: Color?
     var accessibilityIdentifier: String?
     let accessibilityLabel: String
     var onEditingChanged: ((Bool) -> Void)?
@@ -12,6 +12,10 @@ struct PlayerBarVerticalSlider: View {
     @Environment(\.colorScheme) private var colorScheme
     @State private var isDragging = false
     @State private var isHovering = false
+
+    private var fill: AnyShapeStyle {
+        self.accent.map(AnyShapeStyle.init) ?? AnyShapeStyle(.artworkAccent)
+    }
 
     var body: some View {
         GeometryReader { proxy in
@@ -24,10 +28,10 @@ struct PlayerBarVerticalSlider: View {
                     .fill((self.colorScheme == .dark ? Color.white : .black).opacity(self.isDragging || self.isHovering ? 0.28 : 0.18))
                     .frame(width: PlayerBarProgressLane.trackThickness)
                 UnevenRoundedRectangle(bottomLeadingRadius: 999, bottomTrailingRadius: 999)
-                    .fill(self.accent)
+                    .fill(self.fill)
                     .frame(width: PlayerBarProgressLane.trackThickness, height: fillHeight)
                 Circle()
-                    .fill(self.accent)
+                    .fill(self.fill)
                     .frame(width: thumb, height: thumb)
                     .offset(y: -min(max(0, fillHeight - thumb / 2), max(0, height - thumb)))
             }
