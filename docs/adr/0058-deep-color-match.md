@@ -31,6 +31,8 @@ Kaset already had per-page accent gradients and a brand accent color. Stacking a
 | Primary text | contrast of at least 6:1 | Near white when ambient, tinted when immersive |
 | Secondary text, accent | contrast of at least 4.5:1 | Measured against the lightest or darkest point the moving background reaches, with and without a row highlight |
 
+Targets include 2% headroom for dithering. If a tinted color cannot reach its target, white or black is used instead.
+
 Nearby hues are pulled toward the leading one. Without that, darkened yellow turns green next to red, and grays look tinted with the complementary color.
 
 **Metal instead of SwiftUI animation.** The mesh moves for as long as the window is visible, so [ADR-0040](0040-core-animation-for-repeating-animations.md) rules out `MeshGradient` in a `TimelineView`. Core Animation cannot warp a gradient, so `DeepColorMeshView` draws one fragment shader into a quarter-resolution `CAMetalLayer`. It runs at 12 fps on browsing pages, 15 fps on detail pages, 24 fps in the player, and 60 fps during color changes. Offscreen renders showed no visible cost: quarter and half resolution differ by 0.33 of 255 on average, which is dithering noise, and at these rates a color moves at most 2 levels per frame. It stops when the window is occluded, when Reduce Motion or Low Power Mode is on, when Background Animation is off, and behind the full-screen player. The shader is compiled from source at launch because SwiftPM command-line builds do not compile `.metal` files.

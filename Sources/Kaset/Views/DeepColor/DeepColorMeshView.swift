@@ -177,8 +177,9 @@ final class DeepColorMeshView: NSView {
         }
         self.lastFrame = now
         let time = CACurrentMediaTime()
-        self.render(at: time)
-        self.isFramePending = self.transition.map { !$0.isFinished(at: time) } ?? false
+        let didRender = self.render(at: time)
+        let isChanging = self.transition.map { !$0.isFinished(at: time) } ?? false
+        self.isFramePending = isChanging || !didRender
         if self.needsFrames {
             self.updateFrameRate()
         } else {
@@ -186,8 +187,8 @@ final class DeepColorMeshView: NSView {
         }
     }
 
-    private func render(at time: CFTimeInterval) {
-        guard let shader, let state = self.transition?.state(at: time), let drawable = self.metalLayer.nextDrawable() else { return }
+    private func render(at time: CFTimeInterval) -> Bool {
+        guard let shader, let state = self.transition?.state(at: time), let drawable = self.metalLayer.nextDrawable() else { return false }
         let uniforms = DeepColorUniforms(
             base: state.base,
             mesh: state.mesh,
@@ -195,6 +196,6 @@ final class DeepColorMeshView: NSView {
             time: Float(self.flowTime),
             settle: state.settle
         )
-        _ = shader.draw(uniforms, into: drawable.texture, presenting: drawable)
+        return shader.draw(uniforms, into: drawable.texture, presenting: drawable) != nil
     }
 }

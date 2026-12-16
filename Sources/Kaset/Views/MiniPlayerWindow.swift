@@ -181,8 +181,7 @@ struct MiniPlayerWindow: View {
                 .accessibilityIdentifier(AccessibilityID.MiniPlayer.trackTitle)
             Text(artist.isEmpty ? String(localized: "Kaset") : artist)
                 .font(.system(size: 10, weight: .medium))
-                .foregroundStyle(.artwork(.secondary, else: .white.opacity(0.78)))
-                .opacity(artistOpacity)
+                .foregroundStyle(.artwork(.secondary, else: .white.opacity(0.78 * artistOpacity)))
                 .accessibilityIdentifier(AccessibilityID.MiniPlayer.trackArtist)
         }
         .lineLimit(1)

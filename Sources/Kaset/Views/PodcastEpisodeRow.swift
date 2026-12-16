@@ -38,7 +38,7 @@ struct PodcastEpisodeRow: View {
             }
             HStack {
                 if let date = self.episode.publishedDate {
-                    Text(date).foregroundStyle(.artworkTertiary)
+                    Text(date).foregroundStyle(.artworkSecondary)
                 }
                 Spacer()
                 if self.episode.isPlayed {

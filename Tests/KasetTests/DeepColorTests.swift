@@ -4,6 +4,15 @@ import SwiftUI
 import Testing
 @testable import Kaset
 
+private struct SeededGenerator: RandomNumberGenerator {
+    var state: UInt64
+
+    mutating func next() -> UInt64 {
+        self.state = self.state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+        return self.state ^ (self.state >> 29)
+    }
+}
+
 @Suite("Deep Color Match")
 struct DeepColorTests {
     private static let red = OKLabColor(red: 0.9, green: 0.15, blue: 0.1)
@@ -83,6 +92,43 @@ struct DeepColorTests {
                 #expect(theme.onAccent.contrast(with: theme.accent) >= 4.4)
             }
         }
+    }
+
+    @Test("Contrast holds for arbitrary artwork", arguments: [ColorScheme.dark, .light])
+    func contrastOnArbitraryArtwork(scheme: ColorScheme) throws {
+        var random = SeededGenerator(state: 42)
+        let channel = 0.0 ... 1
+        let reported = [OKLabColor(red: 46 / 255, green: 245 / 255, blue: 52 / 255), OKLabColor(red: 189 / 255, green: 52 / 255, blue: 194 / 255)]
+        let generated = (0 ..< 400).map { _ in
+            (0 ..< 3).map { _ in OKLabColor(red: .random(in: channel, using: &random), green: .random(in: channel, using: &random), blue: .random(in: channel, using: &random)) }
+        }
+        for colors in [reported] + generated {
+            let palette = try #require(ArtworkPalette(swatches: zip(colors, [0.7, 0.3, 0.2]).map { .init(color: $0, share: $1) }))
+            for (depth, motion) in [(DeepColorTheme.Depth.ambient, DeepColorTheme.Motion.calm), (.immersive, .flowing), (.immersive, .lively)] {
+                let theme = DeepColorTheme(palette: palette, depth: depth, colorScheme: scheme, motion: motion)
+                for background in theme.textBackgrounds {
+                    #expect(theme.primary.contrast(with: background) >= 6.1)
+                    #expect(theme.secondary.contrast(with: background) >= 4.55)
+                    #expect(theme.accent.contrast(with: background) >= 4.55)
+                }
+            }
+        }
+    }
+
+    @Test("Transparent artwork has no palette and black artwork keeps one")
+    func transparency() async throws {
+        #expect(await ArtworkPalette.extract(from: Self.image(alpha: 0)) == nil)
+        let black = try #require(await ArtworkPalette.extract(from: Self.image(alpha: 1)))
+        #expect(black.lead.lightness < 0.05)
+    }
+
+    private static func image(alpha: CGFloat) -> NSImage {
+        let image = NSImage(size: NSSize(width: 20, height: 20))
+        image.lockFocus()
+        NSColor(srgbRed: 0, green: 0, blue: 0, alpha: alpha).set()
+        NSRect(x: 0, y: 0, width: 20, height: 20).fill(using: .copy)
+        image.unlockFocus()
+        return image
     }
 
     @Test("The ambient background is darker and calmer than the immersive one")
@@ -192,8 +238,8 @@ struct DeepColorServiceTests {
     func pageStack() async {
         let service = Self.service()
         let (album, artist) = (UUID(), UUID())
-        await service.openPage(album, artwork: Self.first)
-        await service.openPage(artist, artwork: Self.second)
+        await service.openPage(album, artwork: [Self.first])
+        await service.openPage(artist, artwork: [Self.second])
         #expect(service.pagePalette == Self.palette(0.4))
         service.closePage(artist)
         await service.finishHandoff()
@@ -206,9 +252,9 @@ struct DeepColorServiceTests {
     @Test("A page seen before shows its colours at once")
     func knownPage() async {
         let service = Self.service()
-        await service.openPage(UUID(), artwork: Self.first)
+        await service.openPage(UUID(), artwork: [Self.first])
         await service.preload(artwork: [Self.second])
-        service.openPage(UUID(), showing: Self.second)
+        service.openPage(UUID(), showing: [Self.second])
         #expect(service.pagePalette == Self.palette(0.4))
     }
 
@@ -216,12 +262,12 @@ struct DeepColorServiceTests {
     func pageHandoff() async {
         let service = Self.service()
         let (album, artist) = (UUID(), UUID())
-        await service.openPage(album, artwork: Self.first)
+        await service.openPage(album, artwork: [Self.first])
         service.closePage(album)
         service.openPage(artist)
         await service.finishHandoff()
         #expect(service.pagePalette == Self.palette(0.9))
-        await service.openPage(artist, artwork: Self.second)
+        await service.openPage(artist, artwork: [Self.second])
         #expect(service.pagePalette == Self.palette(0.4))
     }
 
@@ -229,19 +275,26 @@ struct DeepColorServiceTests {
     func failedFullArtwork() async {
         let service = Self.service()
         let album = UUID()
-        await service.openPage(album, artwork: Self.first)
-        await service.openPage(album, artwork: Self.missing)
+        await service.openPage(album, artwork: [Self.first])
+        await service.openPage(album, artwork: [Self.missing])
         #expect(service.pagePalette == Self.palette(0.9))
+    }
+
+    @Test("A page falls back to its preview when the full artwork fails")
+    func previewFallback() async {
+        let service = Self.service()
+        await service.openPage(UUID(), artwork: [Self.missing, Self.second])
+        #expect(service.pagePalette == Self.palette(0.4))
     }
 
     @Test("A page without usable artwork does not inherit a closed page's colours")
     func missingArtwork() async {
         let service = Self.service()
         let (album, broken) = (UUID(), UUID())
-        await service.openPage(album, artwork: Self.first)
+        await service.openPage(album, artwork: [Self.first])
         service.openPage(broken)
         service.closePage(album)
-        await service.openPage(broken, artwork: Self.missing)
+        await service.openPage(broken, artwork: [Self.missing])
         #expect(service.pagePalette == nil)
     }
 }

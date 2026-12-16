@@ -48,6 +48,6 @@ extension View {
                     AccentBackground(imageURL: imageURL).ignoresSafeArea()
                 }
             }
-            .deepColorPage(artwork: imageURL ?? preview)
+            .deepColorPage(artwork: [imageURL, preview])
     }
 }

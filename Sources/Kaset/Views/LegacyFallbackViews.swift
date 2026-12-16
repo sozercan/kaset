@@ -28,7 +28,7 @@ struct SimplePlaylistDetailView: View {
             }
         }
         .topFade(style: .themeOnly)
-        .deepColorPage(artwork: (self.viewModel.playlistDetail?.thumbnailURL ?? self.playlist.thumbnailURL)?.highQualityThumbnailURL)
+        .deepColorPage(artwork: [self.viewModel.playlistDetail?.thumbnailURL, self.playlist.thumbnailURL].map { $0?.highQualityThumbnailURL })
         .navigationTitle(self.playlist.title)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !self.viewModel.loadingState.isError {

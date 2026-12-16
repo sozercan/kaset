@@ -14,8 +14,8 @@ extension View {
         self.modifier(DeepColorScope(subject: subject))
     }
 
-    func deepColorPage(artwork: URL?) -> some View {
-        self.modifier(DeepColorPage(artwork: artwork))
+    func deepColorPage(artwork: [URL?]) -> some View {
+        self.modifier(DeepColorPage(artwork: artwork.compactMap(\.self)))
     }
 
     func withoutDeepColor() -> some View {
@@ -135,7 +135,7 @@ private struct DeepColorScope: ViewModifier {
 }
 
 private struct DeepColorPage: ViewModifier {
-    let artwork: URL?
+    let artwork: [URL]
 
     @State private var id = UUID()
     @State private var settings = SettingsManager.shared
@@ -143,22 +143,22 @@ private struct DeepColorPage: ViewModifier {
     func body(content: Content) -> some View {
         content
             .task(id: self.request) {
-                if let request = self.request {
-                    await DeepColorService.shared.openPage(self.id, artwork: request)
-                } else {
+                if self.request.isEmpty {
                     DeepColorService.shared.closePage(self.id)
+                } else {
+                    await DeepColorService.shared.openPage(self.id, artwork: self.request)
                 }
             }
             .onAppear {
-                if self.request != nil {
+                if !self.request.isEmpty {
                     DeepColorService.shared.openPage(self.id, showing: self.request)
                 }
             }
             .onDisappear { DeepColorService.shared.closePage(self.id) }
     }
 
-    private var request: URL? {
-        self.settings.deepColorMatchEnabled ? self.artwork : nil
+    private var request: [URL] {
+        self.settings.deepColorMatchEnabled ? self.artwork : []
     }
 }
 

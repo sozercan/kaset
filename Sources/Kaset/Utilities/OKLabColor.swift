@@ -2,6 +2,8 @@ import AppKit
 import SwiftUI
 
 struct OKLabColor: Equatable {
+    private static let ditherHeadroom = 1.02
+
     var lightness: Double
     var greenRed: Double
     var blueYellow: Double
@@ -110,12 +112,15 @@ struct OKLabColor: Equatable {
     }
 
     func readable(on background: OKLabColor, ratio: Double) -> OKLabColor {
-        let step = background.luminance < 0.18 ? 0.02 : -0.02
+        let target = ratio * Self.ditherHeadroom
+        let isLightText = background.luminance < 0.18
+        let step = isLightText ? 0.02 : -0.02
         var candidate = self
-        while candidate.contrast(with: background) < ratio, (0.04 ... 0.98).contains(candidate.lightness + step) {
+        while candidate.contrast(with: background) < target, (0.04 ... 0.98).contains(candidate.lightness + step) {
             candidate = self.toned(lightness: candidate.lightness + step, chroma: self.chroma)
         }
-        return candidate
+        guard candidate.contrast(with: background) < target else { return candidate }
+        return OKLabColor(lightness: isLightText ? 1 : 0, greenRed: 0, blueYellow: 0)
     }
 
     func harmonized(with lead: OKLabColor) -> OKLabColor {

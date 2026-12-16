@@ -53,11 +53,11 @@ enum EdgeFalloff {
     }
 
     static func gradient(_ color: Color) -> Gradient {
-        self.gradient { color.opacity(self.background(at: $0)) }
+        self.gradient { color.opacity(Self.background(at: $0)) }
     }
 
     static func contentMask(strength: Double) -> Gradient {
-        self.gradient { .black.opacity(1 - self.background(at: $0) * strength) }
+        self.gradient { .black.opacity(1 - Self.background(at: $0) * strength) }
     }
 
     private static func gradient(_ color: (Double) -> Color) -> Gradient {
@@ -129,9 +129,9 @@ final class ProgressiveBlurView: NSView {
               filter.responds(to: NSSelectorFromString("inputKeys")),
               let keys = filter.value(forKey: "inputKeys") as? [String],
               Set(["inputRadius", "inputMaskImage", "inputNormalizeEdges"]).isSubset(of: keys),
-              let mask = self.mask(edge: edge)
+              let mask = Self.mask(edge: edge)
         else { return nil }
-        filter.setValue(self.filterName, forKey: "name")
+        filter.setValue(Self.filterName, forKey: "name")
         filter.setValue(radius, forKey: "inputRadius")
         filter.setValue(mask, forKey: "inputMaskImage")
         filter.setValue(true, forKey: "inputNormalizeEdges")
@@ -139,7 +139,7 @@ final class ProgressiveBlurView: NSView {
     }
 
     private static func mask(edge: VerticalEdge) -> CGImage? {
-        let height = self.maskHeight
+        let height = Self.maskHeight
         guard let space = CGColorSpace(name: CGColorSpace.sRGB),
               let context = CGContext(
                   data: nil, width: 1, height: height, bitsPerComponent: 8, bytesPerRow: 4,

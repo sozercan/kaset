@@ -52,12 +52,13 @@ struct ArtworkPalette: Equatable {
 
 extension ArtworkPalette {
     private static let side = 40
+    private static let minimumAlpha = 25.0
     private static let clusterCount = 8
     private static let mergeDistance = 0.055
 
     static func load(_ url: URL, imageCache: ImageCache = .shared) async -> ArtworkPalette? {
         guard let image = await imageCache.image(for: url, targetSize: CGSize(width: 64, height: 64)) else { return nil }
-        return await self.extract(from: image)
+        return await Self.extract(from: image)
     }
 
     @concurrent static func extract(from image: NSImage) async -> ArtworkPalette? {
@@ -66,26 +67,26 @@ extension ArtworkPalette {
 
     static func palette(of pixels: [OKLabColor]) -> ArtworkPalette? {
         guard !pixels.isEmpty else { return nil }
-        var centers = self.seeds(in: pixels)
+        var centers = Self.seeds(in: pixels)
         var members: [[SIMD3<Double>]] = []
         for _ in 0 ..< 8 {
             members = Array(repeating: [], count: centers.count)
             for pixel in pixels {
-                members[self.nearest(to: pixel, in: centers)].append(pixel.vector)
+                members[Self.nearest(to: pixel, in: centers)].append(pixel.vector)
             }
             for (index, group) in members.enumerated() where !group.isEmpty {
-                centers[index] = self.average(group)
+                centers[index] = Self.average(group)
             }
         }
         let total = Double(pixels.count)
         let swatches = zip(centers, members).map { Swatch(color: $0, share: Double($1.count) / total) }
-        return ArtworkPalette(swatches: self.merged(swatches.filter { $0.share > 0.008 }))
+        return ArtworkPalette(swatches: Self.merged(swatches.filter { $0.share > 0.008 }))
     }
 
     private static func merged(_ swatches: [Swatch]) -> [Swatch] {
         var result: [Swatch] = []
         for swatch in swatches.sorted(by: { $0.share > $1.share }) {
-            guard let index = result.firstIndex(where: { self.distance($0.color, swatch.color) < self.mergeDistance }) else {
+            guard let index = result.firstIndex(where: { Self.distance($0.color, swatch.color) < self.mergeDistance }) else {
                 result.append(swatch)
                 continue
             }
@@ -97,21 +98,21 @@ extension ArtworkPalette {
     }
 
     private static func seeds(in pixels: [OKLabColor]) -> [OKLabColor] {
-        var seeds = [self.average(pixels.map(\.vector))]
+        var seeds = [Self.average(pixels.map(\.vector))]
         while seeds.count < self.clusterCount {
-            let farthest = pixels.max { self.distanceToNearest($0, in: seeds) < self.distanceToNearest($1, in: seeds) }
-            guard let farthest, self.distanceToNearest(farthest, in: seeds) > 0.02 else { break }
+            let farthest = pixels.max { Self.distanceToNearest($0, in: seeds) < Self.distanceToNearest($1, in: seeds) }
+            guard let farthest, Self.distanceToNearest(farthest, in: seeds) > 0.02 else { break }
             seeds.append(farthest)
         }
         return seeds
     }
 
     private static func distanceToNearest(_ pixel: OKLabColor, in centers: [OKLabColor]) -> Double {
-        centers.map { self.distance($0, pixel) }.min() ?? 0
+        centers.map { Self.distance($0, pixel) }.min() ?? 0
     }
 
     private static func nearest(to pixel: OKLabColor, in centers: [OKLabColor]) -> Int {
-        centers.indices.min { self.distance(centers[$0], pixel) < self.distance(centers[$1], pixel) } ?? 0
+        centers.indices.min { Self.distance(centers[$0], pixel) < Self.distance(centers[$1], pixel) } ?? 0
     }
 
     private static func distance(_ lhs: OKLabColor, _ rhs: OKLabColor) -> Double {
@@ -139,8 +140,14 @@ extension ArtworkPalette {
         context.draw(source.cropping(to: crop.integral) ?? source, in: CGRect(x: 0, y: 0, width: side, height: side))
         guard let data = context.data else { return [] }
         let bytes = UnsafeRawBufferPointer(start: data, count: side * side * 4)
-        return stride(from: 0, to: bytes.count, by: 4).map { offset in
-            OKLabColor(red: Double(bytes[offset]) / 255, green: Double(bytes[offset + 1]) / 255, blue: Double(bytes[offset + 2]) / 255)
+        return stride(from: 0, to: bytes.count, by: 4).compactMap { offset in
+            let alpha = Double(bytes[offset + 3])
+            guard alpha > Self.minimumAlpha else { return nil }
+            return OKLabColor(
+                red: min(Double(bytes[offset]) / alpha, 1),
+                green: min(Double(bytes[offset + 1]) / alpha, 1),
+                blue: min(Double(bytes[offset + 2]) / alpha, 1)
+            )
         }
     }
 }

@@ -31,32 +31,24 @@ final class DeepColorService {
     }
 
     func followTrack(artwork: [URL]) async {
-        for url in artwork {
-            let palette = await self.palette(for: url)
-            guard !Task.isCancelled else { return }
-            if let palette {
-                self.setTrackPalette(palette)
-                return
-            }
-        }
-        self.setTrackPalette(nil)
+        let palette = await self.firstPalette(for: artwork)
+        guard !Task.isCancelled else { return }
+        self.setTrackPalette(palette)
     }
 
     func preload(artwork: [URL]) async {
-        for url in artwork {
-            guard await self.palette(for: url) == nil, !Task.isCancelled else { return }
-        }
+        _ = await self.firstPalette(for: artwork)
     }
 
-    func openPage(_ id: UUID, showing artwork: URL? = nil) {
+    func openPage(_ id: UUID, showing artwork: [URL] = []) {
         guard !self.pages.contains(where: { $0.id == id }) else { return }
-        self.pages.append(Page(id: id, palette: artwork.flatMap { self.known[$0] }))
+        self.pages.append(Page(id: id, palette: artwork.lazy.compactMap { self.known[$0] }.first))
         self.refreshPage()
     }
 
-    func openPage(_ id: UUID, artwork: URL) async {
+    func openPage(_ id: UUID, artwork: [URL]) async {
         self.openPage(id)
-        let palette = await self.palette(for: artwork)
+        let palette = await self.firstPalette(for: artwork)
         guard !Task.isCancelled, let index = self.pages.firstIndex(where: { $0.id == id }) else { return }
         if let palette {
             self.pages[index].palette = palette
@@ -78,6 +70,16 @@ final class DeepColorService {
 
     func finishHandoff() async {
         await self.handoff?.value
+    }
+
+    private func firstPalette(for artwork: [URL]) async -> ArtworkPalette? {
+        for url in artwork {
+            if let palette = await self.palette(for: url) {
+                return palette
+            }
+            guard !Task.isCancelled else { return nil }
+        }
+        return nil
     }
 
     private func palette(for url: URL) async -> ArtworkPalette? {
