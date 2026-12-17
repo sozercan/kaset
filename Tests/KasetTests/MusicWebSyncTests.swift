@@ -148,8 +148,8 @@ struct MusicWebSyncTests {
 }
 
 extension MusicWebSyncTests {
-    @Test("The later of AirPlay and Next wins while a Mix is loading", arguments: [false, true])
-    func airPlayAndNext(airPlayLast: Bool) async throws {
+    @Test("The later of AirPlay and Next wins while a Mix is loading", arguments: [false, true], [false, true])
+    func airPlayAndNext(airPlayLast: Bool, confirmBeforeResponse: Bool) async throws {
         let url = try TestFixtures.makeSilentAudio(seconds: 10)
         defer {
             self.player.transport.stop()
@@ -173,12 +173,15 @@ extension MusicWebSyncTests {
         if airPlayLast {
             self.player.showAirPlayPicker()
         }
+        #expect(!self.harness.web.calls.contains(.airPlayPicker))
+        if confirmBeforeResponse {
+            self.harness.confirm("a")
+        }
         await gate.open()
         await next.value
         #expect(self.player.queue.map(\.videoId) == ["a", "b"])
         #expect(self.player.currentTrack?.videoId == (airPlayLast ? "a" : "b"))
         #expect(self.player.binding.wantsPlayback)
-        #expect(!self.harness.web.calls.contains(.airPlayPicker))
         let load = try #require(self.harness.web.loads.first)
         self.harness.send(["type": "STATE_UPDATE", "token": .string(load.token), "videoId": "a", "hasReadyMedia": true, "isPlaying": true])
         #expect(self.harness.web.calls.filter { $0 == .airPlayPicker }.count == (airPlayLast ? 1 : 0))

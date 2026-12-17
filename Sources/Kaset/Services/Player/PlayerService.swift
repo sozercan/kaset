@@ -296,6 +296,7 @@ extension PlayerService: PlayerServiceProtocol {
     }
 
     func next() async {
+        self.webSync.pendingAirPlayPicker = nil
         await self.transport.next()
     }
 
