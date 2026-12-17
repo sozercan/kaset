@@ -97,7 +97,7 @@ struct YouTubePlayerServiceTests {
     @Test("Inline disappearance pops out while playing, stops while paused, and ignores other owners")
     func inlineDisappearance() {
         self.playLive("a")
-        self.sut.activeInlineVideoId = "a"
+        self.sut.activeInlineVideo = self.video("a")
         self.sut.inlineSurfaceWillDisappear(videoId: "other")
         #expect(self.sut.activeInlineVideoId == "a")
 
@@ -105,7 +105,7 @@ struct YouTubePlayerServiceTests {
         #expect(self.sut.surfaceLocation == .floating)
 
         self.sut.dockInline()
-        self.sut.activeInlineVideoId = "a"
+        self.sut.activeInlineVideo = self.video("a")
         self.popsOut.value = false
         self.sut.inlineSurfaceWillDisappear(videoId: "a")
         #expect(self.sut.currentVideo == nil)
@@ -116,7 +116,7 @@ struct YouTubePlayerServiceTests {
     @Test("A source switch pauses the docked video in place instead of popping out")
     func sourceSwitchPausesInPlace() {
         self.playLive("a")
-        self.sut.activeInlineVideoId = "a"
+        self.sut.activeInlineVideo = self.video("a")
         self.sut.prepareForSourceSwitch()
         self.sut.inlineSurfaceWillDisappear(videoId: "a")
 

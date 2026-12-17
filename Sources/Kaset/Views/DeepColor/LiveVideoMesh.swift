@@ -7,7 +7,7 @@ struct LiveVideoMesh: View {
     @State private var loaded: (videoId: String, palette: ArtworkPalette?)?
 
     var body: some View {
-        let videoId = self.liveVideoId
+        let videoId = self.player.liveColorVideoId
         let sample = self.prepared.flatMap { source -> VideoColorSample? in
             guard source.videoId == videoId else { return nil }
             return VideoColorSample(videoId: source.videoId, sheet: source.sheet, progress: self.player.progress, duration: self.player.duration)
@@ -16,11 +16,11 @@ struct LiveVideoMesh: View {
             .equatable()
             .task(id: videoId) {
                 self.prepared = nil
-                guard let videoId, videoId == self.liveVideoId else { return }
+                guard let videoId, videoId == self.player.liveColorVideoId else { return }
                 let sheet = await self.player.options.storyboard(for: videoId)
-                guard !Task.isCancelled, videoId == self.liveVideoId else { return }
+                guard !Task.isCancelled, videoId == self.player.liveColorVideoId else { return }
                 await VideoColorSample.prefetch(videoId: videoId, sheet: sheet)
-                guard !Task.isCancelled, videoId == self.liveVideoId else { return }
+                guard !Task.isCancelled, videoId == self.player.liveColorVideoId else { return }
                 self.prepared = (videoId, sheet)
             }
             .task(id: sample) {
@@ -29,14 +29,16 @@ struct LiveVideoMesh: View {
                     return
                 }
                 let palette = await sample.palette()
-                guard !Task.isCancelled, sample.videoId == self.liveVideoId else { return }
+                guard !Task.isCancelled, sample.videoId == self.player.liveColorVideoId else { return }
                 self.loaded = (sample.videoId, palette)
             }
     }
+}
 
-    private var liveVideoId: String? {
-        guard let video = self.player.currentVideo, video.videoId == self.player.activeInlineVideoId,
-              self.player.playback.phase == .live, !self.player.isShowingAd, !self.player.playback.isLive,
+extension YouTubePlayerService {
+    var liveColorVideoId: String? {
+        guard self.surfaceLocation == .inline, let video = self.currentVideo, video.videoId == self.activeInlineVideoId,
+              self.playback.phase == .live, !self.isShowingAd, !self.playback.isLive,
               !video.isLive, !video.isShort else { return nil }
         return video.videoId
     }
