@@ -91,8 +91,8 @@
 "Closed captions" = "Untertitel";
 "Collection" = "Sammlung";
 "Color Match" = "Farbabgleich";
-"Colors the background of Home and other browsing pages to match the current track" = "Passt den Hintergrund der Startseite und anderer Übersichtsseiten an den aktuellen Titel an";
-"Colors the window, text, and controls to match the open page or the current track" = "Passt die Farben von Fenster, Text und Bedienelementen an die geöffnete Seite oder den aktuellen Titel an";
+"Colors the background of Home and other browsing pages to match the current track or video" = "Passt den Hintergrund der Startseite und anderer Übersichtsseiten an den aktuellen Titel oder das aktuelle Video an";
+"Colors the window, text, and controls to match the open page or the current track or video" = "Passt die Farben von Fenster, Text und Bedienelementen an die geöffnete Seite oder den aktuellen Titel oder das aktuelle Video an";
 "Command Bar" = "Befehlsleiste";
 "Comments" = "Kommentare";
 "Community playlists" = "Community-Playlists";

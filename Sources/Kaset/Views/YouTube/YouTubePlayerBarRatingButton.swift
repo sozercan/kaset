@@ -21,7 +21,7 @@ struct YouTubePlayerBarRatingButton: View {
                 Image(systemName: self.systemImage)
                     .font(.system(size: 16, weight: .regular))
                     .frame(width: 10, height: 16)
-                    .foregroundStyle(self.isSelected ? PackageResourceLookup.brandAccent : .primary)
+                    .foregroundStyle(self.isSelected ? .artworkAccent : .artwork(.primary, else: .primary))
                     .contentTransition(.symbolEffect(.replace))
             }
         )

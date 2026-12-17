@@ -97,8 +97,8 @@
 "Collapse Ask Gemini" = "「Gemini に質問」を折りたたむ";
 "Collection" = "コレクション";
 "Color Match" = "カラーマッチ";
-"Colors the background of Home and other browsing pages to match the current track" = "ホームやその他の一覧ページの背景色を再生中の曲に合わせます";
-"Colors the window, text, and controls to match the open page or the current track" = "ウインドウ、テキスト、コントロールの色を、開いているページや再生中の曲に合わせます";
+"Colors the background of Home and other browsing pages to match the current track or video" = "ホームやその他の一覧ページの背景色を再生中の曲や動画に合わせます";
+"Colors the window, text, and controls to match the open page or the current track or video" = "ウインドウ、テキスト、コントロールの色を、開いているページや再生中の曲や動画に合わせます";
 "Command Bar" = "コマンドバー";
 "Comments" = "コメント";
 "Community playlists" = "コミュニティプレイリスト";

@@ -58,7 +58,7 @@ struct MainWindow: View {
                 .padding(.top, 60)
         }
         .frame(minWidth: MainWindowLayout.minimumWidth, minHeight: MainWindowLayout.minimumHeight)
-        .deepColorScope(.window)
+        .deepColorScope(.window(self.settings.appSource))
         .environment(\.sidebarNavigationReselectGenerations, self.$model.reselectGenerations)
         .task(id: self.accountResolutionGate) {
             self.failOpenIdentity = nil
@@ -119,12 +119,12 @@ struct MainWindow: View {
     }
 
     private var usesProgressiveBlur: Bool {
-        self.isMusic && self.settings.progressiveBlurEnabled
+        self.settings.progressiveBlurEnabled
             && ProgressiveBlur.Availability.current(reduceTransparency: self.reduceTransparency) == .available
     }
 
     private var hidesToolbarBackground: Bool {
-        self.isMusic && (self.settings.deepColorMatchEnabled || self.usesProgressiveBlur)
+        self.settings.deepColorMatchEnabled || self.usesProgressiveBlur
     }
 
     private var isShowingFullScreenPlayer: Bool {

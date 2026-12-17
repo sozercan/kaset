@@ -17,7 +17,7 @@ Content scrolling under the page title and the player bar was faded with gradien
 - **Soft falloff.** Both use a quintic curve, and the blur is eased further so its inner end has no visible start.
 - **Ramp with scrolling.** At the top, both grow over the first 40 pt of scrolling, so a page at rest is sharp. `topFade` must therefore be attached to the page's scroll view.
 - **Size.** At the top, the blur covers the toolbar plus 32 pt and the gradient the toolbar plus 18 pt. At the bottom they are 140 pt and 112 pt high; the player occupies 60 pt.
-- **Setting.** Progressive Blur is off by default, works without Color Match, and applies to the music window only.
+- **Setting.** Progressive Blur is off by default, works without Color Match, and applies to both YouTube Music and YouTube. Both docked player bars share the same blur. Inline video controls and detached video windows keep their original fade. The watch page omits the top color gradient when its ambient backdrop is active.
 - **Fallback.** Support is checked at run time instead of by macOS version, so it stays correct if an update removes the filter. Without the filter, or with Reduce Transparency on, the switch is off and disabled with the reason, and the previous fades stay. Launch a debug build with `KASET_DEBUG_DISABLE_EDGE_BLUR=1` to test this.
 
 ## Consequences

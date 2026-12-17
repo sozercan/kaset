@@ -98,8 +98,8 @@
 "Collapse Ask Gemini" = "收合詢問 Gemini";
 "Collection" = "我的內容";
 "Color Match" = "顏色配對";
-"Colors the background of Home and other browsing pages to match the current track" = "讓首頁和其他瀏覽頁面的背景顏色與正在播放的歌曲相符";
-"Colors the window, text, and controls to match the open page or the current track" = "讓視窗、文字和控制項的顏色與目前開啟的頁面或正在播放的歌曲相符";
+"Colors the background of Home and other browsing pages to match the current track or video" = "讓首頁和其他瀏覽頁面的背景顏色與正在播放的歌曲或影片相符";
+"Colors the window, text, and controls to match the open page or the current track or video" = "讓視窗、文字和控制項的顏色與目前開啟的頁面或正在播放的歌曲或影片相符";
 "Command Bar" = "命令列";
 "Comments" = "留言";
 "Community playlists" = "社群播放清單";

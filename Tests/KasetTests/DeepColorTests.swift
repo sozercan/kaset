@@ -225,6 +225,36 @@ struct DeepColorServiceTests {
         }
     }
 
+    @Test("The music mini player shares music colors and stays isolated from YouTube")
+    func sourceIsolation() {
+        let music = DeepColorSubject.window(.music).service
+        let video = DeepColorSubject.window(.video).service
+        #expect(DeepColorSubject.nowPlaying.service === music)
+        #expect(video !== music)
+    }
+
+    @Test("YouTube uses the supplied thumbnail first and can color direct video links")
+    func videoArtwork() throws {
+        var video = YouTubeVideo(videoId: "example", title: "Example")
+        let fallback = try #require(URL(string: "https://i.ytimg.com/vi/example/mqdefault.jpg"))
+        #expect(video.colorArtwork == [fallback])
+        video.thumbnailURL = Self.first
+        #expect(video.colorArtwork == [Self.first, fallback])
+    }
+
+    @Test("Watching a video follows its artwork even with Home Background off and a previous page still closing")
+    func watchColors() throws {
+        let video = try #require(Self.palette(0.9))
+        let page = try #require(Self.palette(0.4))
+        let source = DeepColorSubject.window(.video)
+        let watch = source.theme(playback: video, page: page, scheme: .dark, matchesHome: false, watchingVideo: true)
+        #expect(watch == DeepColorTheme(palette: video, depth: .immersive, colorScheme: .dark))
+        let channel = source.theme(playback: video, page: page, scheme: .dark, matchesHome: false, watchingVideo: false)
+        #expect(channel == DeepColorTheme(palette: page, depth: .immersive, colorScheme: .dark, motion: .flowing))
+        let home = source.theme(playback: video, page: nil, scheme: .dark, matchesHome: false, watchingVideo: false)
+        #expect(home == DeepColorTheme(palette: video, backdrop: .neutral, depth: .ambient, colorScheme: .dark))
+    }
+
     @Test("The track falls back to the next artwork and clears without one")
     func track() async {
         let service = Self.service()

@@ -91,8 +91,8 @@
 "Closed captions" = "Textning";
 "Collection" = "Samling";
 "Color Match" = "Färgmatchning";
-"Colors the background of Home and other browsing pages to match the current track" = "Anpassar bakgrunden på startsidan och andra bläddringssidor efter aktuell låt";
-"Colors the window, text, and controls to match the open page or the current track" = "Anpassar färgerna på fönster, text och reglage efter den öppna sidan eller aktuell låt";
+"Colors the background of Home and other browsing pages to match the current track or video" = "Anpassar bakgrunden på startsidan och andra bläddringssidor efter aktuell låt eller video";
+"Colors the window, text, and controls to match the open page or the current track or video" = "Anpassar färgerna på fönster, text och reglage efter den öppna sidan eller aktuell låt eller video";
 "Command Bar" = "Kommandofält";
 "Comments" = "Kommentarer";
 "Community playlists" = "Spellistor från communityn";

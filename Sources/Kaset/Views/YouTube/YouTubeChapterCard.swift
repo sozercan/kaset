@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct YouTubeChapterCard: View {
+    @Environment(\.deepColorTheme) private var theme
     let chapter: YouTubeChapter
     let isActive: Bool
 
@@ -13,18 +14,18 @@ struct YouTubeChapterCard: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(self.chapter.title)
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(.artworkPrimary)
                     .lineLimit(2, reservesSpace: true)
                     .multilineTextAlignment(.leading)
 
                 Text(self.chapter.timeText ?? Self.formatTime(self.chapter.startTime))
                     .font(.caption)
-                    .foregroundStyle(self.isActive ? PackageResourceLookup.brandAccent : .secondary)
+                    .foregroundStyle(self.isActive ? .artworkAccent : .artwork(.secondary, else: .secondary))
             }
         }
         .padding(8)
         .frame(width: 176, alignment: .leading)
-        .background(self.isActive ? PackageResourceLookup.brandAccent.opacity(0.14) : Color.secondary.opacity(0.08), in: .rect(cornerRadius: 12))
+        .background(self.isActive ? (self.theme?.accent.color ?? PackageResourceLookup.brandAccent).opacity(0.14) : Color.secondary.opacity(0.08), in: .rect(cornerRadius: 12))
         .contentShape(.rect(cornerRadius: 10))
     }
 
@@ -42,7 +43,7 @@ struct YouTubeChapterCard: View {
                 .overlay {
                     Image(systemName: "text.append")
                         .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.artworkSecondary)
                 }
         }
     }

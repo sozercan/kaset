@@ -4,9 +4,40 @@ extension EnvironmentValues {
     @Entry var deepColorTheme: DeepColorTheme?
 }
 
-enum DeepColorSubject {
-    case window
+enum DeepColorSubject: Equatable {
+    case window(AppSource)
     case nowPlaying
+
+    @MainActor var service: DeepColorService {
+        self == .window(.video) ? .video : .music
+    }
+
+    func theme(
+        playback: ArtworkPalette?,
+        page: ArtworkPalette?,
+        scheme: ColorScheme,
+        matchesHome: Bool,
+        watchingVideo: Bool
+    ) -> DeepColorTheme {
+        let watching = self == .window(.video) && watchingVideo
+        if self != .nowPlaying, !watching, let page {
+            return DeepColorTheme(palette: page, depth: .immersive, colorScheme: scheme, motion: .flowing)
+        }
+        let browsing = self != .nowPlaying && !watching
+        return DeepColorTheme(
+            palette: playback ?? .neutral,
+            backdrop: browsing && !matchesHome ? .neutral : nil,
+            depth: browsing ? .ambient : .immersive,
+            colorScheme: scheme,
+            motion: self == .nowPlaying ? .lively : .calm
+        )
+    }
+}
+
+extension YouTubeVideo {
+    var colorArtwork: [URL] {
+        [self.thumbnailURL, URL(string: "https://i.ytimg.com/vi/\(self.videoId)/mqdefault.jpg")].compactMap(\.self)
+    }
 }
 
 extension View {
@@ -74,45 +105,48 @@ private struct DeepColorScope: ViewModifier {
 
     @Environment(PlayerService.self) private var playerService
     @Environment(\.colorScheme) private var colorScheme
-    @State private var service = DeepColorService.shared
+    @Environment(YouTubePlayerService.self) private var youtubePlayer
     @State private var settings = SettingsManager.shared
 
     private struct Request: Equatable {
-        let isEnabled: Bool
+        let subject: DeepColorSubject
         let artwork: [URL]
         let upcoming: [URL]
     }
 
     func body(content: Content) -> some View {
         let theme = self.theme
+        let request = self.request
+        let service = self.subject.service
         content
             .background { DeepColorBackdrop(isFlowing: self.settings.animatesBackground && !self.isCovered).ignoresSafeArea() }
+            .environment(service)
             .environment(\.deepColorTheme, theme)
             .environment(\.colorScheme, theme == nil ? self.colorScheme : self.themeScheme)
             .tint(theme?.accent.color)
-            .task(id: self.request) {
-                guard self.request.isEnabled else { return }
-                await self.service.followTrack(artwork: self.request.artwork)
-                await self.service.preload(artwork: self.request.upcoming)
+            .task(id: request) {
+                guard let request else { return }
+                await service.followTrack(artwork: request.artwork)
+                await service.preload(artwork: request.upcoming)
             }
     }
 
     private var isCovered: Bool {
-        self.subject == .window && self.playerService.showFullScreenPlayer
+        self.subject == .window(.music) && self.playerService.showFullScreenPlayer
     }
 
     private var themeScheme: ColorScheme {
         self.subject == .nowPlaying ? .dark : self.colorScheme
     }
 
-    private var isEnabled: Bool {
-        self.settings.deepColorMatchEnabled && (self.subject == .nowPlaying || self.settings.appSource == .music)
-    }
-
-    private var request: Request {
+    private var request: Request? {
+        guard self.settings.deepColorMatchEnabled else { return nil }
+        if self.subject == .window(.video) {
+            return Request(subject: self.subject, artwork: self.youtubePlayer.currentVideo?.colorArtwork ?? [], upcoming: [])
+        }
         let player = self.playerService
         let next = player.activePlaybackQueueIndex.flatMap { player.queue[safe: $0 + 1] }
-        return Request(isEnabled: self.isEnabled, artwork: Self.artwork(of: player.currentTrack), upcoming: Self.artwork(of: next))
+        return Request(subject: self.subject, artwork: Self.artwork(of: player.currentTrack), upcoming: Self.artwork(of: next))
     }
 
     private static func artwork(of track: Song?) -> [URL] {
@@ -120,16 +154,14 @@ private struct DeepColorScope: ViewModifier {
     }
 
     private var theme: DeepColorTheme? {
-        guard self.isEnabled else { return nil }
-        if self.subject == .window, let page = self.service.pagePalette {
-            return DeepColorTheme(palette: page, depth: .immersive, colorScheme: self.themeScheme, motion: .flowing)
-        }
-        return DeepColorTheme(
-            palette: self.service.trackPalette ?? .neutral,
-            backdrop: self.subject == .window && !self.settings.matchesHomeBackground ? .neutral : nil,
-            depth: self.subject == .window ? .ambient : .immersive,
-            colorScheme: self.themeScheme,
-            motion: self.subject == .window ? .calm : .lively
+        guard self.settings.deepColorMatchEnabled else { return nil }
+        let service = self.subject.service
+        return self.subject.theme(
+            playback: service.trackPalette,
+            page: service.pagePalette,
+            scheme: self.themeScheme,
+            matchesHome: self.settings.matchesHomeBackground,
+            watchingVideo: self.subject == .window(.video) && self.youtubePlayer.activeInlineVideoId != nil
         )
     }
 }
@@ -137,6 +169,7 @@ private struct DeepColorScope: ViewModifier {
 private struct DeepColorPage: ViewModifier {
     let artwork: [URL]
 
+    @Environment(DeepColorService.self) private var service: DeepColorService?
     @State private var id = UUID()
     @State private var settings = SettingsManager.shared
 
@@ -144,17 +177,17 @@ private struct DeepColorPage: ViewModifier {
         content
             .task(id: self.request) {
                 if self.request.isEmpty {
-                    DeepColorService.shared.closePage(self.id)
+                    self.service?.closePage(self.id)
                 } else {
-                    await DeepColorService.shared.openPage(self.id, artwork: self.request)
+                    await self.service?.openPage(self.id, artwork: self.request)
                 }
             }
             .onAppear {
                 if !self.request.isEmpty {
-                    DeepColorService.shared.openPage(self.id, showing: self.request)
+                    self.service?.openPage(self.id, showing: self.request)
                 }
             }
-            .onDisappear { DeepColorService.shared.closePage(self.id) }
+            .onDisappear { self.service?.closePage(self.id) }
     }
 
     private var request: [URL] {

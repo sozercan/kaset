@@ -23,7 +23,7 @@ struct YouTubePlayerBarArtwork: View {
                     .overlay {
                         Image(systemName: "play.rectangle")
                             .font(.system(size: 16))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.artworkSecondary)
                     }
             }
             .frame(width: 57, height: 32)

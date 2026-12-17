@@ -11,15 +11,12 @@ extension View {
 }
 
 private struct TopFade: ViewModifier {
-    private static let rampDistance: CGFloat = 40
-
     let height: CGFloat
     let style: TopFadeStyle
 
     @Environment(\.usesProgressiveBlur) private var usesProgressiveBlur
     @Environment(\.deepColorTheme) private var theme
     @Environment(\.hasAccentBackground) private var hasAccentBackground
-    @State private var strength: CGFloat = 0
 
     private var fadesContent: Bool {
         self.hasAccentBackground && self.theme == nil
@@ -27,15 +24,7 @@ private struct TopFade: ViewModifier {
 
     func body(content: Content) -> some View {
         if self.usesProgressiveBlur {
-            content
-                .hidesSystemTopEdgeEffect()
-                .onScrollGeometryChange(for: CGFloat.self) { geometry in
-                    min(max((geometry.contentOffset.y + geometry.contentInsets.top) / Self.rampDistance, 0), 1)
-                } action: { _, strength in
-                    self.strength = strength
-                }
-                .modifier(ContentFade(isEnabled: self.fadesContent, strength: self.strength))
-                .overlay(alignment: .top) { TopBlur(strength: self.strength, showsGradient: !self.fadesContent) }
+            content.modifier(ScrollTopBlur(fadesContent: self.fadesContent, showsGradient: !self.fadesContent))
         } else {
             self.gradient(content)
         }
@@ -66,6 +55,33 @@ private struct TopFade: ViewModifier {
                 }
             }
         }
+    }
+}
+
+struct ScrollTopBlur: ViewModifier {
+    private static let rampDistance: CGFloat = 40
+
+    var fadesContent = false
+    let showsGradient: Bool
+
+    @Environment(\.usesProgressiveBlur) private var isEnabled
+    @State private var strength: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        content
+            .hidesSystemTopEdgeEffect(self.isEnabled)
+            .onScrollGeometryChange(for: CGFloat.self) { [isEnabled] geometry in
+                guard isEnabled else { return 0 }
+                return min(max((geometry.contentOffset.y + geometry.contentInsets.top) / Self.rampDistance, 0), 1)
+            } action: { _, strength in
+                self.strength = strength
+            }
+            .modifier(ContentFade(isEnabled: self.fadesContent, strength: self.strength))
+            .overlay(alignment: .top) {
+                if self.isEnabled {
+                    TopBlur(strength: self.strength, showsGradient: self.showsGradient)
+                }
+            }
     }
 }
 
@@ -155,9 +171,9 @@ private struct TopFadeMask: View {
 
 private extension View {
     @ViewBuilder
-    func hidesSystemTopEdgeEffect() -> some View {
+    func hidesSystemTopEdgeEffect(_ hidden: Bool) -> some View {
         if #available(macOS 26.0, *) {
-            self.scrollEdgeEffectHidden(true, for: .top)
+            self.scrollEdgeEffectHidden(hidden, for: .top)
         } else {
             self
         }

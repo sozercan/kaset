@@ -3,6 +3,7 @@ import SwiftUI
 struct YouTubeWatchView: View {
     let video: YouTubeVideo
 
+    @Environment(\.deepColorTheme) private var theme
     @Environment(AuthService.self) private var authService
     @Environment(AccountService.self) private var accountService
     @Environment(YouTubePlayerService.self) private var youtubePlayer
@@ -61,10 +62,14 @@ struct YouTubeWatchView: View {
                     )
                     .frame(width: 360)
                 }
+                .foregroundStyle(.artworkPrimary)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 20)
         }
+        .modifier(ScrollTopBlur(showsGradient: self.settings.resolvedAmbientStyle == .off))
+        .environment(\.deepColorTheme, self.settings.resolvedAmbientStyle == .off ? self.theme : nil)
+        .tint(self.settings.resolvedAmbientStyle == .off ? self.theme?.accent.color : nil)
         .disabled(self.viewModel.ask.isExpanded)
         .ambientVideoBackdrop(
             videoId: self.video.videoId,
@@ -117,7 +122,7 @@ struct YouTubeWatchView: View {
             )
 
             if !self.viewModel.data.chapters.isEmpty {
-                Divider()
+                ArtworkDivider()
 
                 YouTubeChaptersSection(
                     chapters: self.viewModel.data.chapters,
@@ -127,7 +132,7 @@ struct YouTubeWatchView: View {
                 )
             }
 
-            Divider()
+            ArtworkDivider()
 
             YouTubeWatchCommentsSection(
                 comments: self.viewModel.comments,

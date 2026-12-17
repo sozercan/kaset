@@ -11,7 +11,7 @@ struct ProgressiveBlur: NSViewRepresentable {
         case reducedTransparency
         case unsupported
 
-        static func current(reduceTransparency: Bool) -> Availability {
+        @MainActor static func current(reduceTransparency: Bool) -> Availability {
             guard ProgressiveBlur.isSupported else { return .unsupported }
             return reduceTransparency ? .reducedTransparency : .available
         }

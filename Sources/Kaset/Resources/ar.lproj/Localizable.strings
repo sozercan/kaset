@@ -91,8 +91,8 @@
 "Closed captions" = "الترجمة المصاحبة";
 "Collection" = "المجموعة";
 "Color Match" = "مطابقة الألوان";
-"Colors the background of Home and other browsing pages to match the current track" = "يلوّن خلفية الصفحة الرئيسية وصفحات التصفح الأخرى لتتناسب مع المقطع الحالي";
-"Colors the window, text, and controls to match the open page or the current track" = "يلوّن النافذة والنصوص وعناصر التحكم لتتناسب مع الصفحة المفتوحة أو المقطع الحالي";
+"Colors the background of Home and other browsing pages to match the current track or video" = "يلوّن خلفية الصفحة الرئيسية وصفحات التصفح الأخرى لتتناسب مع الأغنية أو الفيديو قيد التشغيل";
+"Colors the window, text, and controls to match the open page or the current track or video" = "يلوّن النافذة والنصوص وعناصر التحكم لتتناسب مع الصفحة المفتوحة أو الأغنية أو الفيديو قيد التشغيل";
 "Command Bar" = "شريط الأوامر";
 "Comments" = "التعليقات";
 "Community playlists" = "قوائم تشغيل المجتمع";

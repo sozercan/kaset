@@ -91,8 +91,8 @@
 "Closed captions" = "자막";
 "Collection" = "컬렉션";
 "Color Match" = "색상 맞춤";
-"Colors the background of Home and other browsing pages to match the current track" = "홈과 다른 탐색 페이지의 배경색을 현재 곡에 맞춥니다";
-"Colors the window, text, and controls to match the open page or the current track" = "창, 텍스트 및 컨트롤의 색상을 열린 페이지나 현재 곡에 맞춥니다";
+"Colors the background of Home and other browsing pages to match the current track or video" = "홈과 다른 탐색 페이지의 배경색을 재생 중인 곡이나 동영상에 맞춥니다";
+"Colors the window, text, and controls to match the open page or the current track or video" = "창, 텍스트 및 컨트롤의 색상을 열린 페이지나 재생 중인 곡이나 동영상에 맞춥니다";
 "Command Bar" = "명령 막대";
 "Comments" = "댓글";
 "Community playlists" = "커뮤니티 재생목록";

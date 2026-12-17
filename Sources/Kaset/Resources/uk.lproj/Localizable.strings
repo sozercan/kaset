@@ -91,8 +91,8 @@
 "Closed captions" = "Субтитри";
 "Collection" = "Колекція";
 "Color Match" = "Добір кольору";
-"Colors the background of Home and other browsing pages to match the current track" = "Підлаштовує фон головної та інших сторінок огляду під поточний трек";
-"Colors the window, text, and controls to match the open page or the current track" = "Підлаштовує кольори вікна, тексту й елементів керування під відкриту сторінку або поточний трек";
+"Colors the background of Home and other browsing pages to match the current track or video" = "Підлаштовує фон головної та інших сторінок огляду під поточний трек або відео";
+"Colors the window, text, and controls to match the open page or the current track or video" = "Підлаштовує кольори вікна, тексту й елементів керування під відкриту сторінку або поточний трек або відео";
 "Command Bar" = "Панель команд";
 "Comments" = "Коментарі";
 "Community playlists" = "Плейлисти спільноти";

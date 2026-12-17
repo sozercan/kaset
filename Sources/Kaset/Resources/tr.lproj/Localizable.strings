@@ -91,8 +91,8 @@
 "Closed captions" = "Kapalı altyazılar";
 "Collection" = "Koleksiyon";
 "Color Match" = "Renk Eşleştirme";
-"Colors the background of Home and other browsing pages to match the current track" = "Ana Sayfa ve diğer gezinme sayfalarının arka planını geçerli parçaya uydurur";
-"Colors the window, text, and controls to match the open page or the current track" = "Pencere, metin ve denetim renklerini açık sayfaya veya geçerli parçaya uydurur";
+"Colors the background of Home and other browsing pages to match the current track or video" = "Ana Sayfa ve diğer gezinme sayfalarının arka planını çalınan parçaya veya oynatılan videoya uydurur";
+"Colors the window, text, and controls to match the open page or the current track or video" = "Pencere, metin ve denetim renklerini açık sayfaya veya çalınan parçaya veya oynatılan videoya uydurur";
 "Command Bar" = "Komut Çubuğu";
 "Comments" = "Yorumlar";
 "Community playlists" = "Topluluk Çalma Listeleri";

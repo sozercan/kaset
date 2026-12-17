@@ -13586,214 +13586,214 @@
         }
       }
     },
-    "Colors the background of Home and other browsing pages to match the current track": {
+    "Colors the background of Home and other browsing pages to match the current track or video": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "يلوّن خلفية الصفحة الرئيسية وصفحات التصفح الأخرى لتتناسب مع المقطع الحالي"
+            "value": "يلوّن خلفية الصفحة الرئيسية وصفحات التصفح الأخرى لتتناسب مع الأغنية أو الفيديو قيد التشغيل"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Passt den Hintergrund der Startseite und anderer Übersichtsseiten an den aktuellen Titel an"
+            "value": "Passt den Hintergrund der Startseite und anderer Übersichtsseiten an den aktuellen Titel oder das aktuelle Video an"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Adapta el fondo de Inicio y otras páginas de exploración a la canción actual"
+            "value": "Adapta el fondo de Inicio y otras páginas de exploración a la canción o el vídeo en reproducción"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Accorde l’arrière-plan de l’accueil et des autres pages de navigation au titre en cours"
+            "value": "Accorde l’arrière-plan de l’accueil et des autres pages de navigation au morceau ou à la vidéo en cours"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Menyesuaikan latar Beranda dan halaman jelajah lainnya dengan lagu saat ini"
+            "value": "Menyesuaikan latar Beranda dan halaman jelajah lainnya dengan lagu atau video yang sedang diputar"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Adatta lo sfondo della Home e delle altre pagine di esplorazione al brano corrente"
+            "value": "Adatta lo sfondo della Home e delle altre pagine di esplorazione al brano o al video in riproduzione"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ホームやその他の一覧ページの背景色を再生中の曲に合わせます"
+            "value": "ホームやその他の一覧ページの背景色を再生中の曲や動画に合わせます"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "홈과 다른 탐색 페이지의 배경색을 현재 곡에 맞춥니다"
+            "value": "홈과 다른 탐색 페이지의 배경색을 재생 중인 곡이나 동영상에 맞춥니다"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stemt de achtergrond van Home en andere bladerpagina’s af op het huidige nummer"
+            "value": "Stemt de achtergrond van Home en andere bladerpagina’s af op het huidige nummer of de huidige video"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dopasowuje tło strony głównej i innych stron przeglądania do bieżącego utworu"
+            "value": "Dopasowuje tło strony głównej i innych stron przeglądania do odtwarzanego utworu lub filmu"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ajusta o fundo do Início e de outras páginas de navegação à faixa atual"
+            "value": "Ajusta o fundo do Início e de outras páginas de navegação à música ou ao vídeo em reprodução"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Подстраивает фон главной и других страниц обзора под текущий трек"
+            "value": "Подстраивает фон главной и других страниц обзора под текущий трек или видео"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Anpassar bakgrunden på startsidan och andra bläddringssidor efter aktuell låt"
+            "value": "Anpassar bakgrunden på startsidan och andra bläddringssidor efter aktuell låt eller video"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ana Sayfa ve diğer gezinme sayfalarının arka planını geçerli parçaya uydurur"
+            "value": "Ana Sayfa ve diğer gezinme sayfalarının arka planını çalınan parçaya veya oynatılan videoya uydurur"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Підлаштовує фон головної та інших сторінок огляду під поточний трек"
+            "value": "Підлаштовує фон головної та інших сторінок огляду під поточний трек або відео"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "让首页和其他浏览页面的背景颜色与正在播放的歌曲相匹配"
+            "value": "让首页和其他浏览页面的背景颜色与正在播放的歌曲或视频相匹配"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "讓首頁和其他瀏覽頁面的背景顏色與正在播放的歌曲相符"
+            "value": "讓首頁和其他瀏覽頁面的背景顏色與正在播放的歌曲或影片相符"
           }
         }
       }
     },
-    "Colors the window, text, and controls to match the open page or the current track": {
+    "Colors the window, text, and controls to match the open page or the current track or video": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "يلوّن النافذة والنصوص وعناصر التحكم لتتناسب مع الصفحة المفتوحة أو المقطع الحالي"
+            "value": "يلوّن النافذة والنصوص وعناصر التحكم لتتناسب مع الصفحة المفتوحة أو الأغنية أو الفيديو قيد التشغيل"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Passt die Farben von Fenster, Text und Bedienelementen an die geöffnete Seite oder den aktuellen Titel an"
+            "value": "Passt die Farben von Fenster, Text und Bedienelementen an die geöffnete Seite oder den aktuellen Titel oder das aktuelle Video an"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Adapta los colores de la ventana, el texto y los controles a la página abierta o a la canción actual"
+            "value": "Adapta los colores de la ventana, el texto y los controles a la página abierta o a la canción o el vídeo en reproducción"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Accorde les couleurs de la fenêtre, du texte et des commandes à la page ouverte ou au titre en cours"
+            "value": "Accorde les couleurs de la fenêtre, du texte et des commandes à la page ouverte ou au morceau ou à la vidéo en cours"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Menyesuaikan warna jendela, teks, dan kontrol dengan halaman yang dibuka atau lagu saat ini"
+            "value": "Menyesuaikan warna jendela, teks, dan kontrol dengan halaman yang dibuka atau lagu atau video yang sedang diputar"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Adatta i colori della finestra, del testo e dei controlli alla pagina aperta o al brano corrente"
+            "value": "Adatta i colori della finestra, del testo e dei controlli alla pagina aperta o al brano o al video in riproduzione"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ウインドウ、テキスト、コントロールの色を、開いているページや再生中の曲に合わせます"
+            "value": "ウインドウ、テキスト、コントロールの色を、開いているページや再生中の曲や動画に合わせます"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "창, 텍스트 및 컨트롤의 색상을 열린 페이지나 현재 곡에 맞춥니다"
+            "value": "창, 텍스트 및 컨트롤의 색상을 열린 페이지나 재생 중인 곡이나 동영상에 맞춥니다"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stemt de kleuren van het venster, de tekst en de bediening af op de geopende pagina of het huidige nummer"
+            "value": "Stemt de kleuren van het venster, de tekst en de bediening af op de geopende pagina of het huidige nummer of de huidige video"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dopasowuje kolory okna, tekstu i elementów sterujących do otwartej strony lub bieżącego utworu"
+            "value": "Dopasowuje kolory okna, tekstu i elementów sterujących do otwartej strony lub odtwarzanego utworu lub filmu"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ajusta as cores da janela, do texto e dos controles à página aberta ou à faixa atual"
+            "value": "Ajusta as cores da janela, do texto e dos controles à página aberta ou à música ou ao vídeo em reprodução"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Подстраивает цвета окна, текста и элементов управления под открытую страницу или текущий трек"
+            "value": "Подстраивает цвета окна, текста и элементов управления под открытую страницу или текущий трек или видео"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Anpassar färgerna på fönster, text och reglage efter den öppna sidan eller aktuell låt"
+            "value": "Anpassar färgerna på fönster, text och reglage efter den öppna sidan eller aktuell låt eller video"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pencere, metin ve denetim renklerini açık sayfaya veya geçerli parçaya uydurur"
+            "value": "Pencere, metin ve denetim renklerini açık sayfaya veya çalınan parçaya veya oynatılan videoya uydurur"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Підлаштовує кольори вікна, тексту й елементів керування під відкриту сторінку або поточний трек"
+            "value": "Підлаштовує кольори вікна, тексту й елементів керування під відкриту сторінку або поточний трек або відео"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "让窗口、文字和控件的颜色与当前打开的页面或正在播放的歌曲相匹配"
+            "value": "让窗口、文字和控件的颜色与当前打开的页面或正在播放的歌曲或视频相匹配"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "讓視窗、文字和控制項的顏色與目前開啟的頁面或正在播放的歌曲相符"
+            "value": "讓視窗、文字和控制項的顏色與目前開啟的頁面或正在播放的歌曲或影片相符"
           }
         }
       }

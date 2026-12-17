@@ -22,20 +22,20 @@ struct YouTubeCommentRow: View {
                     self.authorLink {
                         Text(self.comment.author)
                             .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(.primary)
+                            .foregroundStyle(.artworkPrimary)
                             .lineLimit(1)
                     }
 
                     if let publishedText = self.comment.publishedText {
                         Text(publishedText)
                             .font(.system(size: 11))
-                            .foregroundStyle(.tertiary)
+                            .foregroundStyle(.artworkTertiary)
                     }
                 }
 
                 Text(self.comment.text)
                     .font(.system(size: 12))
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(.artworkPrimary)
                     .textSelection(.enabled)
 
                 HStack(spacing: 14) {

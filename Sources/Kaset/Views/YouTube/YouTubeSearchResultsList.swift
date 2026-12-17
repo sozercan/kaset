@@ -22,6 +22,7 @@ struct YouTubeSearchResultsList: View {
             .padding(.horizontal, 20)
             .padding(.bottom, 20)
         }
+        .topFade(style: .themeOnly)
         .accessibilityIdentifier(AccessibilityID.YouTubeContent.searchResults)
     }
 

@@ -3,7 +3,8 @@ import SwiftUI
 @MainActor
 @Observable
 final class DeepColorService {
-    static let shared = DeepColorService()
+    static let music = DeepColorService()
+    static let video = DeepColorService()
 
     private struct Page {
         let id: UUID

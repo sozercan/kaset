@@ -91,8 +91,8 @@
 "Closed captions" = "Ondertiteling";
 "Collection" = "Verzameling";
 "Color Match" = "Kleuren afstemmen";
-"Colors the background of Home and other browsing pages to match the current track" = "Stemt de achtergrond van Home en andere bladerpagina’s af op het huidige nummer";
-"Colors the window, text, and controls to match the open page or the current track" = "Stemt de kleuren van het venster, de tekst en de bediening af op de geopende pagina of het huidige nummer";
+"Colors the background of Home and other browsing pages to match the current track or video" = "Stemt de achtergrond van Home en andere bladerpagina’s af op het huidige nummer of de huidige video";
+"Colors the window, text, and controls to match the open page or the current track or video" = "Stemt de kleuren van het venster, de tekst en de bediening af op de geopende pagina of het huidige nummer of de huidige video";
 "Command Bar" = "Opdrachtenbalk";
 "Comments" = "Reacties";
 "Community playlists" = "Community-afspeellijsten";
