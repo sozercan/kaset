@@ -182,19 +182,31 @@ extension NativeMusicPlaybackTests {
         #expect(audio.engine.rate == 0)
     }
 
-    @Test("An ended native song can replay and switching the experiment off preserves playback position")
-    func replayAndDisable() async throws {
+    @Test("Replay honors the current quality and disabling native audio preserves position", arguments: [false, true])
+    func replayAndDisable(changeQuality: Bool) async throws {
         let settings = try self.enable()
         defer { self.finish(settings) }
         let url = try TestFixtures.makeSilentAudio()
         defer { try? FileManager.default.removeItem(at: url) }
-        self.player.transport.resolveAudio = { _, _ in url }
+        var requestedLow: [Bool] = []
+        self.player.transport.resolveAudio = { _, low in
+            requestedLow.append(low)
+            return url
+        }
         await self.player.play(videoId: "a")
         #expect(await eventually(timeout: .seconds(5)) { self.player.isPlaying })
         await self.player.seek(to: 2.2)
         #expect(await eventually(timeout: .seconds(5)) { self.player.state == .ended })
+        if changeQuality {
+            self.player.transport.nativeQuality = { .low }
+            self.player.audioPreferenceChanged()
+            #expect(self.player.state == .ended)
+            #expect(!self.player.binding.wantsPlayback)
+        }
+        #expect(requestedLow == [false])
         await self.player.resume()
         #expect(await eventually { self.player.isPlaying && self.player.progress > 0 && self.player.progress < 2 })
+        #expect(requestedLow == (changeQuality ? [false, true] : [false]))
         let position = self.player.progress
         self.player.transport.nativeQuality = { nil }
         self.player.audioPreferenceChanged()

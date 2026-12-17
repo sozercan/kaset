@@ -317,12 +317,11 @@ extension PlayerService {
     }
 
     func audioPreferenceChanged() {
-        guard let load = self.binding.load else { return }
-        guard let quality = self.preferredNativeQuality else {
+        let low = self.preferredNativeQuality.map { $0 == .low }
+        guard let load = self.binding.load, self.nativeAudio?.low != low else { return }
+        if low == nil || self.state == .ended {
             self.transport.fallbackToWeb()
-            return
-        }
-        if self.state != .ended, self.nativeAudio?.low != (quality == .low) {
+        } else {
             self.transport.reload(at: self.progress, playing: load.wantsPlayback)
         }
     }
