@@ -284,8 +284,8 @@ extension PlayerService {
             self.webPlayer.showAirPlayPicker(at: screenPoint)
             return
         }
+        self.beginMusicPlaybackIntent()
         if self.nativeAudio?.pendingEnd != nil {
-            self.beginMusicPlaybackIntent()
             self.transport.markEnded()
         }
         self.webSync.pendingAirPlayPicker = { [webPlayer] in webPlayer.showAirPlayPicker(at: screenPoint) }

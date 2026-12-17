@@ -145,6 +145,44 @@ struct MusicWebSyncTests {
         #expect(self.player.binding == .deferred(resumeAt: 20))
         #expect(self.player.state == .paused)
     }
+}
+
+extension MusicWebSyncTests {
+    @Test("The later of AirPlay and Next wins while a Mix is loading", arguments: [false, true])
+    func airPlayAndNext(airPlayLast: Bool) async throws {
+        let url = try TestFixtures.makeSilentAudio(seconds: 10)
+        defer {
+            self.player.transport.stop()
+            self.harness.tearDown()
+            try? FileManager.default.removeItem(at: url)
+        }
+        let gate = AsyncGate()
+        self.harness.client.mixQueueResult = RadioQueueResult(songs: PlayerHarness.songs("a"), continuationToken: "next")
+        self.harness.client.mixQueueContinuationGate = gate
+        self.harness.client.mixQueueContinuationResult = RadioQueueResult(songs: PlayerHarness.songs("b"), continuationToken: nil)
+        self.player.transport.nativeQuality = { .auto }
+        self.player.transport.resolveAudio = { _, _ in url }
+        self.player.volume = 0
+        await self.player.playWithMix(playlistId: "RDmix", startVideoId: nil)
+        try #require(await eventually(timeout: .seconds(5)) { self.player.isPlaying && self.player.progress > 0 })
+        if !airPlayLast {
+            self.player.showAirPlayPicker()
+        }
+        let next = Task { await self.player.next() }
+        #expect(await eventually { self.harness.client.getMixQueueContinuationCallCount == 1 })
+        if airPlayLast {
+            self.player.showAirPlayPicker()
+        }
+        await gate.open()
+        await next.value
+        #expect(self.player.queue.map(\.videoId) == ["a", "b"])
+        #expect(self.player.currentTrack?.videoId == (airPlayLast ? "a" : "b"))
+        #expect(self.player.binding.wantsPlayback)
+        #expect(!self.harness.web.calls.contains(.airPlayPicker))
+        let load = try #require(self.harness.web.loads.first)
+        self.harness.send(["type": "STATE_UPDATE", "token": .string(load.token), "videoId": "a", "hasReadyMedia": true, "isPlaying": true])
+        #expect(self.harness.web.calls.filter { $0 == .airPlayPicker }.count == (airPlayLast ? 1 : 0))
+    }
 
     private func interruptAirPlay() async throws -> MusicWebLoad {
         self.player.transport.nativeQuality = { .auto }

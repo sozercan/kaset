@@ -30,20 +30,6 @@ struct NativeMusicPlaybackTests {
         self.harness.tearDown()
         settings.tearDown()
     }
-
-    private func silence(seconds: Int = 3) throws -> URL {
-        let url = URL.temporaryDirectory.appending(path: "kaset-\(UUID().uuidString).wav")
-        let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 44100, channels: 1))
-        let file = try AVAudioFile(forWriting: url, settings: format.settings)
-        let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 44100))
-        buffer.frameLength = buffer.frameCapacity
-        let samples = try #require(buffer.floatChannelData)
-        samples[0].update(repeating: 0, count: Int(buffer.frameLength))
-        for _ in 0 ..< seconds {
-            try file.write(from: buffer)
-        }
-        return url
-    }
 }
 
 extension NativeMusicPlaybackTests {
@@ -71,7 +57,7 @@ extension NativeMusicPlaybackTests {
     func nativeAfterFallback() async throws {
         let settings = try self.enable()
         defer { self.finish(settings) }
-        let url = try self.silence()
+        let url = try TestFixtures.makeSilentAudio()
         defer { try? FileManager.default.removeItem(at: url) }
         var resolved: [String] = []
         self.player.transport.resolveAudio = { id, _ in
@@ -98,7 +84,7 @@ extension NativeMusicPlaybackTests {
     func controls() async throws {
         let settings = try self.enable()
         defer { self.finish(settings) }
-        let url = try self.silence(seconds: 10)
+        let url = try TestFixtures.makeSilentAudio(seconds: 10)
         defer { try? FileManager.default.removeItem(at: url) }
         self.player.transport.resolveAudio = { _, _ in url }
         await self.player.play(videoId: "a")
@@ -131,7 +117,7 @@ extension NativeMusicPlaybackTests {
     func handoff() async throws {
         let settings = try self.enable()
         defer { self.finish(settings) }
-        let url = try self.silence()
+        let url = try TestFixtures.makeSilentAudio()
         defer { try? FileManager.default.removeItem(at: url) }
         var ids: [String] = []
         self.player.transport.resolveAudio = { id, _ in
@@ -156,7 +142,7 @@ extension NativeMusicPlaybackTests {
     func repeatAll(mix: Bool) async throws {
         let settings = try self.enable()
         defer { self.finish(settings) }
-        let url = try self.silence()
+        let url = try TestFixtures.makeSilentAudio()
         defer { try? FileManager.default.removeItem(at: url) }
         self.player.transport.resolveAudio = { _, _ in url }
         self.player.repeatMode = .all
@@ -182,7 +168,7 @@ extension NativeMusicPlaybackTests {
     func pausedLoad() async throws {
         let settings = try self.enable()
         defer { self.finish(settings) }
-        let url = try self.silence(seconds: 10)
+        let url = try TestFixtures.makeSilentAudio(seconds: 10)
         defer { try? FileManager.default.removeItem(at: url) }
         self.player.transport.resolveAudio = { _, _ in url }
         await self.player.play(videoId: "a")
@@ -200,7 +186,7 @@ extension NativeMusicPlaybackTests {
     func replayAndDisable() async throws {
         let settings = try self.enable()
         defer { self.finish(settings) }
-        let url = try self.silence()
+        let url = try TestFixtures.makeSilentAudio()
         defer { try? FileManager.default.removeItem(at: url) }
         self.player.transport.resolveAudio = { _, _ in url }
         await self.player.play(videoId: "a")
@@ -240,7 +226,7 @@ extension NativeMusicPlaybackTests {
     func unreachableResumePosition() async throws {
         let settings = try self.enable()
         defer { self.finish(settings) }
-        let url = try self.silence()
+        let url = try TestFixtures.makeSilentAudio()
         defer { try? FileManager.default.removeItem(at: url) }
         self.player.transport.resolveAudio = { _, _ in url }
         await self.player.play(videoId: "a")
@@ -255,7 +241,7 @@ extension NativeMusicPlaybackTests {
     func switchForAirPlay() async throws {
         let settings = try self.enable()
         defer { self.finish(settings) }
-        let url = try self.silence(seconds: 10)
+        let url = try TestFixtures.makeSilentAudio(seconds: 10)
         defer { try? FileManager.default.removeItem(at: url) }
         self.player.transport.resolveAudio = { _, _ in url }
         await self.player.playQueue(PlayerHarness.songs("a", "b"), startingAt: 0)
@@ -296,7 +282,7 @@ extension NativeMusicPlaybackTests {
     func airPlayDuringMix() async throws {
         let settings = try self.enable()
         defer { self.finish(settings) }
-        let url = try self.silence(seconds: 1)
+        let url = try TestFixtures.makeSilentAudio(seconds: 1)
         defer { try? FileManager.default.removeItem(at: url) }
         let (_, gate) = try await self.waitForMixEnd(url)
         self.player.showAirPlayPicker()
@@ -313,7 +299,7 @@ extension NativeMusicPlaybackTests {
     func sleepDuringMix(resumeBeforeResponse: Bool) async throws {
         let settings = try self.enable()
         defer { self.finish(settings) }
-        let url = try self.silence(seconds: 2)
+        let url = try TestFixtures.makeSilentAudio(seconds: 2)
         defer { try? FileManager.default.removeItem(at: url) }
         let (audio, gate) = try await self.waitForMixEnd(url)
         let delegate = AppDelegate()
@@ -338,7 +324,7 @@ extension NativeMusicPlaybackTests {
     func seekDuringMix(remote: Bool) async throws {
         let settings = try self.enable()
         defer { self.finish(settings) }
-        let url = try self.silence(seconds: 2)
+        let url = try TestFixtures.makeSilentAudio(seconds: 2)
         defer { try? FileManager.default.removeItem(at: url) }
         let (_, gate) = try await self.waitForMixEnd(url)
         if remote {
@@ -356,7 +342,7 @@ extension NativeMusicPlaybackTests {
     func slowMix(mediaKey: Bool, playBeforeResponse: Bool) async throws {
         let settings = try self.enable()
         defer { self.finish(settings) }
-        let url = try self.silence(seconds: 1)
+        let url = try TestFixtures.makeSilentAudio(seconds: 1)
         defer { try? FileManager.default.removeItem(at: url) }
         let (audio, gate) = try await self.waitForMixEnd(url)
         audio.stallTimeout = .milliseconds(50)

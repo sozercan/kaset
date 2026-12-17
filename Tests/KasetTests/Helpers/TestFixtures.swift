@@ -1,7 +1,23 @@
+import AVFoundation
 import Foundation
+import Testing
 @testable import Kaset
 
 enum TestFixtures {
+    static func makeSilentAudio(seconds: Int = 3) throws -> URL {
+        let url = URL.temporaryDirectory.appending(path: "kaset-\(UUID().uuidString).wav")
+        let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 44100, channels: 1))
+        let file = try AVAudioFile(forWriting: url, settings: format.settings)
+        let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 44100))
+        buffer.frameLength = buffer.frameCapacity
+        let samples = try #require(buffer.floatChannelData)
+        samples[0].update(repeating: 0, count: Int(buffer.frameLength))
+        for _ in 0 ..< seconds {
+            try file.write(from: buffer)
+        }
+        return url
+    }
+
     static func makeSong(
         id: String = "test-video-id",
         title: String = "Test Song",
