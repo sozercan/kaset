@@ -735,5 +735,10 @@
 "Installed" = "已安装";
 "Auto-Advance Shorts" = "自动播放下一个 Shorts";
 "Move to the next Short when the current one ends." = "当前 Shorts 播放结束后转到下一个。";
+"Track Transitions" = "曲目过渡";
+"Gapless" = "无缝播放";
+"Linear Crossfade" = "线性交叉淡化";
+"Smooth Crossfade" = "平滑交叉淡化";
+"Crossfade Duration" = "交叉淡化时长";
 "Native Audio (Experimental)" = "原生音频（实验性）";
 "Uses guest AAC streams without Premium quality or YouTube history. The equalizer and unsupported tracks use WebKit." = "以访客身份播放 AAC 音频，不支持 Premium 音质和 YouTube 历史记录。启用均衡器或播放不支持的曲目时使用 WebKit。";

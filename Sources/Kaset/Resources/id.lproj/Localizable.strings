@@ -736,5 +736,10 @@
 "Installed" = "Terpasang";
 "Auto-Advance Shorts" = "Lanjutkan Shorts Otomatis";
 "Move to the next Short when the current one ends." = "Pindah ke Short berikutnya saat yang sedang diputar selesai.";
+"Track Transitions" = "Transisi Lagu";
+"Gapless" = "Tanpa Jeda";
+"Linear Crossfade" = "Transisi Silang Linear";
+"Smooth Crossfade" = "Transisi Silang Halus";
+"Crossfade Duration" = "Durasi Transisi Silang";
 "Native Audio (Experimental)" = "Audio bawaan (eksperimental)";
 "Uses guest AAC streams without Premium quality or YouTube history. The equalizer and unsupported tracks use WebKit." = "Memutar AAC sebagai tamu tanpa kualitas Premium atau histori YouTube. Ekualiser dan lagu yang tidak didukung menggunakan WebKit.";

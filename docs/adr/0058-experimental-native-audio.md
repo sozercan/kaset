@@ -23,10 +23,32 @@ stay in memory and are never written into the saved queue.
 
 AVQueuePlayer owns decoding, buffering and audio output. Kaset retains control of
 the queue, playback intent and track identity. It prepares at most one next item.
-On track end the existing transport decides whether to repeat, stop or advance.
-A prepared item can be promoted only for the selected queue entry and recording.
-Queue edits cancel obsolete preparation. This can shorten transitions but does
-not guarantee sample-accurate gapless playback.
+The transport decides which queue entry plays next. Preparation is keyed by
+queue entry, recording and transition settings. Queue edits and repeat changes
+discard obsolete preparation. Two entries can play the same recording.
+
+### Track transitions
+
+Gapless is the default for Native Audio. Once the next item is queued,
+AVQueuePlayer advances automatically. The end notification lets Kaset commit
+the queue change and adopt the running item without pausing it. Some streams
+advance the queued item’s clock after a seek in the previous track. A gapless
+handoff that starts over half a second in rewinds to preserve the opening.
+When no successor is queued, the player pauses at the end and the transport
+handles repeat, Mix continuation or the end of the queue. Item status changes
+signal readiness independently of periodic progress updates.
+
+Linear and Smooth Crossfade overlap two native players. A second player prepares
+the next track at zero volume. The selected duration defaults to five seconds
+and ranges from one to twelve seconds. The overlap is limited to half of each
+track. The incoming playback clock drives complementary gains using a linear
+ramp or a smoothstep curve. The outgoing track owns the controls and metadata
+until it ends. Pause and volume changes affect both players. Seeking away,
+replacing the successor or leaving native playback cancels the overlap.
+
+Transitions require two playable native items. Network delays, encoded silence
+and WebKit fallback can still interrupt continuity. Repeat One restarts in place.
+Manual skips promote a prepared item immediately.
 
 An unsupported response, failed player item or ten seconds without progress while
 playback is requested sends that load to WebKit at the latest position and with

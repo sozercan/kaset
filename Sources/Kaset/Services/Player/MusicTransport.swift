@@ -10,6 +10,7 @@ final class MusicTransport {
 
     private unowned let player: PlayerService
     var nativeQuality: () -> SettingsManager.PlaybackAudioQuality? = { nil }
+    var nativeTransition: () -> NativeTrackTransition = { .gapless }
     var resolveAudio: NativeMusicPlayback.Resolver = YTMusicClient.audioStream
     private var backStack: [UUID] = []
     private var metadataTask: Task<Void, Never>?
@@ -242,13 +243,11 @@ extension MusicTransport {
         let player = self.player
         if player.repeatMode == .one, player.currentTrack != nil {
             self.restartInPlace(playing: player.binding.wantsPlayback)
-            return
-        }
-        guard player.queueEntryIDOwningCurrentPlayback != nil else {
+        } else if player.queueEntryIDOwningCurrentPlayback != nil {
+            await self.advanceInQueue(intent: player.currentMusicPlaybackIntent, fromUser: false)
+        } else {
             self.markEnded()
-            return
         }
-        await self.advanceInQueue(intent: player.currentMusicPlaybackIntent, fromUser: false)
     }
 
     func markEnded() {

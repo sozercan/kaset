@@ -736,5 +736,10 @@
 "Installed" = "Geïnstalleerd";
 "Auto-Advance Shorts" = "Shorts automatisch doorspelen";
 "Move to the next Short when the current one ends." = "Ga naar de volgende Short wanneer de huidige afloopt.";
+"Track Transitions" = "Nummerovergangen";
+"Gapless" = "Zonder pauze";
+"Linear Crossfade" = "Lineaire crossfade";
+"Smooth Crossfade" = "Vloeiende crossfade";
+"Crossfade Duration" = "Duur van crossfade";
 "Native Audio (Experimental)" = "Native audio (experimenteel)";
 "Uses guest AAC streams without Premium quality or YouTube history. The equalizer and unsupported tracks use WebKit." = "Speelt AAC af als gast zonder Premium-kwaliteit of YouTube-geschiedenis. Bij gebruik van de equalizer en voor niet-ondersteunde nummers wordt WebKit gebruikt.";

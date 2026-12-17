@@ -736,5 +736,10 @@
 "Installed" = "Instalada";
 "Auto-Advance Shorts" = "Avanzar Shorts automáticamente";
 "Move to the next Short when the current one ends." = "Pasa al siguiente Short cuando termina el actual.";
+"Track Transitions" = "Transiciones entre canciones";
+"Gapless" = "Sin pausas";
+"Linear Crossfade" = "Fundido lineal";
+"Smooth Crossfade" = "Fundido suave";
+"Crossfade Duration" = "Duración del fundido";
 "Native Audio (Experimental)" = "Audio nativo (experimental)";
 "Uses guest AAC streams without Premium quality or YouTube history. The equalizer and unsupported tracks use WebKit." = "Reproduce AAC como invitado, sin calidad Premium ni historial de YouTube. El ecualizador y las pistas no compatibles usan WebKit.";

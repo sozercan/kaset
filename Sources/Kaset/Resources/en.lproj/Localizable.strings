@@ -116,5 +116,10 @@
 "This playlist cannot be edited." = "This playlist cannot be edited.";
 "Selected tracks cannot be removed from this playlist." = "Selected tracks cannot be removed from this playlist.";
 "Could not remove all suggested tracks from the playlist." = "Could not remove all suggested tracks from the playlist.";
+"Track Transitions" = "Track Transitions";
+"Gapless" = "Gapless";
+"Linear Crossfade" = "Linear Crossfade";
+"Smooth Crossfade" = "Smooth Crossfade";
+"Crossfade Duration" = "Crossfade Duration";
 "Native Audio (Experimental)" = "Native Audio (Experimental)";
 "Uses guest AAC streams without Premium quality or YouTube history. The equalizer and unsupported tracks use WebKit." = "Uses guest AAC streams without Premium quality or YouTube history. The equalizer and unsupported tracks use WebKit.";

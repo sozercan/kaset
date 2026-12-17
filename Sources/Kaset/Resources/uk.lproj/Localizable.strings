@@ -736,5 +736,10 @@
 "Installed" = "Встановлено";
 "Auto-Advance Shorts" = "Автоматично перемикати Shorts";
 "Move to the next Short when the current one ends." = "Переходити до наступного Short, коли поточний закінчиться.";
+"Track Transitions" = "Переходи між треками";
+"Gapless" = "Без пауз";
+"Linear Crossfade" = "Лінійний перехід";
+"Smooth Crossfade" = "Плавний перехід";
+"Crossfade Duration" = "Тривалість переходу";
 "Native Audio (Experimental)" = "Вбудований аудіопрогравач (експериментальний)";
 "Uses guest AAC streams without Premium quality or YouTube history. The equalizer and unsupported tracks use WebKit." = "Відтворює AAC у гостьовому режимі без якості Premium та історії YouTube. Коли ввімкнено еквалайзер або трек не підтримується, використовується WebKit.";

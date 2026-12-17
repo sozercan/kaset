@@ -22,6 +22,7 @@ struct PlaybackWindows: ViewModifier {
         content
             .task { NowPlayingManager.shared.configureYouTubeRouting(youtubePlayerService: self.youtube, arbiter: self.services.arbiter) }
             .onChange(of: self.player.transport.nativeQuality()) { self.player.audioPreferenceChanged() }
+            .onChange(of: self.settings.nativeTransition) { self.player.nativeAudio?.prepareNext() }
             .onChange(of: self.player.isPlaying) { _, isPlaying in
                 guard isPlaying else { return }
                 EqualizerService.shared.retryStartIfEnabled()

@@ -40,6 +40,7 @@ struct AppServices {
     }
 
     private func wire() {
+        self.player.transport.nativeTransition = { SettingsManager.shared.nativeTransition }
         self.player.transport.nativeQuality = {
             guard !UITestConfig.isUITestMode, SettingsManager.shared.nativeAudioEnabled,
                   !EqualizerService.shared.settings.isEnabled else { return nil }

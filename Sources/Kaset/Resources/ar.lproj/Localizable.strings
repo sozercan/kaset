@@ -736,5 +736,10 @@
 "Installed" = "مثبّتة";
 "Auto-Advance Shorts" = "التقدم التلقائي في Shorts";
 "Move to the next Short when the current one ends." = "الانتقال إلى المقطع القصير التالي عند انتهاء المقطع الحالي.";
+"Track Transitions" = "الانتقال بين المقاطع";
+"Gapless" = "بلا فواصل";
+"Linear Crossfade" = "تلاشي متداخل خطي";
+"Smooth Crossfade" = "تلاشي متداخل سلس";
+"Crossfade Duration" = "مدة التلاشي المتداخل";
 "Native Audio (Experimental)" = "الصوت الأصلي للنظام (تجريبي)";
 "Uses guest AAC streams without Premium quality or YouTube history. The equalizer and unsupported tracks use WebKit." = "يستخدم بث AAC للضيوف بدون جودة Premium أو سجلّ YouTube. يُستخدم WebKit مع معادل الصوت والمقاطع غير المدعومة.";

@@ -4,13 +4,8 @@ import AVFoundation
 final class NativeMusicPlayback: MusicOutput {
     typealias Resolver = @MainActor (String, Bool) async throws -> URL
 
-    private struct Prepared {
-        let entryID: UUID
-        let videoID: String
-        let item: AVPlayerItem
-    }
-
-    let engine = AVQueuePlayer()
+    private(set) var engine = AVQueuePlayer()
+    private var readiness: NSKeyValueObservation?
     private weak var player: PlayerService?
     private let resolve: Resolver
     let low: Bool
@@ -21,8 +16,8 @@ final class NativeMusicPlayback: MusicOutput {
     private var ending: Task<Void, Never>?
     private(set) var pendingEnd: MusicPlaybackIntent?
     private var prefetch: Task<Void, Never>?
-    private var requestedID: UUID?
-    private var prepared: Prepared?
+    private var requested: NativeNextTrack.Target?
+    private(set) var prepared: NativeNextTrack?
     private var lastMovement = ContinuousClock.now
     private var lastPosition: TimeInterval = 0
 
@@ -39,18 +34,21 @@ final class NativeMusicPlayback: MusicOutput {
 
     func load(_ load: MusicWebLoad) {
         guard let player else { return }
-        let next = self.prepared
+        let promoted = self.takeNext(entryID: player.playingEntryID, videoID: load.videoId)
         self.cancelTasks()
-        self.engine.pause()
+        if promoted == nil || !load.wantsPlayback || load.startAt > 0 {
+            self.engine.pause()
+        }
         self.setVolume(player.volume)
         self.lastMovement = .now
         self.lastPosition = load.startAt
         self.observeProgress(load)
-        if let next, next.entryID == player.playingEntryID, next.videoID == load.videoId,
-           self.engine.items().last === next.item, next.item.status != .failed
-        {
-            self.engine.advanceToNextItem()
-            self.monitor(next.item, load: load)
+        if let promoted {
+            self.monitor(promoted.item, load: load)
+            if load.startAt == 0, !promoted.isFading, promoted.item.currentTime().seconds > 0.5 {
+                self.startSeek(to: 0)
+            }
+            self.update()
             return
         }
         self.engine.removeAllItems()
@@ -97,6 +95,7 @@ final class NativeMusicPlayback: MusicOutput {
     }
 
     func pause() {
+        self.prepared?.pause()
         self.engine.pause()
         guard case .loaded = self.player?.binding else { return }
         self.playback?.cancel()
@@ -107,6 +106,9 @@ final class NativeMusicPlayback: MusicOutput {
 
     func seek(to time: TimeInterval) {
         self.pendingEnd = nil
+        if self.prepared?.isFading == true {
+            self.clearNext()
+        }
         self.lastMovement = .now
         self.startSeek(to: time)
     }
@@ -131,6 +133,7 @@ final class NativeMusicPlayback: MusicOutput {
                 return
             }
             self.lastPosition = position
+            self.prepareNext()
             if self.player?.binding.wantsPlayback == true {
                 self.play()
             } else {
@@ -140,29 +143,45 @@ final class NativeMusicPlayback: MusicOutput {
     }
 
     func setVolume(_ volume: Double) {
-        self.engine.volume = Float(volume)
+        if let prepared {
+            prepared.setVolume(Float(volume))
+        } else {
+            self.engine.volume = Float(volume)
+        }
     }
+}
 
+extension NativeMusicPlayback {
     func prepareNext() {
         guard let player, case let .loaded(load) = player.binding, let current = self.engine.currentItem else { return }
-        let target = player.webSync.expectedNextEntry()
-        guard self.requestedID != target?.id else { return }
-        self.prefetch?.cancel()
-        if let prepared {
-            self.engine.remove(prepared.item)
+        let target = player.webSync.expectedNextEntry().map {
+            NativeNextTrack.Target(entryID: $0.id, videoID: $0.song.videoId, transition: player.transport.nativeTransition())
         }
-        self.prepared = nil
-        self.requestedID = target?.id
-        guard let target else { return }
+        guard self.requested != target else { return }
+        self.clearNext()
+        guard let target, self.pendingEnd == nil, player.state != .ended, self.seeking == nil else { return }
+        self.requested = target
         self.prefetch = Task { [weak self, resolve, low] in
-            guard let url = try? await resolve(target.song.videoId, low), !Task.isCancelled,
+            guard let url = try? await resolve(target.videoID, low), !Task.isCancelled,
                   let self, self.isCurrent(load), self.engine.currentItem === current,
-                  self.player?.webSync.expectedNextEntry()?.id == target.id else { return }
-            let item = AVPlayerItem(url: url)
-            guard self.engine.canInsert(item, after: current) else { return }
-            self.engine.insert(item, after: current)
-            self.prepared = Prepared(entryID: target.id, videoID: target.song.videoId, item: item)
+                  self.player?.webSync.expectedNextEntry()?.id == target.entryID else { return }
+            self.prepared = NativeNextTrack(target: target, url: url, engine: self.engine)
         }
+    }
+
+    private func takeNext(entryID: UUID?, videoID: String) -> NativeNextTrack? {
+        guard let prepared, prepared.target.entryID == entryID, prepared.target.videoID == videoID,
+              let engine = prepared.promote() else { return nil }
+        self.prepared = nil
+        self.engine = engine
+        return prepared
+    }
+
+    private func clearNext() {
+        self.prefetch?.cancel()
+        self.requested = nil
+        self.prepared?.discard()
+        self.prepared = nil
     }
 
     private func cancelTasks() {
@@ -172,9 +191,8 @@ final class NativeMusicPlayback: MusicOutput {
         self.playback?.cancel()
         self.ending?.cancel()
         self.pendingEnd = nil
-        self.prefetch?.cancel()
-        self.requestedID = nil
-        self.prepared = nil
+        self.readiness = nil
+        self.clearNext()
     }
 
     private func isCurrent(_ load: MusicWebLoad) -> Bool {
@@ -182,6 +200,12 @@ final class NativeMusicPlayback: MusicOutput {
     }
 
     private func monitor(_ item: AVPlayerItem, load: MusicWebLoad) {
+        self.readiness = item.observe(\.status, options: [.initial, .new]) { [weak self] _, _ in
+            Task { @MainActor in
+                guard let self, self.isCurrent(load) else { return }
+                self.update()
+            }
+        }
         let events = NotificationCenter.default.notifications(named: AVPlayerItem.didPlayToEndTimeNotification, object: item)
         self.ending = Task { [weak self] in
             for await _ in events {
@@ -190,6 +214,9 @@ final class NativeMusicPlayback: MusicOutput {
                 self.playback?.cancel()
                 if player.binding.wantsPlayback {
                     player.state = .loading
+                }
+                if self.prepared == nil {
+                    self.clearNext()
                 }
                 self.pendingEnd = player.currentMusicPlaybackIntent
                 await player.transport.trackEnded()
@@ -221,7 +248,7 @@ final class NativeMusicPlayback: MusicOutput {
             self.fallback()
             return
         }
-        guard let item = self.engine.currentItem else { return }
+        guard let item = self.engine.currentItem, item !== self.prepared?.item else { return }
         if item.status == .failed || self.engine.status == .failed {
             self.fallback()
             return
@@ -243,18 +270,25 @@ final class NativeMusicPlayback: MusicOutput {
             player.updatePlaybackState(isPlaying: false, progress: load.startAt, duration: duration.isFinite ? duration : 0, observedVideoId: load.videoId)
             self.playback?.cancel()
         } else if self.seeking == nil {
-            self.engine.play()
+            if self.engine.rate == 0 {
+                self.engine.play()
+            }
+            self.sample()
         }
         self.prepareNext()
     }
 
     private func sample() {
-        guard self.seeking == nil, let player, case let .loaded(load) = player.binding, let item = self.engine.currentItem else { return }
+        guard self.seeking == nil, let player, case let .loaded(load) = player.binding,
+              let item = self.engine.currentItem, item !== self.prepared?.item else { return }
         let position = item.currentTime().seconds
         guard position.isFinite else { return }
         let duration = item.duration.seconds
         let status = self.engine.timeControlStatus
         let playing = status == .playing && load.wantsPlayback
+        if playing {
+            self.prepared?.playIfNeeded(remaining: duration - position, duration: duration)
+        }
         if position != self.lastPosition {
             self.lastPosition = position
             self.lastMovement = .now

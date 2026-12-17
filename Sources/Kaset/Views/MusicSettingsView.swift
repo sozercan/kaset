@@ -21,6 +21,9 @@ struct MusicSettingsView: View {
             self.smartShuffleSection
             Section(String(localized: "Audio")) {
                 self.nativeAudio
+                if self.settings.nativeAudioEnabled {
+                    self.trackTransitions
+                }
                 Picker(String(localized: "Playback Audio Quality"), selection: self.$settings.playbackAudioQuality) {
                     ForEach(SettingsManager.PlaybackAudioQuality.allCases) { Text($0.displayName).tag($0) }
                 }
@@ -52,6 +55,32 @@ struct MusicSettingsView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    @ViewBuilder
+    private var trackTransitions: some View {
+        Picker("Track Transitions", selection: self.$settings.transitionStyle) {
+            Text("Gapless").tag(NativeTrackTransition.Style.gapless)
+            Text("Linear Crossfade").tag(NativeTrackTransition.Style.linear)
+            Text("Smooth Crossfade").tag(NativeTrackTransition.Style.smooth)
+        }
+        if self.settings.transitionStyle != .gapless {
+            let seconds = Binding<Double>(
+                get: { Double(self.settings.crossfadeSeconds) },
+                set: { self.settings.crossfadeSeconds = Int($0.rounded()) }
+            )
+            let range = NativeTrackTransition.secondsRange
+            let duration = Duration.seconds(self.settings.crossfadeSeconds).formatted(.units(allowed: [.seconds], width: .abbreviated))
+            HStack {
+                Slider(value: seconds, in: Double(range.lowerBound) ... Double(range.upperBound), step: 1) {
+                    Text("Crossfade Duration")
+                }
+                .accessibilityValue(duration)
+                Text(verbatim: duration)
+                    .monospacedDigit()
+                    .accessibilityHidden(true)
+            }
         }
     }
 

@@ -736,5 +736,10 @@
 "Installed" = "Installerad";
 "Auto-Advance Shorts" = "Gå vidare till nästa Short automatiskt";
 "Move to the next Short when the current one ends." = "Gå till nästa Short när den aktuella tar slut.";
+"Track Transitions" = "Låtövergångar";
+"Gapless" = "Utan paus";
+"Linear Crossfade" = "Linjär övertoning";
+"Smooth Crossfade" = "Mjuk övertoning";
+"Crossfade Duration" = "Övertoningens längd";
 "Native Audio (Experimental)" = "Inbyggt ljud (experimentellt)";
 "Uses guest AAC streams without Premium quality or YouTube history. The equalizer and unsupported tracks use WebKit." = "Spelar AAC som gäst utan Premium-kvalitet eller YouTube-historik. WebKit används när equalizern är på och för låtar som inte stöds.";

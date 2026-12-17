@@ -736,5 +736,10 @@
 "Installed" = "Yüklü";
 "Auto-Advance Shorts" = "Shorts'ları Otomatik İlerlet";
 "Move to the next Short when the current one ends." = "Geçerli Short bittiğinde sonrakine geç.";
+"Track Transitions" = "Parça Geçişleri";
+"Gapless" = "Kesintisiz";
+"Linear Crossfade" = "Doğrusal Çapraz Geçiş";
+"Smooth Crossfade" = "Yumuşak Çapraz Geçiş";
+"Crossfade Duration" = "Çapraz Geçiş Süresi";
 "Native Audio (Experimental)" = "Yerel ses oynatma (deneysel)";
 "Uses guest AAC streams without Premium quality or YouTube history. The equalizer and unsupported tracks use WebKit." = "AAC akışlarını misafir olarak oynatır. Premium ses kalitesi ve YouTube geçmişi kullanılamaz. Ekolayzır açıkken ve desteklenmeyen parçalarda WebKit kullanılır.";
