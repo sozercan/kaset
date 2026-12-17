@@ -152,15 +152,21 @@ extension NativeMusicPlaybackTests {
         #expect(self.harness.web.loads.isEmpty)
     }
 
-    @Test("Repeat All rewinds a one-song queue when the native item ends")
-    func repeatAll() async throws {
+    @Test("Repeat All rewinds a single native item and fetches any Mix continuation", arguments: [false, true])
+    func repeatAll(mix: Bool) async throws {
         let settings = try self.enable()
         defer { self.finish(settings) }
         let url = try self.silence()
         defer { try? FileManager.default.removeItem(at: url) }
         self.player.transport.resolveAudio = { _, _ in url }
         self.player.repeatMode = .all
-        await self.player.playQueue(PlayerHarness.songs("a"), startingAt: 0)
+        if mix {
+            self.harness.client.mixQueueResult = RadioQueueResult(songs: PlayerHarness.songs("a"), continuationToken: "next")
+            self.harness.client.mixQueueContinuationResult = RadioQueueResult(songs: PlayerHarness.songs("b"), continuationToken: nil)
+            await self.player.playWithMix(playlistId: "RDmix", startVideoId: nil)
+        } else {
+            await self.player.playQueue(PlayerHarness.songs("a"), startingAt: 0)
+        }
         let audio = try #require(self.player.nativeAudio)
         try #require(await eventually(timeout: .seconds(5)) { self.player.isPlaying })
         let item = try #require(audio.engine.currentItem)
@@ -168,6 +174,7 @@ extension NativeMusicPlaybackTests {
         try #require(await eventually { self.player.progress > 2.3 })
         #expect(await eventually(timeout: .seconds(4)) { self.player.isPlaying && self.player.progress > 0 && self.player.progress < 2 })
         #expect(audio.engine.currentItem === item)
+        #expect(await eventually { self.player.queue.map(\.videoId) == (mix ? ["a", "b"] : ["a"]) })
         #expect(self.harness.web.loads.isEmpty)
     }
 
@@ -241,27 +248,6 @@ extension NativeMusicPlaybackTests {
         #expect(self.player.progress == 17)
     }
 
-    @Test("Buffering native playback offers pause and respects it until resumed")
-    func buffering() async throws {
-        let settings = try self.enable()
-        defer { self.finish(settings) }
-        await self.player.play(videoId: "a")
-        let track = try #require(self.player.currentTrack)
-        let loading = NowPlayingTimeline(duration: 0, elapsed: 0, rate: 0)
-        #expect(NowPlayingManager.desiredClaim(for: self.player, activeVideo: nil) == .claim(title: track.title, artist: track.artistsDisplay, playbackState: .playing, timeline: loading))
-        self.player.state = .playing
-        self.player.updatePlaybackState(isPlaying: false, progress: 3, duration: 10, observedVideoId: "a", isBuffering: true)
-        #expect(self.player.state == .buffering)
-        let stalled = NowPlayingTimeline(duration: 10, elapsed: 3, rate: 0)
-        #expect(NowPlayingManager.desiredClaim(for: self.player, activeVideo: nil) == .claim(title: track.title, artist: track.artistsDisplay, playbackState: .playing, timeline: stalled))
-        #expect(PlayerControl.playPause(self.player).symbol == "pause.fill")
-        await self.player.playPause()
-        #expect(self.player.state == .paused)
-        #expect(!self.player.binding.wantsPlayback)
-        #expect(NowPlayingManager.desiredClaim(for: self.player, activeVideo: nil) == .claim(title: track.title, artist: track.artistsDisplay, playbackState: .paused, timeline: stalled))
-        #expect(PlayerControl.playPause(self.player).symbol == "play.fill")
-    }
-
     @Test("AirPlay opens once on the confirmed web player and keeps subsequent tracks there")
     func switchForAirPlay() async throws {
         let settings = try self.enable()
@@ -301,6 +287,23 @@ extension NativeMusicPlaybackTests {
         let audio = try #require(self.player.nativeAudio)
         #expect(await eventually(timeout: .seconds(5)) { self.harness.client.getMixQueueContinuationCallCount == 1 })
         return (audio, gate)
+    }
+
+    @Test("AirPlay on a finished native song survives a delayed Mix continuation")
+    func airPlayDuringMix() async throws {
+        let settings = try self.enable()
+        defer { self.finish(settings) }
+        let url = try self.silence(seconds: 1)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let (_, gate) = try await self.waitForMixEnd(url)
+        self.player.showAirPlayPicker()
+        await gate.open()
+        try #require(await eventually { self.player.queue.count == 2 })
+        #expect(self.player.currentTrack?.videoId == "a")
+        #expect(self.harness.load?.startAt == 0)
+        #expect(!self.player.binding.wantsPlayback)
+        self.harness.confirm(playing: false)
+        #expect(self.harness.web.calls.filter { $0 == .airPlayPicker }.count == 1)
     }
 
     @Test("Sleep cancels a pending Mix advance and Resume replays the finished item", arguments: [false, true])

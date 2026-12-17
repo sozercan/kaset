@@ -279,16 +279,24 @@ extension PlayerService {
     }
 
     func showAirPlayPicker(at screenPoint: CGPoint? = nil) {
-        guard self.nativeAudio != nil else {
+        guard self.nativeAudio != nil || self.webSync.pendingAirPlayPicker != nil else {
             self.webPlayer.showAirPlayPicker(at: screenPoint)
             return
         }
-        self.transport.fallbackToWeb(prepareAirPlay: true)
+        if self.nativeAudio?.pendingEnd != nil {
+            self.beginMusicPlaybackIntent()
+            self.transport.markEnded()
+        }
         self.webSync.pendingAirPlayPicker = { [webPlayer] in webPlayer.showAirPlayPicker(at: screenPoint) }
+        if case let .deferred(resumeAt) = self.binding {
+            self.transport.reload(at: resumeAt, playing: false, webOnly: true)
+        } else {
+            self.transport.fallbackToWeb()
+        }
     }
 
     var preferredNativeQuality: SettingsManager.PlaybackAudioQuality? {
-        guard !self.showVideo, self.currentEpisode == nil, !self.isAirPlayConnected, !self.isShowingAd else { return nil }
+        guard !self.showVideo, self.currentEpisode == nil, !self.isAirPlayConnected, self.webSync.pendingAirPlayPicker == nil, !self.isShowingAd else { return nil }
         return self.transport.nativeQuality()
     }
 

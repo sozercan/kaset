@@ -99,7 +99,7 @@ final class MusicTransport {
         player.binding = .loading(load)
         player.progress = position
         player.state = playing ? .loading : .paused
-        player.webSync.reset()
+        player.webSync.resetLoad()
         player.route(load, webOnly: webOnly)
         self.afterTrackChange()
     }
@@ -274,7 +274,8 @@ extension MusicTransport {
         player.progress = 0
         player.duration = 0
         player.isShowingAd = false
-        player.webSync.reset()
+        player.webSync.pendingAirPlayPicker = nil
+        player.webSync.resetLoad()
         player.lyricsTimeline.resetPlayback()
         player.library.trackDidChange(nil)
         player.nowPlayingTracklistProvider?.update(track: nil, duration: 0)
@@ -298,12 +299,12 @@ private extension MusicTransport {
         let playing = (fromUser && self.playNextIntent == intent) || player.binding.wantsPlayback
         if player.nativeAudio != nil, entry.id == player.playingEntryID {
             self.restartInPlace(playing: playing)
-            return
+        } else {
+            if let current = player.playingEntryID {
+                self.backStack.append(current)
+            }
+            self.start(Item(song: entry.song, entryID: entry.id, episode: nil), playing: playing)
         }
-        if let current = player.playingEntryID {
-            self.backStack.append(current)
-        }
-        self.start(Item(song: entry.song, entryID: entry.id, episode: nil), playing: playing)
         await player.queueLoader.queueDidAdvance(intent: intent)
     }
 
@@ -344,6 +345,7 @@ private extension MusicTransport {
 
     func begin(_ item: Item) {
         let player = self.player
+        player.webSync.pendingAirPlayPicker = nil
         player.currentTrack = item.song
         player.currentEpisode = item.episode
         player.playingEntryID = item.entryID
@@ -385,10 +387,10 @@ extension MusicTransport {
         self.player.nativeAudio = nil
     }
 
-    func fallbackToWeb(prepareAirPlay: Bool = false) {
+    func fallbackToWeb() {
         guard self.player.nativeAudio != nil, let load = self.player.binding.load else { return }
         let ended = self.player.state == .ended
-        if ended, !prepareAirPlay {
+        if ended, self.player.webSync.pendingAirPlayPicker == nil {
             self.stopNativeAudio()
             self.player.binding = .deferred(resumeAt: 0)
             return
