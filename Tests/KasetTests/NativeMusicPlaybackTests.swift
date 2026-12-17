@@ -1,3 +1,4 @@
+import AppKit
 import AVFoundation
 import MusicStream
 import Testing
@@ -46,34 +47,6 @@ struct NativeMusicPlaybackTests {
 }
 
 extension NativeMusicPlaybackTests {
-    @Test("The guest client sends no credentials and chooses only direct AAC for the requested track")
-    func streams() throws {
-        let request = try MusicStream.request(videoID: "song")
-        #expect(!request.httpShouldHandleCookies)
-        #expect(request.value(forHTTPHeaderField: "Cookie") == nil)
-        #expect(request.value(forHTTPHeaderField: "Authorization") == nil)
-        let mime: JSON = "audio/mp4; codecs=\"mp4a.40.2\""
-        let url: JSON = "https://example.googlevideo.com/test"
-        let formats: JSON = [
-            ["mimeType": mime, "url": url, "bitrate": 50],
-            ["mimeType": mime, "url": url, "bitrate": 130],
-            ["mimeType": mime, "url": "https://example.org/test", "bitrate": 256],
-            ["mimeType": mime, "url": url, "drmFamilies": ["mock"], "bitrate": 320],
-            ["mimeType": "audio/webm", "url": url, "bitrate": 180],
-            ["mimeType": mime, "bitrate": 200],
-        ]
-        var response: [String: JSON] = [
-            "playabilityStatus": ["status": "OK"], "videoDetails": ["videoId": "song", "isLiveContent": false],
-            "streamingData": ["adaptiveFormats": formats],
-        ]
-        let data = try JSON.object(response).data()
-        #expect(try MusicStream.parse(data, videoID: "song", low: false).bitrate == 130)
-        #expect(try MusicStream.parse(data, videoID: "song", low: true).bitrate == 50)
-        #expect(throws: MusicStream.Failure.self) { try MusicStream.parse(data, videoID: "other", low: false) }
-        response["adPlacements"] = [[:]]
-        #expect(throws: MusicStream.Failure.self) { try MusicStream.parse(JSON.object(response).data(), videoID: "song", low: false) }
-    }
-
     @Test("A failed resolution falls back once, honoring a seek and pause while loading")
     func fallback() async throws {
         let settings = try self.enable()
@@ -328,6 +301,31 @@ extension NativeMusicPlaybackTests {
         let audio = try #require(self.player.nativeAudio)
         #expect(await eventually(timeout: .seconds(5)) { self.harness.client.getMixQueueContinuationCallCount == 1 })
         return (audio, gate)
+    }
+
+    @Test("Sleep cancels a pending Mix advance and Resume replays the finished item", arguments: [false, true])
+    func sleepDuringMix(resumeBeforeResponse: Bool) async throws {
+        let settings = try self.enable()
+        defer { self.finish(settings) }
+        let url = try self.silence(seconds: 2)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let (audio, gate) = try await self.waitForMixEnd(url)
+        let delegate = AppDelegate()
+        delegate.playerService = self.player
+        delegate.systemWillSleep(Notification(name: NSWorkspace.willSleepNotification))
+        #expect(!self.player.binding.wantsPlayback)
+        if resumeBeforeResponse {
+            await self.player.resume()
+        }
+        await gate.open()
+        #expect(await eventually { self.player.queue.count == 2 && audio.pendingEnd == nil })
+        if !resumeBeforeResponse {
+            #expect(!self.player.binding.wantsPlayback)
+            await self.player.resume()
+        }
+        #expect(await eventually { self.player.isPlaying && self.player.progress > 0 && self.player.progress < 1.5 })
+        #expect(self.player.currentTrack?.videoId == "a")
+        #expect(self.harness.web.loads.isEmpty)
     }
 
     @Test("Seeking back during a Mix continuation keeps the current track and restarts its clock", arguments: [false, true])

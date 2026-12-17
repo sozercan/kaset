@@ -75,8 +75,12 @@ final class NativeMusicPlayback: MusicOutput {
 
     func play() {
         guard let load = self.player?.binding.load, self.engine.currentItem != nil else { return }
-        if let pendingEnd, pendingEnd == self.player?.currentMusicPlaybackIntent {
+        if let pendingEnd {
             self.player?.state = .loading
+            if pendingEnd != self.player?.currentMusicPlaybackIntent {
+                self.player?.progress = 0
+                self.seek(to: 0)
+            }
             return
         }
         if self.player?.state == .ended {
@@ -188,8 +192,11 @@ final class NativeMusicPlayback: MusicOutput {
                 }
                 self.pendingEnd = player.currentMusicPlaybackIntent
                 await player.transport.trackEnded()
-                if self.isCurrent(load) {
+                if self.isCurrent(load), let end = self.pendingEnd {
                     self.pendingEnd = nil
+                    if !player.acceptsMusicPlaybackIntent(end) {
+                        player.transport.markEnded()
+                    }
                 }
             }
         }
