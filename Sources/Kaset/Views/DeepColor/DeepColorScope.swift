@@ -34,6 +34,13 @@ enum DeepColorSubject: Equatable {
     }
 }
 
+extension PlayerService {
+    var colorArtwork: [URL] {
+        guard self.session.hasResolvedStartupOwnership, let track = self.currentTrack else { return [] }
+        return [track.thumbnailURL?.highQualityThumbnailURL, track.fallbackThumbnailURL].compactMap(\.self)
+    }
+}
+
 extension YouTubePlayerService {
     var colorArtwork: [URL] {
         (self.activeInlineVideo ?? self.currentVideo)?.colorArtwork ?? []
@@ -165,9 +172,7 @@ private struct DeepColorScope: ViewModifier {
         if self.subject == .window(.video) {
             return Request(subject: self.subject, artwork: self.youtubePlayer.colorArtwork)
         }
-        let track = self.playerService.currentTrack
-        let artwork = [track?.thumbnailURL?.highQualityThumbnailURL, track?.fallbackThumbnailURL].compactMap(\.self)
-        return Request(subject: self.subject, artwork: artwork)
+        return Request(subject: self.subject, artwork: self.playerService.colorArtwork)
     }
 
     private var theme: DeepColorTheme? {
