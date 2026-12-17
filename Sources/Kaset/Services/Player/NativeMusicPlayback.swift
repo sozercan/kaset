@@ -127,7 +127,7 @@ final class NativeMusicPlayback: MusicOutput {
             }
             self.lastPosition = position
             if self.player?.binding.wantsPlayback == true {
-                engine.play()
+                self.play()
             } else {
                 self.sample()
             }

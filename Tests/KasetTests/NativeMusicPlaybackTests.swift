@@ -16,6 +16,10 @@ struct NativeMusicPlaybackTests {
         let manager = settings.make()
         manager.nativeAudioEnabled = true
         self.player.transport.nativeQuality = { manager.nativeAudioEnabled ? manager.playbackAudioQuality : nil }
+        self.player.transport.resolveAudio = { _, _ in
+            try await Task.sleep(for: .seconds(10))
+            throw URLError(.timedOut)
+        }
         self.player.volume = 0
         return settings
     }
@@ -233,25 +237,6 @@ extension NativeMusicPlaybackTests {
         #expect(fallback.wantsPlayback)
         #expect(self.player.nativeAudio == nil)
     }
-
-    @Test("WebKit remains the default and an explicit video request never resolves guest audio")
-    func optIn() async {
-        defer { self.harness.tearDown() }
-        var resolved = false
-        self.player.transport.resolveAudio = { _, _ in
-            resolved = true
-            throw URLError(.resourceUnavailable)
-        }
-        await self.player.play(videoId: "a")
-        #expect(self.harness.web.loads.first?.videoId == "a")
-        self.player.transport.nativeQuality = { .auto }
-        self.player.showVideo = true
-        self.player.presentation.videoWindowDidOpen()
-        await self.player.play(videoId: "b")
-        #expect(self.harness.web.loads.last?.videoId == "b")
-        #expect(self.player.nativeAudio == nil)
-        #expect(!resolved)
-    }
 }
 
 extension NativeMusicPlaybackTests {
@@ -259,10 +244,6 @@ extension NativeMusicPlaybackTests {
     func resolutionTimeout() async throws {
         let settings = try self.enable()
         defer { self.finish(settings) }
-        self.player.transport.resolveAudio = { _, _ in
-            try await Task.sleep(for: .seconds(10))
-            throw URLError(.timedOut)
-        }
         await self.player.play(videoId: "a")
         let audio = try #require(self.player.nativeAudio)
         audio.stallTimeout = .milliseconds(100)
@@ -291,10 +272,6 @@ extension NativeMusicPlaybackTests {
     func buffering() async throws {
         let settings = try self.enable()
         defer { self.finish(settings) }
-        self.player.transport.resolveAudio = { _, _ in
-            try await Task.sleep(for: .seconds(5))
-            throw URLError(.cancelled)
-        }
         await self.player.play(videoId: "a")
         let track = try #require(self.player.currentTrack)
         let loading = NowPlayingTimeline(duration: 0, elapsed: 0, rate: 0)
@@ -341,12 +318,7 @@ extension NativeMusicPlaybackTests {
         #expect(self.player.nativeAudio == nil)
     }
 
-    @Test("A slow Mix continuation honors pause and resume without sending the ended item to WebKit", arguments: [false, true], [false, true])
-    func slowMix(mediaKey: Bool, playBeforeResponse: Bool) async throws {
-        let settings = try self.enable()
-        defer { self.finish(settings) }
-        let url = try self.silence(seconds: 1)
-        defer { try? FileManager.default.removeItem(at: url) }
+    private func waitForMixEnd(_ url: URL) async throws -> (NativeMusicPlayback, AsyncGate) {
         let gate = AsyncGate()
         self.harness.client.mixQueueResult = RadioQueueResult(songs: PlayerHarness.songs("a"), continuationToken: "next")
         self.harness.client.mixQueueContinuationGate = gate
@@ -355,6 +327,34 @@ extension NativeMusicPlaybackTests {
         await self.player.playWithMix(playlistId: "RDmix", startVideoId: nil)
         let audio = try #require(self.player.nativeAudio)
         #expect(await eventually(timeout: .seconds(5)) { self.harness.client.getMixQueueContinuationCallCount == 1 })
+        return (audio, gate)
+    }
+
+    @Test("Seeking back during a Mix continuation keeps the current track and restarts its clock", arguments: [false, true])
+    func seekDuringMix(remote: Bool) async throws {
+        let settings = try self.enable()
+        defer { self.finish(settings) }
+        let url = try self.silence(seconds: 2)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let (_, gate) = try await self.waitForMixEnd(url)
+        if remote {
+            await NowPlayingManager.handleMusic(.absoluteSeek(position: 0), issuedAt: Date().timeIntervalSince1970 * 1000, player: self.player, usesSkipStyle: false)
+        } else {
+            await self.player.seek(to: 0)
+        }
+        await gate.open()
+        #expect(await eventually { self.player.queue.count == 2 && self.player.isPlaying && self.player.progress > 0 })
+        #expect(self.player.currentTrack?.videoId == "a")
+        #expect(self.harness.web.loads.isEmpty)
+    }
+
+    @Test("A slow Mix continuation honors pause and resume without sending the ended item to WebKit", arguments: [false, true], [false, true])
+    func slowMix(mediaKey: Bool, playBeforeResponse: Bool) async throws {
+        let settings = try self.enable()
+        defer { self.finish(settings) }
+        let url = try self.silence(seconds: 1)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let (audio, gate) = try await self.waitForMixEnd(url)
         audio.stallTimeout = .milliseconds(50)
         try? await Task.sleep(for: .milliseconds(550))
         audio.stallTimeout = .seconds(10)
@@ -383,10 +383,6 @@ extension NativeMusicPlaybackTests {
     func cancellation() async throws {
         let settings = try self.enable()
         defer { self.finish(settings) }
-        self.player.transport.resolveAudio = { _, _ in
-            try await Task.sleep(for: .seconds(5))
-            throw URLError(.cancelled)
-        }
         await self.player.play(videoId: "a")
         await Task.yield()
         await self.player.play(videoId: "b")

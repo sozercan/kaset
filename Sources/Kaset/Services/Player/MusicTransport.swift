@@ -331,6 +331,9 @@ private extension MusicTransport {
     }
 
     func seekLoaded(to time: TimeInterval) {
+        if self.player.nativeAudio?.pendingEnd == self.player.currentMusicPlaybackIntent {
+            self.player.beginMusicPlaybackIntent()
+        }
         self.player.output.seek(to: time)
         self.player.progress = time
         self.player.lyricsTimeline.seek(to: time)

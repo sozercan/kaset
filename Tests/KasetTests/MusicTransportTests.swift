@@ -47,6 +47,25 @@ struct MusicTransportTests {
         #expect(self.player.state == .paused)
     }
 
+    @Test("WebKit remains the default and an explicit video request never resolves guest audio")
+    func optIn() async {
+        defer { self.harness.tearDown() }
+        var resolved = false
+        self.player.transport.resolveAudio = { _, _ in
+            resolved = true
+            throw URLError(.resourceUnavailable)
+        }
+        await self.player.play(videoId: "a")
+        #expect(self.harness.web.loads.first?.videoId == "a")
+        self.player.transport.nativeQuality = { .auto }
+        self.player.showVideo = true
+        self.player.presentation.videoWindowDidOpen()
+        await self.player.play(videoId: "b")
+        #expect(self.harness.web.loads.last?.videoId == "b")
+        #expect(self.player.nativeAudio == nil)
+        #expect(!resolved)
+    }
+
     @Test("Sleep keeps an unconfirmed WebKit fallback paused when media becomes ready")
     func sleepDuringFallback() async throws {
         defer { self.harness.tearDown() }
@@ -54,7 +73,9 @@ struct MusicTransportTests {
         self.player.transport.resolveAudio = { _, _ in throw URLError(.resourceUnavailable) }
         await self.player.play(videoId: "a")
         try #require(await eventually { self.harness.web.loads.count == 1 })
+        #expect(PlayerControl.playPause(self.player).symbol == "pause.fill")
         self.sleepSystem()
+        #expect(PlayerControl.playPause(self.player).symbol == "play.fill")
         self.harness.confirm(playing: true)
         #expect(!self.player.binding.wantsPlayback)
         #expect(self.player.state == .paused)

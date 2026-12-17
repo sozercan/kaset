@@ -21,7 +21,7 @@ struct PlayerControl {
 @MainActor
 extension PlayerControl {
     static func playPause(_ player: PlayerService) -> PlayerControl {
-        let willPause = player.nativeAudio == nil ? player.isPlaying : player.binding.wantsPlayback
+        let willPause = player.binding.wantsPlayback
         return PlayerControl(
             symbol: willPause ? "pause.fill" : "play.fill",
             label: willPause ? String(localized: "Pause") : String(localized: "Play")
