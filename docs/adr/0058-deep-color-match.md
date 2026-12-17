@@ -47,6 +47,8 @@ Nearby hues are pulled toward the leading one. Without that, darkened yellow tur
 
 **Explicit text styles.** `Text.foregroundStyle(.secondary)` derives its color from the primary style and ignores the second argument of `foregroundStyle(_:_:_:)`, unlike the same modifier on other views. Views in both sources therefore use `.artworkSecondary` and `.artworkTertiary`, which resolve to the system styles when there is no theme.
 
+**Captured caption color.** Home cards draw their captions into cached images and redraw them when the color differs from the previous card's. `EnvironmentValues` stored from `@Environment(\.self)` does not keep the old theme, so reading the previous card's theme later returns the new one. `HomeItemCard` therefore resolves the caption color once, when it is created.
+
 ## Consequences
 
 - With the feature on and the window visible, a debug build uses about 2–3% CPU.
