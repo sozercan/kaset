@@ -19,6 +19,7 @@ final class NativeMusicPlayback: MusicOutput {
     private var seeking: Task<Void, Never>?
     private var playback: Task<Void, Never>?
     private var ending: Task<Void, Never>?
+    private(set) var pendingEnd: MusicPlaybackIntent?
     private var prefetch: Task<Void, Never>?
     private var requestedID: UUID?
     private var prepared: Prepared?
@@ -74,6 +75,10 @@ final class NativeMusicPlayback: MusicOutput {
 
     func play() {
         guard let load = self.player?.binding.load, self.engine.currentItem != nil else { return }
+        if let pendingEnd, pendingEnd == self.player?.currentMusicPlaybackIntent {
+            self.player?.state = .loading
+            return
+        }
         if self.player?.state == .ended {
             self.player?.state = .loading
         }
@@ -96,6 +101,7 @@ final class NativeMusicPlayback: MusicOutput {
     }
 
     func seek(to time: TimeInterval) {
+        self.pendingEnd = nil
         self.lastMovement = .now
         self.startSeek(to: time)
     }
@@ -160,6 +166,7 @@ final class NativeMusicPlayback: MusicOutput {
         self.seeking = nil
         self.playback?.cancel()
         self.ending?.cancel()
+        self.pendingEnd = nil
         self.prefetch?.cancel()
         self.requestedID = nil
         self.prepared = nil
@@ -179,7 +186,11 @@ final class NativeMusicPlayback: MusicOutput {
                 if player.binding.wantsPlayback {
                     player.state = .loading
                 }
+                self.pendingEnd = player.currentMusicPlaybackIntent
                 await player.transport.trackEnded()
+                if self.isCurrent(load) {
+                    self.pendingEnd = nil
+                }
             }
         }
     }

@@ -13,6 +13,7 @@ final class MusicTransport {
     var resolveAudio: NativeMusicPlayback.Resolver = YTMusicClient.audioStream
     private var backStack: [UUID] = []
     private var metadataTask: Task<Void, Never>?
+    private var playNextIntent: MusicPlaybackIntent?
 
     init(player: PlayerService) {
         self.player = player
@@ -145,6 +146,7 @@ final class MusicTransport {
 
     func pause() {
         let player = self.player
+        self.playNextIntent = nil
         player.binding = player.binding.settingPlayback(false)
         if player.state != .ended, player.state != .idle {
             player.state = .paused
@@ -200,10 +202,19 @@ final class MusicTransport {
             self.setVolume(0)
         }
     }
+}
 
+extension MusicTransport {
     func next() async {
-        let intent = self.player.beginMusicPlaybackIntent()
-        await self.advance(intent: intent, fromUser: true)
+        let player = self.player
+        let intent = player.beginMusicPlaybackIntent()
+        self.playNextIntent = intent
+        if player.playbackQueue.isEmpty {
+            guard player.currentEpisode == nil, let track = player.currentTrack,
+                  await player.queueLoader.loadRadio(seed: track, intent: intent) else { return }
+        }
+        guard player.queueEntryIDOwningCurrentPlayback != nil || player.hasNoLoadedMusicPlayback else { return }
+        await self.advanceInQueue(intent: intent, fromUser: true)
     }
 
     func previous() async {
@@ -237,7 +248,7 @@ final class MusicTransport {
             self.markEnded()
             return
         }
-        await self.advance(intent: player.currentMusicPlaybackIntent, fromUser: false)
+        await self.advanceInQueue(intent: player.currentMusicPlaybackIntent, fromUser: false)
     }
 
     func markEnded() {
@@ -271,23 +282,7 @@ final class MusicTransport {
 }
 
 private extension MusicTransport {
-    func advance(intent: MusicPlaybackIntent, fromUser: Bool) async {
-        let player = self.player
-        let startIfPaused = fromUser && !player.binding.wantsPlayback
-        let ownsQueue = player.queueEntryIDOwningCurrentPlayback != nil || player.hasNoLoadedMusicPlayback
-        if !ownsQueue || player.playbackQueue.isEmpty {
-            guard fromUser, player.currentEpisode == nil, player.playbackQueue.isEmpty, let track = player.currentTrack else {
-                if !fromUser {
-                    self.markEnded()
-                }
-                return
-            }
-            guard await player.queueLoader.loadRadio(seed: track, intent: intent), player.acceptsMusicPlaybackIntent(intent) else { return }
-        }
-        await self.advanceInQueue(intent: intent, startIfPaused: startIfPaused)
-    }
-
-    func advanceInQueue(intent: MusicPlaybackIntent, startIfPaused: Bool) async {
+    func advanceInQueue(intent: MusicPlaybackIntent, fromUser: Bool) async {
         let player = self.player
         let wraps = player.repeatMode == .all
         let source = player.activePlaybackQueueIndex ?? player.currentIndex
@@ -300,7 +295,7 @@ private extension MusicTransport {
             self.markEnded()
             return
         }
-        let playing = startIfPaused || player.binding.wantsPlayback
+        let playing = (fromUser && self.playNextIntent == intent) || player.binding.wantsPlayback
         if player.nativeAudio != nil, entry.id == player.playingEntryID {
             self.restartInPlace(playing: playing)
             return

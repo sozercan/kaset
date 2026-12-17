@@ -234,7 +234,7 @@ final class NowPlayingManager {
         guard issuedAt >= player.musicPlaybackIntentIssuedAt else { return }
         player.remoteCommandIssuedAt = issuedAt
         defer { player.remoteCommandIssuedAt = nil }
-        player.beginMusicPlaybackIntent()
+        player.beginMusicPlaybackIntent(preservingNativeEnd: payload == .play || payload == .pause || payload == .togglePlayPause)
         switch payload {
         case .play: player.transport.resume()
         case .pause: player.transport.pause()

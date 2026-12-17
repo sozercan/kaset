@@ -341,8 +341,8 @@ extension NativeMusicPlaybackTests {
         #expect(self.player.nativeAudio == nil)
     }
 
-    @Test("A slow Mix continuation honors a pause without sending the ended item to WebKit")
-    func slowMix() async throws {
+    @Test("A slow Mix continuation honors pause and resume without sending the ended item to WebKit", arguments: [false, true], [false, true])
+    func slowMix(mediaKey: Bool, playBeforeResponse: Bool) async throws {
         let settings = try self.enable()
         defer { self.finish(settings) }
         let url = try self.silence(seconds: 1)
@@ -358,11 +358,24 @@ extension NativeMusicPlaybackTests {
         audio.stallTimeout = .milliseconds(50)
         try? await Task.sleep(for: .milliseconds(550))
         audio.stallTimeout = .seconds(10)
-        await self.player.pause()
-        await gate.open()
-        #expect(await eventually { self.player.currentTrack?.videoId == "b" })
-        #expect(!self.player.binding.wantsPlayback)
+        if mediaKey {
+            await NowPlayingManager.handleMusic(.pause, issuedAt: Date().timeIntervalSince1970 * 1000, player: self.player, usesSkipStyle: false)
+        } else {
+            await self.player.pause()
+        }
         #expect(self.player.state == .paused)
+        if !playBeforeResponse {
+            await gate.open()
+            try #require(await eventually { self.player.currentTrack?.videoId == "b" })
+            #expect(!self.player.binding.wantsPlayback)
+            #expect(self.player.state == .paused)
+        }
+        await NowPlayingManager.handleMusic(.play, issuedAt: Date().timeIntervalSince1970 * 1000, player: self.player, usesSkipStyle: false)
+        if playBeforeResponse {
+            #expect(self.player.state == .loading)
+            await gate.open()
+        }
+        #expect(await eventually(timeout: .seconds(5)) { self.player.isPlaying && self.player.currentTrack?.videoId == "b" })
         #expect(self.harness.web.loads.isEmpty)
     }
 

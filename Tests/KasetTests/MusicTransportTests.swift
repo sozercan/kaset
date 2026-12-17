@@ -201,7 +201,9 @@ struct MusicTransportTests {
         #expect(self.player.state == .paused)
         #expect(self.player.binding.wantsPlayback == false)
     }
+}
 
+extension MusicTransportTests {
     @Test("Skipping past a single song with no queue starts its radio")
     func nextStartsRadio() async {
         defer { self.harness.tearDown() }
@@ -214,6 +216,27 @@ struct MusicTransportTests {
         #expect(self.harness.client.getRadioQueueVideoIds == ["solo"])
         #expect(self.player.queue.map(\.videoId) == ["solo", "r1", "r2"])
         #expect(self.player.currentTrack?.videoId == "r1")
+    }
+
+    @Test("Next survives a natural end while radio loads and respects a later pause", arguments: [false, true])
+    func nextAcrossTrackEnd(pause: Bool) async {
+        defer { self.harness.tearDown() }
+        let gate = AsyncGate()
+        self.harness.client.getRadioQueueGate = gate
+        self.harness.client.radioQueueSongs["a"] = PlayerHarness.songs("b")
+        await self.player.play(videoId: "a")
+        self.harness.confirm()
+        let next = Task { await self.player.next() }
+        #expect(await eventually { self.harness.client.getRadioQueueCalled })
+        self.harness.end()
+        #expect(await eventually { self.player.state == .ended })
+        if pause {
+            await self.player.pause()
+        }
+        await gate.open()
+        await next.value
+        #expect(self.player.currentTrack?.videoId == "b")
+        #expect(self.player.binding.wantsPlayback == !pause)
     }
 
     @Test("Seeking while deferred or loading updates the start position")
