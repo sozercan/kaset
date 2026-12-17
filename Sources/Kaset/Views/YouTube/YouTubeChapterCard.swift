@@ -1,7 +1,6 @@
 import SwiftUI
 
 struct YouTubeChapterCard: View {
-    @Environment(\.deepColorTheme) private var theme
     let chapter: YouTubeChapter
     let isActive: Bool
 
@@ -25,8 +24,15 @@ struct YouTubeChapterCard: View {
         }
         .padding(8)
         .frame(width: 176, alignment: .leading)
-        .background(self.isActive ? (self.theme?.accent.color ?? PackageResourceLookup.brandAccent).opacity(0.14) : Color.secondary.opacity(0.08), in: .rect(cornerRadius: 12))
+        .background(self.cardBackground, in: .rect(cornerRadius: 12))
         .contentShape(.rect(cornerRadius: 10))
+    }
+
+    private var cardBackground: ArtworkStyle {
+        if self.isActive {
+            return .artwork(.surface, else: PackageResourceLookup.brandAccent.opacity(0.14))
+        }
+        return .artwork(.base, else: .secondary.opacity(0.08))
     }
 
     private var thumbnail: some View {

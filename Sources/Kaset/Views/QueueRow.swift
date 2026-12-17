@@ -48,7 +48,7 @@ struct QueueRow: View {
 
     private var rowBackground: AnyShapeStyle {
         if self.isCurrent {
-            return AnyShapeStyle(.artworkAccent.opacity(0.1))
+            return AnyShapeStyle(.artwork(.surface, else: PackageResourceLookup.brandAccent.opacity(0.1)))
         }
         return self.isHovering ? AnyShapeStyle(.artwork(.surface, else: .primary.opacity(0.05))) : AnyShapeStyle(.clear)
     }

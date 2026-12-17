@@ -6,6 +6,7 @@ struct ArtworkStyle: ShapeStyle {
         case secondary
         case accent
         case onAccent
+        case base
         case surface
         case onArtwork
         case onArtworkSecondary
@@ -21,6 +22,7 @@ struct ArtworkStyle: ShapeStyle {
         case .secondary: theme.secondary.color
         case .accent: theme.accent.color
         case .onAccent: theme.onAccent.color
+        case .base: theme.base.color
         case .surface: theme.surface.color.opacity(DeepColorTheme.surfaceOpacity)
         case .onArtwork: .white
         case .onArtworkSecondary: .white.opacity(0.86)
