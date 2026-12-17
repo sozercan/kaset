@@ -197,6 +197,7 @@ struct AppearanceOptionTests {
         #expect((theme.mesh + [theme.base, theme.surface]).allSatisfy { $0.chroma < 0.005 })
         #expect(theme.accent.hueDistance(to: Self.red) < 0.05)
         #expect(theme.accent.chroma > 0.05)
+        #expect(theme.secondary.hueDistance(to: Self.red) < 0.05 && theme.secondary.chroma > 0.05)
     }
 
     @Test("Surfaces stand apart from the background and keep its hue", arguments: [ColorScheme.dark, .light])

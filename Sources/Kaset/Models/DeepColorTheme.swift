@@ -46,7 +46,8 @@ struct DeepColorTheme: Equatable {
         let hardest = textBackgrounds.max { tones.isDark ? $0.luminance < $1.luminance : $0.luminance > $1.luminance } ?? base
         let highlight = palette.accent
         let accent = tones.accent(highlight).readable(on: hardest, ratio: 4.5)
-        let secondary = tones.secondary(palette.support(for: highlight))
+        let support = palette.support(for: highlight)
+        let secondary = tones.secondary(depth == .ambient && support.chroma < 0.04 ? highlight : support)
 
         self.depth = depth
         self.motion = motion
@@ -179,9 +180,9 @@ private struct Tones {
 
     func secondary(_ source: OKLabColor) -> OKLabColor {
         switch (self.depth, self.isDark) {
-        case (.ambient, true): source.toned(lightness: 0.72, chroma: min(source.chroma * 0.35, 0.045))
+        case (.ambient, true): source.toned(lightness: 0.72, chroma: min(source.chroma * 0.65, 0.075))
         case (.immersive, true): source.toned(lightness: 0.78, chroma: min(source.chroma * 0.85, 0.13))
-        case (.ambient, false): source.toned(lightness: 0.48, chroma: min(source.chroma * 0.4, 0.05))
+        case (.ambient, false): source.toned(lightness: 0.48, chroma: min(source.chroma * 0.65, 0.075))
         case (.immersive, false): source.toned(lightness: 0.42, chroma: min(source.chroma * 0.8, 0.11))
         }
     }
