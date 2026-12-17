@@ -254,13 +254,18 @@ extension NativeMusicPlaybackTests {
             throw URLError(.cancelled)
         }
         await self.player.play(videoId: "a")
+        let track = try #require(self.player.currentTrack)
+        let active = NowPlayingManager.NowPlayingClaim.claim(title: track.title, artist: track.artistsDisplay, playbackState: .playing)
+        #expect(NowPlayingManager.desiredClaim(for: self.player, activeVideo: nil) == active)
         self.player.state = .playing
         self.player.updatePlaybackState(isPlaying: false, progress: 3, duration: 10, observedVideoId: "a", isBuffering: true)
         #expect(self.player.state == .buffering)
+        #expect(NowPlayingManager.desiredClaim(for: self.player, activeVideo: nil) == active)
         #expect(PlayerControl.playPause(self.player).symbol == "pause.fill")
         await self.player.playPause()
         #expect(self.player.state == .paused)
         #expect(!self.player.binding.wantsPlayback)
+        #expect(NowPlayingManager.desiredClaim(for: self.player, activeVideo: nil) == .claim(title: track.title, artist: track.artistsDisplay, playbackState: .paused))
         #expect(PlayerControl.playPause(self.player).symbol == "play.fill")
     }
 

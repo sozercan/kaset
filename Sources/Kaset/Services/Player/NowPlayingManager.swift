@@ -143,31 +143,26 @@ final class NowPlayingManager {
         return ActiveVideoClaim(title: video.title, artist: video.channelName ?? "", playbackState: state)
     }
 
-    private func updateClaim() {
-        guard let player = self.playerService else { return }
-        let claim: NowPlayingClaim = if player.nativeAudio != nil, self.activeVideoClaim == nil, let track = player.currentTrack {
-            .claim(title: track.title, artist: track.artistsDisplay, playbackState: player.isPlaying ? .playing : .paused)
-        } else {
-            Self.desiredClaim(state: player.state, hasTrack: player.currentTrack != nil, activeVideo: self.activeVideoClaim)
+    static func desiredClaim(for player: PlayerService, activeVideo: ActiveVideoClaim?) -> NowPlayingClaim {
+        if activeVideo == nil, player.nativeAudio != nil, let track = player.currentTrack {
+            return .claim(title: track.title, artist: track.artistsDisplay, playbackState: player.binding.wantsPlayback ? .playing : .paused)
         }
-        self.ownership = Self.apply(claim, to: MPNowPlayingInfoCenter.default(), ownership: self.ownership)
+        return Self.desiredClaim(state: player.state, hasTrack: player.currentTrack != nil, activeVideo: activeVideo)
     }
 
     private func observePlayback() {
+        guard let player = self.playerService else { return }
         let observation = UUID()
         self.playbackObservation = observation
-        withObservationTracking {
-            _ = self.playerService?.nativeAudio
-            _ = self.playerService?.state
-            _ = self.playerService?.currentTrack
-            _ = self.activeVideoClaim
+        let claim = withObservationTracking {
+            Self.desiredClaim(for: player, activeVideo: self.activeVideoClaim)
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in
                 guard let self, self.playbackObservation == observation else { return }
                 self.observePlayback()
             }
         }
-        self.updateClaim()
+        self.ownership = Self.apply(claim, to: MPNowPlayingInfoCenter.default(), ownership: self.ownership)
     }
 
     private func observeSettings() {
