@@ -7,6 +7,7 @@ struct HomeItemCard {
     let allowsLikeActions: Bool
     let playlistPlayAction: (() -> Void)?
     let environment: EnvironmentValues
+    let heading: NSColor?
     let caption: NSColor?
 
     init(
@@ -21,6 +22,7 @@ struct HomeItemCard {
         self.allowsLikeActions = allowsLikeActions
         self.playlistPlayAction = playlistPlayAction
         self.environment = environment
+        self.heading = environment.deepColorTheme?.primary.nsColor
         self.caption = environment.deepColorTheme?.secondary.nsColor
     }
 
@@ -59,6 +61,7 @@ struct HomeItemCard {
             isExplicit: self.isExplicit,
             width: self.width,
             isRightToLeft: self.isRightToLeft,
+            heading: self.heading,
             caption: self.caption
         )
     }

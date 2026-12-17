@@ -171,18 +171,18 @@ private struct Tones {
 
     func primary(_ source: OKLabColor) -> OKLabColor {
         switch (self.depth, self.isDark) {
-        case (.ambient, true): source.toned(lightness: 0.97, chroma: min(source.chroma * 0.1, 0.012))
+        case (.ambient, true): source.toned(lightness: 0.92, chroma: min(source.chroma * 0.6, 0.07))
         case (.immersive, true): source.toned(lightness: 0.93, chroma: min(source.chroma * 0.8, 0.095))
-        case (.ambient, false): source.toned(lightness: 0.22, chroma: min(source.chroma * 0.2, 0.02))
+        case (.ambient, false): source.toned(lightness: 0.27, chroma: min(source.chroma * 0.6, 0.07))
         case (.immersive, false): source.toned(lightness: 0.27, chroma: min(source.chroma * 0.6, 0.07))
         }
     }
 
     func secondary(_ source: OKLabColor) -> OKLabColor {
         switch (self.depth, self.isDark) {
-        case (.ambient, true): source.toned(lightness: 0.72, chroma: min(source.chroma * 0.65, 0.075))
+        case (.ambient, true): source.toned(lightness: 0.72, chroma: min(source.chroma * 1.15, 0.15))
         case (.immersive, true): source.toned(lightness: 0.78, chroma: min(source.chroma * 0.85, 0.13))
-        case (.ambient, false): source.toned(lightness: 0.48, chroma: min(source.chroma * 0.65, 0.075))
+        case (.ambient, false): source.toned(lightness: 0.48, chroma: min(source.chroma * 1.15, 0.15))
         case (.immersive, false): source.toned(lightness: 0.42, chroma: min(source.chroma * 0.8, 0.11))
         }
     }

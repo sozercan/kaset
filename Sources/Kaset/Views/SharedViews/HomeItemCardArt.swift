@@ -23,10 +23,11 @@ enum HomeItemCardArt {
         let isExplicit: Bool
         let width: CGFloat
         let isRightToLeft: Bool
+        var heading: NSColor?
         var caption: NSColor?
 
         var key: String {
-            [self.title, self.subtitle, "\(self.isExplicit)", "\(self.width)", "\(self.isRightToLeft)", self.caption?.description ?? ""].joined(separator: "\u{1F}")
+            [self.title, self.subtitle, "\(self.isExplicit)", "\(self.width)", "\(self.isRightToLeft)", self.heading?.description ?? "", self.caption?.description ?? ""].joined(separator: "\u{1F}")
         }
     }
 
@@ -121,7 +122,7 @@ enum HomeItemCardArt {
         let titleWidth = text.width - (text.isExplicit ? badgeSize + 6 : 0)
         let alignment: NSTextAlignment = text.isRightToLeft ? .right : .left
         let title = NSAttributedString(string: text.title, attributes: [
-            .font: self.titleFont, .foregroundColor: NSColor.labelColor, .paragraphStyle: Self.paragraph(.byWordWrapping, alignment),
+            .font: self.titleFont, .foregroundColor: text.heading ?? .labelColor, .paragraphStyle: Self.paragraph(.byWordWrapping, alignment),
         ])
         let lineHeight = ceil(self.titleFont.ascender - self.titleFont.descender + self.titleFont.leading)
         let options: NSString.DrawingOptions = [.usesLineFragmentOrigin, .truncatesLastVisibleLine]

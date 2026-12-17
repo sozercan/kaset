@@ -27,7 +27,7 @@ struct HomeItemShelfViewTests {
         }
     }
 
-    @Test("A new track theme redraws the captions of cards already on screen")
+    @Test("A new track theme redraws the titles and captions of cards already on screen")
     func recolorsCaptions() async throws {
         let model = try CaptionThemeModel(theme: Self.theme(red: 0.9, blue: 0.1))
         let host = NSHostingView(rootView: CaptionThemeShelf(model: model, items: Self.items(count: 1)))
@@ -48,6 +48,7 @@ struct HomeItemShelfViewTests {
             host.layoutSubtreeIfNeeded()
         }
         #expect(cell.card?.caption == updated.secondary.nsColor)
+        #expect(cell.card?.heading == updated.primary.nsColor)
         #expect(try Self.drawnCaption(of: cell) !== original)
     }
 
