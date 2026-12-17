@@ -348,11 +348,11 @@ struct DeepColorServiceTests {
         #expect(service.pagePalette == nil)
     }
 
-    @Test("A page seen before shows its colours at once")
+    @Test("A page reuses the current track’s cached colors immediately")
     func knownPage() async {
         let service = Self.service()
         await service.openPage(UUID(), artwork: [Self.first])
-        await service.preload(artwork: [Self.second])
+        await service.followTrack(artwork: [Self.second])
         service.openPage(UUID(), showing: [Self.second])
         #expect(service.pagePalette == Self.palette(0.4))
     }

@@ -124,7 +124,6 @@ private struct DeepColorScope: ViewModifier {
     private struct Request: Equatable {
         let subject: DeepColorSubject
         let artwork: [URL]
-        let upcoming: [URL]
     }
 
     func body(content: Content) -> some View {
@@ -144,7 +143,6 @@ private struct DeepColorScope: ViewModifier {
             .task(id: request) {
                 guard let request else { return }
                 await service.followTrack(artwork: request.artwork)
-                await service.preload(artwork: request.upcoming)
             }
     }
 
@@ -159,15 +157,11 @@ private struct DeepColorScope: ViewModifier {
     private var request: Request? {
         guard self.settings.deepColorMatchEnabled else { return nil }
         if self.subject == .window(.video) {
-            return Request(subject: self.subject, artwork: self.youtubePlayer.currentVideo?.colorArtwork ?? [], upcoming: [])
+            return Request(subject: self.subject, artwork: self.youtubePlayer.currentVideo?.colorArtwork ?? [])
         }
-        let player = self.playerService
-        let next = player.activePlaybackQueueIndex.flatMap { player.queue[safe: $0 + 1] }
-        return Request(subject: self.subject, artwork: Self.artwork(of: player.currentTrack), upcoming: Self.artwork(of: next))
-    }
-
-    private static func artwork(of track: Song?) -> [URL] {
-        [track?.thumbnailURL?.highQualityThumbnailURL, track?.fallbackThumbnailURL].compactMap(\.self)
+        let track = self.playerService.currentTrack
+        let artwork = [track?.thumbnailURL?.highQualityThumbnailURL, track?.fallbackThumbnailURL].compactMap(\.self)
+        return Request(subject: self.subject, artwork: artwork)
     }
 
     private var theme: DeepColorTheme? {

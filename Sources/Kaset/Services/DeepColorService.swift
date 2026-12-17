@@ -37,10 +37,6 @@ final class DeepColorService {
         self.setTrackPalette(palette)
     }
 
-    func preload(artwork: [URL]) async {
-        _ = await self.firstPalette(for: artwork)
-    }
-
     func openPage(_ id: UUID, showing artwork: [URL] = []) {
         guard !self.pages.contains(where: { $0.id == id }) else { return }
         self.pages.append(Page(id: id, palette: artwork.lazy.compactMap { self.known[$0] }.first))
