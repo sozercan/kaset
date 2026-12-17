@@ -158,7 +158,9 @@ extension NativeMusicPlayback {
             NativeNextTrack.Target(entryID: $0.id, videoID: $0.song.videoId, transition: player.transport.nativeTransition())
         }
         guard self.requested != target else { return }
-        if let prepared, prepared.item === current, prepared.target.entryID == target?.entryID, prepared.target.videoID == target?.videoID {
+        if let prepared, prepared.item === current || prepared.isFading,
+           prepared.target.entryID == target?.entryID, prepared.target.videoID == target?.videoID
+        {
             return
         }
         self.clearNext()

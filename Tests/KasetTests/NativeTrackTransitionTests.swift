@@ -109,11 +109,11 @@ struct NativeTrackTransitionTests {
         #expect(audio.engine.actionAtItemEnd == .advance)
     }
 
-    @Test("Overlap follows the audio clocks, pauses both players and promotes without restarting", arguments: [NativeTrackTransition.Style.linear, .smooth])
+    @Test("Overlap survives a duration change and pause, then promotes without restarting", arguments: [NativeTrackTransition.Style.linear, .smooth])
     func crossfade(style: NativeTrackTransition.Style) async throws {
         let url = try TestFixtures.makeSilentAudio(seconds: 6)
         defer { self.stop(url) }
-        let audio = try await self.start(style, songs: PlayerHarness.songs("a", "b"), url: url)
+        let audio = try await self.start(style, songs: PlayerHarness.songs("a", "b", "c"), url: url)
         let outgoing = audio.engine
         outgoing.isMuted = true
         let incoming = try #require(audio.prepared?.incoming)
@@ -124,6 +124,10 @@ struct NativeTrackTransitionTests {
         try #require(await eventually(timeout: .seconds(4)) { incoming.volume > 0.04 && outgoing.volume > 0 })
         #expect(incoming.rate > 0 && outgoing.rate > 0)
         #expect(self.player.currentIndex == 0)
+        self.player.transport.nativeTransition = { .init(style: style, seconds: 3) }
+        audio.prepareNext()
+        try #require(audio.prepared?.incoming === incoming)
+        #expect(incoming.rate > 0)
         await self.player.pause()
         #expect(incoming.rate == 0 && outgoing.rate == 0)
         let pausedAt = incoming.currentTime().seconds
@@ -137,6 +141,7 @@ struct NativeTrackTransitionTests {
         #expect(outgoing.currentItem == nil)
         #expect(incoming.volume == 0.4)
         #expect(self.player.progress > pausedAt)
+        #expect(await eventually { audio.prepared?.target.transition.seconds == 3 })
         #expect(self.harness.web.loads.isEmpty)
     }
 
