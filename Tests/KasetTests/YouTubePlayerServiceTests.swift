@@ -302,18 +302,15 @@ struct YouTubePlayerServiceTests {
     }
 
     @Test("Storyboards are fetched once per video")
-    func storyboardOncePerVideo() async throws {
+    func storyboardOncePerVideo() async {
         self.controller.storyboard = "https://i.ytimg.com/sb/a/$N.jpg?sqp=T|48#27#100#10#10#0#default#SIGH"
         self.playLive("a")
-        self.sut.options.refreshStoryboardIfNeeded()
-        self.sut.options.refreshStoryboardIfNeeded()
-        try await waitUntil { self.sut.options.storyboard != nil }
-        self.sut.options.refreshStoryboardIfNeeded()
+        #expect(await self.sut.options.storyboard(for: "a") != nil)
+        #expect(await self.sut.options.storyboard(for: "a") != nil)
         #expect(self.controller.storyboardRequests == ["a"])
         self.playLive("b")
-        #expect(self.sut.options.storyboard == nil)
-        self.sut.options.refreshStoryboardIfNeeded()
-        try await waitUntil { self.sut.options.storyboard != nil }
+        #expect(await self.sut.options.storyboard(for: "a") == nil)
+        #expect(await self.sut.options.storyboard(for: "b") != nil)
         #expect(self.controller.storyboardRequests == ["a", "b"])
     }
 }

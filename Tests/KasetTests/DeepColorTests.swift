@@ -108,11 +108,14 @@ struct DeepColorTests {
             let palette = try #require(ArtworkPalette(swatches: zip(colors, [0.7, 0.3, 0.2]).map { .init(color: $0, share: $1) }))
             for (depth, motion) in [(DeepColorTheme.Depth.ambient, DeepColorTheme.Motion.calm), (.immersive, .flowing), (.immersive, .lively)] {
                 let theme = DeepColorTheme(palette: palette, depth: depth, colorScheme: scheme, motion: motion)
+                let offset = scheme == .dark ? 1.0 : -1.0
                 for background in theme.textBackgrounds {
-                    #expect(theme.primary.contrast(with: background) >= 6.1)
-                    #expect(theme.secondary.contrast(with: background) >= 4.55)
-                    #expect(theme.tertiary.contrast(with: background) >= 4.55)
-                    #expect(theme.accent.contrast(with: background) >= 4.55)
+                    let rgb = (background.displayRGB * 255 + offset).rounded(.toNearestOrEven).clamped(lowerBound: .zero, upperBound: SIMD3(repeating: 255)) / 255
+                    let rendered = OKLabColor(red: rgb.x, green: rgb.y, blue: rgb.z)
+                    for (color, target) in [(theme.primary, 6.0), (theme.secondary, 4.5), (theme.tertiary, 4.5), (theme.accent, 4.5)] {
+                        #expect(color.contrast(with: background) >= target * 1.02)
+                        #expect(color.contrast(with: rendered) >= target)
+                    }
                 }
             }
         }

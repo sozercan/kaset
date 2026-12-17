@@ -148,9 +148,10 @@ captures constraints not evident from the individual call sites.
   are suppressed, and let native controls own the cursor.
 - Color Match never samples protected playback frames. In Live mode, use
   playback progress to select the current storyboard cell for the matching
-  inline video. Load the selected sheet on demand without a separate animation
-  timeline. Use static artwork with Reduce Motion, Reduce Transparency, or
-  Low Power Mode. Accept only HTTPS `ytimg.com` and its
+  inline video. Fetch the bounded set of sheets independently of playback
+  position and select cells from memory. A seek or cache eviction must never
+  trigger a position-specific request. Use static artwork with Reduce Motion,
+  Reduce Transparency, or Low Power Mode. Accept only HTTPS `ytimg.com` and its
   subdomains for storyboard URLs supplied by the page. Cap the grid, frames and
   sheets, crop full-size sheets using their actual dimensions, and skip padding
   cells on the final sheet. Pixel work stays off the main actor and a superseded

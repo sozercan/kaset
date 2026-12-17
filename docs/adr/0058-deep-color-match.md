@@ -24,6 +24,8 @@ Kaset already had per-page accent gradients and a brand accent color. Stacking a
 
 **Shared background styles.** Static draws the artwork mesh only during color changes and resizing. Animated adds continuous motion. Live follows the current YouTube watch position using the corresponding storyboard cell, falling back to numbered stills and then the thumbnail. The mesh takes hues from the sample while staying within the thumbnail theme's contrast range. Music, live streams, Shorts, ads, and other pages keep static artwork in Live mode. Reduce Motion, Reduce Transparency, and Low Power Mode select Static without changing the saved style.
 
+**Live image requests.** The watch page prepares up to eight storyboard sheets per video, independent of playback position. Missing or incomplete coverage triggers a batch of three numbered stills. This can fetch more images up front, but the image provider cannot infer a seek from which image the background requests. Playback samples use only the memory cache. An evicted image falls back to available artwork.
+
 **Migration.** Background Style replaces Background Animation and YouTube’s separate Ambient Backdrop. A saved Color Match choice takes precedence. Otherwise an explicitly enabled backdrop or a selected backdrop style enables Color Match unless the backdrop was disabled. An active Live selection takes priority, followed by Glow or enabled Background Animation, which select Animated. Soft and fresh installs use Static. The first load saves the selected style so legacy keys cannot override later changes.
 
 **Surfaces come from the background.** Chips, hovered rows, and selections use `surface`, the leading background color shifted in lightness. Gray or accent overlays looked foreign on a colored page. On bright artwork the surface goes darker instead of lighter, so text on it keeps its contrast.
@@ -37,7 +39,7 @@ Kaset already had per-page accent gradients and a brand accent color. Stacking a
 | Primary text | contrast of at least 6:1 | Near white when ambient, tinted when immersive |
 | Secondary and tertiary text, accent | contrast of at least 4.5:1 | Measured against the lightest or darkest point the moving background reaches, with and without a row highlight |
 
-Targets include 2% headroom for dithering. If a tinted color cannot reach its target, white or black is used instead.
+Targets include 3% headroom for the shader’s one-level dither and rounding to 8-bit sRGB. If a tinted color cannot reach its target, white or black is used instead.
 
 Nearby hues are pulled toward the leading one. Without that, darkened yellow turns green next to red, and grays look tinted with the complementary color.
 

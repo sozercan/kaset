@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 struct OKLabColor: Equatable {
-    private static let ditherHeadroom = 1.02
+    private static let ditherHeadroom = 1.03
 
     var lightness: Double
     var greenRed: Double

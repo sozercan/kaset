@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import Synchronization
 import Testing
 @testable import Kaset
 
@@ -195,11 +196,36 @@ struct VideoColorSampleTests {
         #expect(VideoColorSample(videoId: "V", sheet: nil, progress: 10, duration: 10)?.still?.lastPathComponent == "3.jpg")
     }
 
+    @Test("Live loads all sheets and fallback stills on failure without issuing requests on seeks")
+    func prefetchSet() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let requested = Mutex<[String]>([])
+        let session = MockURLProtocol.makeMockSession { request in
+            requested.withLock { $0.append(request.url?.lastPathComponent ?? "") }
+            throw URLError(.notConnectedToInternet)
+        }
+        let cache = ImageCache(directory: directory, session: session)
+        let sheet = try #require(StoryboardSheet(spec: "https://i.ytimg.com/sb/V/$N.jpg?sqp=T|48#27#5#2#2#0#M$M#SIGH"))
+        await VideoColorSample.prefetch(videoId: "V", sheet: sheet, imageCache: cache)
+        let expected = ["1.jpg", "2.jpg", "3.jpg", "M0.jpg", "M1.jpg"]
+        #expect(requested.withLock { $0.sorted() } == expected)
+        for progress in [95.0, 0, 50] {
+            let sample = try #require(VideoColorSample(videoId: "V", sheet: sheet, progress: progress, duration: 100))
+            #expect(await sample.palette(imageCache: cache) == nil)
+        }
+        #expect(requested.withLock { $0.sorted() } == expected)
+    }
+
     @Test("Playback extracts different colors from two cells in one cached sheet")
     func framePalette() async throws {
         let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
-        let session = MockURLProtocol.makeMockSession { _ in throw URLError(.notConnectedToInternet) }
+        let requests = LockedCounter()
+        let session = MockURLProtocol.makeMockSession { _ in
+            requests.increment()
+            throw URLError(.notConnectedToInternet)
+        }
         let cache = ImageCache(directory: directory, session: session)
         let sheet = try #require(StoryboardSheet(spec: "https://i.ytimg.com/sb/V/$N.jpg?sqp=T|8#8#2#2#1#0#default#SIGH"))
         let url = try #require(sheet.sheetURLs.first)
@@ -212,7 +238,9 @@ struct VideoColorSampleTests {
         context.setFillColor(red: 0, green: 0, blue: 1, alpha: 1)
         context.fill(CGRect(x: 8, y: 0, width: 8, height: 8))
         let bitmap = try NSBitmapImageRep(cgImage: #require(context.makeImage()))
-        try #require(bitmap.representation(using: .png, properties: [:])).write(to: cache.fileURL(for: url))
+        let png = try #require(bitmap.representation(using: .png, properties: [:]))
+        try png.write(to: cache.fileURL(for: url))
+        await VideoColorSample.prefetch(videoId: "V", sheet: sheet, imageCache: cache)
         let first = try #require(VideoColorSample(videoId: "V", sheet: sheet, progress: 0, duration: 100))
         let last = try #require(VideoColorSample(videoId: "V", sheet: sheet, progress: 100, duration: 100))
         let red = try #require(await first.palette(imageCache: cache)).lead.displayRGB
@@ -221,5 +249,14 @@ struct VideoColorSampleTests {
         #expect(blue.z > 0.9 && blue.x < 0.1)
         let missing = try #require(VideoColorSample(videoId: "V", sheet: nil, progress: 0, duration: 100))
         #expect(await missing.palette(imageCache: cache) == nil)
+        await cache.clearAllCaches()
+        #expect(await last.palette(imageCache: cache) == nil)
+        for progress in [0.0, 50, 100] {
+            let sample = try #require(VideoColorSample(videoId: "V", sheet: nil, progress: progress, duration: 100))
+            try png.write(to: cache.fileURL(for: #require(sample.still)))
+        }
+        await VideoColorSample.prefetch(videoId: "V", sheet: nil, imageCache: cache)
+        #expect(await missing.palette(imageCache: cache) != nil)
+        #expect(requests.isEmpty)
     }
 }
