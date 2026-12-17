@@ -7,6 +7,10 @@ enum AccessibilityID {
 
     enum Sidebar {
         static let container = "sidebar"
+
+        static func section(_ section: SidebarSection) -> String {
+            "sidebar.section.\(section.rawValue)"
+        }
     }
 
     enum PlayerBar {

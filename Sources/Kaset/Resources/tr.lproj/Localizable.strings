@@ -85,6 +85,7 @@
 "Close" = "Kapat";
 "Close side panel" = "Yan paneli kapat";
 "Closed captions" = "Kapalı altyazılar";
+"Collapsed" = "Daraltılmış";
 "Collection" = "Koleksiyon";
 "Color Match" = "Renk Eşleştirme";
 "Colors the background of Home and other browsing pages to match what’s playing" = "Ana Sayfa ve diğer gezinme sayfalarının arka plan rengini oynatılan içerikle eşleştirir";
@@ -135,6 +136,7 @@
 "Downloading" = "İndiriliyor";
 "Drag to reorder" = "Yeniden sıralamak için sürükleyin";
 "E" = "E";
+"Expanded" = "Genişletilmiş";
 "Gradually blurs content under the page title and behind the player" = "Sayfa başlığının altındaki ve oynatıcının arkasındaki içeriği kademeli olarak bulanıklaştırır";
 "Home Background" = "Ana Sayfa Arka Planı";
 "Not supported by this version of macOS" = "Bu macOS sürümünde desteklenmiyor";

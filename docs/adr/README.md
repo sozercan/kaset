@@ -94,3 +94,4 @@ What becomes easier or more difficult because of this change?
 | [0057](0057-song-video-counterpart.md) | Play a song's video counterpart in the video window | Accepted |
 | [0058](0058-deep-color-match.md) | Deep Color Match | Accepted |
 | [0059](0059-progressive-blur.md) | Progressive blur with a private filter | Accepted |
+| [0060](0060-sidebar-style.md) | Sidebar style and collapsible sections | Accepted |

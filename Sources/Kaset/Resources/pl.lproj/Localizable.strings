@@ -85,6 +85,7 @@
 "Close" = "Zamknij";
 "Close side panel" = "Zamknij panel boczny";
 "Closed captions" = "Napisy";
+"Collapsed" = "Zwinięte";
 "Collection" = "Kolekcja";
 "Color Match" = "Dopasowanie kolorów";
 "Colors the background of Home and other browsing pages to match what’s playing" = "Dopasowuje kolor tła strony Początek i innych stron przeglądania do odtwarzanej treści";
@@ -135,6 +136,7 @@
 "Downloading" = "Pobieranie";
 "Drag to reorder" = "Przeciągnij, aby zmienić kolejność";
 "E" = "E";
+"Expanded" = "Rozwinięte";
 "Gradually blurs content under the page title and behind the player" = "Stopniowo rozmywa treść pod tytułem strony i za odtwarzaczem";
 "Home Background" = "Tło strony głównej";
 "Not supported by this version of macOS" = "Nieobsługiwane przez tę wersję macOS";

@@ -138,13 +138,17 @@ struct MainWindow: View {
     private var mainContent: some View {
         ZStack(alignment: .trailing) {
             NavigationSplitView {
-                if self.isMusic {
-                    Sidebar(model: self.model)
-                } else {
-                    YouTubeSidebar(selection: self.$model.videoRoute) { _ in
-                        self.model.youtube.navigationPath = NavigationPath()
+                ZStack {
+                    if self.isMusic {
+                        Sidebar(model: self.model)
+                    } else {
+                        YouTubeSidebar(selection: self.$model.videoRoute) { _ in
+                            self.model.youtube.navigationPath = NavigationPath()
+                        }
                     }
                 }
+                .safeAreaInset(edge: .bottom, spacing: 0) { SidebarFooterView() }
+                .navigationSplitViewColumnWidth(min: 200, ideal: 220, max: 300)
             } detail: {
                 if self.isMusic {
                     MusicDetail(model: self.model)

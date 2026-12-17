@@ -85,6 +85,7 @@
 "Close" = "Stäng";
 "Close side panel" = "Stäng sidopanelen";
 "Closed captions" = "Textning";
+"Collapsed" = "Hopfälld";
 "Collection" = "Samling";
 "Color Match" = "Färgmatchning";
 "Colors the background of Home and other browsing pages to match what’s playing" = "Anpassar bakgrundsfärgen på Hem och andra bläddringssidor efter det som spelas upp";
@@ -135,6 +136,7 @@
 "Downloading" = "Laddar ned";
 "Drag to reorder" = "Dra för att ändra ordning";
 "E" = "E";
+"Expanded" = "Utfälld";
 "Gradually blurs content under the page title and behind the player" = "Gör innehåll gradvis oskarpt under sidtiteln och bakom spelaren";
 "Home Background" = "Startsidans bakgrund";
 "Not supported by this version of macOS" = "Stöds inte av den här versionen av macOS";
