@@ -155,6 +155,10 @@ final class NativeMusicPlayback: MusicOutput {
 extension NativeMusicPlayback {
     func prepareNext() {
         guard let player, case let .loaded(load) = player.binding, let current = self.engine.currentItem else { return }
+        if player.repeatMode == .one, current === self.prepared?.item {
+            player.transport.reload(at: 0, playing: load.wantsPlayback)
+            return
+        }
         let target = player.webSync.expectedNextEntry().map {
             NativeNextTrack.Target(entryID: $0.id, videoID: $0.song.videoId, transition: player.transport.nativeTransition())
         }

@@ -88,6 +88,38 @@ struct NativeTrackTransitionTests {
         #expect(self.harness.web.loads.isEmpty)
     }
 
+    @Test("Repeat One during a gapless handoff replays the displayed track and respects pause", arguments: [false, true])
+    func repeatOneDuringHandoff(paused: Bool) async throws {
+        let url = try TestFixtures.makeSilentAudio(seconds: 8)
+        defer { self.stop(url) }
+        self.player.repeatMode = .all
+        let audio = try await self.start(.gapless, songs: PlayerHarness.songs("a", "b"), url: url)
+        let engine = audio.engine
+        let first = try #require(engine.currentItem)
+        let second = try #require(audio.prepared?.item)
+        if paused {
+            await self.player.pause()
+        }
+        engine.advanceToNextItem()
+        try #require(engine.currentItem === second)
+        self.player.cycleRepeatMode()
+        NotificationCenter.default.post(name: AVPlayerItem.didPlayToEndTimeNotification, object: first)
+        try #require(await eventually { engine.currentItem !== second && engine.currentItem?.status == .readyToPlay })
+        #expect(self.player.repeatMode == .one)
+        #expect(self.player.currentIndex == 0)
+        #expect(self.player.binding.load?.videoId == "a")
+        #expect(audio.prepared == nil)
+        #expect(engine.actionAtItemEnd == .pause)
+        if paused {
+            #expect(self.player.state == .paused)
+            #expect(engine.rate == 0)
+            await self.player.resume()
+        }
+        #expect(await eventually { self.player.isPlaying && engine.currentTime().seconds > 0 })
+        #expect(engine.currentTime().seconds < 1)
+        #expect(self.harness.web.loads.isEmpty)
+    }
+
     @Test("Changing repeat or transition style removes the old automatic successor")
     func changeTransition() async throws {
         let url = try TestFixtures.makeSilentAudio(seconds: 8)
