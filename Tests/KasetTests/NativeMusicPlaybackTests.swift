@@ -341,7 +341,7 @@ extension NativeMusicPlaybackTests {
         #expect(self.player.nativeAudio == nil)
     }
 
-    @Test("A slow Mix continuation does not send an ended item to WebKit")
+    @Test("A slow Mix continuation honors a pause without sending the ended item to WebKit")
     func slowMix() async throws {
         let settings = try self.enable()
         defer { self.finish(settings) }
@@ -358,25 +358,12 @@ extension NativeMusicPlaybackTests {
         audio.stallTimeout = .milliseconds(50)
         try? await Task.sleep(for: .milliseconds(550))
         audio.stallTimeout = .seconds(10)
+        await self.player.pause()
         await gate.open()
         #expect(await eventually { self.player.currentTrack?.videoId == "b" })
+        #expect(!self.player.binding.wantsPlayback)
+        #expect(self.player.state == .paused)
         #expect(self.harness.web.loads.isEmpty)
-    }
-
-    @Test("Enabling native audio preserves a WebKit AirPlay session")
-    func airPlay() async {
-        defer { self.harness.tearDown() }
-        await self.player.play(videoId: "a")
-        self.harness.confirm(progress: 13)
-        self.player.webSync.handle(.airPlay(isConnected: true))
-        let load = self.harness.load
-        self.harness.web.reset()
-        self.player.transport.nativeQuality = { .auto }
-        self.player.audioPreferenceChanged()
-        #expect(self.harness.web.calls.isEmpty)
-        #expect(self.harness.load == load)
-        #expect(self.player.isPlaying)
-        #expect(self.player.nativeAudio == nil)
     }
 
     @Test("An obsolete failed load cannot replace the current item or restart after stop")

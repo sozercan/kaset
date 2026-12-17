@@ -273,22 +273,21 @@ final class MusicTransport {
 private extension MusicTransport {
     func advance(intent: MusicPlaybackIntent, fromUser: Bool) async {
         let player = self.player
+        let startIfPaused = fromUser && !player.binding.wantsPlayback
         let ownsQueue = player.queueEntryIDOwningCurrentPlayback != nil || player.hasNoLoadedMusicPlayback
-        if ownsQueue, !player.playbackQueue.isEmpty {
-            await self.advanceInQueue(intent: intent, playing: fromUser || player.binding.wantsPlayback)
-            return
-        }
-        guard fromUser, player.currentEpisode == nil, player.playbackQueue.isEmpty, let track = player.currentTrack else {
-            if !fromUser {
-                self.markEnded()
+        if !ownsQueue || player.playbackQueue.isEmpty {
+            guard fromUser, player.currentEpisode == nil, player.playbackQueue.isEmpty, let track = player.currentTrack else {
+                if !fromUser {
+                    self.markEnded()
+                }
+                return
             }
-            return
+            guard await player.queueLoader.loadRadio(seed: track, intent: intent), player.acceptsMusicPlaybackIntent(intent) else { return }
         }
-        guard await player.queueLoader.loadRadio(seed: track, intent: intent), player.acceptsMusicPlaybackIntent(intent) else { return }
-        await self.advanceInQueue(intent: intent, playing: true)
+        await self.advanceInQueue(intent: intent, startIfPaused: startIfPaused)
     }
 
-    func advanceInQueue(intent: MusicPlaybackIntent, playing: Bool) async {
+    func advanceInQueue(intent: MusicPlaybackIntent, startIfPaused: Bool) async {
         let player = self.player
         let wraps = player.repeatMode == .all
         let source = player.activePlaybackQueueIndex ?? player.currentIndex
@@ -301,6 +300,7 @@ private extension MusicTransport {
             self.markEnded()
             return
         }
+        let playing = startIfPaused || player.binding.wantsPlayback
         if player.nativeAudio != nil, entry.id == player.playingEntryID {
             self.restartInPlace(playing: playing)
             return

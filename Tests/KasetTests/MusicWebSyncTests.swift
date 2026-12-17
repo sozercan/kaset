@@ -146,6 +146,30 @@ struct MusicWebSyncTests {
         #expect(self.player.state == .paused)
     }
 
+    @Test("Enabling native audio preserves WebKit during AirPlay or ads", arguments: [false, true])
+    func keepsWebPlayback(duringAd: Bool) async {
+        defer {
+            self.player.transport.stop()
+            self.harness.tearDown()
+        }
+        await self.player.play(videoId: "a")
+        self.harness.confirm(progress: 13)
+        if duringAd {
+            self.harness.confirm("creative", isAd: true)
+        } else {
+            self.player.webSync.handle(.airPlay(isConnected: true))
+        }
+        let load = self.harness.load
+        self.harness.web.reset()
+        self.player.transport.nativeQuality = { .auto }
+        self.player.transport.resolveAudio = { _, _ in throw URLError(.resourceUnavailable) }
+        self.player.audioPreferenceChanged()
+        #expect(self.harness.web.calls.isEmpty)
+        #expect(self.harness.load == load)
+        #expect(self.player.isPlaying)
+        #expect(self.player.nativeAudio == nil)
+    }
+
     @Test("AirPlay events update the player")
     func airPlayEvents() async {
         defer { self.harness.tearDown() }

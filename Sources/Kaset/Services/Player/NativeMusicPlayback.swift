@@ -270,7 +270,7 @@ extension PlayerService {
     }
 
     var preferredNativeQuality: SettingsManager.PlaybackAudioQuality? {
-        guard !self.showVideo, self.currentEpisode == nil, !self.isAirPlayConnected else { return nil }
+        guard !self.showVideo, self.currentEpisode == nil, !self.isAirPlayConnected, !self.isShowingAd else { return nil }
         return self.transport.nativeQuality()
     }
 
