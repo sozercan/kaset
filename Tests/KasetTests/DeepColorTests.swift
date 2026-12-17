@@ -89,6 +89,8 @@ struct DeepColorTests {
                     #expect(theme.secondary.contrast(with: background) >= 4.4)
                     #expect(theme.accent.contrast(with: background) >= 4.4)
                 }
+                let button = theme.base.mixed(with: theme.surface, amount: DeepColorTheme.surfaceOpacity)
+                #expect(theme.accent.contrast(with: button) >= 4.5)
                 #expect(theme.onAccent.contrast(with: theme.accent) >= 4.4)
             }
         }

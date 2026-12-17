@@ -96,7 +96,8 @@ struct DeepColorTheme: Equatable {
 
     private static func textBackgrounds(mesh: [OKLabColor], base: OKLabColor, surface: OKLabColor, relief: Double, isDark: Bool) -> [OKLabColor] {
         let moving = mesh.map { $0.toned(lightness: $0.lightness * (isDark ? 1 + relief : 1 - relief), chroma: $0.chroma) }
-        return moving + [base] + moving.map { $0.mixed(with: surface, amount: self.surfaceOpacity) }
+        let backgrounds = moving + [base]
+        return backgrounds + backgrounds.map { $0.mixed(with: surface, amount: self.surfaceOpacity) }
     }
 
     private static func arrange(_ colors: [OKLabColor]) -> [OKLabColor] {

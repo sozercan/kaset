@@ -103,7 +103,7 @@ struct DeepColorButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.body.weight(.medium))
-            .foregroundStyle(self.isProminent ? AnyShapeStyle(self.theme.onAccent.color) : AnyShapeStyle(.tint))
+            .foregroundStyle(self.isProminent ? self.theme.onAccent.color : self.theme.accent.color)
             .padding(.horizontal, 14)
             .frame(minHeight: 32)
             .background { self.surface }
@@ -123,8 +123,8 @@ struct DeepColorButtonStyle: ButtonStyle {
                 .brightness(self.isHovering && self.isEnabled ? 0.05 : 0)
         } else {
             Capsule()
-                .fill(.tint.opacity(self.isHovering && self.isEnabled ? 0.22 : 0.13))
-                .strokeBorder(.tint.opacity(0.28), lineWidth: 0.75)
+                .fill(self.theme.surface.color.opacity(DeepColorTheme.surfaceOpacity))
+                .strokeBorder(self.theme.accent.color.opacity(self.isHovering && self.isEnabled ? 0.65 : 0.28), lineWidth: 0.75)
         }
     }
 }
