@@ -70,17 +70,14 @@ struct GeneralSettingsView: View {
                 Text(String(localized: "Color Match"))
                 Text(String(localized: "Colors the window, text, and controls to match the open page or the current track or video"))
             }
-            Group {
-                Toggle(isOn: self.$settings.matchesHomeBackground) {
-                    Text(String(localized: "Home Background"))
-                    Text(String(localized: "Colors the background of Home and other browsing pages to match the current track or video"))
-                }
-                Toggle(isOn: self.$settings.animatesBackground) {
-                    Text(String(localized: "Background Animation"))
-                    Text(String(localized: "Keeps the background colors moving slowly. Turn off to save energy."))
-                }
+            Toggle(isOn: self.$settings.matchesHomeBackground) {
+                Text(String(localized: "Home Background"))
+                Text(String(localized: "Colors the background of Home and other browsing pages to match the current track or video"))
             }
-            .disabled(!self.settings.deepColorMatchEnabled)
+            Toggle(isOn: self.$settings.animatesBackground) {
+                Text(String(localized: "Background Animation"))
+                Text(String(localized: "Keeps the background colors moving slowly. Turn off to save energy."))
+            }
             self.progressiveBlurToggle
         }
     }
