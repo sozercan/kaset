@@ -288,6 +288,31 @@ extension MusicTransportTests {
         #expect(self.player.binding.wantsPlayback == !pause)
     }
 
+    @Test("A delayed Mix advances from the playing entry after queue edits", arguments: [false, true], [false, true])
+    func editDuringMix(insertNext: Bool, pause: Bool) async throws {
+        defer { self.harness.tearDown() }
+        await self.start("a", "b", at: 1)
+        let first = try #require(self.player.queueEntries.first)
+        let gate = AsyncGate()
+        self.player.queueLoader.mix = .init(token: "next", requiresAuth: false)
+        self.harness.client.mixQueueContinuationGate = gate
+        self.harness.client.mixQueueContinuationResult = RadioQueueResult(songs: PlayerHarness.songs("c"), continuationToken: nil)
+        self.harness.end()
+        #expect(await eventually { self.harness.client.getMixQueueContinuationCallCount == 1 })
+        self.player.queueEditor.removeFromQueue(entryIDs: [first.id])
+        if insertNext {
+            self.player.queueEditor.insertNextInQueue(PlayerHarness.songs("c"))
+        }
+        if pause {
+            await self.player.pause()
+        }
+        await gate.open()
+        #expect(await eventually { self.player.currentTrack?.videoId == "c" })
+        #expect(self.player.queue.map(\.videoId) == ["b", "c"])
+        #expect(self.player.currentIndex == 1)
+        #expect(self.player.binding.wantsPlayback == !pause)
+    }
+
     @Test("Seeking while deferred or loading updates the start position")
     func seekBeforeConfirmation() async {
         defer { self.harness.tearDown() }

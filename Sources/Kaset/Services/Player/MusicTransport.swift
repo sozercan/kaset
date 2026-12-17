@@ -285,14 +285,14 @@ extension MusicTransport {
 private extension MusicTransport {
     func advanceInQueue(intent: MusicPlaybackIntent, fromUser: Bool) async {
         let player = self.player
-        let wraps = player.repeatMode == .all
-        let source = player.activePlaybackQueueIndex ?? player.currentIndex
-        var target = player.hasNoLoadedMusicPlayback ? source : player.playbackQueue.index(after: source, wrapping: wraps)
-        if target == nil, await player.queueLoader.fetchMixContinuation(intent: intent) {
-            target = player.playbackQueue.index(after: source, wrapping: wraps)
+        let source = player.playingEntryID
+        var target = player.hasNoLoadedMusicPlayback ? player.playbackQueue.current : player.playbackQueue.entry(after: source, wrapping: player.repeatMode == .all)
+        if target == nil {
+            _ = await player.queueLoader.fetchMixContinuation(intent: intent)
+            target = player.playbackQueue.entry(after: source, wrapping: player.repeatMode == .all)
         }
-        guard player.acceptsMusicPlaybackIntent(intent) else { return }
-        guard let target, let entry = player.queueEntries[safe: target] else {
+        guard player.acceptsMusicPlaybackIntent(intent), player.playingEntryID == source else { return }
+        guard let entry = target else {
             self.markEnded()
             return
         }
