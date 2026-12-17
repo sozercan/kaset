@@ -24,6 +24,7 @@ final class NowPlayingManager {
         case none
         case stateOnly
         case claim
+        case musicTimeline
     }
 
     struct ActiveVideoClaim: Equatable {
@@ -75,6 +76,11 @@ final class NowPlayingManager {
             guard center.hasNativeClaim else { return .none }
             center.playbackState = .playing
             return .claim
+        case (.handsOff, .musicTimeline):
+            guard center.hasNativeClaim else { return .none }
+            center.clearNowPlayingInfo()
+            center.playbackState = .playing
+            return .stateOnly
         case let (.stateOnly(state), _):
             if center.hasNativeClaim {
                 center.clearNowPlayingInfo()
@@ -84,7 +90,7 @@ final class NowPlayingManager {
         case (.release, .stateOnly):
             center.playbackState = .stopped
             return .none
-        case (.release, .claim):
+        case (.release, .claim), (.release, .musicTimeline):
             guard center.hasNativeClaim else { return .none }
             center.playbackState = .stopped
             center.clearNowPlayingInfo()
@@ -92,7 +98,7 @@ final class NowPlayingManager {
         case let (.claim(title, artist, state, timeline), _):
             center.publishNativeClaim(title: title, artist: artist, timeline: timeline)
             center.playbackState = state.mediaPlayerPlaybackState
-            return .claim
+            return timeline == nil ? .claim : .musicTimeline
         }
     }
 

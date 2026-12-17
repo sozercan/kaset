@@ -48,7 +48,7 @@ struct NowPlayingClaimTests {
         #expect(foreign.playbackState == .paused)
     }
 
-    @Test("Hands-off keeps an existing claim playing and never publishes a new one")
+    @Test("Hands-off keeps an existing video claim playing and never publishes a new one")
     func handsOff() {
         let empty = FakeNowPlayingCenter()
         #expect(NowPlayingManager.apply(.handsOff, to: empty, ownership: .none) == .none)
@@ -59,6 +59,26 @@ struct NowPlayingClaimTests {
         #expect(NowPlayingManager.apply(.handsOff, to: center, ownership: ownership) == .claim)
         #expect(center.claim != nil)
         #expect(center.playbackState == .playing)
+    }
+
+    @Test("Loading WebKit withdraws the playing native music timeline and keeps media keys active")
+    func nativeMusicToWebKit() {
+        let center = FakeNowPlayingCenter()
+        let native = NowPlayingManager.apply(Self.musicClaim(elapsed: 12), to: center, ownership: .none)
+        #expect(center.timeline?.rate == 1)
+
+        let loading = NowPlayingManager.desiredClaim(state: .loading, hasTrack: true, activeVideo: nil)
+        let handoff = NowPlayingManager.apply(loading, to: center, ownership: native)
+        #expect(handoff == .stateOnly)
+        #expect(center.timeline == nil)
+        #expect(center.claim == nil)
+        #expect(center.playbackState == .playing)
+
+        let foreign = FakeNowPlayingCenter()
+        foreign.foreignInfo = true
+        #expect(NowPlayingManager.apply(loading, to: foreign, ownership: native) == .none)
+        #expect(foreign.foreignInfo)
+        #expect(foreign.playbackState == .unknown)
     }
 
     @Test("Release stops Kaset's player and clears any claim", arguments: [false, true])
