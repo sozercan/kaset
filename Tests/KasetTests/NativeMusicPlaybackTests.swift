@@ -39,7 +39,9 @@ struct NativeMusicPlaybackTests {
         }
         return url
     }
+}
 
+extension NativeMusicPlaybackTests {
     @Test("The guest client sends no credentials and chooses only direct AAC for the requested track")
     func streams() throws {
         let request = try MusicStream.request(videoID: "song")
@@ -86,6 +88,29 @@ struct NativeMusicPlaybackTests {
         #expect(load.startAt == 17)
         #expect(!load.wantsPlayback)
         #expect(self.player.nativeAudio == nil)
+    }
+
+    @Test("WebKit fallback leaves the next queue entry eligible for native playback")
+    func nativeAfterFallback() async throws {
+        let settings = try self.enable()
+        defer { self.finish(settings) }
+        let url = try self.silence()
+        defer { try? FileManager.default.removeItem(at: url) }
+        var resolved: [String] = []
+        self.player.transport.resolveAudio = { id, _ in
+            resolved.append(id)
+            guard id == "b" else { throw MusicStream.Failure.signInRequired }
+            return url
+        }
+        await self.player.playQueue(PlayerHarness.songs("a", "b"), startingAt: 0)
+        try #require(await eventually { self.harness.web.loads.first?.videoId == "a" })
+        self.harness.confirm(progress: 199)
+        #expect(!self.harness.web.calls.contains(.inject(videoId: "b", after: "a")))
+        self.harness.end()
+        try #require(await eventually(timeout: .seconds(5)) { self.player.nativeAudio != nil && self.player.isPlaying })
+        #expect(resolved == ["a", "b"])
+        #expect(self.player.currentTrack?.videoId == "b")
+        #expect(self.harness.web.loads.count == 1)
     }
 
     @Test("Native playback uses the actual audio clock, skips stale web events and returns to WebKit for video")

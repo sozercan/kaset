@@ -30,7 +30,8 @@ not guarantee sample-accurate gapless playback.
 
 An unsupported response, failed player item or ten seconds without progress while
 playback is requested sends that load to WebKit at the latest position and with
-the current play or pause intent. Video, explicit podcast playback and the
+the current play or pause intent. After fallback, Kaset checks the next track
+for native playback before handing it to WebKit. Video, explicit podcast playback and the
 WebKit-based equalizer use WebKit. The regular YouTube player is unchanged.
 
 ## Consequences
