@@ -62,7 +62,8 @@ extension ArtworkPalette {
     }
 
     @concurrent static func extract(from image: NSImage) async -> ArtworkPalette? {
-        self.palette(of: self.pixels(of: image))
+        let pixels = Self.pixels(of: image)
+        return Self.palette(of: pixels)
     }
 
     static func palette(of pixels: [OKLabColor]) -> ArtworkPalette? {
@@ -86,7 +87,7 @@ extension ArtworkPalette {
     private static func merged(_ swatches: [Swatch]) -> [Swatch] {
         var result: [Swatch] = []
         for swatch in swatches.sorted(by: { $0.share > $1.share }) {
-            guard let index = result.firstIndex(where: { Self.distance($0.color, swatch.color) < self.mergeDistance }) else {
+            guard let index = result.firstIndex(where: { Self.distance($0.color, swatch.color) < Self.mergeDistance }) else {
                 result.append(swatch)
                 continue
             }
@@ -99,7 +100,7 @@ extension ArtworkPalette {
 
     private static func seeds(in pixels: [OKLabColor]) -> [OKLabColor] {
         var seeds = [Self.average(pixels.map(\.vector))]
-        while seeds.count < self.clusterCount {
+        while seeds.count < Self.clusterCount {
             let farthest = pixels.max { Self.distanceToNearest($0, in: seeds) < Self.distanceToNearest($1, in: seeds) }
             guard let farthest, Self.distanceToNearest(farthest, in: seeds) > 0.02 else { break }
             seeds.append(farthest)
@@ -126,7 +127,7 @@ extension ArtworkPalette {
     }
 
     private static func pixels(of image: NSImage) -> [OKLabColor] {
-        let side = self.side
+        let side = Self.side
         guard let source = image.cgImage(forProposedRect: nil, context: nil, hints: nil),
               let space = CGColorSpace(name: CGColorSpace.sRGB),
               let context = CGContext(

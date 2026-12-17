@@ -56,7 +56,7 @@ enum HomeItemCardArt {
         var image: CGImage?
         appearance.performAsCurrentDrawingAppearance {
             let size = NSSize(width: text.width, height: HomeItemCell.height - HomeItemCell.artworkHeight)
-            let grayscale = text.caption == nil && !self.mayContainColorGlyphs(text.title + text.subtitle)
+            let grayscale = text.caption == nil && !Self.mayContainColorGlyphs(text.title + text.subtitle)
             image = self.render(size: size, scale: scale, flipped: true, grayscale: grayscale) { _ in self.draw(text) }
         }
         if let image {
@@ -121,7 +121,7 @@ enum HomeItemCardArt {
         let titleWidth = text.width - (text.isExplicit ? badgeSize + 6 : 0)
         let alignment: NSTextAlignment = text.isRightToLeft ? .right : .left
         let title = NSAttributedString(string: text.title, attributes: [
-            .font: self.titleFont, .foregroundColor: NSColor.labelColor, .paragraphStyle: self.paragraph(.byWordWrapping, alignment),
+            .font: self.titleFont, .foregroundColor: NSColor.labelColor, .paragraphStyle: Self.paragraph(.byWordWrapping, alignment),
         ])
         let lineHeight = ceil(self.titleFont.ascender - self.titleFont.descender + self.titleFont.leading)
         let options: NSString.DrawingOptions = [.usesLineFragmentOrigin, .truncatesLastVisibleLine]
@@ -131,11 +131,11 @@ enum HomeItemCardArt {
         if text.isExplicit {
             let used = min(ceil(bounds.width), titleWidth)
             let x = text.isRightToLeft ? text.width - used - 6 - badgeSize : used + 6
-            self.drawBadge(in: NSRect(x: x, y: top + (lineHeight - badgeSize) / 2, width: badgeSize, height: badgeSize), color: text.caption ?? .secondaryLabelColor)
+            Self.drawBadge(in: NSRect(x: x, y: top + (lineHeight - badgeSize) / 2, width: badgeSize, height: badgeSize), color: text.caption ?? .secondaryLabelColor)
         }
         guard !text.subtitle.isEmpty else { return }
         let subtitle = NSAttributedString(string: text.subtitle, attributes: [
-            .font: self.subtitleFont, .foregroundColor: text.caption ?? .secondaryLabelColor, .paragraphStyle: self.paragraph(.byTruncatingTail, alignment),
+            .font: self.subtitleFont, .foregroundColor: text.caption ?? .secondaryLabelColor, .paragraphStyle: Self.paragraph(.byTruncatingTail, alignment),
         ])
         let height = ceil(self.subtitleFont.ascender - self.subtitleFont.descender) + 2
         subtitle.draw(with: NSRect(x: 0, y: titleRect.maxY + 4, width: text.width, height: height), options: [.usesLineFragmentOrigin])

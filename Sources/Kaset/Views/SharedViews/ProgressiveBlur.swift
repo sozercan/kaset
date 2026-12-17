@@ -45,31 +45,30 @@ struct ProgressiveBlur: NSViewRepresentable {
 
 enum EdgeFalloff {
     static func blur(at distance: Double) -> Double {
-        pow(self.eased(1 - distance), 1.35)
+        let falloff = Self.background(at: distance)
+        return pow(falloff, 1.35)
     }
 
     static func background(at distance: Double) -> Double {
-        self.eased(1 - distance)
+        let value = min(max(1 - distance, 0), 1)
+        return value * value * value * (value * (value * 6 - 15) + 10)
     }
 
     static func gradient(_ color: Color) -> Gradient {
-        self.gradient { color.opacity(Self.background(at: $0)) }
+        let stops = Self.stops { color.opacity($0) }
+        return Gradient(stops: stops)
     }
 
     static func contentMask(strength: Double) -> Gradient {
-        self.gradient { .black.opacity(1 - Self.background(at: $0) * strength) }
+        let stops = Self.stops { Color.black.opacity(1 - $0 * strength) }
+        return Gradient(stops: stops)
     }
 
-    private static func gradient(_ color: (Double) -> Color) -> Gradient {
-        Gradient(stops: (0 ... 24).map { step in
+    private static func stops(_ color: (Double) -> Color) -> [Gradient.Stop] {
+        (0 ... 24).map { step in
             let distance = Double(step) / 24
-            return Gradient.Stop(color: color(distance), location: distance)
-        })
-    }
-
-    private static func eased(_ value: Double) -> Double {
-        let value = min(max(value, 0), 1)
-        return value * value * value * (value * (value * 6 - 15) + 10)
+            return Gradient.Stop(color: color(Self.background(at: distance)), location: distance)
+        }
     }
 }
 
