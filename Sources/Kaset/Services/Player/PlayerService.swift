@@ -234,7 +234,7 @@ final class PlayerService {
         self.playbackStateObservationSequence += 1
     }
 
-    func updatePlaybackState(isPlaying: Bool, progress: Double, duration: Double, observedVideoId: String?) {
+    func updatePlaybackState(isPlaying: Bool, progress: Double, duration: Double, observedVideoId: String?, isBuffering: Bool = false) {
         guard let observedVideoId, !observedVideoId.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         self.recordPlaybackStateObservation(videoId: observedVideoId)
         guard observedVideoId == self.currentTrack?.videoId else { return }
@@ -245,6 +245,7 @@ final class PlayerService {
         }
         self.state = switch (isPlaying, self.state) {
         case (true, _): .playing
+        case (false, _) where isBuffering: .buffering
         case (false, .loading), (false, .ended): self.state
         case (false, _): .paused
         }

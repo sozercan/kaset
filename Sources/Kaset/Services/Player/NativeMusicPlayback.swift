@@ -185,12 +185,16 @@ final class NativeMusicPlayback: MusicOutput {
         let position = item.currentTime().seconds
         guard position.isFinite else { return }
         let duration = item.duration.seconds
-        let playing = self.engine.timeControlStatus == .playing && load.wantsPlayback
+        let status = self.engine.timeControlStatus
+        let playing = status == .playing && load.wantsPlayback
         if position != self.lastPosition {
             self.lastPosition = position
             self.lastMovement = .now
         }
-        player.updatePlaybackState(isPlaying: playing, progress: position, duration: duration.isFinite ? duration : 0, observedVideoId: load.videoId)
+        player.updatePlaybackState(
+            isPlaying: playing, progress: position, duration: duration.isFinite ? duration : 0, observedVideoId: load.videoId,
+            isBuffering: status == .waitingToPlayAtSpecifiedRate && load.wantsPlayback
+        )
         player.lyricsTimeline.observePlayback(progress: position, isPlaying: playing, rate: 1, videoId: load.videoId, at: .now)
     }
 
@@ -208,7 +212,12 @@ extension PlayerService {
     }
 
     func showAirPlayPicker(at screenPoint: CGPoint? = nil) {
-        self.webPlayer.showAirPlayPicker(at: screenPoint)
+        guard self.nativeAudio != nil else {
+            self.webPlayer.showAirPlayPicker(at: screenPoint)
+            return
+        }
+        self.transport.fallbackToWeb(prepareAirPlay: true)
+        self.webSync.pendingAirPlayPicker = { [webPlayer] in webPlayer.showAirPlayPicker(at: screenPoint) }
     }
 
     var preferredNativeQuality: SettingsManager.PlaybackAudioQuality? {

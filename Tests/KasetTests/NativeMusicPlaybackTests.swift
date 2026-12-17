@@ -242,6 +242,53 @@ extension NativeMusicPlaybackTests {
         #expect(self.player.nativeAudio == nil)
         #expect(!resolved)
     }
+}
+
+extension NativeMusicPlaybackTests {
+    @Test("Buffering native playback offers pause and respects it until resumed")
+    func buffering() async throws {
+        let settings = try self.enable()
+        defer { self.finish(settings) }
+        self.player.transport.resolveAudio = { _, _ in
+            try await Task.sleep(for: .seconds(5))
+            throw URLError(.cancelled)
+        }
+        await self.player.play(videoId: "a")
+        self.player.state = .playing
+        self.player.updatePlaybackState(isPlaying: false, progress: 3, duration: 10, observedVideoId: "a", isBuffering: true)
+        #expect(self.player.state == .buffering)
+        #expect(PlayerControl.playPause(self.player).symbol == "pause.fill")
+        await self.player.playPause()
+        #expect(self.player.state == .paused)
+        #expect(!self.player.binding.wantsPlayback)
+        #expect(PlayerControl.playPause(self.player).symbol == "play.fill")
+    }
+
+    @Test("AirPlay opens once on the confirmed web player and keeps subsequent tracks there")
+    func switchForAirPlay() async throws {
+        let settings = try self.enable()
+        defer { self.finish(settings) }
+        let url = try self.silence(seconds: 10)
+        defer { try? FileManager.default.removeItem(at: url) }
+        self.player.transport.resolveAudio = { _, _ in url }
+        await self.player.playQueue(PlayerHarness.songs("a", "b"), startingAt: 0)
+        try #require(await eventually(timeout: .seconds(5)) { self.player.isPlaying })
+        self.player.transport.pause()
+        await self.player.seek(to: 4)
+        self.player.showAirPlayPicker()
+        #expect(self.player.nativeAudio == nil)
+        let load = try #require(self.harness.web.loads.first)
+        #expect(load.startAt == 4)
+        #expect(!load.wantsPlayback)
+        #expect(!self.harness.web.calls.contains(.airPlayPicker))
+        self.harness.confirm(playing: false)
+        self.harness.confirm(playing: false)
+        #expect(self.harness.web.calls.filter { $0 == .airPlayPicker }.count == 1)
+        self.player.webSync.handle(.airPlay(isConnected: true))
+        await self.player.next()
+        #expect(self.harness.web.loads.last?.videoId == "b")
+        #expect(self.player.nativeAudio == nil)
+    }
 
     @Test("Enabling native audio preserves a WebKit AirPlay session")
     func airPlay() async {

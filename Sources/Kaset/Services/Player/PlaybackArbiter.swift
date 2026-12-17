@@ -23,6 +23,7 @@ final class PlaybackArbiter {
         let intent = self.playerService.beginMusicPlaybackIntent()
         let hasActiveOrPendingMusic = self.playerService.isPlaying
             || self.playerService.state == .loading
+            || self.playerService.state == .buffering
             || self.playerService.pendingPlayVideoId != nil
         guard hasActiveOrPendingMusic else { return }
         Task {

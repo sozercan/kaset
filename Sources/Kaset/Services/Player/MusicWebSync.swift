@@ -23,6 +23,7 @@ final class MusicWebSync {
     var injectionRetryDelay: Duration = .seconds(2)
 
     let startRecovery: MusicStartRecovery
+    var pendingAirPlayPicker: (() -> Void)?
     private unowned let player: PlayerService
     private(set) var injection: Injection = .none
     private var retryTask: Task<Void, Never>?
@@ -44,6 +45,7 @@ final class MusicWebSync {
     }
 
     func reset() {
+        self.pendingAirPlayPicker = nil
         self.retryTask?.cancel()
         self.retryTask = nil
         self.handoffTask?.cancel()
@@ -137,6 +139,8 @@ final class MusicWebSync {
             player.webPlayer.play()
         }
         self.applyClock(state, progress: load.startAt > 0.5 ? load.startAt : state.progress)
+        self.pendingAirPlayPicker?()
+        self.pendingAirPlayPicker = nil
         self.syncInjection()
     }
 

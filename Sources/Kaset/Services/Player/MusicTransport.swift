@@ -386,13 +386,14 @@ extension MusicTransport {
         self.player.nativeAudio = nil
     }
 
-    func fallbackToWeb() {
+    func fallbackToWeb(prepareAirPlay: Bool = false) {
         guard self.player.nativeAudio != nil, let load = self.player.binding.load else { return }
-        if self.player.state == .ended {
+        let ended = self.player.state == .ended
+        if ended, !prepareAirPlay {
             self.stopNativeAudio()
             self.player.binding = .deferred(resumeAt: 0)
             return
         }
-        self.issueLoad(at: self.player.progress, playing: load.wantsPlayback, webOnly: true)
+        self.issueLoad(at: ended ? 0 : self.player.progress, playing: load.wantsPlayback, webOnly: true)
     }
 }
