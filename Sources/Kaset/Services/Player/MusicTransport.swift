@@ -65,7 +65,7 @@ final class MusicTransport {
             return
         }
         self.begin(item)
-        self.issueLoad(at: startAt ?? 0, playing: playing)
+        self.reload(at: startAt ?? 0, playing: playing)
     }
 
     func adopt(_ entry: QueueEntry, token: String) {
@@ -92,8 +92,15 @@ final class MusicTransport {
     }
 
     func reload(at position: TimeInterval, playing: Bool, webOnly: Bool = false) {
-        guard self.player.currentTrack != nil else { return }
-        self.issueLoad(at: position, playing: playing, webOnly: webOnly)
+        let player = self.player
+        guard let track = player.currentTrack else { return }
+        let load = MusicWebLoad(videoId: self.webVideoId(for: track), startAt: position, wantsPlayback: playing)
+        player.binding = .loading(load)
+        player.progress = position
+        player.state = playing ? .loading : .paused
+        player.webSync.reset()
+        player.route(load, webOnly: webOnly)
+        self.afterTrackChange()
     }
 
     func syncVideoRecording() {
@@ -109,7 +116,7 @@ final class MusicTransport {
             player.binding = .deferred(resumeAt: 0)
             return
         }
-        self.issueLoad(at: player.progress, playing: load.wantsPlayback)
+        self.reload(at: player.progress, playing: load.wantsPlayback)
     }
 
     func clearBackStack() {
@@ -122,7 +129,7 @@ final class MusicTransport {
         case .idle:
             return
         case let .deferred(resumeAt):
-            self.issueLoad(at: player.state == .ended ? 0 : resumeAt, playing: true)
+            self.reload(at: player.state == .ended ? 0 : resumeAt, playing: true)
         case .loading:
             player.binding = player.binding.settingPlayback(true)
             player.state = .loading
@@ -307,8 +314,14 @@ private extension MusicTransport {
 
     func restartInPlace(playing: Bool) {
         let player = self.player
-        player.state = playing ? .playing : .paused
         player.progress = 0
+        if player.nativeAudio != nil, case var .loading(load) = player.binding {
+            load.startAt = 0
+            player.binding = .loading(load).settingPlayback(playing)
+            player.state = playing ? .loading : .paused
+            return
+        }
+        player.state = playing ? .playing : .paused
         if case .deferred = player.binding {
             player.binding = .deferred(resumeAt: 0)
             return
@@ -351,18 +364,6 @@ private extension MusicTransport {
         player.nowPlayingTracklistProvider?.update(track: item.song, duration: 0)
     }
 
-    func issueLoad(at startAt: TimeInterval, playing: Bool, webOnly: Bool = false) {
-        let player = self.player
-        guard let track = player.currentTrack else { return }
-        let load = MusicWebLoad(videoId: self.webVideoId(for: track), startAt: startAt, wantsPlayback: playing)
-        player.binding = .loading(load)
-        player.progress = startAt
-        player.state = playing ? .loading : .paused
-        player.webSync.reset()
-        player.route(load, webOnly: webOnly)
-        self.afterTrackChange()
-    }
-
     func webVideoId(for song: Song) -> String {
         self.player.showVideo ? song.videoCounterpartId ?? song.videoId : song.videoId
     }
@@ -394,6 +395,6 @@ extension MusicTransport {
             self.player.binding = .deferred(resumeAt: 0)
             return
         }
-        self.issueLoad(at: ended ? 0 : self.player.progress, playing: load.wantsPlayback, webOnly: true)
+        self.reload(at: ended ? 0 : self.player.progress, playing: load.wantsPlayback, webOnly: true)
     }
 }

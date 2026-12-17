@@ -32,8 +32,12 @@ enum AudioProbe {
                 if positionAfterSeek == nil, position > 1, item.duration.seconds.isFinite {
                     let target = max(0, item.duration.seconds * 0.75 - 1)
                     let time = CMTime(seconds: target, preferredTimescale: 600)
+                    player.pause()
                     guard await player.seek(to: time, toleranceBefore: .zero, toleranceAfter: .zero) else { break }
-                    positionAfterSeek = player.currentTime().seconds
+                    let landed = player.currentTime().seconds
+                    guard abs(landed - target) < 0.5 else { break }
+                    positionAfterSeek = landed
+                    player.play()
                 }
                 try await Task.sleep(for: .milliseconds(100))
             }

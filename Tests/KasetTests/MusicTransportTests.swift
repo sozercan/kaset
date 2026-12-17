@@ -81,6 +81,32 @@ struct MusicTransportTests {
         #expect(self.player.progress == 12)
     }
 
+    @Test("Repeat All restarts a resolving native load at zero without seeking an empty player")
+    func repeatDuringResolution() async throws {
+        defer {
+            self.player.transport.stop()
+            self.harness.tearDown()
+        }
+        let gate = AsyncGate()
+        self.player.transport.nativeQuality = { .auto }
+        self.player.transport.resolveAudio = { _, _ in
+            await gate.wait()
+            throw URLError(.resourceUnavailable)
+        }
+        self.player.repeatMode = .all
+        await self.player.playQueue(PlayerHarness.songs("a"), startingAt: 0)
+        await self.player.seek(to: 15)
+        let token = self.harness.load?.token
+        await self.player.next()
+        #expect(self.player.state == .loading)
+        #expect(self.harness.load?.startAt == 0)
+        #expect(self.harness.load?.token == token)
+        #expect(self.player.binding.wantsPlayback)
+        await gate.open()
+        try #require(await eventually { self.harness.web.loads.count == 1 })
+        #expect(self.harness.web.loads.first?.startAt == 0)
+    }
+
     @Test("Pause and resume drive the page without reloading it")
     func pauseResume() async {
         defer { self.harness.tearDown() }
