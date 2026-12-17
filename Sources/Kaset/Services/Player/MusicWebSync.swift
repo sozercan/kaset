@@ -55,6 +55,7 @@ final class MusicWebSync {
     }
 
     func handle(_ event: MusicBridgeEvent) {
+        guard self.player.nativeAudio == nil else { return }
         switch event {
         case let .state(state):
             self.apply(state)
@@ -70,11 +71,12 @@ final class MusicWebSync {
     }
 
     func contentProcessTerminated() {
+        guard self.player.nativeAudio == nil else { return }
         self.player.transport.reload(at: self.player.progress, playing: self.player.binding.wantsPlayback)
     }
 
     func navigationFailed() {
-        guard self.player.binding.load != nil else { return }
+        guard self.player.nativeAudio == nil, self.player.binding.load != nil else { return }
         self.reset()
         self.player.binding = .deferred(resumeAt: self.player.progress)
         if self.player.state != .ended {
@@ -83,6 +85,10 @@ final class MusicWebSync {
     }
 
     func syncInjection() {
+        if let native = self.player.nativeAudio {
+            native.prepareNext()
+            return
+        }
         guard case let .loaded(load) = self.player.binding, let next = self.expectedNextEntry() else {
             self.retryTask?.cancel()
             self.injection = .none
@@ -223,7 +229,7 @@ final class MusicWebSync {
         self.lastAdProgress = (progress, .now)
     }
 
-    private func expectedNextEntry() -> QueueEntry? {
+    func expectedNextEntry() -> QueueEntry? {
         let player = self.player
         guard player.repeatMode != .one, let source = player.activePlaybackQueueIndex,
               let index = player.playbackQueue.index(after: source, wrapping: player.repeatMode == .all),

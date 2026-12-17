@@ -13,6 +13,7 @@ final class PlayerService {
 
     static var shared: PlayerService?
 
+    var nativeAudio: NativeMusicPlayback?
     var state: PlaybackState = .idle
     var currentTrack: Song?
     var currentEpisode: ArtistEpisode?
@@ -146,7 +147,7 @@ final class PlayerService {
     }
 
     var shouldHostPlaybackInMiniPlayer: Bool {
-        self.isMiniPlayerVisible && !self.isMiniPlayerMiniaturized && !self.showVideo
+        self.nativeAudio == nil && self.isMiniPlayerVisible && !self.isMiniPlayerMiniaturized && !self.showVideo
     }
 
     var isApplyingSmartShuffle: Bool {
@@ -175,10 +176,6 @@ final class PlayerService {
 
     func setVolumeImmediately(_ value: Double) {
         self.transport.setVolume(value)
-    }
-
-    func showAirPlayPicker(at screenPoint: CGPoint? = nil) {
-        self.webPlayer.showAirPlayPicker(at: screenPoint)
     }
 
     func cycleShuffleMode() {

@@ -145,7 +145,11 @@ final class NowPlayingManager {
 
     private func updateClaim() {
         guard let player = self.playerService else { return }
-        let claim = Self.desiredClaim(state: player.state, hasTrack: player.currentTrack != nil, activeVideo: self.activeVideoClaim)
+        let claim: NowPlayingClaim = if player.nativeAudio != nil, self.activeVideoClaim == nil, let track = player.currentTrack {
+            .claim(title: track.title, artist: track.artistsDisplay, playbackState: player.isPlaying ? .playing : .paused)
+        } else {
+            Self.desiredClaim(state: player.state, hasTrack: player.currentTrack != nil, activeVideo: self.activeVideoClaim)
+        }
         self.ownership = Self.apply(claim, to: MPNowPlayingInfoCenter.default(), ownership: self.ownership)
     }
 
@@ -153,6 +157,7 @@ final class NowPlayingManager {
         let observation = UUID()
         self.playbackObservation = observation
         withObservationTracking {
+            _ = self.playerService?.nativeAudio
             _ = self.playerService?.state
             _ = self.playerService?.currentTrack
             _ = self.activeVideoClaim

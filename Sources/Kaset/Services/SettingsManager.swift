@@ -14,7 +14,7 @@ final class SettingsManager {
         case smartShuffleEnabled, smartShuffleSuggestEveryN, smartShuffleBurst, smartShuffleSuggestionsAhead
         case ambientBackdropEnabled, ambientBackdropStyle, popOutVideoOnNavigateAway, autoAdvanceShorts
         case showYouTubeControlsOnVideo, swipeToGoBackEnabled, hiddenPlayerBarControls, hiddenYouTubePlayerBarControls
-        case useLegacyMacOS15UI
+        case useLegacyMacOS15UI, nativeAudioEnabled
 
         var name: String {
             self == .useLegacyMacOS15UI ? "settings.debug.\(rawValue)" : "settings.\(rawValue)"
@@ -107,6 +107,10 @@ final class SettingsManager {
         didSet { self.save(self.mediaControlStyle.rawValue, .mediaControlStyle) }
     }
 
+    var nativeAudioEnabled: Bool {
+        didSet { self.save(self.nativeAudioEnabled, .nativeAudioEnabled) }
+    }
+
     var playbackAudioQuality: PlaybackAudioQuality {
         didSet { self.save(self.playbackAudioQuality.rawValue, .playbackAudioQuality) }
     }
@@ -190,6 +194,7 @@ final class SettingsManager {
         self.contentLanguage = load.raw(.contentLanguage, .system)
         self.defaultLaunchPage = load.raw(.defaultLaunchPage, .home)
         self.mediaControlStyle = load.raw(.mediaControlStyle, .nextPreviousTrack)
+        self.nativeAudioEnabled = load.value(.nativeAudioEnabled, false)
         self.playbackAudioQuality = load.raw(.playbackAudioQuality, .auto)
         self.ambientBackdropStyle = load.raw(.ambientBackdropStyle, AmbientBackdropStyle.soft).nonOff
         self.showNowPlayingNotifications = load.value(.showNowPlayingNotifications, true)

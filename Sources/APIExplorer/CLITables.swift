@@ -155,6 +155,7 @@ enum CommandTable {
             }
             return .continuation(token: arguments[0], endpoint: endpoint)
         },
+        "audio-probe": CommandSpec(1 ... 1, UsageError("Usage: audio-probe <videoId>")) { .audioProbe(videoID: $0[0]) },
         "queue-probe": CommandSpec(1 ... .max, UsageError(
             "Usage: queue-probe <videoId> [playlistId]", "   playlistId defaults to RDAMVM<videoId>, matching YTMusicClient.getRadioQueue"
         )) { .queueProbe(videoID: $0[0], playlistID: $0.at(1)) },

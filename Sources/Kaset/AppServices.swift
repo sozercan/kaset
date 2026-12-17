@@ -40,6 +40,11 @@ struct AppServices {
     }
 
     private func wire() {
+        self.player.transport.nativeQuality = {
+            guard !UITestConfig.isUITestMode, SettingsManager.shared.nativeAudioEnabled,
+                  !EqualizerService.shared.settings.isEnabled else { return nil }
+            return SettingsManager.shared.playbackAudioQuality
+        }
         self.player.setYTMusicClient(self.client)
         self.player.setAuthService(self.auth)
         self.player.setNowPlayingTracklistProvider(self.tracklist)

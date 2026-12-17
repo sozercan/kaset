@@ -736,3 +736,5 @@
 "Installed" = "설치됨";
 "Auto-Advance Shorts" = "Shorts 자동 넘기기";
 "Move to the next Short when the current one ends." = "현재 Shorts가 끝나면 다음 Shorts로 이동합니다.";
+"Native Audio (Experimental)" = "네이티브 오디오(실험적 기능)";
+"Uses guest AAC streams without Premium quality or YouTube history. The equalizer and unsupported tracks use WebKit." = "게스트로 AAC를 재생하며 Premium 음질과 YouTube 기록은 지원하지 않습니다. 이퀄라이저를 켜거나 지원되지 않는 곡을 재생하면 WebKit을 사용합니다.";

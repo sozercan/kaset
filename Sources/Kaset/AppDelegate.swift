@@ -157,8 +157,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     @objc private func systemWillSleep(_: Notification) {
-        if self.playerService?.isPlaying == true {
-            SingletonPlayerWebView.shared.pause()
+        guard let playerService else { return }
+        if playerService.nativeAudio != nil {
+            playerService.transport.pause()
+        } else if playerService.isPlaying {
+            playerService.webPlayer.pause()
         }
     }
 

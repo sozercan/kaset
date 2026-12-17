@@ -29,6 +29,7 @@ let package = Package(
         .executableTarget(
             name: "Kaset",
             dependencies: [
+                "MusicStream",
                 "YouTubeAskCore",
                 .product(name: "Sparkle", package: "Sparkle"),
             ],
@@ -78,7 +79,7 @@ let package = Package(
         ),
         .executableTarget(
             name: "APIExplorer",
-            dependencies: ["YouTubeAskCore"],
+            dependencies: ["YouTubeAskCore", "MusicStream"],
             swiftSettings: [
                 .swiftLanguageMode(.v6),
             ]
@@ -88,6 +89,7 @@ let package = Package(
             dependencies: ["APIExplorer"],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
+        .target(name: "MusicStream"),
         .target(
             name: "YouTubeAskCore",
             swiftSettings: [
@@ -107,7 +109,7 @@ let package = Package(
         ),
         .testTarget(
             name: "KasetTests",
-            dependencies: ["Kaset"],
+            dependencies: ["Kaset", "MusicStream"],
             resources: [
                 .process("Fixtures"),
             ],

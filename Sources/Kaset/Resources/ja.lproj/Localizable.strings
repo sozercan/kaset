@@ -734,3 +734,5 @@
 "Installed" = "インストール済み";
 "Auto-Advance Shorts" = "ショートを自動で次へ";
 "Move to the next Short when the current one ends." = "再生中のショートが終わったら次のショートに移動します。";
+"Native Audio (Experimental)" = "ネイティブオーディオ（実験的）";
+"Uses guest AAC streams without Premium quality or YouTube history. The equalizer and unsupported tracks use WebKit." = "ゲストとして AAC を再生します。Premium 音質と YouTube の履歴は利用できません。イコライザの使用時や非対応の曲では WebKit を使います。";

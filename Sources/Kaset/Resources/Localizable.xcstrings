@@ -36857,6 +36857,112 @@
         }
       }
     },
+    "Native Audio (Experimental)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الصوت الأصلي للنظام (تجريبي)"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Native Audiowiedergabe (experimentell)"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio nativo (experimental)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio natif (expérimental)"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio bawaan (eksperimental)"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio nativo (sperimentale)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ネイティブオーディオ（実験的）"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "네이티브 오디오(실험적 기능)"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Native audio (experimenteel)"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Natywne odtwarzanie dźwięku (eksperymentalne)"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Áudio nativo (experimental)"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Встроенный аудиоплеер (экспериментальный)"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inbyggt ljud (experimentellt)"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yerel ses oynatma (deneysel)"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вбудований аудіопрогравач (експериментальний)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原生音频（实验性）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原生音訊（實驗性）"
+          }
+        }
+      }
+    },
     "Native Interface": {
       "localizations": {
         "ar": {
@@ -72970,6 +73076,112 @@
           "stringUnit": {
             "state": "translated",
             "value": "使用更多儲存空間"
+          }
+        }
+      }
+    },
+    "Uses guest AAC streams without Premium quality or YouTube history. The equalizer and unsupported tracks use WebKit.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يستخدم بث AAC للضيوف بدون جودة Premium أو سجلّ YouTube. يُستخدم WebKit مع معادل الصوت والمقاطع غير المدعومة."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spielt AAC als Gast ohne Premium-Qualität oder YouTube-Verlauf ab. Bei aktivem Equalizer und für nicht unterstützte Titel wird WebKit verwendet."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reproduce AAC como invitado, sin calidad Premium ni historial de YouTube. El ecualizador y las pistas no compatibles usan WebKit."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lit les flux AAC en mode invité, sans qualité Premium ni historique YouTube. WebKit prend le relais si l’égaliseur est activé ou si le titre est incompatible."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Memutar AAC sebagai tamu tanpa kualitas Premium atau histori YouTube. Ekualiser dan lagu yang tidak didukung menggunakan WebKit."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riproduce AAC come ospite senza qualità Premium né cronologia di YouTube. Usa WebKit con l’equalizzatore e per i brani non supportati."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ゲストとして AAC を再生します。Premium 音質と YouTube の履歴は利用できません。イコライザの使用時や非対応の曲では WebKit を使います。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "게스트로 AAC를 재생하며 Premium 음질과 YouTube 기록은 지원하지 않습니다. 이퀄라이저를 켜거나 지원되지 않는 곡을 재생하면 WebKit을 사용합니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speelt AAC af als gast zonder Premium-kwaliteit of YouTube-geschiedenis. Bij gebruik van de equalizer en voor niet-ondersteunde nummers wordt WebKit gebruikt."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Odtwarza AAC jako gość, bez jakości Premium i historii YouTube. Przy włączonym korektorze i dla nieobsługiwanych utworów używa WebKit."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reproduz AAC como visitante, sem qualidade Premium nem histórico do YouTube. Usa WebKit com o equalizador e em faixas incompatíveis."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Воспроизводит AAC в гостевом режиме без качества Premium и истории YouTube. При включённом эквалайзере и для неподдерживаемых треков используется WebKit."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spelar AAC som gäst utan Premium-kvalitet eller YouTube-historik. WebKit används när equalizern är på och för låtar som inte stöds."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AAC akışlarını misafir olarak oynatır. Premium ses kalitesi ve YouTube geçmişi kullanılamaz. Ekolayzır açıkken ve desteklenmeyen parçalarda WebKit kullanılır."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Відтворює AAC у гостьовому режимі без якості Premium та історії YouTube. Коли ввімкнено еквалайзер або трек не підтримується, використовується WebKit."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "以访客身份播放 AAC 音频，不支持 Premium 音质和 YouTube 历史记录。启用均衡器或播放不支持的曲目时使用 WebKit。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "以訪客身分播放 AAC 音訊，不支援 Premium 音質和 YouTube 記錄。啟用等化器或播放不支援的曲目時使用 WebKit。"
           }
         }
       }

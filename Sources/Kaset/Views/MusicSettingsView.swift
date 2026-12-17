@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct MusicSettingsView: View {
+    @Environment(PlayerService.self) private var player
     @State private var settings = SettingsManager.shared
 
     var body: some View {
@@ -19,6 +20,7 @@ struct MusicSettingsView: View {
             }
             self.smartShuffleSection
             Section(String(localized: "Audio")) {
+                self.nativeAudio
                 Picker(String(localized: "Playback Audio Quality"), selection: self.$settings.playbackAudioQuality) {
                     ForEach(SettingsManager.PlaybackAudioQuality.allCases) { Text($0.displayName).tag($0) }
                 }
@@ -34,6 +36,23 @@ struct MusicSettingsView: View {
         .formStyle(.grouped)
         .frame(minWidth: 400, minHeight: 300)
         .localizedNavigationTitle("Music")
+    }
+
+    private var nativeAudio: some View {
+        Toggle(isOn: self.$settings.nativeAudioEnabled) {
+            HStack {
+                Text("Native Audio (Experimental)")
+                if self.settings.nativeAudioEnabled, self.player.binding.load != nil {
+                    Text(verbatim: self.player.nativeAudio == nil ? "WebKit" : "AVFoundation")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            Text("Uses guest AAC streams without Premium quality or YouTube history. The equalizer and unsupported tracks use WebKit.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     private var smartShuffleSection: some View {

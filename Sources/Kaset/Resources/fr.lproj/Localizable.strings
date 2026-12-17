@@ -736,3 +736,5 @@
 "Installed" = "Installée";
 "Auto-Advance Shorts" = "Enchaîner les Shorts automatiquement";
 "Move to the next Short when the current one ends." = "Passe au Short suivant lorsque celui en cours se termine.";
+"Native Audio (Experimental)" = "Audio natif (expérimental)";
+"Uses guest AAC streams without Premium quality or YouTube history. The equalizer and unsupported tracks use WebKit." = "Lit les flux AAC en mode invité, sans qualité Premium ni historique YouTube. WebKit prend le relais si l’égaliseur est activé ou si le titre est incompatible.";

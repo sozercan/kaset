@@ -61,6 +61,7 @@ struct SettingsManagerTests {
         #expect(manager.showNowPlayingNotifications)
         #expect(manager.hapticFeedbackEnabled)
         #expect(!manager.rememberPlaybackSettings)
+        #expect(!manager.nativeAudioEnabled)
         #expect(manager.popOutVideoOnNavigateAway)
         #expect(manager.autoAdvanceShorts)
         #expect(manager.swipeToGoBackEnabled)
@@ -76,13 +77,14 @@ struct SettingsManagerTests {
         "Boolean settings persist under their stable keys and reload",
         arguments: [
             SettingsManager.Key.popOutVideoOnNavigateAway, .autoAdvanceShorts, .swipeToGoBackEnabled,
-            .showYouTubeControlsOnVideo, .keepYouTubeVideoOnTop,
+            .showYouTubeControlsOnVideo, .keepYouTubeVideoOnTop, .nativeAudioEnabled,
         ]
     )
     func booleanPersistence(key: SettingsManager.Key) throws {
         let keyPath: ReferenceWritableKeyPath<SettingsManager, Bool> = switch key {
         case .popOutVideoOnNavigateAway: \.popOutVideoOnNavigateAway
         case .autoAdvanceShorts: \.autoAdvanceShorts
+        case .nativeAudioEnabled: \.nativeAudioEnabled
         case .swipeToGoBackEnabled: \.swipeToGoBackEnabled
         case .showYouTubeControlsOnVideo: \.showYouTubeControlsOnVideo
         default: \.keepYouTubeVideoOnTop

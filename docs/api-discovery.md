@@ -85,7 +85,7 @@ Personal surfaces and mutations remain sign-in-only. Gate or hide UI for:
 - Music: library, history, liked music, add-to-playlist, like/dislike, save/remove from library, account/brand switching.
 - YouTube: subscriptions, history, playlists, liked videos, Watch Later, subscribe/rate/comment mutations.
 
-Do **not** rely on `/player` streaming URLs for guest playback. Signed-out
+The default guest player uses WebKit. Signed-out
 `player` probes for both WEB_REMIX and WEB returned HTTP 200 but
 `playabilityStatus.status = UNPLAYABLE` and no `streamingData`; the browser
 player/WebView remains the correct playback surface.
@@ -838,7 +838,7 @@ _ = try await request("like/removelike", body: body)
 
 | Endpoint | Name | Auth | Notes |
 |----------|------|------|-------|
-| `player` | Player | 🌐 | No direct native-client integration; playback uses WebView. Guest responses can be `UNPLAYABLE` without streaming data |
+| `player` | Player | 🌐 | WebKit by default. The optional [native audio experiment](adr/0058-experimental-native-audio.md) uses a separate guest profile |
 | `get_transcript` | YouTube Transcript | Unverified | Server-issued commands found, but both guest replays returned HTTP 400 on 2026-09-04. Captions are implemented separately |
 
 ---
@@ -850,6 +850,18 @@ _ = try await request("like/removelike", body: body)
 ```swift
 let body = ["videoId": "dQw4w9WgXcQ"]
 ```
+
+**Guest audio probe, 2026-12-16.** The Music web profile returned HTTP 200
+and `UNPLAYABLE` for `dQw4w9WgXcQ`. A signed-out `VISIONOS` 1.02 request to
+`www.youtube.com/youtubei/v1/player` with the same video ID returned `OK`, a
+matching `videoDetails.videoId`, and direct AAC entries in
+`streamingData.adaptiveFormats` (50,152 and 130,677 bits/s). AVFoundation advanced
+on the higher bitrate stream both from the beginning and after seeking near 75%.
+Run `swift run api-explorer audio-probe dQw4w9WgXcQ` to repeat the check. The
+command always runs as a guest, mutes playback and omits media URLs.
+In a separate sample of five Music search audio tracks (`ATV`), guest playback
+required sign-in and exposed no formats. These responses trigger WebKit fallback.
+Availability can vary by track and network.
 
 **Historical response example**: The 2024 probe included streaming data. On
 2026-07-01, guest Music and YouTube requests instead returned `UNPLAYABLE`

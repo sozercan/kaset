@@ -161,6 +161,7 @@ final class PlaybackSessionStore {
         if player.isPlaying || player.state == .loading {
             player.transport.reload(at: position, playing: true)
         } else {
+            player.transport.stopNativeAudio()
             player.binding = .deferred(resumeAt: position)
             if player.state != .ended {
                 player.state = .paused

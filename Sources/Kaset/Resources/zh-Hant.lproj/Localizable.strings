@@ -735,3 +735,5 @@
 "Installed" = "已安裝";
 "Auto-Advance Shorts" = "自動播放下一個 Shorts";
 "Move to the next Short when the current one ends." = "目前的 Shorts 播放結束後跳到下一個。";
+"Native Audio (Experimental)" = "原生音訊（實驗性）";
+"Uses guest AAC streams without Premium quality or YouTube history. The equalizer and unsupported tracks use WebKit." = "以訪客身分播放 AAC 音訊，不支援 Premium 音質和 YouTube 記錄。啟用等化器或播放不支援的曲目時使用 WebKit。";

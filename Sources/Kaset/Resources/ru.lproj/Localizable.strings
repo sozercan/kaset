@@ -736,3 +736,5 @@
 "Installed" = "Установлено";
 "Auto-Advance Shorts" = "Автоматически переключать Shorts";
 "Move to the next Short when the current one ends." = "Переходить к следующему Short, когда текущий закончится.";
+"Native Audio (Experimental)" = "Встроенный аудиоплеер (экспериментальный)";
+"Uses guest AAC streams without Premium quality or YouTube history. The equalizer and unsupported tracks use WebKit." = "Воспроизводит AAC в гостевом режиме без качества Premium и истории YouTube. При включённом эквалайзере и для неподдерживаемых треков используется WebKit.";

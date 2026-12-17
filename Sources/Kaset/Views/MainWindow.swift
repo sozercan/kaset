@@ -104,7 +104,7 @@ struct MainWindow: View {
     }
 
     private var mountsPersistentPlayer: Bool {
-        !self.auth.isCookieRestoreUnavailable && !self.player.shouldHostPlaybackInMiniPlayer && Self.shouldMountPersistentPlayer(
+        self.player.nativeAudio == nil && !self.auth.isCookieRestoreUnavailable && !self.player.shouldHostPlaybackInMiniPlayer && Self.shouldMountPersistentPlayer(
             isLoggedIn: self.auth.state.isLoggedIn,
             pendingVideoId: self.player.pendingPlayVideoId,
             isPendingRestoredLoadDeferred: self.player.isPendingRestoredLoadDeferred,

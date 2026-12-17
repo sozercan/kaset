@@ -1,0 +1,202 @@
+import AVFoundation
+import MusicStream
+import Testing
+@testable import Kaset
+
+@Suite("Experimental native music playback", .serialized, .tags(.service))
+@MainActor
+struct NativeMusicPlaybackTests {
+    private let harness = PlayerHarness()
+    private var player: PlayerService {
+        self.harness.player
+    }
+
+    private func enable() throws -> IsolatedSettings {
+        let settings = try IsolatedSettings()
+        let manager = settings.make()
+        manager.nativeAudioEnabled = true
+        self.player.transport.nativeQuality = { manager.nativeAudioEnabled ? manager.playbackAudioQuality : nil }
+        self.player.volume = 0
+        return settings
+    }
+
+    private func finish(_ settings: IsolatedSettings) {
+        self.player.transport.stop()
+        self.harness.tearDown()
+        settings.tearDown()
+    }
+
+    private func silence(seconds: Int = 3) throws -> URL {
+        let url = URL.temporaryDirectory.appending(path: "kaset-\(UUID().uuidString).wav")
+        let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 44100, channels: 1))
+        let file = try AVAudioFile(forWriting: url, settings: format.settings)
+        let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 44100))
+        buffer.frameLength = buffer.frameCapacity
+        let samples = try #require(buffer.floatChannelData)
+        samples[0].update(repeating: 0, count: Int(buffer.frameLength))
+        for _ in 0 ..< seconds {
+            try file.write(from: buffer)
+        }
+        return url
+    }
+
+    @Test("The guest client sends no credentials and chooses only direct AAC for the requested track")
+    func streams() throws {
+        let request = try MusicStream.request(videoID: "song")
+        #expect(!request.httpShouldHandleCookies)
+        #expect(request.value(forHTTPHeaderField: "Cookie") == nil)
+        #expect(request.value(forHTTPHeaderField: "Authorization") == nil)
+        let mime: JSON = "audio/mp4; codecs=\"mp4a.40.2\""
+        let url: JSON = "https://example.googlevideo.com/test"
+        let formats: JSON = [
+            ["mimeType": mime, "url": url, "bitrate": 50],
+            ["mimeType": mime, "url": url, "bitrate": 130],
+            ["mimeType": mime, "url": "https://example.org/test", "bitrate": 256],
+            ["mimeType": mime, "url": url, "drmFamilies": ["mock"], "bitrate": 320],
+            ["mimeType": "audio/webm", "url": url, "bitrate": 180],
+            ["mimeType": mime, "bitrate": 200],
+        ]
+        var response: [String: JSON] = [
+            "playabilityStatus": ["status": "OK"], "videoDetails": ["videoId": "song", "isLiveContent": false],
+            "streamingData": ["adaptiveFormats": formats],
+        ]
+        let data = try JSON.object(response).data()
+        #expect(try MusicStream.parse(data, videoID: "song", low: false).bitrate == 130)
+        #expect(try MusicStream.parse(data, videoID: "song", low: true).bitrate == 50)
+        #expect(throws: MusicStream.Failure.self) { try MusicStream.parse(data, videoID: "other", low: false) }
+        response["adPlacements"] = [[:]]
+        #expect(throws: MusicStream.Failure.self) { try MusicStream.parse(JSON.object(response).data(), videoID: "song", low: false) }
+    }
+
+    @Test("A failed resolution falls back once, honoring a seek and pause while loading")
+    func fallback() async throws {
+        let settings = try self.enable()
+        defer { self.finish(settings) }
+        let response: JSON = ["playabilityStatus": ["status": "LOGIN_REQUIRED"]]
+        let data = try response.data()
+        #expect(throws: MusicStream.Failure.signInRequired) { try MusicStream.parse(data, videoID: "a", low: false) }
+        self.player.transport.resolveAudio = { id, low in try MusicStream.parse(data, videoID: id, low: low).url }
+        await self.player.play(videoId: "a")
+        let token = self.harness.load?.token
+        self.player.transport.pause()
+        await self.player.seek(to: 17)
+        #expect(await eventually { self.harness.web.loads.count == 1 })
+        let load = try #require(self.harness.web.loads.first)
+        #expect(load.token != token)
+        #expect(load.startAt == 17)
+        #expect(!load.wantsPlayback)
+        #expect(self.player.nativeAudio == nil)
+    }
+
+    @Test("Native playback uses the actual audio clock, skips stale web events and returns to WebKit for video")
+    func controls() async throws {
+        let settings = try self.enable()
+        defer { self.finish(settings) }
+        let url = try self.silence(seconds: 10)
+        defer { try? FileManager.default.removeItem(at: url) }
+        self.player.transport.resolveAudio = { _, _ in url }
+        await self.player.play(videoId: "a")
+        let audio = try #require(self.player.nativeAudio)
+        self.harness.confirm("other", progress: 300)
+        #expect(await eventually(timeout: .seconds(5)) { self.player.isPlaying && self.player.progress > 0 })
+        #expect(abs(self.player.duration - 10) < 0.1)
+        self.player.transport.pause()
+        await self.player.seek(to: 4)
+        self.player.transport.setVolume(0.2)
+        #expect(audio.engine.volume == 0.2)
+        #expect(await eventually { abs(audio.engine.currentTime().seconds - 4) < 0.1 })
+        #expect(self.harness.web.loads.isEmpty)
+        self.player.showVideo = true
+        self.player.transport.syncVideoRecording()
+        #expect(self.player.nativeAudio == nil)
+        #expect(audio.engine.items().isEmpty)
+        let load = try #require(self.harness.web.loads.first)
+        #expect(abs(load.startAt - 4) < 0.1)
+        #expect(!load.wantsPlayback)
+    }
+
+    @Test("Replacing the next entry discards prefetch and the real item end advances to the new entry")
+    func handoff() async throws {
+        let settings = try self.enable()
+        defer { self.finish(settings) }
+        let url = try self.silence()
+        defer { try? FileManager.default.removeItem(at: url) }
+        var ids: [String] = []
+        self.player.transport.resolveAudio = { id, _ in
+            ids.append(id)
+            return url
+        }
+        await self.player.playQueue(PlayerHarness.songs("a", "b", "c"), startingAt: 0)
+        let audio = try #require(self.player.nativeAudio)
+        #expect(await eventually(timeout: .seconds(5)) { audio.engine.items().count == 2 })
+        self.player.queueEditor.commit { $0 = PlaybackQueue(entries: [$0.entries[0], $0.entries[2]]) }
+        #expect(await eventually { ids == ["a", "b", "c"] && audio.engine.items().count == 2 })
+        let prepared = try #require(audio.engine.items().last)
+        await self.player.seek(to: 2.2)
+        #expect(await eventually(timeout: .seconds(5)) { self.player.currentTrack?.videoId == "c" && self.player.isPlaying })
+        #expect(audio.engine.currentItem === prepared)
+        #expect(self.player.currentIndex == 1)
+        #expect(ids == ["a", "b", "c"])
+        #expect(self.harness.web.loads.isEmpty)
+    }
+
+    @Test("An ended native song can replay and switching the experiment off preserves playback position")
+    func replayAndDisable() async throws {
+        let settings = try self.enable()
+        defer { self.finish(settings) }
+        let url = try self.silence()
+        defer { try? FileManager.default.removeItem(at: url) }
+        self.player.transport.resolveAudio = { _, _ in url }
+        await self.player.play(videoId: "a")
+        #expect(await eventually(timeout: .seconds(5)) { self.player.isPlaying })
+        await self.player.seek(to: 2.2)
+        #expect(await eventually(timeout: .seconds(5)) { self.player.state == .ended })
+        await self.player.resume()
+        #expect(await eventually { self.player.isPlaying && self.player.progress > 0 && self.player.progress < 2 })
+        let position = self.player.progress
+        self.player.transport.nativeQuality = { nil }
+        self.player.audioPreferenceChanged()
+        let fallback = try #require(self.harness.web.loads.first)
+        #expect(fallback.startAt == position)
+        #expect(fallback.wantsPlayback)
+        #expect(self.player.nativeAudio == nil)
+    }
+
+    @Test("WebKit remains the default and an explicit video request never resolves guest audio")
+    func optIn() async {
+        defer { self.harness.tearDown() }
+        var resolved = false
+        self.player.transport.resolveAudio = { _, _ in
+            resolved = true
+            throw URLError(.resourceUnavailable)
+        }
+        await self.player.play(videoId: "a")
+        #expect(self.harness.web.loads.first?.videoId == "a")
+        self.player.transport.nativeQuality = { .auto }
+        self.player.showVideo = true
+        self.player.presentation.videoWindowDidOpen()
+        await self.player.play(videoId: "b")
+        #expect(self.harness.web.loads.last?.videoId == "b")
+        #expect(self.player.nativeAudio == nil)
+        #expect(!resolved)
+    }
+
+    @Test("An obsolete failed load cannot replace the current item or restart after stop")
+    func cancellation() async throws {
+        let settings = try self.enable()
+        defer { self.finish(settings) }
+        self.player.transport.resolveAudio = { _, _ in
+            try await Task.sleep(for: .seconds(5))
+            throw URLError(.cancelled)
+        }
+        await self.player.play(videoId: "a")
+        await Task.yield()
+        await self.player.play(videoId: "b")
+        await Task.yield()
+        self.player.transport.stop()
+        await Task.yield()
+        #expect(self.harness.web.loads.isEmpty)
+        #expect(self.player.nativeAudio == nil)
+        #expect(self.player.state == .idle)
+    }
+}
