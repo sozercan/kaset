@@ -11,11 +11,15 @@ struct NativeTrackTransitionTests {
         self.harness.player
     }
 
-    private func start(_ style: NativeTrackTransition.Style, songs: [Song], url: URL) async throws -> NativeMusicPlayback {
+    private func configure(_ style: NativeTrackTransition.Style, url: URL) {
         self.player.volume = 0
         self.player.transport.nativeQuality = { .auto }
         self.player.transport.nativeTransition = { NativeTrackTransition(style: style, seconds: 2) }
         self.player.transport.resolveAudio = { _, _ in url }
+    }
+
+    private func start(_ style: NativeTrackTransition.Style, songs: [Song], url: URL) async throws -> NativeMusicPlayback {
+        self.configure(style, url: url)
         await self.player.playQueue(songs, startingAt: 0)
         let audio = try #require(self.player.nativeAudio)
         try #require(await eventually(timeout: .seconds(5)) { self.player.isPlaying && audio.prepared != nil })
@@ -120,6 +124,27 @@ struct NativeTrackTransitionTests {
         #expect(self.harness.web.loads.isEmpty)
     }
 
+    @Test("A playlist page replaces the Repeat All wraparound before loading finishes", arguments: [NativeTrackTransition.Style.gapless, .linear])
+    func appendDuringRepeatAll(style: NativeTrackTransition.Style) async throws {
+        let url = try TestFixtures.makeSilentAudio(seconds: 8)
+        defer { self.stop(url) }
+        self.configure(style, url: url)
+        self.player.repeatMode = .all
+        let token = try #require(await self.player.playQueue(
+            PlayerHarness.songs("a", "b"), startingAt: 1, deferringSmartShuffleFill: true, intent: self.player.beginMusicPlaybackIntent()
+        ))
+        let audio = try #require(self.player.nativeAudio)
+        try #require(await eventually { audio.prepared?.target.videoID == "a" })
+        self.player.queueLoader.appendOriginalTracks(PlayerHarness.songs("c"))
+        try #require(await eventually { audio.prepared?.target.videoID == "c" })
+        let next = try #require(audio.prepared?.item)
+        await self.player.queueLoader.endQueueLoading(token)
+        await self.player.next()
+        #expect(audio.engine.currentItem === next)
+        #expect(self.player.currentTrack?.videoId == "c")
+        #expect(self.harness.web.loads.isEmpty)
+    }
+
     @Test("Changing repeat or transition style removes the old automatic successor")
     func changeTransition() async throws {
         let url = try TestFixtures.makeSilentAudio(seconds: 8)
@@ -140,7 +165,9 @@ struct NativeTrackTransitionTests {
         #expect(incoming.currentItem == nil)
         #expect(audio.engine.actionAtItemEnd == .advance)
     }
+}
 
+extension NativeTrackTransitionTests {
     @Test("Overlap survives a duration change and pause, then promotes without restarting", arguments: [NativeTrackTransition.Style.linear, .smooth])
     func crossfade(style: NativeTrackTransition.Style) async throws {
         let url = try TestFixtures.makeSilentAudio(seconds: 6)
