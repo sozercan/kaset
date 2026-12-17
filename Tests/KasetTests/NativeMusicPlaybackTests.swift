@@ -216,6 +216,9 @@ extension NativeMusicPlaybackTests {
         #expect(fallback.startAt == position)
         #expect(fallback.wantsPlayback)
         #expect(self.player.nativeAudio == nil)
+        #expect(self.player.lyricsTimeline.clock.anchor?.isAdvancing == false)
+        self.harness.confirm(progress: position)
+        #expect(self.player.lyricsTimeline.clock.anchor?.isAdvancing == true)
     }
 }
 

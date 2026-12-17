@@ -70,6 +70,7 @@ final class NativeMusicPlayback: MusicOutput {
     func stop() {
         self.cancelTasks()
         self.engine.pause()
+        self.player?.lyricsTimeline.holdPosition(at: .now)
         self.engine.removeAllItems()
     }
 
