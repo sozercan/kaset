@@ -8,8 +8,8 @@ struct DeepColorMeshState: Equatable {
     var settle: Float
     var speed: Double
 
-    init(theme: DeepColorTheme) {
-        self.mesh = theme.mesh.map(Self.vector)
+    init(theme: DeepColorTheme, frame: ArtworkPalette? = nil) {
+        self.mesh = (frame.map(theme.liveMesh) ?? theme.mesh).map(Self.vector)
         self.base = Self.vector(theme.base)
         self.base.w = Float(theme.motion.relief)
         self.speed = theme.motion.speed
@@ -95,8 +95,8 @@ final class DeepColorMeshView: NSView {
         nil
     }
 
-    func show(_ theme: DeepColorTheme) {
-        let target = DeepColorMeshState(theme: theme)
+    func show(_ theme: DeepColorTheme, frame: ArtworkPalette?) {
+        let target = DeepColorMeshState(theme: theme, frame: frame)
         guard target != self.transition?.to else { return }
         let now = CACurrentMediaTime()
         let current = self.transition?.state(at: now) ?? target

@@ -8,7 +8,7 @@ final class YouTubeVideoOptions {
 
     private(set) var media = YouTubeMediaOptions()
     private(set) var userPinnedQuality: String?
-    private(set) var storyboardSpec: String?
+    private(set) var storyboard: StoryboardSheet?
     private(set) var rating = YouTubeRating.none
     private(set) var isInWatchLater = false
     private(set) var chapters: [YouTubeChapter] = []
@@ -36,7 +36,7 @@ final class YouTubeVideoOptions {
         self.videoId = videoId
         self.media = YouTubeMediaOptions()
         self.userPinnedQuality = nil
-        self.storyboardSpec = nil
+        self.storyboard = nil
         self.storyboardVideoId = nil
         self.rating = .none
         self.isInWatchLater = false
@@ -79,13 +79,13 @@ final class YouTubeVideoOptions {
     func refreshStoryboardIfNeeded() {
         guard let videoId = self.videoId, self.storyboardVideoId != videoId else { return }
         self.storyboardVideoId = videoId
-        self.storyboardSpec = nil
+        self.storyboard = nil
         self.storyboardTask = Task { [controller] in
             for attempt in 1 ... 3 {
                 let spec = await controller.storyboardSpec(expectedVideoId: videoId)
                 guard !Task.isCancelled else { return }
                 if let spec {
-                    self.storyboardSpec = spec
+                    self.storyboard = StoryboardSheet(spec: spec)
                     return
                 }
                 guard attempt < 3 else { return }

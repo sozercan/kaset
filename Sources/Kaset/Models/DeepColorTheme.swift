@@ -78,6 +78,25 @@ struct DeepColorTheme: Equatable {
         self.onAccent = tones.onAccent(palette.lead).readable(on: accent, ratio: 4.5)
     }
 
+    func liveMesh(_ frame: ArtworkPalette) -> [OKLabColor] {
+        let colors = Self.arrange(frame.swatches.map { $0.color.harmonized(with: frame.lead) })
+        let isDark = self.primary.luminance > self.base.luminance
+        let limit = self.textBackgrounds.map(\.luminance)
+        let boundary = (isDark ? limit.max() : limit.min()) ?? self.base.luminance
+        return zip(self.mesh, colors).map { original, sample in
+            var lightness = original.lightness
+            for _ in 0 ..< 8 {
+                let color = sample.toned(lightness: lightness, chroma: min(sample.chroma, 0.155))
+                let backgrounds = Self.textBackgrounds(mesh: [color], base: self.base, surface: self.surface, relief: self.motion.relief, isDark: isDark)
+                if backgrounds.allSatisfy({ isDark ? $0.luminance <= boundary : $0.luminance >= boundary }) {
+                    return color
+                }
+                lightness += isDark ? -0.01 : 0.01
+            }
+            return original
+        }
+    }
+
     var settle: Double {
         self.depth == .immersive ? 0.82 : 0.45
     }

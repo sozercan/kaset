@@ -61,17 +61,23 @@ extension View {
 }
 
 private struct DeepColorBackdrop: View {
-    let isFlowing: Bool
+    let style: ColorMatchStyle
+    let subject: DeepColorSubject
 
     @Environment(\.deepColorTheme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @State private var isLowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
 
     var body: some View {
         ZStack {
             if let theme {
-                DeepColorMesh(theme: theme, isFlowing: self.isFlowing && !self.reduceMotion && !self.isLowPower)
-                    .transition(.opacity)
+                let style = self.style.effective(reduceMotion: self.reduceMotion, lowPower: self.isLowPower, reduceTransparency: self.reduceTransparency)
+                if style == .live, self.subject == .window(.video) {
+                    LiveVideoMesh(theme: theme)
+                } else {
+                    DeepColorMesh(theme: theme, isFlowing: style == .animated)
+                }
             }
         }
         .accessibilityHidden(true)
@@ -82,9 +88,10 @@ private struct DeepColorBackdrop: View {
     }
 }
 
-private struct DeepColorMesh: NSViewRepresentable {
+struct DeepColorMesh: NSViewRepresentable, Equatable {
     let theme: DeepColorTheme
     let isFlowing: Bool
+    var frame: ArtworkPalette?
 
     func makeNSView(context _: Context) -> DeepColorMeshView {
         DeepColorMeshView()
@@ -92,7 +99,7 @@ private struct DeepColorMesh: NSViewRepresentable {
 
     func updateNSView(_ view: DeepColorMeshView, context _: Context) {
         view.isFlowing = self.isFlowing
-        view.show(self.theme)
+        view.show(self.theme, frame: self.frame)
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, nsView _: DeepColorMeshView, context _: Context) -> CGSize? {
@@ -119,7 +126,9 @@ private struct DeepColorScope: ViewModifier {
         let request = self.request
         let service = self.subject.service
         content
-            .background { DeepColorBackdrop(isFlowing: self.settings.animatesBackground && !self.isCovered).ignoresSafeArea() }
+            .background {
+                DeepColorBackdrop(style: self.isCovered ? .still : self.settings.backgroundStyle, subject: self.subject).ignoresSafeArea()
+            }
             .environment(service)
             .environment(\.deepColorTheme, theme)
             .environment(\.colorScheme, theme == nil ? self.colorScheme : self.themeScheme)

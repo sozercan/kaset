@@ -1,6 +1,7 @@
+import CoreGraphics
 import Foundation
 
-struct StoryboardSheet {
+struct StoryboardSheet: Equatable {
     let sheetURLs: [URL]
     private let cols: Int
     private let rows: Int
@@ -37,6 +38,28 @@ struct StoryboardSheet {
         self.cols = cols
         self.rows = rows
         self.frameCount = frameCount
+    }
+
+    func frame(at fraction: Double) -> Frame? {
+        guard fraction.isFinite else { return nil }
+        let index = min(Int(max(0, min(fraction, 1)) * Double(self.frameCount)), self.frameCount - 1)
+        let perSheet = self.cols * self.rows
+        let sheetIndex = index / perSheet
+        guard let url = self.sheetURLs[safe: sheetIndex] else { return nil }
+        return Frame(url: url, sheet: self, sheetIndex: sheetIndex, cellIndex: index % perSheet)
+    }
+
+    struct Frame: Equatable {
+        let url: URL
+        let sheet: StoryboardSheet
+        let sheetIndex: Int
+        let cellIndex: Int
+
+        func crop(_ image: CGImage) -> CGImage? {
+            let rects = self.sheet.cellRects(forSheetAt: self.sheetIndex, pixelWidth: image.width, height: image.height)
+            guard let rect = rects[safe: self.cellIndex] else { return nil }
+            return image.cropping(to: rect)
+        }
     }
 
     func cellRects(forSheetAt sheetIndex: Int, pixelWidth width: Int, height: Int) -> [CGRect] {

@@ -3,8 +3,6 @@
 
 "%lld songs" = "%lld곡";
 "%lld songs listened today" = "오늘 %lld곡 감상";
-"\"Live\" shifts the colors as the video plays; the others stay constant" = "\"실시간\"은 비디오 재생에 따라 색상이 변하고, 다른 옵션은 고정됩니다";
-"A soft color glow drawn from the video plays behind the player. Applies to YouTube videos, not Music." = "비디오에서 가져온 부드러운 색상 빛이 플레이어 뒤에 표시됩니다. YouTube 동영상에만 적용되며 Music에는 적용되지 않습니다.";
 "About" = "정보";
 "About Extensions" = "확장 프로그램 정보";
 "Access your playlists and liked songs" = "재생목록과 좋아요 표시한 노래에 액세스하세요";
@@ -30,12 +28,10 @@
 "All" = "전체";
 "All Episodes" = "전체 에피소드";
 "Ambient" = "앰비언트";
-"Ambient Backdrop" = "앰비언트 배경";
-"Ambient backdrop style (developer)" = "앰비언트 배경 스타일(개발자)";
-"Ambient Color Backdrop" = "앰비언트 색상 배경";
 "An unknown error occurred" = "알 수 없는 오류가 발생했습니다";
 "Analyzing playlist..." = "재생목록 분석 중...";
 "Analyzing..." = "분석 중...";
+"Animated" = "애니메이션";
 "Apple Intelligence" = "Apple Intelligence";
 "Apple Intelligence & Siri Settings" = "Apple Intelligence 및 Siri 설정";
 "Apple Intelligence is currently unavailable." = "Apple Intelligence를 현재 사용할 수 없습니다.";
@@ -55,8 +51,8 @@
 "Automatically check for updates" = "자동으로 업데이트 확인";
 "Available" = "사용 가능";
 "Back 30 seconds" = "30초 뒤로";
-"Background Animation" = "배경 애니메이션";
 "Background Playback" = "백그라운드 재생";
+"Background Style" = "배경 스타일";
 "Bands" = "밴드";
 "Bass Booster" = "베이스 부스터";
 "Bass Reducer" = "베이스 리듀서";
@@ -141,7 +137,6 @@
 "E" = "E";
 "Gradually blurs content under the page title and behind the player" = "페이지 제목 아래와 플레이어 뒤의 콘텐츠를 점차 흐리게 합니다";
 "Home Background" = "홈 배경";
-"Keeps the background colors moving slowly. Turn off to save energy." = "배경 색상이 천천히 움직입니다. 에너지를 절약하려면 끄세요.";
 "Not supported by this version of macOS" = "이 macOS 버전에서는 지원되지 않습니다";
 "Number %lld, %@" = "%1$lld위, %2$@";
 "Progressive Blur" = "점진적 흐림 효과";
@@ -189,7 +184,6 @@
 "Gaming" = "게임";
 "General" = "일반";
 "GitHub" = "GitHub";
-"Glow" = "빛남";
 "Go to Album" = "앨범으로 이동";
 "Go to Artist" = "아티스트로 이동";
 "Guest Mode" = "게스트 모드";
@@ -249,8 +243,8 @@
 "Liked Videos" = "좋아요 표시한 동영상";
 "Listening History" = "감상 기록";
 "LIVE" = "실시간";
+"Live follows YouTube video colors and uses artwork for music." = "라이브 모드는 YouTube 동영상의 색상을 따르며 음악에는 앨범 아트를 사용합니다.";
 "Live" = "실시간";
-"Live (follows video)" = "실시간(비디오에 따라 변경)";
 "Live stream" = "실시간 스트림";
 "Load More" = "더 보기";
 "Loading account" = "계정 불러오는 중";
@@ -438,7 +432,6 @@
 "Shorts" = "Shorts";
 "Shorts from your feed appear here." = "피드의 Shorts가 여기에 표시됩니다.";
 "Show a notification when a new track starts playing" = "새 트랙이 재생되기 시작하면 알림 표시";
-"Show a soft color glow, drawn from the video, behind the player" = "비디오에서 가져온 부드러운 색상 빛을 플레이어 뒤에 표시";
 "Show All" = "모두 표시";
 "Show All Controls" = "모든 컨트롤 표시";
 "Show Controls on Video" = "비디오 위에 컨트롤 표시";
@@ -469,7 +462,6 @@
 "Small Speakers" = "소형 스피커";
 "Smart" = "스마트";
 "Smart Shuffle" = "스마트 셔플";
-"Soft" = "부드럽게";
 "Software Update" = "소프트웨어 업데이트";
 "Song" = "노래";
 "Songs" = "노래";
@@ -478,8 +470,8 @@
 "Spoken Word" = "스포큰 워드";
 "Sports" = "스포츠";
 "Start Radio" = "라디오 시작";
+"Static" = "고정";
 "Storage" = "저장 공간";
-"Style" = "스타일";
 "Subscribe" = "구독";
 "Subscribe %@" = "구독 %@";
 "Subscribe to podcasts on YouTube Music to see them here." = "여기에서 보려면 YouTube Music에서 팟캐스트를 구독하세요.";

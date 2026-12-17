@@ -1,10 +1,8 @@
 "Ad" = "广告";
 "Advertisement" = "广告";
 
-"\"Live\" shifts the colors as the video plays; the others stay constant" = "“实时”会随视频播放变换颜色，其他样式则保持不变";
 "%lld songs" = "%lld 首歌曲";
 "%lld songs listened today" = "今日已听 %lld 首歌曲";
-"A soft color glow drawn from the video plays behind the player. Applies to YouTube videos, not Music." = "播放器背后会显示取自视频的柔和光晕。仅适用于 YouTube 视频，不适用于音乐。";
 "AI responses follow your system language settings." = "AI 回复会遵循你的系统语言设置。";
 "About" = "关于";
 "About Extensions" = "关于扩展";
@@ -30,12 +28,10 @@
 "All" = "全部";
 "All Episodes" = "全部单集";
 "Ambient" = "氛围";
-"Ambient Backdrop" = "环境光背景";
-"Ambient Color Backdrop" = "环境色背景";
-"Ambient backdrop style (developer)" = "环境光背景样式（开发者）";
 "An unknown error occurred" = "发生未知错误";
 "Analyzing playlist..." = "正在分析播放列表…";
 "Analyzing..." = "正在分析…";
+"Animated" = "动态";
 "Apple Intelligence" = "Apple Intelligence";
 "Apple Intelligence & Siri Settings" = "Apple Intelligence 与 Siri 设置";
 "Apple Intelligence is currently unavailable." = "Apple Intelligence 当前不可用。";
@@ -61,8 +57,8 @@
 "Automatically check for updates" = "自动检查更新";
 "Available" = "可用";
 "Back 30 seconds" = "后退 30 秒";
-"Background Animation" = "背景动画";
 "Background Playback" = "后台播放";
+"Background Style" = "背景样式";
 "Bands" = "频段";
 "Bass Booster" = "低音增强";
 "Bass Reducer" = "低音削减";
@@ -189,7 +185,6 @@
 "Gaming" = "游戏";
 "General" = "通用";
 "GitHub" = "GitHub";
-"Glow" = "光晕";
 "Go to Album" = "前往专辑";
 "Go to Artist" = "前往艺人";
 "Gradually blurs content under the page title and behind the player" = "逐渐模糊页面标题下方和播放器后方的内容";
@@ -223,7 +218,6 @@
 "Kaset can't access its own audio output. Open System Settings → Privacy & Security → Screen & System Audio Recording and enable Kaset, then toggle the equalizer on again." = "Kaset 无法访问自身的音频输出。请打开“系统设置 → 隐私与安全性 → 屏幕与系统音频录制”并启用 Kaset，然后重新打开均衡器。";
 "Kaset could not remove saved sign-in data. Try signing out again before quitting." = "Kaset 无法移除已保存的登录数据。请在退出前重新尝试退出登录。";
 "Kaset could not safely clear saved sign-in data. Retry before signing in again." = "Kaset 无法安全地清除已保存的登录数据。请重试后再登录。";
-"Keeps the background colors moving slowly. Turn off to save energy." = "让背景颜色缓慢流动。关闭可节省电量。";
 "Not supported by this version of macOS" = "此版本的 macOS 不支持";
 "Number %lld, %@" = "第 %1$lld 名，%2$@";
 "Playback speed" = "播放速度";
@@ -255,8 +249,8 @@
 "Liked Music" = "喜欢的音乐";
 "Liked Videos" = "喜欢的视频";
 "Listening History" = "收听记录";
+"Live follows YouTube video colors and uses artwork for music." = "实时模式跟随 YouTube 视频的色彩变化，播放音乐时使用封面。";
 "Live" = "实时";
-"Live (follows video)" = "实时（跟随视频）";
 "Live stream" = "直播";
 "Load More" = "加载更多";
 "Loading Playlists…" = "正在加载播放列表…";
@@ -458,7 +452,6 @@
 "Show Now Playing Notifications" = "显示正在播放通知";
 "Show Regular Mini Player" = "显示标准迷你播放器";
 "Show a notification when a new track starts playing" = "开始播放新曲目时显示通知";
-"Show a soft color glow, drawn from the video, behind the player" = "在播放器背后显示取自视频的柔和光晕";
 "Show more comments" = "显示更多评论";
 "Show romanized text (romaji, pinyin, etc.) below non-Latin lyrics" = "在非拉丁文歌词下方显示罗马音转写（罗马字、拼音等）";
 "Showing" = "正在显示";
@@ -482,7 +475,6 @@
 "Small Speakers" = "小型扬声器";
 "Smart" = "智能";
 "Smart Shuffle" = "智能随机播放";
-"Soft" = "柔和";
 "Software Update" = "软件更新";
 "Song" = "歌曲";
 "Songs" = "歌曲";
@@ -491,8 +483,8 @@
 "Sports" = "体育";
 "Start Radio" = "开始播放电台";
 "Start a new chat to continue." = "请新建对话以继续。";
+"Static" = "静态";
 "Storage" = "存储";
-"Style" = "样式";
 "Subscribe" = "订阅";
 "Subscribe %@" = "订阅 %@";
 "Subscribe to podcasts on YouTube Music to see them here." = "在 YouTube Music 上订阅播客后，即可在此查看。";

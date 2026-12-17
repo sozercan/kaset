@@ -118,6 +118,29 @@ struct DeepColorTests {
         }
     }
 
+    @Test("Live video recolors the mesh and keeps the thumbnail controls readable", arguments: [ColorScheme.dark, .light])
+    func liveMesh(scheme: ColorScheme) throws {
+        let frame = try #require(ArtworkPalette(swatches: [.init(color: Self.red, share: 1)]))
+        for original in [Self.white, Self.gray, Self.yellow, Self.navy] {
+            let thumbnail = try #require(ArtworkPalette(swatches: [.init(color: original, share: 1)]))
+            let theme = DeepColorTheme(palette: thumbnail, depth: .immersive, colorScheme: scheme)
+            let live = DeepColorMeshState(theme: theme, frame: frame)
+            let initial = DeepColorMeshState(theme: theme)
+            #expect(live.base == initial.base)
+            #expect(live.mesh != initial.mesh)
+            for color in theme.liveMesh(frame) {
+                let scale = scheme == .dark ? 1 + theme.motion.relief : 1 - theme.motion.relief
+                let peak = color.toned(lightness: color.lightness * scale, chroma: color.chroma)
+                for background in [peak, peak.mixed(with: theme.surface, amount: DeepColorTheme.surfaceOpacity)] {
+                    #expect(theme.primary.contrast(with: background) >= 6)
+                    #expect(theme.accent.contrast(with: background) >= 4.5)
+                    #expect(theme.secondary.contrast(with: background) >= 4.5)
+                    #expect(theme.tertiary.contrast(with: background) >= 4.5)
+                }
+            }
+        }
+    }
+
     @Test("Transparent artwork has no palette and black artwork keeps one")
     func transparency() async throws {
         #expect(await ArtworkPalette.extract(from: Self.image(alpha: 0)) == nil)
@@ -197,7 +220,7 @@ struct AppearanceOptionTests {
         let defaults = try #require(UserDefaults(suiteName: name))
         defer { defaults.removePersistentDomain(forName: name) }
         let options: [ReferenceWritableKeyPath<SettingsManager, Bool>] = [
-            \.deepColorMatchEnabled, \.matchesHomeBackground, \.animatesBackground, \.progressiveBlurEnabled,
+            \.deepColorMatchEnabled, \.matchesHomeBackground, \.progressiveBlurEnabled,
         ]
         let manager = SettingsManager(defaults: defaults, applyLocalization: { _ = $0 })
         #expect(options.allSatisfy { !manager[keyPath: $0] })

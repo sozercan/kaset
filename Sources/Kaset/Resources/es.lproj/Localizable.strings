@@ -3,8 +3,6 @@
 
 "%lld songs" = "%lld canciones";
 "%lld songs listened today" = "%lld canciones escuchadas hoy";
-"\"Live\" shifts the colors as the video plays; the others stay constant" = "\"En vivo\" cambia los colores a medida que se reproduce el video; los demás permanecen constantes";
-"A soft color glow drawn from the video plays behind the player. Applies to YouTube videos, not Music." = "Muestra detrás del reproductor un suave resplandor de color extraído del video. Se aplica a videos de YouTube, no a Music.";
 "About" = "Acerca de";
 "About Extensions" = "Acerca de las extensiones";
 "Access your playlists and liked songs" = "Accede a tus playlists y a tus canciones marcadas con Me gusta";
@@ -30,12 +28,10 @@
 "All" = "Todo";
 "All Episodes" = "Todos los episodios";
 "Ambient" = "Ambiental";
-"Ambient Backdrop" = "Fondo ambiental";
-"Ambient backdrop style (developer)" = "Estilo del fondo ambiental (desarrollador)";
-"Ambient Color Backdrop" = "Fondo de color ambiental";
 "An unknown error occurred" = "Se produjo un error desconocido";
 "Analyzing playlist..." = "Analizando playlist…";
 "Analyzing..." = "Analizando…";
+"Animated" = "Animado";
 "Apple Intelligence" = "Apple Intelligence";
 "Apple Intelligence & Siri Settings" = "Configuración de Apple Intelligence y Siri";
 "Apple Intelligence is currently unavailable." = "Apple Intelligence no está disponible en este momento.";
@@ -55,8 +51,8 @@
 "Automatically check for updates" = "Buscar actualizaciones automáticamente";
 "Available" = "Disponible";
 "Back 30 seconds" = "Retroceder 30 segundos";
-"Background Animation" = "Animación del fondo";
 "Background Playback" = "Reproducción en segundo plano";
+"Background Style" = "Estilo de fondo";
 "Bands" = "Bandas";
 "Bass Booster" = "Refuerzo de graves";
 "Bass Reducer" = "Reducción de graves";
@@ -141,7 +137,6 @@
 "E" = "E";
 "Gradually blurs content under the page title and behind the player" = "Desenfoca gradualmente el contenido bajo el título de la página y detrás del reproductor";
 "Home Background" = "Fondo de Inicio";
-"Keeps the background colors moving slowly. Turn off to save energy." = "Mantiene los colores del fondo en movimiento lento. Desactívalo para ahorrar energía.";
 "Not supported by this version of macOS" = "No compatible con esta versión de macOS";
 "Number %lld, %@" = "Número %1$lld, %2$@";
 "Progressive Blur" = "Desenfoque progresivo";
@@ -189,7 +184,6 @@
 "Gaming" = "Juegos";
 "General" = "General";
 "GitHub" = "GitHub";
-"Glow" = "Brillo";
 "Go to Album" = "Ir al álbum";
 "Go to Artist" = "Ir al artista";
 "Guest Mode" = "Modo Invitado";
@@ -249,8 +243,8 @@
 "Liked Videos" = "Videos que me gustan";
 "Listening History" = "Historial de escucha";
 "LIVE" = "EN VIVO";
+"Live follows YouTube video colors and uses artwork for music." = "«En vivo» sigue los colores del vídeo de YouTube y usa la portada para la música.";
 "Live" = "En vivo";
-"Live (follows video)" = "En vivo (sigue el video)";
 "Live stream" = "Transmisión en vivo";
 "Load More" = "Cargar más";
 "Loading account" = "Cargando cuenta";
@@ -438,7 +432,6 @@
 "Shorts" = "Shorts";
 "Shorts from your feed appear here." = "Aquí aparecen los Shorts de tu feed.";
 "Show a notification when a new track starts playing" = "Mostrar una notificación cuando empiece a reproducirse una nueva pista";
-"Show a soft color glow, drawn from the video, behind the player" = "Mostrar detrás del reproductor un suave resplandor de color extraído del video";
 "Show All" = "Mostrar todo";
 "Show All Controls" = "Mostrar todos los controles";
 "Show Controls on Video" = "Mostrar controles sobre el video";
@@ -469,7 +462,6 @@
 "Small Speakers" = "Altavoces pequeños";
 "Smart" = "Inteligente";
 "Smart Shuffle" = "Aleatorio inteligente";
-"Soft" = "Suave";
 "Software Update" = "Actualización de software";
 "Song" = "Canción";
 "Songs" = "Canciones";
@@ -478,8 +470,8 @@
 "Spoken Word" = "Palabra hablada";
 "Sports" = "Deportes";
 "Start Radio" = "Iniciar radio";
+"Static" = "Estático";
 "Storage" = "Almacenamiento";
-"Style" = "Estilo";
 "Subscribe" = "Suscribirse";
 "Subscribe %@" = "Suscribirse a %@";
 "Subscribe to podcasts on YouTube Music to see them here." = "Suscríbete a podcasts en YouTube Music para verlos aquí.";

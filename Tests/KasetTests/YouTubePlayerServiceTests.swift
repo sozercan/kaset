@@ -303,11 +303,11 @@ struct YouTubePlayerServiceTests {
 
     @Test("Storyboards are fetched once per video")
     func storyboardOncePerVideo() async throws {
-        self.controller.storyboard = "spec"
+        self.controller.storyboard = "https://i.ytimg.com/sb/a/$N.jpg?sqp=T|48#27#100#10#10#0#default#SIGH"
         self.playLive("a")
         self.sut.options.refreshStoryboardIfNeeded()
         self.sut.options.refreshStoryboardIfNeeded()
-        try await waitUntil { self.sut.options.storyboardSpec == "spec" }
+        try await waitUntil { self.sut.options.storyboard != nil }
         self.sut.options.refreshStoryboardIfNeeded()
         #expect(self.controller.storyboardRequests == ["a"])
     }

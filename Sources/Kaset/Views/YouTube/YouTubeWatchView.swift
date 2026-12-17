@@ -3,7 +3,6 @@ import SwiftUI
 struct YouTubeWatchView: View {
     let video: YouTubeVideo
 
-    @Environment(\.deepColorTheme) private var theme
     @Environment(AuthService.self) private var authService
     @Environment(AccountService.self) private var accountService
     @Environment(YouTubePlayerService.self) private var youtubePlayer
@@ -21,11 +20,6 @@ struct YouTubeWatchView: View {
 
     private var isCurrentVideo: Bool {
         self.youtubePlayer.currentVideo?.videoId == self.video.videoId
-    }
-
-    private var ambientLiveFraction: Double? {
-        guard self.isCurrentVideo, self.youtubePlayer.duration > 0 else { return nil }
-        return min(max(self.youtubePlayer.progress / self.youtubePlayer.duration, 0), 1)
     }
 
     private var askAccountScope: [AnyHashable] {
@@ -67,17 +61,8 @@ struct YouTubeWatchView: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 20)
         }
-        .modifier(ScrollTopBlur(showsGradient: self.settings.resolvedAmbientStyle == .off))
-        .environment(\.deepColorTheme, self.settings.resolvedAmbientStyle == .off ? self.theme : nil)
-        .tint(self.settings.resolvedAmbientStyle == .off ? self.theme?.accent.color : nil)
+        .modifier(ScrollTopBlur(showsGradient: true))
         .disabled(self.viewModel.ask.isExpanded)
-        .ambientVideoBackdrop(
-            videoId: self.video.videoId,
-            thumbnailURL: self.video.thumbnailURL,
-            style: self.settings.resolvedAmbientStyle,
-            liveFraction: self.ambientLiveFraction,
-            storyboardSpec: self.isCurrentVideo ? self.youtubePlayer.options.storyboardSpec : nil
-        )
         .navigationTitle(String(localized: ""))
         .toolbarBackgroundVisibility(.hidden, for: .automatic)
         .toolbar {
