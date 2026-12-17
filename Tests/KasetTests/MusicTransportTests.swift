@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import Testing
 @testable import Kaset
 
@@ -14,6 +14,51 @@ struct MusicTransportTests {
     private func start(_ ids: String..., at index: Int = 0) async {
         await self.player.playQueue(ids.map { TestFixtures.makeSong(id: $0, duration: 200) }, startingAt: index)
         self.harness.confirm()
+    }
+
+    private func sleepSystem() {
+        let delegate = AppDelegate()
+        delegate.playerService = self.player
+        delegate.systemWillSleep(Notification(name: NSWorkspace.willSleepNotification))
+    }
+
+    @Test("Sleep supersedes a pending Next request before radio results arrive")
+    func sleepDuringNext() async {
+        defer {
+            self.player.transport.stop()
+            self.harness.tearDown()
+        }
+        let gate = AsyncGate()
+        self.harness.client.getRadioQueueGate = gate
+        self.harness.client.radioQueueSongs["a"] = PlayerHarness.songs("b")
+        self.player.transport.nativeQuality = { .auto }
+        self.player.transport.resolveAudio = { _, _ in
+            try await Task.sleep(for: .seconds(10))
+            throw URLError(.cancelled)
+        }
+        await self.player.play(videoId: "a")
+        let next = Task { await self.player.next() }
+        #expect(await eventually { self.harness.client.getRadioQueueCalled })
+        self.sleepSystem()
+        await gate.open()
+        await next.value
+        #expect(self.player.currentTrack?.videoId == "a")
+        #expect(!self.player.binding.wantsPlayback)
+        #expect(self.player.state == .paused)
+    }
+
+    @Test("Sleep keeps an unconfirmed WebKit fallback paused when media becomes ready")
+    func sleepDuringFallback() async throws {
+        defer { self.harness.tearDown() }
+        self.player.transport.nativeQuality = { .auto }
+        self.player.transport.resolveAudio = { _, _ in throw URLError(.resourceUnavailable) }
+        await self.player.play(videoId: "a")
+        try #require(await eventually { self.harness.web.loads.count == 1 })
+        self.sleepSystem()
+        self.harness.confirm(playing: true)
+        #expect(!self.player.binding.wantsPlayback)
+        #expect(self.player.state == .paused)
+        #expect(self.harness.web.calls.last == .pause)
     }
 
     @Test("Playing a queue loads the start entry and confirms only on matching ready media")

@@ -104,6 +104,9 @@ final class NativeMusicPlayback: MusicOutput {
         guard let load = self.player?.binding.load else { return }
         self.seeking?.cancel()
         self.engine.pause()
+        if self.player?.isPlaying == true {
+            self.player?.state = .buffering
+        }
         self.seeking = Task { [weak self, engine] in
             guard !Task.isCancelled else { return }
             let target = CMTime(seconds: time, preferredTimescale: 600)
@@ -169,6 +172,10 @@ final class NativeMusicPlayback: MusicOutput {
             for await _ in events {
                 guard !Task.isCancelled, let self, self.isCurrent(load), let player = self.player else { return }
                 guard self.seeking == nil else { continue }
+                self.playback?.cancel()
+                if player.binding.wantsPlayback {
+                    player.state = .loading
+                }
                 await player.transport.trackEnded()
             }
         }

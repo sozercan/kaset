@@ -17,7 +17,7 @@ final class NowPlayingManager {
         case handsOff
         case stateOnly(NativeClaimPlaybackState)
         case release
-        case claim(title: String, artist: String, playbackState: NativeClaimPlaybackState)
+        case claim(title: String, artist: String, playbackState: NativeClaimPlaybackState, timeline: NowPlayingTimeline? = nil)
     }
 
     enum NativeNowPlayingOwnership: Equatable {
@@ -39,6 +39,7 @@ final class NowPlayingManager {
     private weak var youtubePlayerService: YouTubePlayerService?
     private weak var playbackArbiter: PlaybackArbiter?
     private var ownership: NativeNowPlayingOwnership = .none
+    private var lastPublication: (claim: NowPlayingClaim, time: ContinuousClock.Instant)?
     private var playbackObservation = UUID()
     private let settings = SettingsManager.shared
     private let commands: AsyncStream<(RemoteMusicCommandPayload, Double)>
@@ -88,8 +89,8 @@ final class NowPlayingManager {
             center.playbackState = .stopped
             center.clearNowPlayingInfo()
             return .none
-        case let (.claim(title, artist, state), _):
-            center.publishNativeClaim(title: title, artist: artist)
+        case let (.claim(title, artist, state, timeline), _):
+            center.publishNativeClaim(title: title, artist: artist, timeline: timeline)
             center.playbackState = state.mediaPlayerPlaybackState
             return .claim
         }
@@ -145,7 +146,8 @@ final class NowPlayingManager {
 
     static func desiredClaim(for player: PlayerService, activeVideo: ActiveVideoClaim?) -> NowPlayingClaim {
         if activeVideo == nil, player.nativeAudio != nil, let track = player.currentTrack {
-            return .claim(title: track.title, artist: track.artistsDisplay, playbackState: player.binding.wantsPlayback ? .playing : .paused)
+            let timeline = NowPlayingTimeline(duration: player.duration, elapsed: player.progress, rate: player.isPlaying ? 1 : 0)
+            return .claim(title: track.title, artist: track.artistsDisplay, playbackState: player.binding.wantsPlayback ? .playing : .paused, timeline: timeline)
         }
         return Self.desiredClaim(state: player.state, hasTrack: player.currentTrack != nil, activeVideo: activeVideo)
     }
@@ -162,6 +164,11 @@ final class NowPlayingManager {
                 self.observePlayback()
             }
         }
+        let now = ContinuousClock.now
+        if let lastPublication, claim.continuesPlayback(from: lastPublication.claim, after: now - lastPublication.time) {
+            return
+        }
+        self.lastPublication = (claim, now)
         self.ownership = Self.apply(claim, to: MPNowPlayingInfoCenter.default(), ownership: self.ownership)
     }
 
@@ -259,5 +266,16 @@ final class NowPlayingManager {
         case let .absoluteSeek(position) where position.isFinite: youtube.handleRemoteSeek(to: position, issuedAtMilliseconds: issuedAt)
         case .absoluteSeek: return
         }
+    }
+}
+
+extension NowPlayingManager.NowPlayingClaim {
+    func continuesPlayback(from previous: Self, after interval: Duration) -> Bool {
+        guard case let .claim(title, artist, .playing, timeline?) = self,
+              case let .claim(oldTitle, oldArtist, .playing, oldTimeline?) = previous,
+              title == oldTitle, artist == oldArtist, timeline.duration == oldTimeline.duration,
+              timeline.rate == 1, oldTimeline.rate == 1 else { return false }
+        let progress = timeline.elapsed - oldTimeline.elapsed
+        return progress.isFinite && abs(progress - interval / .seconds(1)) < 0.5
     }
 }

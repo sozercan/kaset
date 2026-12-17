@@ -91,9 +91,9 @@ final class MusicTransport {
         self.afterTrackChange()
     }
 
-    func reload(at position: TimeInterval, playing: Bool) {
+    func reload(at position: TimeInterval, playing: Bool, webOnly: Bool = false) {
         guard self.player.currentTrack != nil else { return }
-        self.issueLoad(at: position, playing: playing)
+        self.issueLoad(at: position, playing: playing, webOnly: webOnly)
     }
 
     func syncVideoRecording() {

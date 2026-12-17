@@ -156,12 +156,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         return item
     }
 
-    @objc private func systemWillSleep(_: Notification) {
+    @objc func systemWillSleep(_: Notification) {
         guard let playerService else { return }
-        if playerService.nativeAudio != nil {
+        playerService.beginMusicPlaybackIntent()
+        if playerService.binding.wantsPlayback || playerService.isPlaying {
             playerService.transport.pause()
-        } else if playerService.isPlaying {
-            playerService.webPlayer.pause()
         }
     }
 

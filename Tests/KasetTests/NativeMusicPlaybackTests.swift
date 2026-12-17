@@ -105,12 +105,16 @@ extension NativeMusicPlaybackTests {
         await self.player.playQueue(PlayerHarness.songs("a", "b"), startingAt: 0)
         try #require(await eventually { self.harness.web.loads.first?.videoId == "a" })
         self.harness.confirm(progress: 199)
+        self.player.webSync.contentProcessTerminated()
+        #expect(self.player.nativeAudio == nil)
+        #expect(self.harness.web.loads.last?.startAt == 199)
+        self.harness.confirm(progress: 199)
         #expect(!self.harness.web.calls.contains(.inject(videoId: "b", after: "a")))
         self.harness.end()
         try #require(await eventually(timeout: .seconds(5)) { self.player.nativeAudio != nil && self.player.isPlaying })
         #expect(resolved == ["a", "b"])
         #expect(self.player.currentTrack?.videoId == "b")
-        #expect(self.harness.web.loads.count == 1)
+        #expect(self.harness.web.loads.count == 2)
     }
 
     @Test("Native playback uses the actual audio clock, skips stale web events and returns to WebKit for video")
@@ -125,8 +129,13 @@ extension NativeMusicPlaybackTests {
         self.harness.confirm("other", progress: 300)
         #expect(await eventually(timeout: .seconds(5)) { self.player.isPlaying && self.player.progress > 0 })
         #expect(abs(self.player.duration - 10) < 0.1)
+        let track = try #require(self.player.currentTrack)
+        let playing = NowPlayingTimeline(duration: self.player.duration, elapsed: self.player.progress, rate: 1)
+        #expect(NowPlayingManager.desiredClaim(for: self.player, activeVideo: nil) == .claim(title: track.title, artist: track.artistsDisplay, playbackState: .playing, timeline: playing))
         self.player.transport.pause()
         await self.player.seek(to: 4)
+        let paused = NowPlayingTimeline(duration: self.player.duration, elapsed: 4, rate: 0)
+        #expect(NowPlayingManager.desiredClaim(for: self.player, activeVideo: nil) == .claim(title: track.title, artist: track.artistsDisplay, playbackState: .paused, timeline: paused))
         self.player.transport.setVolume(0.2)
         #expect(audio.engine.volume == 0.2)
         #expect(await eventually { abs(audio.engine.currentTime().seconds - 4) < 0.1 })
@@ -287,17 +296,18 @@ extension NativeMusicPlaybackTests {
         }
         await self.player.play(videoId: "a")
         let track = try #require(self.player.currentTrack)
-        let active = NowPlayingManager.NowPlayingClaim.claim(title: track.title, artist: track.artistsDisplay, playbackState: .playing)
-        #expect(NowPlayingManager.desiredClaim(for: self.player, activeVideo: nil) == active)
+        let loading = NowPlayingTimeline(duration: 0, elapsed: 0, rate: 0)
+        #expect(NowPlayingManager.desiredClaim(for: self.player, activeVideo: nil) == .claim(title: track.title, artist: track.artistsDisplay, playbackState: .playing, timeline: loading))
         self.player.state = .playing
         self.player.updatePlaybackState(isPlaying: false, progress: 3, duration: 10, observedVideoId: "a", isBuffering: true)
         #expect(self.player.state == .buffering)
-        #expect(NowPlayingManager.desiredClaim(for: self.player, activeVideo: nil) == active)
+        let stalled = NowPlayingTimeline(duration: 10, elapsed: 3, rate: 0)
+        #expect(NowPlayingManager.desiredClaim(for: self.player, activeVideo: nil) == .claim(title: track.title, artist: track.artistsDisplay, playbackState: .playing, timeline: stalled))
         #expect(PlayerControl.playPause(self.player).symbol == "pause.fill")
         await self.player.playPause()
         #expect(self.player.state == .paused)
         #expect(!self.player.binding.wantsPlayback)
-        #expect(NowPlayingManager.desiredClaim(for: self.player, activeVideo: nil) == .claim(title: track.title, artist: track.artistsDisplay, playbackState: .paused))
+        #expect(NowPlayingManager.desiredClaim(for: self.player, activeVideo: nil) == .claim(title: track.title, artist: track.artistsDisplay, playbackState: .paused, timeline: stalled))
         #expect(PlayerControl.playPause(self.player).symbol == "play.fill")
     }
 
@@ -318,6 +328,9 @@ extension NativeMusicPlaybackTests {
         #expect(load.startAt == 4)
         #expect(!load.wantsPlayback)
         #expect(!self.harness.web.calls.contains(.airPlayPicker))
+        self.player.webSync.contentProcessTerminated()
+        #expect(self.harness.web.loads.last?.token != load.token)
+        #expect(self.player.nativeAudio == nil)
         self.harness.confirm(playing: false)
         self.harness.confirm(playing: false)
         #expect(self.harness.web.calls.filter { $0 == .airPlayPicker }.count == 1)
@@ -325,6 +338,28 @@ extension NativeMusicPlaybackTests {
         await self.player.next()
         #expect(self.harness.web.loads.last?.videoId == "b")
         #expect(self.player.nativeAudio == nil)
+    }
+
+    @Test("A slow Mix continuation does not send an ended item to WebKit")
+    func slowMix() async throws {
+        let settings = try self.enable()
+        defer { self.finish(settings) }
+        let url = try self.silence(seconds: 1)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let gate = AsyncGate()
+        self.harness.client.mixQueueResult = RadioQueueResult(songs: PlayerHarness.songs("a"), continuationToken: "next")
+        self.harness.client.mixQueueContinuationGate = gate
+        self.harness.client.mixQueueContinuationResult = RadioQueueResult(songs: PlayerHarness.songs("b"), continuationToken: nil)
+        self.player.transport.resolveAudio = { _, _ in url }
+        await self.player.playWithMix(playlistId: "RDmix", startVideoId: nil)
+        let audio = try #require(self.player.nativeAudio)
+        #expect(await eventually(timeout: .seconds(5)) { self.harness.client.getMixQueueContinuationCallCount == 1 })
+        audio.stallTimeout = .milliseconds(50)
+        try? await Task.sleep(for: .milliseconds(550))
+        audio.stallTimeout = .seconds(10)
+        await gate.open()
+        #expect(await eventually { self.player.currentTrack?.videoId == "b" })
+        #expect(self.harness.web.loads.isEmpty)
     }
 
     @Test("Enabling native audio preserves a WebKit AirPlay session")

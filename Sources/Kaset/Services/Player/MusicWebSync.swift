@@ -74,7 +74,13 @@ final class MusicWebSync {
 
     func contentProcessTerminated() {
         guard self.player.nativeAudio == nil else { return }
-        self.player.transport.reload(at: self.player.progress, playing: self.player.binding.wantsPlayback)
+        self.recoverWebPlayback()
+    }
+
+    private func recoverWebPlayback() {
+        let picker = self.pendingAirPlayPicker
+        self.player.transport.reload(at: self.player.progress, playing: self.player.binding.wantsPlayback, webOnly: true)
+        self.pendingAirPlayPicker = picker
     }
 
     func navigationFailed() {
@@ -184,7 +190,7 @@ final class MusicWebSync {
         if nearEnd || player.state == .ended {
             self.endTrack(load)
         } else {
-            player.transport.reload(at: player.progress, playing: load.wantsPlayback)
+            self.recoverWebPlayback()
         }
     }
 
