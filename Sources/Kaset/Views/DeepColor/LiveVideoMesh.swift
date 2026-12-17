@@ -38,22 +38,25 @@ struct LiveVideoMesh: View {
 struct VideoColorSample: Equatable {
     let videoId: String
     let frame: StoryboardSheet.Frame?
-    let still: URL?
+    private let stillIndex: Int
+
+    var still: URL? {
+        URL(string: "https://i.ytimg.com/vi/\(self.videoId)/\(self.stillIndex).jpg")
+    }
 
     init?(videoId: String, sheet: StoryboardSheet?, progress: Double, duration: Double) {
         guard duration.isFinite, duration > 0, progress.isFinite else { return nil }
         let fraction = min(max(progress / duration, 0), 1)
         self.videoId = videoId
         self.frame = sheet?.frame(at: fraction)
-        let index = min(Int(fraction * 3), 2) + 1
-        self.still = URL(string: "https://i.ytimg.com/vi/\(videoId)/\(index).jpg")
+        self.stillIndex = min(Int(fraction * 3), 2) + 1
     }
 
     @concurrent func palette(imageCache: ImageCache = .shared) async -> ArtworkPalette? {
         if let frame, let image = await imageCache.image(for: frame.url),
            !Task.isCancelled, let source = image.cgImage(forProposedRect: nil, context: nil, hints: nil),
-           let cell = frame.crop(source),
-           let palette = await ArtworkPalette.extract(from: NSImage(cgImage: cell, size: .zero))
+           let rect = frame.rect(width: source.width, height: source.height),
+           let cell = source.cropping(to: rect), let palette = ArtworkPalette.extract(from: cell)
         {
             return palette
         }

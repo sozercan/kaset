@@ -141,6 +141,21 @@ struct DeepColorTests {
         }
     }
 
+    @Test("The initial mesh is settled and only changed palettes need a transition")
+    func meshTransition() throws {
+        let palette = try #require(ArtworkPalette(swatches: [.init(color: Self.red, share: 1)]))
+        let theme = DeepColorTheme(palette: .neutral, depth: .immersive, colorScheme: .dark)
+        let start = DeepColorMeshState(theme: theme)
+        let end = DeepColorMeshState(theme: theme, frame: palette)
+        let initial = DeepColorMeshView.Transition(from: nil, to: start, start: 0)
+        #expect(initial.isFinished(at: 0))
+        #expect(initial.state(at: 0) == start)
+        let change = DeepColorMeshView.Transition(from: start, to: end, start: 0)
+        #expect(change.state(at: 0) == start)
+        #expect(change.state(at: DeepColorMeshView.Transition.duration / 2) == start.mixed(with: end, progress: 0.875))
+        #expect(change.state(at: DeepColorMeshView.Transition.duration) == end)
+    }
+
     @Test("Transparent artwork has no palette and black artwork keeps one")
     func transparency() async throws {
         #expect(await ArtworkPalette.extract(from: Self.image(alpha: 0)) == nil)

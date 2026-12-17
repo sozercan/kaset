@@ -30,27 +30,21 @@ struct StoryboardSheetTests {
         #expect(sheet.sheetURLs.count == 3)
     }
 
-    @Test("cellRects caps the last sheet to the remaining real frames")
-    func cellRectsCapsLastSheet() throws {
-        let spec = "https://i.ytimg.com/sb/V/storyboard3_L$L/$N.jpg?sqp=T" +
-            "|48#27#60#5#5#0#default#SIGH"
+    @Test("The last frame uses the actual sheet dimensions and skips padding")
+    func partialSheet() throws {
+        let spec = "https://i.ytimg.com/sb/V/$N.jpg?sqp=T|48#27#60#5#5#0#M$M#SIGH"
         let sheet = try #require(StoryboardSheet(spec: spec))
-        let firstSheet = sheet.cellRects(forSheetAt: 0, pixelWidth: 250, height: 250)
-        #expect(firstSheet.count == 25)
-        let lastSheet = sheet.cellRects(forSheetAt: 2, pixelWidth: 250, height: 250)
-        #expect(lastSheet.count == 10)
+        let frame = try #require(sheet.frame(at: 1))
+        #expect(frame.url == sheet.sheetURLs.last)
+        #expect(frame.rect(width: 251, height: 122) == CGRect(x: 200, y: 24, width: 50, height: 24))
+        #expect(frame.rect(width: 4, height: 80) == nil)
     }
 
-    @Test("cellRects returns nothing for a sheet index past the frame count")
-    func cellRectsEmptyPastEnd() throws {
-        let sheet = try #require(StoryboardSheet(spec: Self.validSpec))
-        #expect(sheet.cellRects(forSheetAt: 99, pixelWidth: 100, height: 100).isEmpty)
-    }
-
-    @Test("cellRects returns nothing when the sheet is too small to subdivide")
-    func cellRectsEmptyForTinySheet() throws {
-        let sheet = try #require(StoryboardSheet(spec: Self.validSpec))
-        #expect(sheet.cellRects(forSheetAt: 0, pixelWidth: 4, height: 4).isEmpty)
+    @Test("A frame past the sheet cap falls back to a numbered still")
+    func cappedSheets() throws {
+        let sheet = try #require(StoryboardSheet(spec: "https://i.ytimg.com/sb/V/$N.jpg?sqp=T|48#27#10#1#1#0#M$M#SIGH"))
+        #expect(sheet.frame(at: 0.7)?.url == sheet.sheetURLs.last)
+        #expect(sheet.frame(at: 0.8) == nil)
     }
 
     @Test(
@@ -187,9 +181,9 @@ struct VideoColorSampleTests {
         let sheet = try #require(StoryboardSheet(spec: "https://i.ytimg.com/sb/V/$N.jpg?sqp=T|48#27#5#2#2#0#M$M#SIGH"))
         #expect(sheet.frame(at: -1)?.cellIndex == 0)
         #expect(sheet.frame(at: 0.79)?.cellIndex == 3)
-        #expect(sheet.frame(at: 0.8)?.sheetIndex == 1)
+        #expect(sheet.frame(at: 0.8)?.url == sheet.sheetURLs.last)
         #expect(sheet.frame(at: 1)?.cellIndex == 0)
-        #expect(sheet.frame(at: 1.1)?.sheetIndex == 1)
+        #expect(sheet.frame(at: 1.1)?.url == sheet.sheetURLs.last)
         #expect(sheet.frame(at: .nan) == nil)
     }
 

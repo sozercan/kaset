@@ -16,7 +16,6 @@ final class YouTubeVideoOptions {
     @ObservationIgnored var client: (any YouTubeClientProtocol)?
     @ObservationIgnored private var videoId: String?
     @ObservationIgnored private var mediaVideoId: String?
-    @ObservationIgnored private var storyboardVideoId: String?
     @ObservationIgnored private var mediaTask: Task<Void, Never>?
     @ObservationIgnored private var storyboardTask: Task<Void, Never>?
     @ObservationIgnored private let controller: any YouTubeWatchPlaybackControlling
@@ -37,7 +36,7 @@ final class YouTubeVideoOptions {
         self.media = YouTubeMediaOptions()
         self.userPinnedQuality = nil
         self.storyboard = nil
-        self.storyboardVideoId = nil
+        self.storyboardTask = nil
         self.rating = .none
         self.isInWatchLater = false
         self.chapters = []
@@ -77,9 +76,7 @@ final class YouTubeVideoOptions {
     }
 
     func refreshStoryboardIfNeeded() {
-        guard let videoId = self.videoId, self.storyboardVideoId != videoId else { return }
-        self.storyboardVideoId = videoId
-        self.storyboard = nil
+        guard let videoId = self.videoId, self.storyboardTask == nil else { return }
         self.storyboardTask = Task { [controller] in
             for attempt in 1 ... 3 {
                 let spec = await controller.storyboardSpec(expectedVideoId: videoId)

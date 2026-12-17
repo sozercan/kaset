@@ -310,6 +310,11 @@ struct YouTubePlayerServiceTests {
         try await waitUntil { self.sut.options.storyboard != nil }
         self.sut.options.refreshStoryboardIfNeeded()
         #expect(self.controller.storyboardRequests == ["a"])
+        self.playLive("b")
+        #expect(self.sut.options.storyboard == nil)
+        self.sut.options.refreshStoryboardIfNeeded()
+        try await waitUntil { self.sut.options.storyboard != nil }
+        #expect(self.controller.storyboardRequests == ["a", "b"])
     }
 }
 

@@ -1,4 +1,3 @@
-import CoreGraphics
 import Foundation
 
 struct StoryboardSheet: Equatable {
@@ -46,36 +45,20 @@ struct StoryboardSheet: Equatable {
         let perSheet = self.cols * self.rows
         let sheetIndex = index / perSheet
         guard let url = self.sheetURLs[safe: sheetIndex] else { return nil }
-        return Frame(url: url, sheet: self, sheetIndex: sheetIndex, cellIndex: index % perSheet)
+        return Frame(url: url, cols: self.cols, rows: self.rows, cellIndex: index % perSheet)
     }
 
     struct Frame: Equatable {
         let url: URL
-        let sheet: StoryboardSheet
-        let sheetIndex: Int
+        let cols: Int
+        let rows: Int
         let cellIndex: Int
 
-        func crop(_ image: CGImage) -> CGImage? {
-            let rects = self.sheet.cellRects(forSheetAt: self.sheetIndex, pixelWidth: image.width, height: image.height)
-            guard let rect = rects[safe: self.cellIndex] else { return nil }
-            return image.cropping(to: rect)
-        }
-    }
-
-    func cellRects(forSheetAt sheetIndex: Int, pixelWidth width: Int, height: Int) -> [CGRect] {
-        let cellW = width / self.cols
-        let cellH = height / self.rows
-        guard cellW > 0, cellH > 0 else { return [] }
-        let perSheet = self.cols * self.rows
-        let remaining = self.frameCount - sheetIndex * perSheet
-        guard remaining > 0 else { return [] }
-        return (0 ..< min(perSheet, remaining)).map { cell in
-            CGRect(
-                x: cell % self.cols * cellW,
-                y: cell / self.cols * cellH,
-                width: cellW,
-                height: cellH
-            )
+        func rect(width: Int, height: Int) -> CGRect? {
+            let w = width / self.cols
+            let h = height / self.rows
+            guard w > 0, h > 0 else { return nil }
+            return CGRect(x: self.cellIndex % self.cols * w, y: self.cellIndex / self.cols * h, width: w, height: h)
         }
     }
 

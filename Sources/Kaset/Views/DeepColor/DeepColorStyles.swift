@@ -31,35 +31,26 @@ struct ArtworkStyle: ShapeStyle {
 }
 
 struct ArtworkTextStyle: ShapeStyle {
-    enum Level {
-        case primary
-        case secondary
-        case tertiary
-    }
-
-    let level: Level
+    let color: KeyPath<DeepColorTheme, OKLabColor> & Sendable
+    let fallback: HierarchicalShapeStyle
 
     func resolve(in environment: EnvironmentValues) -> AnyShapeStyle {
-        let theme = environment.deepColorTheme
-        return switch self.level {
-        case .primary: theme.map { AnyShapeStyle($0.primary.color) } ?? AnyShapeStyle(.primary)
-        case .secondary: theme.map { AnyShapeStyle($0.secondary.color) } ?? AnyShapeStyle(.secondary)
-        case .tertiary: theme.map { AnyShapeStyle($0.tertiary.color) } ?? AnyShapeStyle(.tertiary)
-        }
+        guard let theme = environment.deepColorTheme else { return AnyShapeStyle(self.fallback) }
+        return AnyShapeStyle(theme[keyPath: self.color].color)
     }
 }
 
 extension ShapeStyle where Self == ArtworkTextStyle {
     static var artworkPrimary: ArtworkTextStyle {
-        ArtworkTextStyle(level: .primary)
+        ArtworkTextStyle(color: \.primary, fallback: .primary)
     }
 
     static var artworkSecondary: ArtworkTextStyle {
-        ArtworkTextStyle(level: .secondary)
+        ArtworkTextStyle(color: \.secondary, fallback: .secondary)
     }
 
     static var artworkTertiary: ArtworkTextStyle {
-        ArtworkTextStyle(level: .tertiary)
+        ArtworkTextStyle(color: \.tertiary, fallback: .tertiary)
     }
 }
 

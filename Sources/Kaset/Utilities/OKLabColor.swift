@@ -80,7 +80,7 @@ struct OKLabColor: Equatable {
     }
 
     static func average(_ colors: [OKLabColor]) -> OKLabColor {
-        let mean = colors.map(\.vector).reduce(.zero, +) / Double(max(colors.count, 1))
+        let mean = colors.reduce(SIMD3<Double>.zero) { $0 + $1.vector } / Double(max(colors.count, 1))
         return OKLabColor(lightness: mean.x, greenRed: mean.y, blueYellow: mean.z)
     }
 
@@ -107,8 +107,9 @@ struct OKLabColor: Equatable {
     }
 
     func contrast(with other: OKLabColor) -> Double {
-        let luminances = [self.luminance, other.luminance].sorted()
-        return (luminances[1] + 0.05) / (luminances[0] + 0.05)
+        let a = self.luminance + 0.05
+        let b = other.luminance + 0.05
+        return max(a, b) / min(a, b)
     }
 
     func readable(on background: OKLabColor, ratio: Double) -> OKLabColor {

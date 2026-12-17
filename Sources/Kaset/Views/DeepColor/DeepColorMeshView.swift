@@ -32,20 +32,21 @@ struct DeepColorMeshState: Equatable {
 
 final class DeepColorMeshView: NSView {
     struct Transition {
-        let from: DeepColorMeshState
+        let from: DeepColorMeshState?
         let to: DeepColorMeshState
         let start: CFTimeInterval
 
         static let duration: CFTimeInterval = 0.7
 
         func state(at time: CFTimeInterval) -> DeepColorMeshState {
-            let linear = Float(min(max((time - self.start) / Self.duration, 0), 1))
+            guard let from, !self.isFinished(at: time) else { return self.to }
+            let linear = Float(max((time - self.start) / Self.duration, 0))
             let remaining = 1 - linear
-            return self.from.mixed(with: self.to, progress: 1 - remaining * remaining * remaining)
+            return from.mixed(with: self.to, progress: 1 - remaining * remaining * remaining)
         }
 
         func isFinished(at time: CFTimeInterval) -> Bool {
-            time - self.start >= Self.duration
+            self.from == nil || time - self.start >= Self.duration
         }
     }
 
@@ -54,7 +55,11 @@ final class DeepColorMeshView: NSView {
     private static let phaseOffset: CFTimeInterval = 40
 
     var isFlowing = true {
-        didSet { self.updateDisplayLink() }
+        didSet {
+            if self.isFlowing != oldValue {
+                self.updateDisplayLink()
+            }
+        }
     }
 
     private let metalLayer = CAMetalLayer()
@@ -77,8 +82,10 @@ final class DeepColorMeshView: NSView {
         self.metalLayer.framebufferOnly = true
         self.metalLayer.contentsGravity = .resize
         Task { [weak self] in
-            let shader = await DeepColorShader.shared()
-            self?.start(with: shader)
+            guard let shader = await DeepColorShader.shared(), let self else { return }
+            self.shader = shader
+            self.metalLayer.device = shader.device
+            self.requestFrame()
         }
     }
 
@@ -99,8 +106,7 @@ final class DeepColorMeshView: NSView {
         let target = DeepColorMeshState(theme: theme, frame: frame)
         guard target != self.transition?.to else { return }
         let now = CACurrentMediaTime()
-        let current = self.transition?.state(at: now) ?? target
-        self.transition = Transition(from: current, to: target, start: now)
+        self.transition = Transition(from: self.transition?.state(at: now), to: target, start: now)
         self.metalLayer.backgroundColor = theme.base.nsColor.cgColor
         self.flowFrameRate = theme.motion.frameRate
         self.requestFrame()
@@ -131,25 +137,15 @@ final class DeepColorMeshView: NSView {
         self.updateDisplayLink()
     }
 
-    private func start(with shader: DeepColorShader?) {
-        guard let shader else { return }
-        self.shader = shader
-        self.metalLayer.device = shader.device
-        self.requestFrame()
-    }
-
     private func requestFrame() {
         self.isFramePending = true
         self.updateDisplayLink()
     }
 
-    private var needsFrames: Bool {
-        guard self.shader != nil, self.transition != nil, let window, window.occlusionState.contains(.visible) else { return false }
-        return self.isFlowing || self.isFramePending
-    }
-
     private func updateDisplayLink() {
-        guard self.needsFrames else {
+        guard self.shader != nil, let transition, self.window?.occlusionState.contains(.visible) == true,
+              self.isFlowing || self.isFramePending
+        else {
             self.displayLink?.isPaused = true
             self.lastFrame = nil
             return
@@ -159,36 +155,28 @@ final class DeepColorMeshView: NSView {
             link.add(to: .main, forMode: .common)
             self.displayLink = link
         }
-        self.updateFrameRate()
         self.displayLink?.isPaused = false
-    }
-
-    private func updateFrameRate() {
-        let isChanging = self.transition.map { !$0.isFinished(at: CACurrentMediaTime()) } ?? false
-        let rate = isChanging ? Self.transitionFrameRate : self.flowFrameRate
+        let rate = transition.isFinished(at: CACurrentMediaTime()) ? self.flowFrameRate : Self.transitionFrameRate
         guard self.displayLink?.preferredFrameRateRange.preferred != rate else { return }
         self.displayLink?.preferredFrameRateRange = CAFrameRateRange(minimum: rate / 2, maximum: rate, preferred: rate)
     }
 
     @objc private func step(_ link: CADisplayLink) {
+        guard let transition else { return }
         let now = link.timestamp
-        if self.isFlowing, let lastFrame, let transition {
-            self.flowTime += min(now - lastFrame, 0.2) * transition.state(at: now).speed
+        let time = CACurrentMediaTime()
+        let state = transition.state(at: time)
+        if self.isFlowing, let lastFrame {
+            self.flowTime += min(now - lastFrame, 0.2) * state.speed
         }
         self.lastFrame = now
-        let time = CACurrentMediaTime()
-        let didRender = self.render(at: time)
-        let isChanging = self.transition.map { !$0.isFinished(at: time) } ?? false
-        self.isFramePending = isChanging || !didRender
-        if self.needsFrames {
-            self.updateFrameRate()
-        } else {
-            self.updateDisplayLink()
-        }
+        guard self.render(state), self.isFramePending, transition.isFinished(at: time) else { return }
+        self.isFramePending = false
+        self.updateDisplayLink()
     }
 
-    private func render(at time: CFTimeInterval) -> Bool {
-        guard let shader, let state = self.transition?.state(at: time), let drawable = self.metalLayer.nextDrawable() else { return false }
+    private func render(_ state: DeepColorMeshState) -> Bool {
+        guard let shader, let drawable = self.metalLayer.nextDrawable() else { return false }
         let uniforms = DeepColorUniforms(
             base: state.base,
             mesh: state.mesh,

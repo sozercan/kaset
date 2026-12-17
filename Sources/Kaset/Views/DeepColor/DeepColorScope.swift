@@ -63,21 +63,19 @@ extension View {
 private struct DeepColorBackdrop: View {
     let style: ColorMatchStyle
     let subject: DeepColorSubject
+    let theme: DeepColorTheme
 
-    @Environment(\.deepColorTheme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @State private var isLowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
 
     var body: some View {
-        ZStack {
-            if let theme {
-                let style = self.style.effective(reduceMotion: self.reduceMotion, lowPower: self.isLowPower, reduceTransparency: self.reduceTransparency)
-                if style == .live, self.subject == .window(.video) {
-                    LiveVideoMesh(theme: theme)
-                } else {
-                    DeepColorMesh(theme: theme, isFlowing: style == .animated)
-                }
+        let style = self.style.effective(reduceMotion: self.reduceMotion, lowPower: self.isLowPower, reduceTransparency: self.reduceTransparency)
+        Group {
+            if style == .live, self.subject == .window(.video) {
+                LiveVideoMesh(theme: self.theme)
+            } else {
+                DeepColorMesh(theme: self.theme, isFlowing: style == .animated)
             }
         }
         .accessibilityHidden(true)
@@ -127,7 +125,9 @@ private struct DeepColorScope: ViewModifier {
         let service = self.subject.service
         content
             .background {
-                DeepColorBackdrop(style: self.isCovered ? .still : self.settings.backgroundStyle, subject: self.subject).ignoresSafeArea()
+                if let theme {
+                    DeepColorBackdrop(style: self.isCovered ? .still : self.settings.backgroundStyle, subject: self.subject, theme: theme).ignoresSafeArea()
+                }
             }
             .environment(service)
             .environment(\.deepColorTheme, theme)

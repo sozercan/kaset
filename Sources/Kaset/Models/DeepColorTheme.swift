@@ -8,34 +8,14 @@ struct DeepColorTheme: Equatable {
 
     static let surfaceOpacity = 0.7
 
-    enum Motion: Equatable {
-        case calm
-        case flowing
-        case lively
+    struct Motion: Equatable {
+        static let calm = Motion(speed: 1.2, frameRate: 12, relief: 0.045)
+        static let flowing = Motion(speed: 2, frameRate: 15, relief: 0.065)
+        static let lively = Motion(speed: 3.6, frameRate: 24, relief: 0.11)
 
-        var speed: Double {
-            switch self {
-            case .calm: 1.2
-            case .flowing: 2
-            case .lively: 3.6
-            }
-        }
-
-        var frameRate: Float {
-            switch self {
-            case .calm: 12
-            case .flowing: 15
-            case .lively: 24
-            }
-        }
-
-        var relief: Double {
-            switch self {
-            case .calm: 0.045
-            case .flowing: 0.065
-            case .lively: 0.11
-            }
-        }
+        let speed: Double
+        let frameRate: Float
+        let relief: Double
     }
 
     let depth: Depth
@@ -49,6 +29,7 @@ struct DeepColorTheme: Equatable {
     let onAccent: OKLabColor
     let surface: OKLabColor
     let textBackgrounds: [OKLabColor]
+    private let contrastLimit: Double
 
     init(palette: ArtworkPalette, backdrop: ArtworkPalette? = nil, depth: Depth, colorScheme: ColorScheme, motion: Motion = .calm) {
         let tones = Tones(depth: depth, isDark: colorScheme == .dark, relief: motion.relief)
@@ -63,32 +44,38 @@ struct DeepColorTheme: Equatable {
         let surface = lead.toned(lightness: lead.lightness + tones.surfaceShift(from: lead), chroma: lead.chroma * 1.1)
         let textBackgrounds = Self.textBackgrounds(mesh: mesh, base: base, surface: surface, relief: motion.relief, isDark: tones.isDark)
         let hardest = textBackgrounds.max { tones.isDark ? $0.luminance < $1.luminance : $0.luminance > $1.luminance } ?? base
-        let accent = tones.accent(palette.accent).readable(on: hardest, ratio: 4.5)
+        let highlight = palette.accent
+        let accent = tones.accent(highlight).readable(on: hardest, ratio: 4.5)
+        let secondary = tones.secondary(palette.support(for: highlight))
 
         self.depth = depth
         self.motion = motion
         self.mesh = mesh
         self.base = base
         self.accent = accent
-        self.primary = tones.primary(palette.accent).readable(on: hardest, ratio: 6)
-        self.secondary = tones.secondary(palette.support).readable(on: hardest, ratio: 4.5)
-        self.tertiary = tones.tertiary(palette.support).readable(on: hardest, ratio: 4.5)
+        self.primary = tones.primary(highlight).readable(on: hardest, ratio: 6)
+        self.secondary = secondary.readable(on: hardest, ratio: 4.5)
+        self.tertiary = tones.tertiary(from: secondary).readable(on: hardest, ratio: 4.5)
         self.surface = surface
         self.textBackgrounds = textBackgrounds
+        self.contrastLimit = hardest.luminance
         self.onAccent = tones.onAccent(palette.lead).readable(on: accent, ratio: 4.5)
     }
 
     func liveMesh(_ frame: ArtworkPalette) -> [OKLabColor] {
         let colors = Self.arrange(frame.swatches.map { $0.color.harmonized(with: frame.lead) })
         let isDark = self.primary.luminance > self.base.luminance
-        let limit = self.textBackgrounds.map(\.luminance)
-        let boundary = (isDark ? limit.max() : limit.min()) ?? self.base.luminance
+        let scale = isDark ? 1 + self.motion.relief : 1 - self.motion.relief
+        func readable(_ color: OKLabColor) -> Bool {
+            isDark ? color.luminance <= self.contrastLimit : color.luminance >= self.contrastLimit
+        }
         return zip(self.mesh, colors).map { original, sample in
             var lightness = original.lightness
             for _ in 0 ..< 8 {
                 let color = sample.toned(lightness: lightness, chroma: min(sample.chroma, 0.155))
-                let backgrounds = Self.textBackgrounds(mesh: [color], base: self.base, surface: self.surface, relief: self.motion.relief, isDark: isDark)
-                if backgrounds.allSatisfy({ isDark ? $0.luminance <= boundary : $0.luminance >= boundary }) {
+                let peak = color.toned(lightness: color.lightness * scale, chroma: color.chroma)
+                let surface = peak.mixed(with: self.surface, amount: Self.surfaceOpacity)
+                if readable(peak), readable(surface) {
                     return color
                 }
                 lightness += isDark ? -0.01 : 0.01
@@ -199,9 +186,8 @@ private struct Tones {
         }
     }
 
-    func tertiary(_ source: OKLabColor) -> OKLabColor {
-        let secondary = self.secondary(source)
-        return secondary.toned(lightness: secondary.lightness + (self.isDark ? -0.12 : 0.12), chroma: secondary.chroma * 0.85)
+    func tertiary(from secondary: OKLabColor) -> OKLabColor {
+        secondary.toned(lightness: secondary.lightness + (self.isDark ? -0.12 : 0.12), chroma: secondary.chroma * 0.85)
     }
 
     func onAccent(_ source: OKLabColor) -> OKLabColor {
