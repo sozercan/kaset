@@ -193,23 +193,27 @@ private struct DeepColorPage: ViewModifier {
 
     @Environment(DeepColorService.self) private var service: DeepColorService?
     @State private var id = UUID()
+    @State private var owner: DeepColorService?
     @State private var settings = SettingsManager.shared
 
     func body(content: Content) -> some View {
         content
             .task(id: self.request) {
                 if self.request.isEmpty {
-                    self.service?.closePage(self.id)
+                    self.owner?.closePage(self.id)
                 } else {
-                    await self.service?.openPage(self.id, artwork: self.request)
+                    let owner = self.owner ?? self.service
+                    self.owner = owner
+                    await owner?.openPage(self.id, artwork: self.request)
                 }
             }
             .onAppear {
+                self.owner = self.service
                 if !self.request.isEmpty {
-                    self.service?.openPage(self.id, showing: self.request)
+                    self.owner?.openPage(self.id, showing: self.request)
                 }
             }
-            .onDisappear { self.service?.closePage(self.id) }
+            .onDisappear { self.owner?.closePage(self.id) }
     }
 
     private var request: [URL] {
