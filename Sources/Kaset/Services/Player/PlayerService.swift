@@ -260,9 +260,7 @@ final class PlayerService {
 
     private func loadMockStateIfNeeded() {
         guard UITestConfig.isUITestMode else { return }
-        let track = UITestConfig.environmentValue(for: UITestConfig.mockCurrentTrackKey)
-            .flatMap { $0.data(using: .utf8) }
-            .flatMap { try? JSON(data: $0) }
+        let track = UITestConfig.environmentValue(for: UITestConfig.mockCurrentTrackKey).flatMap { try? JSON(data: Data($0.utf8)) }
         if let track, let id = track["id"].string, let title = track["title"].string, let videoId = track["videoId"].string {
             self.currentTrack = Song(
                 id: id, title: title, artists: [Artist(id: "mock-artist", name: track["artist"].string ?? "Unknown Artist")],
@@ -270,8 +268,9 @@ final class PlayerService {
             )
             self.currentTrackHasVideo = track["hasVideo"].bool ?? false
         }
-        if let isPlaying = UITestConfig.environmentValue(for: UITestConfig.mockIsPlayingKey) {
+        if let isPlaying = UITestConfig.environmentValue(for: UITestConfig.mockIsPlayingKey), let videoId = self.currentTrack?.videoId {
             self.state = isPlaying == "true" ? .playing : .paused
+            self.binding = .loaded(MusicWebLoad(videoId: videoId, startAt: 0, wantsPlayback: self.isPlaying))
         }
         if let hasVideo = UITestConfig.environmentValue(for: UITestConfig.mockHasVideoKey) {
             self.currentTrackHasVideo = hasVideo == "true"
