@@ -6,6 +6,7 @@ struct PlayerBarNowPlaying: View {
     @Environment(AuthService.self) private var authService
     @Environment(PlayerService.self) private var playerService
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.deepColorTheme) private var theme
     @Environment(\.playerBarNavigationAction) private var navigation
     @Environment(\.playerBarCurrentAlbumIDs) private var routeAlbumIDs
     @Environment(\.playerBarCurrentArtistID) private var routeArtistID
@@ -65,7 +66,7 @@ struct PlayerBarNowPlaying: View {
             } else {
                 RoundedRectangle(cornerRadius: 6, style: .continuous)
                     .fill(.quaternary)
-                    .overlay { CassetteIcon(size: 18).foregroundStyle(.secondary) }
+                    .overlay { CassetteIcon(size: 18).foregroundStyle(.artworkSecondary) }
             }
         }
         .onTapGesture { self.open(.album) }
@@ -78,8 +79,8 @@ struct PlayerBarNowPlaying: View {
         VStack(alignment: .leading, spacing: 4) {
             PlayerBarMarqueeText(
                 text: self.track?.title ?? String(localized: "Not Playing"),
-                font: .systemFont(ofSize: 13),
-                color: .labelColor,
+                font: .systemFont(ofSize: 13, weight: self.theme == nil ? .regular : .semibold),
+                color: self.theme?.accent.nsColor ?? .labelColor,
                 height: 13,
                 reduceMotion: self.reduceMotion
             )

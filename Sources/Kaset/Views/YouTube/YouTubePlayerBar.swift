@@ -31,13 +31,16 @@ struct YouTubePlayerBar: View {
             }
             .frame(maxWidth: .infinity)
             .frame(height: 52)
+            .deepColorText()
             .compatGlass(in: .capsule)
             .compatGlassID("youtubePlayerBar", in: self.playerNamespace)
         }
         .padding(.horizontal, 16)
         .padding(.bottom, 8)
         .background(alignment: .bottom) {
-            self.playerAreaFade
+            PlayerBarUnderlay()
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
         }
         .onChange(of: self.currentSeekIdentity) { _, _ in
             self.chapterPreviewMarker = nil
@@ -72,22 +75,6 @@ struct YouTubePlayerBar: View {
             self.optionsSection
                 .frame(width: PlayerBarLayout.playbackOptionsWidth(visibleCount: self.visibleOptionCount), height: 52)
         }
-    }
-
-    private var playerAreaFade: some View {
-        LinearGradient(
-            colors: [
-                Color(nsColor: .windowBackgroundColor).opacity(0),
-                Color(nsColor: .windowBackgroundColor).opacity(0.22),
-            ],
-            startPoint: .top,
-            endPoint: .bottom
-        )
-        .frame(height: 44)
-        .frame(maxWidth: .infinity)
-        .padding(.bottom, -8)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
     }
 
     private var progressSection: some View {

@@ -802,7 +802,11 @@ Extracts dominant colors from album art for dynamic theming:
 
 - Uses `CIAreaAverage` filter for color extraction
 - Caches extracted colors to avoid repeated processing
-- Used by `AccentBackground` for gradient overlays
+- Used by `AccentBackground` for gradient overlays when Deep Color Match is off
+
+### Deep Color Match
+
+An opt-in setting (Settings → General → Appearance → Color Match) that colors YouTube Music and YouTube from artwork. Each source has its own `DeepColorService` for the current track or video and open page. `DeepColorScope` puts the resulting `DeepColorTheme` in the environment, and `DeepColorMeshView` draws all three background styles with Metal. Static and Animated use artwork. Live updates only the mesh from the current YouTube storyboard cell and keeps artwork for music. Use the `artwork…` shape styles in both sources so they follow the theme. See [ADR-0058](adr/0058-deep-color-match.md). `ProgressiveBlur` handles the blurred window edges, see [ADR-0059](adr/0059-progressive-blur.md).
 
 ### AnimationConfiguration
 

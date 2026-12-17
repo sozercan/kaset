@@ -43,7 +43,7 @@ struct SongListRow: View {
                     LikeButton(song: self.song, isRowHovered: isHovered, allowsActions: self.authService.hasPersonalAccount)
                     Text(self.song.durationDisplay)
                         .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.artworkSecondary)
                         .frame(width: 50, alignment: .trailing)
                 }
                 .font(.system(size: 14))
@@ -60,7 +60,7 @@ struct SongListRow: View {
 
     private static func column(_ text: String, width: CGFloat) -> some View {
         Text(text)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(.artworkSecondary)
             .lineLimit(1)
             .frame(width: width, alignment: .leading)
     }

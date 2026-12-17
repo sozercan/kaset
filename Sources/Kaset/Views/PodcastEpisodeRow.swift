@@ -27,27 +27,27 @@ struct PodcastEpisodeRow: View {
                     .lineLimit(2)
                 Spacer()
                 if let duration = self.episode.formattedDuration {
-                    Text(duration).font(.subheadline).foregroundStyle(.secondary)
+                    Text(duration).font(.subheadline).foregroundStyle(.artworkSecondary)
                 }
             }
             if let description = self.episode.description {
                 Text(description)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.artworkSecondary)
                     .lineLimit(2)
             }
             HStack {
                 if let date = self.episode.publishedDate {
-                    Text(date).foregroundStyle(.tertiary)
+                    Text(date).foregroundStyle(.artworkSecondary)
                 }
                 Spacer()
                 if self.episode.isPlayed {
-                    Label(String(localized: "Played"), systemImage: "checkmark.circle.fill").foregroundStyle(.secondary)
+                    Label(String(localized: "Played"), systemImage: "checkmark.circle.fill").foregroundStyle(.artworkSecondary)
                 }
             }
             .font(.caption)
             if self.episode.playbackProgress > 0, !self.episode.isPlayed {
-                ProgressView(value: self.episode.playbackProgress).tint(.accentColor)
+                ProgressView(value: self.episode.playbackProgress).tint(ArtworkStyle.artworkSystemAccent)
             }
         }
     }

@@ -27,6 +27,7 @@ struct YouTubeSubscriptionsView: View {
                 }
                 .padding(.vertical, 20)
             }
+            .topFade(style: .themeOnly)
         }
         .navigationTitle(Text("Subscriptions", comment: "YouTube subscriptions title"))
     }
@@ -40,7 +41,7 @@ struct YouTubeSubscriptionsView: View {
                             YouTubeChannelAvatar(url: channel.thumbnailURL, size: 56)
                             Text(channel.name)
                                 .font(.system(size: 11))
-                                .foregroundStyle(.primary)
+                                .foregroundStyle(.artworkPrimary)
                                 .lineLimit(1)
                                 .frame(width: 72)
                         }

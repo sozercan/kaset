@@ -70,6 +70,7 @@ struct YouTubeHomeView: View {
             }
             .padding(.vertical, 20)
         }
+        .topFade(style: .themeOnly)
         .pullToRefresh {
             await self.viewModel.refresh()
         }

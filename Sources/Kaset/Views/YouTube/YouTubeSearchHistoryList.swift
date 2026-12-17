@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct YouTubeSearchHistoryList: View {
+    @Environment(\.themedTopFadeHeight) private var topInset
     let viewModel: YouTubeSearchViewModel
     let selectEntry: (String) -> Void
 
@@ -17,9 +18,11 @@ struct YouTubeSearchHistoryList: View {
                     self.accountSection
                 }
             }
+            .padding(.top, self.topInset)
             .padding(.horizontal, 20)
             .padding(.bottom, 20)
         }
+        .topFade(style: .themeOnly)
         .accessibilityIdentifier(AccessibilityID.YouTubeContent.searchHistory)
     }
 
@@ -83,7 +86,7 @@ struct YouTubeSearchHistoryList: View {
             } label: {
                 HStack(spacing: 10) {
                     Image(systemName: systemImage)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.artworkSecondary)
                         .frame(width: 18)
                     Text(entry)
                         .lineLimit(1)
@@ -98,7 +101,7 @@ struct YouTubeSearchHistoryList: View {
             Button(action: remove) {
                 Image(systemName: "xmark")
                     .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.artworkSecondary)
                     .frame(width: 24, height: 24)
                     .contentShape(Rectangle())
             }

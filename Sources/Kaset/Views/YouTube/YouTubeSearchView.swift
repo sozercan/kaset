@@ -104,7 +104,7 @@ struct YouTubeSearchView: View {
     private var searchField: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.artworkSecondary)
 
             TextField(
                 String(localized: "Search YouTube"),
@@ -124,7 +124,7 @@ struct YouTubeSearchView: View {
                     self.viewModel.query = ""
                 } label: {
                     Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.artworkSecondary)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(String(localized: "Clear search"))

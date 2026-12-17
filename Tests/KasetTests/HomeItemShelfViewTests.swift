@@ -27,6 +27,31 @@ struct HomeItemShelfViewTests {
         }
     }
 
+    @Test("A new track theme redraws the titles and captions of cards already on screen")
+    func recolorsCaptions() async throws {
+        let model = try CaptionThemeModel(theme: Self.theme(red: 0.9, blue: 0.1))
+        let host = NSHostingView(rootView: CaptionThemeShelf(model: model, items: Self.items(count: 1)))
+        host.frame = NSRect(x: 0, y: 0, width: 400, height: 300)
+        let window = NSWindow(contentRect: host.frame, styleMask: .borderless, backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        defer { window.close() }
+        host.layoutSubtreeIfNeeded()
+        let cell = try #require(Self.firstCell(in: host))
+
+        let updated = try Self.theme(red: 0.1, blue: 0.9)
+        let original = try Self.drawnCaption(of: cell)
+        #expect(try Self.drawnCaption(of: cell) === original)
+        model.theme = updated
+        for _ in 0 ..< 40 where cell.card?.caption != updated.secondary.nsColor {
+            try? await Task.sleep(for: .milliseconds(25))
+            host.layoutSubtreeIfNeeded()
+        }
+        #expect(cell.card?.caption == updated.secondary.nsColor)
+        #expect(cell.card?.heading == updated.primary.nsColor)
+        #expect(try Self.drawnCaption(of: cell) !== original)
+    }
+
     @Test("RTL shelves start at the leading edge in reading order and stay there through resizes")
     func rightToLeftLayout() throws {
         let shelf = Self.shelf(width: 0, layoutDirection: .rightToLeft)
@@ -239,10 +264,50 @@ struct HomeItemShelfViewTests {
         return shelf
     }
 
+    private static func theme(red: Double, blue: Double) throws -> DeepColorTheme {
+        let color = OKLabColor(red: red, green: 0.1, blue: blue)
+        let palette = try #require(ArtworkPalette(swatches: [.init(color: color, share: 1)]))
+        return DeepColorTheme(palette: palette, depth: .ambient, colorScheme: .dark)
+    }
+
+    private static func drawnCaption(of cell: HomeItemCell) throws -> AnyObject {
+        cell.displayIfNeeded()
+        let layer = try #require(cell.layer?.sublayers?.first { $0.frame.minY == HomeItemCell.artworkHeight })
+        return try #require(layer.contents) as AnyObject
+    }
+
+    private static func firstCell(in view: NSView) -> HomeItemCell? {
+        (view as? HomeItemCell) ?? view.subviews.lazy.compactMap(self.firstCell).first
+    }
+
     private static func resize(_ shelf: HomeItemShelfView, to width: CGFloat) {
         shelf.frame = NSRect(x: 0, y: 0, width: width, height: HomeItemCell.height)
         shelf.needsLayout = true
         shelf.layoutSubtreeIfNeeded()
+    }
+}
+
+@MainActor
+@Observable
+private final class CaptionThemeModel {
+    var theme: DeepColorTheme
+
+    init(theme: DeepColorTheme) {
+        self.theme = theme
+    }
+}
+
+private struct CaptionThemeShelf: View {
+    let model: CaptionThemeModel
+    let items: [HomeSectionItem]
+
+    var body: some View {
+        HomeItemShelfSection(
+            section: HomeSection(id: "shelf", title: "Shelf", items: self.items),
+            contentInset: 20,
+            actions: HomeItemShelfActions(activate: { _ = $0 }, playPlaylist: { _ in nil }, contextMenu: nil)
+        )
+        .environment(\.deepColorTheme, self.model.theme)
     }
 }
 

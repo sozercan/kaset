@@ -65,6 +65,7 @@ struct MoodCategoryDetailView: View {
                 self.navigation.openAlbum?(playlist)
             }
         }
+        .deepColorText()
         .navigationTitle(self.viewModel.title)
         .playerBarInset(hiddenOn: self.viewModel.loadingState)
         .task {

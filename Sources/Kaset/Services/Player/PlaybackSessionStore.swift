@@ -1,6 +1,8 @@
 import Foundation
+import Observation
 
 @MainActor
+@Observable
 final class PlaybackSessionStore {
     private enum Key {
         static let queue = "kaset.saved.queue"
@@ -16,10 +18,10 @@ final class PlaybackSessionStore {
 
     var preservesSavedSessionWhileDisabled = false
     private(set) var restoredOwnerScope: String?
+    private(set) var hasResolvedStartupOwnership = false
     private(set) var writeCount = 0
     private var keySuffix = ""
     private var suppressNextEmptyPersistence = false
-    private var hasResolvedStartupOwnership = false
     private var lastSavedSignature: Data?
     private unowned let player: PlayerService
 

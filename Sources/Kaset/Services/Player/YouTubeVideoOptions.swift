@@ -8,7 +8,6 @@ final class YouTubeVideoOptions {
 
     private(set) var media = YouTubeMediaOptions()
     private(set) var userPinnedQuality: String?
-    private(set) var storyboardSpec: String?
     private(set) var rating = YouTubeRating.none
     private(set) var isInWatchLater = false
     private(set) var chapters: [YouTubeChapter] = []
@@ -16,9 +15,8 @@ final class YouTubeVideoOptions {
     @ObservationIgnored var client: (any YouTubeClientProtocol)?
     @ObservationIgnored private var videoId: String?
     @ObservationIgnored private var mediaVideoId: String?
-    @ObservationIgnored private var storyboardVideoId: String?
     @ObservationIgnored private var mediaTask: Task<Void, Never>?
-    @ObservationIgnored private var storyboardTask: Task<Void, Never>?
+    @ObservationIgnored private var storyboardTask: Task<StoryboardSheet?, Never>?
     @ObservationIgnored private let controller: any YouTubeWatchPlaybackControlling
     @ObservationIgnored private let logger = DiagnosticsLogger.player
 
@@ -36,8 +34,7 @@ final class YouTubeVideoOptions {
         self.videoId = videoId
         self.media = YouTubeMediaOptions()
         self.userPinnedQuality = nil
-        self.storyboardSpec = nil
-        self.storyboardVideoId = nil
+        self.storyboardTask = nil
         self.rating = .none
         self.isInWatchLater = false
         self.chapters = []
@@ -76,22 +73,25 @@ final class YouTubeVideoOptions {
         }
     }
 
-    func refreshStoryboardIfNeeded() {
-        guard let videoId = self.videoId, self.storyboardVideoId != videoId else { return }
-        self.storyboardVideoId = videoId
-        self.storyboardSpec = nil
-        self.storyboardTask = Task { [controller] in
-            for attempt in 1 ... 3 {
-                let spec = await controller.storyboardSpec(expectedVideoId: videoId)
-                guard !Task.isCancelled else { return }
-                if let spec {
-                    self.storyboardSpec = spec
-                    return
-                }
-                guard attempt < 3 else { return }
-                try? await Task.sleep(for: .milliseconds(1500))
-            }
+    func storyboard(for videoId: String) async -> StoryboardSheet? {
+        guard videoId == self.videoId else { return nil }
+        if let storyboardTask {
+            return await storyboardTask.value
         }
+        let task = Task<StoryboardSheet?, Never> { [controller] in
+            for attempt in 1 ... 3 {
+                guard !Task.isCancelled else { return nil }
+                if let spec = await controller.storyboardSpec(expectedVideoId: videoId) {
+                    return Task.isCancelled ? nil : StoryboardSheet(spec: spec)
+                }
+                if attempt < 3 {
+                    try? await Task.sleep(for: .milliseconds(1500))
+                }
+            }
+            return nil
+        }
+        self.storyboardTask = task
+        return await task.value
     }
 
     func selectCaptionTrack(languageCode: String?) {

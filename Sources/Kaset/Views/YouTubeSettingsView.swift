@@ -5,7 +5,6 @@ struct YouTubeSettingsView: View {
 
     var body: some View {
         Form {
-            self.ambientBackdropSection
             self.playerControlsSection
 
             Section {
@@ -18,28 +17,6 @@ struct YouTubeSettingsView: View {
             self.videoWindowSection
         }
         .formStyle(.grouped)
-    }
-
-    private var ambientBackdropSection: some View {
-        Section {
-            Toggle(String(localized: "Ambient Color Backdrop"), isOn: self.$settings.ambientBackdropEnabled)
-                .help(String(localized: "Show a soft color glow, drawn from the video, behind the player"))
-
-            if self.settings.ambientBackdropEnabled {
-                Picker(String(localized: "Style"), selection: self.$settings.ambientBackdropStyle) {
-                    ForEach(AmbientBackdropStyle.userSelectableCases) { style in
-                        Text(style.displayName).tag(style)
-                    }
-                }
-                .help(String(localized: "\"Live\" shifts the colors as the video plays; the others stay constant"))
-            }
-        } header: {
-            Text(String(localized: "Ambient Backdrop"))
-        } footer: {
-            Text(String(localized: "A soft color glow drawn from the video plays behind the player. Applies to YouTube videos, not Music."))
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
     }
 
     private var playerControlsSection: some View {
