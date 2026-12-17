@@ -218,6 +218,22 @@ struct NativeMusicPlaybackTests {
         #expect(!resolved)
     }
 
+    @Test("Enabling native audio preserves a WebKit AirPlay session")
+    func airPlay() async {
+        defer { self.harness.tearDown() }
+        await self.player.play(videoId: "a")
+        self.harness.confirm(progress: 13)
+        self.player.webSync.handle(.airPlay(isConnected: true))
+        let load = self.harness.load
+        self.harness.web.reset()
+        self.player.transport.nativeQuality = { .auto }
+        self.player.audioPreferenceChanged()
+        #expect(self.harness.web.calls.isEmpty)
+        #expect(self.harness.load == load)
+        #expect(self.player.isPlaying)
+        #expect(self.player.nativeAudio == nil)
+    }
+
     @Test("An obsolete failed load cannot replace the current item or restart after stop")
     func cancellation() async throws {
         let settings = try self.enable()

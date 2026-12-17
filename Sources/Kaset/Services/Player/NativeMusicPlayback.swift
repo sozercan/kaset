@@ -211,10 +211,12 @@ extension PlayerService {
         self.webPlayer.showAirPlayPicker(at: screenPoint)
     }
 
+    private var canUseNativeAudio: Bool {
+        !self.showVideo && self.currentEpisode == nil && !self.isAirPlayConnected
+    }
+
     func route(_ load: MusicWebLoad, webOnly: Bool) {
-        guard !webOnly, let quality = self.transport.nativeQuality(), !self.showVideo,
-              self.currentEpisode == nil, !self.isAirPlayConnected
-        else {
+        guard !webOnly, self.canUseNativeAudio, let quality = self.transport.nativeQuality() else {
             self.transport.stopNativeAudio()
             self.webPlayer.load(load)
             return
@@ -229,7 +231,7 @@ extension PlayerService {
     }
 
     func audioPreferenceChanged() {
-        guard let load = self.binding.load, !self.showVideo, self.currentEpisode == nil else { return }
+        guard let load = self.binding.load, self.canUseNativeAudio else { return }
         guard let quality = self.transport.nativeQuality() else {
             self.transport.fallbackToWeb()
             return
