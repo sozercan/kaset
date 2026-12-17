@@ -111,6 +111,7 @@ struct DeepColorTests {
                 for background in theme.textBackgrounds {
                     #expect(theme.primary.contrast(with: background) >= 6.1)
                     #expect(theme.secondary.contrast(with: background) >= 4.55)
+                    #expect(theme.tertiary.contrast(with: background) >= 4.55)
                     #expect(theme.accent.contrast(with: background) >= 4.55)
                 }
             }

@@ -72,7 +72,7 @@ struct DeepColorTheme: Equatable {
         self.accent = accent
         self.primary = tones.primary(palette.accent).readable(on: hardest, ratio: 6)
         self.secondary = tones.secondary(palette.support).readable(on: hardest, ratio: 4.5)
-        self.tertiary = tones.tertiary(palette.support).readable(on: hardest, ratio: 3)
+        self.tertiary = tones.tertiary(palette.support).readable(on: hardest, ratio: 4.5)
         self.surface = surface
         self.textBackgrounds = textBackgrounds
         self.onAccent = tones.onAccent(palette.lead).readable(on: accent, ratio: 4.5)

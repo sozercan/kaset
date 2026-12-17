@@ -31,7 +31,7 @@ Kaset already had per-page accent gradients and a brand accent color. Stacking a
 | Ambient background | 0.21–0.31 | Low chroma, several hues side by side |
 | Immersive background | up to 0.47 | Follows the artwork's own lightness |
 | Primary text | contrast of at least 6:1 | Near white when ambient, tinted when immersive |
-| Secondary text, accent | contrast of at least 4.5:1 | Measured against the lightest or darkest point the moving background reaches, with and without a row highlight |
+| Secondary and tertiary text, accent | contrast of at least 4.5:1 | Measured against the lightest or darkest point the moving background reaches, with and without a row highlight |
 
 Targets include 2% headroom for dithering. If a tinted color cannot reach its target, white or black is used instead.
 
