@@ -294,6 +294,10 @@ private extension MusicTransport {
             self.markEnded()
             return
         }
+        if player.nativeAudio != nil, entry.id == player.playingEntryID {
+            self.restartInPlace(playing: playing)
+            return
+        }
         if let current = player.playingEntryID {
             self.backStack.append(current)
         }

@@ -1,6 +1,15 @@
 import Foundation
 
 package enum MusicStream {
+    private struct PlayerRequest: Encodable {
+        struct Context: Encodable {
+            let client: [String: String]
+        }
+
+        let context: Context
+        let videoId: String
+    }
+
     package static func request(videoID: String) throws -> URLRequest {
         guard let url = URL(string: "https://www.youtube.com/youtubei/v1/player?prettyPrint=false") else {
             throw URLError(.badURL)
@@ -19,7 +28,7 @@ package enum MusicStream {
         request.setValue(agent, forHTTPHeaderField: "User-Agent")
         request.setValue("101", forHTTPHeaderField: "X-YouTube-Client-Name")
         request.setValue(version, forHTTPHeaderField: "X-YouTube-Client-Version")
-        request.httpBody = try JSONSerialization.data(withJSONObject: ["context": ["client": client], "videoId": videoID])
+        request.httpBody = try JSONEncoder().encode(PlayerRequest(context: .init(client: client), videoId: videoID))
         return request
     }
 }

@@ -3,10 +3,14 @@ import MusicStream
 
 @MainActor
 enum AudioProbe {
+    private static func write(_ message: String) {
+        FileHandle.standardOutput.write(Data((message + "\n").utf8))
+    }
+
     static func run(_ videoID: String) async -> Bool {
         do {
             let stream = try await MusicStream.resolve(videoID: videoID, low: false)
-            print("Guest AAC audio, \(stream.bitrate) bits/s")
+            Self.write("Guest AAC audio, \(stream.bitrate) bits/s")
             let item = AVPlayerItem(url: stream.url)
             let player = AVQueuePlayer(items: [item])
             player.isMuted = true
@@ -21,7 +25,7 @@ enum AudioProbe {
                 }
                 let position = player.currentTime().seconds
                 if let seekTarget, position > seekTarget + 1 {
-                    print("Muted playback advanced before and after seeking")
+                    Self.write("Muted playback advanced before and after seeking")
                     return true
                 }
                 if seekTarget == nil, position > 1, item.duration.seconds.isFinite {
@@ -31,11 +35,11 @@ enum AudioProbe {
                 }
                 try await Task.sleep(for: .milliseconds(100))
             }
-            print("AVFoundation could not advance the stream")
+            Self.write("AVFoundation could not advance the stream")
         } catch MusicStream.Failure.signInRequired {
-            print("YouTube requires sign-in. Kaset uses WebKit for this track.")
+            self.write("YouTube requires sign-in. Kaset uses WebKit for this track.")
         } catch {
-            print("No compatible guest stream (\(type(of: error)))")
+            self.write("No compatible guest stream (\(type(of: error)))")
         }
         return false
     }

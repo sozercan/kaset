@@ -166,6 +166,7 @@ final class NativeMusicPlayback: MusicOutput {
                 self.lastMovement = .now
                 self.engine.play()
             } else {
+                player.updatePlaybackState(isPlaying: false, progress: load.startAt, duration: item.duration.seconds, observedVideoId: load.videoId)
                 self.playback?.cancel()
             }
             self.prepareNext()

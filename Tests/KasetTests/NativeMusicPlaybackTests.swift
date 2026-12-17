@@ -140,6 +140,43 @@ struct NativeMusicPlaybackTests {
         #expect(self.harness.web.loads.isEmpty)
     }
 
+    @Test("Repeat All rewinds a one-song queue when the native item ends")
+    func repeatAll() async throws {
+        let settings = try self.enable()
+        defer { self.finish(settings) }
+        let url = try self.silence()
+        defer { try? FileManager.default.removeItem(at: url) }
+        self.player.transport.resolveAudio = { _, _ in url }
+        self.player.repeatMode = .all
+        await self.player.playQueue(PlayerHarness.songs("a"), startingAt: 0)
+        let audio = try #require(self.player.nativeAudio)
+        try #require(await eventually(timeout: .seconds(5)) { self.player.isPlaying })
+        let item = try #require(audio.engine.currentItem)
+        await self.player.seek(to: 2.2)
+        try #require(await eventually { self.player.progress > 2.3 })
+        #expect(await eventually(timeout: .seconds(4)) { self.player.isPlaying && self.player.progress > 0 && self.player.progress < 2 })
+        #expect(audio.engine.currentItem === item)
+        #expect(self.harness.web.loads.isEmpty)
+    }
+
+    @Test("Pausing and seeking before native readiness preserves the seek and publishes the duration")
+    func pausedLoad() async throws {
+        let settings = try self.enable()
+        defer { self.finish(settings) }
+        let url = try self.silence(seconds: 10)
+        defer { try? FileManager.default.removeItem(at: url) }
+        self.player.transport.resolveAudio = { _, _ in url }
+        await self.player.play(videoId: "a")
+        self.player.transport.pause()
+        await self.player.seek(to: 4)
+        let audio = try #require(self.player.nativeAudio)
+        try #require(await eventually(timeout: .seconds(5)) { abs(audio.engine.currentTime().seconds - 4) < 0.1 })
+        #expect(abs(self.player.duration - 10) < 0.1)
+        #expect(self.player.progress == 4)
+        #expect(self.player.state == .paused)
+        #expect(audio.engine.rate == 0)
+    }
+
     @Test("An ended native song can replay and switching the experiment off preserves playback position")
     func replayAndDisable() async throws {
         let settings = try self.enable()
