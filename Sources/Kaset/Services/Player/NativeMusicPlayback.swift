@@ -104,6 +104,7 @@ final class NativeMusicPlayback: MusicOutput {
         guard let load = self.player?.binding.load else { return }
         self.seeking?.cancel()
         self.engine.pause()
+        self.player?.lyricsTimeline.holdPosition(at: .now)
         if self.player?.isPlaying == true {
             self.player?.state = .buffering
         }
@@ -121,6 +122,8 @@ final class NativeMusicPlayback: MusicOutput {
             self.lastPosition = position
             if self.player?.binding.wantsPlayback == true {
                 engine.play()
+            } else {
+                self.sample()
             }
         }
     }
