@@ -35,8 +35,9 @@ final class NativeMusicPlayback: MusicOutput {
     func load(_ load: MusicWebLoad) {
         guard let player else { return }
         let promoted = self.takeNext(entryID: player.playingEntryID, videoID: load.videoId)
+        let restartFade = promoted?.isFading == true && self.pendingEnd != player.currentMusicPlaybackIntent
         self.cancelTasks()
-        if promoted == nil || !load.wantsPlayback || load.startAt > 0 {
+        if promoted == nil || !load.wantsPlayback || load.startAt > 0 || restartFade {
             self.engine.pause()
         }
         self.setVolume(player.volume)
@@ -45,7 +46,7 @@ final class NativeMusicPlayback: MusicOutput {
         self.observeProgress(load)
         if let promoted {
             self.monitor(promoted.item, load: load)
-            if load.startAt == 0, !promoted.isFading, promoted.item.currentTime().seconds > 0.5 {
+            if load.startAt == 0, restartFade || (!promoted.isFading && promoted.item.currentTime().seconds > 0.5) {
                 self.startSeek(to: 0)
             }
             self.update()

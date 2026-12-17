@@ -29,14 +29,10 @@ final class NativeNextTrack {
     let item: AVPlayerItem
     private let outgoing: AVQueuePlayer
     let incoming: AVQueuePlayer?
-    private var fadeLength: TimeInterval?
+    private(set) var isFading = false
     private var ramp: Task<Void, Never>?
     private var volume: Float
     private var gain: Float = 0
-
-    var isFading: Bool {
-        self.fadeLength != nil
-    }
 
     init?(target: Target, url: URL, engine: AVQueuePlayer) {
         self.target = target
@@ -102,26 +98,25 @@ final class NativeNextTrack {
               remaining.isFinite, remaining > 0, self.item.duration.seconds.isFinite else { return }
         let length = min(Double(self.target.transition.seconds), duration / 2, self.item.duration.seconds / 2)
         guard remaining <= length, length > 0 else { return }
-        if self.fadeLength == nil {
-            self.fadeLength = remaining
-        }
+        self.isFading = true
         incoming.play()
         self.ramp = Task { [weak self] in
-            while !Task.isCancelled, self?.step() == true {
+            while !Task.isCancelled, self?.step(duration: duration) == true {
                 try? await Task.sleep(for: .milliseconds(20))
             }
         }
     }
 
-    private func step() -> Bool {
-        guard let incoming, let fadeLength else { return false }
+    private func step(duration: TimeInterval) -> Bool {
+        guard let incoming else { return false }
         if self.outgoing.timeControlStatus == .waitingToPlayAtSpecifiedRate {
             self.pause()
             return false
         }
         let elapsed = incoming.currentTime().seconds
-        if incoming.timeControlStatus == .playing, elapsed.isFinite {
-            self.gain = self.target.transition.incomingGain(at: elapsed / fadeLength)
+        let remaining = duration - self.outgoing.currentTime().seconds
+        if incoming.timeControlStatus == .playing, elapsed.isFinite, elapsed > 0, remaining.isFinite {
+            self.gain = self.target.transition.incomingGain(at: elapsed / (elapsed + max(0, remaining)))
         } else {
             self.gain = 0
         }

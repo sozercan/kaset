@@ -145,6 +145,44 @@ struct NativeTrackTransitionTests {
         #expect(self.harness.web.loads.isEmpty)
     }
 
+    @Test("A delayed incoming player fades over the time left on the outgoing track")
+    func delayedFade() async throws {
+        let url = try TestFixtures.makeSilentAudio(seconds: 8)
+        defer { self.stop(url) }
+        let audio = try await self.start(.linear, songs: PlayerHarness.songs("a", "b"), url: url)
+        let outgoing = audio.engine
+        let prepared = try #require(audio.prepared)
+        let incoming = try #require(prepared.incoming)
+        outgoing.isMuted = true
+        incoming.isMuted = true
+        self.player.setVolumeImmediately(1)
+        await self.player.seek(to: 6)
+        try #require(await eventually { prepared.isFading })
+        incoming.pause()
+        try #require(await eventually { outgoing.currentTime().seconds >= 7 })
+        incoming.play()
+        try #require(await eventually { incoming.currentTime().seconds >= 0.4 })
+        let elapsed = incoming.currentTime().seconds
+        let remaining = 8 - outgoing.currentTime().seconds
+        #expect(abs(Double(incoming.volume) - elapsed / (elapsed + remaining)) < 0.1)
+        #expect(abs(incoming.volume + outgoing.volume - 1) < 0.001)
+    }
+
+    @Test("Next during a crossfade starts the selected track from zero")
+    func skipDuringFade() async throws {
+        let url = try TestFixtures.makeSilentAudio(seconds: 8)
+        defer { self.stop(url) }
+        let audio = try await self.start(.smooth, songs: PlayerHarness.songs("a", "b"), url: url)
+        let incoming = try #require(audio.prepared?.incoming)
+        await self.player.seek(to: 6)
+        try #require(await eventually { incoming.currentTime().seconds > 0.7 })
+        await self.player.next()
+        try #require(await eventually { self.player.currentIndex == 1 && self.player.isPlaying })
+        #expect(audio.engine === incoming)
+        #expect(incoming.currentTime().seconds < 0.5)
+        #expect(self.harness.web.loads.isEmpty)
+    }
+
     @Test("Seeking, queue edits and WebKit fallback discard overlapping audio")
     func invalidateOverlap() async throws {
         let url = try TestFixtures.makeSilentAudio(seconds: 8)

@@ -41,14 +41,17 @@ signal readiness independently of periodic progress updates.
 Linear and Smooth Crossfade overlap two native players. A second player prepares
 the next track at zero volume. The selected duration defaults to five seconds
 and ranges from one to twelve seconds. The overlap is limited to half of each
-track. The incoming playback clock drives complementary gains using a linear
+track. The ramp combines the incoming track’s elapsed time with the outgoing
+track’s remaining time so a late start shortens the fade. Gains follow a linear
 ramp or a smoothstep curve. The outgoing track owns the controls and metadata
-until it ends. Pause and volume changes affect both players. Seeking away,
+until it ends. Pause and volume changes affect both players. Changes to style
+or duration during a handoff apply to the following transition. Seeking away,
 replacing the successor or leaving native playback cancels the overlap.
 
 Transitions require two playable native items. Network delays, encoded silence
 and WebKit fallback can still interrupt continuity. Repeat One restarts in place.
-Manual skips promote a prepared item immediately.
+Automatic handoffs keep the incoming track’s position. A manual skip during
+a crossfade plays the prepared track from the beginning.
 
 An unsupported response, failed player item or ten seconds without progress while
 playback is requested sends that load to WebKit at the latest position and with
