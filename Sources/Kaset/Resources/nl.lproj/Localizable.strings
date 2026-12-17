@@ -69,7 +69,7 @@
 "Check for Updates" = "Zoek naar updates";
 "Check for Updates..." = "Controleer op updates…";
 "Check Now" = "Nu controleren";
-"Choose the language for content and search results from YouTube Music" = "Kies de taal voor inhoud en zoekresultaten van YouTube Music";
+"Choose the language for content and search results" = "Kies de taal voor inhoud en zoekresultaten";
 "Choose the preferred audio quality for YouTube Music playback" = "Kies de gewenste audiokwaliteit voor het afspelen van YouTube Music";
 "Choose which buttons appear in the Now Playing widget in Control Center" = "Kies welke knoppen in de widget Speelt nu in Bedieningspaneel verschijnen";
 "Classical" = "Klassiek";
@@ -87,8 +87,8 @@
 "Closed captions" = "Ondertiteling";
 "Collection" = "Verzameling";
 "Color Match" = "Kleuren afstemmen";
-"Colors the background of Home and other browsing pages to match the current track or video" = "Stemt de achtergrond van Home en andere bladerpagina’s af op het huidige nummer of de huidige video";
-"Colors the window, text, and controls to match the open page or the current track or video" = "Stemt de kleuren van het venster, de tekst en de bediening af op de geopende pagina of het huidige nummer of de huidige video";
+"Colors the background of Home and other browsing pages to match what’s playing" = "Past de achtergrondkleur van Start en andere overzichtspagina’s aan de huidige weergave aan";
+"Colors the window, text, and controls to match the current page or what’s playing" = "Past de kleuren van het venster, de tekst en de regelaars aan de huidige pagina of het afgespeelde materiaal aan";
 "Command Bar" = "Opdrachtenbalk";
 "Comments" = "Reacties";
 "Community playlists" = "Community-afspeellijsten";
@@ -243,7 +243,6 @@
 "Liked Videos" = "Vind-ik-leuk-video's";
 "Listening History" = "Luistergeschiedenis";
 "LIVE" = "LIVE";
-"Live follows YouTube video colors and uses artwork for music." = "‘Live’ volgt de kleuren van de YouTube-video en gebruikt de albumhoes voor muziek.";
 "Live" = "Live";
 "Live stream" = "Livestream";
 "Load More" = "Laad meer";
@@ -471,6 +470,7 @@
 "Sports" = "Sport";
 "Start Radio" = "Start radio";
 "Static" = "Statisch";
+"Static keeps the background still. Animated moves it gently. Live follows video colors during playback." = "Bij ‘Statisch’ blijft de achtergrond stil. Bij ‘Geanimeerd’ beweegt hij zachtjes. ‘Live’ volgt de kleuren van de video tijdens het afspelen.";
 "Storage" = "Opslag";
 "Subscribe" = "Abonneren";
 "Subscribe %@" = "Abonneren op %@";

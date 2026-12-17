@@ -75,7 +75,7 @@
 "Check Now" = "立即检查";
 "Check for Updates" = "检查更新";
 "Check for Updates..." = "检查更新…";
-"Choose the language for content and search results from YouTube Music" = "选择 YouTube Music 内容和搜索结果的语言";
+"Choose the language for content and search results" = "选择内容和搜索结果的语言";
 "Choose the preferred audio quality for YouTube Music playback" = "选择 YouTube Music 播放的首选音频质量";
 "Choose which buttons appear in the Now Playing widget in Control Center" = "选择控制中心“正在播放”小组件中显示哪些按钮";
 "Classical" = "古典";
@@ -94,8 +94,8 @@
 "Collapse Ask Gemini" = "收起询问 Gemini";
 "Collection" = "我的内容";
 "Color Match" = "颜色匹配";
-"Colors the background of Home and other browsing pages to match the current track or video" = "让首页和其他浏览页面的背景颜色与正在播放的歌曲或视频相匹配";
-"Colors the window, text, and controls to match the open page or the current track or video" = "让窗口、文字和控件的颜色与当前打开的页面或正在播放的歌曲或视频相匹配";
+"Colors the background of Home and other browsing pages to match what’s playing" = "根据正在播放的内容调整首页和其他浏览页面的背景颜色";
+"Colors the window, text, and controls to match the current page or what’s playing" = "根据当前页面或正在播放的内容调整窗口、文字和控件的颜色";
 "Command Bar" = "命令栏";
 "Comments" = "评论";
 "Community playlists" = "社区播放列表";
@@ -249,7 +249,6 @@
 "Liked Music" = "喜欢的音乐";
 "Liked Videos" = "喜欢的视频";
 "Listening History" = "收听记录";
-"Live follows YouTube video colors and uses artwork for music." = "实时模式跟随 YouTube 视频的色彩变化，播放音乐时使用封面。";
 "Live" = "实时";
 "Live stream" = "直播";
 "Load More" = "加载更多";
@@ -484,6 +483,7 @@
 "Start Radio" = "开始播放电台";
 "Start a new chat to continue." = "请新建对话以继续。";
 "Static" = "静态";
+"Static keeps the background still. Animated moves it gently. Live follows video colors during playback." = "“静态”让背景保持静止。“动态”让背景缓缓移动。“实时”让背景颜色随播放中的视频变化。";
 "Storage" = "存储";
 "Subscribe" = "订阅";
 "Subscribe %@" = "订阅 %@";

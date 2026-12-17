@@ -69,7 +69,7 @@
 "Check for Updates" = "التحقق من التحديثات";
 "Check for Updates..." = "التحقق من التحديثات...";
 "Check Now" = "تحقق الآن";
-"Choose the language for content and search results from YouTube Music" = "اختر لغة المحتوى ونتائج البحث من YouTube Music";
+"Choose the language for content and search results" = "اختر لغة المحتوى ونتائج البحث";
 "Choose the preferred audio quality for YouTube Music playback" = "اختر جودة الصوت المفضلة لتشغيل YouTube Music";
 "Choose which buttons appear in the Now Playing widget in Control Center" = "اختر الأزرار التي تظهر في أداة التشغيل الحالي في مركز التحكم";
 "Classical" = "كلاسيكي";
@@ -87,8 +87,8 @@
 "Closed captions" = "الترجمة المصاحبة";
 "Collection" = "المجموعة";
 "Color Match" = "مطابقة الألوان";
-"Colors the background of Home and other browsing pages to match the current track or video" = "يلوّن خلفية الصفحة الرئيسية وصفحات التصفح الأخرى لتتناسب مع الأغنية أو الفيديو قيد التشغيل";
-"Colors the window, text, and controls to match the open page or the current track or video" = "يلوّن النافذة والنصوص وعناصر التحكم لتتناسب مع الصفحة المفتوحة أو الأغنية أو الفيديو قيد التشغيل";
+"Colors the background of Home and other browsing pages to match what’s playing" = "يضبط ألوان خلفية الصفحة الرئيسية وصفحات التصفح الأخرى لتتناسب مع ما يتم تشغيله";
+"Colors the window, text, and controls to match the current page or what’s playing" = "يضبط ألوان النافذة والنص وعناصر التحكم لتتناسب مع الصفحة الحالية أو ما يتم تشغيله";
 "Command Bar" = "شريط الأوامر";
 "Comments" = "التعليقات";
 "Community playlists" = "قوائم تشغيل المجتمع";
@@ -243,7 +243,6 @@
 "Liked Videos" = "الفيديوهات المعجب بها";
 "Listening History" = "سجل الاستماع";
 "LIVE" = "مباشر";
-"Live follows YouTube video colors and uses artwork for music." = "يتتبّع الوضع المباشر ألوان فيديو YouTube ويستخدم صورة الغلاف للموسيقى.";
 "Live" = "مباشر";
 "Live stream" = "بث مباشر";
 "Load More" = "تحميل المزيد";
@@ -471,6 +470,7 @@
 "Sports" = "الرياضة";
 "Start Radio" = "بدء الراديو";
 "Static" = "ثابتة";
+"Static keeps the background still. Animated moves it gently. Live follows video colors during playback." = "تبقى الخلفية «ثابتة» أو تتحرك برفق في وضع «متحركة». يتتبّع وضع «مباشر» ألوان الفيديو أثناء التشغيل.";
 "Storage" = "التخزين";
 "Subscribe" = "اشترك";
 "Subscribe %@" = "اشترك %@";

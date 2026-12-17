@@ -74,7 +74,7 @@
 "Check Now" = "今すぐ確認";
 "Check for Updates" = "アップデートを確認";
 "Check for Updates..." = "アップデートを確認…";
-"Choose the language for content and search results from YouTube Music" = "YouTube Music のコンテンツと検索結果の言語を選択";
+"Choose the language for content and search results" = "コンテンツと検索結果の言語を選択します";
 "Choose the preferred audio quality for YouTube Music playback" = "YouTube Music の再生に使用する優先オーディオ品質を選択";
 "Choose which buttons appear in the Now Playing widget in Control Center" = "コントロールセンターの「再生中」ウィジェットに表示するボタンを選択";
 "Classical" = "クラシック";
@@ -93,8 +93,8 @@
 "Collapse Ask Gemini" = "「Gemini に質問」を折りたたむ";
 "Collection" = "コレクション";
 "Color Match" = "カラーマッチ";
-"Colors the background of Home and other browsing pages to match the current track or video" = "ホームやその他の一覧ページの背景色を再生中の曲や動画に合わせます";
-"Colors the window, text, and controls to match the open page or the current track or video" = "ウインドウ、テキスト、コントロールの色を、開いているページや再生中の曲や動画に合わせます";
+"Colors the background of Home and other browsing pages to match what’s playing" = "ホームやその他の閲覧ページの背景色を再生中のコンテンツに合わせます";
+"Colors the window, text, and controls to match the current page or what’s playing" = "ウインドウ、テキスト、コントロールの色を現在のページまたは再生中のコンテンツに合わせます";
 "Command Bar" = "コマンドバー";
 "Comments" = "コメント";
 "Community playlists" = "コミュニティプレイリスト";
@@ -243,7 +243,6 @@
 "Liked Music" = "高く評価した曲";
 "Liked Videos" = "高く評価した動画";
 "Listening History" = "再生履歴";
-"Live follows YouTube video colors and uses artwork for music." = "ライブでは YouTube 動画の色に合わせて背景が変わり、音楽にはアートワークが使われます。";
 "Live" = "ライブ";
 "Live stream" = "ライブ配信";
 "Load More" = "もっと読み込む";
@@ -483,6 +482,7 @@
 "Start Radio" = "ラジオを開始";
 "Start a new chat to continue." = "続けるには新しいチャットを開始してください。";
 "Static" = "静止";
+"Static keeps the background still. Animated moves it gently. Live follows video colors during playback." = "「静止」では背景が動かず、「アニメーション」ではゆっくり動きます。「ライブ」では再生中の動画に合わせて背景の色が変わります。";
 "Storage" = "ストレージ";
 "Subscribe" = "登録";
 "Subscribe %@" = "登録 %@";

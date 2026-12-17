@@ -69,7 +69,7 @@
 "Check for Updates" = "Проверить обновления";
 "Check for Updates..." = "Проверить обновления…";
 "Check Now" = "Проверить сейчас";
-"Choose the language for content and search results from YouTube Music" = "Выберите язык контента и результатов поиска YouTube Music";
+"Choose the language for content and search results" = "Выберите язык контента и результатов поиска";
 "Choose the preferred audio quality for YouTube Music playback" = "Выберите предпочтительное качество звука для воспроизведения в YouTube Music";
 "Choose which buttons appear in the Now Playing widget in Control Center" = "Выберите, какие кнопки отображаются в виджете «Сейчас играет» в Пункте управления";
 "Classical" = "Классика";
@@ -87,8 +87,8 @@
 "Closed captions" = "Субтитры";
 "Collection" = "Коллекция";
 "Color Match" = "Подбор цвета";
-"Colors the background of Home and other browsing pages to match the current track or video" = "Подстраивает фон главной и других страниц обзора под текущий трек или видео";
-"Colors the window, text, and controls to match the open page or the current track or video" = "Подстраивает цвета окна, текста и элементов управления под открытую страницу или текущий трек или видео";
+"Colors the background of Home and other browsing pages to match what’s playing" = "Подбирает цвет фона главной и других страниц просмотра под воспроизводимый контент";
+"Colors the window, text, and controls to match the current page or what’s playing" = "Подбирает цвета окна, текста и элементов управления под текущую страницу или воспроизводимый контент";
 "Command Bar" = "Панель команд";
 "Comments" = "Комментарии";
 "Community playlists" = "Плейлисты сообщества";
@@ -243,7 +243,6 @@
 "Liked Videos" = "Понравившиеся видео";
 "Listening History" = "История прослушивания";
 "LIVE" = "В ЭФИРЕ";
-"Live follows YouTube video colors and uses artwork for music." = "В режиме реального времени фон повторяет цвета видео на YouTube, а для музыки используется обложка.";
 "Live" = "В эфире";
 "Live stream" = "Прямая трансляция";
 "Load More" = "Загрузить еще";
@@ -471,6 +470,7 @@
 "Sports" = "Спорт";
 "Start Radio" = "Запустить радио";
 "Static" = "Статичный";
+"Static keeps the background still. Animated moves it gently. Live follows video colors during playback." = "«Статичный» фон неподвижен. «Анимированный» плавно движется. В режиме «В эфире» фон меняет цвет вслед за видео во время воспроизведения.";
 "Storage" = "Хранилище";
 "Subscribe" = "Подписаться";
 "Subscribe %@" = "Подписаться на %@";

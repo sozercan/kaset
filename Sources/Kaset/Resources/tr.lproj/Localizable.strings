@@ -69,7 +69,7 @@
 "Check for Updates" = "Güncellemeleri Denetle";
 "Check for Updates..." = "Güncellemeleri Denetle...";
 "Check Now" = "Şimdi Denetle";
-"Choose the language for content and search results from YouTube Music" = "YouTube Music içeriği ve arama sonuçları için dili seçin";
+"Choose the language for content and search results" = "İçerik ve arama sonuçları için dili seçin";
 "Choose the preferred audio quality for YouTube Music playback" = "YouTube Music oynatımı için tercih edilen ses kalitesini seçin";
 "Choose which buttons appear in the Now Playing widget in Control Center" = "Kontrol Merkezi'ndeki Şu An Çalıyor widget'ında hangi düğmelerin görüneceğini seçin";
 "Classical" = "Klasik";
@@ -87,8 +87,8 @@
 "Closed captions" = "Kapalı altyazılar";
 "Collection" = "Koleksiyon";
 "Color Match" = "Renk Eşleştirme";
-"Colors the background of Home and other browsing pages to match the current track or video" = "Ana Sayfa ve diğer gezinme sayfalarının arka planını çalınan parçaya veya oynatılan videoya uydurur";
-"Colors the window, text, and controls to match the open page or the current track or video" = "Pencere, metin ve denetim renklerini açık sayfaya veya çalınan parçaya veya oynatılan videoya uydurur";
+"Colors the background of Home and other browsing pages to match what’s playing" = "Ana Sayfa ve diğer gezinme sayfalarının arka plan rengini oynatılan içerikle eşleştirir";
+"Colors the window, text, and controls to match the current page or what’s playing" = "Pencere, metin ve denetimlerin renklerini geçerli sayfayla veya oynatılan içerikle eşleştirir";
 "Command Bar" = "Komut Çubuğu";
 "Comments" = "Yorumlar";
 "Community playlists" = "Topluluk Çalma Listeleri";
@@ -243,7 +243,6 @@
 "Liked Videos" = "Beğenilen Videolar";
 "Listening History" = "Dinleme Geçmişi";
 "LIVE" = "CANLI";
-"Live follows YouTube video colors and uses artwork for music." = "Canlı mod, YouTube videosunun renklerini takip eder ve müzik için kapak resmini kullanır.";
 "Live" = "Canlı";
 "Live stream" = "Canlı yayın";
 "Load More" = "Daha Fazla Yükle";
@@ -471,6 +470,7 @@
 "Sports" = "Spor";
 "Start Radio" = "Radyoyu Başlat";
 "Static" = "Sabit";
+"Static keeps the background still. Animated moves it gently. Live follows video colors during playback." = "Sabit modda arka plan hareketsiz kalır. Hareketli modda yavaşça hareket eder. Canlı mod, oynatma sırasında videonun renklerini izler.";
 "Storage" = "Depolama";
 "Subscribe" = "Abone Ol";
 "Subscribe %@" = "Abone Ol %@";

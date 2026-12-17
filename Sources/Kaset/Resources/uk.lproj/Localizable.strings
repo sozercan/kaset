@@ -69,7 +69,7 @@
 "Check for Updates" = "Перевірити оновлення";
 "Check for Updates..." = "Перевірити оновлення...";
 "Check Now" = "Перевірити зараз";
-"Choose the language for content and search results from YouTube Music" = "Виберіть мову контенту та результатів пошуку в YouTube Music";
+"Choose the language for content and search results" = "Виберіть мову вмісту й результатів пошуку";
 "Choose the preferred audio quality for YouTube Music playback" = "Виберіть бажану якість звуку для відтворення в YouTube Music";
 "Choose which buttons appear in the Now Playing widget in Control Center" = "Виберіть кнопки у віджеті «Зараз грає» в Центрі керування";
 "Classical" = "Класика";
@@ -87,8 +87,8 @@
 "Closed captions" = "Субтитри";
 "Collection" = "Колекція";
 "Color Match" = "Добір кольору";
-"Colors the background of Home and other browsing pages to match the current track or video" = "Підлаштовує фон головної та інших сторінок огляду під поточний трек або відео";
-"Colors the window, text, and controls to match the open page or the current track or video" = "Підлаштовує кольори вікна, тексту й елементів керування під відкриту сторінку або поточний трек або відео";
+"Colors the background of Home and other browsing pages to match what’s playing" = "Добирає колір тла головної та інших сторінок перегляду відповідно до вмісту, що відтворюється";
+"Colors the window, text, and controls to match the current page or what’s playing" = "Добирає кольори вікна, тексту й елементів керування відповідно до поточної сторінки або вмісту, що відтворюється";
 "Command Bar" = "Панель команд";
 "Comments" = "Коментарі";
 "Community playlists" = "Плейлисти спільноти";
@@ -243,7 +243,6 @@
 "Liked Videos" = "Вподобані відео";
 "Listening History" = "Історія прослуховування";
 "LIVE" = "НАЖИВО";
-"Live follows YouTube video colors and uses artwork for music." = "У режимі реального часу тло повторює кольори відео на YouTube, а для музики використовується обкладинка.";
 "Live" = "Наживо";
 "Live stream" = "Пряма трансляція";
 "Load More" = "Завантажити більше";
@@ -471,6 +470,7 @@
 "Sports" = "Спорт";
 "Start Radio" = "Запустити радіо";
 "Static" = "Статичне";
+"Static keeps the background still. Animated moves it gently. Live follows video colors during playback." = "«Статичне» тло залишається нерухомим. «Анімоване» плавно рухається. У режимі «Наживо» тло змінює колір разом із відео під час відтворення.";
 "Storage" = "Сховище";
 "Subscribe" = "Підписатися";
 "Subscribe %@" = "Підписатися %@";

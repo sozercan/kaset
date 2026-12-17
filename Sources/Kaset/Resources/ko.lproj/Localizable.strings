@@ -69,7 +69,7 @@
 "Check for Updates" = "업데이트 확인";
 "Check for Updates..." = "업데이트 확인...";
 "Check Now" = "지금 확인";
-"Choose the language for content and search results from YouTube Music" = "YouTube Music의 콘텐츠 및 검색 결과 언어를 선택하세요";
+"Choose the language for content and search results" = "콘텐츠와 검색 결과에 사용할 언어를 선택합니다";
 "Choose the preferred audio quality for YouTube Music playback" = "YouTube Music 재생에 사용할 선호 오디오 품질을 선택하세요";
 "Choose which buttons appear in the Now Playing widget in Control Center" = "제어 센터의 지금 재생 중 위젯에 표시할 버튼을 선택하세요";
 "Classical" = "클래식";
@@ -87,8 +87,8 @@
 "Closed captions" = "자막";
 "Collection" = "컬렉션";
 "Color Match" = "색상 맞춤";
-"Colors the background of Home and other browsing pages to match the current track or video" = "홈과 다른 탐색 페이지의 배경색을 재생 중인 곡이나 동영상에 맞춥니다";
-"Colors the window, text, and controls to match the open page or the current track or video" = "창, 텍스트 및 컨트롤의 색상을 열린 페이지나 재생 중인 곡이나 동영상에 맞춥니다";
+"Colors the background of Home and other browsing pages to match what’s playing" = "홈과 다른 탐색 페이지의 배경색을 재생 중인 콘텐츠에 맞춥니다";
+"Colors the window, text, and controls to match the current page or what’s playing" = "윈도우, 텍스트 및 제어기의 색상을 현재 페이지 또는 재생 중인 콘텐츠에 맞춥니다";
 "Command Bar" = "명령 막대";
 "Comments" = "댓글";
 "Community playlists" = "커뮤니티 재생목록";
@@ -243,7 +243,6 @@
 "Liked Videos" = "좋아요 표시한 동영상";
 "Listening History" = "감상 기록";
 "LIVE" = "실시간";
-"Live follows YouTube video colors and uses artwork for music." = "라이브 모드는 YouTube 동영상의 색상을 따르며 음악에는 앨범 아트를 사용합니다.";
 "Live" = "실시간";
 "Live stream" = "실시간 스트림";
 "Load More" = "더 보기";
@@ -471,6 +470,7 @@
 "Sports" = "스포츠";
 "Start Radio" = "라디오 시작";
 "Static" = "고정";
+"Static keeps the background still. Animated moves it gently. Live follows video colors during playback." = "‘고정’은 배경을 그대로 유지합니다. ‘애니메이션’은 배경을 부드럽게 움직입니다. ‘실시간’은 재생 중인 동영상에 맞춰 배경색을 바꿉니다.";
 "Storage" = "저장 공간";
 "Subscribe" = "구독";
 "Subscribe %@" = "구독 %@";

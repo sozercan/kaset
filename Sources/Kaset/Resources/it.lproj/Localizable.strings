@@ -69,7 +69,7 @@
 "Check for Updates" = "Controlla aggiornamenti";
 "Check for Updates..." = "Controlla aggiornamenti…";
 "Check Now" = "Controlla ora";
-"Choose the language for content and search results from YouTube Music" = "Scegli la lingua per i contenuti e i risultati di ricerca di YouTube Music";
+"Choose the language for content and search results" = "Scegli la lingua dei contenuti e dei risultati di ricerca";
 "Choose the preferred audio quality for YouTube Music playback" = "Scegli la qualità audio preferita per la riproduzione su YouTube Music";
 "Choose which buttons appear in the Now Playing widget in Control Center" = "Scegli quali pulsanti compaiono nel widget In riproduzione del Centro di Controllo";
 "Classical" = "Classica";
@@ -87,8 +87,8 @@
 "Closed captions" = "Sottotitoli";
 "Collection" = "Raccolta";
 "Color Match" = "Colori abbinati";
-"Colors the background of Home and other browsing pages to match the current track or video" = "Adatta lo sfondo della Home e delle altre pagine di esplorazione al brano o al video in riproduzione";
-"Colors the window, text, and controls to match the open page or the current track or video" = "Adatta i colori della finestra, del testo e dei controlli alla pagina aperta o al brano o al video in riproduzione";
+"Colors the background of Home and other browsing pages to match what’s playing" = "Adatta il colore dello sfondo della Home e delle altre pagine di navigazione al contenuto in riproduzione";
+"Colors the window, text, and controls to match the current page or what’s playing" = "Adatta i colori della finestra, del testo e dei controlli alla pagina attuale o al contenuto in riproduzione";
 "Command Bar" = "Barra dei comandi";
 "Comments" = "Commenti";
 "Community playlists" = "Playlist della community";
@@ -243,7 +243,6 @@
 "Liked Videos" = "Video che ti piacciono";
 "Listening History" = "Cronologia di ascolto";
 "LIVE" = "LIVE";
-"Live follows YouTube video colors and uses artwork for music." = "La modalità live segue i colori del video di YouTube e usa la copertina per la musica.";
 "Live" = "Live";
 "Live stream" = "Diretta";
 "Load More" = "Carica altro";
@@ -471,6 +470,7 @@
 "Sports" = "Sport";
 "Start Radio" = "Avvia radio";
 "Static" = "Statico";
+"Static keeps the background still. Animated moves it gently. Live follows video colors during playback." = "«Statico» mantiene fermo lo sfondo. «Animato» lo muove delicatamente. «Live» segue i colori del video durante la riproduzione.";
 "Storage" = "Archiviazione";
 "Subscribe" = "Iscriviti";
 "Subscribe %@" = "Iscriviti a %@";

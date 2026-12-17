@@ -69,7 +69,7 @@
 "Check for Updates" = "Procurar atualizações";
 "Check for Updates..." = "Procurar atualizações…";
 "Check Now" = "Procurar agora";
-"Choose the language for content and search results from YouTube Music" = "Escolha o idioma do conteúdo e dos resultados de pesquisa do YouTube Music";
+"Choose the language for content and search results" = "Escolha o idioma do conteúdo e dos resultados da pesquisa";
 "Choose the preferred audio quality for YouTube Music playback" = "Escolha a qualidade de áudio preferida para a reprodução no YouTube Music";
 "Choose which buttons appear in the Now Playing widget in Control Center" = "Escolha que botões aparecem no widget Em reprodução do Centro de Controlo";
 "Classical" = "Clássica";
@@ -87,8 +87,8 @@
 "Closed captions" = "Legendas ocultas";
 "Collection" = "Coleção";
 "Color Match" = "Cores combinadas";
-"Colors the background of Home and other browsing pages to match the current track or video" = "Ajusta o fundo do Início e de outras páginas de navegação à música ou ao vídeo em reprodução";
-"Colors the window, text, and controls to match the open page or the current track or video" = "Ajusta as cores da janela, do texto e dos controles à página aberta ou à música ou ao vídeo em reprodução";
+"Colors the background of Home and other browsing pages to match what’s playing" = "Ajusta a cor de fundo do Início e de outras páginas de navegação ao conteúdo em reprodução";
+"Colors the window, text, and controls to match the current page or what’s playing" = "Ajusta as cores da janela, do texto e dos controles à página atual ou ao conteúdo em reprodução";
 "Command Bar" = "Barra de comandos";
 "Comments" = "Comentários";
 "Community playlists" = "Listas de reprodução da comunidade";
@@ -243,7 +243,6 @@
 "Liked Videos" = "Vídeos de que gosta";
 "Listening History" = "Histórico de audição";
 "LIVE" = "AO VIVO";
-"Live follows YouTube video colors and uses artwork for music." = "O modo ao vivo acompanha as cores do vídeo do YouTube e usa a capa para músicas.";
 "Live" = "Ao vivo";
 "Live stream" = "Transmissão em direto";
 "Load More" = "Carregar mais";
@@ -471,6 +470,7 @@
 "Sports" = "Desporto";
 "Start Radio" = "Iniciar rádio";
 "Static" = "Estático";
+"Static keeps the background still. Animated moves it gently. Live follows video colors during playback." = "“Estático” mantém o fundo parado. “Animado” move o fundo suavemente. “Ao vivo” acompanha as cores do vídeo durante a reprodução.";
 "Storage" = "Armazenamento";
 "Subscribe" = "Subscrever";
 "Subscribe %@" = "Subscrever %@";

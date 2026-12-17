@@ -11027,108 +11027,108 @@
         }
       }
     },
-    "Choose the language for content and search results from YouTube Music": {
+    "Choose the language for content and search results": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "اختر لغة المحتوى ونتائج البحث من YouTube Music"
+            "value": "اختر لغة المحتوى ونتائج البحث"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wähle die Sprache für Inhalte und Suchergebnisse von YouTube Music"
+            "value": "Wähle die Sprache für Inhalte und Suchergebnisse"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Elige el idioma del contenido y de los resultados de búsqueda de YouTube Music"
+            "value": "Elige el idioma del contenido y de los resultados de búsqueda"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Choisissez la langue du contenu et des résultats de recherche de YouTube Music"
+            "value": "Choisissez la langue du contenu et des résultats de recherche"
           }
         },
         "id": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Pilih bahasa untuk konten dan hasil pencarian dari YouTube Music"
+            "value": "Pilih bahasa untuk konten dan hasil penelusuran"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scegli la lingua per i contenuti e i risultati di ricerca di YouTube Music"
+            "value": "Scegli la lingua dei contenuti e dei risultati di ricerca"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "YouTube Music のコンテンツと検索結果の言語を選択"
+            "value": "コンテンツと検索結果の言語を選択します"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "YouTube Music의 콘텐츠 및 검색 결과 언어를 선택하세요"
+            "value": "콘텐츠와 검색 결과에 사용할 언어를 선택합니다"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kies de taal voor inhoud en zoekresultaten van YouTube Music"
+            "value": "Kies de taal voor inhoud en zoekresultaten"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wybierz język treści i wyników wyszukiwania z YouTube Music"
+            "value": "Wybierz język treści i wyników wyszukiwania"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Escolha o idioma do conteúdo e dos resultados de pesquisa do YouTube Music"
+            "value": "Escolha o idioma do conteúdo e dos resultados da pesquisa"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Выберите язык контента и результатов поиска YouTube Music"
+            "value": "Выберите язык контента и результатов поиска"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Välj språk för innehåll och sökresultat från YouTube Music"
+            "value": "Välj språk för innehåll och sökresultat"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "YouTube Music içeriği ve arama sonuçları için dili seçin"
+            "value": "İçerik ve arama sonuçları için dili seçin"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Виберіть мову контенту та результатів пошуку в YouTube Music"
+            "value": "Виберіть мову вмісту й результатів пошуку"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "选择 YouTube Music 内容和搜索结果的语言"
+            "value": "选择内容和搜索结果的语言"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "選擇 YouTube Music 內容和搜尋結果的語言"
+            "value": "選擇內容和搜尋結果的語言"
           }
         }
       }
@@ -13162,214 +13162,214 @@
         }
       }
     },
-    "Colors the background of Home and other browsing pages to match the current track or video": {
+    "Colors the background of Home and other browsing pages to match what’s playing": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "يلوّن خلفية الصفحة الرئيسية وصفحات التصفح الأخرى لتتناسب مع الأغنية أو الفيديو قيد التشغيل"
+            "value": "يضبط ألوان خلفية الصفحة الرئيسية وصفحات التصفح الأخرى لتتناسب مع ما يتم تشغيله"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Passt den Hintergrund der Startseite und anderer Übersichtsseiten an den aktuellen Titel oder das aktuelle Video an"
+            "value": "Passt den Hintergrund der Startseite und anderer Übersichtsseiten an die aktuelle Wiedergabe an"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Adapta el fondo de Inicio y otras páginas de exploración a la canción o el vídeo en reproducción"
+            "value": "Adapta el color de fondo de Inicio y otras páginas de navegación a lo que se está reproduciendo"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Accorde l’arrière-plan de l’accueil et des autres pages de navigation au morceau ou à la vidéo en cours"
+            "value": "Adapte la couleur de fond de l’accueil et des autres pages de navigation au contenu en cours de lecture"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Menyesuaikan latar Beranda dan halaman jelajah lainnya dengan lagu atau video yang sedang diputar"
+            "value": "Menyesuaikan warna latar Beranda dan halaman penelusuran lainnya dengan konten yang sedang diputar"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Adatta lo sfondo della Home e delle altre pagine di esplorazione al brano o al video in riproduzione"
+            "value": "Adatta il colore dello sfondo della Home e delle altre pagine di navigazione al contenuto in riproduzione"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ホームやその他の一覧ページの背景色を再生中の曲や動画に合わせます"
+            "value": "ホームやその他の閲覧ページの背景色を再生中のコンテンツに合わせます"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "홈과 다른 탐색 페이지의 배경색을 재생 중인 곡이나 동영상에 맞춥니다"
+            "value": "홈과 다른 탐색 페이지의 배경색을 재생 중인 콘텐츠에 맞춥니다"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stemt de achtergrond van Home en andere bladerpagina’s af op het huidige nummer of de huidige video"
+            "value": "Past de achtergrondkleur van Start en andere overzichtspagina’s aan de huidige weergave aan"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dopasowuje tło strony głównej i innych stron przeglądania do odtwarzanego utworu lub filmu"
+            "value": "Dopasowuje kolor tła strony Początek i innych stron przeglądania do odtwarzanej treści"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ajusta o fundo do Início e de outras páginas de navegação à música ou ao vídeo em reprodução"
+            "value": "Ajusta a cor de fundo do Início e de outras páginas de navegação ao conteúdo em reprodução"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Подстраивает фон главной и других страниц обзора под текущий трек или видео"
+            "value": "Подбирает цвет фона главной и других страниц просмотра под воспроизводимый контент"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Anpassar bakgrunden på startsidan och andra bläddringssidor efter aktuell låt eller video"
+            "value": "Anpassar bakgrundsfärgen på Hem och andra bläddringssidor efter det som spelas upp"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ana Sayfa ve diğer gezinme sayfalarının arka planını çalınan parçaya veya oynatılan videoya uydurur"
+            "value": "Ana Sayfa ve diğer gezinme sayfalarının arka plan rengini oynatılan içerikle eşleştirir"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Підлаштовує фон головної та інших сторінок огляду під поточний трек або відео"
+            "value": "Добирає колір тла головної та інших сторінок перегляду відповідно до вмісту, що відтворюється"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "让首页和其他浏览页面的背景颜色与正在播放的歌曲或视频相匹配"
+            "value": "根据正在播放的内容调整首页和其他浏览页面的背景颜色"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "讓首頁和其他瀏覽頁面的背景顏色與正在播放的歌曲或影片相符"
+            "value": "依照播放中的內容調整首頁和其他瀏覽頁面的背景顏色"
           }
         }
       }
     },
-    "Colors the window, text, and controls to match the open page or the current track or video": {
+    "Colors the window, text, and controls to match the current page or what’s playing": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "يلوّن النافذة والنصوص وعناصر التحكم لتتناسب مع الصفحة المفتوحة أو الأغنية أو الفيديو قيد التشغيل"
+            "value": "يضبط ألوان النافذة والنص وعناصر التحكم لتتناسب مع الصفحة الحالية أو ما يتم تشغيله"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Passt die Farben von Fenster, Text und Bedienelementen an die geöffnete Seite oder den aktuellen Titel oder das aktuelle Video an"
+            "value": "Passt die Farben von Fenster, Text und Bedienelementen an die aktuelle Seite oder Wiedergabe an"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Adapta los colores de la ventana, el texto y los controles a la página abierta o a la canción o el vídeo en reproducción"
+            "value": "Adapta los colores de la ventana, el texto y los controles a la página actual o a lo que se está reproduciendo"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Accorde les couleurs de la fenêtre, du texte et des commandes à la page ouverte ou au morceau ou à la vidéo en cours"
+            "value": "Adapte les couleurs de la fenêtre, du texte et des commandes à la page actuelle ou au contenu en cours de lecture"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Menyesuaikan warna jendela, teks, dan kontrol dengan halaman yang dibuka atau lagu atau video yang sedang diputar"
+            "value": "Menyesuaikan warna jendela, teks, dan kontrol dengan halaman saat ini atau konten yang sedang diputar"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Adatta i colori della finestra, del testo e dei controlli alla pagina aperta o al brano o al video in riproduzione"
+            "value": "Adatta i colori della finestra, del testo e dei controlli alla pagina attuale o al contenuto in riproduzione"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ウインドウ、テキスト、コントロールの色を、開いているページや再生中の曲や動画に合わせます"
+            "value": "ウインドウ、テキスト、コントロールの色を現在のページまたは再生中のコンテンツに合わせます"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "창, 텍스트 및 컨트롤의 색상을 열린 페이지나 재생 중인 곡이나 동영상에 맞춥니다"
+            "value": "윈도우, 텍스트 및 제어기의 색상을 현재 페이지 또는 재생 중인 콘텐츠에 맞춥니다"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stemt de kleuren van het venster, de tekst en de bediening af op de geopende pagina of het huidige nummer of de huidige video"
+            "value": "Past de kleuren van het venster, de tekst en de regelaars aan de huidige pagina of het afgespeelde materiaal aan"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dopasowuje kolory okna, tekstu i elementów sterujących do otwartej strony lub odtwarzanego utworu lub filmu"
+            "value": "Dopasowuje kolory okna, tekstu i elementów sterujących do bieżącej strony lub odtwarzanej treści"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ajusta as cores da janela, do texto e dos controles à página aberta ou à música ou ao vídeo em reprodução"
+            "value": "Ajusta as cores da janela, do texto e dos controles à página atual ou ao conteúdo em reprodução"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Подстраивает цвета окна, текста и элементов управления под открытую страницу или текущий трек или видео"
+            "value": "Подбирает цвета окна, текста и элементов управления под текущую страницу или воспроизводимый контент"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Anpassar färgerna på fönster, text och reglage efter den öppna sidan eller aktuell låt eller video"
+            "value": "Anpassar färgerna på fönstret, texten och reglagen efter den aktuella sidan eller det som spelas upp"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pencere, metin ve denetim renklerini açık sayfaya veya çalınan parçaya veya oynatılan videoya uydurur"
+            "value": "Pencere, metin ve denetimlerin renklerini geçerli sayfayla veya oynatılan içerikle eşleştirir"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Підлаштовує кольори вікна, тексту й елементів керування під відкриту сторінку або поточний трек або відео"
+            "value": "Добирає кольори вікна, тексту й елементів керування відповідно до поточної сторінки або вмісту, що відтворюється"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "让窗口、文字和控件的颜色与当前打开的页面或正在播放的歌曲或视频相匹配"
+            "value": "根据当前页面或正在播放的内容调整窗口、文字和控件的颜色"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "讓視窗、文字和控制項的顏色與目前開啟的頁面或正在播放的歌曲或影片相符"
+            "value": "依照目前頁面或播放中的內容調整視窗、文字和控制項的顏色"
           }
         }
       }
@@ -32375,112 +32375,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "即時"
-          }
-        }
-      }
-    },
-    "Live follows YouTube video colors and uses artwork for music.": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يتتبّع الوضع المباشر ألوان فيديو YouTube ويستخدم صورة الغلاف للموسيقى."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "„Live“ folgt den Farben des YouTube-Videos und verwendet bei Musik das Cover."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "«En vivo» sigue los colores del vídeo de YouTube y usa la portada para la música."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "« En direct » suit les couleurs de la vidéo YouTube et utilise la pochette pour la musique."
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mode Live mengikuti warna video YouTube dan menggunakan sampul untuk musik."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La modalità live segue i colori del video di YouTube e usa la copertina per la musica."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ライブでは YouTube 動画の色に合わせて背景が変わり、音楽にはアートワークが使われます。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "라이브 모드는 YouTube 동영상의 색상을 따르며 음악에는 앨범 아트를 사용합니다."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "‘Live’ volgt de kleuren van de YouTube-video en gebruikt de albumhoes voor muziek."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tryb na żywo dopasowuje kolory do filmu w YouTube, a w przypadku muzyki korzysta z okładki."
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O modo ao vivo acompanha as cores do vídeo do YouTube e usa a capa para músicas."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "В режиме реального времени фон повторяет цвета видео на YouTube, а для музыки используется обложка."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Live följer färgerna i YouTube-videon och använder omslaget för musik."
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Canlı mod, YouTube videosunun renklerini takip eder ve müzik için kapak resmini kullanır."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "У режимі реального часу тло повторює кольори відео на YouTube, а для музики використовується обкладинка."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "实时模式跟随 YouTube 视频的色彩变化，播放音乐时使用封面。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "即時模式會跟隨 YouTube 影片的色彩變化，播放音樂時使用封面。"
           }
         }
       }
@@ -65748,6 +65642,112 @@
           "stringUnit": {
             "state": "translated",
             "value": "靜態"
+          }
+        }
+      }
+    },
+    "Static keeps the background still. Animated moves it gently. Live follows video colors during playback.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تبقى الخلفية «ثابتة» أو تتحرك برفق في وضع «متحركة». يتتبّع وضع «مباشر» ألوان الفيديو أثناء التشغيل."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bei „Statisch“ bleibt der Hintergrund ruhig. „Animiert“ bewegt ihn sanft. „Live“ folgt den Videofarben während der Wiedergabe."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«Estático» mantiene el fondo inmóvil. «Animado» lo mueve suavemente. «En vivo» sigue los colores del vídeo durante la reproducción."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "« Statique » garde le fond immobile. « Animé » le fait bouger doucement. « En direct » suit les couleurs de la vidéo pendant la lecture."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Statis membuat latar tetap diam. Beranimasi menggerakkannya perlahan. Live mengikuti warna video saat diputar."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«Statico» mantiene fermo lo sfondo. «Animato» lo muove delicatamente. «Live» segue i colori del video durante la riproduzione."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「静止」では背景が動かず、「アニメーション」ではゆっくり動きます。「ライブ」では再生中の動画に合わせて背景の色が変わります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "‘고정’은 배경을 그대로 유지합니다. ‘애니메이션’은 배경을 부드럽게 움직입니다. ‘실시간’은 재생 중인 동영상에 맞춰 배경색을 바꿉니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bij ‘Statisch’ blijft de achtergrond stil. Bij ‘Geanimeerd’ beweegt hij zachtjes. ‘Live’ volgt de kleuren van de video tijdens het afspelen."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tło „Statyczne” pozostaje nieruchome. „Animowane” porusza się delikatnie. „Na żywo” dopasowuje kolory do odtwarzanego filmu."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“Estático” mantém o fundo parado. “Animado” move o fundo suavemente. “Ao vivo” acompanha as cores do vídeo durante a reprodução."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«Статичный» фон неподвижен. «Анимированный» плавно движется. В режиме «В эфире» фон меняет цвет вслед за видео во время воспроизведения."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Med Statisk är bakgrunden stilla. Med Animerad rör den sig mjukt. Live följer videons färger under uppspelningen."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sabit modda arka plan hareketsiz kalır. Hareketli modda yavaşça hareket eder. Canlı mod, oynatma sırasında videonun renklerini izler."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«Статичне» тло залишається нерухомим. «Анімоване» плавно рухається. У режимі «Наживо» тло змінює колір разом із відео під час відтворення."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“静态”让背景保持静止。“动态”让背景缓缓移动。“实时”让背景颜色随播放中的视频变化。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「靜態」讓背景保持靜止。「動態」讓背景緩緩移動。「即時」讓背景顏色隨播放中的影片變化。"
           }
         }
       }

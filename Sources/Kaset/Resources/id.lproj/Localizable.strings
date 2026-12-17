@@ -69,7 +69,7 @@
 "Check for Updates" = "Periksa Pembaruan";
 "Check for Updates..." = "Periksa Pembaruan...";
 "Check Now" = "Periksa Sekarang";
-"Choose the language for content and search results from YouTube Music" = "Pilih bahasa untuk konten dan hasil pencarian dari YouTube Music";
+"Choose the language for content and search results" = "Pilih bahasa untuk konten dan hasil penelusuran";
 "Choose the preferred audio quality for YouTube Music playback" = "Pilih kualitas audio yang disukai untuk pemutaran YouTube Music";
 "Choose which buttons appear in the Now Playing widget in Control Center" = "Pilih tombol yang muncul di widget Sedang Diputar di Pusat Kontrol";
 "Classical" = "Klasik";
@@ -87,8 +87,8 @@
 "Closed captions" = "Takarir";
 "Collection" = "Koleksi";
 "Color Match" = "Pencocokan Warna";
-"Colors the background of Home and other browsing pages to match the current track or video" = "Menyesuaikan latar Beranda dan halaman jelajah lainnya dengan lagu atau video yang sedang diputar";
-"Colors the window, text, and controls to match the open page or the current track or video" = "Menyesuaikan warna jendela, teks, dan kontrol dengan halaman yang dibuka atau lagu atau video yang sedang diputar";
+"Colors the background of Home and other browsing pages to match what’s playing" = "Menyesuaikan warna latar Beranda dan halaman penelusuran lainnya dengan konten yang sedang diputar";
+"Colors the window, text, and controls to match the current page or what’s playing" = "Menyesuaikan warna jendela, teks, dan kontrol dengan halaman saat ini atau konten yang sedang diputar";
 "Command Bar" = "Panel Perintah";
 "Comments" = "Komentar";
 "Community playlists" = "Daftar putar komunitas";
@@ -243,7 +243,6 @@
 "Liked Videos" = "Video yang Disukai";
 "Listening History" = "Riwayat Mendengarkan";
 "LIVE" = "LIVE";
-"Live follows YouTube video colors and uses artwork for music." = "Mode Live mengikuti warna video YouTube dan menggunakan sampul untuk musik.";
 "Live" = "Live";
 "Live stream" = "Live stream";
 "Load More" = "Muat Lainnya";
@@ -471,6 +470,7 @@
 "Sports" = "Olahraga";
 "Start Radio" = "Mulai Radio";
 "Static" = "Statis";
+"Static keeps the background still. Animated moves it gently. Live follows video colors during playback." = "Statis membuat latar tetap diam. Beranimasi menggerakkannya perlahan. Live mengikuti warna video saat diputar.";
 "Storage" = "Penyimpanan";
 "Subscribe" = "Berlangganan";
 "Subscribe %@" = "Berlangganan %@";

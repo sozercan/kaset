@@ -75,7 +75,7 @@
 "Check Now" = "立即檢查";
 "Check for Updates" = "檢查更新";
 "Check for Updates..." = "檢查更新…";
-"Choose the language for content and search results from YouTube Music" = "選擇 YouTube Music 內容和搜尋結果的語言";
+"Choose the language for content and search results" = "選擇內容和搜尋結果的語言";
 "Choose the preferred audio quality for YouTube Music playback" = "選擇 YouTube Music 播放的偏好音訊品質";
 "Choose which buttons appear in the Now Playing widget in Control Center" = "選擇控制中心「正在播放」小工具中顯示哪些按鈕";
 "Classical" = "古典";
@@ -94,8 +94,8 @@
 "Collapse Ask Gemini" = "收合詢問 Gemini";
 "Collection" = "我的內容";
 "Color Match" = "顏色配對";
-"Colors the background of Home and other browsing pages to match the current track or video" = "讓首頁和其他瀏覽頁面的背景顏色與正在播放的歌曲或影片相符";
-"Colors the window, text, and controls to match the open page or the current track or video" = "讓視窗、文字和控制項的顏色與目前開啟的頁面或正在播放的歌曲或影片相符";
+"Colors the background of Home and other browsing pages to match what’s playing" = "依照播放中的內容調整首頁和其他瀏覽頁面的背景顏色";
+"Colors the window, text, and controls to match the current page or what’s playing" = "依照目前頁面或播放中的內容調整視窗、文字和控制項的顏色";
 "Command Bar" = "命令列";
 "Comments" = "留言";
 "Community playlists" = "社群播放清單";
@@ -249,7 +249,6 @@
 "Liked Music" = "喜歡的音樂";
 "Liked Videos" = "喜歡的影片";
 "Listening History" = "收聽紀錄";
-"Live follows YouTube video colors and uses artwork for music." = "即時模式會跟隨 YouTube 影片的色彩變化，播放音樂時使用封面。";
 "Live" = "即時";
 "Live stream" = "直播";
 "Load More" = "載入更多";
@@ -484,6 +483,7 @@
 "Start Radio" = "開始播放電台";
 "Start a new chat to continue." = "請新增對話以繼續。";
 "Static" = "靜態";
+"Static keeps the background still. Animated moves it gently. Live follows video colors during playback." = "「靜態」讓背景保持靜止。「動態」讓背景緩緩移動。「即時」讓背景顏色隨播放中的影片變化。";
 "Storage" = "儲存空間";
 "Subscribe" = "訂閱";
 "Subscribe %@" = "訂閱 %@";

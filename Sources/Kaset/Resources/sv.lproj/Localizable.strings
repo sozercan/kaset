@@ -69,7 +69,7 @@
 "Check for Updates" = "Sök efter uppdateringar";
 "Check for Updates..." = "Sök efter uppdateringar…";
 "Check Now" = "Sök nu";
-"Choose the language for content and search results from YouTube Music" = "Välj språk för innehåll och sökresultat från YouTube Music";
+"Choose the language for content and search results" = "Välj språk för innehåll och sökresultat";
 "Choose the preferred audio quality for YouTube Music playback" = "Välj önskad ljudkvalitet för uppspelning i YouTube Music";
 "Choose which buttons appear in the Now Playing widget in Control Center" = "Välj vilka knappar som visas i widgeten Spelas nu i Kontrollcenter";
 "Classical" = "Klassisk";
@@ -87,8 +87,8 @@
 "Closed captions" = "Textning";
 "Collection" = "Samling";
 "Color Match" = "Färgmatchning";
-"Colors the background of Home and other browsing pages to match the current track or video" = "Anpassar bakgrunden på startsidan och andra bläddringssidor efter aktuell låt eller video";
-"Colors the window, text, and controls to match the open page or the current track or video" = "Anpassar färgerna på fönster, text och reglage efter den öppna sidan eller aktuell låt eller video";
+"Colors the background of Home and other browsing pages to match what’s playing" = "Anpassar bakgrundsfärgen på Hem och andra bläddringssidor efter det som spelas upp";
+"Colors the window, text, and controls to match the current page or what’s playing" = "Anpassar färgerna på fönstret, texten och reglagen efter den aktuella sidan eller det som spelas upp";
 "Command Bar" = "Kommandofält";
 "Comments" = "Kommentarer";
 "Community playlists" = "Spellistor från communityn";
@@ -243,7 +243,6 @@
 "Liked Videos" = "Gillade videor";
 "Listening History" = "Lyssningshistorik";
 "LIVE" = "LIVE";
-"Live follows YouTube video colors and uses artwork for music." = "Live följer färgerna i YouTube-videon och använder omslaget för musik.";
 "Live" = "Live";
 "Live stream" = "Livesändning";
 "Load More" = "Läs in fler";
@@ -471,6 +470,7 @@
 "Sports" = "Sport";
 "Start Radio" = "Starta radio";
 "Static" = "Statisk";
+"Static keeps the background still. Animated moves it gently. Live follows video colors during playback." = "Med Statisk är bakgrunden stilla. Med Animerad rör den sig mjukt. Live följer videons färger under uppspelningen.";
 "Storage" = "Lagring";
 "Subscribe" = "Prenumerera";
 "Subscribe %@" = "Prenumerera %@";
