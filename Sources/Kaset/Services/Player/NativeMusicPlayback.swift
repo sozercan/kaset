@@ -14,6 +14,9 @@ final class NativeMusicPlayback: MusicOutput {
     private weak var player: PlayerService?
     private let resolve: Resolver
     let low: Bool
+    var stallTimeout: Duration = .seconds(10)
+    private var resolution: Task<Void, Never>?
+    private var seeking: Task<Void, Never>?
     private var playback: Task<Void, Never>?
     private var ending: Task<Void, Never>?
     private var prefetch: Task<Void, Never>?
@@ -39,6 +42,9 @@ final class NativeMusicPlayback: MusicOutput {
         self.cancelTasks()
         self.engine.pause()
         self.setVolume(player.volume)
+        self.lastMovement = .now
+        self.lastPosition = load.startAt
+        self.observeProgress(load)
         if let next, next.entryID == player.playingEntryID, next.videoID == load.videoId,
            self.engine.items().last === next.item, next.item.status != .failed
         {
@@ -47,7 +53,7 @@ final class NativeMusicPlayback: MusicOutput {
             return
         }
         self.engine.removeAllItems()
-        self.playback = Task { [weak self, resolve, low] in
+        self.resolution = Task { [weak self, resolve, low] in
             let url = try? await resolve(load.videoId, low)
             guard !Task.isCancelled, let self, self.isCurrent(load) else { return }
             guard let url else {
@@ -67,13 +73,17 @@ final class NativeMusicPlayback: MusicOutput {
     }
 
     func play() {
-        guard let load = self.player?.binding.load, let item = self.engine.currentItem else { return }
+        guard let load = self.player?.binding.load, self.engine.currentItem != nil else { return }
         if self.player?.state == .ended {
             self.player?.state = .loading
         }
-        self.lastMovement = .now
-        self.engine.play()
-        self.observeProgress(item, load: load)
+        if self.playback?.isCancelled != false {
+            self.lastMovement = .now
+            self.observeProgress(load)
+        }
+        if self.seeking == nil {
+            self.engine.play()
+        }
     }
 
     func pause() {
@@ -87,7 +97,29 @@ final class NativeMusicPlayback: MusicOutput {
 
     func seek(to time: TimeInterval) {
         self.lastMovement = .now
-        self.engine.seek(to: CMTime(seconds: time, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+        self.startSeek(to: time)
+    }
+
+    private func startSeek(to time: TimeInterval) {
+        guard let load = self.player?.binding.load else { return }
+        self.seeking?.cancel()
+        self.engine.pause()
+        self.seeking = Task { [weak self, engine] in
+            guard !Task.isCancelled else { return }
+            let target = CMTime(seconds: time, preferredTimescale: 600)
+            let finished = await engine.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero)
+            guard !Task.isCancelled, let self, self.isCurrent(load) else { return }
+            self.seeking = nil
+            let position = engine.currentTime().seconds
+            guard finished, abs(position - time) < 0.5 else {
+                self.fallback()
+                return
+            }
+            self.lastPosition = position
+            if self.player?.binding.wantsPlayback == true {
+                engine.play()
+            }
+        }
     }
 
     func setVolume(_ volume: Double) {
@@ -117,6 +149,9 @@ final class NativeMusicPlayback: MusicOutput {
     }
 
     private func cancelTasks() {
+        self.resolution?.cancel()
+        self.seeking?.cancel()
+        self.seeking = nil
         self.playback?.cancel()
         self.ending?.cancel()
         self.prefetch?.cancel()
@@ -133,55 +168,59 @@ final class NativeMusicPlayback: MusicOutput {
         self.ending = Task { [weak self] in
             for await _ in events {
                 guard !Task.isCancelled, let self, self.isCurrent(load), let player = self.player else { return }
+                guard self.seeking == nil else { continue }
                 await player.transport.trackEnded()
             }
         }
-        self.lastMovement = .now
-        self.lastPosition = load.startAt
-        self.observeProgress(item, load: load)
     }
 
-    private func observeProgress(_ item: AVPlayerItem, load: MusicWebLoad) {
+    private func observeProgress(_ load: MusicWebLoad) {
         self.playback?.cancel()
         self.playback = Task { [weak self] in
             while !Task.isCancelled, self?.isCurrent(load) == true {
-                self?.update(item)
+                self?.update()
                 try? await Task.sleep(for: .milliseconds(250))
             }
         }
     }
 
-    private func update(_ item: AVPlayerItem) {
+    private func update() {
         guard let player, player.state != .ended else { return }
+        if !player.binding.wantsPlayback {
+            self.lastMovement = .now
+        } else if ContinuousClock.now - self.lastMovement > self.stallTimeout {
+            self.fallback()
+            return
+        }
+        guard let item = self.engine.currentItem else { return }
         if item.status == .failed || self.engine.status == .failed {
             self.fallback()
             return
         }
         if case let .loading(load) = player.binding, item.status == .readyToPlay {
-            player.binding = .loaded(load)
-            if load.startAt > 0 {
-                self.seek(to: load.startAt)
-            }
-            if load.wantsPlayback {
-                self.lastMovement = .now
-                self.engine.play()
-            } else {
-                player.updatePlaybackState(isPlaying: false, progress: load.startAt, duration: item.duration.seconds, observedVideoId: load.videoId)
-                self.playback?.cancel()
-            }
-            self.prepareNext()
+            self.ready(load, duration: item.duration.seconds)
             return
         }
-        if case .loaded = player.binding {
-            self.sample()
+        self.sample()
+    }
+
+    private func ready(_ load: MusicWebLoad, duration: TimeInterval) {
+        guard let player else { return }
+        player.binding = .loaded(load)
+        if load.startAt > 0 {
+            self.startSeek(to: load.startAt)
         }
-        if player.binding.wantsPlayback, ContinuousClock.now - self.lastMovement > .seconds(10) {
-            self.fallback()
+        if !load.wantsPlayback {
+            player.updatePlaybackState(isPlaying: false, progress: load.startAt, duration: duration.isFinite ? duration : 0, observedVideoId: load.videoId)
+            self.playback?.cancel()
+        } else if self.seeking == nil {
+            self.engine.play()
         }
+        self.prepareNext()
     }
 
     private func sample() {
-        guard let player, case let .loaded(load) = player.binding, let item = self.engine.currentItem else { return }
+        guard self.seeking == nil, let player, case let .loaded(load) = player.binding, let item = self.engine.currentItem else { return }
         let position = item.currentTime().seconds
         guard position.isFinite else { return }
         let duration = item.duration.seconds

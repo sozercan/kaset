@@ -245,6 +245,38 @@ extension NativeMusicPlaybackTests {
 }
 
 extension NativeMusicPlaybackTests {
+    @Test("The startup timeout includes pending guest stream resolution")
+    func resolutionTimeout() async throws {
+        let settings = try self.enable()
+        defer { self.finish(settings) }
+        self.player.transport.resolveAudio = { _, _ in
+            try await Task.sleep(for: .seconds(10))
+            throw URLError(.timedOut)
+        }
+        await self.player.play(videoId: "a")
+        let audio = try #require(self.player.nativeAudio)
+        audio.stallTimeout = .milliseconds(100)
+        await self.player.seek(to: 8)
+        try #require(await eventually { self.player.nativeAudio == nil })
+        #expect(self.harness.web.loads.first?.startAt == 8)
+        #expect(self.harness.web.loads.first?.wantsPlayback == true)
+    }
+
+    @Test("A native item that cannot reach the resume position falls back at the requested time")
+    func unreachableResumePosition() async throws {
+        let settings = try self.enable()
+        defer { self.finish(settings) }
+        let url = try self.silence()
+        defer { try? FileManager.default.removeItem(at: url) }
+        self.player.transport.resolveAudio = { _, _ in url }
+        await self.player.play(videoId: "a")
+        await self.player.seek(to: 17)
+        try #require(await eventually(timeout: .seconds(4)) { self.player.nativeAudio == nil })
+        #expect(self.harness.web.loads.first?.startAt == 17)
+        #expect(self.harness.web.loads.first?.wantsPlayback == true)
+        #expect(self.player.progress == 17)
+    }
+
     @Test("Buffering native playback offers pause and respects it until resumed")
     func buffering() async throws {
         let settings = try self.enable()
