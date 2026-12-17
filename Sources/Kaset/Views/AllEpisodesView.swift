@@ -26,7 +26,9 @@ struct AllEpisodesView: View {
             }
             .padding(.vertical, 24)
             .detailScrollContentInset()
+            .deepColorText()
         }
+        .topFade(style: .themeOnly)
         .accentBackground(from: self.show.thumbnailURL)
         .localizedNavigationTitle("All Episodes")
         .safeAreaInset(edge: .bottom, spacing: 0) {

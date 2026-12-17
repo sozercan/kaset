@@ -9,6 +9,7 @@ struct SeekSlider: View {
     var style = Style.mini
 
     @Environment(PlayerService.self) private var playerService
+    @Environment(\.deepColorTheme) private var theme
     @State private var scrub = SeekScrub.idle
 
     var body: some View {
@@ -26,7 +27,7 @@ struct SeekSlider: View {
             }
             .font(.system(size: isMini ? 9 : 11, weight: .semibold))
             .monospacedDigit()
-            .foregroundStyle(.white.opacity(isMini ? 0.76 : 0.55))
+            .foregroundStyle(.artwork(.secondary, else: .white.opacity(isMini ? 0.76 : 0.55)))
             .shadow(color: .black.opacity(isMini ? 0.56 : 0), radius: 2, y: 1)
             .overlay { WindowDragHandle() }
         }
@@ -43,7 +44,7 @@ struct SeekSlider: View {
         case .mini:
             Slider(value: fraction, in: 0 ... 1, onEditingChanged: self.editingChanged)
                 .controlSize(.small)
-                .tint(PackageResourceLookup.brandAccent)
+                .tint(self.theme?.accent.color ?? PackageResourceLookup.brandAccent)
                 .accessibilityIdentifier(AccessibilityID.MiniPlayer.seekSlider)
         case .nowPlaying:
             NowPlayingCapsuleSlider(

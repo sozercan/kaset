@@ -7,21 +7,20 @@ struct YouTubeSidebar: View {
 
     var body: some View {
         List {
-            Section {
-                self.row(for: .search)
-                self.row(for: .home)
-                if self.hasPersonalAccount {
-                    self.row(for: .subscriptions)
-                }
+            SidebarProfileView()
+            self.row(for: .search)
+            self.row(for: .home)
+            if self.hasPersonalAccount {
+                self.row(for: .subscriptions)
             }
 
-            Section(String(localized: "Discover")) {
+            CollapsibleSidebarSection(section: .videoDiscover) {
                 self.row(for: .explore)
                 self.row(for: .shorts)
             }
 
             if self.hasPersonalAccount {
-                Section(String(localized: "Collection")) {
+                CollapsibleSidebarSection(section: .videoCollection) {
                     self.row(for: .likedVideos)
                     self.row(for: .watchLater)
                     self.row(for: .playlists)
@@ -30,12 +29,8 @@ struct YouTubeSidebar: View {
             }
         }
         .listStyle(.sidebar)
-        .compatTranslucentSidebar()
         .accessibilityIdentifier(AccessibilityID.YouTubeSidebar.container)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            SidebarFooterView()
-        }
-        .navigationSplitViewColumnWidth(min: 200, ideal: 220, max: 300)
+        .sidebarSurface()
     }
 
     private var hasPersonalAccount: Bool {

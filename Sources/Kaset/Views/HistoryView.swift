@@ -70,7 +70,7 @@ struct HistoryView: View {
                 let todayCount = self.viewModel.items.first?.items.count ?? 0
                 Text(String(localized: "\(todayCount) songs listened today"))
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.artworkSecondary)
             }
             Spacer()
         }
@@ -97,6 +97,7 @@ struct HistoryView: View {
             }
             .padding(.vertical, 20)
         }
+        .topFade(style: .themeOnly)
         .accessibilityIdentifier(AccessibilityID.History.scrollView)
     }
 
@@ -119,7 +120,7 @@ struct HistoryView: View {
             self.row(song, queue: songs, index: index)
                 .id("\(section.id)-\(index)")
             if index < songs.count - 1 {
-                Divider().padding(.leading, 72)
+                ArtworkDivider().padding(.leading, 72)
             }
         }
     }
@@ -138,14 +139,14 @@ struct HistoryView: View {
                                 ExplicitBadge()
                             }
                         }
-                        Text(song.artistsDisplay).foregroundStyle(.secondary).lineLimit(1)
+                        Text(song.artistsDisplay).foregroundStyle(.artworkSecondary).lineLimit(1)
                     }
                     Spacer()
-                    Text(song.durationDisplay).foregroundStyle(.secondary)
+                    Text(song.durationDisplay).foregroundStyle(.artworkSecondary)
                     LikeButton(song: song, isRowHovered: isHovered)
                     Image(systemName: "play.circle")
                         .font(.title2)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.artworkSecondary)
                 }
                 .font(.system(size: 12))
                 .padding(.horizontal, 24)

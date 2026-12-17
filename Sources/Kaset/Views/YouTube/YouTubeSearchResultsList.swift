@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct YouTubeSearchResultsList: View {
+    @Environment(\.themedTopFadeHeight) private var topInset
     let viewModel: YouTubeSearchViewModel
 
     var body: some View {
@@ -19,9 +20,11 @@ struct YouTubeSearchResultsList: View {
                         }
                 }
             }
+            .padding(.top, self.topInset)
             .padding(.horizontal, 20)
             .padding(.bottom, 20)
         }
+        .topFade(style: .themeOnly)
         .accessibilityIdentifier(AccessibilityID.YouTubeContent.searchResults)
     }
 

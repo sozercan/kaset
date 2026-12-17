@@ -77,7 +77,7 @@ struct YouTubeShortsView: View {
         }
         guard self.youtubePlayer.currentVideo?.videoId != short.videoId else { return }
         self.youtubePlayer.play(video: short, usesCookieFreeDataStore: self.authService.shouldUseCookieFreePlaybackDataStore)
-        self.youtubePlayer.activeInlineVideoId = short.videoId
+        self.youtubePlayer.activeInlineVideo = short
     }
 
     private func advance(afterEnded videoId: String) {

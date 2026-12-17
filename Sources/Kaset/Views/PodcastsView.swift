@@ -54,6 +54,7 @@ struct PodcastsView: View {
             }
             .padding(.vertical, 20)
         }
+        .topFade(style: .themeOnly)
     }
 
     @ViewBuilder

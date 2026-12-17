@@ -7,6 +7,24 @@ struct HomeItemCard {
     let allowsLikeActions: Bool
     let playlistPlayAction: (() -> Void)?
     let environment: EnvironmentValues
+    let heading: NSColor?
+    let caption: NSColor?
+
+    init(
+        item: HomeSectionItem,
+        rank: Int?,
+        allowsLikeActions: Bool,
+        playlistPlayAction: (() -> Void)?,
+        environment: EnvironmentValues
+    ) {
+        self.item = item
+        self.rank = rank
+        self.allowsLikeActions = allowsLikeActions
+        self.playlistPlayAction = playlistPlayAction
+        self.environment = environment
+        self.heading = environment.deepColorTheme?.primary.nsColor
+        self.caption = environment.deepColorTheme?.secondary.nsColor
+    }
 
     nonisolated static func width(for item: HomeSectionItem) -> CGFloat {
         item.isVideoSong ? 284 : 160
@@ -42,7 +60,9 @@ struct HomeItemCard {
             subtitle: self.item.homeCardSubtitle ?? "",
             isExplicit: self.isExplicit,
             width: self.width,
-            isRightToLeft: self.isRightToLeft
+            isRightToLeft: self.isRightToLeft,
+            heading: self.heading,
+            caption: self.caption
         )
     }
 

@@ -3,8 +3,6 @@
 
 "%lld songs" = "%lld пісень";
 "%lld songs listened today" = "%lld пісень прослухано сьогодні";
-"\"Live\" shifts the colors as the video plays; the others stay constant" = "\"Наживо\" змінює кольори під час відтворення відео; інші варіанти залишаються сталими";
-"A soft color glow drawn from the video plays behind the player. Applies to YouTube videos, not Music." = "Позаду програвача з’являється м’яке кольорове сяйво з відео. Застосовується до відео YouTube, а не до Music.";
 "About" = "Про програму";
 "About Extensions" = "Про розширення";
 "Access your playlists and liked songs" = "Перегляньте свої плейлисти і вподобані пісні";
@@ -30,12 +28,10 @@
 "All" = "Усі";
 "All Episodes" = "Усі епізоди";
 "Ambient" = "Ембієнт";
-"Ambient Backdrop" = "Ембієнтне тло";
-"Ambient backdrop style (developer)" = "Стиль ембієнтного тла (для розробника)";
-"Ambient Color Backdrop" = "Фонове кольорове підсвічування";
 "An unknown error occurred" = "Сталася невідома помилка";
 "Analyzing playlist..." = "Аналіз плейлиста...";
 "Analyzing..." = "Аналіз...";
+"Animated" = "Анімоване";
 "Apple Intelligence" = "Apple Intelligence";
 "Apple Intelligence & Siri Settings" = "Налаштування Apple Intelligence і Siri";
 "Apple Intelligence is currently unavailable." = "Apple Intelligence наразі недоступний.";
@@ -56,6 +52,7 @@
 "Available" = "Доступно";
 "Back 30 seconds" = "Назад на 30 секунд";
 "Background Playback" = "Відтворення у фоновому режимі";
+"Background Style" = "Стиль тла";
 "Bands" = "Смуги";
 "Bass Booster" = "Посилення басів";
 "Bass Reducer" = "Зменшення басів";
@@ -72,7 +69,7 @@
 "Check for Updates" = "Перевірити оновлення";
 "Check for Updates..." = "Перевірити оновлення...";
 "Check Now" = "Перевірити зараз";
-"Choose the language for content and search results from YouTube Music" = "Виберіть мову контенту та результатів пошуку в YouTube Music";
+"Choose the language for content and search results" = "Виберіть мову вмісту й результатів пошуку";
 "Choose the preferred audio quality for YouTube Music playback" = "Виберіть бажану якість звуку для відтворення в YouTube Music";
 "Choose which buttons appear in the Now Playing widget in Control Center" = "Виберіть кнопки у віджеті «Зараз грає» в Центрі керування";
 "Classical" = "Класика";
@@ -88,7 +85,11 @@
 "Close" = "Закрити";
 "Close side panel" = "Закрити бічну панель";
 "Closed captions" = "Субтитри";
+"Collapsed" = "Згорнуто";
 "Collection" = "Колекція";
+"Color Match" = "Добір кольору";
+"Colors the background of Home and other browsing pages to match what’s playing" = "Добирає колір тла головної та інших сторінок перегляду відповідно до вмісту, що відтворюється";
+"Colors the window, text, and controls to match the current page or what’s playing" = "Добирає кольори вікна, тексту й елементів керування відповідно до поточної сторінки або вмісту, що відтворюється";
 "Command Bar" = "Панель команд";
 "Comments" = "Коментарі";
 "Community playlists" = "Плейлисти спільноти";
@@ -135,7 +136,13 @@
 "Downloading" = "Завантаження";
 "Drag to reorder" = "Перетягніть, щоб змінити порядок";
 "E" = "E";
+"Expanded" = "Розгорнуто";
+"Gradually blurs content under the page title and behind the player" = "Плавно розмиває вміст під заголовком сторінки та за плеєром";
+"Home Background" = "Фон головної сторінки";
+"Not supported by this version of macOS" = "Не підтримується цією версією macOS";
 "Number %lld, %@" = "Номер %1$lld, %2$@";
+"Progressive Blur" = "Прогресивне розмиття";
+"Unavailable while Reduce Transparency is on in System Settings" = "Недоступно, доки в Системних параметрах увімкнено «Зменшити прозорість»";
 "e.g., Remove slow songs, reorder by energy..." = "напр., прибрати повільні пісні, змінити порядок за енергією...";
 "Edit" = "Редагувати";
 "Electronic" = "Електроніка";
@@ -179,7 +186,6 @@
 "Gaming" = "Ігри";
 "General" = "Загальні";
 "GitHub" = "GitHub";
-"Glow" = "Сяйво";
 "Go to Album" = "Перейти до альбому";
 "Go to Artist" = "Перейти до виконавця";
 "Guest Mode" = "Гостьовий режим";
@@ -240,7 +246,6 @@
 "Listening History" = "Історія прослуховування";
 "LIVE" = "НАЖИВО";
 "Live" = "Наживо";
-"Live (follows video)" = "Наживо (слідує за відео)";
 "Live stream" = "Пряма трансляція";
 "Load More" = "Завантажити більше";
 "Loading account" = "Завантаження облікового запису";
@@ -428,7 +433,6 @@
 "Shorts" = "Shorts";
 "Shorts from your feed appear here." = "Тут з’являться Shorts з вашої стрічки.";
 "Show a notification when a new track starts playing" = "Показувати сповіщення, коли починає грати новий трек";
-"Show a soft color glow, drawn from the video, behind the player" = "Показувати за програвачем м’яке кольорове сяйво з відео";
 "Show All" = "Показати все";
 "Show All Controls" = "Показати всі елементи керування";
 "Show Controls on Video" = "Показувати елементи керування на відео";
@@ -459,7 +463,6 @@
 "Small Speakers" = "Малі динаміки";
 "Smart" = "Розумний";
 "Smart Shuffle" = "Розумне перемішування";
-"Soft" = "М’який";
 "Software Update" = "Оновлення ПЗ";
 "Song" = "Пісня";
 "Songs" = "Пісні";
@@ -468,8 +471,9 @@
 "Spoken Word" = "Мовлення";
 "Sports" = "Спорт";
 "Start Radio" = "Запустити радіо";
+"Static" = "Статичне";
+"Static keeps the background still. Animated moves it gently. Live follows video colors during playback." = "«Статичне» тло залишається нерухомим. «Анімоване» плавно рухається. У режимі «Наживо» тло змінює колір разом із відео під час відтворення.";
 "Storage" = "Сховище";
-"Style" = "Стиль";
 "Subscribe" = "Підписатися";
 "Subscribe %@" = "Підписатися %@";
 "Subscribe to podcasts on YouTube Music to see them here." = "Підписуйтеся на подкасти в YouTube Music, щоб побачити їх тут.";

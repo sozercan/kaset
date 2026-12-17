@@ -3,8 +3,6 @@
 
 "%lld songs" = "%lld şarkı";
 "%lld songs listened today" = "Bugün %lld şarkı dinlendi";
-"\"Live\" shifts the colors as the video plays; the others stay constant" = "\"Canlı\", video oynatıldıkça renkleri değiştirir; diğerleri sabit kalır";
-"A soft color glow drawn from the video plays behind the player. Applies to YouTube videos, not Music." = "Oynatıcının arkasında videodan alınan yumuşak bir renk parıltısı görünür. YouTube videoları için geçerlidir, Music için değil.";
 "About" = "Hakkında";
 "About Extensions" = "Uzantılar Hakkında";
 "Access your playlists and liked songs" = "Çalma listelerinize ve beğendiğiniz şarkılara erişin";
@@ -30,12 +28,10 @@
 "All" = "Tümü";
 "All Episodes" = "Tüm Bölümler";
 "Ambient" = "Ambient";
-"Ambient Backdrop" = "Ambient arka plan";
-"Ambient backdrop style (developer)" = "Ambient arka plan stili (geliştirici)";
-"Ambient Color Backdrop" = "Ortam Renk Arka Planı";
 "An unknown error occurred" = "Bilinmeyen bir hata oluştu";
 "Analyzing playlist..." = "Çalma listesi analiz ediliyor...";
 "Analyzing..." = "Analiz ediliyor...";
+"Animated" = "Hareketli";
 "Apple Intelligence" = "Apple Intelligence";
 "Apple Intelligence & Siri Settings" = "Apple Intelligence ve Siri Ayarları";
 "Apple Intelligence is currently unavailable." = "Apple Intelligence şu anda kullanılamıyor.";
@@ -56,6 +52,7 @@
 "Available" = "Kullanılabilir";
 "Back 30 seconds" = "30 saniye geri";
 "Background Playback" = "Arka Planda Oynatma";
+"Background Style" = "Arka Plan Stili";
 "Bands" = "Bantlar";
 "Bass Booster" = "Bas Yükseltici";
 "Bass Reducer" = "Bas Azaltıcı";
@@ -72,7 +69,7 @@
 "Check for Updates" = "Güncellemeleri Denetle";
 "Check for Updates..." = "Güncellemeleri Denetle...";
 "Check Now" = "Şimdi Denetle";
-"Choose the language for content and search results from YouTube Music" = "YouTube Music içeriği ve arama sonuçları için dili seçin";
+"Choose the language for content and search results" = "İçerik ve arama sonuçları için dili seçin";
 "Choose the preferred audio quality for YouTube Music playback" = "YouTube Music oynatımı için tercih edilen ses kalitesini seçin";
 "Choose which buttons appear in the Now Playing widget in Control Center" = "Kontrol Merkezi'ndeki Şu An Çalıyor widget'ında hangi düğmelerin görüneceğini seçin";
 "Classical" = "Klasik";
@@ -88,7 +85,11 @@
 "Close" = "Kapat";
 "Close side panel" = "Yan paneli kapat";
 "Closed captions" = "Kapalı altyazılar";
+"Collapsed" = "Daraltılmış";
 "Collection" = "Koleksiyon";
+"Color Match" = "Renk Eşleştirme";
+"Colors the background of Home and other browsing pages to match what’s playing" = "Ana Sayfa ve diğer gezinme sayfalarının arka plan rengini oynatılan içerikle eşleştirir";
+"Colors the window, text, and controls to match the current page or what’s playing" = "Pencere, metin ve denetimlerin renklerini geçerli sayfayla veya oynatılan içerikle eşleştirir";
 "Command Bar" = "Komut Çubuğu";
 "Comments" = "Yorumlar";
 "Community playlists" = "Topluluk Çalma Listeleri";
@@ -135,7 +136,13 @@
 "Downloading" = "İndiriliyor";
 "Drag to reorder" = "Yeniden sıralamak için sürükleyin";
 "E" = "E";
+"Expanded" = "Genişletilmiş";
+"Gradually blurs content under the page title and behind the player" = "Sayfa başlığının altındaki ve oynatıcının arkasındaki içeriği kademeli olarak bulanıklaştırır";
+"Home Background" = "Ana Sayfa Arka Planı";
+"Not supported by this version of macOS" = "Bu macOS sürümünde desteklenmiyor";
 "Number %lld, %@" = "%1$lld numara, %2$@";
+"Progressive Blur" = "Kademeli Bulanıklık";
+"Unavailable while Reduce Transparency is on in System Settings" = "Sistem Ayarları’nda Saydamlığı Azalt açıkken kullanılamaz";
 "e.g., Remove slow songs, reorder by energy..." = "örn. Yavaş şarkıları kaldır, enerjiye göre yeniden sırala...";
 "Edit" = "Düzenle";
 "Electronic" = "Elektronik";
@@ -179,7 +186,6 @@
 "Gaming" = "Oyun";
 "General" = "Genel";
 "GitHub" = "GitHub";
-"Glow" = "Parıltı";
 "Go to Album" = "Albüme Git";
 "Go to Artist" = "Sanatçıya Git";
 "Guest Mode" = "Misafir Modu";
@@ -240,7 +246,6 @@
 "Listening History" = "Dinleme Geçmişi";
 "LIVE" = "CANLI";
 "Live" = "Canlı";
-"Live (follows video)" = "Canlı (videoyu izler)";
 "Live stream" = "Canlı yayın";
 "Load More" = "Daha Fazla Yükle";
 "Loading account" = "Hesap yükleniyor";
@@ -428,7 +433,6 @@
 "Shorts" = "Shorts";
 "Shorts from your feed appear here." = "Akışınızdaki Shorts burada görünür.";
 "Show a notification when a new track starts playing" = "Yeni bir parça çalmaya başladığında bildirim göster";
-"Show a soft color glow, drawn from the video, behind the player" = "Oynatıcının arkasında videodan alınan yumuşak bir renk parıltısı göster";
 "Show All" = "Tümünü Göster";
 "Show All Controls" = "Tüm Denetimleri Göster";
 "Show Controls on Video" = "Kontrolleri Videonun Üzerinde Göster";
@@ -459,7 +463,6 @@
 "Small Speakers" = "Küçük Hoparlörler";
 "Smart" = "Akıllı";
 "Smart Shuffle" = "Akıllı Karıştırma";
-"Soft" = "Yumuşak";
 "Software Update" = "Yazılım Güncellemesi";
 "Song" = "Şarkı";
 "Songs" = "Şarkılar";
@@ -468,8 +471,9 @@
 "Spoken Word" = "Sözel";
 "Sports" = "Spor";
 "Start Radio" = "Radyoyu Başlat";
+"Static" = "Sabit";
+"Static keeps the background still. Animated moves it gently. Live follows video colors during playback." = "Sabit modda arka plan hareketsiz kalır. Hareketli modda yavaşça hareket eder. Canlı mod, oynatma sırasında videonun renklerini izler.";
 "Storage" = "Depolama";
-"Style" = "Stil";
 "Subscribe" = "Abone Ol";
 "Subscribe %@" = "Abone Ol %@";
 "Subscribe to podcasts on YouTube Music to see them here." = "Burada görmek için YouTube Music'te podcastlere abone olun.";

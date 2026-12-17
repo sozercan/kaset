@@ -18,7 +18,7 @@ struct YouTubeWatchMetadataSection: View {
             if !meta.isEmpty {
                 Text(meta.joined(separator: " · "))
                     .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.artworkSecondary)
             }
 
             if let channel = self.viewModel.data.channel {

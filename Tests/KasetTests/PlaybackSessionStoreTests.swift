@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import Testing
 @testable import Kaset
 
@@ -110,15 +111,25 @@ struct PlaybackSessionStoreTests {
 
         let kept = self.restored()
         #expect(kept.session.restore())
-        if guestOwned {
-            kept.session.clearPlaybackForGuestStartup()
-        } else {
-            kept.session.clearGuestPlaybackForAuthenticatedStartup()
+        await confirmation("The theme updates when startup accepts the restored track") { changed in
+            let artwork = withObservationTracking {
+                kept.colorArtwork
+            } onChange: {
+                changed()
+            }
+            #expect(artwork.isEmpty)
+            if guestOwned {
+                kept.session.clearPlaybackForGuestStartup()
+            } else {
+                kept.session.clearGuestPlaybackForAuthenticatedStartup()
+            }
         }
         #expect(kept.queue.map(\.videoId) == ["a", "b"])
+        #expect(!kept.colorArtwork.isEmpty)
 
         let cleared = self.restored()
         #expect(cleared.session.restore())
+        #expect(cleared.colorArtwork.isEmpty)
         if guestOwned {
             cleared.session.clearGuestPlaybackForAuthenticatedStartup()
         } else {
@@ -126,6 +137,7 @@ struct PlaybackSessionStoreTests {
         }
         #expect(cleared.queue.isEmpty)
         #expect(cleared.currentTrack == nil)
+        #expect(cleared.colorArtwork.isEmpty)
         let next = self.restored()
         #expect(!next.session.restore())
     }

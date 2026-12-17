@@ -17,7 +17,7 @@ struct SearchView: View {
             VStack(spacing: 0) {
                 SearchBar(viewModel: self.viewModel, isFocused: self.$isSearchFieldFocused)
                     .zIndex(1)
-                Divider()
+                ArtworkDivider()
                 self.content(navigate: navigate)
             }
         }
@@ -57,13 +57,13 @@ struct SearchView: View {
         VStack(spacing: 16) {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 48))
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.artworkTertiary)
             Text(title)
                 .font(.title3)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.artworkSecondary)
             Text(detail)
                 .font(.subheadline)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.artworkTertiary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -75,7 +75,7 @@ struct SearchView: View {
                     SearchResultRow(item: item, index: index, client: self.viewModel.client, navigate: navigate) {
                         self.open(item, navigate: navigate)
                     }
-                    Divider()
+                    ArtworkDivider()
                         .padding(.leading, 72)
                 }
                 if self.viewModel.hasMoreResults {
@@ -84,6 +84,7 @@ struct SearchView: View {
             }
             .padding(.vertical, 8)
         }
+        .topFade(style: .themeOnly)
     }
 
     @ViewBuilder
@@ -93,7 +94,7 @@ struct SearchView: View {
                 ProgressView().controlSize(.small)
                 Text("Loading more...", comment: "Shown while loading more search results")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.artworkSecondary)
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 16)
@@ -103,7 +104,7 @@ struct SearchView: View {
             } label: {
                 Text("Load More", comment: "Button to load more search results")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.artworkSecondary)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 16)
             }

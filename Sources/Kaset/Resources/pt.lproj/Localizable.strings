@@ -3,8 +3,6 @@
 
 "%lld songs" = "%lld músicas";
 "%lld songs listened today" = "%lld músicas ouvidas hoje";
-"\"Live\" shifts the colors as the video plays; the others stay constant" = "\"Ao vivo\" altera as cores à medida que o vídeo é reproduzido; os restantes mantêm-se constantes";
-"A soft color glow drawn from the video plays behind the player. Applies to YouTube videos, not Music." = "Mostra atrás do leitor um brilho suave de cor extraído do vídeo. Aplica-se a vídeos do YouTube, não ao Music.";
 "About" = "Acerca de";
 "About Extensions" = "Acerca das extensões";
 "Access your playlists and liked songs" = "Aceda às suas listas de reprodução e às músicas de que gosta";
@@ -30,12 +28,10 @@
 "All" = "Tudo";
 "All Episodes" = "Todos os episódios";
 "Ambient" = "Ambiente";
-"Ambient Backdrop" = "Pano de fundo ambiente";
-"Ambient backdrop style (developer)" = "Estilo do pano de fundo ambiente (programador)";
-"Ambient Color Backdrop" = "Fundo com cor ambiente";
 "An unknown error occurred" = "Ocorreu um erro desconhecido";
 "Analyzing playlist..." = "A analisar lista de reprodução…";
 "Analyzing..." = "A analisar…";
+"Animated" = "Animado";
 "Apple Intelligence" = "Apple Intelligence";
 "Apple Intelligence & Siri Settings" = "Definições de Apple Intelligence e Siri";
 "Apple Intelligence is currently unavailable." = "O Apple Intelligence está indisponível neste momento.";
@@ -56,6 +52,7 @@
 "Available" = "Disponível";
 "Back 30 seconds" = "Recuar 30 segundos";
 "Background Playback" = "Reprodução em segundo plano";
+"Background Style" = "Estilo do fundo";
 "Bands" = "Bandas";
 "Bass Booster" = "Reforço de graves";
 "Bass Reducer" = "Redução de graves";
@@ -72,7 +69,7 @@
 "Check for Updates" = "Procurar atualizações";
 "Check for Updates..." = "Procurar atualizações…";
 "Check Now" = "Procurar agora";
-"Choose the language for content and search results from YouTube Music" = "Escolha o idioma do conteúdo e dos resultados de pesquisa do YouTube Music";
+"Choose the language for content and search results" = "Escolha o idioma do conteúdo e dos resultados da pesquisa";
 "Choose the preferred audio quality for YouTube Music playback" = "Escolha a qualidade de áudio preferida para a reprodução no YouTube Music";
 "Choose which buttons appear in the Now Playing widget in Control Center" = "Escolha que botões aparecem no widget Em reprodução do Centro de Controlo";
 "Classical" = "Clássica";
@@ -88,7 +85,11 @@
 "Close" = "Fechar";
 "Close side panel" = "Fechar painel lateral";
 "Closed captions" = "Legendas ocultas";
+"Collapsed" = "Recolhido";
 "Collection" = "Coleção";
+"Color Match" = "Cores combinadas";
+"Colors the background of Home and other browsing pages to match what’s playing" = "Ajusta a cor de fundo do Início e de outras páginas de navegação ao conteúdo em reprodução";
+"Colors the window, text, and controls to match the current page or what’s playing" = "Ajusta as cores da janela, do texto e dos controles à página atual ou ao conteúdo em reprodução";
 "Command Bar" = "Barra de comandos";
 "Comments" = "Comentários";
 "Community playlists" = "Listas de reprodução da comunidade";
@@ -135,7 +136,13 @@
 "Downloading" = "A transferir";
 "Drag to reorder" = "Arraste para reordenar";
 "E" = "E";
+"Expanded" = "Expandido";
+"Gradually blurs content under the page title and behind the player" = "Desfoca gradualmente o conteúdo sob o título da página e atrás do player";
+"Home Background" = "Fundo do Início";
+"Not supported by this version of macOS" = "Não compatível com esta versão do macOS";
 "Number %lld, %@" = "Número %1$lld, %2$@";
+"Progressive Blur" = "Desfoque progressivo";
+"Unavailable while Reduce Transparency is on in System Settings" = "Indisponível enquanto “Reduzir Transparência” estiver ativado nos Ajustes do Sistema";
 "e.g., Remove slow songs, reorder by energy..." = "por exemplo, remover músicas lentas, reordenar por energia…";
 "Edit" = "Editar";
 "Electronic" = "Eletrónica";
@@ -179,7 +186,6 @@
 "Gaming" = "Jogos";
 "General" = "Geral";
 "GitHub" = "GitHub";
-"Glow" = "Brilho";
 "Go to Album" = "Ir para o álbum";
 "Go to Artist" = "Ir para o artista";
 "Guest Mode" = "Modo convidado";
@@ -240,7 +246,6 @@
 "Listening History" = "Histórico de audição";
 "LIVE" = "AO VIVO";
 "Live" = "Ao vivo";
-"Live (follows video)" = "Ao vivo (acompanha o vídeo)";
 "Live stream" = "Transmissão em direto";
 "Load More" = "Carregar mais";
 "Loading account" = "A carregar conta";
@@ -428,7 +433,6 @@
 "Shorts" = "Shorts";
 "Shorts from your feed appear here." = "Os Shorts do seu feed aparecem aqui.";
 "Show a notification when a new track starts playing" = "Mostrar uma notificação quando começa a reproduzir uma nova faixa";
-"Show a soft color glow, drawn from the video, behind the player" = "Mostrar atrás do leitor um brilho suave de cor extraído do vídeo";
 "Show All" = "Mostrar tudo";
 "Show All Controls" = "Mostrar todos os controles";
 "Show Controls on Video" = "Mostrar controlos no vídeo";
@@ -459,7 +463,6 @@
 "Small Speakers" = "Colunas pequenas";
 "Smart" = "Inteligente";
 "Smart Shuffle" = "Aleatório inteligente";
-"Soft" = "Suave";
 "Software Update" = "Atualização de software";
 "Song" = "Música";
 "Songs" = "Músicas";
@@ -468,8 +471,9 @@
 "Spoken Word" = "Palavra falada";
 "Sports" = "Desporto";
 "Start Radio" = "Iniciar rádio";
+"Static" = "Estático";
+"Static keeps the background still. Animated moves it gently. Live follows video colors during playback." = "“Estático” mantém o fundo parado. “Animado” move o fundo suavemente. “Ao vivo” acompanha as cores do vídeo durante a reprodução.";
 "Storage" = "Armazenamento";
-"Style" = "Estilo";
 "Subscribe" = "Subscrever";
 "Subscribe %@" = "Subscrever %@";
 "Subscribe to podcasts on YouTube Music to see them here." = "Subscreva podcasts no YouTube Music para os ver aqui.";

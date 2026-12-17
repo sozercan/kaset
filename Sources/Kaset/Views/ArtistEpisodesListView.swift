@@ -14,7 +14,7 @@ struct ArtistEpisodesListView: View {
                 LazyVStack(spacing: 0) {
                     ForEach(episodes) { episode in
                         self.row(episode)
-                        Divider().padding(.leading, 24)
+                        ArtworkDivider().padding(.leading, 24)
                     }
                 }
                 .padding(.vertical, 16)
@@ -47,7 +47,7 @@ struct ArtistEpisodesListView: View {
                     }
                 }
                 .font(.system(size: 12))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.artworkSecondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(.vertical, 12)
@@ -62,7 +62,7 @@ struct ArtistEpisodesListView: View {
         } placeholder: {
             Rectangle()
                 .fill(.quaternary)
-                .overlay { Image(systemName: "play.rectangle").font(.largeTitle).foregroundStyle(.secondary) }
+                .overlay { Image(systemName: "play.rectangle").font(.largeTitle).foregroundStyle(.artworkSecondary) }
         }
         .frame(width: 160, height: 90)
         .clipShape(.rect(cornerRadius: 6))

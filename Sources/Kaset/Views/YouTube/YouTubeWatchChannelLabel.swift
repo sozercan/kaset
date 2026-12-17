@@ -21,11 +21,11 @@ struct YouTubeWatchChannelLabel: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(self.channel.name)
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(.artworkPrimary)
                 if let subscriberCountText = self.channel.subscriberCountText {
                     Text(subscriberCountText)
                         .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.artworkSecondary)
                 }
             }
         }

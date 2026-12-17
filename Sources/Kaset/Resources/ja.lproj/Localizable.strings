@@ -1,7 +1,5 @@
-"\"Live\" shifts the colors as the video plays; the others stay constant" = "「ライブ」は動画の再生に合わせて色が変化し、それ以外は一定のままです";
 "%lld songs" = "%lld曲";
 "%lld songs listened today" = "今日聴いた %lld 曲";
-"A soft color glow drawn from the video plays behind the player. Applies to YouTube videos, not Music." = "動画から抽出したやわらかな色の光がプレイヤーの背面に表示されます。ミュージックではなく YouTube の動画に適用されます。";
 "AI responses follow your system language settings." = "AI の応答は、システム言語の設定に従います。";
 "About" = "情報";
 "About Extensions" = "拡張機能について";
@@ -29,12 +27,10 @@
 "All" = "すべて";
 "All Episodes" = "すべてのエピソード";
 "Ambient" = "アンビエント";
-"Ambient Backdrop" = "アンビエント背景";
-"Ambient Color Backdrop" = "アンビエントカラー背景";
-"Ambient backdrop style (developer)" = "アンビエント背景スタイル（開発者）";
 "An unknown error occurred" = "不明なエラーが発生しました";
 "Analyzing playlist..." = "プレイリストを分析中…";
 "Analyzing..." = "分析中…";
+"Animated" = "アニメーション";
 "Apple Intelligence" = "Apple Intelligence";
 "Apple Intelligence & Siri Settings" = "Apple Intelligence と Siri の設定";
 "Apple Intelligence is currently unavailable." = "Apple Intelligence は現在利用できません。";
@@ -61,6 +57,7 @@
 "Available" = "利用可能";
 "Back 30 seconds" = "30秒戻る";
 "Background Playback" = "バックグラウンド再生";
+"Background Style" = "背景スタイル";
 "Bands" = "バンド";
 "Bass Booster" = "バスブースター";
 "Bass Reducer" = "バスレデューサー";
@@ -77,7 +74,7 @@
 "Check Now" = "今すぐ確認";
 "Check for Updates" = "アップデートを確認";
 "Check for Updates..." = "アップデートを確認…";
-"Choose the language for content and search results from YouTube Music" = "YouTube Music のコンテンツと検索結果の言語を選択";
+"Choose the language for content and search results" = "コンテンツと検索結果の言語を選択します";
 "Choose the preferred audio quality for YouTube Music playback" = "YouTube Music の再生に使用する優先オーディオ品質を選択";
 "Choose which buttons appear in the Now Playing widget in Control Center" = "コントロールセンターの「再生中」ウィジェットに表示するボタンを選択";
 "Classical" = "クラシック";
@@ -94,7 +91,11 @@
 "Close side panel" = "サイドパネルを閉じる";
 "Closed captions" = "クローズドキャプション";
 "Collapse Ask Gemini" = "「Gemini に質問」を折りたたむ";
+"Collapsed" = "折りたたまれています";
 "Collection" = "コレクション";
+"Color Match" = "カラーマッチ";
+"Colors the background of Home and other browsing pages to match what’s playing" = "ホームやその他の閲覧ページの背景色を再生中のコンテンツに合わせます";
+"Colors the window, text, and controls to match the current page or what’s playing" = "ウインドウ、テキスト、コントロールの色を現在のページまたは再生中のコンテンツに合わせます";
 "Command Bar" = "コマンドバー";
 "Comments" = "コメント";
 "Community playlists" = "コミュニティプレイリスト";
@@ -158,6 +159,7 @@
 "Exit Guest Mode" = "ゲストモードを終了";
 "Exit full view" = "フルビューを終了";
 "Expand Ask Gemini" = "「Gemini に質問」を展開";
+"Expanded" = "展開されています";
 "Explain lyrics with AI" = "AI で歌詞を説明";
 "Explicit" = "不適切な表現を含む";
 "Explore" = "探索";
@@ -184,9 +186,9 @@
 "Gaming" = "ゲーム";
 "General" = "一般";
 "GitHub" = "GitHub";
-"Glow" = "グロー";
 "Go to Album" = "アルバムへ移動";
 "Go to Artist" = "アーティストへ移動";
+"Gradually blurs content under the page title and behind the player" = "ページタイトルの下とプレーヤーの背後のコンテンツを徐々にぼかします";
 "Guest Mode" = "ゲストモード";
 "Guest Mode, browse without personalization" = "ゲストモード、パーソナライズなしで閲覧";
 "Guest mode. Sign in for your library." = "ゲストモードです。ライブラリを見るにはサインインしてください。";
@@ -200,6 +202,7 @@
 "Hip-Hop" = "ヒップホップ";
 "History" = "履歴";
 "Home" = "ホーム";
+"Home Background" = "ホームの背景";
 "How far apart suggestions are placed (every N of your playlist's songs)" = "おすすめの配置間隔（プレイリストの N 曲ごと）";
 "How many recommendations to keep ready ahead of the current track" = "現在のトラックより先に用意しておくおすすめの数";
 "How many recommended tracks to drop in at each insertion point" = "各挿入位置で追加するおすすめトラックの数";
@@ -243,7 +246,6 @@
 "Liked Videos" = "高く評価した動画";
 "Listening History" = "再生履歴";
 "Live" = "ライブ";
-"Live (follows video)" = "ライブ（動画に連動）";
 "Live stream" = "ライブ配信";
 "Load More" = "もっと読み込む";
 "Loading Playlists…" = "プレイリストを読み込み中…";
@@ -323,6 +325,7 @@
 "Not disliked" = "低く評価していません";
 "Not liked" = "高く評価していません";
 "Not signed in" = "サインインしていません";
+"Not supported by this version of macOS" = "このバージョンのmacOSではサポートされていません";
 "Nothing here right now" = "現在ここには何もありません";
 "Nothing to show" = "表示するものはありません";
 "Now Playing" = "再生中";
@@ -380,6 +383,7 @@
 "Processing..." = "処理中…";
 "Profile" = "プロフィール";
 "Profiles" = "プロフィール";
+"Progressive Blur" = "段階的なぼかし";
 "Provide tactile feedback for actions on Force Touch trackpads" = "Force Touch トラックパッドでの操作に触覚フィードバックを提供";
 "Queue" = "キュー";
 "Quick Access" = "クイックアクセス";
@@ -447,7 +451,6 @@
 "Show Now Playing Notifications" = "再生中の通知を表示";
 "Show Regular Mini Player" = "通常のミニプレイヤーを表示";
 "Show a notification when a new track starts playing" = "新しいトラックが再生を開始したときに通知を表示";
-"Show a soft color glow, drawn from the video, behind the player" = "動画から抽出したやわらかな色の光をプレイヤーの背面に表示";
 "Show more comments" = "コメントをもっと表示";
 "Show romanized text (romaji, pinyin, etc.) below non-Latin lyrics" = "非ラテン文字の歌詞の下に、ローマ字表記（ローマ字、ピンインなど）を表示";
 "Showing" = "表示中";
@@ -472,7 +475,6 @@
 "Small Speakers" = "小型スピーカー";
 "Smart" = "スマート";
 "Smart Shuffle" = "スマートシャッフル";
-"Soft" = "ソフト";
 "Software Update" = "ソフトウェアアップデート";
 "Song" = "曲";
 "Songs" = "曲";
@@ -481,8 +483,9 @@
 "Sports" = "スポーツ";
 "Start Radio" = "ラジオを開始";
 "Start a new chat to continue." = "続けるには新しいチャットを開始してください。";
+"Static" = "静止";
+"Static keeps the background still. Animated moves it gently. Live follows video colors during playback." = "「静止」では背景が動かず、「アニメーション」ではゆっくり動きます。「ライブ」では再生中の動画に合わせて背景の色が変わります。";
 "Storage" = "ストレージ";
-"Style" = "スタイル";
 "Subscribe" = "登録";
 "Subscribe %@" = "登録 %@";
 "Subscribe to podcasts on YouTube Music to see them here." = "ここに表示するには、YouTube Music でポッドキャストを登録してください。";
@@ -518,6 +521,7 @@
 "Unable to load content" = "コンテンツを読み込めません";
 "Unable to load playlist" = "プレイリストを読み込めません";
 "Unavailable" = "利用不可";
+"Unavailable while Reduce Transparency is on in System Settings" = "システム設定で「透明度を下げる」がオンの間は利用できません";
 "Undo" = "元に戻す";
 "Undo the last queue change." = "最後のキューの変更を元に戻します。";
 "Unknown" = "不明";

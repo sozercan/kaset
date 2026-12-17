@@ -48,13 +48,13 @@ struct QueueList: View {
         VStack(spacing: 12) {
             Image(systemName: "list.bullet")
                 .font(.system(size: 40))
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.artworkTertiary)
             Text(String(localized: "No Queue"))
                 .font(.headline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.artworkSecondary)
             Text(String(localized: "Play songs from a playlist or album to build your queue."))
                 .font(.subheadline)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.artworkTertiary)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 24)
         }

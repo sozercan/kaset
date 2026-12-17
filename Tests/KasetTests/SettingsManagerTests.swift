@@ -116,6 +116,21 @@ struct SettingsManagerTests {
         #expect(isolated.make().hiddenPlayerBarControls == [.queue])
     }
 
+    @Test("Collapsed sidebar sections persist and start expanded")
+    func collapsedSidebarSections() throws {
+        let isolated = try IsolatedSettings()
+        defer { isolated.tearDown() }
+        let manager = isolated.make()
+        #expect(manager.collapsedSidebarSections.isEmpty)
+
+        manager.collapsedSidebarSections = [.discover, .videoCollection]
+        manager.collapsedSidebarSections.remove(.discover)
+        #expect(isolated.make().collapsedSidebarSections == [.videoCollection])
+
+        isolated.set(["playlists", "removedSection"], .collapsedSidebarSections)
+        #expect(isolated.make().collapsedSidebarSections == [.playlists])
+    }
+
     @Test("Playback options width matches the visible button count")
     func playbackOptionsWidth() {
         #expect(PlayerBarLayout.playbackOptionsWidth(visibleCount: PlayerBarControl.playbackOptions.count) == 142)

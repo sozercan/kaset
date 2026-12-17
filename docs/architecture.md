@@ -802,7 +802,11 @@ Extracts dominant colors from album art for dynamic theming:
 
 - Uses `CIAreaAverage` filter for color extraction
 - Caches extracted colors to avoid repeated processing
-- Used by `AccentBackground` for gradient overlays
+- Used by `AccentBackground` for gradient overlays when Deep Color Match is off
+
+### Deep Color Match
+
+An opt-in setting (Settings → General → Appearance → Color Match) that colors YouTube Music and YouTube from artwork. Each source has its own `DeepColorService` for the current track or video and open page. `DeepColorScope` puts the resulting `DeepColorTheme` in the environment, and `DeepColorMeshView` draws all three background styles with Metal. Static and Animated use artwork. Live updates only the mesh from the current YouTube storyboard cell and keeps artwork for music. Use the `artwork…` shape styles in both sources so they follow the theme. See [ADR-0058](adr/0058-deep-color-match.md). `ProgressiveBlur` handles the blurred window edges, see [ADR-0059](adr/0059-progressive-blur.md).
 
 ### AnimationConfiguration
 
@@ -1283,10 +1287,12 @@ Clean, minimal sidebar with only functional navigation:
 - Only show items that have implemented functionality
 - Remove placeholder items (Artists, Albums, Songs, Liked Songs, etc.)
 - Use standard SwiftUI `List` with `.listStyle(.sidebar)` as the column root
-- Apply `compatTranslucentSidebar()`: on macOS 26 it hides the list's opaque
+- Apply `sidebarSurface()`, which calls `compatTranslucentSidebar()`: on macOS 26 it hides the list's opaque
   background so the floating Liquid Glass shows through and detail content
   slides under it; on legacy macOS 15 it falls back to an `.ultraThinMaterial`
   frosted panel (ADR-0021)
+- Build rows with `KasetSidebarRow` and sections with `CollapsibleSidebarSection`,
+  which keep the list semantics and share the style between both sources (ADR-0060)
 
 ### Persistent UI Elements
 

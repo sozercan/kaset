@@ -28,6 +28,7 @@ extension View {
 
 private struct CompatGlassModifier<S: Shape>: ViewModifier {
     @Environment(\.usesLegacyMacOS15UI) private var usesLegacyMacOS15UI
+    @Environment(\.deepColorTheme) private var theme
 
     let interactive: Bool
     var tint: Color?
@@ -38,14 +39,22 @@ private struct CompatGlassModifier<S: Shape>: ViewModifier {
         if !self.isEnabled {
             content
         } else if !self.usesLegacyMacOS15UI, #available(macOS 26.0, *) {
-            content.glassEffect(self.glass, in: self.shape)
+            content
+                .background(self.fill, in: self.shape)
+                .glassEffect(self.glass, in: self.shape)
         } else if let tint {
             content
                 .background(tint.opacity(0.55), in: self.shape)
                 .background(.ultraThinMaterial, in: self.shape)
         } else {
-            content.background(.ultraThinMaterial, in: self.shape)
+            content
+                .background(self.fill, in: self.shape)
+                .background(.ultraThinMaterial, in: self.shape)
         }
+    }
+
+    private var fill: Color {
+        self.tint == nil ? self.theme?.glassFill ?? .clear : .clear
     }
 
     @available(macOS 26.0, *)
@@ -95,9 +104,12 @@ private struct CompatGlassTransitionModifier: ViewModifier {
 
 private struct CompatGlassProminentButtonModifier: ViewModifier {
     @Environment(\.usesLegacyMacOS15UI) private var usesLegacyMacOS15UI
+    @Environment(\.deepColorTheme) private var theme
 
     func body(content: Content) -> some View {
-        if !self.usesLegacyMacOS15UI, #available(macOS 26.0, *) {
+        if let theme {
+            content.buttonStyle(DeepColorButtonStyle(theme: theme, isProminent: true))
+        } else if !self.usesLegacyMacOS15UI, #available(macOS 26.0, *) {
             content.buttonStyle(.glassProminent)
         } else {
             content.buttonStyle(.borderedProminent)
