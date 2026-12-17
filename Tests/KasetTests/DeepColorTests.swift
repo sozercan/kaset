@@ -283,6 +283,30 @@ struct DeepColorServiceTests {
         #expect(video.colorArtwork == [Self.first, fallback])
     }
 
+    @Test("Playlists try the cover once and fall back to a thumbnail derived from the video ID")
+    func playlistArtwork() throws {
+        var playlist = YouTubePlaylist(playlistId: "playlist", title: "Playlist")
+        var video = YouTubeVideo(videoId: "example", title: "Example")
+        let fallback = try #require(URL(string: "https://i.ytimg.com/vi/example/mqdefault.jpg"))
+        #expect(YouTubePlaylistDetail(playlist: playlist, videos: [video]).colorArtwork == [fallback])
+        playlist.thumbnailURL = Self.first
+        video.thumbnailURL = Self.first
+        #expect(YouTubePlaylistDetail(playlist: playlist, videos: [video]).colorArtwork == [Self.first, fallback])
+        video.thumbnailURL = Self.second
+        #expect(YouTubePlaylistDetail(playlist: playlist, videos: [video]).colorArtwork == [Self.first, Self.second, fallback])
+        #expect(YouTubePlaylistDetail(playlist: playlist, videos: []).colorArtwork == [Self.first])
+    }
+
+    @Test("Search reserves space only for the stationary themed fade")
+    func searchInset() {
+        var environment = EnvironmentValues()
+        #expect(environment.themedTopFadeHeight == 0)
+        environment.deepColorTheme = DeepColorTheme(palette: .neutral, depth: .ambient, colorScheme: .dark)
+        #expect(environment.themedTopFadeHeight == 20)
+        environment.usesProgressiveBlur = true
+        #expect(environment.themedTopFadeHeight == 0)
+    }
+
     @Test("Watching a video follows its artwork even with Home Background off and a previous page still closing")
     func watchColors() throws {
         let video = try #require(Self.palette(0.9))

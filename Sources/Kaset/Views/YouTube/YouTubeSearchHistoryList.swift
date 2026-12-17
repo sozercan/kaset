@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct YouTubeSearchHistoryList: View {
+    @Environment(\.themedTopFadeHeight) private var topInset
     let viewModel: YouTubeSearchViewModel
     let selectEntry: (String) -> Void
 
@@ -17,6 +18,7 @@ struct YouTubeSearchHistoryList: View {
                     self.accountSection
                 }
             }
+            .padding(.top, self.topInset)
             .padding(.horizontal, 20)
             .padding(.bottom, 20)
         }

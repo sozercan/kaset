@@ -33,7 +33,7 @@ struct YouTubePlaylistDetailView: View {
             }
             .topFade(style: .themeOnly)
             .deepColorText()
-            .deepColorPage(artwork: [detail.playlist.thumbnailURL, detail.videos.first?.thumbnailURL])
+            .deepColorPage(artwork: detail.colorArtwork)
         }
         .navigationTitle(Text(self.loader.value?.playlist.title ?? ""))
     }

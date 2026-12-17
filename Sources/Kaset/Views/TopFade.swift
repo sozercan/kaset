@@ -1,5 +1,11 @@
 import SwiftUI
 
+extension EnvironmentValues {
+    var themedTopFadeHeight: CGFloat {
+        self.deepColorTheme == nil || self.usesProgressiveBlur ? 0 : TopFadeMask.themedHeight
+    }
+}
+
 enum TopFadeStyle {
     case background, contentMask, themeOnly
 }
@@ -146,7 +152,7 @@ private struct TopBlur: View {
 }
 
 private struct TopFadeMask: View {
-    private static let themedHeight: CGFloat = 20
+    nonisolated static let themedHeight: CGFloat = 20
 
     let height: CGFloat
 

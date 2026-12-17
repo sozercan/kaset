@@ -15,6 +15,7 @@ private struct PlayerBarVolumeOverlayModifier<Overlay: View>: ViewModifier {
     let overlay: () -> Overlay
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.deepColorTheme) private var theme
     @Environment(\.usesLegacyMacOS15UI) private var usesLegacyMacOS15UI
 
     func body(content: Content) -> some View {
@@ -25,6 +26,7 @@ private struct PlayerBarVolumeOverlayModifier<Overlay: View>: ViewModifier {
                     self.overlay()
                         .padding(EdgeInsets(top: 22, leading: 22, bottom: 8, trailing: 22))
                         .environment(\.colorScheme, self.colorScheme)
+                        .environment(\.deepColorTheme, self.theme)
                         .environment(\.usesLegacyMacOS15UI, self.usesLegacyMacOS15UI)
                 )
             )

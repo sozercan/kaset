@@ -40,6 +40,14 @@ extension YouTubeVideo {
     }
 }
 
+extension YouTubePlaylistDetail {
+    var colorArtwork: [URL] {
+        let candidates = self.videos.first?.colorArtwork ?? []
+        guard let cover = self.playlist.thumbnailURL else { return candidates }
+        return [cover] + candidates.filter { $0 != cover }
+    }
+}
+
 extension View {
     func deepColorScope(_ subject: DeepColorSubject) -> some View {
         self.modifier(DeepColorScope(subject: subject))
