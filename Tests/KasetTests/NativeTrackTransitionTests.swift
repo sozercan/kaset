@@ -64,6 +64,30 @@ struct NativeTrackTransitionTests {
         #expect(self.harness.web.loads.isEmpty)
     }
 
+    @Test("Changing style during a gapless handoff keeps the playing item and applies to the following track")
+    func changeStyleDuringHandoff() async throws {
+        let url = try TestFixtures.makeSilentAudio(seconds: 8)
+        defer { self.stop(url) }
+        let audio = try await self.start(.gapless, songs: PlayerHarness.songs("a", "b", "c"), url: url)
+        let engine = audio.engine
+        let first = try #require(engine.currentItem)
+        let second = try #require(audio.prepared?.item)
+        engine.advanceToNextItem()
+        try #require(engine.currentItem === second)
+        self.player.transport.nativeTransition = { .init(style: .smooth, seconds: 2) }
+        audio.prepareNext()
+        #expect(self.player.currentIndex == 0)
+        #expect(engine.rate > 0)
+        #expect(engine.currentItem === second)
+        #expect(audio.prepared?.item === second)
+        NotificationCenter.default.post(name: AVPlayerItem.didPlayToEndTimeNotification, object: first)
+        try #require(await eventually { self.player.currentIndex == 1 && self.player.isPlaying && audio.prepared?.incoming != nil })
+        #expect(engine.currentItem === second)
+        #expect(audio.prepared?.target.entryID == self.player.queueEntries[2].id)
+        #expect(audio.prepared?.target.transition.style == .smooth)
+        #expect(self.harness.web.loads.isEmpty)
+    }
+
     @Test("Changing repeat or transition style removes the old automatic successor")
     func changeTransition() async throws {
         let url = try TestFixtures.makeSilentAudio(seconds: 8)
