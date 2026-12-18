@@ -27,6 +27,7 @@ final class NativeNextTrack {
 
     let target: Target
     let info: NativeAudioStream.Info
+    let refresh: NativeAudioStream.Refresh?
     let item: AVPlayerItem
     private let outgoing: AVQueuePlayer
     let incoming: AVQueuePlayer?
@@ -37,6 +38,7 @@ final class NativeNextTrack {
 
     init?(target: Target, stream: NativeAudioStream, engine: AVQueuePlayer) {
         self.info = stream.info
+        self.refresh = stream.refresh
         self.target = target
         self.outgoing = engine
         self.volume = engine.volume

@@ -755,6 +755,7 @@
 "Sign-in required" = "Требуется вход";
 "Stream request denied" = "Запрос потока отклонён";
 "No compatible AAC stream" = "Нет совместимого потока AAC";
+"Player script failed" = "Ошибка скрипта плеера";
 "Stream unavailable" = "Поток недоступен";
 "Network error" = "Ошибка сети";
 "Playback stalled" = "Воспроизведение зависло";

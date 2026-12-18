@@ -755,6 +755,7 @@
 "Sign-in required" = "Harus login";
 "Stream request denied" = "Permintaan streaming ditolak";
 "No compatible AAC stream" = "Tidak ada streaming AAC yang kompatibel";
+"Player script failed" = "Skrip pemutar gagal";
 "Stream unavailable" = "Streaming tidak tersedia";
 "Network error" = "Kesalahan jaringan";
 "Playback stalled" = "Pemutaran terhenti";

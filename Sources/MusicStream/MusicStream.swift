@@ -43,7 +43,7 @@ package extension MusicStream {
         case signInRequired
         case refused
         case unavailable
-        case live, ads, noAAC
+        case live, ads, noAAC, playerScript
     }
 
     private struct Response: Decodable {
@@ -60,6 +60,7 @@ package extension MusicStream {
             let mimeType: String
             let bitrate: Int?
             let url: String?
+            let signatureCipher: String?
             let drmFamilies: ListPresence?
         }
 
@@ -92,7 +93,7 @@ package extension MusicStream {
         return try Self.parse(data, videoID: videoID, low: low)
     }
 
-    private static let session: URLSession = {
+    internal static let session: URLSession = {
         let config = URLSessionConfiguration.ephemeral
         config.httpCookieStorage = nil
         config.urlCredentialStorage = nil
@@ -102,6 +103,33 @@ package extension MusicStream {
     }()
 
     static func parse(_ data: Data, videoID: String, low: Bool) throws -> Audio {
+        let formats = try Self.candidates(data, videoID: videoID, low: low, web: false)
+        guard let choice = formats.first else { throw Failure.noAAC }
+        return Audio(url: choice.media.url, bitrate: choice.bitrate)
+    }
+
+    static func resolveAccount(_ data: Data, videoID: String, low: Bool, refreshing: Bool = false) async throws -> Audio {
+        try await self.resolveAccount(data, videoID: videoID, low: low) { input in
+            try await PlayerScript.shared.solve(input, refreshing: refreshing)
+        }
+    }
+
+    internal static func resolveAccount(_ data: Data, videoID: String, low: Bool, solve: @Sendable (StreamURL.Challenge) async throws -> StreamURL.Solution) async throws -> Audio {
+        let formats = try Self.candidates(data, videoID: videoID, low: low, web: true)
+        guard let choice = formats.first else { throw Failure.noAAC }
+        guard let challenge = choice.media.challenge else { return Audio(url: choice.media.url, bitrate: choice.bitrate) }
+        do {
+            let solution = try await solve(challenge)
+            try Task.checkCancellation()
+            return try Audio(url: choice.media.applying(solution), bitrate: choice.bitrate)
+        } catch {
+            try Task.checkCancellation()
+            guard let direct = formats.first(where: { $0.media.challenge == nil }) else { throw error }
+            return Audio(url: direct.media.url, bitrate: direct.bitrate)
+        }
+    }
+
+    private static func candidates(_ data: Data, videoID: String, low: Bool, web: Bool) throws -> [(media: StreamURL, bitrate: Int)] {
         let result = try JSONDecoder().decode(Response.self, from: data)
         if result.playabilityStatus.status == "LOGIN_REQUIRED" {
             throw Failure.signInRequired
@@ -110,17 +138,12 @@ package extension MusicStream {
         guard result.videoDetails?.isLiveContent == false else { throw Failure.live }
         guard result.adPlacements?.isEmpty != false, result.playerAds?.isEmpty != false else { throw Failure.ads }
         guard let streams = result.streamingData else { throw Failure.unavailable }
-        let formats = streams.adaptiveFormats.compactMap { format -> Audio? in
+        return streams.adaptiveFormats.compactMap { format -> (media: StreamURL, bitrate: Int)? in
             guard format.mimeType.hasPrefix("audio/mp4;"), format.mimeType.contains("mp4a"),
                   format.drmFamilies?.isEmpty != false, let bitrate = format.bitrate, bitrate > 0,
-                  let raw = format.url, let url = URL(string: raw), url.scheme == "https",
-                  url.host?.hasSuffix(".googlevideo.com") == true, url.user == nil, url.password == nil
+                  let media = StreamURL(direct: format.url, cipher: format.signatureCipher, web: web)
             else { return nil }
-            return Audio(url: url, bitrate: bitrate)
-        }
-        guard let best = formats.max(by: { low ? $0.bitrate > $1.bitrate : $0.bitrate < $1.bitrate }) else {
-            throw Failure.noAAC
-        }
-        return best
+            return (media, bitrate)
+        }.sorted { low ? $0.bitrate < $1.bitrate : $0.bitrate > $1.bitrate }
     }
 }

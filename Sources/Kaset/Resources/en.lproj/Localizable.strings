@@ -135,6 +135,7 @@
 "Sign-in required" = "Sign-in required";
 "Stream request denied" = "Stream request denied";
 "No compatible AAC stream" = "No compatible AAC stream";
+"Player script failed" = "Player script failed";
 "Stream unavailable" = "Stream unavailable";
 "Network error" = "Network error";
 "Playback stalled" = "Playback stalled";

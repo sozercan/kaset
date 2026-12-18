@@ -3,6 +3,8 @@ import MusicStream
 import Observation
 
 struct NativeAudioStream {
+    typealias Refresh = @MainActor () async throws -> NativeAudioStream
+
     struct Info: Equatable {
         enum Source {
             case guest, account
@@ -14,6 +16,7 @@ struct NativeAudioStream {
 
     let url: URL
     let info: Info
+    var refresh: Refresh?
 }
 
 @MainActor
@@ -57,13 +60,14 @@ final class NativePlaybackStatistics {
 
 enum WebPlaybackReason: Equatable {
     case video, podcast, airPlay, ad, live, preferences, recovery
-    case signInRequired, denied, noAAC, unavailable, network, stalled, seek, playback
+    case signInRequired, denied, noAAC, playerScript, unavailable, network, stalled, seek, playback
 
     init(error: Error) {
         switch error {
         case MusicStream.Failure.signInRequired, YTMusicError.notAuthenticated: self = .signInRequired
         case MusicStream.Failure.refused, YTMusicError.authExpired: self = .denied
         case MusicStream.Failure.noAAC: self = .noAAC
+        case MusicStream.Failure.playerScript: self = .playerScript
         case MusicStream.Failure.live: self = .live
         case MusicStream.Failure.ads: self = .ad
         case is URLError, YTMusicError.networkError: self = .network

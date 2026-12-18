@@ -754,6 +754,7 @@
 "Sign-in required" = "需要登录";
 "Stream request denied" = "流媒体请求被拒绝";
 "No compatible AAC stream" = "没有兼容的 AAC 音频流";
+"Player script failed" = "播放器脚本出错";
 "Stream unavailable" = "音频流不可用";
 "Network error" = "网络错误";
 "Playback stalled" = "播放停滞";

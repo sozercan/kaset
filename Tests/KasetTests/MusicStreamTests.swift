@@ -56,6 +56,7 @@ struct MusicStreamTests {
         }
         #expect(WebPlaybackReason(error: MusicStream.Failure.unavailable) == .unavailable)
         #expect(WebPlaybackReason(error: MusicStream.Failure.ads) == .ad)
+        #expect(WebPlaybackReason(error: MusicStream.Failure.playerScript) == .playerScript)
         #expect(WebPlaybackReason(error: YTMusicError.authExpired) == .denied)
         #expect(WebPlaybackReason(error: URLError(.timedOut)) == .network)
         #expect(WebPlaybackReason(error: YTMusicError.networkError(underlying: URLError(.notConnectedToInternet))) == .network)
@@ -68,9 +69,8 @@ extension MusicStreamTests {
         throw MusicStream.Failure.signInRequired
     }
 
-    @Test("Only a login challenge retries with the selected Music account and requested audio quality")
-    func authenticatedAudio() async throws {
-        let server = InnerTubeServer { _ in
+    private static func streamServer() -> InnerTubeServer {
+        InnerTubeServer { _ in
             let mime: JSON = "audio/mp4; codecs=\"mp4a.40.2\""
             return (200, [
                 "playabilityStatus": ["status": "OK"],
@@ -81,6 +81,11 @@ extension MusicStreamTests {
                 ]],
             ])
         }
+    }
+
+    @Test("Only a login challenge retries with the selected Music account and requested audio quality")
+    func authenticatedAudio() async throws {
+        let server = Self.streamServer()
         let client = try await server.client(authenticated: true)
         client.brandIdProvider = { "test-brand" }
         let low = try await client.audioStream(videoID: "song", low: true, guest: Self.loginRequired)
@@ -99,6 +104,19 @@ extension MusicStreamTests {
         await #expect(throws: MusicStream.Failure.unavailable) {
             try await client.audioStream(videoID: "other", low: false, guest: Self.loginRequired)
         }
+    }
+
+    @Test("Refreshing an account stream preserves quality and never switches accounts")
+    func refreshAccount() async throws {
+        let server = Self.streamServer()
+        let client = try await server.client(authenticated: true)
+        let original = try await client.audioStream(videoID: "song", low: true, guest: Self.loginRequired)
+        let refresh = try #require(original.refresh)
+        let new = try await refresh()
+        #expect(new.info == .init(bitrate: 50, source: .account))
+        client.accountScopeProvider = { "new-scope" }
+        await #expect(throws: CancellationError.self) { try await refresh() }
+        #expect(server.requests.map { $0.body["videoId"].string } == ["song", "song"])
     }
 
     @Test("Guest success and unsupported streams never use the account")

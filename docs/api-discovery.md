@@ -870,6 +870,16 @@ playback and seeking. With the app's `WEB_REMIX` version, the player request
 for `SwYN7mTi6HM` returned HTTP 200 but the server reported a guest session.
 The probe stopped there. A signed-in stream remains unverified in that environment.
 
+**Signed-in album playback, 2026-12-18.** The same probe confirmed a signed-in
+Music session for three album tracks that returned `LOGIN_REQUIRED` as guests.
+The matching `OK` responses had AAC in `streamingData.adaptiveFormats` with
+`signatureCipher` instead of `url`. Each included a nested URL with an `n` parameter.
+The Music home page named the versioned player script even though the API
+response omitted `assets.js`. The original player request body was sufficient.
+After resolving those fields, muted AVFoundation playback advanced from the
+beginning and again after seeking near 75% on all three tracks. No response
+or media URL needs to be saved to repeat this check.
+
 **Historical response example**: The 2024 probe included streaming data. On
 2026-07-01, guest Music and YouTube requests instead returned `UNPLAYABLE`
 without `streamingData`. HTTP 200 alone does not establish playability.

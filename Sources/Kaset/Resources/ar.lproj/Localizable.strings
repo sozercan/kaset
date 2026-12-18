@@ -755,6 +755,7 @@
 "Sign-in required" = "تسجيل الدخول مطلوب";
 "Stream request denied" = "رُفض طلب البث";
 "No compatible AAC stream" = "لا يوجد بث AAC متوافق";
+"Player script failed" = "فشل تشغيل البرنامج النصي للمشغّل";
 "Stream unavailable" = "البث غير متاح";
 "Network error" = "خطأ في الشبكة";
 "Playback stalled" = "توقف التشغيل مؤقتًا بسبب تعثر البث";

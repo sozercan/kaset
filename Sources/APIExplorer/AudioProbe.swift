@@ -24,7 +24,7 @@ enum AudioProbe {
         let audit = try DiscoveryAudit(response: JSON(data: response.data), request: request)
         Self.write("Server session: \(audit.session)")
         guard audit.session == .signedIn else { return nil }
-        return try MusicStream.parse(response.data, videoID: videoID, low: false)
+        return try await MusicStream.resolveAccount(response.data, videoID: videoID, low: false)
     }
 
     static func run(_ videoID: String, account: Settings? = nil) async -> Bool {
@@ -70,6 +70,8 @@ enum AudioProbe {
             failure = "AVFoundation could not advance the stream"
         } catch MusicStream.Failure.signInRequired {
             failure = "YouTube requires sign-in for this request."
+        } catch MusicStream.Failure.playerScript {
+            failure = "Resolution failed in the Music web player script"
         } catch {
             failure = "No compatible audio stream (\(type(of: error)))"
         }

@@ -755,6 +755,7 @@
 "Sign-in required" = "É necessário fazer login";
 "Stream request denied" = "Solicitação de transmissão negada";
 "No compatible AAC stream" = "Nenhum fluxo AAC compatível";
+"Player script failed" = "Falha no script do player";
 "Stream unavailable" = "Fluxo indisponível";
 "Network error" = "Erro de rede";
 "Playback stalled" = "Reprodução travada";

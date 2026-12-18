@@ -755,6 +755,7 @@
 "Sign-in required" = "Oturum açmak gerekiyor";
 "Stream request denied" = "Akış isteği reddedildi";
 "No compatible AAC stream" = "Uyumlu AAC akışı yok";
+"Player script failed" = "Oynatıcı betiği başarısız oldu";
 "Stream unavailable" = "Akış kullanılamıyor";
 "Network error" = "Ağ hatası";
 "Playback stalled" = "Çalma takıldı";

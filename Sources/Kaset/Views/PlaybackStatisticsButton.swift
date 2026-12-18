@@ -107,6 +107,7 @@ struct PlaybackDetails: View {
         case .signInRequired: "Sign-in required"
         case .denied: "Stream request denied"
         case .noAAC: "No compatible AAC stream"
+        case .playerScript: "Player script failed"
         case .unavailable: "Stream unavailable"
         case .network: "Network error"
         case .stalled: "Playback stalled"

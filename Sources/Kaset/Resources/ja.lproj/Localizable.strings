@@ -753,6 +753,7 @@
 "Sign-in required" = "ログインが必要です";
 "Stream request denied" = "ストリームのリクエストが拒否されました";
 "No compatible AAC stream" = "対応する AAC ストリームがありません";
+"Player script failed" = "プレーヤーのスクリプトエラー";
 "Stream unavailable" = "ストリームを利用できません";
 "Network error" = "ネットワークエラー";
 "Playback stalled" = "再生が停止しました";

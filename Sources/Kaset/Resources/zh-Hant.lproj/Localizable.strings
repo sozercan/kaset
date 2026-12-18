@@ -754,6 +754,7 @@
 "Sign-in required" = "需要登入";
 "Stream request denied" = "串流請求遭拒";
 "No compatible AAC stream" = "沒有相容的 AAC 音訊串流";
+"Player script failed" = "播放器指令碼發生錯誤";
 "Stream unavailable" = "串流無法使用";
 "Network error" = "網路錯誤";
 "Playback stalled" = "播放停滯";

@@ -2,7 +2,7 @@
 
 ## Status
 
-Experimental. Extends [ADR-0035](0035-gapless-playback-native-queue.md) for direct AAC streams.
+Experimental. Extends [ADR-0035](0035-gapless-playback-native-queue.md) for AAC streams.
 
 ## Context
 
@@ -27,10 +27,37 @@ and preparation of the next track. Guest mode never uses the account. A change
 of account invalidates the lookup, and a denied player request leaves the rest
 of the Music session intact.
 
-Both paths require a direct HTTPS AAC stream for the requested recording.
+Both paths require a playable response matching the requested recording, with
+no ads, live content or DRM on the selected format. The guest path uses direct
+AAC streams. The Music account path also accepts `signatureCipher` and URLs
+with an `n` parameter. Media URLs must use HTTPS and a subdomain of `googlevideo.com`.
+
 Low selects the lowest bitrate and the other settings select the highest
 available AAC bitrate. Kaset passes only the stream URL to AVFoundation.
 It excludes player responses from the API cache and URLs from the saved queue.
+
+For these Music URLs, Kaset loads the public player script from the versioned
+path on `music.youtube.com` using a cookie-free ephemeral session. A fresh
+JavaScriptCore context runs the [bundled EJS solver](https://github.com/yt-dlp/ejs/tree/0.9.0)
+off the main actor. It receives the script and the relevant input strings only.
+No native bridges, credentials or complete media URLs are exposed to JavaScript.
+Only the prepared player code is reused in memory. Kaset rechecks the path
+after an hour or on media refresh. If the script fails, a compatible direct
+stream from the same response can still play. Playback Details distinguishes
+script failure from missing AAC.
+
+The packaged solver includes its dependency licenses alongside the script.
+To reproduce `PlayerSolver.js`, check out the revision in
+`Sources/MusicStream/Resources/PlayerSolver-LICENSE.txt` and run the following
+in that checkout.
+
+```sh
+npm ci --ignore-scripts
+node_modules/.bin/esbuild src/yt/solver/main.ts --bundle --minify --format=iife \
+  --global-name=solver --legal-comments=none --outfile=PlayerSolver.js
+```
+
+Refresh the notices when updating the solver. Kaset itself needs no Node installation.
 
 AVQueuePlayer owns decoding, buffering and audio output. Kaset retains control of
 the queue, playback intent and track identity. It prepares at most one next item.
@@ -64,10 +91,13 @@ and WebKit fallback can still interrupt continuity. Repeat One restarts in place
 Automatic handoffs keep the incoming track’s position. A manual skip during
 a crossfade plays the prepared track from the beginning.
 
-An unsupported response, failed player item or ten seconds without progress while
-playback is requested sends that load to WebKit at the latest position and with
-the current play or pause intent. After fallback, Kaset checks the next track
-for native playback before handing it to WebKit. Video, explicit podcast playback
+A failed media item or ten seconds without progress while playing allows
+one fresh URL lookup for that load. It keeps the recording, quality, request
+type and original account scope, including after a queue handoff. A second
+failure, an unsupported response or a timeout before a URL is available sends
+that load to WebKit at the latest position with the current play or pause intent.
+After fallback, Kaset checks the next track for native playback before handing
+it to WebKit. Video, explicit podcast playback
 and the equalizer use WebKit. Opening the AirPlay picker switches playback to
 WebKit first, so the selected receiver belongs to the same player across tracks.
 The regular YouTube player is unchanged.

@@ -89,7 +89,7 @@ let package = Package(
             dependencies: ["APIExplorer"],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
-        .target(name: "MusicStream"),
+        .target(name: "MusicStream", resources: [.process("Resources")]),
         .target(
             name: "YouTubeAskCore",
             swiftSettings: [

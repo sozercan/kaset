@@ -755,6 +755,7 @@
 "Sign-in required" = "Inloggning krävs";
 "Stream request denied" = "Strömförfrågan nekades";
 "No compatible AAC stream" = "Ingen kompatibel AAC-ström";
+"Player script failed" = "Fel i spelarens skript";
 "Stream unavailable" = "Strömmen är inte tillgänglig";
 "Network error" = "Nätverksfel";
 "Playback stalled" = "Uppspelningen har stannat";
