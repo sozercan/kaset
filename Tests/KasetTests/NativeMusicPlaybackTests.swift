@@ -30,9 +30,7 @@ struct NativeMusicPlaybackTests {
         self.harness.tearDown()
         settings.tearDown()
     }
-}
 
-extension NativeMusicPlaybackTests {
     @Test("A failed resolution falls back once, honoring a seek and pause while loading", arguments: [false, true])
     func fallback(signedIn: Bool) async throws {
         let settings = try self.enable()
@@ -199,6 +197,8 @@ extension NativeMusicPlaybackTests {
         #expect(await eventually(timeout: .seconds(5)) { self.player.isPlaying })
         await self.player.seek(to: 2.2)
         #expect(await eventually(timeout: .seconds(5)) { self.player.state == .ended })
+        #expect(self.player.lyricsTimeline.clock.anchor?.isAdvancing == false)
+        #expect(self.player.lyricsTimeline.clock.anchor?.positionMs == self.player.duration * 1000)
         if changeQuality {
             self.player.transport.nativeQuality = { .low }
             self.player.audioPreferenceChanged()

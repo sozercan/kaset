@@ -222,6 +222,7 @@ extension NativeMusicPlayback {
                 guard !Task.isCancelled, let self, self.isCurrent(load), let player = self.player else { return }
                 guard self.seeking == nil else { continue }
                 self.playback?.cancel()
+                player.lyricsTimeline.observePlayback(progress: player.duration, isPlaying: false, rate: 1, videoId: load.videoId, at: .now)
                 if player.binding.wantsPlayback {
                     player.state = .loading
                 }
