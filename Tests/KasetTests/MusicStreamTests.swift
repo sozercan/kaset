@@ -37,13 +37,34 @@ struct MusicStreamTests {
         #expect(try MusicStream.parse(data, videoID: "song", low: true).bitrate == 50)
         #expect(throws: MusicStream.Failure.self) { try MusicStream.parse(data, videoID: "other", low: false) }
         response["adPlacements"] = [[:]]
-        #expect(throws: MusicStream.Failure.self) { try MusicStream.parse(JSON.object(response).data(), videoID: "song", low: false) }
+        #expect(throws: MusicStream.Failure.ads) { try MusicStream.parse(JSON.object(response).data(), videoID: "song", low: false) }
+    }
+
+    @Test("Unsupported audio, live streams and transport errors have distinct fallback reasons")
+    func fallbackReasons() throws {
+        let empty: JSON = ["adaptiveFormats": []]
+        for live in [true, false] {
+            let response: JSON = [
+                "playabilityStatus": ["status": "OK"], "videoDetails": ["videoId": "a", "isLiveContent": .bool(live)], "streamingData": empty,
+            ]
+            do {
+                _ = try MusicStream.parse(response.data(), videoID: "a", low: false)
+                Issue.record("Expected WebKit fallback")
+            } catch {
+                #expect(WebPlaybackReason(error: error) == (live ? .live : .noAAC))
+            }
+        }
+        #expect(WebPlaybackReason(error: MusicStream.Failure.unavailable) == .unavailable)
+        #expect(WebPlaybackReason(error: MusicStream.Failure.ads) == .ad)
+        #expect(WebPlaybackReason(error: YTMusicError.authExpired) == .denied)
+        #expect(WebPlaybackReason(error: URLError(.timedOut)) == .network)
+        #expect(WebPlaybackReason(error: YTMusicError.networkError(underlying: URLError(.notConnectedToInternet))) == .network)
     }
 }
 
 @MainActor
 extension MusicStreamTests {
-    private static func loginRequired(_: String, _: Bool) async throws -> URL {
+    private static func loginRequired(_: String, _: Bool) async throws -> NativeAudioStream {
         throw MusicStream.Failure.signInRequired
     }
 
@@ -64,8 +85,10 @@ extension MusicStreamTests {
         client.brandIdProvider = { "test-brand" }
         let low = try await client.audioStream(videoID: "song", low: true, guest: Self.loginRequired)
         let high = try await client.audioStream(videoID: "song", low: false, guest: Self.loginRequired)
-        #expect(low.lastPathComponent == "low")
-        #expect(high.lastPathComponent == "high")
+        #expect(low.info == .init(bitrate: 50, source: .account))
+        #expect(high.info == .init(bitrate: 130, source: .account))
+        #expect(low.url.lastPathComponent == "low")
+        #expect(high.url.lastPathComponent == "high")
         #expect(server.requests.map(\.endpoint) == ["player", "player"])
         let request = try #require(server.requests.first)
         #expect(request.body["videoId"].string == "song")
@@ -83,8 +106,9 @@ extension MusicStreamTests {
         let server = InnerTubeServer { _ in (200, [:]) }
         let client = try await server.client(authenticated: true)
         let guest = URL(fileURLWithPath: "/guest")
-        let stream = try await client.audioStream(videoID: "song", low: false) { _, _ in guest }
-        #expect(stream == guest)
+        let stream = try await client.audioStream(videoID: "song", low: false) { _, _ in TestFixtures.audioStream(guest) }
+        #expect(stream.url == guest)
+        #expect(stream.info == .init(bitrate: 128_000, source: .guest))
         await #expect(throws: MusicStream.Failure.unavailable) {
             try await client.audioStream(videoID: "song", low: false) { _, _ in throw MusicStream.Failure.unavailable }
         }

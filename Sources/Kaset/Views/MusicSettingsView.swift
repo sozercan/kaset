@@ -19,16 +19,7 @@ struct MusicSettingsView: View {
                     .help(String(localized: "Save shuffle and repeat settings across app restarts"))
             }
             self.smartShuffleSection
-            Section(String(localized: "Audio")) {
-                self.nativeAudio
-                if self.settings.nativeAudioEnabled {
-                    self.trackTransitions
-                }
-                Picker(String(localized: "Playback Audio Quality"), selection: self.$settings.playbackAudioQuality) {
-                    ForEach(SettingsManager.PlaybackAudioQuality.allCases) { Text($0.displayName).tag($0) }
-                }
-                .help(String(localized: "Choose the preferred audio quality for YouTube Music playback"))
-            }
+            self.audioSection
             Section(String(localized: "Lyrics")) {
                 Toggle("Enable Synced Lyrics", isOn: self.$settings.syncedLyricsEnabled)
                     .help(String(localized: "Fetch and display real-time synced lyrics when available"))
@@ -41,16 +32,25 @@ struct MusicSettingsView: View {
         .localizedNavigationTitle("Music")
     }
 
+    private var audioSection: some View {
+        Section(String(localized: "Audio")) {
+            self.nativeAudio
+            if self.settings.nativeAudioEnabled {
+                if self.player.binding.load != nil {
+                    LabeledContent("Playback Details") { PlaybackStatisticsButton() }
+                }
+                self.trackTransitions
+            }
+            Picker(String(localized: "Playback Audio Quality"), selection: self.$settings.playbackAudioQuality) {
+                ForEach(SettingsManager.PlaybackAudioQuality.allCases) { Text($0.displayName).tag($0) }
+            }
+            .help(String(localized: "Choose the preferred audio quality for YouTube Music playback"))
+        }
+    }
+
     private var nativeAudio: some View {
         Toggle(isOn: self.$settings.nativeAudioEnabled) {
-            HStack {
-                Text("Native Audio (Experimental)")
-                if self.settings.nativeAudioEnabled, self.player.binding.load != nil {
-                    Text(verbatim: self.player.nativeAudio == nil ? "WebKit" : "AVFoundation")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
+            Text("Native Audio (Experimental)")
             Text("Uses your account when YouTube requires sign-in for AAC playback. The equalizer and unsupported tracks use WebKit.")
                 .font(.caption)
                 .foregroundStyle(.secondary)

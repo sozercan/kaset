@@ -43,6 +43,7 @@ package extension MusicStream {
         case signInRequired
         case refused
         case unavailable
+        case live, ads, noAAC
     }
 
     private struct Response: Decodable {
@@ -105,9 +106,10 @@ package extension MusicStream {
         if result.playabilityStatus.status == "LOGIN_REQUIRED" {
             throw Failure.signInRequired
         }
-        guard result.playabilityStatus.status == "OK", result.videoDetails?.videoId == videoID,
-              result.videoDetails?.isLiveContent == false, result.adPlacements?.isEmpty != false, result.playerAds?.isEmpty != false,
-              let streams = result.streamingData else { throw Failure.unavailable }
+        guard result.playabilityStatus.status == "OK", result.videoDetails?.videoId == videoID else { throw Failure.unavailable }
+        guard result.videoDetails?.isLiveContent == false else { throw Failure.live }
+        guard result.adPlacements?.isEmpty != false, result.playerAds?.isEmpty != false else { throw Failure.ads }
+        guard let streams = result.streamingData else { throw Failure.unavailable }
         let formats = streams.adaptiveFormats.compactMap { format -> Audio? in
             guard format.mimeType.hasPrefix("audio/mp4;"), format.mimeType.contains("mp4a"),
                   format.drmFamilies?.isEmpty != false, let bitrate = format.bitrate, bitrate > 0,
@@ -117,7 +119,7 @@ package extension MusicStream {
             return Audio(url: url, bitrate: bitrate)
         }
         guard let best = formats.max(by: { low ? $0.bitrate > $1.bitrate : $0.bitrate < $1.bitrate }) else {
-            throw Failure.unavailable
+            throw Failure.noAAC
         }
         return best
     }

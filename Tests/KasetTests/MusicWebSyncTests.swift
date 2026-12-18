@@ -161,7 +161,7 @@ extension MusicWebSyncTests {
         self.harness.client.mixQueueContinuationGate = gate
         self.harness.client.mixQueueContinuationResult = RadioQueueResult(songs: PlayerHarness.songs("b"), continuationToken: nil)
         self.player.transport.nativeQuality = { .auto }
-        self.player.transport.resolveAudio = { _, _ in url }
+        self.player.transport.resolveAudio = { _, _ in TestFixtures.audioStream(url) }
         self.player.volume = 0
         await self.player.playWithMix(playlistId: "RDmix", startVideoId: nil)
         try #require(await eventually(timeout: .seconds(5)) { self.player.isPlaying && self.player.progress > 0 })

@@ -77,7 +77,7 @@ final class MusicWebSync {
     }
 
     private func recoverWebPlayback() {
-        self.player.transport.reload(at: self.player.progress, playing: self.player.binding.wantsPlayback, webOnly: true)
+        self.player.transport.reload(at: self.player.progress, playing: self.player.binding.wantsPlayback, webReason: self.player.binding.load?.webReason ?? .recovery)
     }
 
     func navigationFailed() {

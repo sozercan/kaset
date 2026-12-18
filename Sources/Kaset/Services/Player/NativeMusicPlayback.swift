@@ -2,8 +2,9 @@ import AVFoundation
 
 @MainActor
 final class NativeMusicPlayback: MusicOutput {
-    typealias Resolver = @MainActor (String, Bool) async throws -> URL
+    typealias Resolver = @MainActor (String, Bool) async throws -> NativeAudioStream
 
+    let statistics = NativePlaybackStatistics()
     private(set) var engine = AVQueuePlayer()
     private var readiness: NSKeyValueObservation?
     private weak var player: PlayerService?
@@ -43,6 +44,7 @@ final class NativeMusicPlayback: MusicOutput {
         self.setVolume(player.volume)
         self.lastMovement = .now
         self.lastPosition = load.startAt
+        self.statistics.stream = promoted?.info
         self.observeProgress(load)
         if let promoted {
             self.monitor(promoted.item, load: load)
@@ -54,15 +56,17 @@ final class NativeMusicPlayback: MusicOutput {
         }
         self.engine.removeAllItems()
         self.resolution = Task { [weak self, resolve, low] in
-            let url = try? await resolve(load.videoId, low)
-            guard !Task.isCancelled, let self, self.isCurrent(load) else { return }
-            guard let url else {
-                self.fallback()
-                return
+            do {
+                let stream = try await resolve(load.videoId, low)
+                guard !Task.isCancelled, let self, self.isCurrent(load) else { return }
+                self.statistics.stream = stream.info
+                let item = AVPlayerItem(url: stream.url)
+                self.engine.insert(item, after: nil)
+                self.monitor(item, load: load)
+            } catch {
+                guard !Task.isCancelled, let self, self.isCurrent(load) else { return }
+                self.player?.transport.fallbackToWeb(WebPlaybackReason(error: error))
             }
-            let item = AVPlayerItem(url: url)
-            self.engine.insert(item, after: nil)
-            self.monitor(item, load: load)
         }
     }
 
@@ -134,7 +138,7 @@ final class NativeMusicPlayback: MusicOutput {
             self.seeking = nil
             let position = engine.currentTime().seconds
             guard finished, abs(position - time) < 0.5 else {
-                self.fallback()
+                self.player?.transport.fallbackToWeb(.seek)
                 return
             }
             self.lastPosition = position
@@ -175,11 +179,13 @@ extension NativeMusicPlayback {
         self.clearNext()
         guard let target, self.pendingEnd == nil, player.state != .ended, self.seeking == nil else { return }
         self.requested = target
+        self.statistics.preparing(target.transition)
         self.prefetch = Task { [weak self, resolve, low] in
-            guard let url = try? await resolve(target.videoID, low), !Task.isCancelled,
-                  let self, self.isCurrent(load), self.engine.currentItem === current,
+            let stream = try? await resolve(target.videoID, low)
+            guard !Task.isCancelled, let self, self.isCurrent(load), self.engine.currentItem === current,
                   self.player?.webSync.expectedNextEntry()?.id == target.entryID else { return }
-            self.prepared = NativeNextTrack(target: target, url: url, engine: self.engine)
+            self.prepared = stream.flatMap { NativeNextTrack(target: target, stream: $0, engine: self.engine) }
+            self.statistics.observe(self.prepared?.item)
         }
     }
 
@@ -194,6 +200,7 @@ extension NativeMusicPlayback {
     private func clearNext() {
         self.prefetch?.cancel()
         self.requested = nil
+        self.statistics.preparing(nil)
         self.prepared?.discard()
         self.prepared = nil
     }
@@ -260,12 +267,12 @@ extension NativeMusicPlayback {
         if !player.binding.wantsPlayback {
             self.lastMovement = .now
         } else if ContinuousClock.now - self.lastMovement > self.stallTimeout {
-            self.fallback()
+            player.transport.fallbackToWeb(.stalled)
             return
         }
         guard let item = self.engine.currentItem, item !== self.prepared?.item else { return }
         if item.status == .failed || self.engine.status == .failed {
-            self.fallback()
+            player.transport.fallbackToWeb(.playback)
             return
         }
         if case let .loading(load) = player.binding, item.status == .readyToPlay {
@@ -314,10 +321,6 @@ extension NativeMusicPlayback {
         )
         player.lyricsTimeline.observePlayback(progress: position, isPlaying: playing, rate: 1, videoId: load.videoId, at: .now)
     }
-
-    private func fallback() {
-        self.player?.transport.fallbackToWeb()
-    }
 }
 
 extension PlayerService {
@@ -339,19 +342,34 @@ extension PlayerService {
         }
         self.webSync.pendingAirPlayPicker = { [webPlayer] in webPlayer.showAirPlayPicker(at: screenPoint) }
         if case let .deferred(resumeAt) = self.binding {
-            self.transport.reload(at: resumeAt, playing: false, webOnly: true)
+            self.transport.reload(at: resumeAt, playing: false, webReason: .airPlay)
         } else {
-            self.transport.fallbackToWeb()
+            self.transport.fallbackToWeb(.airPlay)
         }
     }
 
-    var preferredNativeQuality: SettingsManager.PlaybackAudioQuality? {
-        guard !self.showVideo, self.currentEpisode == nil, !self.isAirPlayConnected, self.webSync.pendingAirPlayPicker == nil, !self.isShowingAd else { return nil }
-        return self.transport.nativeQuality()
+    var requiredWebPlayback: WebPlaybackReason? {
+        if self.showVideo {
+            return .video
+        }
+        if self.currentEpisode != nil {
+            return .podcast
+        }
+        if self.isAirPlayConnected || self.webSync.pendingAirPlayPicker != nil {
+            return .airPlay
+        }
+        if self.isShowingAd {
+            return .ad
+        }
+        return nil
     }
 
-    func route(_ load: MusicWebLoad, webOnly: Bool) {
-        guard !webOnly, let quality = self.preferredNativeQuality else {
+    var preferredNativeQuality: SettingsManager.PlaybackAudioQuality? {
+        self.requiredWebPlayback == nil ? self.transport.nativeQuality() : nil
+    }
+
+    func route(_ load: MusicWebLoad) {
+        guard load.webReason == nil, let quality = self.transport.nativeQuality() else {
             self.transport.stopNativeAudio()
             self.webPlayer.load(load)
             return
@@ -371,7 +389,7 @@ extension PlayerService {
         if self.state == .ended, self.nativeAudio == nil {
             self.binding = .deferred(resumeAt: 0)
         } else if low == nil || self.state == .ended {
-            self.transport.fallbackToWeb()
+            self.transport.fallbackToWeb(self.requiredWebPlayback ?? .preferences)
         } else {
             self.transport.reload(at: self.progress, playing: load.wantsPlayback)
         }

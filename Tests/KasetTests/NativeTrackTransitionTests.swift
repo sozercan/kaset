@@ -15,7 +15,7 @@ struct NativeTrackTransitionTests {
         self.player.volume = 0
         self.player.transport.nativeQuality = { .auto }
         self.player.transport.nativeTransition = { NativeTrackTransition(style: style, seconds: 2) }
-        self.player.transport.resolveAudio = { _, _ in url }
+        self.player.transport.resolveAudio = { _, _ in TestFixtures.audioStream(url) }
     }
 
     private func start(_ style: NativeTrackTransition.Style, songs: [Song], url: URL) async throws -> NativeMusicPlayback {
@@ -30,6 +30,38 @@ struct NativeTrackTransitionTests {
         self.player.transport.stop()
         self.harness.tearDown()
         try? FileManager.default.removeItem(at: url)
+    }
+
+    @Test("Playback details follow the promoted stream, not the prefetch", arguments: [NativeTrackTransition.Style.gapless, .smooth])
+    func streamHandoff(style: NativeTrackTransition.Style) async throws {
+        let url = try TestFixtures.makeSilentAudio(seconds: 10)
+        defer { self.stop(url) }
+        self.configure(style, url: url)
+        self.player.transport.resolveAudio = { id, _ in
+            switch id {
+            case "a": return TestFixtures.audioStream(url)
+            case "b": return NativeAudioStream(url: url, info: .init(bitrate: 130_677, source: .account))
+            default: throw URLError(.resourceUnavailable)
+            }
+        }
+        await self.player.playQueue(PlayerHarness.songs("a", "b", "c"), startingAt: 0)
+        let audio = try #require(self.player.nativeAudio)
+        let stats = audio.statistics
+        try #require(await eventually { audio.prepared != nil })
+        #expect(stats.stream == .init(bitrate: 128_000, source: .guest))
+        #expect(stats.transition?.style == style)
+        if style == .smooth {
+            #expect(await eventually { stats.next == .ready })
+        }
+        await self.player.next()
+        try #require(await eventually { stats.next == .unavailable })
+        #expect(stats.stream == .init(bitrate: 130_677, source: .account))
+        #expect(stats.stream?.format.contains("131") == true)
+        #expect(self.player.binding.load?.webReason == nil)
+        self.player.repeatMode = .one
+        audio.prepareNext()
+        #expect(stats.next == nil)
+        #expect(stats.transition == nil)
     }
 
     @Test("Gapless advances exactly once through repeated recordings without interrupting the queue")

@@ -12,9 +12,8 @@ struct NativeMusicPlaybackTests {
         self.harness.player
     }
 
-    private func enable() throws -> IsolatedSettings {
-        let settings = try IsolatedSettings()
-        let manager = settings.make()
+    init() {
+        let manager = SettingsManager(defaults: self.harness.defaults, applyLocalization: { _ = $0 })
         manager.nativeAudioEnabled = true
         self.player.transport.nativeQuality = { manager.nativeAudioEnabled ? manager.playbackAudioQuality : nil }
         self.player.transport.resolveAudio = { _, _ in
@@ -22,19 +21,16 @@ struct NativeMusicPlaybackTests {
             throw URLError(.timedOut)
         }
         self.player.volume = 0
-        return settings
     }
 
-    private func finish(_ settings: IsolatedSettings) {
+    private func finish() {
         self.player.transport.stop()
         self.harness.tearDown()
-        settings.tearDown()
     }
 
     @Test("A failed resolution falls back once, honoring a seek and pause while loading", arguments: [false, true])
     func fallback(signedIn: Bool) async throws {
-        let settings = try self.enable()
-        defer { self.finish(settings) }
+        defer { self.finish() }
         let server = InnerTubeServer { _ in (200, ["playabilityStatus": ["status": "LOGIN_REQUIRED"]]) }
         let client = try await server.client(authenticated: signedIn)
         self.player.transport.resolveAudio = { id, low in
@@ -47,6 +43,7 @@ struct NativeMusicPlaybackTests {
         #expect(await eventually { self.harness.web.loads.count == 1 })
         #expect(server.requests.map(\.endpoint) == (signedIn ? ["player"] : []))
         let load = try #require(self.harness.web.loads.first)
+        #expect(load.webReason == .signInRequired)
         #expect(load.token != token)
         #expect(load.startAt == 17)
         #expect(!load.wantsPlayback)
@@ -55,26 +52,28 @@ struct NativeMusicPlaybackTests {
 
     @Test("WebKit fallback leaves the next queue entry eligible for native playback")
     func nativeAfterFallback() async throws {
-        let settings = try self.enable()
-        defer { self.finish(settings) }
+        defer { self.finish() }
         let url = try TestFixtures.makeSilentAudio()
         defer { try? FileManager.default.removeItem(at: url) }
         var resolved: [String] = []
         self.player.transport.resolveAudio = { id, _ in
             resolved.append(id)
             guard id == "b" else { throw MusicStream.Failure.signInRequired }
-            return url
+            return TestFixtures.audioStream(url)
         }
         await self.player.playQueue(PlayerHarness.songs("a", "b"), startingAt: 0)
         try #require(await eventually { self.harness.web.loads.first?.videoId == "a" })
         self.harness.confirm(progress: 199)
         self.player.webSync.contentProcessTerminated()
         #expect(self.player.nativeAudio == nil)
+        #expect(self.player.binding.load?.webReason == .signInRequired)
         #expect(self.harness.web.loads.last?.startAt == 199)
         self.harness.confirm(progress: 199)
         #expect(!self.harness.web.calls.contains(.inject(videoId: "b", after: "a")))
         self.harness.end()
         try #require(await eventually(timeout: .seconds(5)) { self.player.nativeAudio != nil && self.player.isPlaying })
+        #expect(self.player.binding.load?.webReason == nil)
+        #expect(self.player.nativeAudio?.statistics.stream?.source == .guest)
         #expect(resolved == ["a", "b"])
         #expect(self.player.currentTrack?.videoId == "b")
         #expect(self.harness.web.loads.count == 2)
@@ -82,11 +81,10 @@ struct NativeMusicPlaybackTests {
 
     @Test("Native playback uses the actual audio clock, skips stale web events and returns to WebKit for video")
     func controls() async throws {
-        let settings = try self.enable()
-        defer { self.finish(settings) }
+        defer { self.finish() }
         let url = try TestFixtures.makeSilentAudio(seconds: 10)
         defer { try? FileManager.default.removeItem(at: url) }
-        self.player.transport.resolveAudio = { _, _ in url }
+        self.player.transport.resolveAudio = { _, _ in TestFixtures.audioStream(url) }
         await self.player.play(videoId: "a")
         let audio = try #require(self.player.nativeAudio)
         self.harness.confirm("other", progress: 300)
@@ -109,20 +107,20 @@ struct NativeMusicPlaybackTests {
         #expect(self.player.nativeAudio == nil)
         #expect(audio.engine.items().isEmpty)
         let load = try #require(self.harness.web.loads.first)
+        #expect(load.webReason == .video)
         #expect(abs(load.startAt - 4) < 0.1)
         #expect(!load.wantsPlayback)
     }
 
     @Test("Replacing the next entry discards prefetch and the real item end advances to the new entry")
     func handoff() async throws {
-        let settings = try self.enable()
-        defer { self.finish(settings) }
+        defer { self.finish() }
         let url = try TestFixtures.makeSilentAudio()
         defer { try? FileManager.default.removeItem(at: url) }
         var ids: [String] = []
         self.player.transport.resolveAudio = { id, _ in
             ids.append(id)
-            return url
+            return TestFixtures.audioStream(url)
         }
         await self.player.playQueue(PlayerHarness.songs("a", "b", "c"), startingAt: 0)
         let audio = try #require(self.player.nativeAudio)
@@ -140,11 +138,10 @@ struct NativeMusicPlaybackTests {
 
     @Test("Repeat All rewinds a single native item and fetches any Mix continuation", arguments: [false, true])
     func repeatAll(mix: Bool) async throws {
-        let settings = try self.enable()
-        defer { self.finish(settings) }
+        defer { self.finish() }
         let url = try TestFixtures.makeSilentAudio()
         defer { try? FileManager.default.removeItem(at: url) }
-        self.player.transport.resolveAudio = { _, _ in url }
+        self.player.transport.resolveAudio = { _, _ in TestFixtures.audioStream(url) }
         self.player.repeatMode = .all
         if mix {
             self.harness.client.mixQueueResult = RadioQueueResult(songs: PlayerHarness.songs("a"), continuationToken: "next")
@@ -166,11 +163,10 @@ struct NativeMusicPlaybackTests {
 
     @Test("Pausing and seeking before native readiness preserves the seek and publishes the duration")
     func pausedLoad() async throws {
-        let settings = try self.enable()
-        defer { self.finish(settings) }
+        defer { self.finish() }
         let url = try TestFixtures.makeSilentAudio(seconds: 10)
         defer { try? FileManager.default.removeItem(at: url) }
-        self.player.transport.resolveAudio = { _, _ in url }
+        self.player.transport.resolveAudio = { _, _ in TestFixtures.audioStream(url) }
         await self.player.play(videoId: "a")
         self.player.transport.pause()
         await self.player.seek(to: 4)
@@ -184,14 +180,13 @@ struct NativeMusicPlaybackTests {
 
     @Test("Replay honors the current quality and disabling native audio preserves position", arguments: [false, true], [false, true])
     func replayAndDisable(changeQuality: Bool, seekToEnd: Bool) async throws {
-        let settings = try self.enable()
-        defer { self.finish(settings) }
+        defer { self.finish() }
         let url = try TestFixtures.makeSilentAudio()
         defer { try? FileManager.default.removeItem(at: url) }
         var requestedLow: [Bool] = []
         self.player.transport.resolveAudio = { _, low in
             requestedLow.append(low)
-            return url
+            return TestFixtures.audioStream(url)
         }
         await self.player.play(videoId: "a")
         #expect(await eventually(timeout: .seconds(5)) { self.player.isPlaying })
@@ -225,27 +220,27 @@ struct NativeMusicPlaybackTests {
 extension NativeMusicPlaybackTests {
     @Test("The startup timeout includes pending guest stream resolution")
     func resolutionTimeout() async throws {
-        let settings = try self.enable()
-        defer { self.finish(settings) }
+        defer { self.finish() }
         await self.player.play(videoId: "a")
         let audio = try #require(self.player.nativeAudio)
         audio.stallTimeout = .milliseconds(100)
         await self.player.seek(to: 8)
         try #require(await eventually { self.player.nativeAudio == nil })
+        #expect(self.player.binding.load?.webReason == .stalled)
         #expect(self.harness.web.loads.first?.startAt == 8)
         #expect(self.harness.web.loads.first?.wantsPlayback == true)
     }
 
     @Test("A native item that cannot reach the resume position falls back at the requested time")
     func unreachableResumePosition() async throws {
-        let settings = try self.enable()
-        defer { self.finish(settings) }
+        defer { self.finish() }
         let url = try TestFixtures.makeSilentAudio()
         defer { try? FileManager.default.removeItem(at: url) }
-        self.player.transport.resolveAudio = { _, _ in url }
+        self.player.transport.resolveAudio = { _, _ in TestFixtures.audioStream(url) }
         await self.player.play(videoId: "a")
         await self.player.seek(to: 17)
         try #require(await eventually(timeout: .seconds(4)) { self.player.nativeAudio == nil })
+        #expect(self.player.binding.load?.webReason == .seek)
         #expect(self.harness.web.loads.first?.startAt == 17)
         #expect(self.harness.web.loads.first?.wantsPlayback == true)
         #expect(self.player.progress == 17)
@@ -253,11 +248,10 @@ extension NativeMusicPlaybackTests {
 
     @Test("AirPlay opens once on the confirmed web player and keeps subsequent tracks there")
     func switchForAirPlay() async throws {
-        let settings = try self.enable()
-        defer { self.finish(settings) }
+        defer { self.finish() }
         let url = try TestFixtures.makeSilentAudio(seconds: 10)
         defer { try? FileManager.default.removeItem(at: url) }
-        self.player.transport.resolveAudio = { _, _ in url }
+        self.player.transport.resolveAudio = { _, _ in TestFixtures.audioStream(url) }
         await self.player.playQueue(PlayerHarness.songs("a", "b"), startingAt: 0)
         try #require(await eventually(timeout: .seconds(5)) { self.player.isPlaying })
         self.player.transport.pause()
@@ -265,6 +259,7 @@ extension NativeMusicPlaybackTests {
         self.player.showAirPlayPicker()
         #expect(self.player.nativeAudio == nil)
         let load = try #require(self.harness.web.loads.first)
+        #expect(load.webReason == .airPlay)
         #expect(load.startAt == 4)
         #expect(!load.wantsPlayback)
         #expect(!self.harness.web.calls.contains(.airPlayPicker))
@@ -285,7 +280,7 @@ extension NativeMusicPlaybackTests {
         self.harness.client.mixQueueResult = RadioQueueResult(songs: PlayerHarness.songs("a"), continuationToken: "next")
         self.harness.client.mixQueueContinuationGate = gate
         self.harness.client.mixQueueContinuationResult = RadioQueueResult(songs: PlayerHarness.songs("b"), continuationToken: nil)
-        self.player.transport.resolveAudio = { _, _ in url }
+        self.player.transport.resolveAudio = { _, _ in TestFixtures.audioStream(url) }
         await self.player.playWithMix(playlistId: "RDmix", startVideoId: nil)
         let audio = try #require(self.player.nativeAudio)
         #expect(await eventually(timeout: .seconds(5)) { self.harness.client.getMixQueueContinuationCallCount == 1 })
@@ -294,8 +289,7 @@ extension NativeMusicPlaybackTests {
 
     @Test("AirPlay on a finished native song survives a delayed Mix continuation")
     func airPlayDuringMix() async throws {
-        let settings = try self.enable()
-        defer { self.finish(settings) }
+        defer { self.finish() }
         let url = try TestFixtures.makeSilentAudio(seconds: 1)
         defer { try? FileManager.default.removeItem(at: url) }
         let (_, gate) = try await self.waitForMixEnd(url)
@@ -311,8 +305,7 @@ extension NativeMusicPlaybackTests {
 
     @Test("Sleep cancels a pending Mix advance and Resume replays the finished item", arguments: [false, true])
     func sleepDuringMix(resumeBeforeResponse: Bool) async throws {
-        let settings = try self.enable()
-        defer { self.finish(settings) }
+        defer { self.finish() }
         let url = try TestFixtures.makeSilentAudio(seconds: 2)
         defer { try? FileManager.default.removeItem(at: url) }
         let (audio, gate) = try await self.waitForMixEnd(url)
@@ -336,8 +329,7 @@ extension NativeMusicPlaybackTests {
 
     @Test("Seeking back during a Mix continuation keeps the current track and restarts its clock", arguments: [false, true])
     func seekDuringMix(remote: Bool) async throws {
-        let settings = try self.enable()
-        defer { self.finish(settings) }
+        defer { self.finish() }
         let url = try TestFixtures.makeSilentAudio(seconds: 2)
         defer { try? FileManager.default.removeItem(at: url) }
         let (_, gate) = try await self.waitForMixEnd(url)
@@ -354,8 +346,7 @@ extension NativeMusicPlaybackTests {
 
     @Test("A slow Mix continuation honors pause and resume without sending the ended item to WebKit", arguments: [false, true], [false, true])
     func slowMix(mediaKey: Bool, playBeforeResponse: Bool) async throws {
-        let settings = try self.enable()
-        defer { self.finish(settings) }
+        defer { self.finish() }
         let url = try TestFixtures.makeSilentAudio(seconds: 1)
         defer { try? FileManager.default.removeItem(at: url) }
         let (audio, gate) = try await self.waitForMixEnd(url)
@@ -384,9 +375,8 @@ extension NativeMusicPlaybackTests {
     }
 
     @Test("An obsolete failed load cannot replace the current item or restart after stop")
-    func cancellation() async throws {
-        let settings = try self.enable()
-        defer { self.finish(settings) }
+    func cancellation() async {
+        defer { self.finish() }
         await self.player.play(videoId: "a")
         await Task.yield()
         await self.player.play(videoId: "b")

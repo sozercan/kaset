@@ -12,8 +12,13 @@ without changing the default or depending on a separate media runtime.
 
 ## Decision
 
-Enable **Native Audio (Experimental)** in Settings → Music → Audio. The label beside
-the switch shows the selected engine during playback. WebKit remains the default.
+Enable **Native Audio (Experimental)** in Settings → Music → Audio. WebKit remains
+the default. During playback, open **Playback Details** from the waveform or globe
+in the player bar, the badge in Now Playing, or Music settings. The details show
+the selected AAC bitrate and request type, or the reason WebKit took over. An
+account request identifies the request path and does not confirm Premium access.
+The next track’s readiness and transition are separate from the current stream.
+Its details take over when the transport promotes that queue entry.
 
 Kaset first requests each track as a guest in an ephemeral session. If YouTube
 returns `LOGIN_REQUIRED` and the listener is signed in, Kaset retries once through

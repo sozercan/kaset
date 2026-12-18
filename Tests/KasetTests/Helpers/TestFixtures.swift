@@ -4,6 +4,10 @@ import Testing
 @testable import Kaset
 
 enum TestFixtures {
+    static func audioStream(_ url: URL) -> NativeAudioStream {
+        NativeAudioStream(url: url, info: .init(bitrate: 128_000, source: .guest))
+    }
+
     static func makeSilentAudio(seconds: Int = 3) throws -> URL {
         let url = URL.temporaryDirectory.appending(path: "kaset-\(UUID().uuidString).wav")
         let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 44100, channels: 1))

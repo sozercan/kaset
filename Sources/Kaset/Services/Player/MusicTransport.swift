@@ -93,22 +93,23 @@ final class MusicTransport {
         self.afterTrackChange()
     }
 
-    func reload(at position: TimeInterval, playing: Bool, webOnly: Bool = false) {
+    func reload(at position: TimeInterval, playing: Bool, webReason: WebPlaybackReason? = nil) {
         let player = self.player
         guard let track = player.currentTrack else { return }
-        let load = MusicWebLoad(videoId: self.webVideoId(for: track), startAt: position, wantsPlayback: playing)
+        var load = MusicWebLoad(videoId: self.webVideoId(for: track), startAt: position, wantsPlayback: playing)
+        load.webReason = webReason ?? player.requiredWebPlayback
         player.binding = .loading(load)
         player.progress = position
         player.state = playing ? .loading : .paused
         player.webSync.resetLoad()
-        player.route(load, webOnly: webOnly)
+        player.route(load)
         self.afterTrackChange()
     }
 
     func syncVideoRecording() {
         let player = self.player
         if player.showVideo, player.nativeAudio != nil {
-            self.fallbackToWeb()
+            self.fallbackToWeb(.video)
             return
         }
         guard let track = player.currentTrack, let load = player.binding.load, load.videoId != self.webVideoId(for: track),
@@ -386,7 +387,7 @@ extension MusicTransport {
         self.player.nativeAudio = nil
     }
 
-    func fallbackToWeb() {
+    func fallbackToWeb(_ reason: WebPlaybackReason) {
         guard self.player.nativeAudio != nil, let load = self.player.binding.load else { return }
         let ended = self.player.state == .ended
         if ended, self.player.webSync.pendingAirPlayPicker == nil {
@@ -394,6 +395,6 @@ extension MusicTransport {
             self.player.binding = .deferred(resumeAt: 0)
             return
         }
-        self.reload(at: ended ? 0 : self.player.progress, playing: load.wantsPlayback, webOnly: true)
+        self.reload(at: ended ? 0 : self.player.progress, playing: load.wantsPlayback, webReason: reason)
     }
 }

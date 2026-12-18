@@ -26,6 +26,7 @@ final class NativeNextTrack {
     }
 
     let target: Target
+    let info: NativeAudioStream.Info
     let item: AVPlayerItem
     private let outgoing: AVQueuePlayer
     let incoming: AVQueuePlayer?
@@ -34,11 +35,12 @@ final class NativeNextTrack {
     private var volume: Float
     private var gain: Float = 0
 
-    init?(target: Target, url: URL, engine: AVQueuePlayer) {
+    init?(target: Target, stream: NativeAudioStream, engine: AVQueuePlayer) {
+        self.info = stream.info
         self.target = target
         self.outgoing = engine
         self.volume = engine.volume
-        let item = AVPlayerItem(url: url)
+        let item = AVPlayerItem(url: stream.url)
         self.item = item
         if target.transition.style == .gapless {
             guard let current = engine.currentItem, engine.canInsert(item, after: current) else { return nil }
