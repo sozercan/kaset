@@ -282,9 +282,9 @@ extension NativeTrackTransitionTests {
         let outgoing = audio.engine
         for pass in 0 ... 2 {
             try #require(await eventually { audio.prepared?.incoming?.currentItem?.status == .readyToPlay })
-            let incoming = try #require(audio.prepared?.incoming)
             await self.player.seek(to: 6)
-            try #require(await eventually(timeout: .seconds(3)) { incoming.currentTime().seconds > 0.05 })
+            try #require(await eventually(timeout: .seconds(3)) { (audio.prepared?.incoming?.currentTime().seconds ?? 0) > 0.05 })
+            let incoming = try #require(audio.prepared?.incoming)
             switch pass {
             case 0:
                 await self.player.seek(to: 1)
