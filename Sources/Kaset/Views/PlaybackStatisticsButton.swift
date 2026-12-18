@@ -27,7 +27,7 @@ struct PlaybackStatisticsButton: View {
                 }
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Playback Details")
+            .accessibilityLabel(String(localized: "Playback Details"))
             .accessibilityValue(Text(verbatim: label))
             .help(String(localized: "Playback Details") + " · \(label)")
             .popover(isPresented: self.$isPresented) {
@@ -37,33 +37,33 @@ struct PlaybackStatisticsButton: View {
     }
 }
 
-private struct PlaybackDetails: View {
+struct PlaybackDetails: View {
     @Environment(PlayerService.self) private var player
 
     var body: some View {
         let statistics = self.player.nativeAudio?.statistics
         VStack(alignment: .leading, spacing: 10) {
-            Text("Playback Details").font(.headline)
-            LabeledContent("Playback engine") {
+            Text("Playback Details", bundle: AppLocalization.bundle).font(.headline)
+            LabeledContent(String(localized: "Playback engine")) {
                 Text(verbatim: statistics == nil ? "WebKit" : "AVFoundation")
             }
             if let statistics {
                 if let stream = statistics.stream {
-                    LabeledContent("Audio") { Text(verbatim: stream.format) }
-                    LabeledContent("Source") {
+                    LabeledContent(String(localized: "Audio")) { Text(verbatim: stream.format) }
+                    LabeledContent(String(localized: "Source")) {
                         if stream.source == .guest {
-                            Text("Guest request")
+                            Text("Guest request", bundle: AppLocalization.bundle)
                         } else {
-                            Text("Account request")
+                            Text("Account request", bundle: AppLocalization.bundle)
                         }
                     }
                 } else {
-                    LabeledContent("Audio") { Text("Loading…") }
+                    LabeledContent(String(localized: "Audio")) { Text("Loading…", bundle: AppLocalization.bundle) }
                 }
-                LabeledContent("Playback Audio Quality") { Text(SettingsManager.shared.playbackAudioQuality.displayName) }
+                LabeledContent(String(localized: "Playback Audio Quality")) { Text(SettingsManager.shared.playbackAudioQuality.displayName) }
                 self.nextTrack(statistics)
             } else {
-                LabeledContent("Why WebKit?") { Text(self.reason) }
+                LabeledContent(String(localized: "Why WebKit?")) { Text(self.reason, bundle: AppLocalization.bundle) }
             }
         }
         .multilineTextAlignment(.trailing)
@@ -76,19 +76,19 @@ private struct PlaybackDetails: View {
     private func nextTrack(_ statistics: NativePlaybackStatistics) -> some View {
         if let next = statistics.next, let transition = statistics.transition {
             Divider()
-            LabeledContent("Next track") {
+            LabeledContent(String(localized: "Next track")) {
                 switch next {
-                case .loading: Text("Loading…")
-                case .ready: Text("Ready")
-                case .unavailable: Text("Unavailable")
+                case .loading: Text("Loading…", bundle: AppLocalization.bundle)
+                case .ready: Text("Ready", bundle: AppLocalization.bundle)
+                case .unavailable: Text("Unavailable", bundle: AppLocalization.bundle)
                 }
             }
             if next != .unavailable {
-                LabeledContent("Track Transitions") {
+                LabeledContent(String(localized: "Track Transitions")) {
                     switch transition.style {
-                    case .gapless: Text("Gapless")
-                    case .linear: Text("Linear Crossfade")
-                    case .smooth: Text("Smooth Crossfade")
+                    case .gapless: Text("Gapless", bundle: AppLocalization.bundle)
+                    case .linear: Text("Linear Crossfade", bundle: AppLocalization.bundle)
+                    case .smooth: Text("Smooth Crossfade", bundle: AppLocalization.bundle)
                     }
                 }
             }

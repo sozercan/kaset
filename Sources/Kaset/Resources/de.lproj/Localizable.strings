@@ -759,3 +759,6 @@
 "Network error" = "Netzwerkfehler";
 "Playback stalled" = "Wiedergabe stockt";
 "Seek failed" = "Springen fehlgeschlagen";
+"Low" = "Niedrig";
+"Normal" = "Normal";
+"High" = "Hoch";

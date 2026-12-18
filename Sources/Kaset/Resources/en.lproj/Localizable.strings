@@ -139,3 +139,6 @@
 "Network error" = "Network error";
 "Playback stalled" = "Playback stalled";
 "Seek failed" = "Seek failed";
+"Low" = "Low";
+"Normal" = "Normal";
+"High" = "High";

@@ -37,7 +37,7 @@ struct MusicSettingsView: View {
             self.nativeAudio
             if self.settings.nativeAudioEnabled {
                 if self.player.binding.load != nil {
-                    LabeledContent("Playback Details") { PlaybackStatisticsButton() }
+                    LabeledContent(String(localized: "Playback Details")) { PlaybackStatisticsButton() }
                 }
                 self.trackTransitions
             }

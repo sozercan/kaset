@@ -757,3 +757,6 @@
 "Network error" = "ネットワークエラー";
 "Playback stalled" = "再生が停止しました";
 "Seek failed" = "再生位置の変更に失敗しました";
+"Low" = "低音質";
+"Normal" = "標準";
+"High" = "高音質";

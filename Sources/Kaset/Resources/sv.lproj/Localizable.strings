@@ -759,3 +759,6 @@
 "Network error" = "Nätverksfel";
 "Playback stalled" = "Uppspelningen har stannat";
 "Seek failed" = "Kunde inte ändra position";
+"Low" = "Låg";
+"Normal" = "Normal";
+"High" = "Hög";

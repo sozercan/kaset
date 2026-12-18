@@ -758,3 +758,6 @@
 "Network error" = "网络错误";
 "Playback stalled" = "播放停滞";
 "Seek failed" = "跳转失败";
+"Low" = "低";
+"Normal" = "标准";
+"High" = "高";

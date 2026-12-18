@@ -759,3 +759,6 @@
 "Network error" = "Error de red";
 "Playback stalled" = "La reproducción se interrumpió";
 "Seek failed" = "No se pudo cambiar de posición";
+"Low" = "Baja";
+"Normal" = "Normal";
+"High" = "Alta";

@@ -759,3 +759,6 @@
 "Network error" = "네트워크 오류";
 "Playback stalled" = "재생 중단됨";
 "Seek failed" = "재생 위치 변경 실패";
+"Low" = "낮음";
+"Normal" = "보통";
+"High" = "높음";

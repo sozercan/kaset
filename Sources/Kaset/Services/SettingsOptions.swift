@@ -107,7 +107,12 @@ extension SettingsManager {
         }
 
         var displayName: String {
-            self.rawValue.capitalized
+            switch self {
+            case .auto: String(localized: "Auto")
+            case .low: String(localized: "Low")
+            case .normal: String(localized: "Normal")
+            case .high: String(localized: "High")
+            }
         }
     }
 }

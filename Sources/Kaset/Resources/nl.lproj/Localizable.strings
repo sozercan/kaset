@@ -759,3 +759,6 @@
 "Network error" = "Netwerkfout";
 "Playback stalled" = "Afspelen vastgelopen";
 "Seek failed" = "Positie wijzigen mislukt";
+"Low" = "Laag";
+"Normal" = "Normaal";
+"High" = "Hoog";

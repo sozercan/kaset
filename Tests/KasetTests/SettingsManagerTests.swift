@@ -49,7 +49,6 @@ struct SettingsManagerTests {
     func displayNames() {
         #expect(SettingsManager.MediaControlStyle.skipForwardBackward.displayName == "Skip Forward/Backward")
         #expect(SettingsManager.MediaControlStyle.nextPreviousTrack.displayName == "Next/Previous Track")
-        #expect(SettingsManager.PlaybackAudioQuality.allCases.map(\.displayName) == ["Auto", "Low", "Normal", "High"])
     }
 
     @Test("Fresh settings use the documented defaults")
@@ -211,11 +210,13 @@ struct SettingsManagerTests {
         }
 
         manager.contentLanguage = .english
+        #expect(SettingsManager.PlaybackAudioQuality.allCases.map(\.displayName) == ["Auto", "Low", "Normal", "High"])
         APICache.shared.set("browse:test-home", ["title": "Home"] as JSON, ttl: 60)
         #expect(APICache.shared.get("browse:test-home", as: JSON.self) != nil)
 
         manager.contentLanguage = .korean
         #expect(APICache.shared.get("browse:test-home", as: JSON.self) == nil)
+        #expect(SettingsManager.PlaybackAudioQuality.allCases.map(\.displayName) == ["자동", "낮음", "보통", "높음"])
         #expect(AppLocalization.bundle.localizedString(forKey: "Home", value: nil, table: nil) == "홈")
     }
 }

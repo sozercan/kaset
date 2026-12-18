@@ -759,3 +759,6 @@
 "Network error" = "Ağ hatası";
 "Playback stalled" = "Çalma takıldı";
 "Seek failed" = "Konum değiştirilemedi";
+"Low" = "Düşük";
+"Normal" = "Normal";
+"High" = "Yüksek";

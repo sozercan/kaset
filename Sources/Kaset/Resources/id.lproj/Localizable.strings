@@ -759,3 +759,6 @@
 "Network error" = "Kesalahan jaringan";
 "Playback stalled" = "Pemutaran terhenti";
 "Seek failed" = "Gagal berpindah posisi";
+"Low" = "Rendah";
+"Normal" = "Normal";
+"High" = "Tinggi";
