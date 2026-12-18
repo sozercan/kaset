@@ -69,12 +69,17 @@ discard obsolete preparation. Two entries can play the same recording.
 
 Gapless is the default for Native Audio. Once the next item is queued,
 AVQueuePlayer advances automatically. The end notification lets Kaset commit
-the queue change and adopt the running item without pausing it. Some streams
-advance the queued item’s clock after a seek in the previous track. A gapless
-handoff that starts over half a second in rewinds to preserve the opening.
+the queue change and adopt the running item without pausing it. After a seek
+in the previous track, the incoming clock can stall just below zero or skip
+the opening. Kaset seeks to zero if the gapless handoff starts at a negative
+position or more than half a second into the track.
 When no successor is queued, the player pauses at the end and the transport
-handles repeat, Mix continuation or the end of the queue. Item status changes
-signal readiness independently of periodic progress updates.
+handles repeat, Mix continuation or the end of the queue.
+
+Playback Details shows **Loading…** while resolving the next gapless stream.
+Once the item is in AVQueuePlayer, it shows **Queued** until AVFoundation reports
+**Ready** or **Unavailable**. A remote item can stay queued until the current
+track is close to its end.
 
 Linear and Smooth Crossfade overlap two native players. A second player prepares
 the next track at zero volume. The selected duration defaults to five seconds

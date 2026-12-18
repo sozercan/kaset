@@ -748,6 +748,7 @@
 "Source" = "Sumber";
 "Guest request" = "Permintaan tamu";
 "Account request" = "Permintaan dengan akun";
+"Queued" = "Dalam antrean";
 "Ready" = "Siap";
 "Why WebKit?" = "Mengapa WebKit?";
 "Playback settings" = "Pengaturan pemutaran";

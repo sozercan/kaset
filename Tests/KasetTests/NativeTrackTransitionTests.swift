@@ -50,9 +50,11 @@ struct NativeTrackTransitionTests {
         try #require(await eventually { audio.prepared != nil })
         #expect(stats.stream == .init(bitrate: 128_000, source: .guest))
         #expect(stats.transition?.style == style)
-        if style == .smooth {
-            #expect(await eventually { stats.next == .ready })
-        }
+        let next = try #require(audio.prepared)
+        #expect(next.shouldRewind(at: -0.016) == (style == .gapless))
+        #expect(!next.shouldRewind(at: 0))
+        #expect(!next.shouldRewind(at: 0.5))
+        #expect(await eventually { stats.next == .ready || (style == .gapless && stats.next == .queued) })
         await self.player.next()
         try #require(await eventually { stats.next == .unavailable })
         #expect(stats.stream == .init(bitrate: 130_677, source: .account))
@@ -62,6 +64,25 @@ struct NativeTrackTransitionTests {
         audio.prepareNext()
         #expect(stats.next == nil)
         #expect(stats.transition == nil)
+    }
+
+    @Test("A resolved gapless item is queued until AVFoundation confirms readiness")
+    func gaplessReadiness() async throws {
+        let url = try TestFixtures.makeSilentAudio()
+        defer { self.stop(url) }
+        let stats = NativePlaybackStatistics()
+        stats.preparing(.gapless)
+        #expect(stats.next == .loading)
+        let item = AVPlayerItem(url: url)
+        stats.observe(item)
+        try #require(await eventually { stats.next == .queued })
+        let engine = AVQueuePlayer(items: [item])
+        engine.isMuted = true
+        defer { engine.removeAllItems() }
+        #expect(await eventually { stats.next == .ready })
+        #expect(item.status == .readyToPlay)
+        stats.preparing(nil)
+        #expect(stats.next == nil)
     }
 
     @Test("Gapless advances exactly once through repeated recordings without interrupting the queue")

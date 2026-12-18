@@ -748,6 +748,7 @@
 "Source" = "Kaynak";
 "Guest request" = "Misafir isteği";
 "Account request" = "Hesap üzerinden istek";
+"Queued" = "Sırada";
 "Ready" = "Hazır";
 "Why WebKit?" = "Neden WebKit?";
 "Playback settings" = "Çalma ayarları";

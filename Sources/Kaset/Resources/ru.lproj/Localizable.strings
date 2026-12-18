@@ -748,6 +748,7 @@
 "Source" = "Источник";
 "Guest request" = "Гостевой запрос";
 "Account request" = "Запрос через аккаунт";
+"Queued" = "В очереди";
 "Ready" = "Готово";
 "Why WebKit?" = "Почему WebKit?";
 "Playback settings" = "Настройки воспроизведения";

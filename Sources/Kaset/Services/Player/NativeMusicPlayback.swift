@@ -50,7 +50,7 @@ final class NativeMusicPlayback: MusicOutput {
         self.observeProgress(load)
         if let promoted {
             self.monitor(promoted.item, load: load)
-            if load.startAt == 0, restartFade || (!promoted.isFading && promoted.item.currentTime().seconds > 0.5) {
+            if load.startAt == 0, restartFade || promoted.shouldRewind(at: promoted.item.currentTime().seconds) {
                 self.startSeek(to: 0)
             }
             self.update()

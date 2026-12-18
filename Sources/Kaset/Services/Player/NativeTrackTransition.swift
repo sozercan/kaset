@@ -58,6 +58,10 @@ final class NativeNextTrack {
         }
     }
 
+    func shouldRewind(at position: TimeInterval) -> Bool {
+        !self.isFading && (position > 0.5 || (self.incoming == nil && position < 0))
+    }
+
     func promote() -> AVQueuePlayer? {
         guard self.item.status != .failed else { return nil }
         self.ramp?.cancel()

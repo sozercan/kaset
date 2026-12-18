@@ -746,6 +746,7 @@
 "Source" = "ソース";
 "Guest request" = "ゲストのリクエスト";
 "Account request" = "アカウントを使ったリクエスト";
+"Queued" = "キューに追加済み";
 "Ready" = "準備完了";
 "Why WebKit?" = "WebKit を使う理由";
 "Playback settings" = "再生設定";

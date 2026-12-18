@@ -748,6 +748,7 @@
 "Source" = "Källa";
 "Guest request" = "Gästförfrågan";
 "Account request" = "Förfrågan via konto";
+"Queued" = "I kön";
 "Ready" = "Klar";
 "Why WebKit?" = "Varför WebKit?";
 "Playback settings" = "Uppspelningsinställningar";

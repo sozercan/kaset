@@ -748,6 +748,7 @@
 "Source" = "المصدر";
 "Guest request" = "طلب كضيف";
 "Account request" = "طلب باستخدام الحساب";
+"Queued" = "في قائمة الانتظار";
 "Ready" = "جاهز";
 "Why WebKit?" = "لماذا WebKit؟";
 "Playback settings" = "إعدادات التشغيل";

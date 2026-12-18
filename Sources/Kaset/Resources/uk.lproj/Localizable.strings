@@ -748,6 +748,7 @@
 "Source" = "Джерело";
 "Guest request" = "Гостьовий запит";
 "Account request" = "Запит через обліковий запис";
+"Queued" = "У черзі";
 "Ready" = "Готово";
 "Why WebKit?" = "Чому WebKit?";
 "Playback settings" = "Параметри відтворення";

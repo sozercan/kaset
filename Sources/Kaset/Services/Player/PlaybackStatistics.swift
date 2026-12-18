@@ -23,7 +23,7 @@ struct NativeAudioStream {
 @Observable
 final class NativePlaybackStatistics {
     enum Next {
-        case loading, ready, unavailable
+        case loading, queued, ready, unavailable
     }
 
     var stream: NativeAudioStream.Info?
@@ -51,7 +51,7 @@ final class NativePlaybackStatistics {
                 switch item.status {
                 case .readyToPlay: self.next = .ready
                 case .failed: self.next = .unavailable
-                default: self.next = .loading
+                default: self.next = self.transition?.style == .gapless ? .queued : .loading
                 }
             }
         }

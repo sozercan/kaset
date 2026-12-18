@@ -79,6 +79,7 @@ struct PlaybackDetails: View {
             LabeledContent(String(localized: "Next track")) {
                 switch next {
                 case .loading: Text("Loading…", bundle: AppLocalization.bundle)
+                case .queued: Text("Queued", bundle: AppLocalization.bundle)
                 case .ready: Text("Ready", bundle: AppLocalization.bundle)
                 case .unavailable: Text("Unavailable", bundle: AppLocalization.bundle)
                 }

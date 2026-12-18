@@ -748,6 +748,7 @@
 "Source" = "Bron";
 "Guest request" = "Gastverzoek";
 "Account request" = "Verzoek via account";
+"Queued" = "In wachtrij";
 "Ready" = "Gereed";
 "Why WebKit?" = "Waarom WebKit?";
 "Playback settings" = "Afspeelinstellingen";

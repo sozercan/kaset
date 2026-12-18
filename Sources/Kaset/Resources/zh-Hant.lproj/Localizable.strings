@@ -747,6 +747,7 @@
 "Source" = "來源";
 "Guest request" = "訪客請求";
 "Account request" = "帳號請求";
+"Queued" = "已加入佇列";
 "Ready" = "已就緒";
 "Why WebKit?" = "為何使用 WebKit？";
 "Playback settings" = "播放設定";

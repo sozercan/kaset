@@ -748,6 +748,7 @@
 "Source" = "Source";
 "Guest request" = "Requête en tant qu’invité";
 "Account request" = "Requête avec le compte";
+"Queued" = "En file d’attente";
 "Ready" = "Prêt";
 "Why WebKit?" = "Pourquoi WebKit ?";
 "Playback settings" = "Réglages de lecture";

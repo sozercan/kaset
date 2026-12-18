@@ -748,6 +748,7 @@
 "Source" = "Origine";
 "Guest request" = "Richiesta come ospite";
 "Account request" = "Richiesta con account";
+"Queued" = "In coda";
 "Ready" = "Pronto";
 "Why WebKit?" = "Perché WebKit?";
 "Playback settings" = "Impostazioni di riproduzione";
