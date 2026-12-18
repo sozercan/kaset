@@ -741,4 +741,4 @@
 "Smooth Crossfade" = "平滑交叉淡化";
 "Crossfade Duration" = "交叉淡化時間";
 "Native Audio (Experimental)" = "原生音訊（實驗性）";
-"Uses guest AAC streams without Premium quality or YouTube history. The equalizer and unsupported tracks use WebKit." = "以訪客身分播放 AAC 音訊，不支援 Premium 音質和 YouTube 記錄。啟用等化器或播放不支援的曲目時使用 WebKit。";
+"Uses your account when YouTube requires sign-in for AAC playback. The equalizer and unsupported tracks use WebKit." = "當 YouTube 要求登入才能播放 AAC 音訊時，會使用你的帳號。啟用等化器或播放不支援的曲目時使用 WebKit。";

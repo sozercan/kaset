@@ -51,7 +51,7 @@ struct MusicSettingsView: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            Text("Uses guest AAC streams without Premium quality or YouTube history. The equalizer and unsupported tracks use WebKit.")
+            Text("Uses your account when YouTube requires sign-in for AAC playback. The equalizer and unsupported tracks use WebKit.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

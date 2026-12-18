@@ -11,7 +11,7 @@ final class MusicTransport {
     private unowned let player: PlayerService
     var nativeQuality: () -> SettingsManager.PlaybackAudioQuality? = { nil }
     var nativeTransition: () -> NativeTrackTransition = { .gapless }
-    var resolveAudio: NativeMusicPlayback.Resolver = YTMusicClient.audioStream
+    var resolveAudio: NativeMusicPlayback.Resolver = YTMusicClient.guestAudioStream
     private var backStack: [UUID] = []
     private var metadataTask: Task<Void, Never>?
     private var playNextIntent: MusicPlaybackIntent?

@@ -5,6 +5,13 @@ import Testing
 
 @Suite(.tags(.service))
 struct MusicStreamTests {
+    @Test("A login challenge is distinct from an unsupported stream")
+    func loginChallenge() throws {
+        let response: JSON = ["playabilityStatus": ["status": "LOGIN_REQUIRED"]]
+        let data = try response.data()
+        #expect(throws: MusicStream.Failure.signInRequired) { try MusicStream.parse(data, videoID: "a", low: false) }
+    }
+
     @Test("The guest client sends no credentials and chooses only direct AAC for the requested track")
     func streams() throws {
         let request = try MusicStream.request(videoID: "song")
@@ -31,5 +38,87 @@ struct MusicStreamTests {
         #expect(throws: MusicStream.Failure.self) { try MusicStream.parse(data, videoID: "other", low: false) }
         response["adPlacements"] = [[:]]
         #expect(throws: MusicStream.Failure.self) { try MusicStream.parse(JSON.object(response).data(), videoID: "song", low: false) }
+    }
+}
+
+@MainActor
+extension MusicStreamTests {
+    private static func loginRequired(_: String, _: Bool) async throws -> URL {
+        throw MusicStream.Failure.signInRequired
+    }
+
+    @Test("Only a login challenge retries with the selected Music account and requested audio quality")
+    func authenticatedAudio() async throws {
+        let server = InnerTubeServer { _ in
+            let mime: JSON = "audio/mp4; codecs=\"mp4a.40.2\""
+            return (200, [
+                "playabilityStatus": ["status": "OK"],
+                "videoDetails": ["videoId": "song", "isLiveContent": false],
+                "streamingData": ["adaptiveFormats": [
+                    ["mimeType": mime, "url": "https://example.googlevideo.com/low", "bitrate": 50],
+                    ["mimeType": mime, "url": "https://example.googlevideo.com/high", "bitrate": 130],
+                ]],
+            ])
+        }
+        let client = try await server.client(authenticated: true)
+        client.brandIdProvider = { "test-brand" }
+        let low = try await client.audioStream(videoID: "song", low: true, guest: Self.loginRequired)
+        let high = try await client.audioStream(videoID: "song", low: false, guest: Self.loginRequired)
+        #expect(low.lastPathComponent == "low")
+        #expect(high.lastPathComponent == "high")
+        #expect(server.requests.map(\.endpoint) == ["player", "player"])
+        let request = try #require(server.requests.first)
+        #expect(request.body["videoId"].string == "song")
+        #expect(request.body["context", "client", "clientName"].string == "WEB_REMIX")
+        #expect(request.body["context", "user", "onBehalfOfUser"].string == "test-brand")
+        let authenticated = request.headers["Authorization"] != nil && request.headers["Cookie"] != nil
+        #expect(authenticated)
+        await #expect(throws: MusicStream.Failure.unavailable) {
+            try await client.audioStream(videoID: "other", low: false, guest: Self.loginRequired)
+        }
+    }
+
+    @Test("Guest success and unsupported streams never use the account")
+    func noUnnecessaryRetry() async throws {
+        let server = InnerTubeServer { _ in (200, [:]) }
+        let client = try await server.client(authenticated: true)
+        let guest = URL(fileURLWithPath: "/guest")
+        let stream = try await client.audioStream(videoID: "song", low: false) { _, _ in guest }
+        #expect(stream == guest)
+        await #expect(throws: MusicStream.Failure.unavailable) {
+            try await client.audioStream(videoID: "song", low: false) { _, _ in throw MusicStream.Failure.unavailable }
+        }
+        #expect(server.requests.isEmpty)
+    }
+
+    @Test("An absent or changed account prevents a signed-in player request")
+    func accountBoundary() async throws {
+        let server = InnerTubeServer { _ in (200, [:]) }
+        let signedOut = try await server.client()
+        await #expect(throws: MusicStream.Failure.signInRequired) {
+            try await signedOut.audioStream(videoID: "song", low: false, guest: Self.loginRequired)
+        }
+        let client = try await server.client(authenticated: true)
+        await #expect(throws: CancellationError.self) {
+            try await client.audioStream(videoID: "song", low: false) { _, _ in
+                client.accountScopeProvider = { "different-account" }
+                throw MusicStream.Failure.signInRequired
+            }
+        }
+        #expect(server.requests.isEmpty)
+    }
+
+    @Test("A denied player request does not expire a working Music session", arguments: [401, 403])
+    func playbackDenied(status: Int) async throws {
+        let server = InnerTubeServer { _ in (status, [:]) }
+        let client = try await server.client(authenticated: true)
+        let account = try #require(client.transport.playbackAccount)
+        do {
+            _ = try await client.audioStream(videoID: "song", low: false, guest: Self.loginRequired)
+            Issue.record("Expected a rejected player request")
+        } catch YTMusicError.authExpired {
+            #expect(client.transport.playbackAccount == account)
+        }
+        #expect(server.requests.count == 1)
     }
 }

@@ -860,8 +860,15 @@ on the higher bitrate stream both from the beginning and after seeking near 75%.
 Run `swift run api-explorer audio-probe dQw4w9WgXcQ` to repeat the check. The
 command always runs as a guest, mutes playback and omits media URLs.
 In a separate sample of five Music search audio tracks (`ATV`), guest playback
-required sign-in and exposed no formats. These responses trigger WebKit fallback.
-Availability can vary by track and network.
+required sign-in and exposed no formats. Availability can vary by track and network.
+
+**Music account probe, 2026-12-17.** After a guest `LOGIN_REQUIRED`, Native Audio
+can retry the same `videoId` with the active Music account before WebKit fallback.
+Run `swift run api-explorer audio-probe-signed-in <videoId>` to isolate this
+second request. The probe checks the server session before testing muted
+playback and seeking. With the app's `WEB_REMIX` version, the player request
+for `SwYN7mTi6HM` returned HTTP 200 but the server reported a guest session.
+The probe stopped there. A signed-in stream remains unverified in that environment.
 
 **Historical response example**: The 2024 probe included streaming data. On
 2026-07-01, guest Music and YouTube requests instead returned `UNPLAYABLE`

@@ -740,4 +740,4 @@
 "Smooth Crossfade" = "スムーズなクロスフェード";
 "Crossfade Duration" = "クロスフェードの長さ";
 "Native Audio (Experimental)" = "ネイティブオーディオ（実験的）";
-"Uses guest AAC streams without Premium quality or YouTube history. The equalizer and unsupported tracks use WebKit." = "ゲストとして AAC を再生します。Premium 音質と YouTube の履歴は利用できません。イコライザの使用時や非対応の曲では WebKit を使います。";
+"Uses your account when YouTube requires sign-in for AAC playback. The equalizer and unsupported tracks use WebKit." = "AAC の再生に YouTube へのログインが必要な場合は、お使いのアカウントを使用します。イコライザの使用時や非対応の曲では WebKit を使います。";

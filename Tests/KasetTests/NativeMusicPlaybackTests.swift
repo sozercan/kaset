@@ -33,19 +33,21 @@ struct NativeMusicPlaybackTests {
 }
 
 extension NativeMusicPlaybackTests {
-    @Test("A failed resolution falls back once, honoring a seek and pause while loading")
-    func fallback() async throws {
+    @Test("A failed resolution falls back once, honoring a seek and pause while loading", arguments: [false, true])
+    func fallback(signedIn: Bool) async throws {
         let settings = try self.enable()
         defer { self.finish(settings) }
-        let response: JSON = ["playabilityStatus": ["status": "LOGIN_REQUIRED"]]
-        let data = try response.data()
-        #expect(throws: MusicStream.Failure.signInRequired) { try MusicStream.parse(data, videoID: "a", low: false) }
-        self.player.transport.resolveAudio = { id, low in try MusicStream.parse(data, videoID: id, low: low).url }
+        let server = InnerTubeServer { _ in (200, ["playabilityStatus": ["status": "LOGIN_REQUIRED"]]) }
+        let client = try await server.client(authenticated: signedIn)
+        self.player.transport.resolveAudio = { id, low in
+            try await client.audioStream(videoID: id, low: low) { _, _ in throw MusicStream.Failure.signInRequired }
+        }
         await self.player.play(videoId: "a")
         let token = self.harness.load?.token
         self.player.transport.pause()
         await self.player.seek(to: 17)
         #expect(await eventually { self.harness.web.loads.count == 1 })
+        #expect(server.requests.map(\.endpoint) == (signedIn ? ["player"] : []))
         let load = try #require(self.harness.web.loads.first)
         #expect(load.token != token)
         #expect(load.startAt == 17)

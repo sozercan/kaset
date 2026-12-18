@@ -122,4 +122,4 @@
 "Smooth Crossfade" = "Smooth Crossfade";
 "Crossfade Duration" = "Crossfade Duration";
 "Native Audio (Experimental)" = "Native Audio (Experimental)";
-"Uses guest AAC streams without Premium quality or YouTube history. The equalizer and unsupported tracks use WebKit." = "Uses guest AAC streams without Premium quality or YouTube history. The equalizer and unsupported tracks use WebKit.";
+"Uses your account when YouTube requires sign-in for AAC playback. The equalizer and unsupported tracks use WebKit." = "Uses your account when YouTube requires sign-in for AAC playback. The equalizer and unsupported tracks use WebKit.";

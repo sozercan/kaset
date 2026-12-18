@@ -2,11 +2,11 @@
 
 ## Status
 
-Experimental. Extends [ADR-0035](0035-gapless-playback-native-queue.md) for public audio.
+Experimental. Extends [ADR-0035](0035-gapless-playback-native-queue.md) for direct AAC streams.
 
 ## Context
 
-Kaset normally plays music through the YouTube Music web player. Public AAC streams
+Kaset normally plays music through the YouTube Music web player. Direct AAC streams
 can also play in AVFoundation. We want to evaluate startup, seeking and transitions
 without changing the default or depending on a separate media runtime.
 
@@ -15,11 +15,17 @@ without changing the default or depending on a separate media runtime.
 Enable **Native Audio (Experimental)** in Settings → Music → Audio. The label beside
 the switch shows the selected engine during playback. WebKit remains the default.
 
-The app and the API explorer share a guest-only player request and format selector.
-It uses an ephemeral session without account credentials. Only a direct HTTPS AAC
-stream for the requested recording is eligible. Low selects the lowest bitrate,
-and the other settings select the highest available guest AAC bitrate. Stream URLs
-stay in memory and are never written into the saved queue.
+Kaset first requests each track as a guest in an ephemeral session. If YouTube
+returns `LOGIN_REQUIRED` and the listener is signed in, Kaset retries once through
+the Music API client with the selected account. This applies to both playback
+and preparation of the next track. Guest mode never uses the account. A change
+of account invalidates the lookup, and a denied player request leaves the rest
+of the Music session intact.
+
+Both paths require a direct HTTPS AAC stream for the requested recording.
+Low selects the lowest bitrate and the other settings select the highest
+available AAC bitrate. Kaset passes only the stream URL to AVFoundation.
+It excludes player responses from the API cache and URLs from the saved queue.
 
 AVQueuePlayer owns decoding, buffering and audio output. Kaset retains control of
 the queue, playback intent and track identity. It prepares at most one next item.
@@ -63,12 +69,14 @@ The regular YouTube player is unchanged.
 
 ## Consequences
 
-Native plays do not use Premium audio entitlements or update YouTube watch
-history. Web extensions cannot affect the native stream. Account actions and
-library metadata still use the existing Music API client. Turning off the
-experiment returns playback to WebKit. YouTube can change stream availability
-independently of the installed app.
+YouTube can associate signed-in player requests with the account, including
+requests for the next track. Native playback sends no watch-time updates.
+Signing in does not guarantee a playable stream or Premium quality. Web extensions
+cannot affect the native stream. Turning off the experiment returns playback to
+WebKit. YouTube can change stream availability independently of the installed app.
 
-Run `swift run api-explorer audio-probe dQw4w9WgXcQ` to exercise muted playback and
-seeking. The offline tests use temporary silent WAV files and the real AVFoundation
-player to cover playback and queue transitions.
+Run `swift run api-explorer audio-probe dQw4w9WgXcQ` to exercise muted guest
+playback and seeking. Use `swift run api-explorer audio-probe-signed-in <videoId>`
+to check the signed-in request independently. The offline tests use temporary
+silent WAV files and the real AVFoundation player to cover playback and queue
+transitions.

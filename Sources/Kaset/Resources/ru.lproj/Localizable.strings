@@ -742,4 +742,4 @@
 "Smooth Crossfade" = "Плавный переход";
 "Crossfade Duration" = "Длительность перехода";
 "Native Audio (Experimental)" = "Встроенный аудиоплеер (экспериментальный)";
-"Uses guest AAC streams without Premium quality or YouTube history. The equalizer and unsupported tracks use WebKit." = "Воспроизводит AAC в гостевом режиме без качества Premium и истории YouTube. При включённом эквалайзере и для неподдерживаемых треков используется WebKit.";
+"Uses your account when YouTube requires sign-in for AAC playback. The equalizer and unsupported tracks use WebKit." = "Использует ваш аккаунт, если YouTube требует входа для воспроизведения AAC. При включённом эквалайзере и для неподдерживаемых треков используется WebKit.";

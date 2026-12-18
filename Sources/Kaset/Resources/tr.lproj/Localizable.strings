@@ -742,4 +742,4 @@
 "Smooth Crossfade" = "Yumuşak Çapraz Geçiş";
 "Crossfade Duration" = "Çapraz Geçiş Süresi";
 "Native Audio (Experimental)" = "Yerel ses oynatma (deneysel)";
-"Uses guest AAC streams without Premium quality or YouTube history. The equalizer and unsupported tracks use WebKit." = "AAC akışlarını misafir olarak oynatır. Premium ses kalitesi ve YouTube geçmişi kullanılamaz. Ekolayzır açıkken ve desteklenmeyen parçalarda WebKit kullanılır.";
+"Uses your account when YouTube requires sign-in for AAC playback. The equalizer and unsupported tracks use WebKit." = "YouTube, AAC seslerini çalmak için oturum açılmasını gerektirdiğinde hesabınızı kullanır. Ekolayzır ve desteklenmeyen parçalar için WebKit kullanılır.";

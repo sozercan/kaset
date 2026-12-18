@@ -7,11 +7,37 @@ enum AudioProbe {
         FileHandle.standardOutput.write(Data((message + "\n").utf8))
     }
 
-    static func run(_ videoID: String) async -> Bool {
+    private static func signedInStream(_ videoID: String, settings: Settings) async throws -> MusicStream.Audio? {
+        guard let credentials = settings.usableCredentials else {
+            self.write("No signed-in Music session available to the explorer")
+            return nil
+        }
+        var settings = settings
+        settings.clientVersion = settings.clientVersion ?? Target.music.fallbackClientVersion
+        let request = try DiscoveryRequest(endpoint: "player", body: ["videoId": .string(videoID)])
+        let api = try await InnerTube.connect(settings)
+        let response = try await api.send(request.endpoint, request.body, auth: credentials)
+        guard response.status == 200 else {
+            Self.write("Music player returned HTTP \(response.status)")
+            return nil
+        }
+        let audit = try DiscoveryAudit(response: JSON(data: response.data), request: request)
+        Self.write("Server session: \(audit.session)")
+        guard audit.session == .signedIn else { return nil }
+        return try MusicStream.parse(response.data, videoID: videoID, low: false)
+    }
+
+    static func run(_ videoID: String, account: Settings? = nil) async -> Bool {
         let failure: String
         do {
-            let stream = try await MusicStream.resolve(videoID: videoID, low: false)
-            Self.write("Guest AAC audio, \(stream.bitrate) bits/s")
+            let stream: MusicStream.Audio
+            if let account {
+                guard let result = try await Self.signedInStream(videoID, settings: account) else { return false }
+                stream = result
+            } else {
+                stream = try await MusicStream.resolve(videoID: videoID, low: false)
+            }
+            Self.write("\(account == nil ? "Guest" : "Signed-in") AAC audio, \(stream.bitrate) bits/s")
             let item = AVPlayerItem(url: stream.url)
             let player = AVQueuePlayer(items: [item])
             player.isMuted = true
@@ -43,9 +69,9 @@ enum AudioProbe {
             }
             failure = "AVFoundation could not advance the stream"
         } catch MusicStream.Failure.signInRequired {
-            failure = "YouTube requires sign-in. Kaset uses WebKit for this track."
+            failure = "YouTube requires sign-in for this request."
         } catch {
-            failure = "No compatible guest stream (\(type(of: error)))"
+            failure = "No compatible audio stream (\(type(of: error)))"
         }
         Self.write(failure)
         return false
