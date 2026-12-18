@@ -22,6 +22,27 @@ struct MusicTransportTests {
         delegate.systemWillSleep(Notification(name: NSWorkspace.willSleepNotification))
     }
 
+    @Test("Enabling native audio on an ended WebKit track waits for Replay and starts at zero")
+    func replayAfterEnablingNativeAudio() async {
+        defer {
+            self.player.transport.stop()
+            self.harness.tearDown()
+        }
+        await self.start("a")
+        self.player.transport.markEnded()
+        self.player.transport.nativeQuality = { .auto }
+        self.player.transport.resolveAudio = { _, _ in throw URLError(.cancelled) }
+        self.player.audioPreferenceChanged()
+        #expect(self.player.state == .ended)
+        #expect(self.player.nativeAudio == nil)
+        #expect(!self.player.binding.wantsPlayback)
+        self.player.transport.resume()
+        #expect(self.player.nativeAudio != nil)
+        #expect(self.harness.load?.startAt == 0)
+        #expect(self.player.binding.wantsPlayback)
+        #expect(self.harness.web.loads.count == 1)
+    }
+
     @Test("Sleep supersedes a pending Next request before radio results arrive")
     func sleepDuringNext() async {
         defer {

@@ -8,13 +8,13 @@ enum AudioProbe {
     }
 
     private static func signedInStream(_ videoID: String, settings: Settings) async throws -> MusicStream.Audio? {
-        guard let credentials = settings.usableCredentials else {
-            self.write("No signed-in Music session available to the explorer")
-            return nil
-        }
         var settings = settings
         settings.clientVersion = settings.clientVersion ?? Target.music.fallbackClientVersion
         let request = try DiscoveryRequest(endpoint: "player", body: ["videoId": .string(videoID)])
+        guard let credentials = settings.usableCredentials else {
+            Self.write("No signed-in Music session available to the explorer")
+            return nil
+        }
         let api = try await InnerTube.connect(settings)
         let response = try await api.send(request.endpoint, request.body, auth: credentials)
         guard response.status == 200 else {

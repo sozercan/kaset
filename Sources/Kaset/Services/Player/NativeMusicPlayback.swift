@@ -363,7 +363,9 @@ extension PlayerService {
     func audioPreferenceChanged() {
         let low = self.preferredNativeQuality.map { $0 == .low }
         guard let load = self.binding.load, self.nativeAudio?.low != low else { return }
-        if low == nil || self.state == .ended {
+        if self.state == .ended, self.nativeAudio == nil {
+            self.binding = .deferred(resumeAt: 0)
+        } else if low == nil || self.state == .ended {
             self.transport.fallbackToWeb()
         } else {
             self.transport.reload(at: self.progress, playing: load.wantsPlayback)
