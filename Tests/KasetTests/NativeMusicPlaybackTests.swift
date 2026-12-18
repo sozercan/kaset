@@ -182,8 +182,8 @@ struct NativeMusicPlaybackTests {
         #expect(audio.engine.rate == 0)
     }
 
-    @Test("Replay honors the current quality and disabling native audio preserves position", arguments: [false, true])
-    func replayAndDisable(changeQuality: Bool) async throws {
+    @Test("Replay honors the current quality and disabling native audio preserves position", arguments: [false, true], [false, true])
+    func replayAndDisable(changeQuality: Bool, seekToEnd: Bool) async throws {
         let settings = try self.enable()
         defer { self.finish(settings) }
         let url = try TestFixtures.makeSilentAudio()
@@ -195,7 +195,7 @@ struct NativeMusicPlaybackTests {
         }
         await self.player.play(videoId: "a")
         #expect(await eventually(timeout: .seconds(5)) { self.player.isPlaying })
-        await self.player.seek(to: 2.2)
+        await self.player.seek(to: seekToEnd ? self.player.duration : 2.2)
         #expect(await eventually(timeout: .seconds(5)) { self.player.state == .ended })
         #expect(self.player.lyricsTimeline.clock.anchor?.isAdvancing == false)
         #expect(self.player.lyricsTimeline.clock.anchor?.positionMs == self.player.duration * 1000)

@@ -98,9 +98,13 @@ final class NativeMusicPlayback: MusicOutput {
     func pause() {
         self.prepared?.pause()
         self.engine.pause()
-        guard case .loaded = self.player?.binding else { return }
+        guard let player, case let .loaded(load) = player.binding else { return }
         self.playback?.cancel()
-        if self.player?.state != .ended {
+        if player.state == .ended {
+            self.seeking?.cancel()
+            self.seeking = nil
+            player.lyricsTimeline.observePlayback(progress: player.duration, isPlaying: false, rate: 1, videoId: load.videoId, at: .now)
+        } else {
             self.sample()
         }
     }
