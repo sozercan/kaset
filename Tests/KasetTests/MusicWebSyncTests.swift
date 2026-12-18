@@ -131,6 +131,23 @@ struct MusicWebSyncTests {
         #expect(self.harness.load?.wantsPlayback == true)
     }
 
+    @Test("WebKit recovery preserves the playback settings reason after loading or advancing", arguments: [false, true])
+    func preferenceRecovery(advance: Bool) async {
+        defer { self.harness.tearDown() }
+        self.player.transport.nativeQuality = { nil }
+        await self.startConfirmed("a", "b")
+        if advance {
+            self.injectionResult("b", reason: "queue-readback-confirmed")
+            self.harness.end()
+            self.harness.confirm("b", progress: 1)
+        }
+        let token = self.harness.load?.token
+        self.player.webSync.contentProcessTerminated()
+        #expect(self.harness.load?.token != token)
+        #expect(self.harness.load?.videoId == (advance ? "b" : "a"))
+        #expect(self.harness.load?.webReason == .preferences)
+    }
+
     @Test("Navigation failure defers the track and a crashed page reloads it")
     func pageFailureRecovery() async {
         defer { self.harness.tearDown() }
