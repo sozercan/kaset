@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import Testing
 @testable import Kaset
@@ -60,6 +61,38 @@ struct PlaybackSessionStoreTests {
         if pending == "b" {
             #expect(player.nativeAudio === audio)
         }
+    }
+
+    @Test("Session expiry replaces only the account-backed successor of a playing guest track", arguments: [NativeTrackTransition.Style.gapless, .smooth])
+    func replaceAccountSuccessor(style: NativeTrackTransition.Style) async throws {
+        let player = self.harness.player
+        let url = try TestFixtures.makeSilentAudio(seconds: 10)
+        defer {
+            player.transport.stop()
+            self.harness.tearDown()
+            try? FileManager.default.removeItem(at: url)
+        }
+        let (auth, accounts) = try await self.verifiedPlayback()
+        player.volume = 0
+        player.transport.nativeQuality = { .auto }
+        player.transport.nativeTransition = { NativeTrackTransition(style: style, seconds: 2) }
+        player.transport.resolveAudio = { id, _ in
+            NativeAudioStream(url: url, bitrate: 128_000, requiresAccount: id == "b" && accounts.verifiedAccountId != nil)
+        }
+        await player.playQueue(PlayerHarness.songs("a", "b"), startingAt: 0)
+        let audio = try #require(player.nativeAudio)
+        try #require(await eventually { player.isPlaying && audio.prepared?.stream.requiresAccount == true })
+        let current = try #require(audio.engine.currentItem)
+        let next = try #require(audio.prepared)
+        auth.sessionExpired()
+        #expect(audio.prepared == nil)
+        #expect(next.incoming?.items().isEmpty != false)
+        #expect(!audio.engine.items().contains(next.item))
+        try #require(audio.engine.currentItem === current)
+        #expect(player.isPlaying)
+        #expect(await eventually { audio.prepared?.stream.requiresAccount == false })
+        #expect(audio.engine.currentItem === current)
+        #expect(self.harness.web.loads.isEmpty)
     }
 
     private func verifiedPlayback() async throws -> (AuthService, AccountService) {

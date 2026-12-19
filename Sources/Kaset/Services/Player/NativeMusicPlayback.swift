@@ -216,8 +216,14 @@ extension NativeMusicPlayback {
         return prepared
     }
 
-    func cancelPendingPrefetch(restart: Bool) {
-        guard self.prefetch != nil else { return }
+    var canKeepGuestStream: Bool {
+        guard self.stream?.requiresAccount == false else { return false }
+        guard let prepared, prepared.stream.requiresAccount else { return true }
+        return self.engine.currentItem !== prepared.item
+    }
+
+    func discardAccountPrefetch(restart: Bool) {
+        guard self.prefetch != nil || self.prepared?.stream.requiresAccount == true else { return }
         self.clearNext()
         if restart {
             self.prepareNext()

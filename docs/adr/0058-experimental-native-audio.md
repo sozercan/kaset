@@ -58,9 +58,10 @@ Session expiry revokes account audio before the authentication service returns,
 even with no window open. Entering Guest Mode also revokes account audio but
 keeps the account selection. When verification ends, Kaset cancels pending
 stream requests for settings above Low. It checks for cancellation before requesting
-the file index. If the current or prepared track requires the account, Kaset
-removes both items and stops any incoming crossfade. A guest track can keep
-playing while Kaset replaces a pending request for the next track.
+the file index. If the current track requires the account, Kaset removes both
+items and stops any incoming crossfade. If only the next track requires the
+account, Kaset replaces it while the guest track keeps playing. Once the
+gapless player has advanced, the next item counts as current.
 
 During an account switch or after session expiry, active playback resumes as
 a guest at the current position while verification is pending. Paused playback

@@ -163,8 +163,8 @@ final class PlaybackSessionStore {
         guard let audio = self.player.nativeAudio, !audio.low else { return }
         let auth = self.player.authService
         let allowPlayback = auth?.hasPersonalAccount == true || auth?.needsReauth == true
-        if audio.stream?.requiresAccount == false, audio.prepared?.stream.requiresAccount != true {
-            audio.cancelPendingPrefetch(restart: allowPlayback || auth?.isGuestModeEnabled == true)
+        if audio.canKeepGuestStream {
+            audio.discardAccountPrefetch(restart: allowPlayback || auth?.isGuestModeEnabled == true)
         } else {
             self.reloadBoundTrack(allowPlayback: allowPlayback)
         }

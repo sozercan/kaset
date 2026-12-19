@@ -62,13 +62,17 @@ struct NativeTrackTransitionTests {
         #expect(audio.next?.status == nil)
     }
 
-    @Test("Losing verification discards a prepared account track while paused and leaves guest-only playback intact", arguments: [true, false])
-    func pausedVerificationLoss(accountNext: Bool) async throws {
+    enum PausedSuccessor: CaseIterable {
+        case guest, account, advancedToAccount
+    }
+
+    @Test("Verification loss keeps a paused guest item unless the player has advanced to account audio", arguments: PausedSuccessor.allCases)
+    func pausedVerificationLoss(_ successor: PausedSuccessor) async throws {
         let url = try TestFixtures.makeSilentAudio(seconds: 10)
         defer { self.stop(url) }
         self.configure(.gapless, url: url)
         self.player.transport.resolveAudio = { id, _ in
-            NativeAudioStream(url: url, bitrate: 128_000, requiresAccount: accountNext && id == "b")
+            NativeAudioStream(url: url, bitrate: 128_000, requiresAccount: successor != .guest && id == "b")
         }
         await self.player.playQueue(PlayerHarness.songs("a", "b"), startingAt: 0)
         let audio = try #require(self.player.nativeAudio)
@@ -76,16 +80,22 @@ struct NativeTrackTransitionTests {
         self.player.transport.pause()
         let position = self.player.progress
         let entries = self.player.queueEntries
+        let current = try #require(audio.engine.currentItem)
+        if successor == .advancedToAccount {
+            audio.engine.advanceToNextItem()
+            try #require(audio.engine.currentItem === audio.prepared?.item)
+        }
         self.player.session.discardAccountAudio()
         #expect(self.player.queueEntries == entries)
         #expect(self.player.state == .paused)
         #expect(self.player.progress == position)
-        if accountNext {
+        if successor == .advancedToAccount {
             #expect(audio.engine.items().isEmpty)
             #expect(self.player.binding == .deferred(resumeAt: position))
         } else {
             #expect(self.player.nativeAudio === audio)
-            #expect(audio.engine.items().count == 2)
+            #expect(audio.engine.currentItem === current)
+            #expect(audio.engine.items().count == (successor == .guest ? 2 : 1))
         }
     }
 
