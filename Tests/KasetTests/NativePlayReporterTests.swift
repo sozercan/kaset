@@ -21,6 +21,16 @@ struct NativePlayReporterTests {
         #expect(slowStart.advance(to: nil) == PlayReport.Flush(from: 60, to: 60, elapsed: 3, final: true))
     }
 
+    @Test("A seek while the report is being opened is not counted as listening")
+    func seekDuringSetup() async {
+        var positions: [Double?] = [2, 90, 91, nil]
+        var flushes: [PlayReport.Flush] = []
+        await NativePlayReporter.run("a", tick: .milliseconds(1), begin: { _ in
+            PlayReport(schedule: [1], interval: 1) { flushes.append($0) }
+        }, sample: { positions.isEmpty ? nil : positions.removeFirst() })
+        #expect(flushes.first == PlayReport.Flush(from: 90, to: 91, elapsed: 1, final: false))
+    }
+
     @Test("A heard track is reported until it is left")
     func heard() async {
         var position = 0.0

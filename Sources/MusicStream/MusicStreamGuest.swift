@@ -86,7 +86,7 @@ package extension MusicStream {
         let audio = playlist.split(whereSeparator: \.isNewline).filter { $0.hasPrefix("#EXT-X-MEDIA:") && $0.contains("TYPE=AUDIO") }
         let renditions = (low ? ["233", "234"] : ["234", "233"]).flatMap { group in audio.filter { $0.contains("GROUP-ID=\"\(group)\"") } }
         let own = track.flatMap { id in renditions.first { $0.contains("YT-EXT-AUDIO-CONTENT-ID=\"\(id)\"") } }
-        let uri = (own ?? renditions.first)?.components(separatedBy: "URI=\"").dropFirst().first?.prefix { $0 != "\"" }
+        let uri = (track == nil ? renditions.first : own)?.components(separatedBy: "URI=\"").dropFirst().first?.prefix { $0 != "\"" }
         return MusicStream.streamURL(uri.map(String.init))
     }
 }

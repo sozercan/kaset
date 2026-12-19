@@ -73,7 +73,8 @@ enum AudioProbe {
                 try await Task.sleep(for: .milliseconds(100))
             }
             let error = (item.error ?? player.error).map { " (\(($0 as NSError).domain) \(($0 as NSError).code))" } ?? ""
-            failure = "AVFoundation could not advance the stream at \(Int(player.currentTime().seconds)) s\(error)"
+            let position = player.currentTime().seconds
+            failure = "AVFoundation could not advance the stream at \(position.isFinite ? Int(position) : 0) s\(error)"
         } catch MusicStream.Failure.signInRequired {
             failure = "YouTube requires sign-in for this request."
         } catch {

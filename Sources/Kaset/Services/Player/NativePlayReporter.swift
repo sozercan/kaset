@@ -34,8 +34,11 @@ struct NativePlayReporter {
     }
 
     static func run(_ videoID: String, tick: Duration, begin: Begin, sample: Sample) async {
+        let began = ContinuousClock.now
         guard let start = sample(), let report = await begin(videoID) else { return }
-        var reporter = NativePlayReporter(start: start, at: sample() ?? start, schedule: report.schedule, interval: report.interval)
+        let now = sample() ?? start
+        let played = (0 ... (ContinuousClock.now - began) / .seconds(1) + 1).contains(now - start)
+        var reporter = NativePlayReporter(start: played ? start : now, at: now, schedule: report.schedule, interval: report.interval)
         while !Task.isCancelled {
             try? await Task.sleep(for: tick)
             let progress = sample()

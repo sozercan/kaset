@@ -174,6 +174,7 @@ extension MusicStreamTests {
         #expect(try await guest.resolve(videoID: "song", low: true, delivery: .segments).url.lastPathComponent == "own")
         #expect(MusicStream.rendition(playlist, low: false, track: nil)?.lastPathComponent == "dub")
         #expect(MusicStream.rendition(playlist, low: true, track: nil)?.lastPathComponent == "low")
+        #expect(MusicStream.rendition(playlist, low: false, track: "ja.4") == nil)
         #expect(MusicStream.rendition("#EXT-X-MEDIA:URI=\"https://example.org/a\",TYPE=AUDIO,GROUP-ID=\"234\"", low: false, track: nil) == nil)
     }
 
