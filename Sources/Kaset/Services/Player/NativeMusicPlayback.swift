@@ -113,6 +113,7 @@ final class NativeMusicPlayback: MusicOutput {
         guard let player, case let .loaded(load) = player.binding else { return }
         self.playback?.cancel()
         if player.state == .ended {
+            self.reported = nil
             self.seeking?.cancel()
             self.seeking = nil
             player.lyricsTimeline.observePlayback(progress: player.duration, isPlaying: false, rate: 1, videoId: load.videoId, at: .now)

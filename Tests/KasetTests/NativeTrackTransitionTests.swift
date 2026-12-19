@@ -81,8 +81,8 @@ struct NativeTrackTransitionTests {
         #expect(self.harness.web.loads.isEmpty)
     }
 
-    @Test("Replaying a finished track is reported as a new play")
-    func replayReport() async throws {
+    @Test("Replaying a track that finished or was ended early is reported as a new play", arguments: [false, true])
+    func replayReport(endedEarly: Bool) async throws {
         let url = try TestFixtures.makeSilentAudio(seconds: 2)
         defer { self.stop(url) }
         var plays = 0
@@ -93,7 +93,10 @@ struct NativeTrackTransitionTests {
             return PlayReport(schedule: [1], interval: 1) { closed += $0.final ? 1 : 0 }
         }
         await self.player.play(videoId: "a")
-        try #require(await eventually(timeout: .seconds(6)) { self.player.state == .ended && plays == 1 })
+        try #require(await eventually(timeout: .seconds(6)) { plays == 1 && (endedEarly || self.player.state == .ended) })
+        if endedEarly {
+            self.player.transport.markEnded()
+        }
         await self.player.resume()
         #expect(await eventually(timeout: .seconds(4)) { plays == 2 && closed >= 1 })
     }
