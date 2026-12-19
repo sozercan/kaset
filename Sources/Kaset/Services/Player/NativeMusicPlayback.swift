@@ -113,7 +113,7 @@ final class NativeMusicPlayback: MusicOutput {
         guard let player, case let .loaded(load) = player.binding else { return }
         self.playback?.cancel()
         if player.state == .ended {
-            self.reported = nil
+            self.endReport()
             self.seeking?.cancel()
             self.seeking = nil
             player.lyricsTimeline.observePlayback(progress: player.duration, isPlaying: false, rate: 1, videoId: load.videoId, at: .now)
@@ -250,7 +250,6 @@ extension NativeMusicPlayback {
             for await _ in events {
                 guard !Task.isCancelled, let self, self.isCurrent(load), let player = self.player else { return }
                 guard self.seeking == nil else { continue }
-                self.reported = nil
                 self.playback?.cancel()
                 player.lyricsTimeline.observePlayback(progress: player.duration, isPlaying: false, rate: 1, videoId: load.videoId, at: .now)
                 if player.binding.wantsPlayback {
@@ -269,6 +268,10 @@ extension NativeMusicPlayback {
                 }
             }
         }
+    }
+
+    func endReport() {
+        self.reported = nil
     }
 
     private func report(_ load: MusicWebLoad) {

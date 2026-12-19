@@ -101,6 +101,22 @@ struct NativeTrackTransitionTests {
         #expect(await eventually(timeout: .seconds(4)) { plays == 2 && closed >= 1 })
     }
 
+    @Test("Each pass of a repeated track is reported as a new play")
+    func repeatReport() async throws {
+        let url = try TestFixtures.makeSilentAudio(seconds: 2)
+        defer { self.stop(url) }
+        var plays = 0
+        var closed = 0
+        self.configure(.gapless, url: url)
+        self.player.repeatMode = .one
+        self.player.transport.reportPlay = { _ in
+            plays += 1
+            return PlayReport(schedule: [1], interval: 1) { closed += $0.final ? 1 : 0 }
+        }
+        await self.player.play(videoId: "a")
+        #expect(await eventually(timeout: .seconds(8)) { plays == 2 && closed >= 1 })
+    }
+
     @Test("A queued item whose clock has already advanced starts at the beginning")
     func prematureProgress() async throws {
         let url = try TestFixtures.makeSilentAudio(seconds: 8)

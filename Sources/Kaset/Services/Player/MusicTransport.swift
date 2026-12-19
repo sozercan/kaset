@@ -312,6 +312,7 @@ private extension MusicTransport {
     func restartInPlace(playing: Bool) {
         let player = self.player
         player.progress = 0
+        player.nativeAudio?.endReport()
         if player.nativeAudio != nil, case var .loading(load) = player.binding {
             load.startAt = 0
             player.binding = .loading(load).settingPlayback(playing)
