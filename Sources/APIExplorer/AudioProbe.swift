@@ -28,10 +28,11 @@ enum AudioProbe {
             let tracking = json["playbackTracking"]
             let hosts = ["videostatsPlaybackUrl", "videostatsWatchtimeUrl"].map { URL(string: tracking[$0, "baseUrl"].string ?? "")?.host ?? "missing" }
             let schedule = tracking["videostatsScheduledFlushWalltimeSeconds"].array.compactMap(\.int)
-            try Self.write("Server session: \(DiscoveryAudit(response: json, request: request).session)")
+            let session = try DiscoveryAudit(response: json, request: request).session
+            Self.write("Server session: \(session)")
             Self.write("Signature timestamp \(timestamp); playback \(hosts[0]); watch time \(hosts[1])")
             Self.write("Reports at \(schedule) s, then every \(tracking["videostatsDefaultFlushIntervalSeconds"].int ?? 0) s. No play was reported.")
-            return hosts.allSatisfy { $0 == "s.youtube.com" }
+            return session == .signedIn && hosts.allSatisfy { $0 == "s.youtube.com" }
         } catch {
             Self.write("Play reporting is unavailable (\(type(of: error)))")
             return false

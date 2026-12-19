@@ -39,20 +39,23 @@ struct NativePlayReporter {
         let now = sample() ?? start
         let played = (0 ... (ContinuousClock.now - began) / .seconds(1) + 1).contains(now - start)
         var reporter = NativePlayReporter(start: played ? start : now, at: now, schedule: report.schedule, interval: report.interval)
+        var sampled = ContinuousClock.now
         while !Task.isCancelled {
             try? await Task.sleep(for: tick)
             let progress = sample()
-            if let flush = reporter.advance(to: progress) {
+            let gap = (ContinuousClock.now - sampled) / .seconds(1)
+            sampled = .now
+            if let flush = reporter.advance(to: progress, after: gap) {
                 await report.send(flush)
             }
             guard progress != nil else { return }
         }
     }
 
-    mutating func advance(to position: Double?) -> PlayReport.Flush? {
+    mutating func advance(to position: Double?, after gap: Double = 1) -> PlayReport.Flush? {
         self.elapsed += 1
         if let position {
-            if position < self.at || position > self.at + 5 {
+            if position < self.at || position > self.at + max(5, gap + 4) {
                 defer { (self.from, self.at) = (position, position) }
                 return self.at > self.from ? PlayReport.Flush(from: self.from, to: self.at, elapsed: self.elapsed, final: false) : nil
             }

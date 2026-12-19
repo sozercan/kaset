@@ -19,6 +19,8 @@ struct NativePlayReporterTests {
         #expect(slowStart.advance(to: 9) == nil)
         #expect(slowStart.advance(to: 60) == PlayReport.Flush(from: 0, to: 9, elapsed: 2, final: false))
         #expect(slowStart.advance(to: nil) == PlayReport.Flush(from: 60, to: 60, elapsed: 3, final: true))
+        var slowRequest = NativePlayReporter(start: 0, at: 10, schedule: [1], interval: 1)
+        #expect(slowRequest.advance(to: 17, after: 7) == PlayReport.Flush(from: 0, to: 17, elapsed: 1, final: false))
     }
 
     @Test("A seek while the report is being opened is not counted as listening")
