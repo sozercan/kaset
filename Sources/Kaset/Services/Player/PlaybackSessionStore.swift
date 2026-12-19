@@ -173,14 +173,15 @@ final class PlaybackSessionStore {
     private func reloadBoundTrack(allowPlayback: Bool = true) {
         let player = self.player
         guard let load = player.binding.load else { return }
+        let playing = allowPlayback && load.wantsPlayback
         let handoff = player.nativeAudio?.gaplessHandoff
         player.transport.stopNativeAudio()
         if let (entry, position) = handoff {
-            player.transport.adopt(entry, allowPlayback && load.wantsPlayback ? .resume(at: position) : .paused(at: position))
+            player.transport.adopt(entry, playing ? .resume(at: position) : .paused(at: position))
             return
         }
         let position = player.state == .ended ? 0 : player.progress
-        if allowPlayback, player.isPlaying || player.state == .loading || player.state == .buffering {
+        if playing {
             player.transport.reload(at: position, playing: true)
         } else {
             player.binding = .deferred(resumeAt: position)

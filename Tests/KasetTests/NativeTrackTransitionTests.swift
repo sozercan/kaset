@@ -258,6 +258,23 @@ struct NativeTrackTransitionTests {
 }
 
 extension NativeTrackTransitionTests {
+    @Test("A retired native player's Mix continuation cannot skip a replayed track")
+    func retireDuringMix() async throws {
+        let url = try TestFixtures.makeSilentAudio(seconds: 2)
+        defer { self.stop(url) }
+        self.configure(.gapless, url: url)
+        self.player.transport.resolveAudio = { _, _ in NativeAudioStream(url: url, bitrate: 256_000, requiresAccount: true) }
+        let gate = await self.harness.playMixWithDelayedContinuation()
+        try #require(await eventually(timeout: .seconds(5)) { self.harness.client.getMixQueueContinuationCallCount == 1 })
+        self.player.session.discardAccountAudio()
+        self.configure(.gapless, url: url)
+        await self.player.seek(to: 0)
+        self.player.transport.resume()
+        await gate.open()
+        #expect(await eventually { self.player.queue.count == 2 && self.player.isPlaying })
+        #expect(self.player.currentTrack?.videoId == "a")
+    }
+
     @Test("Overlap survives a duration change and pause, then promotes without restarting", arguments: [NativeTrackTransition.Style.linear, .smooth])
     func crossfade(style: NativeTrackTransition.Style) async throws {
         let url = try TestFixtures.makeSilentAudio(seconds: 6)

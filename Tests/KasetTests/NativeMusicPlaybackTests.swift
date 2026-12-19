@@ -283,12 +283,8 @@ extension NativeMusicPlaybackTests {
     }
 
     private func waitForMixEnd(_ url: URL) async throws -> (NativeMusicPlayback, AsyncGate) {
-        let gate = AsyncGate()
-        self.harness.client.mixQueueResult = RadioQueueResult(songs: PlayerHarness.songs("a"), continuationToken: "next")
-        self.harness.client.mixQueueContinuationGate = gate
-        self.harness.client.mixQueueContinuationResult = RadioQueueResult(songs: PlayerHarness.songs("b"), continuationToken: nil)
         self.player.transport.resolveAudio = { _, _ in TestFixtures.audioStream(url) }
-        await self.player.playWithMix(playlistId: "RDmix", startVideoId: nil)
+        let gate = await self.harness.playMixWithDelayedContinuation()
         let audio = try #require(self.player.nativeAudio)
         #expect(await eventually(timeout: .seconds(5)) { self.harness.client.getMixQueueContinuationCallCount == 1 })
         return (audio, gate)

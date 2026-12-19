@@ -89,6 +89,15 @@ struct PlayerHarness {
         ids.map { TestFixtures.makeSong(id: $0, duration: 200) }
     }
 
+    func playMixWithDelayedContinuation() async -> AsyncGate {
+        let gate = AsyncGate()
+        self.client.mixQueueResult = RadioQueueResult(songs: PlayerHarness.songs("a"), continuationToken: "next")
+        self.client.mixQueueContinuationGate = gate
+        self.client.mixQueueContinuationResult = RadioQueueResult(songs: PlayerHarness.songs("b"), continuationToken: nil)
+        await self.player.playWithMix(playlistId: "RDmix", startVideoId: nil)
+        return gate
+    }
+
     var load: MusicWebLoad? {
         self.player.binding.load
     }

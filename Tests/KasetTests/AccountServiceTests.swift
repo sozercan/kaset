@@ -331,6 +331,18 @@ extension AccountServiceTests {
         }
     }
 
+    @Test("Session expiry preserves Play requested during a paused seek")
+    func playDuringSeek() async throws {
+        try await Self.withAccountPlayback(.gapless) { services, player, _ in
+            player.transport.pause()
+            await player.seek(to: 3)
+            player.transport.resume()
+            services.auth.sessionExpired()
+            #expect(player.binding.load?.startAt == 3)
+            #expect(await eventually { player.isPlaying && player.progress >= 3 })
+        }
+    }
+
     @Test("Guest Mode releases account audio and keeps the account selection")
     func guestModeDuringPlayback() async throws {
         try await Self.withAccountPlayback(.smooth) { services, player, audio in

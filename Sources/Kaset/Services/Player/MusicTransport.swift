@@ -306,7 +306,7 @@ private extension MusicTransport {
             _ = await player.queueLoader.fetchMixContinuation(intent: intent)
             target = player.playbackQueue.entry(after: source, wrapping: player.repeatMode == .all)
         }
-        guard player.acceptsMusicPlaybackIntent(intent), player.playingEntryID == source else { return }
+        guard !Task.isCancelled, player.acceptsMusicPlaybackIntent(intent), player.playingEntryID == source else { return }
         guard let entry = target else {
             self.markEnded()
             return
