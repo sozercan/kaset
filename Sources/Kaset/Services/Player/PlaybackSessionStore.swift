@@ -174,7 +174,7 @@ final class PlaybackSessionStore {
         let player = self.player
         guard let load = player.binding.load else { return }
         let playing = allowPlayback && load.wantsPlayback
-        let handoff = player.nativeAudio?.gaplessHandoff
+        let handoff = allowPlayback ? player.nativeAudio?.gaplessHandoff : nil
         player.transport.stopNativeAudio()
         if let (entry, position) = handoff {
             player.transport.adopt(entry, playing ? .resume(at: position) : .paused(at: position))

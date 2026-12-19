@@ -127,6 +127,12 @@ struct PlayerHarness {
         self.send(["type": "TRACK_ENDED", "videoId": .string(videoId ?? self.load?.videoId ?? "")])
     }
 
+    func tearDown(removing url: URL) {
+        self.player.transport.stop()
+        self.tearDown()
+        try? FileManager.default.removeItem(at: url)
+    }
+
     func tearDown() {
         self.defaults.removePersistentDomain(forName: self.suiteName)
     }

@@ -24,11 +24,7 @@ struct PlaybackSessionStoreTests {
     func revokePendingAudio(_ loss: VerificationLoss) async throws {
         let player = self.harness.player
         let url = try TestFixtures.makeSilentAudio(seconds: 10)
-        defer {
-            player.transport.stop()
-            self.harness.tearDown()
-            try? FileManager.default.removeItem(at: url)
-        }
+        defer { self.harness.tearDown(removing: url) }
         let (auth, accounts) = try await self.verifiedPlayback()
         let pending = loss == .expireDuringLoad ? "a" : "b"
         player.volume = 0
@@ -114,17 +110,28 @@ struct PlaybackSessionStoreTests {
         }
     }
 
+    @Test("A gapless advance cannot transfer a personal queue into Guest Mode")
+    func guestModeDuringHandoff() async throws {
+        try await self.withAccountSuccessor(.gapless) { auth, player, audio in
+            player.session.clearGuestPlaybackForAuthenticatedStartup()
+            audio.engine.advanceToNextItem()
+            try #require(audio.engine.currentItem === audio.prepared?.item)
+            await auth.enterGuestMode()
+            #expect(audio.engine.items().isEmpty)
+            player.session.clearPlaybackForGuestStartup()
+            #expect(player.queue.isEmpty)
+            let restored = self.restored()
+            #expect(!restored.session.restore())
+        }
+    }
+
     private func withAccountSuccessor(
         _ style: NativeTrackTransition.Style,
         perform: @MainActor (AuthService, PlayerService, NativeMusicPlayback) async throws -> Void
     ) async throws {
         let player = self.harness.player
         let url = try TestFixtures.makeSilentAudio(seconds: 10)
-        defer {
-            player.transport.stop()
-            self.harness.tearDown()
-            try? FileManager.default.removeItem(at: url)
-        }
+        defer { self.harness.tearDown(removing: url) }
         let (auth, accounts) = try await self.verifiedPlayback()
         player.volume = 0
         player.transport.nativeQuality = { .auto }
@@ -293,11 +300,7 @@ extension PlaybackSessionStoreTests {
     func signOutGuestAudio() async throws {
         let player = self.harness.player
         let url = try TestFixtures.makeSilentAudio(seconds: 10)
-        defer {
-            player.transport.stop()
-            self.harness.tearDown()
-            try? FileManager.default.removeItem(at: url)
-        }
+        defer { self.harness.tearDown(removing: url) }
         let (auth, accounts) = try await self.verifiedPlayback()
         await auth.enterGuestMode()
         try #require(auth.isGuestModeEnabled)

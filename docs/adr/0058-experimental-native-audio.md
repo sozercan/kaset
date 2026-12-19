@@ -67,7 +67,9 @@ that entry only if it still matches the next entry in the queue.
 
 During an account switch or after session expiry, active playback resumes as
 a guest at the current position while verification is pending. Paused playback
-stays paused. Explicit sign-out stops playback and clears the queue.
+stays paused. Entering Guest Mode clears the personal queue, so Kaset does
+not save a gapless successor as guest playback during that transition.
+Explicit sign-out stops playback and clears the queue.
 
 The signed-in player protects each stream address with two challenges: a
 ciphered signature and an `n` parameter, both transformed by functions inside
