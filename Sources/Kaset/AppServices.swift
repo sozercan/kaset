@@ -38,8 +38,11 @@ struct AppServices {
         realClient.transport.accountVerified = { [weak accounts] in
             accounts?.currentAccount.map { $0.id == accounts?.verifiedAccountId } == true
         }
-        self.player.transport.reportPlay = { [weak accounts] videoID in
+        self.player.transport.reportPlay = { [weak accounts, auth = self.auth] videoID in
+            let identity = auth.accountIdentityGeneration
+            guard auth.hasPersonalAccount else { return nil }
             await accounts?.waitForSessionPin()
+            guard auth.hasPersonalAccount, auth.accountIdentityGeneration == identity else { return nil }
             do {
                 return try await realClient.playReport(videoID: videoID)
             } catch {
