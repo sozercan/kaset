@@ -42,23 +42,30 @@ final class WebAudioDownloader: NSObject, WKScriptMessageHandler, WKNavigationDe
                     handler.postMessage({type: 'CHUNK', b64: btoa(bin), duration: duration, bufferedEnd: bufferedEnd});
                     return origAppend.apply(this, arguments);
                 };
-                sb.addEventListener('updateend', () => {
+                const advance = () => {
                     if (finished) return;
                     const v = document.querySelector('video, audio');
-                    if (!v || sb.buffered.length === 0) return;
+                    if (!v) return;
+                    if (v.paused) {
+                        v.play().catch(() => {});
+                    }
+                    if (sb.buffered.length === 0) return;
                     const end = sb.buffered.end(sb.buffered.length - 1);
                     const duration = isFinite(v.duration) ? v.duration : 0;
                     if (duration > 0 && end >= duration - 0.5) {
                         setTimeout(() => {
                             if (!finished) {
                                 finished = true;
+                                clearInterval(timer);
                                 handler.postMessage({type: 'END', duration: duration});
                             }
                         }, 400);
                     } else if (duration > 0 && end > 0) {
-                        v.currentTime = Math.max(v.currentTime, end - 0.25);
+                        v.currentTime = Math.max(v.currentTime, end - 0.1);
                     }
-                });
+                };
+                const timer = setInterval(advance, 200);
+                sb.addEventListener('updateend', advance);
             }
             return sb;
         };
