@@ -10,7 +10,7 @@ final class AccountService {
     private(set) var verifiedIdentitySequence = 0
     private(set) var failure: AccountFailure?
     private var selection: AccountSelection
-    @ObservationIgnored private var switchInFlight: (token: UUID, identity: UInt64)?
+    @ObservationIgnored private(set) var switchInFlight: (token: UUID, identity: UInt64)?
     @ObservationIgnored private let fetchFlight = SingleFlight<Void>()
     @ObservationIgnored private var pinTask: Task<Void, Never>?
     @ObservationIgnored private var observedIdentity: UInt64
@@ -39,10 +39,6 @@ final class AccountService {
 
     subscript<Value>(dynamicMember keyPath: KeyPath<AccountSelection, Value>) -> Value {
         self.selection[keyPath: keyPath]
-    }
-
-    var isSwitching: Bool {
-        self.switchInFlight != nil
     }
 
     var lastError: (any Error)? {
