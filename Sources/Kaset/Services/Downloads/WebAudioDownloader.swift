@@ -18,7 +18,7 @@ final class WebAudioDownloader: NSObject, WKScriptMessageHandler, WKNavigationDe
         };
         const origEnd = MediaSource.prototype.endOfStream;
         MediaSource.prototype.endOfStream = function() {
-            if (!finished) {
+            if (this._hasAudioChunks && !finished) {
                 finished = true;
                 handler.postMessage({type: 'END'});
             }
@@ -26,10 +26,12 @@ final class WebAudioDownloader: NSObject, WKScriptMessageHandler, WKNavigationDe
         };
         const origAddSB = MediaSource.prototype.addSourceBuffer;
         MediaSource.prototype.addSourceBuffer = function(mime) {
+            const ms = this;
             const sb = origAddSB.apply(this, arguments);
             if (mime && mime.includes('audio')) {
                 const origAppend = sb.appendBuffer;
                 sb.appendBuffer = function(buf) {
+                    ms._hasAudioChunks = true;
                     const bytes = new Uint8Array(buf instanceof ArrayBuffer ? buf : buf.buffer, buf.byteOffset || 0, buf.byteLength);
                     let bin = '';
                     const chunk = 0x8000;
