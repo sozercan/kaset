@@ -156,9 +156,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         return item
     }
 
-    @objc private func systemWillSleep(_: Notification) {
-        if self.playerService?.isPlaying == true {
-            SingletonPlayerWebView.shared.pause()
+    @objc func systemWillSleep(_: Notification) {
+        guard let playerService else { return }
+        playerService.beginMusicPlaybackIntent()
+        if playerService.binding.wantsPlayback || playerService.isPlaying {
+            playerService.transport.pause()
         }
     }
 

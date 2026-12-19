@@ -35,11 +35,33 @@ struct AppServices {
         let accounts = self.accounts
         realClient.brandIdProvider = { [weak accounts] in accounts?.currentBrandId }
         realClient.accountScopeProvider = { [weak accounts] in accounts?.currentAccountScopeID }
+        realClient.transport.accountVerified = { [weak accounts] in
+            accounts?.currentAccount.map { $0.id == accounts?.verifiedAccountId } == true
+        }
+        self.player.transport.reportPlay = { [weak accounts, auth = self.auth] videoID in
+            let selected = { (auth.accountIdentityGeneration, accounts?.currentAccount?.id) }
+            let started = selected()
+            guard auth.hasPersonalAccount else { return nil }
+            await accounts?.waitForSessionPin()
+            guard auth.hasPersonalAccount, started == selected() else { return nil }
+            do {
+                return try await realClient.playReport(videoID: videoID)
+            } catch {
+                DiagnosticsLogger.player.error("Native play was not reported: \(String(describing: type(of: error)), privacy: .public)")
+                return nil
+            }
+        }
         mockClient?.activeAccountIdProvider = { [weak accounts] in accounts?.currentAccount?.id }
         self.wire()
     }
 
     private func wire() {
+        self.player.transport.nativeTransition = { SettingsManager.shared.nativeTransition }
+        self.player.transport.nativeQuality = {
+            guard !UITestConfig.isUITestMode, SettingsManager.shared.nativeAudioEnabled,
+                  !EqualizerService.shared.settings.isEnabled else { return nil }
+            return SettingsManager.shared.playbackAudioQuality
+        }
         self.player.setYTMusicClient(self.client)
         self.player.setAuthService(self.auth)
         self.player.setNowPlayingTracklistProvider(self.tracklist)

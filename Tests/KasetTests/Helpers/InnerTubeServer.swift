@@ -7,6 +7,7 @@ struct InnerTubeRequest: Sendable {
     let endpoint: String
     let body: JSON
     let headers: [String: String]
+    let query: [String: String]
 }
 
 final class InnerTubeServer: Sendable {
@@ -22,10 +23,12 @@ final class InnerTubeServer: Sendable {
     init(_ handler: @escaping Handler) {
         MockURLProtocol.setRequestHandler(for: self.session) { [weak self] request in
             let url = try #require(request.url)
+            let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
             let recorded = try InnerTubeRequest(
                 endpoint: url.path.replacingOccurrences(of: "/youtubei/v1/", with: ""),
-                body: JSON(data: Self.body(request)),
-                headers: request.allHTTPHeaderFields ?? [:]
+                body: request.httpMethod == "GET" ? .null : JSON(data: Self.body(request)),
+                headers: request.allHTTPHeaderFields ?? [:],
+                query: Dictionary(query.map { ($0.name, $0.value ?? "") }) { $1 }
             )
             self?.recorded.withLock { $0.append(recorded) }
             let (status, json) = try handler(recorded)

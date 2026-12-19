@@ -55,6 +55,11 @@ struct PlaybackQueue: Equatable {
         self.entries.first { $0.id == id }
     }
 
+    func entry(after id: UUID?, wrapping: Bool) -> QueueEntry? {
+        guard let id, let source = self.index(of: id), let next = self.index(after: source, wrapping: wrapping) else { return nil }
+        return self.entries[next]
+    }
+
     func index(after index: Int, wrapping: Bool) -> Int? {
         if index + 1 < self.entries.count {
             return index + 1
