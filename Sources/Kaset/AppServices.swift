@@ -33,6 +33,7 @@ struct AppServices {
             mixTracklistParser: mixParser
         )
         let accounts = self.accounts
+        accounts.onVerificationLost = { [weak player] in player?.session.discardAccountAudio() }
         realClient.brandIdProvider = { [weak accounts] in accounts?.currentBrandId }
         realClient.accountScopeProvider = { [weak accounts] in accounts?.currentAccountScopeID }
         realClient.transport.accountVerified = { [weak accounts] in

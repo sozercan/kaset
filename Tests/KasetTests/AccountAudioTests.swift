@@ -173,6 +173,7 @@ struct AccountAudioTests {
         let data = try MusicStreamTests.response([format]).data()
         let audio = try await MusicStream.Solver(session: session).audio(data, videoID: "song", player: player)
         let playlist = Data(Self.expectedPlaylist(expected).utf8).base64EncodedString()
+        #expect(audio.requiresAccount)
         #expect(audio.url.absoluteString == "data:application/vnd.apple.mpegurl;base64,\(playlist)")
     }
 

@@ -156,12 +156,23 @@ final class PlaybackSessionStore {
         player.currentTrack = player.currentTrack.map(QueueSongMetadata.strippingAccountMetadata)
         player.library.trackDidChange(player.currentTrack)
         self.save(ownerScope: self.restoredOwnerScope)
+        self.reloadBoundTrack()
+    }
+
+    func discardAccountAudio() {
+        guard let audio = self.player.nativeAudio,
+              audio.stream?.requiresAccount == true || audio.prepared?.stream.requiresAccount == true else { return }
+        self.reloadBoundTrack(allowPlayback: self.player.authService?.hasPersonalAccount == true)
+    }
+
+    private func reloadBoundTrack(allowPlayback: Bool = true) {
+        let player = self.player
         guard player.binding.load != nil else { return }
+        player.transport.stopNativeAudio()
         let position = player.state == .ended ? 0 : player.progress
-        if player.isPlaying || player.state == .loading || player.state == .buffering {
+        if allowPlayback, player.isPlaying || player.state == .loading || player.state == .buffering {
             player.transport.reload(at: position, playing: true)
         } else {
-            player.transport.stopNativeAudio()
             player.binding = .deferred(resumeAt: position)
             if player.state != .ended {
                 player.state = .paused

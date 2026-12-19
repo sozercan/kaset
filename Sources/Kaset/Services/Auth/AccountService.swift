@@ -6,7 +6,15 @@ import Observation
 @dynamicMemberLookup
 final class AccountService {
     private(set) var isLoading = false
-    private(set) var verifiedAccountId: String?
+    private(set) var verifiedAccountId: String? {
+        didSet {
+            if oldValue != nil, self.verifiedAccountId == nil {
+                self.onVerificationLost?()
+            }
+        }
+    }
+
+    @ObservationIgnored var onVerificationLost: (@MainActor () -> Void)?
     private(set) var verifiedIdentitySequence = 0
     private(set) var failure: AccountFailure?
     private var selection: AccountSelection
@@ -163,8 +171,12 @@ final class AccountService {
             await self.boundary?.drained()
             guard self.canApplyFetch(identity) else { return }
         }
+        let previousScope = self.currentAccountScopeID
         self.selection.load(response, identity: identity, sapisid: sapisid)
         self.selection.select(next, isGuest: self.authService.isGuestModeEnabled, persists: false)
+        if self.verifiedAccountId != nil, self.currentAccountScopeID != previousScope {
+            self.markIdentityVerified(nil)
+        }
         self.logger.info("AccountService: Fetched \(response.accounts.count) accounts (brandId=\(next?.brandId ?? "primary"))")
         if let next, self.verifiedAccountId != next.id, self.navigator.isEnabled {
             self.pinTask?.cancel()
@@ -210,8 +222,10 @@ final class AccountService {
         self.selection.select(fallback, isGuest: self.authService.isGuestModeEnabled, persists: true)
         self.markIdentityVerified(verified ? fallback.id : nil)
     }
+}
 
-    private func performSwitch(to account: UserAccount, from previous: UserAccount?, identity: UInt64) async throws {
+private extension AccountService {
+    func performSwitch(to account: UserAccount, from previous: UserAccount?, identity: UInt64) async throws {
         let token = UUID()
         let exitsGuestMode = self.authService.isGuestModeEnabled
         let isCurrentSwitch = { self.switchInFlight?.token == token && self.isCurrent(identity) }
@@ -251,7 +265,7 @@ final class AccountService {
         }
     }
 
-    private func recoverFailedSwitch(_ error: any Error, previous: UserAccount?, navigated: Bool) async {
+    func recoverFailedSwitch(_ error: any Error, previous: UserAccount?, navigated: Bool) async {
         self.logger.error("AccountService: Failed to switch account: \(error.localizedDescription)")
         let navigated = navigated && self.navigator.isEnabled
         var restored = previous
@@ -269,12 +283,12 @@ final class AccountService {
         }
     }
 
-    private func refreshed(_ account: UserAccount) async -> UserAccount? {
+    func refreshed(_ account: UserAccount) async -> UserAccount? {
         let response = try? await self.ytMusicClient.fetchAccountsList(allowGuestMode: self.authService.isGuestModeEnabled)
         return response?.accounts.first { $0.id == account.id }
     }
 
-    private func markIdentityVerified(_ accountID: String?) {
+    func markIdentityVerified(_ accountID: String?) {
         self.verifiedAccountId = accountID
         self.verifiedIdentitySequence = Int.random(in: 1 ... .max)
     }

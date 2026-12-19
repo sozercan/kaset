@@ -36,7 +36,7 @@ package extension MusicStream {
             guard let playlist = MusicStream.playlist(header, url: file.url),
                   let url = URL(string: "data:application/vnd.apple.mpegurl;base64,\(Data(playlist.utf8).base64EncodedString())")
             else { throw Failure.unavailable }
-            return Audio(url: url, bitrate: file.bitrate)
+            return Audio(url: url, bitrate: file.bitrate, requiresAccount: true)
         }
 
         private static func solvers(for script: String) -> JSValue? {

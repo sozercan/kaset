@@ -62,6 +62,33 @@ struct NativeTrackTransitionTests {
         #expect(audio.next?.status == nil)
     }
 
+    @Test("Losing verification discards a prepared account track while paused and leaves guest-only playback intact", arguments: [true, false])
+    func pausedVerificationLoss(accountNext: Bool) async throws {
+        let url = try TestFixtures.makeSilentAudio(seconds: 10)
+        defer { self.stop(url) }
+        self.configure(.gapless, url: url)
+        self.player.transport.resolveAudio = { id, _ in
+            NativeAudioStream(url: url, bitrate: 128_000, requiresAccount: accountNext && id == "b")
+        }
+        await self.player.playQueue(PlayerHarness.songs("a", "b"), startingAt: 0)
+        let audio = try #require(self.player.nativeAudio)
+        try #require(await eventually(timeout: .seconds(5)) { self.player.progress > 0 && audio.prepared != nil })
+        self.player.transport.pause()
+        let position = self.player.progress
+        let entries = self.player.queueEntries
+        self.player.session.discardAccountAudio()
+        #expect(self.player.queueEntries == entries)
+        #expect(self.player.state == .paused)
+        #expect(self.player.progress == position)
+        if accountNext {
+            #expect(audio.engine.items().isEmpty)
+            #expect(self.player.binding == .deferred(resumeAt: position))
+        } else {
+            #expect(self.player.nativeAudio === audio)
+            #expect(audio.engine.items().count == 2)
+        }
+    }
+
     @Test("Gapless advances exactly once through repeated recordings without interrupting the queue")
     func automaticAdvance() async throws {
         let url = try TestFixtures.makeSilentAudio(seconds: 2)

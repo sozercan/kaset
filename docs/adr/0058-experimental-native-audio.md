@@ -51,6 +51,12 @@ the 256 kbps stream and no ads. A response with ads marks the account as
 ad-supported for the rest of the app run, and no further account requests are
 made for it. Every other outcome plays the guest stream.
 
+When the session loses verification, Kaset immediately removes the native
+player's items if the current or prepared track requires that account. This
+also stops an incoming crossfade. The queue and position stay intact. Active
+playback resolves again as a guest while verification is pending, and paused
+playback waits for resume. A guest-only pair can keep playing.
+
 The signed-in player protects each stream address with two challenges: a
 ciphered signature and an `n` parameter, both transformed by functions inside
 YouTube’s player script. Kaset solves them with the solver that yt-dlp

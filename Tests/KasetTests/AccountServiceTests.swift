@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import Testing
 @testable import Kaset
@@ -263,5 +264,65 @@ final class AccountServiceTests {
         let account = AccountService(ytMusicClient: client, authService: auth, webKitManager: webKit)
         SongLikeStatusManager.shared.clearCache()
         return Services(account: account, auth: auth, client: client, webKit: webKit)
+    }
+}
+
+extension AccountServiceTests {
+    @Test("A changed account owner retires verified media even if the selected brand ID is unchanged")
+    func refreshReplacesVerifiedOwner() async throws {
+        let services = await Self.makeServices(accounts: [Self.brand])
+        UserDefaults.standard.set(Self.brand.id, forKey: "selectedBrandId")
+        await services.account.fetchAccounts()
+        await services.account.waitForSessionPin()
+        try #require(services.account.verifiedAccountId == Self.brand.id)
+        var losses = 0
+        services.account.onVerificationLost = { losses += 1 }
+        await services.account.fetchAccounts()
+        #expect(losses == 0)
+        services.client.accountsListResponse = AccountsListResponse(googleEmail: "different@example.test", accounts: [Self.brand])
+        await services.account.fetchAccounts()
+        await services.account.waitForSessionPin()
+        #expect(losses == 1)
+        #expect(services.account.verifiedAccountId == Self.brand.id)
+    }
+
+    @Test("Losing verification retires native account audio before the identity switch completes", arguments: [NativeTrackTransition.Style.gapless, .smooth])
+    func retireAccountAudio(style: NativeTrackTransition.Style) async throws {
+        let services = await Self.makeServices(accounts: [Self.primary, Self.brand, Self.secondBrand])
+        UserDefaults.standard.set(Self.brand.id, forKey: "selectedBrandId")
+        await services.account.fetchAccounts()
+        await services.account.waitForSessionPin()
+        try #require(services.account.verifiedAccountId == Self.brand.id)
+        let harness = PlayerHarness()
+        let player = harness.player
+        let url = try TestFixtures.makeSilentAudio(seconds: 10)
+        defer {
+            player.transport.stop()
+            harness.tearDown()
+            try? FileManager.default.removeItem(at: url)
+        }
+        player.volume = 0
+        player.setAuthService(services.auth)
+        player.transport.nativeQuality = { .auto }
+        player.transport.nativeTransition = { NativeTrackTransition(style: style, seconds: 2) }
+        services.account.onVerificationLost = { [weak player] in player?.session.discardAccountAudio() }
+        player.transport.resolveAudio = { _, _ in
+            services.account.verifiedAccountId == nil ? TestFixtures.audioStream(url) : NativeAudioStream(url: url, bitrate: 256_000, requiresAccount: true)
+        }
+        await player.playQueue(PlayerHarness.songs("a", "b"), startingAt: 0)
+        let audio = try #require(player.nativeAudio)
+        try #require(await eventually(timeout: .seconds(5)) { player.isPlaying && audio.prepared != nil })
+        let incoming = audio.prepared?.incoming
+        let release = Self.gateSwitches(services.webKit)
+        let switching = Task { try await services.account.switchAccount(to: Self.secondBrand) }
+        await release.started.wait()
+        #expect(services.account.verifiedAccountId == nil)
+        #expect(audio.engine.items().isEmpty)
+        #expect(incoming?.items().isEmpty != false)
+        #expect(audio.prepared == nil)
+        #expect(await eventually { player.isPlaying && player.nativeAudio?.stream?.requiresAccount == false })
+        #expect(player.currentTrack?.videoId == "a")
+        await release.gate.open()
+        try await switching.value
     }
 }
