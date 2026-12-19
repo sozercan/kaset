@@ -65,6 +65,59 @@ struct PlaybackSessionStoreTests {
 
     @Test("Session expiry replaces only the account-backed successor of a playing guest track", arguments: [NativeTrackTransition.Style.gapless, .smooth])
     func replaceAccountSuccessor(style: NativeTrackTransition.Style) async throws {
+        try await self.withAccountSuccessor(style) { auth, player, audio in
+            let current = try #require(audio.engine.currentItem)
+            let next = try #require(audio.prepared)
+            auth.sessionExpired()
+            #expect(audio.prepared == nil)
+            #expect(next.incoming?.items().isEmpty != false)
+            #expect(!audio.engine.items().contains(next.item))
+            try #require(audio.engine.currentItem === current)
+            #expect(player.isPlaying)
+            #expect(await eventually { audio.prepared?.stream.requiresAccount == false })
+            #expect(audio.engine.currentItem === current)
+            #expect(self.harness.web.loads.isEmpty)
+        }
+    }
+
+    @Test("Expiry after a gapless advance recovers the successor before the end notification", arguments: [false, true])
+    func expireDuringHandoff(paused: Bool) async throws {
+        try await self.withAccountSuccessor(.gapless) { auth, player, audio in
+            let first = try #require(audio.engine.currentItem)
+            if paused {
+                player.transport.pause()
+            }
+            audio.engine.advanceToNextItem()
+            try #require(audio.engine.currentItem === audio.prepared?.item)
+            try #require(await audio.engine.seek(to: CMTime(seconds: 3, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero))
+            let position = audio.engine.currentTime().seconds
+            try #require(position >= 2.9 && player.currentIndex == 0)
+            auth.sessionExpired()
+            #expect(audio.engine.items().isEmpty)
+            #expect(player.playingEntryID == player.queueEntries[1].id)
+            #expect(player.currentTrack?.videoId == "b")
+            #expect(abs(player.progress - position) < 0.5)
+            let restored = self.restored()
+            try #require(restored.session.restore())
+            #expect(restored.currentIndex == 1)
+            #expect(restored.progress == player.progress)
+            NotificationCenter.default.post(name: AVPlayerItem.didPlayToEndTimeNotification, object: first)
+            if paused {
+                #expect(player.state == .paused)
+                #expect(player.binding == .deferred(resumeAt: position))
+                player.transport.resume()
+            }
+            #expect(await eventually { player.isPlaying && player.nativeAudio?.stream?.requiresAccount == false })
+            #expect(player.binding.load?.videoId == "b")
+            #expect(player.currentIndex == 1)
+            #expect(player.progress >= 2.9)
+        }
+    }
+
+    private func withAccountSuccessor(
+        _ style: NativeTrackTransition.Style,
+        perform: @MainActor (AuthService, PlayerService, NativeMusicPlayback) async throws -> Void
+    ) async throws {
         let player = self.harness.player
         let url = try TestFixtures.makeSilentAudio(seconds: 10)
         defer {
@@ -79,20 +132,10 @@ struct PlaybackSessionStoreTests {
         player.transport.resolveAudio = { id, _ in
             NativeAudioStream(url: url, bitrate: 128_000, requiresAccount: id == "b" && accounts.verifiedAccountId != nil)
         }
-        await player.playQueue(PlayerHarness.songs("a", "b"), startingAt: 0)
+        await player.playQueue(PlayerHarness.songs("a", "b", "c"), startingAt: 0)
         let audio = try #require(player.nativeAudio)
         try #require(await eventually { player.isPlaying && audio.prepared?.stream.requiresAccount == true })
-        let current = try #require(audio.engine.currentItem)
-        let next = try #require(audio.prepared)
-        auth.sessionExpired()
-        #expect(audio.prepared == nil)
-        #expect(next.incoming?.items().isEmpty != false)
-        #expect(!audio.engine.items().contains(next.item))
-        try #require(audio.engine.currentItem === current)
-        #expect(player.isPlaying)
-        #expect(await eventually { audio.prepared?.stream.requiresAccount == false })
-        #expect(audio.engine.currentItem === current)
-        #expect(self.harness.web.loads.isEmpty)
+        try await perform(auth, player, audio)
     }
 
     private func verifiedPlayback() async throws -> (AuthService, AccountService) {

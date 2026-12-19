@@ -62,17 +62,13 @@ struct NativeTrackTransitionTests {
         #expect(audio.next?.status == nil)
     }
 
-    enum PausedSuccessor: CaseIterable {
-        case guest, account, advancedToAccount
-    }
-
-    @Test("Verification loss keeps a paused guest item unless the player has advanced to account audio", arguments: PausedSuccessor.allCases)
-    func pausedVerificationLoss(_ successor: PausedSuccessor) async throws {
+    @Test("Verification loss keeps a paused guest item and removes only an account prefetch", arguments: [false, true])
+    func pausedVerificationLoss(accountPrefetch: Bool) async throws {
         let url = try TestFixtures.makeSilentAudio(seconds: 10)
         defer { self.stop(url) }
         self.configure(.gapless, url: url)
         self.player.transport.resolveAudio = { id, _ in
-            NativeAudioStream(url: url, bitrate: 128_000, requiresAccount: successor != .guest && id == "b")
+            NativeAudioStream(url: url, bitrate: 128_000, requiresAccount: accountPrefetch && id == "b")
         }
         await self.player.playQueue(PlayerHarness.songs("a", "b"), startingAt: 0)
         let audio = try #require(self.player.nativeAudio)
@@ -81,22 +77,13 @@ struct NativeTrackTransitionTests {
         let position = self.player.progress
         let entries = self.player.queueEntries
         let current = try #require(audio.engine.currentItem)
-        if successor == .advancedToAccount {
-            audio.engine.advanceToNextItem()
-            try #require(audio.engine.currentItem === audio.prepared?.item)
-        }
         self.player.session.discardAccountAudio()
         #expect(self.player.queueEntries == entries)
         #expect(self.player.state == .paused)
         #expect(self.player.progress == position)
-        if successor == .advancedToAccount {
-            #expect(audio.engine.items().isEmpty)
-            #expect(self.player.binding == .deferred(resumeAt: position))
-        } else {
-            #expect(self.player.nativeAudio === audio)
-            #expect(audio.engine.currentItem === current)
-            #expect(audio.engine.items().count == (successor == .guest ? 2 : 1))
-        }
+        #expect(self.player.nativeAudio === audio)
+        #expect(audio.engine.currentItem === current)
+        #expect(audio.engine.items().count == (accountPrefetch ? 1 : 2))
     }
 
     @Test("Gapless advances exactly once through repeated recordings without interrupting the queue")

@@ -60,8 +60,10 @@ keeps the account selection. When verification ends, Kaset cancels pending
 stream requests for settings above Low. It checks for cancellation before requesting
 the file index. If the current track requires the account, Kaset removes both
 items and stops any incoming crossfade. If only the next track requires the
-account, Kaset replaces it while the guest track keeps playing. Once the
-gapless player has advanced, the next item counts as current.
+account, Kaset replaces it while the guest track keeps playing. If the gapless
+player advances before Kaset receives the end notification, Kaset captures the
+new item's queue entry and position before removing the audio. Recovery uses
+that entry only if it still matches the next entry in the queue.
 
 During an account switch or after session expiry, active playback resumes as
 a guest at the current position while verification is pending. Paused playback
