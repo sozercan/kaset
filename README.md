@@ -1,6 +1,10 @@
-<h1 align="center">Kaset Pro</h1>
+<h1 align="center">Kaset</h1>
 
-<p align="center">A native macOS client for YouTube Music and YouTube with offline music downloads, built with Swift and SwiftUI.</p>
+<p align="center">A native macOS client for YouTube Music and YouTube, built with Swift and SwiftUI.</p>
+
+<p align="center">
+  <a href="https://trendshift.io/repositories/16570?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-16570"><img src="https://trendshift.io/api/badge/repositories/16570" alt="sozercan/kaset | Trendshift" width="200" height="44"/></a>
+</p>
 
 <table>
   <tr>
@@ -8,92 +12,107 @@
     <th>YouTube</th>
   </tr>
   <tr>
-    <td><img src="docs/screenshot-ytm.png" alt="Kaset Pro YouTube Music screenshot"></td>
-    <td><img src="docs/screenshot-yt.png" alt="Kaset Pro YouTube screenshot"></td>
+    <td><img src="docs/screenshot-ytm.png" alt="Kaset YouTube Music screenshot"></td>
+    <td><img src="docs/screenshot-yt.png" alt="Kaset YouTube screenshot"></td>
   </tr>
 </table>
 
-## What Kaset Pro adds
+## Features
 
-Kaset Pro builds on [Kaset](https://github.com/sozercan/kaset) by adding local M4A downloads and offline playback.
+### Music & Video
 
-- **Offline downloads.** Download individual songs, full albums, or playlists from track menus, playlist headers, or the player bar.
-- **Local M4A playback.** Play downloaded tracks with `AVAudioPlayer` without an internet connection or an active sign-in.
-- **Downloads view.** Browse, search, shuffle, play, and delete downloaded tracks in the Downloads sidebar section.
-- **Seamless integration.** Equalizer, Control Center Now Playing, media keys, queue management, and lyrics work identically for local and streamed tracks.
-- **Storage management.** Track disk usage and clear all downloads in Settings under Music.
-
-## Features from Kaset
-
-### Music and video
-
-- **Native macOS interface.** Apple Music style layout with Liquid Glass player bars, sidebar navigation, and a Music or YouTube source toggle.
-- **YouTube Music playback.** Plays DRM-protected YouTube Music streams using your signed-in session.
-- **[YouTube support](docs/youtube.md).** Browse recommendations, search, subscriptions, Shorts, Watch Later, history, comments, and video playback with captions, quality selection, and picture in picture.
+- 🎵 **Native macOS Experience** — Apple Music-style UI with Liquid Glass player bars, clean sidebar navigation, and a source toggle for Music ↔ YouTube
+- 🎧 **YouTube Music Support** — Full playback of DRM-protected YouTube Music content via your existing Premium subscription
+- ▶️ **[YouTube Support](docs/youtube.md)** — Browse regular YouTube recommendations, search, subscriptions, Shorts, Watch Later, history, comments, and video playback with native controls, captions, quality selection, and picture in picture
 
 ### Playback
 
-- **Equalizer.** System-wide 6-band parametric EQ with presets applied to Kaset's audio output.
-- **Lyrics.** Plain and synced line-by-line lyrics, with on-device explanations and mood analysis on macOS 26 or later.
-- **Queue management.** View, reorder, shuffle, and clear the playback queue.
-- **Smart Shuffle.** Blends recommended tracks into the queue at a configurable interval.
-- **Background audio.** Playback continues when you close the window and stops when you quit.
-- **Track notifications.** System notifications with track artwork when a new song starts.
+- 🎚️ **Equalizer** — System-wide 6-band parametric EQ with Spotify-style presets, applied to WebKit playback output
+- 📜 **Lyrics** — View plain and synced lyrics with line-by-line highlighting when timing data is available, plus AI-powered explanations and mood analysis on macOS 26+
+- 📃 **Queue Management** — View, reorder, shuffle, and clear your playback queue
+- 🔀 **Smart Shuffle** — Beyond plain shuffle: blends suggested tracks into the queue based on what you're playing, with cadence and how many are queued ahead configurable in Settings
+- 🔊 **Background Audio** — Music continues playing when the window is closed; stops on quit
+- 🎶 **Track Notifications** — Get notified when a new track starts playing
 
-### Library and discovery
+### Library & Discovery
 
-- **Library access.** Browse playlists, liked songs, and subscribed podcasts, and create or edit your own playlists.
-- **Explore.** Browse new releases, charts, and moods and genres.
-- **Podcasts.** Listen to podcasts with episode progress tracking.
-- **Search and history.** Find songs, albums, artists, playlists, and podcasts, and revisit recently played tracks.
+- 📚 **Library Access** — Browse playlists, liked songs, and subscribed podcasts; create playlists, add songs to playlists, and delete your own playlists
+- 🧭 **Explore** — Discover new releases, charts, and moods & genres
+- 🎙️ **Podcasts** — Browse and listen to podcasts with episode progress tracking
+- 🔍 **Search** — Find songs, albums, artists, playlists, and podcasts
+- 🕓 **History** — Revisit recently played tracks
 
-### macOS integration and automation
+### macOS Integration
 
-- **System controls.** Now Playing in Control Center, media keys, Dock menu controls, Force Touch haptics, and the native share sheet.
-- **Apple Intelligence.** On-device natural language commands, lyrics explanations, and playlist refinement on macOS 26 or later.
-- **[Keyboard shortcuts](docs/keyboard-shortcuts.md).** Keyboard control for playback and navigation.
-- **Localization.** Available in 18 languages under Settings, General, Language.
-- **[Extensions](docs/extensions.md) and [Open in Kaset](docs/browser-extension.md).** Load WebKit extensions such as uBlock Origin Lite and SponsorBlock, or send links from Chrome and Safari.
-- **[URL scheme](docs/url-scheme.md), [Shortcuts](docs/shortcuts.md), and [AppleScript](docs/applescript.md).** Open tracks with `kaset://play?v=VIDEO_ID` and automate playback with Siri, Spotlight, Raycast, or Alfred.
+- 🎛️ **System Integration** — Now Playing in Control Center, media key support, Dock menu controls
+- ✨ **Apple Intelligence** — On-device AI for natural language commands, lyrics explanations, and playlist refinement on macOS 26+
+- ⌨️ **[Keyboard Shortcuts](docs/keyboard-shortcuts.md)** — Full keyboard control for playback, navigation, and more
+- 📳 **Haptic Feedback** — Tactile feedback on Force Touch trackpads for player controls and navigation
+- 📣 **Share** — Share songs, playlists, albums, and artists via the native macOS share sheet
+- 🌍 **Localized** — UI available in 18 languages (Arabic, Chinese (Simplified), Chinese (Traditional), Dutch, English, French, German, Indonesian, Italian, Japanese, Korean, Polish, Portuguese, Russian, Spanish, Swedish, Turkish, Ukrainian); change under Settings → General → Language
+
+### Automation & Extensibility
+
+- 🧩 **[Extensions](docs/extensions.md)** — Load WebKit Web Extensions, including [uBlock Origin Lite](https://github.com/uBlockOrigin/uBOL-home) and [SponsorBlock](https://github.com/ajayyy/SponsorBlock)
+- 🌐 **[Open in Kaset](docs/browser-extension.md)** — Chrome and Safari extension that sends YouTube and YouTube Music videos from the browser to Kaset with a right-click or the toolbar button
+- 🔗 **[URL Scheme](docs/url-scheme.md)** — Open songs directly with `kaset://play?v=VIDEO_ID`; app-targeted YouTube watch and `youtu.be` links play in YouTube mode
+- ⚡️ **[Shortcuts, Siri & Spotlight](docs/shortcuts.md)** — Native actions to play music, playlists, and albums, control playback, and rate songs; Siri phrases; Library playlists and albums in Spotlight
+- 🤖 **[AppleScript Support](docs/applescript.md)** — Automate playback with scripts, Raycast, Alfred, and Shortcuts
 
 ## Requirements
 
 - macOS 15.4 or later
-- macOS 26.0 or later for Apple Intelligence
-- Google account for YouTube Music and YouTube personalization (downloaded music plays offline without sign-in)
+- Apple Intelligence features require macOS 26.0 or later
+- [Google](https://accounts.google.com) account for YouTube Music and YouTube personalization
 
 ## Installation
 
-1. Open the [Actions](https://github.com/openthot/kaset-pro/actions) tab and select the latest **Dev Build** workflow run, or check [Releases](https://github.com/openthot/kaset-pro/releases).
-2. Download the `kaset-dev` artifact and open `kaset-dev.dmg`.
-3. Drag `Kaset.app` into your `Applications` folder.
+### Download
 
-### Opening the app for the first time
+1. Go to the [latest release](https://github.com/sozercan/kaset/releases/latest) page.
+2. Under **Assets**, click the file whose name ends in `.dmg` to download it.
+3. Open the downloaded `.dmg` file from your **Downloads** folder.
+4. In the window that appears, drag the **Kaset** icon onto the **Applications** folder.
+5. Open **Kaset** from your **Applications** folder.
 
-Dev builds are ad-hoc signed rather than notarized by Apple, so macOS warns on first launch. Use one of these steps once:
+### Opening Kaset for the First Time
 
-1. Try to open Kaset, click **Done**, open **System Settings**, go to **Privacy & Security**, and click **Open Anyway**.
-2. Or run this command in Terminal:
+Kaset isn't signed or notarized by Apple, so the first time you open it, macOS shows a warning that the app can't be verified. This is expected. Use **one** of the options below to allow it. You only need to do this once.
+
+**Option 1: System Settings (no Terminal needed)**
+
+1. Try to open Kaset once, then close the warning by clicking **Done**.
+2. Open **System Settings** and go to **Privacy & Security**.
+3. Scroll down to the **Security** section and click **Open Anyway** next to Kaset.
+4. Click **Open Anyway** again in the pop-up, then enter your password or use Touch ID.
+
+**Option 2: Terminal**
+
+1. Open **Terminal**: press `⌘ Space`, type `Terminal`, and press Return.
+2. Copy the command below, paste it into the Terminal window, and press Return:
 
    ```bash
    xattr -dr com.apple.quarantine /Applications/Kaset.app
    ```
 
-## Building from source
+3. Open Kaset from your **Applications** folder as usual.
 
-Building Kaset Pro requires Xcode on macOS 15.4 or later:
+### Homebrew
+
+If you already use [Homebrew](https://brew.sh), you can install Kaset with:
 
 ```bash
-swift test --skip KasetUITests --no-parallel
-./Scripts/build-app.sh release
+brew install sozercan/repo/kaset
 ```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for architecture notes and coding rules.
+Homebrew handles the security warning for you, so you can skip the steps above.
 
-## Credits
+## Contributing
 
-Kaset Pro is a fork of [sozercan/kaset](https://github.com/sozercan/kaset). All core architecture, YouTube Music and YouTube API clients, UI design, equalizer, lyrics, and macOS integrations were created by [Sertaç Özercan](https://github.com/sozercan) and the [Kaset contributors](https://github.com/sozercan/kaset/graphs/contributors).
+See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup, architecture, and coding guidelines.
+
+We welcome AI-assisted contributions! You can submit traditional PRs or **prompt requests** — share the AI prompt that generates your changes, and maintainers can review the intent before running the code. See the [AI-Assisted Contributions](CONTRIBUTING.md#ai-assisted-contributions--prompt-requests) section for details.
 
 ## Disclaimer
 
-Kaset Pro is an unofficial application and is not affiliated with YouTube or Google Inc. "YouTube", "YouTube Music", and the "YouTube Logo" are registered trademarks of Google Inc.
+Kaset is an unofficial application and not affiliated with YouTube or Google Inc. in any way. "YouTube", "YouTube Music" and the "YouTube Logo" are registered trademarks of Google Inc.
