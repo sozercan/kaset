@@ -10,6 +10,7 @@ struct PlaylistDetailHeader: View {
     let onRefine: () -> Void
 
     @State private var isUpdatingLibrary = false
+    @State private var downloadManager = DownloadManager.shared
     @Environment(PlayerService.self) private var playerService
     @Environment(AuthService.self) private var authService
     @Environment(SidebarPinnedItemsManager.self) private var sidebarPinnedItemsManager: SidebarPinnedItemsManager?
@@ -128,6 +129,34 @@ struct PlaylistDetailHeader: View {
             self.playerService.appendToQueue(tracks)
         }
         .disabled(tracks.isEmpty)
+        self.downloadButton(tracks: tracks, showsTitles: showsTitles)
+    }
+
+    @ViewBuilder
+    private func downloadButton(tracks: [Song], showsTitles: Bool) -> some View {
+        let allDownloaded = !tracks.isEmpty && tracks.allSatisfy { self.downloadManager.isDownloaded($0.videoId) }
+        let anyDownloading = tracks.contains { self.downloadManager.status(for: $0.videoId).isDownloading }
+        if allDownloaded {
+            self.button(String(localized: "Downloaded"), "arrow.down.circle.fill", showsTitle: showsTitles) {
+                for track in tracks {
+                    self.downloadManager.removeDownload(videoId: track.videoId)
+                }
+            }
+            .help(String(localized: "Remove downloaded tracks"))
+        } else if anyDownloading {
+            self.button(String(localized: "Cancel Download"), "xmark.circle", showsTitle: showsTitles) {
+                for track in tracks {
+                    self.downloadManager.cancelDownload(videoId: track.videoId)
+                }
+            }
+            .help(String(localized: "Cancel active downloads"))
+        } else {
+            self.button(String(localized: "Download"), "arrow.down.circle", showsTitle: showsTitles) {
+                self.downloadManager.download(songs: tracks)
+            }
+            .disabled(tracks.isEmpty)
+            .help(String(localized: "Download for offline listening"))
+        }
     }
 
     @ViewBuilder

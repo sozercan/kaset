@@ -22,7 +22,7 @@ struct Sidebar: View {
             }
             if self.authService.hasPersonalAccount {
                 Section(String(localized: "Collection")) {
-                    self.rows([.library, .likedMusic, .history])
+                    self.rows([.library, .likedMusic, .history, .downloads])
                 }
                 Section {
                     ForEach(self.pinnedItems.items) { item in
@@ -32,6 +32,10 @@ struct Sidebar: View {
                     .onMove { self.pinnedItems.move(from: $0, to: $1) }
                 } header: {
                     self.playlistsHeader
+                }
+            } else {
+                Section(String(localized: "Collection")) {
+                    self.rows([.downloads])
                 }
             }
         }

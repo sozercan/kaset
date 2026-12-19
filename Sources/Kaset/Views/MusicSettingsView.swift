@@ -2,6 +2,8 @@ import SwiftUI
 
 struct MusicSettingsView: View {
     @State private var settings = SettingsManager.shared
+    @State private var downloadManager = DownloadManager.shared
+    @State private var confirmClearDownloads = false
 
     var body: some View {
         Form {
@@ -30,10 +32,19 @@ struct MusicSettingsView: View {
                 Toggle("Romanize Lyrics", isOn: self.$settings.romanizationEnabled)
                     .help(String(localized: "Show romanized text (romaji, pinyin, etc.) below non-Latin lyrics"))
             }
+            self.downloadsSection
         }
         .formStyle(.grouped)
         .frame(minWidth: 400, minHeight: 300)
         .localizedNavigationTitle("Music")
+        .alert(String(localized: "Remove All Downloads?"), isPresented: self.$confirmClearDownloads) {
+            Button(String(localized: "Cancel"), role: .cancel) {}
+            Button(String(localized: "Remove All"), role: .destructive) {
+                self.downloadManager.removeAllDownloads()
+            }
+        } message: {
+            Text(String(localized: "This will delete all downloaded audio files from your Mac. You can re-download them anytime."))
+        }
     }
 
     private var smartShuffleSection: some View {
@@ -48,6 +59,21 @@ struct MusicSettingsView: View {
                 self.numberField("Keep suggestions queued ahead", unit: "tracks", value: self.$settings.smartShuffleSuggestionsAhead)
                     .help(String(localized: "How many recommendations to keep ready ahead of the current track"))
             }
+        }
+    }
+
+    private var downloadsSection: some View {
+        Section(String(localized: "Offline Downloads")) {
+            LabeledContent(String(localized: "Downloaded Music")) {
+                let count = self.downloadManager.downloadedTracks.count
+                let trackLabel = count == 1 ? String(localized: "1 song") : String(localized: "\(count) songs")
+                Text("\(trackLabel) • \(self.downloadManager.formattedTotalStorage)")
+                    .foregroundStyle(.secondary)
+            }
+            Button(String(localized: "Remove All Downloads"), role: .destructive) {
+                self.confirmClearDownloads = true
+            }
+            .disabled(self.downloadManager.downloadedTracks.isEmpty)
         }
     }
 

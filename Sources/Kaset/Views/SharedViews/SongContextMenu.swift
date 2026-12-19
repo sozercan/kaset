@@ -13,6 +13,7 @@ struct SongContextMenu: View {
     @Environment(PlayerService.self) private var playerService
     @Environment(SongLikeStatusManager.self) private var likeStatusManager
     @Environment(AuthService.self) private var authService
+    @State private var downloadManager = DownloadManager.shared
 
     var body: some View {
         if let play {
@@ -39,6 +40,7 @@ struct SongContextMenu: View {
             AddToPlaylistContextMenu(song: self.song, client: client)
         }
         Divider()
+        self.downloadButton
         ShareContextMenu.menuItem(for: .song(self.song))
         Divider()
         QueueContextMenuButtons(song: self.song, playerService: self.playerService)
@@ -81,6 +83,31 @@ struct SongContextMenu: View {
                 isInLibrary ? String(localized: "Remove from Library") : String(localized: "Add to Library"),
                 systemImage: isInLibrary ? "minus.circle" : "plus.circle"
             )
+        }
+    }
+
+    @ViewBuilder
+    private var downloadButton: some View {
+        switch self.downloadManager.status(for: self.song.videoId) {
+        case .notDownloaded, .failed:
+            Button {
+                self.downloadManager.download(song: self.song)
+            } label: {
+                Label(String(localized: "Download"), systemImage: "arrow.down.circle")
+            }
+            .disabled(!self.song.isPlayable)
+        case let .downloading(progress):
+            Button {
+                self.downloadManager.cancelDownload(videoId: self.song.videoId)
+            } label: {
+                Label(String(localized: "Cancel Download (\(Int(progress * 100))%)"), systemImage: "xmark.circle")
+            }
+        case .downloaded:
+            Button(role: .destructive) {
+                self.downloadManager.removeDownload(videoId: self.song.videoId)
+            } label: {
+                Label(String(localized: "Remove Download"), systemImage: "trash")
+            }
         }
     }
 

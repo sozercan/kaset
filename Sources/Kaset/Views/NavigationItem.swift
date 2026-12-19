@@ -11,6 +11,7 @@ enum NavigationItem: String, Hashable, CaseIterable, Identifiable {
     case likedMusic = "Liked Music"
     case library = "Library"
     case history = "History"
+    case downloads = "Downloads"
 
     var id: String {
         self.rawValue
@@ -44,6 +45,7 @@ enum NavigationItem: String, Hashable, CaseIterable, Identifiable {
         case .likedMusic: (String(localized: "Liked Music"), "heart.fill")
         case .library: (String(localized: "Library"), "square.stack.fill")
         case .history: (String(localized: "History"), "clock.arrow.circlepath")
+        case .downloads: (String(localized: "Downloads"), "arrow.down.circle.fill")
         }
     }
 }

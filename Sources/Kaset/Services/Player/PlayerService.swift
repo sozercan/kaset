@@ -66,6 +66,8 @@ final class PlayerService {
     @ObservationIgnored var nowPlayingTracklistProvider: NowPlayingTracklistProvider?
     @ObservationIgnored var queuePersistenceDefaults: UserDefaults = .standard
     @ObservationIgnored var webPlayer: any MusicWebPlaying = SingletonPlayerWebView.shared
+    @ObservationIgnored var localAudioURLProvider: (String) -> URL? = { DownloadManager.shared.localAudioURL(for: $0) }
+    @ObservationIgnored lazy var localPlayer: any LocalAudioPlaying = LocalAudioPlayer(player: self)
     @ObservationIgnored var smartShuffleConfig: () -> SmartShuffle.Config = { SmartShuffle.Config.current }
     @ObservationIgnored private(set) var currentMusicPlaybackIntent = MusicPlaybackIntent()
     @ObservationIgnored private(set) var musicPlaybackIntentIssuedAt: Double = 0
@@ -90,6 +92,10 @@ final class PlayerService {
 
     var isPlaying: Bool {
         self.state.isPlaying
+    }
+
+    var isPlayingOffline: Bool {
+        self.localPlayer.isActive && self.currentTrack != nil
     }
 
     var isMuted: Bool {

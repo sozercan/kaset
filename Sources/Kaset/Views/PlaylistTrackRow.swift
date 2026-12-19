@@ -13,6 +13,7 @@ struct PlaylistTrackRow<Menu: View>: View {
     @ViewBuilder let menu: () -> Menu
 
     @State private var isHovered: Bool = false
+    @State private var downloadManager = DownloadManager.shared
     @Environment(PlayerService.self) private var playerService
 
     var body: some View {
@@ -44,6 +45,7 @@ struct PlaylistTrackRow<Menu: View>: View {
             )
             .disabled(!self.track.isPlayable)
             .allowsHitTesting(self.allowsLikeActions && self.track.isPlayable)
+            self.downloadIndicator
             Text(self.track.durationDisplay)
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
@@ -53,6 +55,23 @@ struct PlaylistTrackRow<Menu: View>: View {
         .padding(.vertical, self.isAlbum ? 6 : 8)
         .padding(.horizontal, 4)
         .opacity(self.track.isPlayable ? 1 : 0.5)
+    }
+
+    @ViewBuilder
+    private var downloadIndicator: some View {
+        switch self.downloadManager.status(for: self.track.videoId) {
+        case .downloaded:
+            Image(systemName: "arrow.down.circle.fill")
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+                .help(String(localized: "Downloaded for offline listening"))
+        case let .downloading(progress):
+            ProgressView(value: progress)
+                .progressViewStyle(.circular)
+                .controlSize(.mini)
+        case .notDownloaded, .failed:
+            EmptyView()
+        }
     }
 
     private var indexColumn: some View {
