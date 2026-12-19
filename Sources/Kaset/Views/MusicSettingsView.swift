@@ -51,7 +51,7 @@ struct MusicSettingsView: View {
     private var nativeAudio: some View {
         Toggle(isOn: self.$settings.nativeAudioEnabled) {
             Text("Native Audio (Experimental)")
-            Text("Plays AAC as a guest without Premium quality. Plays are added to your YouTube history when you are signed in. The equalizer and unsupported tracks use WebKit.")
+            Text("Plays AAC at up to 256 kbps for Premium accounts and up to 128 kbps otherwise. Plays are added to your YouTube history when you are signed in. The equalizer and unsupported tracks use WebKit.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

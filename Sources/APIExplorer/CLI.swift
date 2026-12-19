@@ -34,7 +34,7 @@ enum Command: Equatable, Sendable {
     case askFreeText(videoID: String)
     case searchAudit(query: String)
     case continuation(token: String, endpoint: String)
-    case audioProbe(videoID: String)
+    case audioProbe(videoID: String, source: AudioProbe.Source)
     case playReportProbe(videoID: String, send: Bool)
     case queueProbe(videoID: String, playlistID: String?)
     case analyzeFile(path: String)
@@ -118,7 +118,7 @@ enum CLI {
             }
             await SearchProbe.run(query, settings: settings)
         case let .continuation(token, endpoint): await Commands.continuation(token, endpoint: endpoint, settings: settings)
-        case let .audioProbe(videoID): return await AudioProbe.run(videoID)
+        case let .audioProbe(videoID, source): return await AudioProbe.run(videoID, source: source, settings: settings)
         case let .playReportProbe(videoID, send): return await AudioProbe.playReport(videoID, settings: settings, send: send)
         case let .queueProbe(videoID, playlistID): await Queue.probe(videoID: videoID, playlistID: playlistID, settings: settings)
         case let .analyzeFile(path): Commands.analyzeFile(path)

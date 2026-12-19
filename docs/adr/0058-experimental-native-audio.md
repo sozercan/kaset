@@ -19,14 +19,12 @@ the selected AAC bitrate, or the reason WebKit took over.
 The next track’s readiness and transition are separate from the current stream.
 Its details take over when the transport promotes that queue entry.
 
-Kaset requests each track as a guest in an ephemeral session, for both playback
-and preparation of the next track. The request carries the anonymous visitor ID
+Unless the account path below applies, Kaset requests each track as a guest in
+an ephemeral session, for both playback and preparation of the next track. The request carries the anonymous visitor ID
 that YouTube issued in an earlier response. Kaset keeps that ID in memory for
 the app run. Without one, YouTube answers most requests with a sign-in
 challenge. After such a challenge Kaset replaces the ID once and tries again.
-A track that still requires sign-in plays in WebKit. The signed-in Music player
-returns only ciphered streams, which AVFoundation cannot play, so Kaset does
-not request streams with the account.
+A track that still requires sign-in plays in WebKit.
 
 Kaset requires an AAC stream for the requested recording. Low selects the
 lowest average bitrate and the other settings select the highest. A video with
@@ -41,6 +39,41 @@ length for every file tested and did not end the item when its audio did. The
 file is a fragmented MP4 whose header states the full length, and AVFoundation
 appears to add the fragments to it. For some visitor IDs YouTube also refuses
 the file past the first mebibyte.
+
+### Premium audio
+
+A guest receives AAC at about 128 kbps. A Premium account receives a second AAC
+stream at about 256 kbps (itag 141) from the signed-in Music player. Unless the
+quality setting is Low, Kaset asks that player for the track with the account
+and the current player script’s signature timestamp, under the same
+verified-session rule as play reports. It uses the response only when it lists
+the 256 kbps stream and no ads. A response with ads marks the account as
+ad-supported for the rest of the app run, and no further account requests are
+made for it. Every other outcome plays the guest stream.
+
+The signed-in player protects each stream address with two challenges: a
+ciphered signature and an `n` parameter, both transformed by functions inside
+YouTube’s player script. Kaset solves them with the solver that yt-dlp
+publishes as [yt-dlp/ejs](https://github.com/yt-dlp/ejs), version 0.9.0. Its
+two JavaScript files are vendored unchanged in `Sources/MusicStream/Resources`
+under the Unlicense, with the MIT and ISC notices of the parser and generator
+they bundle. The release checksums are
+`e6fe4b2737342acc9d89fa5f92d396327f70e4eb440502559dd10698db4eeb92` for
+`yt.solver.lib.min.js` and
+`0d53402acfb7633a0cef0f7721a4c6afcaf535e69b9929b3735cd91d86b4d304` for
+`yt.solver.core.min.js`. The solver extracts the two functions from the player
+script that Kaset already downloads for the signature timestamp. Both run in
+JavaScriptCore contexts that have no bridge to the app, the network or the
+file system. Extraction takes about two seconds and happens once for each
+player version in an app run, on the first response that offers the stream, so
+only Premium accounts pay for it. Solving a track then takes milliseconds.
+
+The 256 kbps stream is offered only as a file, and AVFoundation doubles the
+length of these files as described above. Kaset therefore requests the file’s
+segment index, which is its first kilobyte or so, and gives AVFoundation an
+HLS playlist of byte ranges over the same file as a `data:` URL. A failed
+index request, which is also how a wrongly solved address shows itself, plays
+the guest stream.
 
 ### Play history
 
@@ -105,15 +138,21 @@ The regular YouTube player is unchanged.
 ## Consequences
 
 YouTube can link the guest requests of one app run through the visitor ID, and
-associates the play reports with the account. Native playback stays at the
-guest bitrate for Premium accounts. A report that fails is not retried, so that
-play is missing from the history. The player script is about three megabytes.
-Web extensions
-cannot affect the native stream. Turning off the experiment returns playback to
+associates the play reports and Premium stream requests with the account. The
+first native track of an app run starts two to four seconds later for a Premium
+account while the solver reads the player script. The loaded solver holds
+about 30 MB, after a brief peak near 200 MB. A new player script that the
+vendored solver cannot read returns Premium accounts to the guest bitrate
+until the solver is updated. A signed-in account without Premium makes one
+extra player request for each track until a response carries ads. A report
+that fails is not retried, so that play is missing from the history. The
+player script is about three megabytes. Web extensions cannot affect the
+native stream. Turning off the experiment returns playback to
 WebKit. YouTube can change stream availability independently of the installed app.
 
 Run `swift run api-explorer audio-probe dQw4w9WgXcQ` to exercise muted guest
-playback and seeking. It prints the length AVFoundation reports. Use
+playback and seeking, and `audio-probe-account <videoId>` for the 256 kbps
+stream of the signed-in account. Both print the length AVFoundation reports. Use
 `swift run api-explorer play-report-probe <videoId>` to check the signed-in
 reporting addresses without reporting a play, and `play-report-send` with
 `--confirm-history-write` to report one, which changes the account’s history. The offline tests use temporary

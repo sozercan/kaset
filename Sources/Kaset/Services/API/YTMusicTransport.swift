@@ -45,6 +45,7 @@ final class YTMusicTransport {
     var brandIdProvider: (() -> String?)?
     var accountScopeProvider: (() -> String?)?
     var accountVerified: (() -> Bool)?
+    var adSupportedAccount: PlaybackAccount?
     private let authService: AuthService
     private let webKitManager: WebKitManager
     private let session: URLSession

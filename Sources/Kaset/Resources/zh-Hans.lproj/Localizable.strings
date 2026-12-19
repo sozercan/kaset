@@ -741,7 +741,7 @@
 "Smooth Crossfade" = "平滑交叉淡化";
 "Crossfade Duration" = "交叉淡化时长";
 "Native Audio (Experimental)" = "原生音频（实验性）";
-"Plays AAC as a guest without Premium quality. Plays are added to your YouTube history when you are signed in. The equalizer and unsupported tracks use WebKit." = "以访客身份播放 AAC 音频，不支持 Premium 音质。登录后，播放的曲目会添加到你的 YouTube 历史记录。启用均衡器或播放不支持的曲目时使用 WebKit。";
+"Plays AAC at up to 256 kbps for Premium accounts and up to 128 kbps otherwise. Plays are added to your YouTube history when you are signed in. The equalizer and unsupported tracks use WebKit." = "播放 AAC 音频：Premium 账号最高 256 kbps，其他账号最高 128 kbps。登录后，播放的曲目会添加到你的 YouTube 历史记录。启用均衡器或播放不支持的曲目时使用 WebKit。";
 "Playback Details" = "播放详情";
 "Playback engine" = "播放引擎";
 "Ready" = "已就绪";

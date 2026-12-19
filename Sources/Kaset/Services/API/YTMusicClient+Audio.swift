@@ -14,6 +14,29 @@ extension YTMusicClient {
         }
     }
 
+    func audioStream(videoID: String, low: Bool) async throws -> NativeAudioStream {
+        if !low, let stream = await self.accountAudioStream(videoID: videoID) {
+            return stream
+        }
+        return try await Self.guestAudioStream(videoID: videoID, low: low)
+    }
+
+    func accountAudioStream(
+        videoID: String, script: MusicStream.PlayerScript = .shared, solver: MusicStream.Solver = .shared
+    ) async -> NativeAudioStream? {
+        guard let account = self.transport.playbackAccount, account != self.transport.adSupportedAccount else { return nil }
+        do {
+            let player = try await script.player()
+            let response = try await self.transport.player(videoID: videoID, account: account, signatureTimestamp: player.timestamp)
+            return try await solver.audio(response.data(), videoID: videoID, player: player)
+        } catch MusicStream.Failure.ads {
+            self.transport.adSupportedAccount = account
+        } catch {
+            DiagnosticsLogger.player.info("Account audio is unavailable: \(String(describing: type(of: error)), privacy: .public)")
+        }
+        return nil
+    }
+
     func playReport(
         videoID: String,
         timestamp: @MainActor () async throws -> Int = { try await MusicStream.PlayerScript.shared.signatureTimestamp() }

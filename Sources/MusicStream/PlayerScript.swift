@@ -3,9 +3,14 @@ import Synchronization
 
 package extension MusicStream {
     final class PlayerScript: Sendable {
+        package struct Player: Sendable {
+            package let id: String
+            package let timestamp: Int
+            let script: String
+        }
+
         private struct Version {
-            let id: String
-            let timestamp: Int
+            let player: Player
             let checked: ContinuousClock.Instant
         }
 
@@ -26,18 +31,23 @@ package extension MusicStream {
         }
 
         package func signatureTimestamp() async throws -> Int {
+            try await self.player().timestamp
+        }
+
+        package func player() async throws -> Player {
             let cached = self.version.withLock { $0 }
             if let cached, ContinuousClock.now - cached.checked < .seconds(3600) {
-                return cached.timestamp
+                return cached.player
             }
             guard let id = try await Self.playerID(in: self.text("https://www.youtube.com/iframe_api")) else { throw Failure.unavailable }
-            var timestamp = cached?.id == id ? cached?.timestamp : nil
-            if timestamp == nil {
-                timestamp = try await Self.timestamp(in: self.text("https://www.youtube.com/s/player/\(id)/player_ias.vflset/en_US/base.js"))
+            var player = cached?.player.id == id ? cached?.player : nil
+            if player == nil {
+                let script = try await self.text("https://www.youtube.com/s/player/\(id)/player_ias.vflset/en_US/base.js")
+                player = Self.timestamp(in: script).map { Player(id: id, timestamp: $0, script: script) }
             }
-            guard let timestamp else { throw Failure.unavailable }
-            self.version.withLock { $0 = Version(id: id, timestamp: timestamp, checked: .now) }
-            return timestamp
+            guard let player else { throw Failure.unavailable }
+            self.version.withLock { $0 = Version(player: player, checked: .now) }
+            return player
         }
 
         private func text(_ address: String) async throws -> String {

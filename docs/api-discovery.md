@@ -889,13 +889,26 @@ tracks reported the real length.
 `swift run api-explorer audio-probe <videoId>` plays the segments and prints
 the length.
 
+**Account audio, 2026-12-18.** For a Premium account, the signed-in
+`WEB_REMIX` player response lists AAC itag 141 at about 257,500 bits/s. Each
+format has a `signatureCipher` with `s`, `sp` and `url`, and the address has an
+`n` parameter. With both solved by yt-dlp/ejs 0.9.0 against player scripts
+`32ecd6ef` and `e03ac44d`, the address answered HTTP 206 to a byte range past
+the first mebibyte without cookies, for files of 6.7 to 17.5 MB. Extraction
+took about 2.0 s for each script and solving 1 to 2 ms. AVFoundation doubled
+the length of these files as well. A playlist of `EXT-X-BYTERANGE` entries
+built from the file’s `sidx` box, with the address in an `EXT-X-DEFINE`
+variable and the playlist passed as a `data:` URL, played and seeked with the
+real length (213 s, 516 s and 556 s) for the same tracks. The same playlist
+from a `file:` URL did not play. Run
+`swift run api-explorer audio-probe-account <videoId>` to repeat the check.
+
 **Music account probe, 2026-12-18.** A signed-in `WEB_REMIX` player request
 without `playbackContext.contentPlaybackContext.signatureTimestamp` returned
 three top-level keys and no `streamingData` or `playbackTracking`. With the
 timestamp from the current player script (`signatureTimestamp:20802` in
 `base.js`) it returned `OK`, a signed-in session, and AAC at 130,677 and
-258,454 bits/s. Every format had a `signatureCipher` and no `url`, so
-AVFoundation cannot play them. `playbackTracking` gave
+258,454 bits/s. Every format had a `signatureCipher` and no `url`. `playbackTracking` gave
 `videostatsPlaybackUrl` and `videostatsWatchtimeUrl` on `s.youtube.com`,
 `videostatsScheduledFlushWalltimeSeconds` of 10, 20 and 30, and a default
 interval of 40. A signed-in `VISIONOS` request with cookies returned HTTP 400.

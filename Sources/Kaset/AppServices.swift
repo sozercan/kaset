@@ -38,6 +38,7 @@ struct AppServices {
         realClient.transport.accountVerified = { [weak accounts] in
             accounts?.currentAccount.map { $0.id == accounts?.verifiedAccountId } == true
         }
+        self.player.transport.resolveAudio = { videoID, low in try await realClient.audioStream(videoID: videoID, low: low) }
         self.player.transport.reportPlay = { [weak accounts, auth = self.auth] videoID in
             let selected = { (auth.accountIdentityGeneration, accounts?.currentAccount?.id) }
             let started = selected()
