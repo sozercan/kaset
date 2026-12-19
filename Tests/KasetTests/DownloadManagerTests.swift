@@ -94,7 +94,7 @@ struct DownloadManagerTests {
             id: videoId,
             title: title,
             artists: [Artist(id: "artist-1", name: "Test Artist")],
-            album: Album(id: "album-1", title: "Test Album", artists: nil, thumbnailURL: nil, year: nil, trackCount: nil),
+            album: Album(id: "album-1", title: "Test Album", artists: [], thumbnailURL: nil, year: nil, trackCount: nil),
             duration: 180,
             thumbnailURL: nil,
             videoId: videoId
