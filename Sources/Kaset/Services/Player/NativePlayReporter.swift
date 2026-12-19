@@ -20,7 +20,7 @@ struct NativePlayReporter {
 
     private var from: Double
     private var at: Double
-    private var elapsed = 0
+    private var elapsed = 0.0
     private var due: Int
     private var later: ArraySlice<Int>
     private let interval: Int
@@ -43,7 +43,7 @@ struct NativePlayReporter {
         while !Task.isCancelled {
             try? await Task.sleep(for: tick)
             let progress = sample()
-            let gap = (ContinuousClock.now - sampled) / .seconds(1)
+            let gap = max(1, (ContinuousClock.now - sampled) / tick)
             sampled = .now
             if let flush = reporter.advance(to: progress, after: gap) {
                 await report.send(flush)
@@ -53,18 +53,18 @@ struct NativePlayReporter {
     }
 
     mutating func advance(to position: Double?, after gap: Double = 1) -> PlayReport.Flush? {
-        self.elapsed += 1
+        self.elapsed += gap
         if let position {
             if position < self.at || position > self.at + max(5, gap + 4) {
                 defer { (self.from, self.at) = (position, position) }
-                return self.at > self.from ? PlayReport.Flush(from: self.from, to: self.at, elapsed: self.elapsed, final: false) : nil
+                return self.at > self.from ? PlayReport.Flush(from: self.from, to: self.at, elapsed: Int(self.elapsed), final: false) : nil
             }
             self.at = position
-            guard self.elapsed >= self.due else { return nil }
+            guard self.elapsed >= Double(self.due) else { return nil }
             self.due = self.later.popFirst() ?? self.due + self.interval
         }
         guard position == nil || self.at > self.from else { return nil }
         defer { self.from = self.at }
-        return PlayReport.Flush(from: self.from, to: self.at, elapsed: self.elapsed, final: position == nil)
+        return PlayReport.Flush(from: self.from, to: self.at, elapsed: Int(self.elapsed), final: position == nil)
     }
 }

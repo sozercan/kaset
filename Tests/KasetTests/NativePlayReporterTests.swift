@@ -20,7 +20,7 @@ struct NativePlayReporterTests {
         #expect(slowStart.advance(to: 60) == PlayReport.Flush(from: 0, to: 9, elapsed: 2, final: false))
         #expect(slowStart.advance(to: nil) == PlayReport.Flush(from: 60, to: 60, elapsed: 3, final: true))
         var slowRequest = NativePlayReporter(start: 0, at: 10, schedule: [1], interval: 1)
-        #expect(slowRequest.advance(to: 17, after: 7) == PlayReport.Flush(from: 0, to: 17, elapsed: 1, final: false))
+        #expect(slowRequest.advance(to: 17, after: 7) == PlayReport.Flush(from: 0, to: 17, elapsed: 7, final: false))
     }
 
     @Test("A seek while the report is being opened is not counted as listening")
@@ -30,7 +30,21 @@ struct NativePlayReporterTests {
         await NativePlayReporter.run("a", tick: .milliseconds(1), begin: { _ in
             PlayReport(schedule: [1], interval: 1) { flushes.append($0) }
         }, sample: { positions.isEmpty ? nil : positions.removeFirst() })
-        #expect(flushes.first == PlayReport.Flush(from: 90, to: 91, elapsed: 1, final: false))
+        #expect(flushes.first.map { [$0.from, $0.to] } == [90, 91])
+    }
+
+    @Test("Listening keeps counting, on the server's schedule, while a report is slow")
+    func slowReport() async {
+        let start = ContinuousClock.now
+        var flushes: [PlayReport.Flush] = []
+        await NativePlayReporter.run("a", tick: .milliseconds(10), begin: { _ in
+            PlayReport(schedule: [1], interval: 1) {
+                flushes.append($0)
+                try? await Task.sleep(for: .milliseconds(80))
+            }
+        }, sample: { flushes.count < 3 ? (ContinuousClock.now - start) / .milliseconds(10) : nil })
+        #expect(flushes.count == 4 && zip(flushes, flushes.dropFirst()).allSatisfy { $0.to == $1.from })
+        #expect(flushes.last.map { $0.elapsed >= 16 } == true)
     }
 
     @Test("A heard track is reported until it is left")
