@@ -44,7 +44,7 @@ final class YTMusicTransport {
     let cache: APICache
     var brandIdProvider: (() -> String?)?
     var accountScopeProvider: (() -> String?)?
-    var accountSwitching: (() -> Bool)?
+    var accountVerified: (() -> Bool)?
     private let authService: AuthService
     private let webKitManager: WebKitManager
     private let session: URLSession
@@ -92,7 +92,7 @@ final class YTMusicTransport {
     }
 
     var playbackAccount: PlaybackAccount? {
-        guard self.authService.hasPersonalAccount, self.accountSwitching?() != true else { return nil }
+        guard self.authService.hasPersonalAccount, self.accountVerified?() != false else { return nil }
         return PlaybackAccount(identity: self.authService.accountIdentityGeneration, scope: self.cacheScope(authenticated: true))
     }
 

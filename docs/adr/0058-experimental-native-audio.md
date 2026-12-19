@@ -52,9 +52,14 @@ in the response, and once more when the track ends or is left. A move backwards
 or a jump of more than five seconds starts a new stretch, and a track that
 plays again is a new play. Kaset reads the timestamp from YouTube’s player script, at most once
 an hour, and downloads the script again only when its version changes. Guest
-mode sends none of these requests. Nothing is sent while an account switch is
-in progress, a change of account ends the report, and a
-denied request leaves the rest of the Music session intact.
+mode sends none of these requests. The stats requests carry only the session
+cookies, so Kaset sends them only while the WebKit session is verified for the
+selected account ([ADR-0023](0023-brand-account-history-session-switch.md)).
+Nothing is sent during an account switch or after a failed one. A track that
+starts while the session is being confirmed at launch waits for it, and one
+that starts before the account list has loaded is not reported. A change of
+account ends the report, and a denied request leaves the rest of the Music
+session intact.
 
 AVQueuePlayer owns decoding, buffering and audio output. Kaset retains control of
 the queue, playback intent and track identity. It prepares at most one next item.

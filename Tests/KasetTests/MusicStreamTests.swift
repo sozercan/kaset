@@ -220,7 +220,7 @@ extension MusicStreamTests {
         #expect(server.requests.allSatisfy { $0.headers["Authorization"] != nil && $0.headers["Cookie"] != nil })
     }
 
-    @Test("Plays are reported only for a signed-in account, to YouTube, and never during or after an account change")
+    @Test("Plays are reported only for a signed-in account, to YouTube, and never for an unverified or changed account")
     func playReportBoundary() async throws {
         let foreign: JSON = ["videostatsPlaybackUrl": ["baseUrl": "https://example.org/api/stats/playback"]]
         let server = InnerTubeServer { request in (200, ["playbackTracking": request.body["videoId"].string == "foreign" ? foreign : Self.tracking]) }
@@ -237,7 +237,7 @@ extension MusicStreamTests {
         #expect(server.requests.map(\.endpoint) == ["player"])
         client.accountScopeProvider = nil
         let report = try #require(await client.playReport(videoID: "song") { 20802 })
-        client.transport.accountSwitching = { true }
+        client.transport.accountVerified = { false }
         await report.send(PlayReport.Flush(from: 0, to: 10, elapsed: 10, final: false))
         #expect(try await client.playReport(videoID: "song") { 20802 } == nil)
         #expect(server.requests.map(\.endpoint) == ["player", "player", "/api/stats/playback"])
