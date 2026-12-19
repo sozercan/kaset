@@ -60,11 +60,11 @@ final class WebAudioDownloader: NSObject, WKScriptMessageHandler, WKNavigationDe
                                 handler.postMessage({type: 'END', duration: duration});
                             }
                         }, 400);
-                    } else if (duration > 0 && end > 0) {
-                        v.currentTime = Math.max(v.currentTime, end - 0.1);
+                    } else if (duration > 0 && end > 0 && !v.seeking && v.currentTime < end - 0.5) {
+                        v.currentTime = end - 0.1;
                     }
                 };
-                const timer = setInterval(advance, 200);
+                const timer = setInterval(advance, 400);
                 sb.addEventListener('updateend', advance);
             }
             return sb;
