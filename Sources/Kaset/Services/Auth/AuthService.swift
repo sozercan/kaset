@@ -7,7 +7,11 @@ import Observation
 final class AuthService {
     typealias State = AuthState
 
-    private(set) var phase: AuthPhase
+    private(set) var phase: AuthPhase {
+        didSet { self.onPhaseChange?(oldValue) }
+    }
+
+    @ObservationIgnored var onPhaseChange: (@MainActor (AuthPhase) -> Void)?
     private(set) var accountIdentityGeneration: UInt64 = 0
     private(set) var didSignOut = false
     private let statusCheck = SingleFlight<Void>()
@@ -191,15 +195,13 @@ final class AuthService {
         let sapisid = restore == .ready ? await self.webKitManager.getSAPISID() : nil
         guard !Task.isCancelled else { return }
         let next = AuthPhase.uiTest ?? self.phase.resolved(restore: restore, sapisid: sapisid)
-        guard let identity = self.sapisid, case .signedIn(identity, _) = next else {
-            if self.sapisid != nil {
-                await self.boundary?.drained()
-            }
-            guard !Task.isCancelled else { return }
-            self.applyIdentity(next, rotates: self.sapisid != nil)
+        guard let identity = self.sapisid, identity != next.sapisid else {
+            self.phase = next
             return
         }
-        self.phase = next
+        await self.boundary?.drained()
+        guard !Task.isCancelled else { return }
+        self.applyIdentity(next)
     }
 
     private func completeLogin(attempt: UUID, from: AuthPhase) async {
@@ -269,12 +271,10 @@ final class AuthService {
         await task.value
     }
 
-    private func applyIdentity(_ next: AuthPhase, rotates: Bool = true) {
-        if rotates {
-            self.accountIdentityGeneration = UInt64.random(in: 1 ... .max)
-            self.clearResponseCaches()
-        }
+    private func applyIdentity(_ next: AuthPhase) {
+        self.accountIdentityGeneration = UInt64.random(in: 1 ... .max)
         self.phase = next
+        self.clearResponseCaches()
     }
 
     private func clearResponseCaches() {

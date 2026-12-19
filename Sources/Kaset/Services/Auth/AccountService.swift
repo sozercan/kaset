@@ -40,6 +40,14 @@ final class AccountService {
         self.observedIdentity = authService.accountIdentityGeneration
         let isTesting = UITestConfig.isUITestMode || UITestConfig.isRunningUnitTests
         self.selection = AccountSelection(defaults: favoritesOwnerDefaults ?? (isTesting ? nil : .standard))
+        authService.onPhaseChange = { [weak self] previous in
+            guard let self else { return }
+            if self.observedIdentity != self.authService.accountIdentityGeneration {
+                self.reset()
+            } else if previous.hasPersonalAccount, !self.authService.hasPersonalAccount, self.verifiedAccountId != nil {
+                self.onVerificationLost?()
+            }
+        }
         authService.signOutPreparation = { [weak self] in
             await self?.prepareForReauthentication()
         }
@@ -75,7 +83,6 @@ final class AccountService {
 
     func fetchAccounts() async {
         guard self.authService.hasPersonalAccount, self.switchInFlight?.identity != self.authService.accountIdentityGeneration else { return }
-        self.authenticationIdentityDidChange()
         await self.fetchFlight.run { await self.loadAccounts() }
     }
 
@@ -101,16 +108,9 @@ final class AccountService {
 
     func prepareForReauthentication() async {
         await self.boundary?.drained()
-        self.authenticationIdentityDidChange()
         self.pinTask?.cancel()
         await self.pinTask?.value
         await self.navigator.cancel()
-    }
-
-    func authenticationIdentityDidChange() {
-        guard self.observedIdentity != self.authService.accountIdentityGeneration else { return }
-        SongLikeStatusManager.shared.invalidateSession()
-        self.reset()
     }
 
     func clearAccounts() {

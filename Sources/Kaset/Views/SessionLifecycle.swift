@@ -50,7 +50,6 @@ struct SessionLifecycle: ViewModifier {
     }
 
     private func authStateChanged(from old: AuthService.State, to new: AuthService.State) {
-        self.accounts.authenticationIdentityDidChange()
         switch new {
         case .initializing:
             break

@@ -67,7 +67,6 @@ final class AccountServiceTests {
         await services.account.fetchAccounts()
 
         services.auth.sessionExpired()
-        services.account.authenticationIdentityDidChange()
 
         #expect(services.account.accounts.isEmpty)
         #expect(!services.account.didCompleteAccountResolution)
@@ -312,7 +311,7 @@ extension AccountServiceTests {
             let entry = player.playingEntryID
 
             services.auth.sessionExpired()
-            services.account.authenticationIdentityDidChange()
+            #expect(services.account.verifiedAccountId == nil)
             #expect(audio.engine.items().isEmpty)
             #expect(player.binding.load?.startAt == position)
             try #require(await eventually { player.isPlaying && player.nativeAudio?.stream?.requiresAccount == false })
@@ -322,7 +321,6 @@ extension AccountServiceTests {
             try #require(await services.auth.prepareLogin())
             await services.auth.completeLoginIfReady()
             try #require(services.auth.hasPersonalAccount)
-            services.account.authenticationIdentityDidChange()
             player.session.reloadCurrentTrackForAuthDataStoreChange(usesCookieFreeDataStore: false)
             await services.account.fetchAccounts()
             await services.account.waitForSessionPin()
@@ -330,6 +328,18 @@ extension AccountServiceTests {
             player.session.reloadCurrentTrackForIdentitySwitch()
             #expect(await eventually { player.isPlaying && player.progress > position && player.nativeAudio?.stream?.requiresAccount == true })
             #expect(player.playingEntryID == entry)
+        }
+    }
+
+    @Test("Guest Mode releases account audio and keeps the account selection")
+    func guestModeDuringPlayback() async throws {
+        try await Self.withAccountPlayback(.smooth) { services, player, audio in
+            let incoming = try #require(audio.prepared?.incoming)
+            await services.auth.enterGuestMode()
+            #expect(services.account.currentAccount == Self.brand)
+            #expect(audio.engine.items().isEmpty)
+            #expect(incoming.items().isEmpty)
+            #expect(player.nativeAudio == nil)
         }
     }
 

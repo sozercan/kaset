@@ -54,8 +54,10 @@ for the rest of the signed-in session, even if the listener switches accounts
 and returns. Signing out and back in lets Kaset check again. Play history
 reports continue independently.
 
-When the session loses verification, Kaset cancels pending stream requests
-for quality settings above Low. It checks for cancellation before requesting
+Session expiry revokes account audio before the authentication service returns,
+even with no window open. Entering Guest Mode also revokes account audio but
+keeps the account selection. When verification ends, Kaset cancels pending
+stream requests for settings above Low. It checks for cancellation before requesting
 the file index. If the current or prepared track requires the account, Kaset
 removes both items and stops any incoming crossfade. A guest track can keep
 playing while Kaset replaces a pending request for the next track.

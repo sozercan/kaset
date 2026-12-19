@@ -15,8 +15,12 @@ struct PlaybackSessionStoreTests {
         return player
     }
 
-    @Test("Verification loss cancels a pending current track or prefetch without interrupting a playing guest track", arguments: ["a", "b"])
-    func revokePendingAudio(pending: String) async throws {
+    enum VerificationLoss: CaseIterable {
+        case expireDuringLoad, expireDuringPrefetch, enterGuestDuringPrefetch
+    }
+
+    @Test("Verification loss cancels a pending current track or prefetch without interrupting a playing guest track", arguments: VerificationLoss.allCases)
+    func revokePendingAudio(_ loss: VerificationLoss) async throws {
         let player = self.harness.player
         let url = try TestFixtures.makeSilentAudio(seconds: 10)
         defer {
@@ -24,11 +28,8 @@ struct PlaybackSessionStoreTests {
             self.harness.tearDown()
             try? FileManager.default.removeItem(at: url)
         }
-        let webKit = MockWebKitManager()
-        webKit.sapisidValue = "mock-sapisid"
-        let auth = AuthService(webKitManager: webKit)
-        await auth.checkLoginStatus()
-        player.setAuthService(auth)
+        let (auth, accounts) = try await self.verifiedPlayback()
+        let pending = loss == .expireDuringLoad ? "a" : "b"
         player.volume = 0
         player.transport.nativeQuality = { .auto }
         let gate = AsyncGate()
@@ -46,13 +47,36 @@ struct PlaybackSessionStoreTests {
         await player.playQueue(PlayerHarness.songs("a", "b"), startingAt: 0)
         try #require(await eventually(timeout: .seconds(5)) { started })
         let audio = try #require(player.nativeAudio)
-        auth.sessionExpired()
-        player.session.discardAccountAudio()
+        if loss == .enterGuestDuringPrefetch {
+            await auth.enterGuestMode()
+            #expect(auth.isGuestModeEnabled)
+            #expect(accounts.currentAccount != nil)
+        } else {
+            auth.sessionExpired()
+            #expect(accounts.verifiedAccountId == nil)
+        }
         await gate.open()
         #expect(await eventually { cancelled && player.isPlaying && player.nativeAudio?.prepared != nil })
         if pending == "b" {
             #expect(player.nativeAudio === audio)
         }
+    }
+
+    private func verifiedPlayback() async throws -> (AuthService, AccountService) {
+        let webKit = MockWebKitManager()
+        webKit.sapisidValue = "mock-sapisid"
+        let auth = AuthService(webKitManager: webKit)
+        await auth.checkLoginStatus()
+        let brand = MockUserAccountData.brandAccountWithSigninURL
+        self.harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [brand])
+        let accounts = AccountService(ytMusicClient: self.harness.client, authService: auth, webKitManager: webKit)
+        await accounts.fetchAccounts()
+        await accounts.waitForSessionPin()
+        try #require(accounts.verifiedAccountId == brand.id)
+        let player = self.harness.player
+        player.setAuthService(auth)
+        accounts.onVerificationLost = { [weak player] in player?.session.discardAccountAudio() }
+        return (auth, accounts)
     }
 
     @Test("A saved session restores queue, shuffle order, position, and stays deferred")
