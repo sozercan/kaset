@@ -47,9 +47,12 @@ stream at about 256 kbps (itag 141) from the signed-in Music player. Unless the
 quality setting is Low, Kaset asks that player for the track with the account
 and the current player script’s signature timestamp, under the same
 verified-session rule as play reports. It uses the response only when it lists
-the 256 kbps stream and no ads. A response with ads marks the account as
-ad-supported for the rest of the app run, and no further account requests are
-made for it. Every other outcome plays the guest stream.
+the 256 kbps stream and no ads. Otherwise, Kaset falls back to the guest stream.
+
+After a response with ads, Kaset skips Premium stream requests for that account
+for the rest of the signed-in session, even if the listener switches accounts
+and returns. Signing out and back in lets Kaset check again. Play history
+reports continue independently.
 
 When the session loses verification, Kaset immediately removes the native
 player's items if the current or prepared track requires that account. This
@@ -149,8 +152,8 @@ first native track of an app run starts two to four seconds later for a Premium
 account while the solver reads the player script. The loaded solver holds
 about 30 MB, after a brief peak near 200 MB. A new player script that the
 vendored solver cannot read returns Premium accounts to the guest bitrate
-until the solver is updated. A signed-in account without Premium makes one
-extra player request for each track until a response carries ads. A report
+until the solver is updated. For accounts without Premium, Kaset makes an extra
+player request per track until the first ad response in each session. A report
 that fails is not retried, so that play is missing from the history. The
 player script is about three megabytes. Web extensions cannot affect the
 native stream. Turning off the experiment returns playback to
