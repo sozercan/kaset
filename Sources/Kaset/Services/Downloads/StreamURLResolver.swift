@@ -114,6 +114,14 @@ struct StreamURLResolver: StreamURLResolving {
         videoId: String,
         preferHighQuality: Bool
     ) async throws -> ResolvedAudioStream {
+        do {
+            return try await WebStreamURLResolver().resolveAudioStream(videoId: videoId)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            DiagnosticsLogger.player.info("Web stream resolution fallback to InnerTube for \(videoId): \(error.localizedDescription)")
+        }
+
         var lastError: (any Error)?
         for profile in Self.profiles {
             do {

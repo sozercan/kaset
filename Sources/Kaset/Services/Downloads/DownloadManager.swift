@@ -249,7 +249,20 @@ final class DownloadManager {
     ) async throws -> Int64 {
         var request = URLRequest(url: url)
         request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
+        request.setValue("https://music.youtube.com", forHTTPHeaderField: "Origin")
+        request.setValue("https://music.youtube.com/", forHTTPHeaderField: "Referer")
         let (bytes, response) = try await self.urlSession.bytes(for: request)
+        if let http = response as? HTTPURLResponse, http.statusCode == 403 || http.statusCode == 416,
+           let expectedLength, expectedLength > 0
+        {
+            return try await self.downloadFileChunked(
+                from: url,
+                userAgent: userAgent,
+                totalBytes: expectedLength,
+                to: tempURL,
+                videoId: videoId
+            )
+        }
         if let http = response as? HTTPURLResponse, !(200 ... 299).contains(http.statusCode) {
             throw URLError(.badServerResponse)
         }
@@ -290,6 +303,46 @@ final class DownloadManager {
         }
         self.activeDownloads[videoId]?.progress = 1
         return receivedBytes
+    }
+
+    private func downloadFileChunked(
+        from url: URL,
+        userAgent: String,
+        totalBytes: Int64,
+        to tempURL: URL,
+        videoId: String
+    ) async throws -> Int64 {
+        if FileManager.default.fileExists(atPath: tempURL.path) {
+            try FileManager.default.removeItem(at: tempURL)
+        }
+        FileManager.default.createFile(atPath: tempURL.path, contents: nil)
+        let handle = try FileHandle(forWritingTo: tempURL)
+        defer { try? handle.close() }
+
+        let chunkSize: Int64 = 524_288
+        var offset: Int64 = 0
+        while offset < totalBytes {
+            try Task.checkCancellation()
+            let end = min(offset + chunkSize - 1, totalBytes - 1)
+            var request = URLRequest(url: url)
+            request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
+            request.setValue("https://music.youtube.com", forHTTPHeaderField: "Origin")
+            request.setValue("https://music.youtube.com/", forHTTPHeaderField: "Referer")
+            request.setValue("bytes=\(offset)-\(end)", forHTTPHeaderField: "Range")
+            let (data, response) = try await self.urlSession.data(for: request)
+            if let http = response as? HTTPURLResponse, !(200 ... 299).contains(http.statusCode) {
+                throw URLError(.badServerResponse)
+            }
+            guard !data.isEmpty else { break }
+            try handle.write(contentsOf: data)
+            offset += Int64(data.count)
+            self.activeDownloads[videoId]?.progress = min(1, Double(offset) / Double(totalBytes))
+        }
+        guard offset > 0 else {
+            throw URLError(.zeroByteResource)
+        }
+        self.activeDownloads[videoId]?.progress = 1
+        return offset
     }
 
     private func downloadArtwork(for song: Song) async -> String? {
