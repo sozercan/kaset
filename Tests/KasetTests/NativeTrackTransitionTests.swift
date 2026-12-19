@@ -40,7 +40,7 @@ struct NativeTrackTransitionTests {
         self.player.transport.resolveAudio = { id, _ in
             switch id {
             case "a": return TestFixtures.audioStream(url)
-            case "b": return NativeAudioStream(url: url, bitrate: 130_677, source: .account)
+            case "b": return NativeAudioStream(url: url, bitrate: 130_677)
             default: throw URLError(.resourceUnavailable)
             }
         }
@@ -54,7 +54,7 @@ struct NativeTrackTransitionTests {
         }
         await self.player.next()
         try #require(await eventually { audio.next?.status == .unavailable })
-        #expect(audio.stream == NativeAudioStream(url: url, bitrate: 130_677, source: .account))
+        #expect(audio.stream == NativeAudioStream(url: url, bitrate: 130_677))
         #expect(audio.stream?.format == "AAC · \(131.0.formatted()) kbps")
         #expect(self.player.binding.load?.webReason == nil)
         self.player.repeatMode = .one

@@ -28,26 +28,34 @@ struct NativeMusicPlaybackTests {
         self.harness.tearDown()
     }
 
-    @Test("A failed resolution falls back once, honoring a seek and pause while loading", arguments: [false, true])
-    func fallback(signedIn: Bool) async throws {
+    @Test("A failed resolution falls back once, honoring a seek and pause while loading")
+    func fallback() async throws {
         defer { self.finish() }
-        let server = InnerTubeServer { _ in (200, ["playabilityStatus": ["status": "LOGIN_REQUIRED"]]) }
-        let client = try await server.client(authenticated: signedIn)
-        self.player.transport.resolveAudio = { id, low in
-            try await client.audioStream(videoID: id, low: low) { _, _ in throw MusicStream.Failure.signInRequired }
-        }
+        self.player.transport.resolveAudio = { _, _ in throw MusicStream.Failure.signInRequired }
         await self.player.play(videoId: "a")
         let token = self.harness.load?.token
         self.player.transport.pause()
         await self.player.seek(to: 17)
         #expect(await eventually { self.harness.web.loads.count == 1 })
-        #expect(server.requests.map(\.endpoint) == (signedIn ? ["player"] : []))
         let load = try #require(self.harness.web.loads.first)
         #expect(load.webReason == .signInRequired)
         #expect(load.token != token)
         #expect(load.startAt == 17)
         #expect(!load.wantsPlayback)
         #expect(self.player.nativeAudio == nil)
+    }
+
+    @Test("A native play is reported once it is heard and closed when the track is left")
+    func reportsPlay() async throws {
+        defer { self.finish() }
+        let url = try TestFixtures.makeSilentAudio(seconds: 10)
+        var flushes: [PlayReport.Flush] = []
+        self.player.transport.resolveAudio = { _, _ in TestFixtures.audioStream(url) }
+        self.player.transport.reportPlay = { _ in PlayReport(schedule: [1], interval: 1) { flushes.append($0) } }
+        await self.player.play(videoId: "a")
+        #expect(await eventually(timeout: .seconds(6)) { flushes.contains { !$0.final && $0.to > $0.from } })
+        self.player.transport.stop()
+        #expect(await eventually(timeout: .seconds(3)) { flushes.count(where: \.final) == 1 })
     }
 
     @Test("WebKit fallback leaves the next queue entry eligible for native playback")
@@ -73,7 +81,6 @@ struct NativeMusicPlaybackTests {
         self.harness.end()
         try #require(await eventually(timeout: .seconds(5)) { self.player.nativeAudio != nil && self.player.isPlaying })
         #expect(self.player.binding.load?.webReason == nil)
-        #expect(self.player.nativeAudio?.stream?.source == .guest)
         #expect(resolved == ["a", "b"])
         #expect(self.player.currentTrack?.videoId == "b")
         #expect(self.harness.web.loads.count == 2)

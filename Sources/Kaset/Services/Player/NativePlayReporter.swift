@@ -1,0 +1,63 @@
+import Foundation
+
+struct PlayReport {
+    struct Flush: Equatable {
+        let from: Double
+        let to: Double
+        let elapsed: Int
+        let final: Bool
+    }
+
+    let schedule: [Int]
+    let interval: Int
+    let send: @MainActor (Flush) async -> Void
+}
+
+@MainActor
+struct NativePlayReporter {
+    typealias Begin = @MainActor (String) async -> PlayReport?
+    typealias Sample = @MainActor () -> Double?
+
+    private var from: Double
+    private var at: Double
+    private var elapsed = 0
+    private var due: Int
+    private var later: ArraySlice<Int>
+    private let interval: Int
+
+    init(start: Double, schedule: [Int], interval: Int) {
+        self.from = start
+        self.at = start
+        self.later = schedule.dropFirst()
+        self.due = schedule.first ?? interval
+        self.interval = interval
+    }
+
+    static func run(_ videoID: String, tick: Duration, begin: Begin, sample: Sample) async {
+        guard let start = sample(), let report = await begin(videoID) else { return }
+        var reporter = NativePlayReporter(start: start, schedule: report.schedule, interval: report.interval)
+        while !Task.isCancelled {
+            try? await Task.sleep(for: tick)
+            let progress = sample()
+            if let flush = reporter.advance(to: progress) {
+                await report.send(flush)
+            }
+            guard progress != nil else { return }
+        }
+    }
+
+    mutating func advance(to position: Double?) -> PlayReport.Flush? {
+        self.elapsed += 1
+        if let position {
+            if position < self.at || position > self.at + 5 {
+                self.from = position
+            }
+            self.at = position
+            guard self.elapsed >= self.due else { return nil }
+            self.due = self.later.popFirst() ?? self.due + self.interval
+        }
+        guard position == nil || self.at > self.from else { return nil }
+        defer { self.from = self.at }
+        return PlayReport.Flush(from: self.from, to: self.at, elapsed: self.elapsed, final: position == nil)
+    }
+}

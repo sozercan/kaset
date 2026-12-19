@@ -862,13 +862,36 @@ command always runs as a guest, mutes playback and omits media URLs.
 In a separate sample of five Music search audio tracks (`ATV`), guest playback
 required sign-in and exposed no formats. Availability can vary by track and network.
 
-**Music account probe, 2026-12-17.** After a guest `LOGIN_REQUIRED`, Native Audio
-can retry the same `videoId` with the active Music account before WebKit fallback.
-Run `swift run api-explorer audio-probe-signed-in <videoId>` to isolate this
-second request. The probe checks the server session before testing muted
-playback and seeking. With the app's `WEB_REMIX` version, the player request
-for `SwYN7mTi6HM` returned HTTP 200 but the server reported a guest session.
-The probe stopped there. A signed-in stream remains unverified in that environment.
+**Guest visitor ID, 2026-12-18.** After a few requests without `visitorData`,
+the `VISIONOS` request returned `LOGIN_REQUIRED` ("Sign in to confirm you’re not
+a bot") for every tested track. The same requests with the `visitorData` from
+any earlier `responseContext`, sent in the client context and as
+`X-Goog-Visitor-Id`, returned `OK`. This explains the earlier sample of five
+audio tracks that required sign-in.
+
+**File and HLS delivery, 2026-12-18.** For two of six fresh visitor IDs, every
+direct file URL answered HTTP 403 to byte ranges past the first mebibyte, on
+each of six tracks. The other four IDs served every range. The response also
+carries `streamingData.hlsManifestUrl`. Its audio groups `234` (AAC-LC) and
+`233` (HE-AAC) played and seeked in AVFoundation for all eleven tested tracks,
+including a one-hour track. Files of 13 to 25 MB failed to start or reported
+twice their length in four of six cases. A dubbed video lists each format once
+for each language. The original has `acont=original` in `xtags`.
+Run `swift run api-explorer audio-probe-hls <videoId>` to test the segments.
+
+**Music account probe, 2026-12-18.** A signed-in `WEB_REMIX` player request
+without `playbackContext.contentPlaybackContext.signatureTimestamp` returned
+three top-level keys and no `streamingData` or `playbackTracking`. With the
+timestamp from the current player script (`signatureTimestamp:20802` in
+`base.js`) it returned `OK`, a signed-in session, and AAC at 130,677 and
+258,454 bits/s. Every format had a `signatureCipher` and no `url`, so
+AVFoundation cannot play them. `playbackTracking` gave
+`videostatsPlaybackUrl` and `videostatsWatchtimeUrl` on `s.youtube.com`,
+`videostatsScheduledFlushWalltimeSeconds` of 10, 20 and 30, and a default
+interval of 40. A signed-in `VISIONOS` request with cookies returned HTTP 400.
+Run `swift run api-explorer play-report-probe <videoId>` to repeat the check.
+It reports no play. The stats requests themselves were not sent during
+discovery, because they change the account’s history.
 
 **Historical response example**: The 2024 probe included streaming data. On
 2026-07-01, guest Music and YouTube requests instead returned `UNPLAYABLE`

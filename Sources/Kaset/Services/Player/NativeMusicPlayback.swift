@@ -17,6 +17,7 @@ final class NativeMusicPlayback: MusicOutput {
     private let resolve: Resolver
     let low: Bool
     var stallTimeout: Duration = .seconds(10)
+    var reportTick: Duration = .seconds(1)
     private var resolution: Task<Void, Never>?
     private var seeking: Task<Void, Never>?
     private var playback: Task<Void, Never>?
@@ -27,6 +28,7 @@ final class NativeMusicPlayback: MusicOutput {
     private(set) var prepared: NativeNextTrack?
     private var lastMovement = ContinuousClock.now
     private var lastPosition: TimeInterval = 0
+    private var reported: String?
 
     init(player: PlayerService, low: Bool, resolve: @escaping Resolver) {
         self.player = player
@@ -267,6 +269,17 @@ extension NativeMusicPlayback {
         }
     }
 
+    private func report(_ load: MusicWebLoad) {
+        guard self.reported != load.token, let begin = self.player?.transport.reportPlay else { return }
+        self.reported = load.token
+        Task { [weak self, tick = self.reportTick] in
+            await NativePlayReporter.run(load.videoId, tick: tick, begin: begin) {
+                guard let self, self.isCurrent(load) else { return nil }
+                return self.player?.progress
+            }
+        }
+    }
+
     private func observeProgress(_ load: MusicWebLoad) {
         self.playback?.cancel()
         self.playback = Task { [weak self] in
@@ -325,6 +338,7 @@ extension NativeMusicPlayback {
         let playing = status == .playing && load.wantsPlayback
         if playing {
             self.prepared?.playIfNeeded(remaining: duration - position, duration: duration)
+            self.report(load)
         }
         if position != self.lastPosition {
             self.lastPosition = position

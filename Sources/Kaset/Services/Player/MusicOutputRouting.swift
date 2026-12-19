@@ -93,3 +93,21 @@ extension PlayerService {
         }
     }
 }
+
+extension MusicTransport {
+    func stopNativeAudio() {
+        self.player.nativeAudio?.stop()
+        self.player.nativeAudio = nil
+    }
+
+    func fallbackToWeb(_ reason: WebPlaybackReason) {
+        guard self.player.nativeAudio != nil, let load = self.player.binding.load else { return }
+        let ended = self.player.state == .ended
+        if ended, self.player.webSync.pendingAirPlayPicker == nil {
+            self.stopNativeAudio()
+            self.player.binding = .deferred(resumeAt: 0)
+            return
+        }
+        self.reload(at: ended ? 0 : self.player.progress, playing: load.wantsPlayback, webReason: reason)
+    }
+}

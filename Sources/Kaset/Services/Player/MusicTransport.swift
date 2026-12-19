@@ -8,10 +8,11 @@ final class MusicTransport {
         let episode: ArtistEpisode?
     }
 
-    private unowned let player: PlayerService
+    unowned let player: PlayerService
     var nativeQuality: () -> SettingsManager.PlaybackAudioQuality? = { nil }
     var nativeTransition: () -> NativeTrackTransition = { .gapless }
     var resolveAudio: NativeMusicPlayback.Resolver = YTMusicClient.guestAudioStream
+    var reportPlay: NativePlayReporter.Begin = { _ in nil }
     private var backStack: [UUID] = []
     private var metadataTask: Task<Void, Never>?
     private var playNextIntent: MusicPlaybackIntent?
@@ -378,23 +379,5 @@ private extension MusicTransport {
             }
         }
         player.session.save()
-    }
-}
-
-extension MusicTransport {
-    func stopNativeAudio() {
-        self.player.nativeAudio?.stop()
-        self.player.nativeAudio = nil
-    }
-
-    func fallbackToWeb(_ reason: WebPlaybackReason) {
-        guard self.player.nativeAudio != nil, let load = self.player.binding.load else { return }
-        let ended = self.player.state == .ended
-        if ended, self.player.webSync.pendingAirPlayPicker == nil {
-            self.stopNativeAudio()
-            self.player.binding = .deferred(resumeAt: 0)
-            return
-        }
-        self.reload(at: ended ? 0 : self.player.progress, playing: load.wantsPlayback, webReason: reason)
     }
 }

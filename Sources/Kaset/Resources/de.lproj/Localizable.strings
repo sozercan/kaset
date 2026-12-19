@@ -745,9 +745,6 @@
 "Uses your account when YouTube requires sign-in for AAC playback. The equalizer and unsupported tracks use WebKit." = "Verwendet deinen Account, wenn YouTube für die AAC-Wiedergabe eine Anmeldung verlangt. Bei aktivem Equalizer und für nicht unterstützte Titel wird WebKit verwendet.";
 "Playback Details" = "Wiedergabedetails";
 "Playback engine" = "Wiedergabe-Engine";
-"Source" = "Quelle";
-"Guest request" = "Gastanfrage";
-"Account request" = "Anfrage mit Konto";
 "Ready" = "Bereit";
 "Why WebKit?" = "Warum WebKit?";
 "Playback settings" = "Wiedergabeeinstellungen";

@@ -745,9 +745,6 @@
 "Uses your account when YouTube requires sign-in for AAC playback. The equalizer and unsupported tracks use WebKit." = "Використовує ваш обліковий запис, якщо YouTube вимагає входу для відтворення AAC. Для еквалайзера й непідтримуваних композицій використовується WebKit.";
 "Playback Details" = "Відомості про відтворення";
 "Playback engine" = "Рушій відтворення";
-"Source" = "Джерело";
-"Guest request" = "Гостьовий запит";
-"Account request" = "Запит через обліковий запис";
 "Ready" = "Готово";
 "Why WebKit?" = "Чому WebKit?";
 "Playback settings" = "Параметри відтворення";

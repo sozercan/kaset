@@ -15,22 +15,44 @@ without changing the default or depending on a separate media runtime.
 Enable **Native Audio (Experimental)** in Settings → Music → Audio. WebKit remains
 the default. During playback, open **Playback Details** from the waveform or globe
 in the player bar, the badge in Now Playing, or Music settings. The details show
-the selected AAC bitrate and request type, or the reason WebKit took over. An
-account request identifies the request path and does not confirm Premium access.
+the selected AAC bitrate, or the reason WebKit took over.
 The next track’s readiness and transition are separate from the current stream.
 Its details take over when the transport promotes that queue entry.
 
-Kaset first requests each track as a guest in an ephemeral session. If YouTube
-returns `LOGIN_REQUIRED` and the listener is signed in, Kaset retries once through
-the Music API client with the selected account. This applies to both playback
-and preparation of the next track. Guest mode never uses the account. A change
-of account invalidates the lookup, and a denied player request leaves the rest
-of the Music session intact.
+Kaset requests each track as a guest in an ephemeral session, for both playback
+and preparation of the next track. The request carries the anonymous visitor ID
+that YouTube issued in an earlier response. Kaset keeps that ID in memory for
+the app run. Without one, YouTube answers most requests with a sign-in
+challenge. After such a challenge Kaset replaces the ID once and tries again.
+A track that still requires sign-in plays in WebKit. The signed-in Music player
+returns only ciphered streams, which AVFoundation cannot play, so Kaset does
+not request streams with the account.
 
-Both paths require a direct HTTPS AAC stream for the requested recording.
-Low selects the lowest bitrate and the other settings select the highest
-available AAC bitrate. Kaset passes only the stream URL to AVFoundation.
-It excludes player responses from the API cache and URLs from the saved queue.
+Kaset requires an HTTPS AAC stream for the requested recording. Low selects the
+lowest average bitrate and the other settings select the highest. A video with
+dubbed audio plays its original track, or its default track when none is marked
+original. Kaset passes only the stream URL to AVFoundation. It excludes player
+responses from the API cache and URLs from the saved queue.
+
+YouTube serves each AAC stream as one file and as HLS segments. Kaset plays the
+file by default. For some visitor IDs YouTube refuses the file past the first
+mebibyte. Kaset checks this once for each visitor ID with a one-byte request
+and plays the segments when the file is refused. Files over ten mebibytes also
+play as segments, because AVFoundation failed to start several of them or
+reported twice their length.
+
+### Play history
+
+When a personal account is signed in, Kaset reports each native play as the web
+player does, so the track reaches the listening history and recommendations.
+Once the track is heard, Kaset asks the Music player for the track with the
+account and the current player script’s signature timestamp, then opens the
+playback address in that response. It reports the time listened on the schedule
+in the response, and once more when the track is left. A seek starts a new
+stretch. Kaset reads the timestamp from YouTube’s player script, at most once
+an hour, and downloads the script again only when its version changes. Guest
+mode sends none of these requests. A change of account ends the report, and a
+denied request leaves the rest of the Music session intact.
 
 AVQueuePlayer owns decoding, buffering and audio output. Kaset retains control of
 the queue, playback intent and track identity. It prepares at most one next item.
@@ -74,14 +96,17 @@ The regular YouTube player is unchanged.
 
 ## Consequences
 
-YouTube can associate signed-in player requests with the account, including
-requests for the next track. Native playback sends no watch-time updates.
-Signing in does not guarantee a playable stream or Premium quality. Web extensions
+YouTube can link the guest requests of one app run through the visitor ID, and
+associates the play reports with the account. Native playback stays at the
+guest bitrate for Premium accounts. A report that fails is not retried, so that
+play is missing from the history. The player script is about three megabytes.
+Web extensions
 cannot affect the native stream. Turning off the experiment returns playback to
 WebKit. YouTube can change stream availability independently of the installed app.
 
 Run `swift run api-explorer audio-probe dQw4w9WgXcQ` to exercise muted guest
-playback and seeking. Use `swift run api-explorer audio-probe-signed-in <videoId>`
-to check the signed-in request independently. The offline tests use temporary
+playback and seeking, and `audio-probe-hls` for the same track as segments. Use
+`swift run api-explorer play-report-probe <videoId>` to check the signed-in
+reporting addresses without reporting a play. The offline tests use temporary
 silent WAV files and the real AVFoundation player to cover playback and queue
 transitions.

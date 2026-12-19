@@ -48,9 +48,6 @@ struct PlaybackDetails: View {
             self.row("Playback engine", audio == nil ? "WebKit" : "AVFoundation")
             if let audio {
                 self.row("Audio", audio.stream?.format ?? String(localized: "Loading…"))
-                if let source = audio.stream?.source {
-                    self.row("Source", String(localized: source == .guest ? "Guest request" : "Account request"))
-                }
                 self.row("Playback Audio Quality", SettingsManager.shared.playbackAudioQuality.displayName)
                 if let next = audio.next {
                     Divider()

@@ -744,9 +744,6 @@
 "Uses your account when YouTube requires sign-in for AAC playback. The equalizer and unsupported tracks use WebKit." = "當 YouTube 要求登入才能播放 AAC 音訊時，會使用你的帳號。啟用等化器或播放不支援的曲目時使用 WebKit。";
 "Playback Details" = "播放詳細資訊";
 "Playback engine" = "播放引擎";
-"Source" = "來源";
-"Guest request" = "訪客請求";
-"Account request" = "帳號請求";
 "Ready" = "已就緒";
 "Why WebKit?" = "為何使用 WebKit？";
 "Playback settings" = "播放設定";

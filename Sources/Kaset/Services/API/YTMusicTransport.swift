@@ -95,13 +95,28 @@ final class YTMusicTransport {
         return PlaybackAccount(identity: self.authService.accountIdentityGeneration, scope: self.cacheScope(authenticated: true))
     }
 
-    func player(videoID: String, account: PlaybackAccount) async throws -> JSON {
+    func player(videoID: String, account: PlaybackAccount, signatureTimestamp: Int) async throws -> JSON {
         try Task.checkCancellation()
         guard self.playbackAccount == account else { throw CancellationError() }
         let headers = try await self.authHeaders()
         let credentials = Credentials(headers: headers, identity: account.identity, allowGuest: false)
-        let body: JSON = ["videoId": .string(videoID), "context": self.context(authenticated: true)]
+        let body: JSON = [
+            "videoId": .string(videoID), "context": self.context(authenticated: true),
+            "playbackContext": ["contentPlaybackContext": ["signatureTimestamp": .number(Double(signatureTimestamp))]],
+        ]
         return try await self.perform("player", body: body, credentials: credentials, playbackAccount: account)
+    }
+
+    func ping(_ url: URL, account: PlaybackAccount) async throws {
+        guard self.playbackAccount == account else { throw CancellationError() }
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 6)
+        request.allHTTPHeaderFields = try await self.authHeaders()
+        guard self.playbackAccount == account else { throw CancellationError() }
+        switch await Self.fetch(request, session: self.session) {
+        case .success(.json): return
+        case let .success(.status(status)): throw YTMusicError.apiError(message: "HTTP \(status)", code: status)
+        case let .failure(error): throw YTMusicError.networkError(underlying: error)
+        }
     }
 
     func cacheScope(authenticated: Bool) -> String {

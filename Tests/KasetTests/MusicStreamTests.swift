@@ -1,5 +1,6 @@
 import Foundation
 import MusicStream
+import Synchronization
 import Testing
 @testable import Kaset
 
@@ -14,15 +15,20 @@ struct MusicStreamTests {
 
     @Test("The guest client sends no credentials and chooses only direct AAC for the requested track")
     func streams() throws {
-        let request = try MusicStream.request(videoID: "song")
+        let request = try MusicStream.request(videoID: "song", visitor: "mock-visitor")
         #expect(!request.httpShouldHandleCookies)
         #expect(request.value(forHTTPHeaderField: "Cookie") == nil)
         #expect(request.value(forHTTPHeaderField: "Authorization") == nil)
+        #expect(request.value(forHTTPHeaderField: "X-Goog-Visitor-Id") == "mock-visitor")
+        let body = try JSON(data: #require(request.httpBody))
+        #expect(body["context", "client", "visitorData"].string == "mock-visitor")
+        #expect(body["contentCheckOk"].bool == true && body["racyCheckOk"].bool == true)
+        #expect(try MusicStream.request(videoID: "song").value(forHTTPHeaderField: "X-Goog-Visitor-Id") == nil)
         let mime: JSON = "audio/mp4; codecs=\"mp4a.40.2\""
         let url: JSON = "https://example.googlevideo.com/test"
         let formats: JSON = [
             ["mimeType": mime, "url": url, "bitrate": 50],
-            ["mimeType": mime, "url": url, "bitrate": 130],
+            ["mimeType": mime, "url": url, "bitrate": 140, "averageBitrate": 130],
             ["mimeType": mime, "url": "https://example.org/test", "bitrate": 256],
             ["mimeType": mime, "url": url, "drmFamilies": ["mock"], "bitrate": 320],
             ["mimeType": "audio/webm", "url": url, "bitrate": 180],
@@ -62,72 +68,171 @@ struct MusicStreamTests {
     }
 }
 
+extension MusicStreamTests {
+    static let mime: JSON = "audio/mp4; codecs=\"mp4a.40.2\""
+
+    static func response(_ formats: JSON, manifest: JSON = .null, visitor: JSON = "mock-visitor") -> JSON {
+        [
+            "playabilityStatus": ["status": "OK"], "videoDetails": ["videoId": "song", "isLiveContent": false],
+            "streamingData": ["adaptiveFormats": formats, "hlsManifestUrl": manifest], "responseContext": ["visitorData": visitor],
+        ]
+    }
+
+    static let tracking: JSON = [
+        "videostatsPlaybackUrl": ["baseUrl": "https://s.youtube.com/api/stats/playback?docid=song"],
+        "videostatsWatchtimeUrl": ["baseUrl": "https://s.youtube.com/api/stats/watchtime?docid=song"],
+        "videostatsScheduledFlushWalltimeSeconds": [10, 20, 30], "videostatsDefaultFlushIntervalSeconds": 40,
+    ]
+
+    static func xtags(_ content: String) -> JSON {
+        let data = Data("\n\u{11}\n\u{5}acont\u{12}\(UnicodeScalar(UInt8(content.utf8.count)))\(content)".utf8)
+        return .string(data.base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_"))
+    }
+
+    @Test("A dubbed video plays its original audio, then its default track, whatever the bitrates")
+    func originalTrack() throws {
+        let dub: JSON = [
+            "mimeType": Self.mime, "url": "https://example.googlevideo.com/dub", "bitrate": 132,
+            "audioTrack": ["id": "de.3", "audioIsDefault": false], "xtags": Self.xtags("dubbed"),
+        ]
+        let preferred: JSON = [
+            "mimeType": Self.mime, "url": "https://example.googlevideo.com/default", "bitrate": 131,
+            "audioTrack": ["id": "en.3", "audioIsDefault": true], "xtags": Self.xtags("dubbed-auto"),
+        ]
+        let original: JSON = [
+            "mimeType": Self.mime, "url": "https://example.googlevideo.com/original", "bitrate": 130,
+            "audioTrack": ["id": "ja.4", "audioIsDefault": false], "xtags": Self.xtags("original"),
+        ]
+        let all = try MusicStream.parse(Self.response([dub, preferred, original]).data(), videoID: "song", low: false)
+        #expect(all.url.lastPathComponent == "original")
+        let dubs = try MusicStream.parse(Self.response([dub, preferred]).data(), videoID: "song", low: false)
+        #expect(dubs.url.lastPathComponent == "default")
+    }
+
+    @Test("A flagged visitor is replaced once before sign-in is reported")
+    func visitorRetry() async throws {
+        let visitors = Mutex<[String]>([])
+        let session = MockURLProtocol.makeMockSession { request in
+            let sent = request.value(forHTTPHeaderField: "X-Goog-Visitor-Id")
+            let count = visitors.withLock { $0.append(sent ?? "none")
+                return $0.count
+            }
+            let url = try #require(request.url)
+            let response = try #require(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil))
+            let formats: JSON = [["mimeType": Self.mime, "url": "https://example.googlevideo.com/a", "bitrate": 130]]
+            let blocked: JSON = ["playabilityStatus": ["status": "LOGIN_REQUIRED"], "responseContext": ["visitorData": .string("visitor-\(count)")]]
+            return try (response, (sent == "visitor-1" || sent == "visitor-4" ? Self.response(formats, visitor: .string(sent ?? "")) : blocked).data())
+        }
+        defer { MockURLProtocol.reset(session: session) }
+        let guest = MusicStream.Guest(session: session)
+        #expect(try await guest.resolve(videoID: "song", low: false).bitrate == 130)
+        #expect(visitors.withLock { $0 } == ["none", "visitor-1"])
+        #expect(try await guest.resolve(videoID: "song", low: false).bitrate == 130)
+        #expect(visitors.withLock { $0 } == ["none", "visitor-1", "visitor-1"])
+        visitors.withLock { $0 = [] }
+        let refused = MusicStream.Guest(session: MockURLProtocol.makeMockSession { request in
+            let url = try #require(request.url)
+            let response = try #require(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil))
+            return try (response, JSON.object(["playabilityStatus": ["status": "LOGIN_REQUIRED"]]).data())
+        })
+        await #expect(throws: MusicStream.Failure.signInRequired) { try await refused.resolve(videoID: "song", low: false) }
+    }
+
+    @Test("Refused or long files play as HLS segments of the selected track", arguments: [403, 206])
+    func delivery(rangeStatus: Int) async throws {
+        let playlist = """
+        #EXT-X-MEDIA:URI="https://manifest.googlevideo.com/low",TYPE=AUDIO,GROUP-ID="233",NAME="Default"
+        #EXT-X-MEDIA:URI="https://manifest.googlevideo.com/dub",TYPE=AUDIO,GROUP-ID="234",YT-EXT-AUDIO-CONTENT-ID="de.3"
+        #EXT-X-MEDIA:URI="https://manifest.googlevideo.com/own",TYPE=AUDIO,GROUP-ID="234",YT-EXT-AUDIO-CONTENT-ID="en.4"
+        #EXT-X-MEDIA:URI="https://example.org/other",TYPE=AUDIO,GROUP-ID="235"
+        """
+        let ranges = Mutex<[String]>([])
+        let session = MockURLProtocol.makeMockSession { request in
+            let url = try #require(request.url)
+            let range = request.value(forHTTPHeaderField: "Range")
+            ranges.withLock { $0 += range.map { [$0] } ?? [] }
+            let status = range == nil ? 200 : rangeStatus
+            let response = try #require(HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil))
+            guard request.httpMethod == "POST" else { return (response, Data(playlist.utf8)) }
+            let long = try JSON(data: InnerTubeServer.body(request))["videoId"].string == "long"
+            let format: JSON = [
+                "mimeType": Self.mime, "url": "https://example.googlevideo.com/file", "bitrate": 130,
+                "contentLength": long ? "20000000" : "3000000", "audioTrack": ["id": "en.4", "audioIsDefault": true],
+            ]
+            var body = Self.response([format], manifest: "https://manifest.googlevideo.com/variants").object
+            body["videoDetails"] = ["videoId": long ? "long" : "song", "isLiveContent": false]
+            return try (response, JSON.object(body).data())
+        }
+        defer { MockURLProtocol.reset(session: session) }
+        let guest = MusicStream.Guest(session: session)
+        let refused = rangeStatus == 403
+        for _ in 0 ..< 2 {
+            #expect(try await guest.resolve(videoID: "song", low: false).url.lastPathComponent == (refused ? "own" : "file"))
+        }
+        #expect(ranges.withLock { $0 } == ["bytes=2999999-2999999"])
+        #expect(try await guest.resolve(videoID: "long", low: false).url.lastPathComponent == "own")
+        #expect(try await guest.resolve(videoID: "song", low: true, delivery: .segments).url.lastPathComponent == "low")
+        #expect(MusicStream.rendition(playlist, low: false, track: nil)?.lastPathComponent == "dub")
+        #expect(MusicStream.rendition("#EXT-X-MEDIA:URI=\"https://example.org/a\",TYPE=AUDIO,GROUP-ID=\"234\"", low: false, track: nil) == nil)
+    }
+
+    @Test("The signature timestamp is read once for each player version")
+    func signatureTimestamp() async throws {
+        let paths = Mutex<[String]>([])
+        let session = MockURLProtocol.makeMockSession { request in
+            let url = try #require(request.url)
+            paths.withLock { $0.append(url.path) }
+            let response = try #require(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil))
+            let frame = "var scriptUrl = 'https:\\/\\/www.youtube.com\\/s\\/player\\/0a1b2c3d\\/www-widgetapi.vflset\\/www-widgetapi.js';"
+            return (response, Data((url.path == "/iframe_api" ? frame : "a={b:1,signatureTimestamp:20802,c:2}").utf8))
+        }
+        defer { MockURLProtocol.reset(session: session) }
+        let script = MusicStream.PlayerScript(session: session)
+        #expect(try await script.signatureTimestamp() == 20802)
+        #expect(try await script.signatureTimestamp() == 20802)
+        #expect(paths.withLock { $0 } == ["/iframe_api", "/s/player/0a1b2c3d/player_ias.vflset/en_US/base.js"])
+    }
+}
+
 @MainActor
 extension MusicStreamTests {
-    private static func loginRequired(_: String, _: Bool) async throws -> NativeAudioStream {
-        throw MusicStream.Failure.signInRequired
-    }
-
-    @Test("Only a login challenge retries with the selected Music account and requested audio quality")
-    func authenticatedAudio() async throws {
-        let server = InnerTubeServer { _ in
-            let mime: JSON = "audio/mp4; codecs=\"mp4a.40.2\""
-            return (200, [
-                "playabilityStatus": ["status": "OK"],
-                "videoDetails": ["videoId": "song", "isLiveContent": false],
-                "streamingData": ["adaptiveFormats": [
-                    ["mimeType": mime, "url": "https://example.googlevideo.com/low", "bitrate": 50],
-                    ["mimeType": mime, "url": "https://example.googlevideo.com/high", "bitrate": 130],
-                ]],
-            ])
-        }
+    @Test("A native play is reported to the selected Music account as the web player reports it")
+    func playReport() async throws {
+        let server = InnerTubeServer { _ in (200, ["playbackTracking": Self.tracking]) }
         let client = try await server.client(authenticated: true)
         client.brandIdProvider = { "test-brand" }
-        let low = try await client.audioStream(videoID: "song", low: true, guest: Self.loginRequired)
-        let high = try await client.audioStream(videoID: "song", low: false, guest: Self.loginRequired)
-        #expect(low.bitrate == 50 && high.bitrate == 130)
-        #expect(low.source == .account && high.source == .account)
-        #expect(low.url.lastPathComponent == "low" && high.url.lastPathComponent == "high")
-        #expect(server.requests.map(\.endpoint) == ["player", "player"])
-        let request = try #require(server.requests.first)
-        #expect(request.body["videoId"].string == "song")
-        #expect(request.body["context", "client", "clientName"].string == "WEB_REMIX")
-        #expect(request.body["context", "user", "onBehalfOfUser"].string == "test-brand")
-        let authenticated = request.headers["Authorization"] != nil && request.headers["Cookie"] != nil
-        #expect(authenticated)
-        await #expect(throws: MusicStream.Failure.unavailable) {
-            try await client.audioStream(videoID: "other", low: false, guest: Self.loginRequired)
-        }
+        let report = try #require(await client.playReport(videoID: "song") { 20802 })
+        #expect(report.schedule == [10, 20, 30] && report.interval == 40)
+        await report.send(PlayReport.Flush(from: 1.5, to: 11.25, elapsed: 10, final: false))
+        await report.send(PlayReport.Flush(from: 11.25, to: 12, elapsed: 11, final: true))
+        #expect(server.requests.map(\.endpoint) == ["player", "/api/stats/playback", "/api/stats/watchtime", "/api/stats/watchtime"])
+        let player = try #require(server.requests.first)
+        #expect(player.body["videoId"].string == "song")
+        #expect(player.body["playbackContext", "contentPlaybackContext", "signatureTimestamp"].int == 20802)
+        #expect(player.body["context", "user", "onBehalfOfUser"].string == "test-brand")
+        let queries = server.requests.dropFirst().map(\.query)
+        #expect(queries.allSatisfy { $0["docid"] == "song" && $0["ver"] == "2" && $0["c"] == "WEB_REMIX" && $0["cpn"]?.count == 16 })
+        #expect(Set(queries.compactMap { $0["cpn"] }).count == 1)
+        #expect(queries[1]["st"] == "1.500" && queries[1]["et"] == "11.250" && queries[1]["rt"] == "10" && queries[1]["state"] == "playing")
+        #expect(queries[1]["final"] == nil && queries[2]["final"] == "1" && queries[2]["state"] == "paused")
+        #expect(server.requests.allSatisfy { $0.headers["Authorization"] != nil && $0.headers["Cookie"] != nil })
     }
 
-    @Test("Guest success and unsupported streams never use the account")
-    func noUnnecessaryRetry() async throws {
-        let server = InnerTubeServer { _ in (200, [:]) }
+    @Test("Plays are reported only for a signed-in account, to YouTube, and never after the account changes")
+    func playReportBoundary() async throws {
+        let foreign: JSON = ["videostatsPlaybackUrl": ["baseUrl": "https://example.org/api/stats/playback"]]
+        let server = InnerTubeServer { request in (200, ["playbackTracking": request.body["videoId"].string == "foreign" ? foreign : Self.tracking]) }
+        #expect(try await server.client().playReport(videoID: "song") { 20802 } == nil)
         let client = try await server.client(authenticated: true)
-        let guest = URL(fileURLWithPath: "/guest")
-        let stream = try await client.audioStream(videoID: "song", low: false) { _, _ in TestFixtures.audioStream(guest) }
-        #expect(stream == TestFixtures.audioStream(guest))
-        await #expect(throws: MusicStream.Failure.unavailable) {
-            try await client.audioStream(videoID: "song", low: false) { _, _ in throw MusicStream.Failure.unavailable }
-        }
-        #expect(server.requests.isEmpty)
-    }
-
-    @Test("An absent or changed account prevents a signed-in player request")
-    func accountBoundary() async throws {
-        let server = InnerTubeServer { _ in (200, [:]) }
-        let signedOut = try await server.client()
-        await #expect(throws: MusicStream.Failure.signInRequired) {
-            try await signedOut.audioStream(videoID: "song", low: false, guest: Self.loginRequired)
-        }
-        let client = try await server.client(authenticated: true)
+        await #expect(throws: YTMusicError.self) { try await client.playReport(videoID: "foreign") { 20802 } }
+        #expect(server.requests.map(\.endpoint) == ["player"])
         await #expect(throws: CancellationError.self) {
-            try await client.audioStream(videoID: "song", low: false) { _, _ in
+            try await client.playReport(videoID: "song") {
                 client.accountScopeProvider = { "different-account" }
-                throw MusicStream.Failure.signInRequired
+                return 20802
             }
         }
-        #expect(server.requests.isEmpty)
+        #expect(server.requests.map(\.endpoint) == ["player"])
     }
 
     @Test("A denied player request does not expire a working Music session", arguments: [401, 403])
@@ -136,7 +241,7 @@ extension MusicStreamTests {
         let client = try await server.client(authenticated: true)
         let account = try #require(client.transport.playbackAccount)
         do {
-            _ = try await client.audioStream(videoID: "song", low: false, guest: Self.loginRequired)
+            _ = try await client.playReport(videoID: "song") { 20802 }
             Issue.record("Expected a rejected player request")
         } catch YTMusicError.authExpired {
             #expect(client.transport.playbackAccount == account)

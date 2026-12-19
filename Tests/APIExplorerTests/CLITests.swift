@@ -19,8 +19,9 @@ struct CLITests {
         #expect(try self.command("continuation", "mock-token") == .continuation(token: "mock-token", endpoint: "browse"))
         #expect(try self.command("continuation", "mock-token", "next") == .continuation(token: "mock-token", endpoint: "next"))
         #expect(try self.command("discover", "help") == .discoverHelp)
-        #expect(try self.command("audio-probe", "test") == .audioProbe(videoID: "test"))
-        #expect(try self.command("audio-probe-signed-in", "test") == .signedInAudioProbe(videoID: "test"))
+        #expect(try self.command("audio-probe", "test") == .audioProbe(videoID: "test", segments: false))
+        #expect(try self.command("audio-probe-hls", "test") == .audioProbe(videoID: "test", segments: true))
+        #expect(try self.command("play-report-probe", "test") == .playReportProbe(videoID: "test"))
         #expect(try self.command("signin-probe", "brand", "2") == .signinProbe(brand: "brand", authUser: 2, next: nil))
         #expect(try self.command("--", "browse", "-private") == .browse(id: "-private", params: nil))
         #expect(try self.command("ask-video-parity", "test-video") == .askParity(videoID: "test-video", extraArguments: false))
@@ -33,8 +34,8 @@ struct CLITests {
     func rejectsInvalidInvocations() {
         let cases: [([String], String)] = [
             (["browse"], "Usage: browse <browseId> [params]"),
-            (["audio-probe-signed-in", "test", "--guest"], "requires a signed-in Music session"),
-            (["audio-probe-signed-in", "test", "--youtube"], "requires a signed-in Music session"),
+            (["play-report-probe", "test", "--guest"], "requires a signed-in Music session"),
+            (["play-report-probe", "test", "--youtube"], "requires a signed-in Music session"),
             (["continuation", "mock-token", "get_panel"], "continuation endpoint must be browse, search, or next"),
             (["continuation", "mock-token", "/youtubei/v1/streaming_panel"], "continuation endpoint must be browse, search, or next"),
             (["unknown"], "Unknown command: unknown"),

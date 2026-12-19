@@ -35,7 +35,14 @@ struct AppServices {
         let accounts = self.accounts
         realClient.brandIdProvider = { [weak accounts] in accounts?.currentBrandId }
         realClient.accountScopeProvider = { [weak accounts] in accounts?.currentAccountScopeID }
-        self.player.transport.resolveAudio = { try await realClient.audioStream(videoID: $0, low: $1) }
+        self.player.transport.reportPlay = { videoID in
+            do {
+                return try await realClient.playReport(videoID: videoID)
+            } catch {
+                DiagnosticsLogger.player.error("Native play was not reported: \(String(describing: type(of: error)), privacy: .public)")
+                return nil
+            }
+        }
         mockClient?.activeAccountIdProvider = { [weak accounts] in accounts?.currentAccount?.id }
         self.wire()
     }

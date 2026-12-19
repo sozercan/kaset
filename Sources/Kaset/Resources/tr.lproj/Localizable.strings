@@ -745,9 +745,6 @@
 "Uses your account when YouTube requires sign-in for AAC playback. The equalizer and unsupported tracks use WebKit." = "YouTube, AAC seslerini çalmak için oturum açılmasını gerektirdiğinde hesabınızı kullanır. Ekolayzır ve desteklenmeyen parçalar için WebKit kullanılır.";
 "Playback Details" = "Çalma Ayrıntıları";
 "Playback engine" = "Çalma motoru";
-"Source" = "Kaynak";
-"Guest request" = "Misafir isteği";
-"Account request" = "Hesap üzerinden istek";
 "Ready" = "Hazır";
 "Why WebKit?" = "Neden WebKit?";
 "Playback settings" = "Çalma ayarları";

@@ -1,0 +1,34 @@
+import Testing
+@testable import Kaset
+
+@Suite(.tags(.service))
+@MainActor
+struct NativePlayReporterTests {
+    @Test("Listening time follows the server schedule, restarts after a seek and closes when the track is left")
+    func schedule() {
+        var reporter = NativePlayReporter(start: 0, schedule: [2, 4], interval: 3)
+        let positions: [Double?] = [1, 2, 3, 4, 50, 51, 52, nil]
+        let flushes = positions.compactMap { reporter.advance(to: $0) }
+        #expect(flushes == [
+            PlayReport.Flush(from: 0, to: 2, elapsed: 2, final: false), PlayReport.Flush(from: 2, to: 4, elapsed: 4, final: false),
+            PlayReport.Flush(from: 50, to: 52, elapsed: 7, final: false), PlayReport.Flush(from: 52, to: 52, elapsed: 8, final: true),
+        ])
+        var paused = NativePlayReporter(start: 5, schedule: [], interval: 1)
+        #expect(paused.advance(to: 5) == nil)
+    }
+
+    @Test("A heard track is reported until it is left")
+    func heard() async {
+        var position = 0.0
+        var flushes: [PlayReport.Flush] = []
+        await NativePlayReporter.run("a", tick: .milliseconds(1), begin: { _ in
+            PlayReport(schedule: [1], interval: 1) { flushes.append($0) }
+        }, sample: {
+            position += 1
+            return position < 5 ? position : nil
+        })
+        #expect(flushes.last?.final == true)
+        #expect(flushes.dropLast().allSatisfy { !$0.final && $0.to > $0.from })
+        #expect(flushes.count > 1)
+    }
+}

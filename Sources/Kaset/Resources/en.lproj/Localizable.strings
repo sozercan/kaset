@@ -125,9 +125,6 @@
 "Uses your account when YouTube requires sign-in for AAC playback. The equalizer and unsupported tracks use WebKit." = "Uses your account when YouTube requires sign-in for AAC playback. The equalizer and unsupported tracks use WebKit.";
 "Playback Details" = "Playback Details";
 "Playback engine" = "Playback engine";
-"Source" = "Source";
-"Guest request" = "Guest request";
-"Account request" = "Account request";
 "Ready" = "Ready";
 "Why WebKit?" = "Why WebKit?";
 "Playback settings" = "Playback settings";
