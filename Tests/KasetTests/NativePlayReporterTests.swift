@@ -19,6 +19,9 @@ struct NativePlayReporterTests {
         #expect(slowStart.advance(to: 9) == nil)
         #expect(slowStart.advance(to: 60) == PlayReport.Flush(from: 0, to: 9, elapsed: 2, final: false))
         #expect(slowStart.advance(to: nil) == PlayReport.Flush(from: 60, to: 60, elapsed: 3, final: true))
+        var slowSetup = NativePlayReporter(start: 0, at: 8, elapsed: 8, schedule: [10], interval: 10)
+        #expect(slowSetup.advance(to: 9) == nil)
+        #expect(slowSetup.advance(to: 10) == PlayReport.Flush(from: 0, to: 10, elapsed: 10, final: false))
         var slowRequest = NativePlayReporter(start: 0, at: 10, schedule: [1], interval: 1)
         #expect(slowRequest.advance(to: 17, after: 7) == PlayReport.Flush(from: 0, to: 17, elapsed: 7, final: false))
     }

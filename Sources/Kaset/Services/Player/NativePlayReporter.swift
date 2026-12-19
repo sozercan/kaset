@@ -25,9 +25,10 @@ struct NativePlayReporter {
     private var later: ArraySlice<Int>
     private let interval: Int
 
-    init(start: Double, at: Double, schedule: [Int], interval: Int) {
+    init(start: Double, at: Double, elapsed: Double = 0, schedule: [Int], interval: Int) {
         self.from = start
         self.at = at
+        self.elapsed = elapsed
         self.later = schedule.dropFirst()
         self.due = schedule.first ?? interval
         self.interval = interval
@@ -37,8 +38,11 @@ struct NativePlayReporter {
         let began = ContinuousClock.now
         guard let start = sample(), let report = await begin(videoID) else { return }
         let now = sample() ?? start
-        let played = (0 ... (ContinuousClock.now - began) / .seconds(1) + 1).contains(now - start)
-        var reporter = NativePlayReporter(start: played ? start : now, at: now, schedule: report.schedule, interval: report.interval)
+        let setup = ContinuousClock.now - began
+        let played = (0 ... setup / .seconds(1) + 1).contains(now - start)
+        var reporter = NativePlayReporter(
+            start: played ? start : now, at: now, elapsed: played ? setup / tick : 0, schedule: report.schedule, interval: report.interval
+        )
         var sampled = ContinuousClock.now
         var sending: Task<Void, Never>?
         while !Task.isCancelled {
