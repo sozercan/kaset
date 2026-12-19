@@ -60,13 +60,13 @@ package extension MusicStream {
         }
 
         private func refusesFiles(_ selection: Selection) async -> Bool {
-            let known = self.state.withLock { $0.delivery }
+            let (visitor, known) = self.state.withLock { ($0.visitor, $0.delivery) }
             guard known == .untested, selection.length > Self.refusalOffset else { return known == .segments }
             var request = URLRequest(url: selection.audio.url, timeoutInterval: 3)
             request.setValue("bytes=\(selection.length - 1)-\(selection.length - 1)", forHTTPHeaderField: "Range")
             guard let status = try? await (self.session.data(for: request).1 as? HTTPURLResponse)?.statusCode,
                   status == 206 || status == 403 else { return false }
-            self.state.withLock { $0.delivery = status == 403 ? .segments : .files }
+            self.state.withLock { $0.delivery = $0.visitor == visitor ? (status == 403 ? .segments : .files) : $0.delivery }
             return status == 403
         }
 

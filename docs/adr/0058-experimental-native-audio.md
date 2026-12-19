@@ -48,10 +48,12 @@ player does, so the track reaches the listening history and recommendations.
 Once the track is heard, Kaset asks the Music player for the track with the
 account and the current player script’s signature timestamp, then opens the
 playback address in that response. It reports the time listened on the schedule
-in the response, and once more when the track is left. A seek starts a new
-stretch. Kaset reads the timestamp from YouTube’s player script, at most once
+in the response, and once more when the track ends or is left. A move backwards
+or a jump of more than five seconds starts a new stretch, and a track that
+plays again is a new play. Kaset reads the timestamp from YouTube’s player script, at most once
 an hour, and downloads the script again only when its version changes. Guest
-mode sends none of these requests. A change of account ends the report, and a
+mode sends none of these requests. Nothing is sent while an account switch is
+in progress, a change of account ends the report, and a
 denied request leaves the rest of the Music session intact.
 
 AVQueuePlayer owns decoding, buffering and audio output. Kaset retains control of

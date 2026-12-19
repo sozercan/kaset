@@ -35,6 +35,7 @@ struct AppServices {
         let accounts = self.accounts
         realClient.brandIdProvider = { [weak accounts] in accounts?.currentBrandId }
         realClient.accountScopeProvider = { [weak accounts] in accounts?.currentAccountScopeID }
+        realClient.transport.accountSwitching = { [weak accounts] in accounts?.isSwitching == true }
         self.player.transport.reportPlay = { videoID in
             do {
                 return try await realClient.playReport(videoID: videoID)

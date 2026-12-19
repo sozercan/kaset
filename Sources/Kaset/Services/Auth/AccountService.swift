@@ -41,6 +41,10 @@ final class AccountService {
         self.selection[keyPath: keyPath]
     }
 
+    var isSwitching: Bool {
+        self.switchInFlight != nil
+    }
+
     var lastError: (any Error)? {
         self.failure?.error
     }

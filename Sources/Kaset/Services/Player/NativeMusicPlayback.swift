@@ -28,7 +28,7 @@ final class NativeMusicPlayback: MusicOutput {
     private(set) var prepared: NativeNextTrack?
     private var lastMovement = ContinuousClock.now
     private var lastPosition: TimeInterval = 0
-    private var reported: String?
+    private var reported: (token: String, play: UUID)?
 
     init(player: PlayerService, low: Bool, resolve: @escaping Resolver) {
         self.player = player
@@ -249,6 +249,7 @@ extension NativeMusicPlayback {
             for await _ in events {
                 guard !Task.isCancelled, let self, self.isCurrent(load), let player = self.player else { return }
                 guard self.seeking == nil else { continue }
+                self.reported = nil
                 self.playback?.cancel()
                 player.lyricsTimeline.observePlayback(progress: player.duration, isPlaying: false, rate: 1, videoId: load.videoId, at: .now)
                 if player.binding.wantsPlayback {
@@ -270,16 +271,13 @@ extension NativeMusicPlayback {
     }
 
     private func report(_ load: MusicWebLoad) {
-        guard self.reported != load.token, let player, player.state != .ended else { return }
+        guard self.reported?.token != load.token, let player, player.state != .ended else { return }
         let begin = player.transport.reportPlay
-        self.reported = load.token
+        let play = UUID()
+        self.reported = (load.token, play)
         Task { [weak self, tick = self.reportTick] in
             await NativePlayReporter.run(load.videoId, tick: tick, begin: begin) {
-                guard let self, self.isCurrent(load) else { return nil }
-                guard self.player?.state != .ended else {
-                    self.reported = nil
-                    return nil
-                }
+                guard let self, self.isCurrent(load), self.reported?.play == play else { return nil }
                 return self.player?.progress
             }
         }
