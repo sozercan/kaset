@@ -28,18 +28,19 @@ A track that still requires sign-in plays in WebKit. The signed-in Music player
 returns only ciphered streams, which AVFoundation cannot play, so Kaset does
 not request streams with the account.
 
-Kaset requires an HTTPS AAC stream for the requested recording. Low selects the
+Kaset requires an AAC stream for the requested recording. Low selects the
 lowest average bitrate and the other settings select the highest. A video with
 dubbed audio plays its original track, or its default track when none is marked
 original. Kaset passes only the stream URL to AVFoundation. It excludes player
 responses from the API cache and URLs from the saved queue.
 
 YouTube serves each AAC stream as one file and as HLS segments. Kaset plays the
-file by default. For some visitor IDs YouTube refuses the file past the first
-mebibyte. Kaset checks this once for each visitor ID with a one-byte request
-and plays the segments when the file is refused. Files over ten mebibytes also
-play as segments when the manifest offers them, because AVFoundation failed to
-start several of those files or reported twice their length.
+segments of the selected track and falls back to WebKit when the response has
+no HLS manifest. It never plays the file. AVFoundation reported twice the real
+length for every file tested and did not end the item when its audio did. The
+file is a fragmented MP4 whose header states the full length, and AVFoundation
+appears to add the fragments to it. For some visitor IDs YouTube also refuses
+the file past the first mebibyte.
 
 ### Play history
 
@@ -112,7 +113,7 @@ cannot affect the native stream. Turning off the experiment returns playback to
 WebKit. YouTube can change stream availability independently of the installed app.
 
 Run `swift run api-explorer audio-probe dQw4w9WgXcQ` to exercise muted guest
-playback and seeking, and `audio-probe-hls` for the same track as segments. Use
+playback and seeking. It prints the length AVFoundation reports. Use
 `swift run api-explorer play-report-probe <videoId>` to check the signed-in
 reporting addresses without reporting a play, and `play-report-send` with
 `--confirm-history-write` to report one, which changes the account’s history. The offline tests use temporary

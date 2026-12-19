@@ -224,7 +224,6 @@ enum Reference {
       search-audit <query>           Audit live Music search shapes, filters, and continuations
       continuation <token> [ep]      Explore a continuation (ep: 'browse', 'search', or 'next')
       audio-probe <videoId>          Test native audio as a guest without printing stream URLs
-      audio-probe-hls <videoId>      Test the same guest audio delivered as HLS segments
       play-report-probe <videoId>    Check the signed-in play reporting addresses without reporting a play
       play-report-send <videoId>     Report a 22-second play to the signed-in account's history (changes account data)
       queue-probe <videoId> [playlistId]

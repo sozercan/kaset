@@ -877,7 +877,17 @@ carries `streamingData.hlsManifestUrl`. Its audio groups `234` (AAC-LC) and
 including a one-hour track. Files of 13 to 25 MB failed to start or reported
 twice their length in four of six cases. A dubbed video lists each format once
 for each language. The original has `acont=original` in `xtags`.
-Run `swift run api-explorer audio-probe-hls <videoId>` to test the segments.
+
+**File length, 2026-12-18.** AVFoundation reported twice the real length for
+every direct file tested as a guest: 38 s for a 19 s track, 426 s for 213 s,
+504 s for 252 s and 563 s for 281 s. Playback continued past the real end
+without an end notification. A 256 kbps file from a signed-in response doubled
+the same way, also when read from disk. It is a fragmented MP4 whose `mvhd`,
+`tkhd` and `mdhd` state the full length, with no `mehd`, so AVFoundation
+appears to add the fragments to that length. The HLS segments of the same
+tracks reported the real length.
+`swift run api-explorer audio-probe <videoId>` plays the segments and prints
+the length.
 
 **Music account probe, 2026-12-18.** A signed-in `WEB_REMIX` player request
 without `playbackContext.contentPlaybackContext.signatureTimestamp` returned

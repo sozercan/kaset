@@ -119,9 +119,14 @@ extension MusicStreamTests {
             }
             let url = try #require(request.url)
             let response = try #require(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil))
+            guard request.httpMethod == "POST" else {
+                visitors.withLock { $0.removeLast() }
+                return (response, Data("#EXT-X-MEDIA:URI=\"https://manifest.googlevideo.com/a\",TYPE=AUDIO,GROUP-ID=\"234\"".utf8))
+            }
             let formats: JSON = [["mimeType": Self.mime, "url": "https://example.googlevideo.com/a", "bitrate": 130]]
             let blocked: JSON = ["playabilityStatus": ["status": "LOGIN_REQUIRED"], "responseContext": ["visitorData": .string("visitor-\(count)")]]
-            return try (response, (sent == "visitor-1" || sent == "visitor-4" ? Self.response(formats, visitor: .string(sent ?? "")) : blocked).data())
+            let played = Self.response(formats, manifest: "https://manifest.googlevideo.com/variants", visitor: .string(sent ?? ""))
+            return try (response, (sent == "visitor-1" || sent == "visitor-4" ? played : blocked).data())
         }
         defer { MockURLProtocol.reset(session: session) }
         let guest = MusicStream.Guest(session: session)
@@ -138,40 +143,31 @@ extension MusicStreamTests {
         await #expect(throws: MusicStream.Failure.signInRequired) { try await refused.resolve(videoID: "song", low: false) }
     }
 
-    @Test("Refused or long files play as HLS segments of the selected track", arguments: [403, 206])
-    func delivery(rangeStatus: Int) async throws {
+    @Test("Guest audio plays as HLS segments of the selected track, never as a file")
+    func delivery() async throws {
         let playlist = """
         #EXT-X-MEDIA:URI="https://manifest.googlevideo.com/low",TYPE=AUDIO,GROUP-ID="233",NAME="Default"
         #EXT-X-MEDIA:URI="https://manifest.googlevideo.com/dub",TYPE=AUDIO,GROUP-ID="234",YT-EXT-AUDIO-CONTENT-ID="de.3"
         #EXT-X-MEDIA:URI="https://manifest.googlevideo.com/own",TYPE=AUDIO,GROUP-ID="234",YT-EXT-AUDIO-CONTENT-ID="en.4"
         #EXT-X-MEDIA:URI="https://example.org/other",TYPE=AUDIO,GROUP-ID="235"
         """
-        let ranges = Mutex<[String]>([])
         let session = MockURLProtocol.makeMockSession { request in
             let url = try #require(request.url)
-            let range = request.value(forHTTPHeaderField: "Range")
-            ranges.withLock { $0 += range.map { [$0] } ?? [] }
-            let status = range == nil ? 200 : rangeStatus
-            let response = try #require(HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil))
+            let response = try #require(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil))
             guard request.httpMethod == "POST" else { return (response, Data(playlist.utf8)) }
-            let long = try JSON(data: InnerTubeServer.body(request))["videoId"].string == "long"
+            let listed = try JSON(data: InnerTubeServer.body(request))["videoId"].string == "song"
             let format: JSON = [
                 "mimeType": Self.mime, "url": "https://example.googlevideo.com/file", "bitrate": 130,
-                "contentLength": long ? "20000000" : "3000000", "audioTrack": ["id": "en.4", "audioIsDefault": true],
+                "audioTrack": ["id": "en.4", "audioIsDefault": true],
             ]
-            var body = Self.response([format], manifest: "https://manifest.googlevideo.com/variants").object
-            body["videoDetails"] = ["videoId": long ? "long" : "song", "isLiveContent": false]
+            var body = Self.response([format], manifest: listed ? "https://manifest.googlevideo.com/variants" : .null).object
+            body["videoDetails"] = ["videoId": listed ? "song" : "file", "isLiveContent": false]
             return try (response, JSON.object(body).data())
         }
         defer { MockURLProtocol.reset(session: session) }
         let guest = MusicStream.Guest(session: session)
-        let refused = rangeStatus == 403
-        for _ in 0 ..< 2 {
-            #expect(try await guest.resolve(videoID: "song", low: false).url.lastPathComponent == (refused ? "own" : "file"))
-        }
-        #expect(ranges.withLock { $0 } == ["bytes=2999999-2999999"])
-        #expect(try await guest.resolve(videoID: "long", low: false).url.lastPathComponent == "own")
-        #expect(try await guest.resolve(videoID: "song", low: true, delivery: .segments).url.lastPathComponent == "own")
+        #expect(try await guest.resolve(videoID: "song", low: false) == MusicStream.Audio(url: #require(URL(string: "https://manifest.googlevideo.com/own")), bitrate: 130))
+        await #expect(throws: MusicStream.Failure.noAAC) { try await guest.resolve(videoID: "file", low: false) }
         #expect(MusicStream.rendition(playlist, low: false, track: nil)?.lastPathComponent == "dub")
         #expect(MusicStream.rendition(playlist, low: true, track: nil)?.lastPathComponent == "low")
         #expect(MusicStream.rendition(playlist, low: false, track: "ja.4") == nil)

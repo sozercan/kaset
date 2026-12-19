@@ -156,8 +156,7 @@ enum CommandTable {
             }
             return .continuation(token: arguments[0], endpoint: endpoint)
         },
-        "audio-probe": CommandSpec(1 ... 1, UsageError("Usage: audio-probe <videoId>")) { .audioProbe(videoID: $0[0], segments: false) },
-        "audio-probe-hls": CommandSpec(1 ... 1, UsageError("Usage: audio-probe-hls <videoId>")) { .audioProbe(videoID: $0[0], segments: true) },
+        "audio-probe": CommandSpec(1 ... 1, UsageError("Usage: audio-probe <videoId>")) { .audioProbe(videoID: $0[0]) },
         "play-report-probe": Self.playReport("play-report-probe", send: false),
         "play-report-send": Self.playReport("play-report-send", send: true),
         "queue-probe": CommandSpec(1 ... .max, UsageError(

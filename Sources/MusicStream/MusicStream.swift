@@ -71,11 +71,7 @@ package extension MusicStream {
         case live, ads, noAAC
     }
 
-    enum Delivery: Sendable {
-        case untested, files, segments
-    }
-
-    static func resolve(videoID: String, low: Bool, delivery: Delivery = .untested) async throws -> Audio {
-        try await Guest.shared.resolve(videoID: videoID, low: low, delivery: delivery)
+    static func resolve(videoID: String, low: Bool) async throws -> Audio {
+        try await Guest.shared.resolve(videoID: videoID, low: low)
     }
 }

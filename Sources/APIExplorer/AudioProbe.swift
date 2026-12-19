@@ -70,11 +70,11 @@ enum AudioProbe {
         return true
     }
 
-    static func run(_ videoID: String, segments: Bool = false) async -> Bool {
+    static func run(_ videoID: String) async -> Bool {
         let failure: String
         do {
-            let stream = try await MusicStream.resolve(videoID: videoID, low: false, delivery: segments ? .segments : .untested)
-            Self.write("Guest AAC audio, \(stream.bitrate) bits/s, \(stream.url.pathExtension == "m3u8" ? "HLS" : "file")")
+            let stream = try await MusicStream.resolve(videoID: videoID, low: false)
+            Self.write("Guest AAC audio, \(stream.bitrate) bits/s, HLS segments")
             let item = AVPlayerItem(url: stream.url)
             let player = AVQueuePlayer(items: [item])
             player.isMuted = true
@@ -89,7 +89,7 @@ enum AudioProbe {
                 }
                 let position = player.currentTime().seconds
                 if let positionAfterSeek, position > positionAfterSeek + 1 {
-                    Self.write("Muted playback advanced before and after seeking")
+                    Self.write("Muted playback advanced before and after seeking in \(Int(item.duration.seconds)) s of audio")
                     return true
                 }
                 if positionAfterSeek == nil, position > 1, item.duration.seconds.isFinite {

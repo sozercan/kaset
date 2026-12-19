@@ -3,7 +3,6 @@ import Foundation
 extension MusicStream {
     struct Selection {
         let audio: Audio
-        let length: Int
         let manifest: URL?
         let track: String?
     }
@@ -37,7 +36,6 @@ extension MusicStream {
             let mimeType: String
             let bitrate: Int?
             let averageBitrate: Int?
-            let contentLength: String?
             let url: String?
             let drmFamilies: ListPresence?
             let audioTrack: AudioTrack?
@@ -104,8 +102,7 @@ extension MusicStream {
             throw Failure.noAAC
         }
         return Selection(
-            audio: best.audio, length: best.format.contentLength.flatMap(Int.init) ?? 0,
-            manifest: MusicStream.streamURL(streams.hlsManifestUrl), track: best.format.audioTrack?.id
+            audio: best.audio, manifest: MusicStream.streamURL(streams.hlsManifestUrl), track: best.format.audioTrack?.id
         )
     }
 }

@@ -3,45 +3,31 @@ import Synchronization
 
 package extension MusicStream {
     final class Guest: Sendable {
-        private struct State {
-            var visitor: String?
-            var delivery = Delivery.untested
-        }
-
         package static let shared = Guest(session: MusicStream.session)
-        private static let fileLimit = 10 * 1_048_576
-        private static let refusalOffset = 1_048_577
 
         private let session: URLSession
-        private let state = Mutex(State())
+        private let visitor = Mutex<String?>(nil)
 
         package init(session: URLSession) {
             self.session = session
         }
 
-        package func resolve(videoID: String, low: Bool, delivery: Delivery = .untested) async throws -> Audio {
-            let sent = self.state.withLock { $0.visitor }
+        package func resolve(videoID: String, low: Bool) async throws -> Audio {
+            let sent = self.visitor.withLock { $0 }
             let selection: Selection
             do {
                 selection = try await self.load(videoID, low: low, visitor: sent)
             } catch Failure.signInRequired {
                 selection = try await self.retry(videoID, low: low, sent: sent)
             }
-            let refused = await self.refusesFiles(selection)
-            if delivery == .segments || refused {
-                return try await self.segments(selection, low: low)
-            }
-            if selection.length > Self.fileLimit, let audio = try? await self.segments(selection, low: low) {
-                return audio
-            }
-            return selection.audio
+            return try await self.segments(selection, low: low)
         }
 
         private func retry(_ videoID: String, low: Bool, sent: String?) async throws -> Selection {
             if sent != nil, let selection = try? await self.load(videoID, low: low, visitor: nil) {
                 return selection
             }
-            guard let fresh = self.state.withLock({ $0.visitor }), fresh != sent else { throw Failure.signInRequired }
+            guard let fresh = self.visitor.withLock({ $0 }), fresh != sent else { throw Failure.signInRequired }
             return try await self.load(videoID, low: low, visitor: fresh)
         }
 
@@ -54,20 +40,9 @@ package extension MusicStream {
             guard status == 200 else { throw Failure.unavailable }
             let result = try JSONDecoder().decode(Response.self, from: data)
             if let issued = result.responseContext?.visitorData {
-                self.state.withLock { $0 = $0.visitor == issued ? $0 : State(visitor: issued) }
+                self.visitor.withLock { $0 = issued }
             }
             return try MusicStream.select(result, videoID: videoID, low: low)
-        }
-
-        private func refusesFiles(_ selection: Selection) async -> Bool {
-            let (visitor, known) = self.state.withLock { ($0.visitor, $0.delivery) }
-            guard known == .untested, selection.length > Self.refusalOffset else { return known == .segments }
-            var request = URLRequest(url: selection.audio.url, timeoutInterval: 3)
-            request.setValue("bytes=\(selection.length - 1)-\(selection.length - 1)", forHTTPHeaderField: "Range")
-            guard let status = try? await (self.session.data(for: request).1 as? HTTPURLResponse)?.statusCode,
-                  status == 206 || status == 403 else { return false }
-            self.state.withLock { $0.delivery = $0.visitor == visitor ? (status == 403 ? .segments : .files) : $0.delivery }
-            return status == 403
         }
 
         private func segments(_ selection: Selection, low: Bool) async throws -> Audio {
