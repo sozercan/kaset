@@ -270,11 +270,16 @@ extension NativeMusicPlayback {
     }
 
     private func report(_ load: MusicWebLoad) {
-        guard self.reported != load.token, let begin = self.player?.transport.reportPlay else { return }
+        guard self.reported != load.token, let player, player.state != .ended else { return }
+        let begin = player.transport.reportPlay
         self.reported = load.token
         Task { [weak self, tick = self.reportTick] in
             await NativePlayReporter.run(load.videoId, tick: tick, begin: begin) {
-                guard let self, self.isCurrent(load), self.player?.state != .ended else { return nil }
+                guard let self, self.isCurrent(load) else { return nil }
+                guard self.player?.state != .ended else {
+                    self.reported = nil
+                    return nil
+                }
                 return self.player?.progress
             }
         }
