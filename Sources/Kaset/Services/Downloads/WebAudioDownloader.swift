@@ -211,7 +211,7 @@ final class WebAudioDownloader: NSObject, WKScriptMessageHandler, WKNavigationDe
         self.inactivityTask?.cancel()
         self.inactivityTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(20))
-            guard let self else { return }
+            guard !Task.isCancelled, let self else { return }
             self.finish(with: .failure(StreamResolutionError.noCompatibleAudioFormat))
         }
     }
