@@ -76,24 +76,32 @@ struct PlayerBarNowPlaying: View {
 
     private var details: some View {
         VStack(alignment: .leading, spacing: 4) {
-            PlayerBarMarqueeText(
-                text: self.track?.title ?? String(localized: "Not Playing"),
-                font: .systemFont(ofSize: 13),
-                color: .labelColor,
-                height: 13,
-                reduceMotion: self.reduceMotion
-            )
-            .id(self.track.map { "\($0.videoId)|\($0.title)" })
-            .overlay {
-                Button(action: self.openFullScreenPlayer) {
-                    Color.clear.contentShape(.rect)
+            HStack(spacing: 4) {
+                if self.playerService.isPlayingOffline {
+                    Image(systemName: "arrow.down.circle.fill")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.secondary)
+                        .help(String(localized: "Playing offline"))
                 }
-                .buttonStyle(.plain)
-                .disabled(self.track == nil)
-                .accessibilityLabel(String(localized: "Now Playing"))
-                .help(String(localized: "Now Playing"))
+                PlayerBarMarqueeText(
+                    text: self.track?.title ?? String(localized: "Not Playing"),
+                    font: .systemFont(ofSize: 13),
+                    color: .labelColor,
+                    height: 13,
+                    reduceMotion: self.reduceMotion
+                )
+                .id(self.track.map { "\($0.videoId)|\($0.title)" })
+                .overlay {
+                    Button(action: self.openFullScreenPlayer) {
+                        Color.clear.contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(self.track == nil)
+                    .accessibilityLabel(String(localized: "Now Playing"))
+                    .help(String(localized: "Now Playing"))
+                }
+                .accessibilityIdentifier(AccessibilityID.PlayerBar.trackTitle)
             }
-            .accessibilityIdentifier(AccessibilityID.PlayerBar.trackTitle)
 
             PlayerBarMetadataButton(
                 text: self.artistName,

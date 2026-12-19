@@ -11,6 +11,7 @@ final class MusicTransport {
     private unowned let player: PlayerService
     private var backStack: [UUID] = []
     private var metadataTask: Task<Void, Never>?
+    private var autoMixedEntryID: UUID?
 
     init(player: PlayerService) {
         self.player = player
@@ -84,6 +85,7 @@ final class MusicTransport {
         player.binding = .deferred(resumeAt: player.progress)
         player.state = ended ? .ended : .paused
         player.nowPlayingTracklistProvider?.update(track: item.song, duration: duration)
+        player.localPlayer.stop()
         player.webPlayer.pause()
         self.afterTrackChange()
     }
@@ -120,12 +122,22 @@ final class MusicTransport {
             player.binding = player.binding.settingPlayback(true)
             player.state = .loading
         case .loaded:
-            if player.state == .ended {
-                player.webPlayer.seek(to: 0)
-                player.progress = 0
+            if player.localPlayer.isActive {
+                if player.state == .ended {
+                    player.localPlayer.seek(to: 0)
+                    player.progress = 0
+                }
+                player.binding = player.binding.settingPlayback(true)
+                player.localPlayer.play()
+                player.state = .playing
+            } else {
+                if player.state == .ended {
+                    player.webPlayer.seek(to: 0)
+                    player.progress = 0
+                }
+                player.binding = player.binding.settingPlayback(true)
+                player.webPlayer.play()
             }
-            player.binding = player.binding.settingPlayback(true)
-            player.webPlayer.play()
         }
     }
 
@@ -135,7 +147,11 @@ final class MusicTransport {
         if player.state != .ended, player.state != .idle {
             player.state = .paused
         }
-        player.webPlayer.pause()
+        if player.localPlayer.isActive {
+            player.localPlayer.pause()
+        } else {
+            player.webPlayer.pause()
+        }
     }
 
     func playPause() async {
@@ -175,6 +191,7 @@ final class MusicTransport {
     func setVolume(_ value: Double) {
         self.player.volume = min(1, max(0, value))
         self.player.webPlayer.setVolume(self.player.volume)
+        self.player.localPlayer.setVolume(self.player.volume)
         self.player.session.savePreferences()
     }
 
@@ -213,6 +230,53 @@ final class MusicTransport {
         self.start(Item(song: entry.song, entryID: entry.id, episode: nil))
     }
 
+    func checkAutoMix() {
+        let player = self.player
+        let settings = SettingsManager.shared
+        guard settings.autoMixEnabled,
+              player.isPlaying,
+              player.repeatMode != .one,
+              !player.isShowingAd,
+              let currentEntryID = player.queueEntryIDOwningCurrentPlayback,
+              self.autoMixedEntryID != currentEntryID,
+              player.duration > settings.autoMixDuration + 2,
+              player.progress >= player.duration - settings.autoMixDuration
+        else { return }
+
+        let wraps = player.repeatMode == .all
+        guard let source = player.activePlaybackQueueIndex,
+              let nextIndex = player.playbackQueue.index(after: source, wrapping: wraps),
+              let nextEntry = player.queueEntries[safe: nextIndex],
+              nextEntry.song.videoId != player.currentTrack?.videoId
+        else { return }
+
+        self.autoMixedEntryID = currentEntryID
+        if player.localPlayer.isActive,
+           !player.showVideo,
+           let nextURL = player.localAudioURLProvider(nextEntry.song.videoId)
+        {
+            self.backStack.append(currentEntryID)
+            self.begin(Item(song: nextEntry.song, entryID: nextEntry.id, episode: nil))
+            if player.localPlayer.crossfadeTo(
+                url: nextURL,
+                videoId: nextEntry.song.videoId,
+                duration: settings.autoMixDuration,
+                volume: player.volume
+            ) {
+                let load = MusicWebLoad(videoId: nextEntry.song.videoId, startAt: 0, wantsPlayback: true)
+                player.binding = .loaded(load)
+                player.state = .playing
+                player.webSync.reset()
+                self.afterTrackChange()
+                let intent = player.currentMusicPlaybackIntent
+                Task { await player.queueLoader.queueDidAdvance(intent: intent) }
+                return
+            }
+        }
+        let intent = player.currentMusicPlaybackIntent
+        Task { await self.advanceInQueue(intent: intent, playing: true) }
+    }
+
     func trackEnded() async {
         let player = self.player
         if player.repeatMode == .one, player.currentTrack != nil {
@@ -239,6 +303,7 @@ final class MusicTransport {
         let player = self.player
         player.beginMusicPlaybackIntent()
         self.metadataTask?.cancel()
+        player.localPlayer.stop()
         player.webPlayer.pause()
         player.binding = .idle
         player.state = .idle
@@ -302,16 +367,29 @@ private extension MusicTransport {
             return
         }
         player.binding = player.binding.settingPlayback(playing)
-        player.webPlayer.seek(to: 0)
-        if playing {
-            player.webPlayer.play()
+        if player.localPlayer.isActive {
+            player.localPlayer.seek(to: 0)
+            if playing {
+                player.localPlayer.play()
+            } else {
+                player.localPlayer.pause()
+            }
         } else {
-            player.webPlayer.pause()
+            player.webPlayer.seek(to: 0)
+            if playing {
+                player.webPlayer.play()
+            } else {
+                player.webPlayer.pause()
+            }
         }
     }
 
     func seekLoaded(to time: TimeInterval) {
-        self.player.webPlayer.seek(to: time)
+        if self.player.localPlayer.isActive {
+            self.player.localPlayer.seek(to: time)
+        } else {
+            self.player.webPlayer.seek(to: time)
+        }
         self.player.progress = time
         self.player.lyricsTimeline.seek(to: time)
         if self.player.state == .ended {
@@ -342,6 +420,20 @@ private extension MusicTransport {
     func issueLoad(at startAt: TimeInterval, playing: Bool) {
         let player = self.player
         guard let track = player.currentTrack else { return }
+        if !player.showVideo,
+           let localURL = player.localAudioURLProvider(track.videoId),
+           player.localPlayer.load(url: localURL, videoId: track.videoId, startAt: startAt, playing: playing, volume: player.volume)
+        {
+            player.webPlayer.pause()
+            let load = MusicWebLoad(videoId: track.videoId, startAt: startAt, wantsPlayback: playing)
+            player.binding = .loaded(load)
+            player.progress = startAt
+            player.state = playing ? .playing : .paused
+            player.webSync.reset()
+            self.afterTrackChange()
+            return
+        }
+        player.localPlayer.stop()
         let load = MusicWebLoad(videoId: self.webVideoId(for: track), startAt: startAt, wantsPlayback: playing)
         player.binding = .loading(load)
         player.progress = startAt

@@ -2,6 +2,8 @@ import SwiftUI
 
 struct MusicSettingsView: View {
     @State private var settings = SettingsManager.shared
+    @State private var downloadManager = DownloadManager.shared
+    @State private var confirmClearDownloads = false
 
     var body: some View {
         Form {
@@ -23,6 +25,20 @@ struct MusicSettingsView: View {
                     ForEach(SettingsManager.PlaybackAudioQuality.allCases) { Text($0.displayName).tag($0) }
                 }
                 .help(String(localized: "Choose the preferred audio quality for YouTube Music playback"))
+                Toggle(String(localized: "AutoMix"), isOn: self.$settings.autoMixEnabled)
+                    .help(String(localized: "Smoothly crossfade between tracks in your queue"))
+                if self.settings.autoMixEnabled {
+                    LabeledContent(String(localized: "Crossfade Duration")) {
+                        HStack(spacing: 8) {
+                            Slider(value: self.$settings.autoMixDuration, in: 2 ... 12, step: 1)
+                                .frame(width: 140)
+                            Text("\(Int(self.settings.autoMixDuration))s")
+                                .monospacedDigit()
+                                .foregroundStyle(.secondary)
+                                .frame(width: 28, alignment: .trailing)
+                        }
+                    }
+                }
             }
             Section(String(localized: "Lyrics")) {
                 Toggle("Enable Synced Lyrics", isOn: self.$settings.syncedLyricsEnabled)
@@ -30,10 +46,19 @@ struct MusicSettingsView: View {
                 Toggle("Romanize Lyrics", isOn: self.$settings.romanizationEnabled)
                     .help(String(localized: "Show romanized text (romaji, pinyin, etc.) below non-Latin lyrics"))
             }
+            self.downloadsSection
         }
         .formStyle(.grouped)
         .frame(minWidth: 400, minHeight: 300)
         .localizedNavigationTitle("Music")
+        .alert(String(localized: "Remove All Downloads?"), isPresented: self.$confirmClearDownloads) {
+            Button(String(localized: "Cancel"), role: .cancel) {}
+            Button(String(localized: "Remove All"), role: .destructive) {
+                self.downloadManager.removeAllDownloads()
+            }
+        } message: {
+            Text(String(localized: "This will delete all downloaded audio files from your Mac. You can re-download them anytime."))
+        }
     }
 
     private var smartShuffleSection: some View {
@@ -48,6 +73,21 @@ struct MusicSettingsView: View {
                 self.numberField("Keep suggestions queued ahead", unit: "tracks", value: self.$settings.smartShuffleSuggestionsAhead)
                     .help(String(localized: "How many recommendations to keep ready ahead of the current track"))
             }
+        }
+    }
+
+    private var downloadsSection: some View {
+        Section(String(localized: "Offline Downloads")) {
+            LabeledContent(String(localized: "Downloaded Music")) {
+                let count = self.downloadManager.downloadedTracks.count
+                let trackLabel = count == 1 ? String(localized: "1 song") : String(localized: "\(count) songs")
+                Text("\(trackLabel) • \(self.downloadManager.formattedTotalStorage)")
+                    .foregroundStyle(.secondary)
+            }
+            Button(String(localized: "Remove All Downloads"), role: .destructive) {
+                self.confirmClearDownloads = true
+            }
+            .disabled(self.downloadManager.downloadedTracks.isEmpty)
         }
     }
 
