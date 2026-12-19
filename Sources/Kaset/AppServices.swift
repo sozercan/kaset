@@ -33,7 +33,6 @@ struct AppServices {
             mixTracklistParser: mixParser
         )
         let accounts = self.accounts
-        accounts.onVerificationLost = { [weak player] in player?.session.discardAccountAudio() }
         realClient.brandIdProvider = { [weak accounts] in accounts?.currentBrandId }
         realClient.accountScopeProvider = { [weak accounts] in accounts?.currentAccountScopeID }
         realClient.transport.accountVerified = { [weak accounts] in
@@ -65,7 +64,7 @@ struct AppServices {
             return SettingsManager.shared.playbackAudioQuality
         }
         self.player.setYTMusicClient(self.client)
-        self.player.setAuthService(self.auth)
+        Self.bindPlayback(auth: self.auth, accounts: self.accounts, player: self.player, youtubePlayer: self.youtubePlayer)
         self.player.setNowPlayingTracklistProvider(self.tracklist)
         PlayerService.shared = self.player
         YouTubePlayerService.shared = self.youtubePlayer
@@ -81,6 +80,15 @@ struct AppServices {
         }
         self.scrobbling.restoreAuthState()
         self.scrobbling.startMonitoring()
+    }
+
+    static func bindPlayback(auth: AuthService, accounts: AccountService, player: PlayerService, youtubePlayer: YouTubePlayerService) {
+        player.setAuthService(auth)
+        accounts.onVerificationLost = { [weak player] in player?.session.discardAccountAudio() }
+        auth.onSignOut = { [weak player, weak youtubePlayer] in
+            player?.session.clearPlaybackForSignOut()
+            youtubePlayer?.stop()
+        }
     }
 
     var routesToVideo: Bool {

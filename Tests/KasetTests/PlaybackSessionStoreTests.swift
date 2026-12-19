@@ -73,12 +73,13 @@ struct PlaybackSessionStoreTests {
         await accounts.fetchAccounts()
         await accounts.waitForSessionPin()
         try #require(accounts.verifiedAccountId == brand.id)
-        let player = self.harness.player
-        player.setAuthService(auth)
-        accounts.onVerificationLost = { [weak player] in player?.session.discardAccountAudio() }
+        let video = YouTubePlayerService(playbackController: MockYouTubeWatchPlaybackController())
+        AppServices.bindPlayback(auth: auth, accounts: accounts, player: self.harness.player, youtubePlayer: video)
         return (auth, accounts)
     }
+}
 
+extension PlaybackSessionStoreTests {
     @Test("A saved session restores queue, shuffle order, position, and stays deferred")
     func roundTrip() async {
         defer { self.harness.tearDown() }
@@ -150,19 +151,91 @@ struct PlaybackSessionStoreTests {
         #expect(restored.binding == .deferred(resumeAt: 0))
     }
 
-    @Test("Sign-out clears playback and the saved session")
-    func signOutClears() async {
+    @Test("Sign-out during reauthentication clears both players and the saved queue without a window")
+    func signOutClears() async throws {
         defer { self.harness.tearDown() }
         let player = self.harness.player
+        let webKit = MockWebKitManager()
+        webKit.sapisidValue = "mock-sapisid"
+        let auth = AuthService(webKitManager: webKit)
+        await auth.checkLoginStatus()
+        let accounts = AccountService(ytMusicClient: self.harness.client, authService: auth, webKitManager: webKit)
+        let video = YouTubePlayerService(playbackController: MockYouTubeWatchPlaybackController())
+        AppServices.bindPlayback(auth: auth, accounts: accounts, player: player, youtubePlayer: video)
         await player.playQueue(PlayerHarness.songs("a"), startingAt: 0)
-        player.session.clearPlaybackForSignOut()
+        self.harness.confirm()
+        player.session.save()
+        video.play(video: MockYouTubeClient.makeVideo())
+        auth.sessionExpired()
+        try #require(player.isPlaying)
+        try #require(video.currentVideo != nil)
 
+        webKit.invalidateResult = false
+        #expect(await auth.signOut() == false)
+        #expect(player.isPlaying)
+        #expect(video.currentVideo != nil)
+        let saved = self.restored()
+        try #require(saved.session.restore())
+        #expect(saved.currentTrack?.videoId == "a")
+
+        webKit.invalidateResult = true
+        webKit.clearAllDataResult = false
+        #expect(await auth.signOut() == false)
+        #expect(auth.loginCleanupRequired)
+        #expect(video.currentVideo == nil)
         #expect(player.queue.isEmpty)
         #expect(player.currentTrack == nil)
         #expect(self.harness.web.calls.contains(.tearDown))
         let restored = self.restored()
         #expect(!restored.session.restore())
         #expect(restored.queue.isEmpty)
+    }
+
+    @Test("Cancelling a guest login keeps playback even if rollback requires clearing sign-in data")
+    func cancelGuestLogin() async throws {
+        defer { self.harness.tearDown() }
+        let player = self.harness.player
+        let webKit = MockWebKitManager()
+        webKit.cancelLoginResult = false
+        let auth = AuthService(webKitManager: webKit)
+        await auth.checkLoginStatus()
+        let accounts = AccountService(ytMusicClient: self.harness.client, authService: auth, webKitManager: webKit)
+        let video = YouTubePlayerService(playbackController: MockYouTubeWatchPlaybackController())
+        AppServices.bindPlayback(auth: auth, accounts: accounts, player: player, youtubePlayer: video)
+        await player.playQueue(PlayerHarness.songs("a"), startingAt: 0)
+        self.harness.confirm()
+        auth.startLogin()
+        try #require(await auth.prepareLogin())
+        auth.cancelLoginIfNeeded()
+        #expect(await auth.prepareLogin() == false)
+        #expect(webKit.calls.contains("clearAllData"))
+        #expect(player.isPlaying)
+        #expect(player.currentTrack?.videoId == "a")
+    }
+
+    @Test("Sign-out stops Low quality audio in Guest Mode")
+    func signOutGuestAudio() async throws {
+        let player = self.harness.player
+        let url = try TestFixtures.makeSilentAudio(seconds: 10)
+        defer {
+            player.transport.stop()
+            self.harness.tearDown()
+            try? FileManager.default.removeItem(at: url)
+        }
+        let (auth, accounts) = try await self.verifiedPlayback()
+        await auth.enterGuestMode()
+        try #require(auth.isGuestModeEnabled)
+        player.volume = 0
+        player.transport.nativeQuality = { .low }
+        player.transport.resolveAudio = { _, _ in TestFixtures.audioStream(url) }
+        await player.playQueue(PlayerHarness.songs("a"), startingAt: 0)
+        try #require(await eventually { player.isPlaying })
+        let audio = try #require(player.nativeAudio)
+        try #require(await auth.signOut())
+        #expect(accounts.verifiedAccountId == nil)
+        #expect(audio.engine.items().isEmpty)
+        #expect(player.nativeAudio == nil)
+        #expect(player.queue.isEmpty)
     }
 
     @Test("Startup clears a restored session owned by the other account boundary", arguments: [false, true])

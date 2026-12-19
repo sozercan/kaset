@@ -349,8 +349,8 @@ extension AccountServiceTests {
             try #require(await services.auth.signOut())
             #expect(audio.engine.items().isEmpty)
             #expect(player.nativeAudio == nil)
+            #expect(player.state == .idle)
             #expect(!player.binding.wantsPlayback)
-            player.session.clearPlaybackForSignOut()
             #expect(player.queue.isEmpty)
         }
     }
@@ -373,10 +373,10 @@ extension AccountServiceTests {
             try? FileManager.default.removeItem(at: url)
         }
         player.volume = 0
-        player.setAuthService(services.auth)
+        let video = YouTubePlayerService(playbackController: MockYouTubeWatchPlaybackController())
+        AppServices.bindPlayback(auth: services.auth, accounts: services.account, player: player, youtubePlayer: video)
         player.transport.nativeQuality = { .auto }
         player.transport.nativeTransition = { NativeTrackTransition(style: style, seconds: 2) }
-        services.account.onVerificationLost = { [weak player] in player?.session.discardAccountAudio() }
         player.transport.resolveAudio = { _, _ in
             services.account.verifiedAccountId == nil ? TestFixtures.audioStream(url) : NativeAudioStream(url: url, bitrate: 256_000, requiresAccount: true)
         }

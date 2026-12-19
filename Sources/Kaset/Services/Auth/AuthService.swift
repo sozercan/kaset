@@ -12,6 +12,7 @@ final class AuthService {
     }
 
     @ObservationIgnored var onPhaseChange: (@MainActor (AuthPhase) -> Void)?
+    @ObservationIgnored var onSignOut: (@MainActor () -> Void)?
     private(set) var accountIdentityGeneration: UInt64 = 0
     private(set) var didSignOut = false
     private let statusCheck = SingleFlight<Void>()
@@ -189,8 +190,10 @@ final class AuthService {
             self.publishLogin(sapisid: sapisid, from: self.phase.settled)
         }
     #endif
+}
 
-    private func resolveStatus() async {
+private extension AuthService {
+    func resolveStatus() async {
         let restore = AuthPhase.uiTest == nil ? await self.webKitManager.waitForInitialCookieRestore() : .ready
         let sapisid = restore == .ready ? await self.webKitManager.getSAPISID() : nil
         guard !Task.isCancelled else { return }
@@ -201,10 +204,13 @@ final class AuthService {
         }
         await self.boundary?.drained()
         guard !Task.isCancelled else { return }
+        if next == .signedOut(reauth: false) {
+            self.onSignOut?()
+        }
         self.applyIdentity(next)
     }
 
-    private func completeLogin(attempt: UUID, from: AuthPhase) async {
+    func completeLogin(attempt: UUID, from: AuthPhase) async {
         guard await self.webKitManager.readyLoginSession() != nil, self.loginAttemptID == attempt else { return }
         self.boundary?.willBegin()
         defer { self.boundary?.didEnd() }
@@ -219,7 +225,7 @@ final class AuthService {
         self.logger.info("Login completed successfully")
     }
 
-    private func publishLogin(sapisid: String, from: AuthPhase) {
+    func publishLogin(sapisid: String, from: AuthPhase) {
         self.guestTransition?.cancel()
         if case .signedIn(_, guest: true) = from {
             SongLikeStatusManager.shared.setActiveAccountID(nil)
@@ -228,7 +234,7 @@ final class AuthService {
         self.applyIdentity(.signedIn(sapisid: sapisid, guest: false))
     }
 
-    private func performSignOut() async -> Bool {
+    func performSignOut() async -> Bool {
         guard await self.webKitManager.invalidateAuthCookieRestoration() else {
             self.logger.error("Could not persist sign-out intent")
             return false
@@ -237,6 +243,7 @@ final class AuthService {
         self.boundary?.willBegin()
         defer { self.boundary?.didEnd() }
         self.didSignOut = true
+        self.onSignOut?()
         self.applyIdentity(.signedOut(reauth: false))
         await self.boundary?.drain()
         await self.signOutPreparation?()
@@ -249,7 +256,7 @@ final class AuthService {
         return cleared
     }
 
-    private func transitionGuestMode(to guest: Bool, activeAccountID: String?) async {
+    func transitionGuestMode(to guest: Bool, activeAccountID: String?) async {
         guard let sapisid = self.sapisid, self.phase == .signedIn(sapisid: sapisid, guest: !guest) else { return }
         self.guestTransition?.cancel()
         let task = Task {
@@ -271,13 +278,13 @@ final class AuthService {
         await task.value
     }
 
-    private func applyIdentity(_ next: AuthPhase) {
+    func applyIdentity(_ next: AuthPhase) {
         self.accountIdentityGeneration = UInt64.random(in: 1 ... .max)
         self.phase = next
         self.clearResponseCaches()
     }
 
-    private func clearResponseCaches() {
+    func clearResponseCaches() {
         APICache.shared.invalidateAll()
         URLCache.shared.removeAllCachedResponses()
     }

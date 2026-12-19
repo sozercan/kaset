@@ -65,12 +65,7 @@ struct SessionLifecycle: ViewModifier {
     private func signedOut(from old: AuthService.State) {
         self.model.hasRenderedAuthenticatedContent = false
         let isReauth = self.auth.needsReauth
-        let crossedSignOut = old.isLoggedIn && !isReauth
-        if crossedSignOut {
-            self.player.session.clearPlaybackForSignOut()
-            self.services.youtubePlayer.stop()
-        }
-        let refreshesGuestContent = crossedSignOut || old.isInitializing || isReauth
+        let refreshesGuestContent = old.isLoggedIn || old.isInitializing || isReauth
         if refreshesGuestContent {
             self.resetContent(accountId: nil)
             self.services.podcasts.reset()
