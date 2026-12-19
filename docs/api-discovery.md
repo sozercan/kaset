@@ -890,8 +890,17 @@ AVFoundation cannot play them. `playbackTracking` gave
 `videostatsScheduledFlushWalltimeSeconds` of 10, 20 and 30, and a default
 interval of 40. A signed-in `VISIONOS` request with cookies returned HTTP 400.
 Run `swift run api-explorer play-report-probe <videoId>` to repeat the check.
-It reports no play. The stats requests themselves were not sent during
-discovery, because they change the account’s history.
+It reports no play.
+
+**Play report, 2026-12-18.** With the account owner’s approval, one play was
+reported for a track that was absent from the latest 200 history items. The
+playback request with `ver=2`, `c=WEB_REMIX` and a 16-character `cpn`, and
+watch-time requests ending at 10, 20 and 22 seconds with `cmt`, `st`, `et`,
+`rt` and `state`, the last with `final=1`, each returned HTTP 204. The track
+was then first in `FEmusic_history`. Run
+`swift run api-explorer play-report-send <videoId> --confirm-history-write` to
+repeat it. It adds a play to the signed-in account’s history, so get approval
+first.
 
 **Historical response example**: The 2024 probe included streaming data. On
 2026-07-01, guest Music and YouTube requests instead returned `UNPLAYABLE`

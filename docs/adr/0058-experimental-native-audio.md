@@ -114,6 +114,7 @@ WebKit. YouTube can change stream availability independently of the installed ap
 Run `swift run api-explorer audio-probe dQw4w9WgXcQ` to exercise muted guest
 playback and seeking, and `audio-probe-hls` for the same track as segments. Use
 `swift run api-explorer play-report-probe <videoId>` to check the signed-in
-reporting addresses without reporting a play. The offline tests use temporary
+reporting addresses without reporting a play, and `play-report-send` with
+`--confirm-history-write` to report one, which changes the account’s history. The offline tests use temporary
 silent WAV files and the real AVFoundation player to cover playback and queue
 transitions.

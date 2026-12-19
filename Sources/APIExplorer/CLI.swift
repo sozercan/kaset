@@ -3,6 +3,7 @@ import Foundation
 struct Options: Sendable {
     var settings = Settings()
     var confirmLive = false
+    var confirmHistoryWrite = false
     var followUp = false
     var freshChats = 1
     var bodyFile: String?
@@ -34,7 +35,7 @@ enum Command: Equatable, Sendable {
     case searchAudit(query: String)
     case continuation(token: String, endpoint: String)
     case audioProbe(videoID: String, segments: Bool)
-    case playReportProbe(videoID: String)
+    case playReportProbe(videoID: String, send: Bool)
     case queueProbe(videoID: String, playlistID: String?)
     case analyzeFile(path: String)
     case ytcfg(page: String?)
@@ -118,7 +119,7 @@ enum CLI {
             await SearchProbe.run(query, settings: settings)
         case let .continuation(token, endpoint): await Commands.continuation(token, endpoint: endpoint, settings: settings)
         case let .audioProbe(videoID, segments): return await AudioProbe.run(videoID, segments: segments)
-        case let .playReportProbe(videoID): return await AudioProbe.playReport(videoID, settings: settings)
+        case let .playReportProbe(videoID, send): return await AudioProbe.playReport(videoID, settings: settings, send: send)
         case let .queueProbe(videoID, playlistID): await Queue.probe(videoID: videoID, playlistID: playlistID, settings: settings)
         case let .analyzeFile(path): Commands.analyzeFile(path)
         case let .ytcfg(page): await SessionProbe.ytcfg(page, settings: settings)

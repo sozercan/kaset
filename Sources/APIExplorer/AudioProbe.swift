@@ -7,7 +7,7 @@ enum AudioProbe {
         FileHandle.standardOutput.write(Data((message + "\n").utf8))
     }
 
-    static func playReport(_ videoID: String, settings: Settings) async -> Bool {
+    static func playReport(_ videoID: String, settings: Settings, send: Bool = false) async -> Bool {
         var settings = settings
         settings.clientVersion = settings.clientVersion ?? Target.music.fallbackClientVersion
         guard let credentials = settings.usableCredentials else {
@@ -19,7 +19,8 @@ enum AudioProbe {
             let context: JSON = ["contentPlaybackContext": ["signatureTimestamp": .number(Double(timestamp))]]
             let request = try DiscoveryRequest(endpoint: "player", body: ["videoId": .string(videoID)])
             let body = request.body.merging(["playbackContext": context]) { $1 }
-            let response = try await InnerTube.connect(settings).send(request.endpoint, body, auth: credentials)
+            let api = try await InnerTube.connect(settings)
+            let response = try await api.send(request.endpoint, body, auth: credentials)
             guard response.status == 200 else {
                 Self.write("Music player returned HTTP \(response.status)")
                 return false
@@ -31,12 +32,42 @@ enum AudioProbe {
             let session = try DiscoveryAudit(response: json, request: request).session
             Self.write("Server session: \(session)")
             Self.write("Signature timestamp \(timestamp); playback \(hosts[0]); watch time \(hosts[1])")
-            Self.write("Reports at \(schedule) s, then every \(tracking["videostatsDefaultFlushIntervalSeconds"].int ?? 0) s. No play was reported.")
-            return session == .signedIn && hosts.allSatisfy { $0 == "s.youtube.com" }
+            Self.write("Reports at \(schedule) s, then every \(tracking["videostatsDefaultFlushIntervalSeconds"].int ?? 0) s.")
+            guard session == .signedIn, hosts.allSatisfy({ $0 == "s.youtube.com" }) else { return false }
+            guard send else {
+                Self.write("No play was reported.")
+                return true
+            }
+            let headers = try api.prepare(request.endpoint, [:], auth: credentials).headers.filter { $0.key != "Content-Type" }
+            return try await Self.send(tracking, headers: headers)
         } catch {
             Self.write("Play reporting is unavailable (\(type(of: error)))")
             return false
         }
+    }
+
+    private static func send(_ tracking: JSON, headers: [String: String]) async throws -> Bool {
+        let alphabet = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_")
+        let play = ["ver": "2", "c": "WEB_REMIX", "cpn": String((0 ..< 16).compactMap { _ in alphabet.randomElement() })]
+        var from = 0
+        for (to, final) in [(0, false), (10, false), (20, false), (22, true)] {
+            try await Task.sleep(for: .seconds(to - from))
+            let key = to == 0 ? "videostatsPlaybackUrl" : "videostatsWatchtimeUrl"
+            var query = play
+            if to > 0 {
+                query.merge(["cmt": "\(to).000", "st": "\(from).000", "et": "\(to).000", "rt": "\(to)", "state": final ? "paused" : "playing"]) { $1 }
+                query["final"] = final ? "1" : nil
+            }
+            guard let base = URL(string: tracking[key, "baseUrl"].string ?? "") else { return false }
+            var request = URLRequest(url: base.appending(queryItems: query.map(URLQueryItem.init)))
+            request.httpShouldHandleCookies = false
+            headers.forEach { request.setValue($1, forHTTPHeaderField: $0) }
+            let status = try await HTTP.fetch(request, limit: InnerTube.responseLimit).status
+            Self.write("\(to == 0 ? "Playback" : "Watch time to \(to) s") answered HTTP \(status)")
+            guard (200 ... 299).contains(status) else { return false }
+            from = to
+        }
+        return true
     }
 
     static func run(_ videoID: String, segments: Bool = false) async -> Bool {
