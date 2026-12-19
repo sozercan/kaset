@@ -24,14 +24,14 @@ extension YTMusicClient {
     func accountAudioStream(
         videoID: String, script: MusicStream.PlayerScript = .shared, solver: MusicStream.Solver = .shared
     ) async -> NativeAudioStream? {
-        guard let account = self.transport.playbackAccount, account != self.transport.adSupportedAccount else { return nil }
+        guard let account = self.transport.playbackAccount, !self.transport.adSupportedAccounts.contains(account) else { return nil }
         do {
             let player = try await script.player()
             let response = try await self.transport.player(videoID: videoID, account: account, signatureTimestamp: player.timestamp)
             let stream = try await solver.audio(response.data(), videoID: videoID, player: player)
             return self.transport.playbackAccount == account ? stream : nil
         } catch MusicStream.Failure.ads {
-            self.transport.adSupportedAccount = account
+            self.transport.adSupportedAccounts.insert(account)
         } catch {
             DiagnosticsLogger.player.info("Account audio is unavailable: \(String(describing: type(of: error)), privacy: .public)")
         }

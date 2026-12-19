@@ -19,34 +19,35 @@ enum AudioProbe {
         let api: InnerTube
         let request: DiscoveryRequest
         let credentials: Credentials
+        let script: MusicStream.PlayerScript.Player
         let data: Data
     }
 
-    private static func player(_ videoID: String, settings: Settings, timestamp: Int) async throws -> Session {
+    private static func player(_ videoID: String, settings: Settings) async throws -> Session {
         var settings = settings
         settings.clientVersion = settings.clientVersion ?? Target.music.fallbackClientVersion
         guard let credentials = settings.usableCredentials else {
             throw Unavailable(reason: "No signed-in Music session available to the explorer")
         }
-        let context: JSON = ["contentPlaybackContext": ["signatureTimestamp": .number(Double(timestamp))]]
+        let script = try await MusicStream.PlayerScript.shared.player()
+        let context: JSON = ["contentPlaybackContext": ["signatureTimestamp": .number(Double(script.timestamp))]]
         let request = try DiscoveryRequest(endpoint: "player", body: ["videoId": .string(videoID)])
         let api = try await InnerTube.connect(settings)
         let response = try await api.send(request.endpoint, request.body.merging(["playbackContext": context]) { $1 }, auth: credentials)
         guard response.status == 200 else { throw Unavailable(reason: "Music player returned HTTP \(response.status)") }
-        return Session(api: api, request: request, credentials: credentials, data: response.data)
+        return Session(api: api, request: request, credentials: credentials, script: script, data: response.data)
     }
 
     static func playReport(_ videoID: String, settings: Settings, send: Bool = false) async -> Bool {
         do {
-            let timestamp = try await MusicStream.PlayerScript.shared.signatureTimestamp()
-            let player = try await Self.player(videoID, settings: settings, timestamp: timestamp)
+            let player = try await Self.player(videoID, settings: settings)
             let json = try JSON(data: player.data)
             let tracking = json["playbackTracking"]
             let hosts = ["videostatsPlaybackUrl", "videostatsWatchtimeUrl"].map { URL(string: tracking[$0, "baseUrl"].string ?? "")?.host ?? "missing" }
             let schedule = tracking["videostatsScheduledFlushWalltimeSeconds"].array.compactMap(\.int)
             let session = try DiscoveryAudit(response: json, request: player.request).session
             Self.write("Server session: \(session)")
-            Self.write("Signature timestamp \(timestamp); playback \(hosts[0]); watch time \(hosts[1])")
+            Self.write("Signature timestamp \(player.script.timestamp); playback \(hosts[0]); watch time \(hosts[1])")
             Self.write("Reports at \(schedule) s, then every \(tracking["videostatsDefaultFlushIntervalSeconds"].int ?? 0) s.")
             guard session == .signedIn, hosts.allSatisfy({ $0 == "s.youtube.com" }) else { return false }
             guard send else {
@@ -89,11 +90,10 @@ enum AudioProbe {
     }
 
     private static func account(_ videoID: String, settings: Settings) async throws -> MusicStream.Audio {
-        let player = try await MusicStream.PlayerScript.shared.player()
-        let data = try await Self.player(videoID, settings: settings, timestamp: player.timestamp).data
+        let player = try await Self.player(videoID, settings: settings)
         let started = ContinuousClock.now
-        let stream = try await MusicStream.Solver.shared.audio(data, videoID: videoID, player: player)
-        Self.write("Player \(player.id) solved in \((ContinuousClock.now - started).formatted(.units(allowed: [.milliseconds])))")
+        let stream = try await MusicStream.Solver.shared.audio(player.data, videoID: videoID, player: player.script)
+        Self.write("Player \(player.script.id) solved in \((ContinuousClock.now - started).formatted(.units(allowed: [.milliseconds])))")
         return stream
     }
 

@@ -2,7 +2,7 @@ import Foundation
 
 @MainActor
 final class YTMusicTransport {
-    struct PlaybackAccount: Equatable {
+    struct PlaybackAccount: Hashable {
         fileprivate let identity: UInt64
         fileprivate let scope: String
     }
@@ -45,7 +45,7 @@ final class YTMusicTransport {
     var brandIdProvider: (() -> String?)?
     var accountScopeProvider: (() -> String?)?
     var accountVerified: (() -> Bool)?
-    var adSupportedAccount: PlaybackAccount?
+    var adSupportedAccounts: Set<PlaybackAccount> = []
     private let authService: AuthService
     private let webKitManager: WebKitManager
     private let session: URLSession

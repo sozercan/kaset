@@ -191,7 +191,11 @@ extension AccountAudioTests {
         #expect(await client.accountAudioStream(videoID: "song", script: script, solver: solver) == nil)
         #expect(await client.accountAudioStream(videoID: "ads", script: script, solver: solver) == nil)
         #expect(await client.accountAudioStream(videoID: "song", script: script, solver: solver) == nil)
-        #expect(server.requests.map(\.endpoint) == ["player", "player"])
+        client.accountScopeProvider = { "other" }
+        #expect(await client.accountAudioStream(videoID: "ads", script: script, solver: solver) == nil)
+        client.accountScopeProvider = nil
+        #expect(await client.accountAudioStream(videoID: "song", script: script, solver: solver) == nil)
+        #expect(server.requests.map { $0.body["videoId"].string } == ["song", "ads", "ads"])
         #expect(server.requests.first?.body["playbackContext", "contentPlaybackContext", "signatureTimestamp"].int == 20802)
     }
 }
