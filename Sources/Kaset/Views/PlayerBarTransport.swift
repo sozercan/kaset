@@ -53,7 +53,9 @@ struct PlayerBarTransport: View {
             if self.isVisible(.volume) {
                 PlayerBarVolumeButton()
             }
-            PlaybackStatisticsButton(compact: true)
+            if self.isVisible(.playbackDetails) {
+                PlaybackStatisticsButton(compact: true)
+            }
         }
         .contextMenu {
             PlayerBarCustomizationMenu(hiddenControls: self.$settings.hiddenPlayerBarControls)
