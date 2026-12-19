@@ -50,8 +50,8 @@ struct MusicSettingsView: View {
 
     private var nativeAudio: some View {
         Toggle(isOn: self.$settings.nativeAudioEnabled) {
-            Text("Native Audio (Experimental)")
-            Text("Uses your account when YouTube requires sign-in for AAC playback. The equalizer and unsupported tracks use WebKit.")
+            Text("Native Audio (Experimental)", bundle: AppLocalization.bundle)
+            Text("Uses your account when YouTube requires sign-in for AAC playback. The equalizer and unsupported tracks use WebKit.", bundle: AppLocalization.bundle)
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -60,10 +60,10 @@ struct MusicSettingsView: View {
 
     @ViewBuilder
     private var trackTransitions: some View {
-        Picker("Track Transitions", selection: self.$settings.transitionStyle) {
-            Text("Gapless").tag(NativeTrackTransition.Style.gapless)
-            Text("Linear Crossfade").tag(NativeTrackTransition.Style.linear)
-            Text("Smooth Crossfade").tag(NativeTrackTransition.Style.smooth)
+        Picker(String(localized: "Track Transitions"), selection: self.$settings.transitionStyle) {
+            Text("Gapless", bundle: AppLocalization.bundle).tag(NativeTrackTransition.Style.gapless)
+            Text("Linear Crossfade", bundle: AppLocalization.bundle).tag(NativeTrackTransition.Style.linear)
+            Text("Smooth Crossfade", bundle: AppLocalization.bundle).tag(NativeTrackTransition.Style.smooth)
         }
         if self.settings.transitionStyle != .gapless {
             let seconds = Binding<Double>(
@@ -74,7 +74,7 @@ struct MusicSettingsView: View {
             let duration = Duration.seconds(self.settings.crossfadeSeconds).formatted(.units(allowed: [.seconds], width: .abbreviated))
             HStack {
                 Slider(value: seconds, in: Double(range.lowerBound) ... Double(range.upperBound), step: 1) {
-                    Text("Crossfade Duration")
+                    Text("Crossfade Duration", bundle: AppLocalization.bundle)
                 }
                 .accessibilityValue(duration)
                 Text(verbatim: duration)

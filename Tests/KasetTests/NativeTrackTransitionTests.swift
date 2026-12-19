@@ -104,6 +104,28 @@ struct NativeTrackTransitionTests {
         #expect(self.harness.web.loads.isEmpty)
     }
 
+    @Test("Automatic gapless handoff keeps Mix and Smart Shuffle requests active", arguments: [false, true])
+    func refillAfterHandoff(mix: Bool) async throws {
+        let url = try TestFixtures.makeSilentAudio(seconds: 2)
+        defer { self.stop(url) }
+        let audio = try await self.start(.gapless, songs: PlayerHarness.songs("a", "b"), url: url)
+        let client = self.harness.client
+        if mix {
+            self.player.queueLoader.mix = .init(token: "next", requiresAuth: false)
+            client.mixQueueContinuationResult = RadioQueueResult(songs: PlayerHarness.songs("c"), continuationToken: nil)
+            client.beforeMixQueueContinuationReturn = { _ in #expect(!Task.isCancelled) }
+        } else {
+            self.player.smartShuffleConfig = { SmartShuffle.Config(isEnabled: true, suggestEveryN: 1, burst: 1, suggestionsAhead: 1) }
+            self.player.shuffleMode = .smart
+            client.radioQueueSongs["b"] = PlayerHarness.songs("c")
+            client.beforeRadioQueueReturn = { _ in #expect(!Task.isCancelled) }
+        }
+        try #require(await eventually(timeout: .seconds(5)) { audio.prepared?.target.videoID == "c" })
+        #expect(self.player.currentTrack?.videoId == "b")
+        #expect(self.player.queue.map(\.videoId) == ["a", "b", "c"])
+        #expect(self.harness.web.loads.isEmpty)
+    }
+
     @Test("A queued item whose clock has already advanced starts at the beginning")
     func prematureProgress() async throws {
         let url = try TestFixtures.makeSilentAudio(seconds: 8)
