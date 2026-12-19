@@ -40,28 +40,26 @@ struct NativeTrackTransitionTests {
         self.player.transport.resolveAudio = { id, _ in
             switch id {
             case "a": return TestFixtures.audioStream(url)
-            case "b": return NativeAudioStream(url: url, info: .init(bitrate: 130_677, source: .account))
+            case "b": return NativeAudioStream(url: url, bitrate: 130_677, source: .account)
             default: throw URLError(.resourceUnavailable)
             }
         }
         await self.player.playQueue(PlayerHarness.songs("a", "b", "c"), startingAt: 0)
         let audio = try #require(self.player.nativeAudio)
-        let stats = audio.statistics
         try #require(await eventually { audio.prepared != nil })
-        #expect(stats.stream == .init(bitrate: 128_000, source: .guest))
-        #expect(stats.transition?.style == style)
+        #expect(audio.stream == TestFixtures.audioStream(url))
+        #expect(audio.next?.transition.style == style)
         if style == .smooth {
-            #expect(await eventually { stats.next == .ready })
+            #expect(await eventually { audio.next?.status == .ready })
         }
         await self.player.next()
-        try #require(await eventually { stats.next == .unavailable })
-        #expect(stats.stream == .init(bitrate: 130_677, source: .account))
-        #expect(stats.stream?.format == "AAC · \(131.0.formatted()) kbps")
+        try #require(await eventually { audio.next?.status == .unavailable })
+        #expect(audio.stream == NativeAudioStream(url: url, bitrate: 130_677, source: .account))
+        #expect(audio.stream?.format == "AAC · \(131.0.formatted()) kbps")
         #expect(self.player.binding.load?.webReason == nil)
         self.player.repeatMode = .one
         audio.prepareNext()
-        #expect(stats.next == nil)
-        #expect(stats.transition == nil)
+        #expect(audio.next?.status == nil)
     }
 
     @Test("Gapless advances exactly once through repeated recordings without interrupting the queue")

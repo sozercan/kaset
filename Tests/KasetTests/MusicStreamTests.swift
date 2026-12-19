@@ -85,10 +85,9 @@ extension MusicStreamTests {
         client.brandIdProvider = { "test-brand" }
         let low = try await client.audioStream(videoID: "song", low: true, guest: Self.loginRequired)
         let high = try await client.audioStream(videoID: "song", low: false, guest: Self.loginRequired)
-        #expect(low.info == .init(bitrate: 50, source: .account))
-        #expect(high.info == .init(bitrate: 130, source: .account))
-        #expect(low.url.lastPathComponent == "low")
-        #expect(high.url.lastPathComponent == "high")
+        #expect(low.bitrate == 50 && high.bitrate == 130)
+        #expect(low.source == .account && high.source == .account)
+        #expect(low.url.lastPathComponent == "low" && high.url.lastPathComponent == "high")
         #expect(server.requests.map(\.endpoint) == ["player", "player"])
         let request = try #require(server.requests.first)
         #expect(request.body["videoId"].string == "song")
@@ -107,8 +106,7 @@ extension MusicStreamTests {
         let client = try await server.client(authenticated: true)
         let guest = URL(fileURLWithPath: "/guest")
         let stream = try await client.audioStream(videoID: "song", low: false) { _, _ in TestFixtures.audioStream(guest) }
-        #expect(stream.url == guest)
-        #expect(stream.info == .init(bitrate: 128_000, source: .guest))
+        #expect(stream == TestFixtures.audioStream(guest))
         await #expect(throws: MusicStream.Failure.unavailable) {
             try await client.audioStream(videoID: "song", low: false) { _, _ in throw MusicStream.Failure.unavailable }
         }

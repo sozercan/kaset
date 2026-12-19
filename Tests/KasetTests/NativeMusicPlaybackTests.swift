@@ -73,7 +73,7 @@ struct NativeMusicPlaybackTests {
         self.harness.end()
         try #require(await eventually(timeout: .seconds(5)) { self.player.nativeAudio != nil && self.player.isPlaying })
         #expect(self.player.binding.load?.webReason == nil)
-        #expect(self.player.nativeAudio?.statistics.stream?.source == .guest)
+        #expect(self.player.nativeAudio?.stream?.source == .guest)
         #expect(resolved == ["a", "b"])
         #expect(self.player.currentTrack?.videoId == "b")
         #expect(self.harness.web.loads.count == 2)

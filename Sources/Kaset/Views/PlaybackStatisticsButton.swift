@@ -1,3 +1,4 @@
+import MusicStream
 import SwiftUI
 
 struct PlaybackStatisticsButton: View {
@@ -9,7 +10,7 @@ struct PlaybackStatisticsButton: View {
     var body: some View {
         if SettingsManager.shared.nativeAudioEnabled, self.player.binding.load != nil {
             let audio = self.player.nativeAudio
-            let label = audio?.statistics.stream?.format ?? (audio == nil ? "WebKit" : "AVFoundation")
+            let label = audio?.stream?.format ?? (audio == nil ? "WebKit" : "AVFoundation")
             Button {
                 self.isPresented.toggle()
             } label: {
@@ -41,29 +42,25 @@ struct PlaybackDetails: View {
     @Environment(PlayerService.self) private var player
 
     var body: some View {
-        let statistics = self.player.nativeAudio?.statistics
+        let audio = self.player.nativeAudio
         VStack(alignment: .leading, spacing: 10) {
             Text("Playback Details", bundle: AppLocalization.bundle).font(.headline)
-            LabeledContent(String(localized: "Playback engine")) {
-                Text(verbatim: statistics == nil ? "WebKit" : "AVFoundation")
-            }
-            if let statistics {
-                if let stream = statistics.stream {
-                    LabeledContent(String(localized: "Audio")) { Text(verbatim: stream.format) }
-                    LabeledContent(String(localized: "Source")) {
-                        if stream.source == .guest {
-                            Text("Guest request", bundle: AppLocalization.bundle)
-                        } else {
-                            Text("Account request", bundle: AppLocalization.bundle)
-                        }
-                    }
-                } else {
-                    LabeledContent(String(localized: "Audio")) { Text("Loading…", bundle: AppLocalization.bundle) }
+            self.row("Playback engine", audio == nil ? "WebKit" : "AVFoundation")
+            if let audio {
+                self.row("Audio", audio.stream?.format ?? String(localized: "Loading…"))
+                if let source = audio.stream?.source {
+                    self.row("Source", String(localized: source == .guest ? "Guest request" : "Account request"))
                 }
-                LabeledContent(String(localized: "Playback Audio Quality")) { Text(SettingsManager.shared.playbackAudioQuality.displayName) }
-                self.nextTrack(statistics)
+                self.row("Playback Audio Quality", SettingsManager.shared.playbackAudioQuality.displayName)
+                if let next = audio.next {
+                    Divider()
+                    self.row("Next track", String(localized: .init(next.status.rawValue)))
+                    if next.status != .unavailable {
+                        self.row("Track Transitions", String(localized: next.transition.style.label))
+                    }
+                }
             } else {
-                LabeledContent(String(localized: "Why WebKit?")) { Text(self.reason, bundle: AppLocalization.bundle) }
+                self.row("Why WebKit?", String(localized: .init(self.reason)))
             }
         }
         .multilineTextAlignment(.trailing)
@@ -72,53 +69,18 @@ struct PlaybackDetails: View {
         .frame(width: 320)
     }
 
-    @ViewBuilder
-    private func nextTrack(_ statistics: NativePlaybackStatistics) -> some View {
-        if let next = statistics.next, let transition = statistics.transition {
-            Divider()
-            LabeledContent(String(localized: "Next track")) {
-                switch next {
-                case .loading: Text("Loading…", bundle: AppLocalization.bundle)
-                case .ready: Text("Ready", bundle: AppLocalization.bundle)
-                case .unavailable: Text("Unavailable", bundle: AppLocalization.bundle)
-                }
-            }
-            if next != .unavailable {
-                LabeledContent(String(localized: "Track Transitions")) {
-                    switch transition.style {
-                    case .gapless: Text("Gapless", bundle: AppLocalization.bundle)
-                    case .linear: Text("Linear Crossfade", bundle: AppLocalization.bundle)
-                    case .smooth: Text("Smooth Crossfade", bundle: AppLocalization.bundle)
-                    }
-                }
-            }
-        }
+    private var reason: String {
+        let reason = self.player.binding.load?.webReason ?? self.player.requiredWebPlayback ?? .preferences
+        return reason == .preferences && EqualizerService.shared.settings.isEnabled ? "Equalizer" : reason.rawValue
     }
 
-    private var reason: LocalizedStringKey {
-        switch self.player.binding.load?.webReason ?? self.player.requiredWebPlayback {
-        case .video: "Video"
-        case .podcast: "Podcast"
-        case .airPlay: "AirPlay"
-        case .ad: "Advertisement"
-        case .live: "Live stream"
-        case .preferences, nil: EqualizerService.shared.settings.isEnabled ? "Equalizer" : "Playback settings"
-        case .recovery: "Playback recovery"
-        case .signInRequired: "Sign-in required"
-        case .denied: "Stream request denied"
-        case .noAAC: "No compatible AAC stream"
-        case .unavailable: "Stream unavailable"
-        case .network: "Network error"
-        case .stalled: "Playback stalled"
-        case .seek: "Seek failed"
-        case .playback: "Engine error"
-        }
+    private func row(_ title: String.LocalizationValue, _ value: String) -> some View {
+        LabeledContent(String(localized: title)) { Text(verbatim: value) }
     }
 }
 
-extension NativeAudioStream.Info {
+extension NativeAudioStream {
     var format: String {
-        let kbps = (Double(self.bitrate) / 1000).rounded().formatted()
-        return "AAC · \(kbps) kbps"
+        "AAC · \((Double(self.bitrate) / 1000).rounded().formatted()) kbps"
     }
 }

@@ -5,7 +5,7 @@ import Testing
 
 enum TestFixtures {
     static func audioStream(_ url: URL) -> NativeAudioStream {
-        NativeAudioStream(url: url, info: .init(bitrate: 128_000, source: .guest))
+        NativeAudioStream(url: url, bitrate: 128_000)
     }
 
     static func makeSilentAudio(seconds: Int = 3) throws -> URL {

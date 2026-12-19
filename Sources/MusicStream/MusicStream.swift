@@ -34,9 +34,20 @@ package enum MusicStream {
 }
 
 package extension MusicStream {
-    struct Audio: Sendable {
+    struct Audio: Sendable, Equatable {
+        package enum Source: Sendable {
+            case guest, account
+        }
+
         package let url: URL
         package let bitrate: Int
+        package var source: Source
+
+        package init(url: URL, bitrate: Int, source: Source = .guest) {
+            self.url = url
+            self.bitrate = bitrate
+            self.source = source
+        }
     }
 
     enum Failure: Error {

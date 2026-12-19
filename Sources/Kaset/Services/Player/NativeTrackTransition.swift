@@ -1,8 +1,17 @@
 import AVFoundation
+import Observation
 
 struct NativeTrackTransition: Equatable {
-    enum Style: String {
+    enum Style: String, CaseIterable {
         case gapless, linear, smooth
+
+        var label: String.LocalizationValue {
+            switch self {
+            case .gapless: "Gapless"
+            case .linear: "Linear Crossfade"
+            case .smooth: "Smooth Crossfade"
+            }
+        }
     }
 
     static let gapless = Self(style: .gapless, seconds: 0)
@@ -18,6 +27,7 @@ struct NativeTrackTransition: Equatable {
 }
 
 @MainActor
+@Observable
 final class NativeNextTrack {
     struct Target: Equatable {
         let entryID: UUID
@@ -26,17 +36,19 @@ final class NativeNextTrack {
     }
 
     let target: Target
-    let info: NativeAudioStream.Info
+    let stream: NativeAudioStream
     let item: AVPlayerItem
     private let outgoing: AVQueuePlayer
     let incoming: AVQueuePlayer?
+    private(set) var status = AVPlayerItem.Status.unknown
+    private var observation: NSKeyValueObservation?
     private(set) var isFading = false
     private var ramp: Task<Void, Never>?
     private var volume: Float
     private var gain: Float = 0
 
     init?(target: Target, stream: NativeAudioStream, engine: AVQueuePlayer) {
-        self.info = stream.info
+        self.stream = stream
         self.target = target
         self.outgoing = engine
         self.volume = engine.volume
@@ -53,6 +65,10 @@ final class NativeNextTrack {
             incoming.volume = 0
             incoming.isMuted = engine.isMuted
             self.incoming = incoming
+        }
+        self.observation = item.observe(\.status, options: [.initial, .new]) { [weak self] item, _ in
+            let status = item.status
+            Task { @MainActor in self?.status = status }
         }
     }
 

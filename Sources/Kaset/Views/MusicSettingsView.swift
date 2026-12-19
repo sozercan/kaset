@@ -61,9 +61,7 @@ struct MusicSettingsView: View {
     @ViewBuilder
     private var trackTransitions: some View {
         Picker("Track Transitions", selection: self.$settings.transitionStyle) {
-            Text("Gapless").tag(NativeTrackTransition.Style.gapless)
-            Text("Linear Crossfade").tag(NativeTrackTransition.Style.linear)
-            Text("Smooth Crossfade").tag(NativeTrackTransition.Style.smooth)
+            ForEach(NativeTrackTransition.Style.allCases, id: \.self) { Text(String(localized: $0.label)).tag($0) }
         }
         if self.settings.transitionStyle != .gapless {
             let seconds = Binding<Double>(
