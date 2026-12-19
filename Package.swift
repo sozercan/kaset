@@ -89,7 +89,13 @@ let package = Package(
             dependencies: ["APIExplorer"],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
-        .target(name: "MusicStream"),
+        .target(
+            name: "MusicStream",
+            resources: [
+                .copy("Resources/yt.solver.lib.min.js"),
+                .copy("Resources/yt.solver.core.min.js"),
+            ]
+        ),
         .target(
             name: "YouTubeAskCore",
             swiftSettings: [
