@@ -162,7 +162,8 @@ final class PlaybackSessionStore {
     func discardAccountAudio() {
         guard let audio = self.player.nativeAudio,
               audio.stream?.requiresAccount == true || audio.prepared?.stream.requiresAccount == true else { return }
-        self.reloadBoundTrack(allowPlayback: self.player.authService?.hasPersonalAccount == true)
+        let auth = self.player.authService
+        self.reloadBoundTrack(allowPlayback: auth?.hasPersonalAccount == true || auth?.needsReauth == true)
     }
 
     private func reloadBoundTrack(allowPlayback: Bool = true) {

@@ -288,6 +288,67 @@ extension AccountServiceTests {
 
     @Test("Losing verification retires native account audio before the identity switch completes", arguments: [NativeTrackTransition.Style.gapless, .smooth])
     func retireAccountAudio(style: NativeTrackTransition.Style) async throws {
+        try await Self.withAccountPlayback(style) { services, player, audio in
+            let incoming = audio.prepared?.incoming
+            let release = Self.gateSwitches(services.webKit)
+            let switching = Task { try await services.account.switchAccount(to: Self.secondBrand) }
+            await release.started.wait()
+            #expect(services.account.verifiedAccountId == nil)
+            #expect(audio.engine.items().isEmpty)
+            #expect(incoming?.items().isEmpty != false)
+            #expect(audio.prepared == nil)
+            #expect(await eventually { player.isPlaying && player.nativeAudio?.stream?.requiresAccount == false })
+            #expect(player.currentTrack?.videoId == "a")
+            await release.gate.open()
+            try await switching.value
+        }
+    }
+
+    @Test("Session expiry keeps active playback on guest audio through reauthentication")
+    func reauthenticateDuringPlayback() async throws {
+        try await Self.withAccountPlayback(.gapless) { services, player, audio in
+            try #require(await eventually { player.progress > 0 })
+            let position = player.progress
+            let entry = player.playingEntryID
+
+            services.auth.sessionExpired()
+            services.account.authenticationIdentityDidChange()
+            #expect(audio.engine.items().isEmpty)
+            #expect(player.binding.load?.startAt == position)
+            try #require(await eventually { player.isPlaying && player.nativeAudio?.stream?.requiresAccount == false })
+
+            services.auth.startLogin()
+            await services.account.prepareForReauthentication()
+            try #require(await services.auth.prepareLogin())
+            await services.auth.completeLoginIfReady()
+            try #require(services.auth.hasPersonalAccount)
+            services.account.authenticationIdentityDidChange()
+            player.session.reloadCurrentTrackForAuthDataStoreChange(usesCookieFreeDataStore: false)
+            await services.account.fetchAccounts()
+            await services.account.waitForSessionPin()
+            try #require(services.account.verifiedAccountId == Self.brand.id)
+            player.session.reloadCurrentTrackForIdentitySwitch()
+            #expect(await eventually { player.isPlaying && player.progress > position && player.nativeAudio?.stream?.requiresAccount == true })
+            #expect(player.playingEntryID == entry)
+        }
+    }
+
+    @Test("Explicit sign-out retires account audio without restarting playback")
+    func signOutDuringPlayback() async throws {
+        try await Self.withAccountPlayback(.gapless) { services, player, audio in
+            try #require(await services.auth.signOut())
+            #expect(audio.engine.items().isEmpty)
+            #expect(player.nativeAudio == nil)
+            #expect(!player.binding.wantsPlayback)
+            player.session.clearPlaybackForSignOut()
+            #expect(player.queue.isEmpty)
+        }
+    }
+
+    private static func withAccountPlayback(
+        _ style: NativeTrackTransition.Style,
+        perform: @MainActor (Services, PlayerService, NativeMusicPlayback) async throws -> Void
+    ) async throws {
         let services = await Self.makeServices(accounts: [Self.primary, Self.brand, Self.secondBrand])
         UserDefaults.standard.set(Self.brand.id, forKey: "selectedBrandId")
         await services.account.fetchAccounts()
@@ -312,17 +373,6 @@ extension AccountServiceTests {
         await player.playQueue(PlayerHarness.songs("a", "b"), startingAt: 0)
         let audio = try #require(player.nativeAudio)
         try #require(await eventually(timeout: .seconds(5)) { player.isPlaying && audio.prepared != nil })
-        let incoming = audio.prepared?.incoming
-        let release = Self.gateSwitches(services.webKit)
-        let switching = Task { try await services.account.switchAccount(to: Self.secondBrand) }
-        await release.started.wait()
-        #expect(services.account.verifiedAccountId == nil)
-        #expect(audio.engine.items().isEmpty)
-        #expect(incoming?.items().isEmpty != false)
-        #expect(audio.prepared == nil)
-        #expect(await eventually { player.isPlaying && player.nativeAudio?.stream?.requiresAccount == false })
-        #expect(player.currentTrack?.videoId == "a")
-        await release.gate.open()
-        try await switching.value
+        try await perform(services, player, audio)
     }
 }
