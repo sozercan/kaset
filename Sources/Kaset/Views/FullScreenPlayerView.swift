@@ -171,7 +171,6 @@ struct FullScreenPlayerView: View {
 
     private var volumeControls: some View {
         HStack(spacing: 6) {
-            PlaybackStatisticsButton()
             AirPlayButton(size: 13)
             Rectangle()
                 .fill(.white.opacity(0.2))

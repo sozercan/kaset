@@ -67,7 +67,7 @@ struct SettingsManagerTests {
         #expect(!manager.showYouTubeControlsOnVideo)
         #expect(!manager.keepYouTubeVideoOnTop)
         #expect(manager.mediaControlStyle == .nextPreviousTrack)
-        #expect(manager.hiddenPlayerBarControls.isEmpty)
+        #expect(manager.hiddenPlayerBarControls == [.playbackDetails])
         #expect(manager.hiddenYouTubePlayerBarControls.isEmpty)
         #expect(manager.launchNavigationItem == .home)
     }
@@ -104,17 +104,25 @@ struct SettingsManagerTests {
     func hiddenPlayerBarControls() throws {
         let isolated = try IsolatedSettings()
         defer { isolated.tearDown() }
+        isolated.set(["queue", "removedControl"], .hiddenPlayerBarControls)
         let manager = isolated.make()
+        #expect(manager.hiddenPlayerBarControls == [.queue, .playbackDetails])
 
-        manager.hiddenPlayerBarControls = [.lyrics, .shuffle]
-        manager.hiddenPlayerBarControls.remove(.lyrics)
+        manager.hiddenPlayerBarControls.insert(.shuffle)
+        manager.hiddenPlayerBarControls.remove(.queue)
         manager.hiddenYouTubePlayerBarControls = [.captions, .volume]
         let reloaded = isolated.make()
-        #expect(reloaded.hiddenPlayerBarControls == [.shuffle])
+        #expect(reloaded.hiddenPlayerBarControls == [.shuffle, .playbackDetails])
         #expect(reloaded.hiddenYouTubePlayerBarControls == [.captions, .volume])
+    }
 
-        isolated.set(["queue", "removedControl"], .hiddenPlayerBarControls)
-        #expect(isolated.make().hiddenPlayerBarControls == [.queue])
+    @Test("Playback Details starts hidden even if all previous controls were visible")
+    func playbackDetailsVisibility() throws {
+        let isolated = try IsolatedSettings()
+        defer { isolated.tearDown() }
+        isolated.set([String](), .hiddenPlayerBarControls)
+        isolated.set(true, .nativeAudioEnabled)
+        #expect(isolated.make().hiddenPlayerBarControls == [.playbackDetails])
     }
 
     @Test("Playback options width matches the visible button count")

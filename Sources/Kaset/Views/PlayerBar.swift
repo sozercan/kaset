@@ -66,7 +66,7 @@ struct PlayerBar: View {
             .padding(.trailing, 12)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
             .contextMenu {
-                PlayerBarCustomizationMenu(hiddenControls: self.$settings.hiddenPlayerBarControls)
+                MusicPlayerBarCustomizationMenu(settings: self.settings)
             }
         }
     }

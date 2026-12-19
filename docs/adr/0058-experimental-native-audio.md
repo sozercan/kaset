@@ -13,8 +13,9 @@ without changing the default or depending on a separate media runtime.
 ## Decision
 
 Enable **Native Audio (Experimental)** in Settings → Music → Audio. WebKit remains
-the default. During playback, open **Playback Details** from the waveform or globe
-in the player bar, the badge in Now Playing, or Music settings. The details show
+the default. **Playback Details** is hidden by default. To enable it, right-click
+the music player controls and check **Playback Details** under **Show in Player Bar**.
+During playback, click the waveform or globe in the player bar. The details show
 the selected AAC bitrate and request type, or the reason WebKit took over. An
 account request identifies the request path and does not confirm Premium access.
 The next track’s readiness and transition are separate from the current stream.

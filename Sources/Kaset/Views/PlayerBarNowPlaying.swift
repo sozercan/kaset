@@ -121,7 +121,7 @@ struct PlayerBarNowPlaying: View {
                 }
             }
             .contextMenu {
-                PlayerBarCustomizationMenu(hiddenControls: self.$settings.hiddenPlayerBarControls)
+                MusicPlayerBarCustomizationMenu(settings: self.settings)
             }
         }
     }

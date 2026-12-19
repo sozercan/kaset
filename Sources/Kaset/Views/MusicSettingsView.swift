@@ -1,7 +1,6 @@
 import SwiftUI
 
 struct MusicSettingsView: View {
-    @Environment(PlayerService.self) private var player
     @State private var settings = SettingsManager.shared
 
     var body: some View {
@@ -36,9 +35,6 @@ struct MusicSettingsView: View {
         Section(String(localized: "Audio")) {
             self.nativeAudio
             if self.settings.nativeAudioEnabled {
-                if self.player.binding.load != nil {
-                    LabeledContent(String(localized: "Playback Details")) { PlaybackStatisticsButton() }
-                }
                 self.trackTransitions
             }
             Picker(String(localized: "Playback Audio Quality"), selection: self.$settings.playbackAudioQuality) {

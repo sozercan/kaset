@@ -23,8 +23,10 @@ asked for a way to hide the rest ([#646](https://github.com/sozercan/kaset/issue
 - Both conform to `PlayerBarCustomizableControl`, and both bars render the shared
   `PlayerBarCustomizationMenu`.
 - `SettingsManager` stores each hidden set separately, under `settings.hiddenPlayerBarControls` and
-  `settings.hiddenYouTubePlayerBarControls`. Storing what is hidden, not what is shown, means a
-  control added later appears by default, and unknown stored values are dropped on load.
+  `settings.hiddenYouTubePlayerBarControls`. New controls appear by default and unknown stored
+  values are dropped on load. **Playback Details** is the exception. Its opt-in is saved under
+  `settings.showPlaybackDetails` so existing layouts also start with it hidden. The menu offers
+  it only with Native Audio enabled. **Show All Controls** applies to the controls in the menu.
 - The trailing options section shrinks to fit its visible buttons, so the timeline takes the freed
   width. When every option is hidden, the section renders as a plain spacer with no menu or
   accessibility element, because an empty control group made the accessibility tree unreadable. The

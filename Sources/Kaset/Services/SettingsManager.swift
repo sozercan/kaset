@@ -14,7 +14,7 @@ final class SettingsManager {
         case smartShuffleEnabled, smartShuffleSuggestEveryN, smartShuffleBurst, smartShuffleSuggestionsAhead
         case ambientBackdropEnabled, ambientBackdropStyle, popOutVideoOnNavigateAway, autoAdvanceShorts
         case showYouTubeControlsOnVideo, swipeToGoBackEnabled, hiddenPlayerBarControls, hiddenYouTubePlayerBarControls
-        case useLegacyMacOS15UI, nativeAudioEnabled, transitionStyle, crossfadeSeconds
+        case useLegacyMacOS15UI, nativeAudioEnabled, transitionStyle, crossfadeSeconds, showPlaybackDetails
 
         var name: String {
             self == .useLegacyMacOS15UI ? "settings.debug.\(rawValue)" : "settings.\(rawValue)"
@@ -88,7 +88,11 @@ final class SettingsManager {
     }
 
     var hiddenPlayerBarControls: Set<PlayerBarControl> {
-        didSet { self.save(self.hiddenPlayerBarControls.map(\.rawValue).sorted(), .hiddenPlayerBarControls) }
+        didSet {
+            let hidden = self.hiddenPlayerBarControls.subtracting([.playbackDetails])
+            self.save(hidden.map(\.rawValue).sorted(), .hiddenPlayerBarControls)
+            self.save(!self.hiddenPlayerBarControls.contains(.playbackDetails), .showPlaybackDetails)
+        }
     }
 
     var hiddenYouTubePlayerBarControls: Set<YouTubePlayerBarControl> {
@@ -225,7 +229,8 @@ final class SettingsManager {
         self.autoAdvanceShorts = load.value(.autoAdvanceShorts, true)
         self.showYouTubeControlsOnVideo = load.value(.showYouTubeControlsOnVideo, false)
         self.swipeToGoBackEnabled = load.value(.swipeToGoBackEnabled, true)
-        self.hiddenPlayerBarControls = load.set(.hiddenPlayerBarControls)
+        let hidden: Set<PlayerBarControl> = load.set(.hiddenPlayerBarControls)
+        self.hiddenPlayerBarControls = load.value(.showPlaybackDetails, false) ? hidden : hidden.union([.playbackDetails])
         self.hiddenYouTubePlayerBarControls = load.set(.hiddenYouTubePlayerBarControls)
         self.enabledServices = load.enabledServices()
         self.useLegacyMacOS15UI = load.debugFlag(.useLegacyMacOS15UI)

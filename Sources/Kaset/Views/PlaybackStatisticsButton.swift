@@ -1,8 +1,6 @@
 import SwiftUI
 
 struct PlaybackStatisticsButton: View {
-    var compact = false
-
     @Environment(PlayerService.self) private var player
     @State private var isPresented = false
 
@@ -10,25 +8,16 @@ struct PlaybackStatisticsButton: View {
         if SettingsManager.shared.nativeAudioEnabled, self.player.binding.load != nil {
             let audio = self.player.nativeAudio
             let label = audio?.statistics.stream?.format ?? (audio == nil ? "WebKit" : "AVFoundation")
-            Button {
-                self.isPresented.toggle()
-            } label: {
-                if self.compact {
+            PlayerBarIconButton(
+                action: { self.isPresented.toggle() },
+                isSelected: self.isPresented,
+                accessibilityLabel: String(localized: "Playback Details"),
+                accessibilityValue: label,
+                icon: {
                     Image(systemName: audio == nil ? "globe" : "waveform")
                         .font(.system(size: 13))
-                        .playerBarIconChrome(isSelected: self.isPresented)
-                } else {
-                    Text(verbatim: label)
-                        .font(.caption.weight(.medium))
-                        .monospacedDigit()
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 4)
-                        .background(.quaternary, in: .capsule)
                 }
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(String(localized: "Playback Details"))
-            .accessibilityValue(Text(verbatim: label))
+            )
             .help(String(localized: "Playback Details") + " · \(label)")
             .popover(isPresented: self.$isPresented) {
                 PlaybackDetails()
