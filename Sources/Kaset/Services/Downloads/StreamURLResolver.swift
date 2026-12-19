@@ -46,6 +46,7 @@ struct StreamURLResolver: StreamURLResolving {
         let osName: String
         let osVersion: String
         let userAgent: String
+        let supportsAuth: Bool
     }
 
     private struct AdaptiveFormat: Decodable {
@@ -58,6 +59,7 @@ struct StreamURLResolver: StreamURLResolving {
 
     private struct StreamingData: Decodable {
         let adaptiveFormats: [AdaptiveFormat]?
+        let formats: [AdaptiveFormat]?
     }
 
     private struct PlayabilityStatus: Decodable {
@@ -79,24 +81,26 @@ struct StreamURLResolver: StreamURLResolving {
 
     private static let profiles: [ClientProfile] = [
         ClientProfile(
+            clientName: "IOS",
+            clientVersion: "20.10.4",
+            deviceMake: "Apple",
+            deviceModel: "iPhone16,2",
+            androidSdkVersion: nil,
+            osName: "iPhone",
+            osVersion: "18.3.2.22D82",
+            userAgent: "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X)",
+            supportsAuth: false
+        ),
+        ClientProfile(
             clientName: "ANDROID_VR",
-            clientVersion: "1.56.21",
+            clientVersion: "1.60.19",
             deviceMake: "Oculus",
             deviceModel: "Quest 3",
             androidSdkVersion: 32,
             osName: "Android",
             osVersion: "12L",
-            userAgent: "com.google.android.apps.youtube.vr.oculus/1.56.21 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip"
-        ),
-        ClientProfile(
-            clientName: "IOS",
-            clientVersion: "19.29.1",
-            deviceMake: "Apple",
-            deviceModel: "iPhone16,2",
-            androidSdkVersion: nil,
-            osName: "iPhone",
-            osVersion: "17.5.1.21F90",
-            userAgent: "com.google.ios.youtube/19.29.1 (iPhone16,2; U; CPU iOS 17_5_1 like Mac OS X)"
+            userAgent: "com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip",
+            supportsAuth: false
         ),
     ]
 
@@ -116,10 +120,25 @@ struct StreamURLResolver: StreamURLResolving {
                 return try await self.fetchStream(
                     videoId: videoId,
                     profile: profile,
-                    preferHighQuality: preferHighQuality
+                    preferHighQuality: preferHighQuality,
+                    authHeaders: nil
                 )
             } catch {
                 lastError = error
+            }
+        }
+        if let authHeaders = await Self.youtubeAuthHeaders() {
+            for profile in Self.profiles {
+                do {
+                    return try await self.fetchStream(
+                        videoId: videoId,
+                        profile: profile,
+                        preferHighQuality: preferHighQuality,
+                        authHeaders: authHeaders
+                    )
+                } catch {
+                    lastError = error
+                }
             }
         }
         throw lastError ?? StreamResolutionError.noCompatibleAudioFormat
@@ -128,7 +147,8 @@ struct StreamURLResolver: StreamURLResolving {
     private func fetchStream(
         videoId: String,
         profile: ClientProfile,
-        preferHighQuality: Bool
+        preferHighQuality: Bool,
+        authHeaders: [String: String]?
     ) async throws -> ResolvedAudioStream {
         guard let url = URL(string: Self.playerEndpoint) else {
             throw StreamResolutionError.invalidURL
@@ -137,11 +157,19 @@ struct StreamURLResolver: StreamURLResolving {
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue(profile.userAgent, forHTTPHeaderField: "User-Agent")
+        if let authHeaders {
+            for (header, value) in authHeaders {
+                request.setValue(value, forHTTPHeaderField: header)
+            }
+        }
         request.httpBody = try JSONSerialization.data(withJSONObject: Self.requestBody(videoId: videoId, profile: profile))
 
         let data: Data
         do {
-            let (responseData, _) = try await self.session.data(for: request)
+            let (responseData, response) = try await self.session.data(for: request)
+            if let http = response as? HTTPURLResponse, !(200 ... 299).contains(http.statusCode) {
+                throw URLError(.badServerResponse)
+            }
             data = responseData
         } catch {
             throw StreamResolutionError.networkError(underlying: error)
@@ -152,15 +180,23 @@ struct StreamURLResolver: StreamURLResolving {
             throw StreamResolutionError.unplayable(reason: decoded.playabilityStatus?.reason)
         }
 
-        let formats = decoded.streamingData?.adaptiveFormats ?? []
-        let mp4AudioFormats = formats.compactMap { format -> (AdaptiveFormat, URL)? in
+        let adaptive = decoded.streamingData?.adaptiveFormats ?? []
+        let mp4AudioFormats = adaptive.compactMap { format -> (AdaptiveFormat, URL)? in
             guard let mime = format.mimeType, mime.hasPrefix("audio/mp4"),
                   let urlString = format.url, let streamURL = URL(string: urlString)
             else { return nil }
             return (format, streamURL)
         }
 
-        let sorted = mp4AudioFormats.sorted { ($0.0.bitrate ?? 0) < ($1.0.bitrate ?? 0) }
+        let fallbackMuxed = (decoded.streamingData?.formats ?? []).compactMap { format -> (AdaptiveFormat, URL)? in
+            guard let mime = format.mimeType, mime.hasPrefix("video/mp4"),
+                  let urlString = format.url, let streamURL = URL(string: urlString)
+            else { return nil }
+            return (format, streamURL)
+        }
+
+        let candidates = mp4AudioFormats.isEmpty ? fallbackMuxed : mp4AudioFormats
+        let sorted = candidates.sorted { ($0.0.bitrate ?? 0) < ($1.0.bitrate ?? 0) }
         guard let chosen = preferHighQuality ? sorted.last : sorted.first else {
             throw StreamResolutionError.noCompatibleAudioFormat
         }
@@ -175,6 +211,21 @@ struct StreamURLResolver: StreamURLResolving {
             contentLength: contentLength,
             durationSeconds: duration
         )
+    }
+
+    @MainActor
+    private static func youtubeAuthHeaders() async -> [String: String]? {
+        let material = await WebKitManager.shared.authMaterial(for: "youtube.com")
+        guard let cookie = material.cookieHeader, let sapisid = material.sapisid else { return nil }
+        let origin = "https://www.youtube.com"
+        let timestamp = Int(Date().timeIntervalSince1970)
+        let hash = InnerTubeSupport.sapisidHash(sapisid: sapisid, origin: origin, timestamp: timestamp)
+        return [
+            "Cookie": cookie,
+            "Authorization": "SAPISIDHASH \(hash)",
+            "X-Goog-AuthUser": "0",
+            "X-Origin": origin,
+        ]
     }
 
     private static func requestBody(videoId: String, profile: ClientProfile) -> [String: Any] {
