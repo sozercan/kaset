@@ -111,7 +111,8 @@ struct DownloadManagerTests {
 
         let manager = DownloadManager(
             baseDirectory: tempDir.appendingPathComponent("downloads", isDirectory: true),
-            streamResolver: MockStreamResolver(streamURL: sourceFile, duration: 185)
+            streamResolver: MockStreamResolver(streamURL: sourceFile, duration: 185),
+            useWebAudioDownloader: false
         )
         let song = Self.makeSong()
         #expect(manager.status(for: song.videoId) == .notDownloaded)
@@ -129,7 +130,8 @@ struct DownloadManagerTests {
 
         let reloaded = DownloadManager(
             baseDirectory: tempDir.appendingPathComponent("downloads", isDirectory: true),
-            streamResolver: MockStreamResolver(streamURL: sourceFile, duration: 185)
+            streamResolver: MockStreamResolver(streamURL: sourceFile, duration: 185),
+            useWebAudioDownloader: false
         )
         #expect(reloaded.isDownloaded(song.videoId))
         #expect(reloaded.downloadedTracks.first?.song.title == "Offline Song")

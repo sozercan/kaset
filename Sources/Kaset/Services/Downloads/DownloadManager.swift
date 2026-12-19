@@ -29,6 +29,7 @@ final class DownloadManager {
     @ObservationIgnored private let baseDirectory: URL
     @ObservationIgnored private let urlSession: URLSession
     @ObservationIgnored private let streamResolver: any StreamURLResolving
+    @ObservationIgnored private let useWebAudioDownloader: Bool
     @ObservationIgnored private var tasks: [String: Task<Void, Never>] = [:]
     @ObservationIgnored private var pendingQueue: [Song] = []
     @ObservationIgnored private let maxConcurrentDownloads = 3
@@ -36,11 +37,13 @@ final class DownloadManager {
     init(
         baseDirectory: URL = DownloadManager.defaultDirectory,
         urlSession: URLSession = .shared,
-        streamResolver: any StreamURLResolving = StreamURLResolver()
+        streamResolver: any StreamURLResolving = StreamURLResolver(),
+        useWebAudioDownloader: Bool = true
     ) {
         self.baseDirectory = baseDirectory
         self.urlSession = urlSession
         self.streamResolver = streamResolver
+        self.useWebAudioDownloader = useWebAudioDownloader
         self.ensureDirectories()
         self.loadIndex()
     }
@@ -188,20 +191,57 @@ final class DownloadManager {
         let tempURL = self.audioDirectory.appendingPathComponent("\(Self.sanitizedFileName(videoId)).part")
 
         do {
-            let preferHigh = SettingsManager.shared.playbackAudioQuality == .high
-            let stream = try await self.streamResolver.resolveAudioStream(
-                videoId: song.preferredAudioVideoId,
-                preferHighQuality: preferHigh
-            )
-            try Task.checkCancellation()
+            let fileSize: Int64
+            var resolvedDuration: TimeInterval?
+            var resolvedBitrate: Int?
 
-            let fileSize = try await self.downloadFile(
-                from: stream.url,
-                userAgent: stream.userAgent,
-                expectedLength: stream.contentLength,
-                to: tempURL,
-                videoId: videoId
-            )
+            if self.useWebAudioDownloader {
+                do {
+                    let (bytes, duration) = try await WebAudioDownloader().downloadAudio(
+                        videoId: song.preferredAudioVideoId,
+                        to: tempURL
+                    ) { [weak self] progress in
+                        self?.activeDownloads[videoId]?.progress = progress
+                    }
+                    fileSize = bytes
+                    resolvedDuration = duration
+                } catch is CancellationError {
+                    throw CancellationError()
+                } catch {
+                    DiagnosticsLogger.player.info("WebAudioDownloader fallback to InnerTube for \(videoId): \(error.localizedDescription)")
+                    let preferHigh = SettingsManager.shared.playbackAudioQuality == .high
+                    let stream = try await self.streamResolver.resolveAudioStream(
+                        videoId: song.preferredAudioVideoId,
+                        preferHighQuality: preferHigh
+                    )
+                    try Task.checkCancellation()
+                    fileSize = try await self.downloadFile(
+                        from: stream.url,
+                        userAgent: stream.userAgent,
+                        expectedLength: stream.contentLength,
+                        to: tempURL,
+                        videoId: videoId
+                    )
+                    resolvedDuration = stream.durationSeconds
+                    resolvedBitrate = stream.bitrate
+                }
+            } else {
+                let preferHigh = SettingsManager.shared.playbackAudioQuality == .high
+                let stream = try await self.streamResolver.resolveAudioStream(
+                    videoId: song.preferredAudioVideoId,
+                    preferHighQuality: preferHigh
+                )
+                try Task.checkCancellation()
+                fileSize = try await self.downloadFile(
+                    from: stream.url,
+                    userAgent: stream.userAgent,
+                    expectedLength: stream.contentLength,
+                    to: tempURL,
+                    videoId: videoId
+                )
+                resolvedDuration = stream.durationSeconds
+                resolvedBitrate = stream.bitrate
+            }
             try Task.checkCancellation()
 
             if FileManager.default.fileExists(atPath: destinationURL.path) {
@@ -211,7 +251,7 @@ final class DownloadManager {
 
             let artworkFileName = await self.downloadArtwork(for: song)
             var storedSong = song
-            if storedSong.duration == nil, let resolvedDuration = stream.durationSeconds {
+            if storedSong.duration == nil, let resolvedDuration {
                 storedSong.duration = resolvedDuration
             }
 
@@ -221,7 +261,7 @@ final class DownloadManager {
                 artworkFileName: artworkFileName,
                 fileSizeBytes: fileSize,
                 downloadedAt: Date(),
-                bitrate: stream.bitrate
+                bitrate: resolvedBitrate
             )
             self.activeDownloads.removeValue(forKey: videoId)
             self.downloadedTracks.removeAll { $0.song.videoId == videoId }
