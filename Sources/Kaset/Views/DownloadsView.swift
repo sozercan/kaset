@@ -41,7 +41,7 @@ struct DownloadsView: View {
                 self.downloadManager.removeAllDownloads()
             }
         } message: {
-            Text(String(localized: "This will delete all downloaded audio files from your Mac. You can re-download them anytime."))
+            Text(String(localized: "This deletes all downloaded audio files from your Mac. You can download them again later."))
         }
     }
 
@@ -81,7 +81,7 @@ struct DownloadsView: View {
         ContentUnavailableView {
             Label(String(localized: "No Downloaded Music"), systemImage: "arrow.down.circle")
         } description: {
-            Text(String(localized: "Download songs, albums, or playlists to listen offline even without an internet connection."))
+            Text(String(localized: "Download songs, albums, or playlists to listen without an internet connection."))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -89,7 +89,7 @@ struct DownloadsView: View {
     private var headerSection: some View {
         HStack(alignment: .center, spacing: 16) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(String(localized: "Offline Library"))
+                Text(String(localized: "Downloads"))
                     .font(.title2.bold())
                 let count = self.downloadManager.downloadedTracks.count
                 let trackLabel = count == 1
