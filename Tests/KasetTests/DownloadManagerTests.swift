@@ -39,6 +39,10 @@ struct DownloadManagerTests {
             return true
         }
 
+        func crossfadeTo(url: URL, videoId: String, duration: TimeInterval, volume: Double) -> Bool {
+            self.load(url: url, videoId: videoId, startAt: 0, playing: true, volume: volume)
+        }
+
         func play() {
             self.isPlaying = true
         }

@@ -5,6 +5,7 @@ import Foundation
 protocol LocalAudioPlaying: AnyObject {
     var isActive: Bool { get }
     func load(url: URL, videoId: String, startAt: TimeInterval, playing: Bool, volume: Double) -> Bool
+    func crossfadeTo(url: URL, videoId: String, duration: TimeInterval, volume: Double) -> Bool
     func play()
     func pause()
     func seek(to time: TimeInterval)
@@ -16,8 +17,10 @@ protocol LocalAudioPlaying: AnyObject {
 final class LocalAudioPlayer: NSObject, LocalAudioPlaying, AVAudioPlayerDelegate {
     private unowned let player: PlayerService
     private var audioPlayer: AVAudioPlayer?
+    private var outgoingPlayer: AVAudioPlayer?
     private var activeVideoId: String?
     private var progressTask: Task<Void, Never>?
+    private var crossfadeTask: Task<Void, Never>?
 
     init(player: PlayerService) {
         self.player = player
@@ -53,6 +56,64 @@ final class LocalAudioPlayer: NSObject, LocalAudioPlaying, AVAudioPlayerDelegate
         } catch {
             DiagnosticsLogger.player.error("Failed to open local audio for \(videoId): \(error.localizedDescription)")
             self.stop()
+            return false
+        }
+    }
+
+    func crossfadeTo(url: URL, videoId: String, duration: TimeInterval, volume: Double) -> Bool {
+        self.crossfadeTask?.cancel()
+        self.crossfadeTask = nil
+        self.outgoingPlayer?.stop()
+        self.outgoingPlayer = nil
+
+        let previous = self.audioPlayer
+        previous?.delegate = nil
+        self.outgoingPlayer = previous
+
+        do {
+            let incoming = try AVAudioPlayer(contentsOf: url)
+            incoming.delegate = self
+            incoming.volume = 0
+            incoming.prepareToPlay()
+            incoming.play()
+
+            self.audioPlayer = incoming
+            self.activeVideoId = videoId
+            self.player.updatePlaybackState(
+                isPlaying: true,
+                progress: 0,
+                duration: incoming.duration,
+                observedVideoId: videoId
+            )
+            self.startProgressLoop()
+
+            let targetVolume = min(1, max(0, volume))
+            let fadeDuration = max(0.5, duration)
+            let startedAt = ContinuousClock.now
+            self.crossfadeTask = Task { [weak self] in
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .milliseconds(33))
+                    guard !Task.isCancelled, let self else { return }
+                    let elapsed = Double((ContinuousClock.now - startedAt).components.seconds)
+                        + Double((ContinuousClock.now - startedAt).components.attoseconds) / 1e18
+                    let progress = min(1.0, max(0.0, elapsed / fadeDuration))
+                    let angle = progress * (.pi / 2)
+                    self.outgoingPlayer?.volume = Float(targetVolume * cos(angle))
+                    self.audioPlayer?.volume = Float(targetVolume * sin(angle))
+                    if progress >= 1.0 {
+                        self.outgoingPlayer?.stop()
+                        self.outgoingPlayer = nil
+                        self.crossfadeTask = nil
+                        return
+                    }
+                }
+            }
+            return true
+        } catch {
+            self.outgoingPlayer = nil
+            self.audioPlayer = previous
+            self.audioPlayer?.delegate = self
+            DiagnosticsLogger.player.error("AutoMix crossfade failed for \(videoId): \(error.localizedDescription)")
             return false
         }
     }
@@ -109,6 +170,11 @@ final class LocalAudioPlayer: NSObject, LocalAudioPlaying, AVAudioPlayerDelegate
     func stop() {
         self.progressTask?.cancel()
         self.progressTask = nil
+        self.crossfadeTask?.cancel()
+        self.crossfadeTask = nil
+        self.outgoingPlayer?.stop()
+        self.outgoingPlayer?.delegate = nil
+        self.outgoingPlayer = nil
         self.audioPlayer?.stop()
         self.audioPlayer?.delegate = nil
         self.audioPlayer = nil

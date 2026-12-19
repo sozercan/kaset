@@ -11,6 +11,7 @@ final class MusicTransport {
     private unowned let player: PlayerService
     private var backStack: [UUID] = []
     private var metadataTask: Task<Void, Never>?
+    private var autoMixedEntryID: UUID?
 
     init(player: PlayerService) {
         self.player = player
@@ -227,6 +228,53 @@ final class MusicTransport {
             return
         }
         self.start(Item(song: entry.song, entryID: entry.id, episode: nil))
+    }
+
+    func checkAutoMix() {
+        let player = self.player
+        let settings = SettingsManager.shared
+        guard settings.autoMixEnabled,
+              player.isPlaying,
+              player.repeatMode != .one,
+              !player.isShowingAd,
+              let currentEntryID = player.queueEntryIDOwningCurrentPlayback,
+              self.autoMixedEntryID != currentEntryID,
+              player.duration > settings.autoMixDuration + 2,
+              player.progress >= player.duration - settings.autoMixDuration
+        else { return }
+
+        let wraps = player.repeatMode == .all
+        guard let source = player.activePlaybackQueueIndex,
+              let nextIndex = player.playbackQueue.index(after: source, wrapping: wraps),
+              let nextEntry = player.queueEntries[safe: nextIndex],
+              nextEntry.song.videoId != player.currentTrack?.videoId
+        else { return }
+
+        self.autoMixedEntryID = currentEntryID
+        if player.localPlayer.isActive,
+           !player.showVideo,
+           let nextURL = player.localAudioURLProvider(nextEntry.song.videoId)
+        {
+            self.backStack.append(currentEntryID)
+            self.begin(Item(song: nextEntry.song, entryID: nextEntry.id, episode: nil))
+            if player.localPlayer.crossfadeTo(
+                url: nextURL,
+                videoId: nextEntry.song.videoId,
+                duration: settings.autoMixDuration,
+                volume: player.volume
+            ) {
+                let load = MusicWebLoad(videoId: nextEntry.song.videoId, startAt: 0, wantsPlayback: true)
+                player.binding = .loaded(load)
+                player.state = .playing
+                player.webSync.reset()
+                self.afterTrackChange()
+                let intent = player.currentMusicPlaybackIntent
+                Task { await player.queueLoader.queueDidAdvance(intent: intent) }
+                return
+            }
+        }
+        let intent = player.currentMusicPlaybackIntent
+        Task { await self.advanceInQueue(intent: intent, playing: true) }
     }
 
     func trackEnded() async {

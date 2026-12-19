@@ -25,6 +25,20 @@ struct MusicSettingsView: View {
                     ForEach(SettingsManager.PlaybackAudioQuality.allCases) { Text($0.displayName).tag($0) }
                 }
                 .help(String(localized: "Choose the preferred audio quality for YouTube Music playback"))
+                Toggle(String(localized: "AutoMix"), isOn: self.$settings.autoMixEnabled)
+                    .help(String(localized: "Smoothly crossfade between tracks in your queue"))
+                if self.settings.autoMixEnabled {
+                    LabeledContent(String(localized: "Crossfade Duration")) {
+                        HStack(spacing: 8) {
+                            Slider(value: self.$settings.autoMixDuration, in: 2 ... 12, step: 1)
+                                .frame(width: 140)
+                            Text("\(Int(self.settings.autoMixDuration))s")
+                                .monospacedDigit()
+                                .foregroundStyle(.secondary)
+                                .frame(width: 28, alignment: .trailing)
+                        }
+                    }
+                }
             }
             Section(String(localized: "Lyrics")) {
                 Toggle("Enable Synced Lyrics", isOn: self.$settings.syncedLyricsEnabled)

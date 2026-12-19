@@ -12,6 +12,7 @@ struct FullScreenPlayerView: View {
     @Environment(AuthService.self) private var authService
     @Environment(\.usesLegacyMacOS15UI) private var usesLegacyMacOS15UI
     @State private var sidePane: SidePane? = .lyrics
+    @State private var settings = SettingsManager.shared
 
     var body: some View {
         GeometryReader { geometry in
@@ -46,12 +47,17 @@ struct FullScreenPlayerView: View {
             if let track = self.playerService.currentTrack {
                 SongThumbnailView(song: track, size: 320, cornerRadius: 0)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .scaleEffect(1.8)
-                    .blur(radius: 90)
+                    .scaleEffect(2.2)
+                    .saturation(1.35)
+                    .blur(radius: 100)
                     .opacity(0.85)
                     .clipped()
             }
-            Color.black.opacity(0.25)
+            LinearGradient(
+                colors: [.black.opacity(0.18), .black.opacity(0.42)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
         }
         .ignoresSafeArea()
         .overlay { WindowDragHandle() }
@@ -92,9 +98,9 @@ struct FullScreenPlayerView: View {
     private func artwork(size: CGFloat) -> some View {
         Group {
             if let track = self.playerService.currentTrack {
-                SongThumbnailView(song: track, size: size, cornerRadius: 10)
+                SongThumbnailView(song: track, size: size, cornerRadius: 14)
             } else {
-                RoundedRectangle(cornerRadius: 10)
+                RoundedRectangle(cornerRadius: 14)
                     .fill(.white.opacity(0.12))
                     .overlay {
                         Image(systemName: "music.note")
@@ -104,7 +110,9 @@ struct FullScreenPlayerView: View {
                     .frame(width: size, height: size)
             }
         }
-        .shadow(color: .black.opacity(0.4), radius: 24, y: 10)
+        .scaleEffect(self.playerService.isPlaying ? 1.0 : 0.94)
+        .animation(.spring(response: 0.5, dampingFraction: 0.78), value: self.playerService.isPlaying)
+        .shadow(color: .black.opacity(0.45), radius: 28, y: 12)
     }
 
     private func trackInfo(fontSize: CGFloat) -> some View {
@@ -189,6 +197,15 @@ struct FullScreenPlayerView: View {
 
     private var sidePaneToggles: some View {
         HStack(spacing: 2) {
+            PlayerControlButton(control: PlayerControl(
+                symbol: "infinity",
+                label: String(localized: "AutoMix"),
+                value: self.settings.autoMixEnabled ? String(localized: "On") : String(localized: "Off"),
+                isActive: self.settings.autoMixEnabled
+            ) {
+                HapticService.toggle()
+                self.settings.autoMixEnabled.toggle()
+            }, size: 13)
             self.sidePaneToggle(.lyrics, symbol: self.sidePane == .lyrics ? "quote.bubble.fill" : "quote.bubble", label: String(localized: "Lyrics"))
             self.sidePaneToggle(.queue, symbol: "list.bullet", label: String(localized: "Queue"))
         }

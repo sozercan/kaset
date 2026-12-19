@@ -31,17 +31,19 @@ final class WebAudioDownloader: NSObject, WKScriptMessageHandler, WKNavigationDe
             if (mime && mime.includes('audio')) {
                 const origAppend = sb.appendBuffer;
                 sb.appendBuffer = function(buf) {
-                    ms._hasAudioChunks = true;
                     const bytes = new Uint8Array(buf instanceof ArrayBuffer ? buf : buf.buffer, buf.byteOffset || 0, buf.byteLength);
-                    let bin = '';
-                    const chunk = 0x8000;
-                    for (let i = 0; i < bytes.length; i += chunk) {
-                        bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+                    if (bytes.byteLength > 0) {
+                        ms._hasAudioChunks = true;
+                        let bin = '';
+                        const chunk = 0x8000;
+                        for (let i = 0; i < bytes.length; i += chunk) {
+                            bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+                        }
+                        const v = document.querySelector('video, audio');
+                        const duration = (v && isFinite(v.duration)) ? v.duration : 0;
+                        const bufferedEnd = sb.buffered.length > 0 ? sb.buffered.end(sb.buffered.length - 1) : 0;
+                        handler.postMessage({type: 'CHUNK', b64: btoa(bin), duration: duration, bufferedEnd: bufferedEnd});
                     }
-                    const v = document.querySelector('video, audio');
-                    const duration = (v && isFinite(v.duration)) ? v.duration : 0;
-                    const bufferedEnd = sb.buffered.length > 0 ? sb.buffered.end(sb.buffered.length - 1) : 0;
-                    handler.postMessage({type: 'CHUNK', b64: btoa(bin), duration: duration, bufferedEnd: bufferedEnd});
                     return origAppend.apply(this, arguments);
                 };
                 const advance = () => {
@@ -115,7 +117,9 @@ final class WebAudioDownloader: NSObject, WKScriptMessageHandler, WKNavigationDe
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
                 self.continuation = continuation
-                let config = WebKitManager.shared.createWebViewConfiguration()
+                let config = WKWebViewConfiguration()
+                config.websiteDataStore = WebKitManager.shared.dataStore
+                config.mediaTypesRequiringUserActionForPlayback = []
                 let script = WKUserScript(source: Self.hookScript, injectionTime: .atDocumentStart, forMainFrameOnly: false)
                 config.userContentController.addUserScript(script)
                 config.userContentController.add(self, name: Self.handlerName)
@@ -190,11 +194,9 @@ final class WebAudioDownloader: NSObject, WKScriptMessageHandler, WKNavigationDe
                 self.onProgress?(min(0.99, max(0, bufferedEnd / duration)))
             }
         case "END":
-            if self.receivedBytes > 0 {
+            if self.receivedBytes >= 4096 {
                 self.onProgress?(1)
                 self.finish(with: .success((self.receivedBytes, self.lastDuration)))
-            } else {
-                self.finish(with: .failure(StreamResolutionError.noCompatibleAudioFormat))
             }
         default:
             break

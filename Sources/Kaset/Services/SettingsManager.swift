@@ -14,7 +14,7 @@ final class SettingsManager {
         case smartShuffleEnabled, smartShuffleSuggestEveryN, smartShuffleBurst, smartShuffleSuggestionsAhead
         case ambientBackdropEnabled, ambientBackdropStyle, popOutVideoOnNavigateAway, autoAdvanceShorts
         case showYouTubeControlsOnVideo, swipeToGoBackEnabled, hiddenPlayerBarControls, hiddenYouTubePlayerBarControls
-        case useLegacyMacOS15UI
+        case useLegacyMacOS15UI, autoMixEnabled, autoMixDuration
 
         var name: String {
             self == .useLegacyMacOS15UI ? "settings.debug.\(rawValue)" : "settings.\(rawValue)"
@@ -175,6 +175,20 @@ final class SettingsManager {
         didSet { self.save(self.useLegacyMacOS15UI, .useLegacyMacOS15UI) }
     }
 
+    var autoMixEnabled: Bool {
+        didSet { self.save(self.autoMixEnabled, .autoMixEnabled) }
+    }
+
+    var autoMixDuration: Double {
+        didSet {
+            let clamped = min(12, max(2, self.autoMixDuration))
+            if clamped != self.autoMixDuration {
+                self.autoMixDuration = clamped
+            }
+            self.save(clamped, .autoMixDuration)
+        }
+    }
+
     init(defaults: UserDefaults = .standard, applyLocalization: ((String?) -> Void)? = nil) {
         self.defaults = defaults
         self.applyLocalization = applyLocalization ?? {
@@ -214,6 +228,8 @@ final class SettingsManager {
         self.hiddenYouTubePlayerBarControls = load.set(.hiddenYouTubePlayerBarControls)
         self.enabledServices = load.enabledServices()
         self.useLegacyMacOS15UI = load.debugFlag(.useLegacyMacOS15UI)
+        self.autoMixEnabled = load.value(.autoMixEnabled, false)
+        self.autoMixDuration = min(12, max(2, load.value(.autoMixDuration, 6.0)))
         self.applyLocalization(self.contentLanguage.languageCode)
     }
 

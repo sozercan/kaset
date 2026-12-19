@@ -257,6 +257,7 @@ final class PlayerService {
         case (false, .loading), (false, .ended): self.state
         case (false, _): .paused
         }
+        self.transport.checkAutoMix()
     }
 
     func updateVideoAvailability(hasVideo: Bool) {
