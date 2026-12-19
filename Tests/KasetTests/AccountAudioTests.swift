@@ -119,6 +119,24 @@ struct AccountAudioTests {
         return (response, Data((url.path == "/iframe_api" ? frame : "a={signatureTimestamp:20802}").utf8))
     }
 
+    @Test("An index request rejects a full response or a partial response beyond the requested range", arguments: [200, 206])
+    func oversizedIndex(status: Int) async throws {
+        let header = Self.header()
+        let session = MockURLProtocol.makeMockSession { request in
+            let url = try #require(request.url)
+            guard url.path == "/audio" else { return try Self.scriptResponse(request) }
+            #expect(request.value(forHTTPHeaderField: "Range") == "bytes=0-\(header.count - 1)")
+            let response = try #require(HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil))
+            return (response, status == 200 ? header : header + Data([0]))
+        }
+        defer { MockURLProtocol.reset(session: session) }
+        let player = try await MusicStream.PlayerScript(session: session).player()
+        let format = Self.format(141, ["url": "https://rr1.googlevideo.com/audio", "indexRange": ["end": .string(String(header.count - 1))]])
+        let data = try MusicStreamTests.response([format]).data()
+        let solver = MusicStream.Solver(session: session)
+        await #expect(throws: MusicStream.Failure.unavailable) { try await solver.audio(data, videoID: "song", player: player) }
+    }
+
     @Test("The bundled solver loads, and an unreadable player script falls back without requesting the file")
     func unreadableScript() async throws {
         #expect(MusicStream.Solver.source("yt.solver.lib.min")?.isEmpty == false)

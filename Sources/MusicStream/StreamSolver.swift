@@ -23,8 +23,17 @@ package extension MusicStream {
             }
             var request = URLRequest(url: file.url, timeoutInterval: 3)
             request.setValue("bytes=0-\(file.index)", forHTTPHeaderField: "Range")
-            let (header, response) = try await self.session.data(for: request)
-            guard (response as? HTTPURLResponse)?.statusCode == 206, let playlist = MusicStream.playlist(header, url: file.url),
+            let (bytes, response) = try await self.session.bytes(for: request)
+            defer { bytes.task.cancel() }
+            let limit = file.index + 1
+            guard (response as? HTTPURLResponse)?.statusCode == 206, response.expectedContentLength <= Int64(limit)
+            else { throw Failure.unavailable }
+            var header = Data(capacity: limit)
+            for try await byte in bytes {
+                guard header.count < limit else { throw Failure.unavailable }
+                header.append(byte)
+            }
+            guard let playlist = MusicStream.playlist(header, url: file.url),
                   let url = URL(string: "data:application/vnd.apple.mpegurl;base64,\(Data(playlist.utf8).base64EncodedString())")
             else { throw Failure.unavailable }
             return Audio(url: url, bitrate: file.bitrate)
