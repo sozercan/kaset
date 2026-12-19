@@ -33,18 +33,22 @@ struct NativePlayReporterTests {
         #expect(flushes.first.map { [$0.from, $0.to] } == [90, 91])
     }
 
-    @Test("Listening keeps counting, on the server's schedule, while a report is slow")
+    @Test("Listening keeps counting, in order and up to where the track is left, while a report is slow")
     func slowReport() async {
-        let start = ContinuousClock.now
+        let left = ContinuousClock.now + .milliseconds(150)
+        var position = 0.0
         var flushes: [PlayReport.Flush] = []
-        await NativePlayReporter.run("a", tick: .milliseconds(10), begin: { _ in
+        await NativePlayReporter.run("a", tick: .milliseconds(5), begin: { _ in
             PlayReport(schedule: [1], interval: 1) {
                 flushes.append($0)
-                try? await Task.sleep(for: .milliseconds(80))
+                try? await Task.sleep(for: .milliseconds(flushes.count == 1 ? 300 : 0))
             }
-        }, sample: { flushes.count < 3 ? (ContinuousClock.now - start) / .milliseconds(10) : nil })
-        #expect(flushes.count == 4 && zip(flushes, flushes.dropFirst()).allSatisfy { $0.to == $1.from })
-        #expect(flushes.last.map { $0.elapsed >= 16 } == true)
+        }, sample: {
+            position += 1
+            return ContinuousClock.now < left ? position : nil
+        })
+        #expect(zip(flushes, flushes.dropFirst()).allSatisfy { $0.to == $1.from })
+        #expect(flushes.last.map { $0.final && $0.to >= 5 } == true)
     }
 
     @Test("A heard track is reported until it is left")
