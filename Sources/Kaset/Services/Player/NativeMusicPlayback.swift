@@ -216,8 +216,17 @@ extension NativeMusicPlayback {
         return prepared
     }
 
+    func cancelPendingPrefetch(restart: Bool) {
+        guard self.prefetch != nil else { return }
+        self.clearNext()
+        if restart {
+            self.prepareNext()
+        }
+    }
+
     private func clearNext() {
         self.prefetch?.cancel()
+        self.prefetch = nil
         self.requested = nil
         self.prepared?.discard()
         self.prepared = nil

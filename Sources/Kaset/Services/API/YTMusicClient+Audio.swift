@@ -18,6 +18,7 @@ extension YTMusicClient {
         if !low, let stream = await self.accountAudioStream(videoID: videoID) {
             return stream
         }
+        try Task.checkCancellation()
         return try await Self.guestAudioStream(videoID: videoID, low: low)
     }
 

@@ -54,12 +54,15 @@ for the rest of the signed-in session, even if the listener switches accounts
 and returns. Signing out and back in lets Kaset check again. Play history
 reports continue independently.
 
-When the session loses verification, Kaset immediately removes the native
-player's items if the current or prepared track requires that account. This
-also stops an incoming crossfade. During an account switch or after session
-expiry, active playback resumes as a guest at the current position while
-verification is pending. Paused playback stays paused. A guest-only pair can
-keep playing. Explicit sign-out stops playback and clears the queue.
+When the session loses verification, Kaset cancels pending stream requests
+for quality settings above Low. It checks for cancellation before requesting
+the file index. If the current or prepared track requires the account, Kaset
+removes both items and stops any incoming crossfade. A guest track can keep
+playing while Kaset replaces a pending request for the next track.
+
+During an account switch or after session expiry, active playback resumes as
+a guest at the current position while verification is pending. Paused playback
+stays paused. Explicit sign-out stops playback and clears the queue.
 
 The signed-in player protects each stream address with two challenges: a
 ciphered signature and an `n` parameter, both transformed by functions inside

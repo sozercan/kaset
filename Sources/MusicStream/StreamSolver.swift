@@ -13,6 +13,7 @@ package extension MusicStream {
         }
 
         package func audio(_ data: Data, videoID: String, player: PlayerScript.Player) async throws -> Audio {
+            try Task.checkCancellation()
             let file = try MusicStream.file(data, videoID: videoID) { name, value in
                 if self.loaded?.id != player.id {
                     self.loaded = (player.id, Self.solvers(for: player.script))
@@ -21,6 +22,7 @@ package extension MusicStream {
                       let solved = result.toString(), solved != value else { throw Failure.unavailable }
                 return solved
             }
+            try Task.checkCancellation()
             var request = URLRequest(url: file.url, timeoutInterval: 3)
             request.setValue("bytes=0-\(file.index)", forHTTPHeaderField: "Range")
             let (bytes, response) = try await self.session.bytes(for: request)

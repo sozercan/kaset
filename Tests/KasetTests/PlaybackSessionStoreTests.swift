@@ -15,6 +15,46 @@ struct PlaybackSessionStoreTests {
         return player
     }
 
+    @Test("Verification loss cancels a pending current track or prefetch without interrupting a playing guest track", arguments: ["a", "b"])
+    func revokePendingAudio(pending: String) async throws {
+        let player = self.harness.player
+        let url = try TestFixtures.makeSilentAudio(seconds: 10)
+        defer {
+            player.transport.stop()
+            self.harness.tearDown()
+            try? FileManager.default.removeItem(at: url)
+        }
+        let webKit = MockWebKitManager()
+        webKit.sapisidValue = "mock-sapisid"
+        let auth = AuthService(webKitManager: webKit)
+        await auth.checkLoginStatus()
+        player.setAuthService(auth)
+        player.volume = 0
+        player.transport.nativeQuality = { .auto }
+        let gate = AsyncGate()
+        var started = false
+        var cancelled = false
+        player.transport.resolveAudio = { id, _ in
+            if id == pending, auth.hasPersonalAccount {
+                started = true
+                await gate.wait()
+                cancelled = Task.isCancelled
+                try Task.checkCancellation()
+            }
+            return TestFixtures.audioStream(url)
+        }
+        await player.playQueue(PlayerHarness.songs("a", "b"), startingAt: 0)
+        try #require(await eventually(timeout: .seconds(5)) { started })
+        let audio = try #require(player.nativeAudio)
+        auth.sessionExpired()
+        player.session.discardAccountAudio()
+        await gate.open()
+        #expect(await eventually { cancelled && player.isPlaying && player.nativeAudio?.prepared != nil })
+        if pending == "b" {
+            #expect(player.nativeAudio === audio)
+        }
+    }
+
     @Test("A saved session restores queue, shuffle order, position, and stays deferred")
     func roundTrip() async {
         defer { self.harness.tearDown() }

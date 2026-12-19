@@ -122,6 +122,29 @@ struct AccountAudioTests {
         return (response, Data((url.path == "/iframe_api" ? frame : script).utf8))
     }
 
+    @Test("Cancelled account preparation sends no index request")
+    func cancelledIndex() async throws {
+        let requested = Mutex(false)
+        let session = MockURLProtocol.makeMockSession { request in
+            if request.url?.path == "/audio" {
+                requested.withLock { $0 = true }
+            }
+            return try Self.scriptResponse(request)
+        }
+        defer { MockURLProtocol.reset(session: session) }
+        let player = try await MusicStream.PlayerScript(session: session).player()
+        let data = try MusicStreamTests.response([Self.format(141, ["url": "https://rr1.googlevideo.com/audio"])]).data()
+        let gate = AsyncGate()
+        let task = Task {
+            await gate.wait()
+            return try await MusicStream.Solver(session: session).audio(data, videoID: "song", player: player)
+        }
+        task.cancel()
+        await gate.open()
+        await #expect(throws: CancellationError.self) { try await task.value }
+        #expect(!requested.withLock { $0 })
+    }
+
     @Test("An index request rejects a full response or a partial response beyond the requested range", arguments: [200, 206])
     func oversizedIndex(status: Int) async throws {
         let header = Self.header()
