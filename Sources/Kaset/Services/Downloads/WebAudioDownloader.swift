@@ -124,18 +124,22 @@ final class WebAudioDownloader: NSObject, WKScriptMessageHandler, WKNavigationDe
                 config.userContentController.addUserScript(script)
                 config.userContentController.add(self, name: Self.handlerName)
 
+                let origin = NSScreen.main?.visibleFrame.origin ?? .zero
                 let window = NSWindow(
-                    contentRect: NSRect(x: -4000, y: -4000, width: 320, height: 240),
+                    contentRect: NSRect(x: origin.x, y: origin.y, width: 320, height: 240),
                     styleMask: [.borderless],
                     backing: .buffered,
                     defer: false
                 )
                 window.isReleasedWhenClosed = false
+                window.alphaValue = 0.001
+                window.ignoresMouseEvents = true
+                window.collectionBehavior = [.canJoinAllSpaces, .ignoresCycle]
                 let webView = WKWebView(frame: NSRect(x: 0, y: 0, width: 320, height: 240), configuration: config)
                 webView.customUserAgent = WebKitManager.userAgent
                 webView.navigationDelegate = self
                 window.contentView = webView
-                window.orderBack(nil)
+                window.orderFrontRegardless()
                 self.window = window
                 self.webView = webView
 
