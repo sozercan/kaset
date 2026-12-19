@@ -28,7 +28,8 @@ extension YTMusicClient {
         do {
             let player = try await script.player()
             let response = try await self.transport.player(videoID: videoID, account: account, signatureTimestamp: player.timestamp)
-            return try await solver.audio(response.data(), videoID: videoID, player: player)
+            let stream = try await solver.audio(response.data(), videoID: videoID, player: player)
+            return self.transport.playbackAccount == account ? stream : nil
         } catch MusicStream.Failure.ads {
             self.transport.adSupportedAccount = account
         } catch {

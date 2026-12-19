@@ -11,8 +11,9 @@ package extension MusicStream {
 
     static func file(_ data: Data, videoID: String, solve: Solve) throws -> File {
         let streams = try Self.streams(JSONDecoder().decode(Response.self, from: data), videoID: videoID)
-        let formats = streams.adaptiveFormats.filter { $0.itag == 141 && $0.rate != nil }
-        guard let format = formats.max(by: { $0.rank < $1.rank }), let bitrate = format.rate,
+        let formats = streams.adaptiveFormats.filter { $0.rate != nil }
+        let rank = formats.map(\.rank).max()
+        guard let format = formats.first(where: { $0.itag == 141 && $0.rank == rank }), let bitrate = format.rate,
               let index = Int(format.indexRange?.end ?? ""), (1 ..< 1_048_576).contains(index) else { throw Failure.noAAC }
         let cipher = Self.form(format.signatureCipher ?? "")
         guard let address = format.url ?? cipher["url"], Self.streamURL(address) != nil,
@@ -35,7 +36,7 @@ package extension MusicStream {
         let bytes = [UInt8](header)
         func number(_ offset: Int, _ length: Int) -> Int? {
             guard offset >= 0, offset + length <= bytes.count else { return nil }
-            return bytes[offset ..< offset + length].reduce(0) { $0 << 8 | Int($1) }
+            return Int(exactly: bytes[offset ..< offset + length].reduce(UInt64(0)) { $0 << 8 | UInt64($1) })
         }
         var start = 0
         while let size = number(start, 4), size >= 8, number(start + 4, 4) != 0x7369_6478 {
@@ -44,13 +45,15 @@ package extension MusicStream {
         guard let size = number(start, 4), number(start + 4, 4) == 0x7369_6478, let version = number(start + 8, 1),
               let scale = number(start + 16, 4), scale > 0 else { return nil }
         let wide = version == 0 ? 4 : 8
-        guard let first = number(start + 20 + wide, wide), let count = number(start + 22 + 2 * wide, 2), count > 0 else { return nil }
+        guard let first = number(start + 20 + wide, wide), first <= Int.max - start - size,
+              let count = number(start + 22 + 2 * wide, 2), count > 0 else { return nil }
         var offset = start + size + first
         var lines = ["#EXT-X-MAP:URI=\"{$file}\",BYTERANGE=\"\(start)@0\""]
         var longest = 0.0
         for index in 0 ..< count {
             let entry = start + 24 + 2 * wide + index * 12
-            guard let length = number(entry, 4), length >> 31 == 0, let ticks = number(entry + 4, 4) else { return nil }
+            guard let length = number(entry, 4), length >> 31 == 0, length <= Int.max - offset,
+                  let ticks = number(entry + 4, 4) else { return nil }
             let seconds = Double(ticks) / Double(scale)
             lines += ["#EXTINF:\(seconds.formatted(.number.precision(.fractionLength(5)).grouping(.never).locale(Locale(identifier: "en_US_POSIX")))),", "#EXT-X-BYTERANGE:\(length)@\(offset)", "{$file}"]
             offset += length

@@ -17,6 +17,17 @@ struct AccountAudioTests {
         String(value.reversed())
     }
 
+    @Test("Premium audio does not substitute a dub when only the standard stream has the original")
+    func originalTrack() throws {
+        let original: JSON = "https://rr1.googlevideo.com/original"
+        let dub = Self.format(141, ["url": "https://rr1.googlevideo.com/dub", "audioTrack": ["audioIsDefault": true]])
+        let fields: [String: JSON] = ["url": original, "xtags": MusicStreamTests.xtags("original"), "audioTrack": ["audioIsDefault": false]]
+        let standard = try MusicStreamTests.response([dub, Self.format(140, fields)]).data()
+        #expect(throws: MusicStream.Failure.noAAC) { try MusicStream.file(standard, videoID: "song", solve: Self.reversed) }
+        let premium = try MusicStreamTests.response([dub, Self.format(141, fields)]).data()
+        #expect(try MusicStream.file(premium, videoID: "song", solve: Self.reversed).url.lastPathComponent == "original")
+    }
+
     @Test("A Premium response yields the 256 kbps file with its challenges solved and other parameters untouched")
     func solvedFile() throws {
         let cipher = "s=xy%3D%2B&sp=sig&url=" + (Self.address.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "")
@@ -51,15 +62,21 @@ struct AccountAudioTests {
         }
     }
 
-    @Test("The file index becomes a byte-range playlist with the real segment lengths")
-    func playlist() throws {
-        func bytes(_ value: Int, _ count: Int) -> [UInt8] {
+    private static func header(firstOffset: UInt64? = nil) -> Data {
+        func bytes(_ value: UInt64, _ count: Int) -> [UInt8] {
             (0 ..< count).reversed().map { UInt8(truncatingIfNeeded: value >> ($0 * 8)) }
         }
-        let name = Array("sidx".utf8)
-        let index = bytes(56, 4) + name + bytes(0, 4) + bytes(1, 4) + bytes(1000, 4) + bytes(0, 4) + bytes(4, 4) + bytes(0, 2) + bytes(2, 2)
-            + bytes(300, 4) + bytes(10000, 4) + bytes(0, 4) + bytes(200, 4) + bytes(2500, 4) + bytes(0, 4)
-        let header = Data(bytes(16, 4) + Array("ftyp".utf8) + bytes(0, 8) + index)
+        let width = firstOffset == nil ? 4 : 8
+        var header = bytes(16, 4) + Array("ftyp".utf8) + bytes(0, 8)
+        header += bytes(firstOffset == nil ? 56 : 64, 4) + Array("sidx".utf8) + bytes(firstOffset == nil ? 0 : 1, 1) + bytes(0, 3)
+        header += bytes(1, 4) + bytes(1000, 4) + bytes(0, width) + bytes(firstOffset ?? 4, width) + bytes(0, 2) + bytes(2, 2)
+        header += bytes(300, 4) + bytes(10000, 4) + bytes(0, 4) + bytes(200, 4) + bytes(2500, 4) + bytes(0, 4)
+        return Data(header)
+    }
+
+    @Test("The file index becomes a byte-range playlist with the real segment lengths")
+    func playlist() throws {
+        let header = Self.header()
         let url = try #require(URL(string: "https://rr1.googlevideo.com/videoplayback?n=a"))
         let expected = """
         #EXTM3U
@@ -79,8 +96,27 @@ struct AccountAudioTests {
         """
         #expect(MusicStream.playlist(header, url: url) == expected)
         #expect(MusicStream.playlist(header.prefix(60), url: url) == nil)
-        #expect(MusicStream.playlist(Data(bytes(16, 4) + Array("ftyp".utf8) + bytes(0, 8)), url: url) == nil)
-        #expect(MusicStream.playlist(Data(bytes(0, 4) + name + bytes(0, 60)), url: url) == nil)
+        #expect(MusicStream.playlist(header.prefix(16), url: url) == nil)
+        #expect(MusicStream.playlist(Data(repeating: 0, count: 4) + Data("sidx".utf8) + Data(repeating: 0, count: 60), url: url) == nil)
+    }
+
+    @Test("Version 1 indexes must fit the initial offset and every segment in an Int")
+    func wideOffsets() throws {
+        let url = try #require(URL(string: "https://rr1.googlevideo.com/videoplayback"))
+        let header = Self.header(firstOffset: 4)
+        #expect(MusicStream.playlist(header, url: url)?.contains("300@84") == true)
+        let limit = UInt64(Int.max)
+        let lastStart = limit - UInt64(header.count)
+        for offset in [limit + 1, limit, lastStart, lastStart - 300] {
+            #expect(MusicStream.playlist(Self.header(firstOffset: offset), url: url) == nil)
+        }
+    }
+
+    private static func scriptResponse(_ request: URLRequest) throws -> (HTTPURLResponse, Data) {
+        let url = try #require(request.url)
+        let response = try #require(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil))
+        let frame = "var scriptUrl = 'https:\\/\\/www.youtube.com\\/s\\/player\\/0a1b2c3d\\/www-widgetapi.vflset\\/www-widgetapi.js';"
+        return (response, Data((url.path == "/iframe_api" ? frame : "a={signatureTimestamp:20802}").utf8))
     }
 
     @Test("The bundled solver loads, and an unreadable player script falls back without requesting the file")
@@ -90,10 +126,7 @@ struct AccountAudioTests {
         let requests = Mutex(0)
         let session = MockURLProtocol.makeMockSession { request in
             requests.withLock { $0 += 1 }
-            let url = try #require(request.url)
-            let response = try #require(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil))
-            let frame = "var scriptUrl = 'https:\\/\\/www.youtube.com\\/s\\/player\\/0a1b2c3d\\/www-widgetapi.vflset\\/www-widgetapi.js';"
-            return (response, Data((url.path == "/iframe_api" ? frame : "a={signatureTimestamp:20802}").utf8))
+            return try Self.scriptResponse(request)
         }
         defer { MockURLProtocol.reset(session: session) }
         let player = try await MusicStream.PlayerScript(session: session).player()
@@ -108,14 +141,38 @@ struct AccountAudioTests {
 
 @MainActor
 extension AccountAudioTests {
+    @Test("A change of account or loss of verification during the index request discards the stream")
+    func accountDuringIndex() async throws {
+        let indexed = Mutex(false)
+        let session = MockURLProtocol.makeMockSession { request in
+            let url = try #require(request.url)
+            guard url.path == "/audio" else { return try Self.scriptResponse(request) }
+            indexed.withLock { $0 = true }
+            let response = try #require(HTTPURLResponse(url: url, statusCode: 206, httpVersion: nil, headerFields: nil))
+            return (response, Self.header())
+        }
+        defer { MockURLProtocol.reset(session: session) }
+        let server = InnerTubeServer { _ in
+            (200, MusicStreamTests.response([Self.format(141, ["url": "https://rr1.googlevideo.com/audio"])]))
+        }
+        let client = try await server.client(authenticated: true)
+        let script = MusicStream.PlayerScript(session: session)
+        let solver = MusicStream.Solver(session: session)
+        #expect(await client.accountAudioStream(videoID: "song", script: script, solver: solver) != nil)
+        indexed.withLock { $0 = false }
+        client.accountScopeProvider = { indexed.withLock { $0 ? "other" : "primary" } }
+        #expect(await client.accountAudioStream(videoID: "song", script: script, solver: solver) == nil)
+        #expect(indexed.withLock { $0 })
+        indexed.withLock { $0 = false }
+        client.accountScopeProvider = nil
+        client.transport.accountVerified = { indexed.withLock { !$0 } }
+        #expect(await client.accountAudioStream(videoID: "song", script: script, solver: solver) == nil)
+        #expect(indexed.withLock { $0 })
+    }
+
     @Test("Account audio is requested only for a verified account that has not been served ads")
     func accountBoundary() async throws {
-        let scripts = MockURLProtocol.makeMockSession { request in
-            let url = try #require(request.url)
-            let response = try #require(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil))
-            let frame = "var scriptUrl = 'https:\\/\\/www.youtube.com\\/s\\/player\\/0a1b2c3d\\/www-widgetapi.vflset\\/www-widgetapi.js';"
-            return (response, Data((url.path == "/iframe_api" ? frame : "a={signatureTimestamp:20802}").utf8))
-        }
+        let scripts = MockURLProtocol.makeMockSession(handler: Self.scriptResponse)
         defer { MockURLProtocol.reset(session: scripts) }
         let script = MusicStream.PlayerScript(session: scripts)
         let solver = MusicStream.Solver(session: scripts)
