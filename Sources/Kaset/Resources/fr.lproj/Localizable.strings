@@ -742,7 +742,7 @@
 "Smooth Crossfade" = "Fondu enchaîné progressif";
 "Crossfade Duration" = "Durée du fondu";
 "Native Audio (Experimental)" = "Audio natif (expérimental)";
-"Uses your account when YouTube requires sign-in for AAC playback. The equalizer and unsupported tracks use WebKit." = "Utilise votre compte si YouTube exige une connexion pour lire les flux AAC. WebKit prend le relais si l’égaliseur est activé ou si le titre est incompatible.";
+"Plays AAC as a guest without Premium quality. Plays are added to your YouTube history when you are signed in. The equalizer and unsupported tracks use WebKit." = "Lit les flux AAC en mode invité, sans qualité Premium. Si vous êtes connecté, vos écoutes sont ajoutées à votre historique YouTube. WebKit prend le relais si l’égaliseur est activé ou si le titre est incompatible.";
 "Playback Details" = "Détails de lecture";
 "Playback engine" = "Moteur de lecture";
 "Ready" = "Prêt";

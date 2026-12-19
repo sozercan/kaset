@@ -114,6 +114,7 @@ final class YTMusicTransport {
         guard self.playbackAccount == account else { throw CancellationError() }
         switch await Self.fetch(request, session: self.session) {
         case .success(.json): return
+        case .success(.status(401)), .success(.status(403)): throw YTMusicError.authExpired
         case let .success(.status(status)): throw YTMusicError.apiError(message: "HTTP \(status)", code: status)
         case let .failure(error): throw YTMusicError.networkError(underlying: error)
         }

@@ -742,7 +742,7 @@
 "Smooth Crossfade" = "Mjuk övertoning";
 "Crossfade Duration" = "Övertoningens längd";
 "Native Audio (Experimental)" = "Inbyggt ljud (experimentellt)";
-"Uses your account when YouTube requires sign-in for AAC playback. The equalizer and unsupported tracks use WebKit." = "Använder ditt konto när YouTube kräver inloggning för att spela upp AAC-ljud. WebKit används för equalizern och låtar som inte stöds.";
+"Plays AAC as a guest without Premium quality. Plays are added to your YouTube history when you are signed in. The equalizer and unsupported tracks use WebKit." = "Spelar AAC som gäst utan Premium-kvalitet. När du är inloggad läggs det du lyssnar på till i din YouTube-historik. WebKit används för equalizern och låtar som inte stöds.";
 "Playback Details" = "Uppspelningsinformation";
 "Playback engine" = "Uppspelningsmotor";
 "Ready" = "Klar";

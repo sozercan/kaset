@@ -27,10 +27,14 @@ package extension MusicStream {
             } catch Failure.signInRequired {
                 selection = try await self.retry(videoID, low: low, sent: sent)
             }
-            if delivery == .segments || selection.length > Self.fileLimit {
+            let refused = await self.refusesFiles(selection)
+            if delivery == .segments || refused {
                 return try await self.segments(selection, low: low)
             }
-            return await self.refusesFiles(selection) ? try await self.segments(selection, low: low) : selection.audio
+            if selection.length > Self.fileLimit, let audio = try? await self.segments(selection, low: low) {
+                return audio
+            }
+            return selection.audio
         }
 
         private func retry(_ videoID: String, low: Bool, sent: String?) async throws -> Selection {
@@ -80,14 +84,9 @@ package extension MusicStream {
 
     static func rendition(_ playlist: String, low: Bool, track: String?) -> URL? {
         let audio = playlist.split(whereSeparator: \.isNewline).filter { $0.hasPrefix("#EXT-X-MEDIA:") && $0.contains("TYPE=AUDIO") }
-        for group in low ? ["233", "234"] : ["234", "233"] {
-            let renditions = audio.filter { $0.contains("GROUP-ID=\"\(group)\"") }
-            let own = track.flatMap { id in renditions.first { $0.contains("YT-EXT-AUDIO-CONTENT-ID=\"\(id)\"") } }
-            let uri = (own ?? renditions.first)?.components(separatedBy: "URI=\"").dropFirst().first?.prefix { $0 != "\"" }
-            if let url = MusicStream.streamURL(uri.map(String.init)) {
-                return url
-            }
-        }
-        return nil
+        let renditions = (low ? ["233", "234"] : ["234", "233"]).flatMap { group in audio.filter { $0.contains("GROUP-ID=\"\(group)\"") } }
+        let own = track.flatMap { id in renditions.first { $0.contains("YT-EXT-AUDIO-CONTENT-ID=\"\(id)\"") } }
+        let uri = (own ?? renditions.first)?.components(separatedBy: "URI=\"").dropFirst().first?.prefix { $0 != "\"" }
+        return MusicStream.streamURL(uri.map(String.init))
     }
 }

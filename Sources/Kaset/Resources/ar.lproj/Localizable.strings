@@ -742,7 +742,7 @@
 "Smooth Crossfade" = "تلاشي متداخل سلس";
 "Crossfade Duration" = "مدة التلاشي المتداخل";
 "Native Audio (Experimental)" = "الصوت الأصلي للنظام (تجريبي)";
-"Uses your account when YouTube requires sign-in for AAC playback. The equalizer and unsupported tracks use WebKit." = "يستخدم حسابك عندما يتطلب YouTube تسجيل الدخول لتشغيل صوت AAC. يُستخدم WebKit مع معادل الصوت والمقاطع غير المدعومة.";
+"Plays AAC as a guest without Premium quality. Plays are added to your YouTube history when you are signed in. The equalizer and unsupported tracks use WebKit." = "يشغّل صوت AAC كضيف بدون جودة Premium. تُضاف المقاطع التي تستمع إليها إلى سجلّ YouTube عند تسجيل الدخول. يُستخدم WebKit مع معادل الصوت والمقاطع غير المدعومة.";
 "Playback Details" = "تفاصيل التشغيل";
 "Playback engine" = "محرك التشغيل";
 "Ready" = "جاهز";

@@ -742,7 +742,7 @@
 "Smooth Crossfade" = "Плавний перехід";
 "Crossfade Duration" = "Тривалість переходу";
 "Native Audio (Experimental)" = "Вбудований аудіопрогравач (експериментальний)";
-"Uses your account when YouTube requires sign-in for AAC playback. The equalizer and unsupported tracks use WebKit." = "Використовує ваш обліковий запис, якщо YouTube вимагає входу для відтворення AAC. Для еквалайзера й непідтримуваних композицій використовується WebKit.";
+"Plays AAC as a guest without Premium quality. Plays are added to your YouTube history when you are signed in. The equalizer and unsupported tracks use WebKit." = "Відтворює AAC у гостьовому режимі без якості Premium. Якщо ви ввійшли в обліковий запис, прослухані композиції додаються до історії YouTube. Для еквалайзера й непідтримуваних композицій використовується WebKit.";
 "Playback Details" = "Відомості про відтворення";
 "Playback engine" = "Рушій відтворення";
 "Ready" = "Готово";

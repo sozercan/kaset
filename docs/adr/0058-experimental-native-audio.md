@@ -38,8 +38,8 @@ YouTube serves each AAC stream as one file and as HLS segments. Kaset plays the
 file by default. For some visitor IDs YouTube refuses the file past the first
 mebibyte. Kaset checks this once for each visitor ID with a one-byte request
 and plays the segments when the file is refused. Files over ten mebibytes also
-play as segments, because AVFoundation failed to start several of them or
-reported twice their length.
+play as segments when the manifest offers them, because AVFoundation failed to
+start several of those files or reported twice their length.
 
 ### Play history
 

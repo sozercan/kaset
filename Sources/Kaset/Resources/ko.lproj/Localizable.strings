@@ -742,7 +742,7 @@
 "Smooth Crossfade" = "부드러운 크로스페이드";
 "Crossfade Duration" = "크로스페이드 길이";
 "Native Audio (Experimental)" = "네이티브 오디오(실험적 기능)";
-"Uses your account when YouTube requires sign-in for AAC playback. The equalizer and unsupported tracks use WebKit." = "YouTube에서 AAC 재생에 로그인을 요구하면 내 계정을 사용합니다. 이퀄라이저를 켜거나 지원되지 않는 곡을 재생하면 WebKit을 사용합니다.";
+"Plays AAC as a guest without Premium quality. Plays are added to your YouTube history when you are signed in. The equalizer and unsupported tracks use WebKit." = "게스트로 AAC를 재생하며 Premium 음질은 지원하지 않습니다. 로그인한 경우 재생한 곡이 YouTube 기록에 추가됩니다. 이퀄라이저를 켜거나 지원되지 않는 곡을 재생하면 WebKit을 사용합니다.";
 "Playback Details" = "재생 세부 정보";
 "Playback engine" = "재생 엔진";
 "Ready" = "준비 완료";

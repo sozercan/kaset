@@ -171,8 +171,9 @@ extension MusicStreamTests {
         }
         #expect(ranges.withLock { $0 } == ["bytes=2999999-2999999"])
         #expect(try await guest.resolve(videoID: "long", low: false).url.lastPathComponent == "own")
-        #expect(try await guest.resolve(videoID: "song", low: true, delivery: .segments).url.lastPathComponent == "low")
+        #expect(try await guest.resolve(videoID: "song", low: true, delivery: .segments).url.lastPathComponent == "own")
         #expect(MusicStream.rendition(playlist, low: false, track: nil)?.lastPathComponent == "dub")
+        #expect(MusicStream.rendition(playlist, low: true, track: nil)?.lastPathComponent == "low")
         #expect(MusicStream.rendition("#EXT-X-MEDIA:URI=\"https://example.org/a\",TYPE=AUDIO,GROUP-ID=\"234\"", low: false, track: nil) == nil)
     }
 
@@ -235,7 +236,7 @@ extension MusicStreamTests {
         #expect(server.requests.map(\.endpoint) == ["player"])
     }
 
-    @Test("A denied player request does not expire a working Music session", arguments: [401, 403])
+    @Test("A denied player or stats request does not expire a working Music session", arguments: [401, 403])
     func playbackDenied(status: Int) async throws {
         let server = InnerTubeServer { _ in (status, [:]) }
         let client = try await server.client(authenticated: true)
@@ -247,5 +248,13 @@ extension MusicStreamTests {
             #expect(client.transport.playbackAccount == account)
         }
         #expect(server.requests.count == 1)
+        let stats = InnerTubeServer { $0.endpoint == "player" ? (200, ["playbackTracking": Self.tracking]) : (status, [:]) }
+        let listener = try await stats.client(authenticated: true)
+        do {
+            _ = try await listener.playReport(videoID: "song") { 20802 }
+            Issue.record("Expected a rejected stats request")
+        } catch YTMusicError.authExpired {
+            #expect(listener.transport.playbackAccount != nil)
+        }
     }
 }

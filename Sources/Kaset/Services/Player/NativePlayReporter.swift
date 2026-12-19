@@ -25,9 +25,9 @@ struct NativePlayReporter {
     private var later: ArraySlice<Int>
     private let interval: Int
 
-    init(start: Double, schedule: [Int], interval: Int) {
+    init(start: Double, at: Double, schedule: [Int], interval: Int) {
         self.from = start
-        self.at = start
+        self.at = at
         self.later = schedule.dropFirst()
         self.due = schedule.first ?? interval
         self.interval = interval
@@ -35,7 +35,7 @@ struct NativePlayReporter {
 
     static func run(_ videoID: String, tick: Duration, begin: Begin, sample: Sample) async {
         guard let start = sample(), let report = await begin(videoID) else { return }
-        var reporter = NativePlayReporter(start: start, schedule: report.schedule, interval: report.interval)
+        var reporter = NativePlayReporter(start: start, at: sample() ?? start, schedule: report.schedule, interval: report.interval)
         while !Task.isCancelled {
             try? await Task.sleep(for: tick)
             let progress = sample()
@@ -50,7 +50,8 @@ struct NativePlayReporter {
         self.elapsed += 1
         if let position {
             if position < self.at || position > self.at + 5 {
-                self.from = position
+                defer { (self.from, self.at) = (position, position) }
+                return self.at > self.from ? PlayReport.Flush(from: self.from, to: self.at, elapsed: self.elapsed, final: false) : nil
             }
             self.at = position
             guard self.elapsed >= self.due else { return nil }

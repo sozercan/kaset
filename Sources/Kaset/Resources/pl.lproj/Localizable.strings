@@ -742,7 +742,7 @@
 "Smooth Crossfade" = "Płynne przenikanie";
 "Crossfade Duration" = "Czas przenikania";
 "Native Audio (Experimental)" = "Natywne odtwarzanie dźwięku (eksperymentalne)";
-"Uses your account when YouTube requires sign-in for AAC playback. The equalizer and unsupported tracks use WebKit." = "Korzysta z Twojego konta, gdy YouTube wymaga zalogowania do odtwarzania dźwięku AAC. Korektor i nieobsługiwane utwory korzystają z WebKit.";
+"Plays AAC as a guest without Premium quality. Plays are added to your YouTube history when you are signed in. The equalizer and unsupported tracks use WebKit." = "Odtwarza AAC jako gość, bez jakości Premium. Po zalogowaniu odtwarzane utwory są dodawane do historii YouTube. Korektor i nieobsługiwane utwory korzystają z WebKit.";
 "Playback Details" = "Szczegóły odtwarzania";
 "Playback engine" = "Silnik odtwarzania";
 "Ready" = "Gotowy";

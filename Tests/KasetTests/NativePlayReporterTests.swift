@@ -6,15 +6,19 @@ import Testing
 struct NativePlayReporterTests {
     @Test("Listening time follows the server schedule, restarts after a seek and closes when the track is left")
     func schedule() {
-        var reporter = NativePlayReporter(start: 0, schedule: [2, 4], interval: 3)
+        var reporter = NativePlayReporter(start: 0, at: 0, schedule: [2, 4], interval: 3)
         let positions: [Double?] = [1, 2, 3, 4, 50, 51, 52, nil]
         let flushes = positions.compactMap { reporter.advance(to: $0) }
         #expect(flushes == [
             PlayReport.Flush(from: 0, to: 2, elapsed: 2, final: false), PlayReport.Flush(from: 2, to: 4, elapsed: 4, final: false),
             PlayReport.Flush(from: 50, to: 52, elapsed: 7, final: false), PlayReport.Flush(from: 52, to: 52, elapsed: 8, final: true),
         ])
-        var paused = NativePlayReporter(start: 5, schedule: [], interval: 1)
+        var paused = NativePlayReporter(start: 5, at: 5, schedule: [], interval: 1)
         #expect(paused.advance(to: 5) == nil)
+        var slowStart = NativePlayReporter(start: 0, at: 8, schedule: [10], interval: 10)
+        #expect(slowStart.advance(to: 9) == nil)
+        #expect(slowStart.advance(to: 60) == PlayReport.Flush(from: 0, to: 9, elapsed: 2, final: false))
+        #expect(slowStart.advance(to: nil) == PlayReport.Flush(from: 60, to: 60, elapsed: 3, final: true))
     }
 
     @Test("A heard track is reported until it is left")

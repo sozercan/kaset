@@ -742,7 +742,7 @@
 "Smooth Crossfade" = "Transisi Silang Halus";
 "Crossfade Duration" = "Durasi Transisi Silang";
 "Native Audio (Experimental)" = "Audio bawaan (eksperimental)";
-"Uses your account when YouTube requires sign-in for AAC playback. The equalizer and unsupported tracks use WebKit." = "Menggunakan akun Anda jika YouTube mewajibkan login untuk memutar audio AAC. Ekualiser dan lagu yang tidak didukung menggunakan WebKit.";
+"Plays AAC as a guest without Premium quality. Plays are added to your YouTube history when you are signed in. The equalizer and unsupported tracks use WebKit." = "Memutar AAC sebagai tamu tanpa kualitas Premium. Jika Anda login, lagu yang diputar ditambahkan ke histori YouTube Anda. Ekualiser dan lagu yang tidak didukung menggunakan WebKit.";
 "Playback Details" = "Detail Pemutaran";
 "Playback engine" = "Mesin pemutaran";
 "Ready" = "Siap";
