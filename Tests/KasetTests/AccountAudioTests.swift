@@ -74,14 +74,11 @@ struct AccountAudioTests {
         return Data(header)
     }
 
-    @Test("The file index becomes a byte-range playlist with the real segment lengths")
-    func playlist() throws {
-        let header = Self.header()
-        let url = try #require(URL(string: "https://rr1.googlevideo.com/videoplayback?n=a"))
-        let expected = """
+    private static func expectedPlaylist(_ url: URL) -> String {
+        """
         #EXTM3U
         #EXT-X-VERSION:8
-        #EXT-X-DEFINE:NAME="file",VALUE="https://rr1.googlevideo.com/videoplayback?n=a"
+        #EXT-X-DEFINE:NAME="file",VALUE="\(url.absoluteString)"
         #EXT-X-TARGETDURATION:10
         #EXT-X-PLAYLIST-TYPE:VOD
         #EXT-X-MAP:URI="{$file}",BYTERANGE="16@0"
@@ -94,7 +91,13 @@ struct AccountAudioTests {
         #EXT-X-ENDLIST
 
         """
-        #expect(MusicStream.playlist(header, url: url) == expected)
+    }
+
+    @Test("The file index becomes a byte-range playlist with the real segment lengths")
+    func playlist() throws {
+        let header = Self.header()
+        let url = try #require(URL(string: "https://rr1.googlevideo.com/videoplayback?n=a"))
+        #expect(MusicStream.playlist(header, url: url) == Self.expectedPlaylist(url))
         #expect(MusicStream.playlist(header.prefix(60), url: url) == nil)
         #expect(MusicStream.playlist(header.prefix(16), url: url) == nil)
         #expect(MusicStream.playlist(Data(repeating: 0, count: 4) + Data("sidx".utf8) + Data(repeating: 0, count: 60), url: url) == nil)
@@ -112,11 +115,11 @@ struct AccountAudioTests {
         }
     }
 
-    private static func scriptResponse(_ request: URLRequest) throws -> (HTTPURLResponse, Data) {
+    private static func scriptResponse(_ request: URLRequest, script: String = "a={signatureTimestamp:20802}") throws -> (HTTPURLResponse, Data) {
         let url = try #require(request.url)
         let response = try #require(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil))
         let frame = "var scriptUrl = 'https:\\/\\/www.youtube.com\\/s\\/player\\/0a1b2c3d\\/www-widgetapi.vflset\\/www-widgetapi.js';"
-        return (response, Data((url.path == "/iframe_api" ? frame : "a={signatureTimestamp:20802}").utf8))
+        return (response, Data((url.path == "/iframe_api" ? frame : script).utf8))
     }
 
     @Test("An index request rejects a full response or a partial response beyond the requested range", arguments: [200, 206])
@@ -135,6 +138,42 @@ struct AccountAudioTests {
         let data = try MusicStreamTests.response([format]).data()
         let solver = MusicStream.Solver(session: session)
         await #expect(throws: MusicStream.Failure.unavailable) { try await solver.audio(data, videoID: "song", player: player) }
+    }
+
+    @Test("JavaScriptCore processes both parameters before requesting the index and building the playlist")
+    func accountPlaylist() async throws {
+        let script = """
+        (function () {
+            const config = {signatureTimestamp:20802};
+            class Parameters extends Map {
+                update() { this.set("n", "test-n-" + this.get("n")); }
+            }
+            function makeURL(address, key, value) {
+                const params = new Parameters();
+                params.set("alr", "yes");
+                params.set(key, "test-s-" + value);
+                return params;
+            }
+        }).call(this);
+        """
+        let header = Self.header()
+        let expected = try #require(URL(string: "https://rr1.googlevideo.com/audio?n=test-n-abc&sig=test-s-xyz"))
+        let session = MockURLProtocol.makeMockSession { request in
+            let url = try #require(request.url)
+            guard url.path == "/audio" else { return try Self.scriptResponse(request, script: script) }
+            #expect(url == expected)
+            #expect(request.value(forHTTPHeaderField: "Range") == "bytes=0-\(header.count - 1)")
+            let response = try #require(HTTPURLResponse(url: url, statusCode: 206, httpVersion: nil, headerFields: nil))
+            return (response, header)
+        }
+        defer { MockURLProtocol.reset(session: session) }
+        let player = try await MusicStream.PlayerScript(session: session).player()
+        let cipher: JSON = "s=xyz&sp=sig&url=https%3A%2F%2Frr1.googlevideo.com%2Faudio%3Fn%3Dabc"
+        let format = Self.format(141, ["signatureCipher": cipher, "indexRange": ["end": .string(String(header.count - 1))]])
+        let data = try MusicStreamTests.response([format]).data()
+        let audio = try await MusicStream.Solver(session: session).audio(data, videoID: "song", player: player)
+        let playlist = Data(Self.expectedPlaylist(expected).utf8).base64EncodedString()
+        #expect(audio.url.absoluteString == "data:application/vnd.apple.mpegurl;base64,\(playlist)")
     }
 
     @Test("The bundled solver loads, and an unreadable player script falls back without requesting the file")
@@ -190,7 +229,7 @@ extension AccountAudioTests {
 
     @Test("Account audio is requested only for a verified account that has not been served ads")
     func accountBoundary() async throws {
-        let scripts = MockURLProtocol.makeMockSession(handler: Self.scriptResponse)
+        let scripts = MockURLProtocol.makeMockSession { try Self.scriptResponse($0) }
         defer { MockURLProtocol.reset(session: scripts) }
         let script = MusicStream.PlayerScript(session: scripts)
         let solver = MusicStream.Solver(session: scripts)
