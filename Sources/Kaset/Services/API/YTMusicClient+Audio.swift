@@ -14,29 +14,50 @@ extension YTMusicClient {
         }
     }
 
-    func audioStream(videoID: String, low: Bool) async throws -> NativeAudioStream {
-        if !low, let stream = await self.accountAudioStream(videoID: videoID) {
+    func audioStream(
+        videoID: String, low: Bool, script: MusicStream.PlayerScript = .shared,
+        guest: @MainActor (String, Bool) async throws -> NativeAudioStream = YTMusicClient.guestAudioStream
+    ) async throws -> NativeAudioStream {
+        try Task.checkCancellation()
+        if !low, let stream = await self.accountAudioStream(videoID: videoID, script: script) {
             return stream
         }
         try Task.checkCancellation()
-        return try await Self.guestAudioStream(videoID: videoID, low: low)
+        return try await guest(videoID, low)
     }
 
     func accountAudioStream(
         videoID: String, script: MusicStream.PlayerScript = .shared, solver: MusicStream.Solver = .shared
     ) async -> NativeAudioStream? {
         guard let account = self.transport.playbackAccount, !self.transport.adSupportedAccounts.contains(account) else { return nil }
-        do {
-            let player = try await script.player()
-            let response = try await self.transport.player(videoID: videoID, account: account, signatureTimestamp: player.timestamp)
-            let stream = try await solver.audio(response.data(), videoID: videoID, player: player)
-            return self.transport.playbackAccount == account ? stream : nil
-        } catch MusicStream.Failure.ads {
-            self.transport.adSupportedAccounts.insert(account)
-        } catch {
-            DiagnosticsLogger.player.info("Account audio is unavailable: \(String(describing: type(of: error)), privacy: .public)")
+        let (results, continuation) = AsyncStream.makeStream(of: NativeAudioStream.self)
+        let lookup = Task {
+            defer { continuation.finish() }
+            do {
+                try Task.checkCancellation()
+                let player = try await script.player()
+                let response = try await self.transport.player(videoID: videoID, account: account, signatureTimestamp: player.timestamp)
+                let stream = try await solver.audio(response.data(), videoID: videoID, player: player)
+                continuation.yield(stream)
+            } catch MusicStream.Failure.ads {
+                if !Task.isCancelled {
+                    self.transport.adSupportedAccounts.insert(account)
+                }
+            } catch {
+                DiagnosticsLogger.player.info("Account audio is unavailable: \(String(describing: type(of: error)), privacy: .public)")
+            }
         }
-        return nil
+        let timer = Task {
+            try await Task.sleep(for: .seconds(5))
+            continuation.finish()
+        }
+        defer {
+            lookup.cancel()
+            timer.cancel()
+        }
+        var iterator = results.makeAsyncIterator()
+        let stream = await iterator.next()
+        return !Task.isCancelled && self.transport.playbackAccount == account ? stream : nil
     }
 
     func playReport(

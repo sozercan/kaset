@@ -51,6 +51,8 @@ quality setting is Low, Kaset asks that player for the track with the account
 and the current player script’s signature timestamp, under the same
 verified-session rule as play reports. It uses the response only when it lists
 the 256 kbps stream and no ads. Otherwise, Kaset falls back to the guest stream.
+Kaset gives the entire account lookup up to five seconds, leaving the rest of
+the ten-second startup window for guest resolution and buffering.
 
 After an on-demand track returns ads, Kaset skips Premium stream requests
 for that account for the rest of the signed-in session, even if the listener
