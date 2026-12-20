@@ -261,11 +261,15 @@ final class YouTubePlayerService {
 
     func prepareForSourceSwitch() {
         guard self.surfaceLocation == .inline, self.currentVideo != nil else { return }
+        self.pauseForMusic()
+        self.pauseInPlaceOnDisappear = true
+    }
+
+    func pauseForMusic() {
         self.beginIntent()
         if self.playback.intent.wantsPlayback {
             self.playback.pause()
         }
-        self.pauseInPlaceOnDisappear = true
     }
 
     func inlineSurfaceWillDisappear(videoId: String) {

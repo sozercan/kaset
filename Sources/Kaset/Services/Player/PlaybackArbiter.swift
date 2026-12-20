@@ -35,9 +35,7 @@ final class PlaybackArbiter {
     func musicDidStartPlaying() {
         guard self.activeSource != .music else { return }
         self.activeSource = .music
-
-        guard self.youtubePlayerService.isPlaying else { return }
-        self.youtubePlayerService.pause()
+        self.youtubePlayerService.pauseForMusic()
     }
 
     var routesMediaKeysToVideo: Bool {

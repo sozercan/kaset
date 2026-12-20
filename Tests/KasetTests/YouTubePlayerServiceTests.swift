@@ -314,29 +314,40 @@ struct YouTubePlayerServiceTests {
 }
 
 extension YouTubePlayerServiceTests {
-    @Test("Profile confirmation drops a pending skip after a page change or a switch to music", arguments: [false, true])
-    func supersededSkip(switchToMusic: Bool) async throws {
+    enum SkipInterruption: CaseIterable {
+        case pageChange, sourceSwitch, musicStarted
+    }
+
+    @Test("Profile confirmation drops a pending skip after a page change or a switch to music", arguments: SkipInterruption.allCases)
+    func supersededSkip(interruption: SkipInterruption) async throws {
+        let harness = PlayerHarness()
+        defer { harness.tearDown() }
+        let arbiter = PlaybackArbiter(playerService: harness.player, youtubePlayerService: self.sut)
         let gate = AsyncGate()
         self.client.beforeWatchNextReturn = { _ in await gate.wait() }
         self.client.watchNextData.related = [self.video("r")]
         self.sut.play(video: self.video("a"), usesCookieFreeDataStore: true)
-        if switchToMusic {
+        if interruption != .pageChange {
             self.sut.pause()
+        }
+        if interruption == .musicStarted {
+            self.sut.popOutToWindow()
         }
         let skip = Task { await self.sut.handleRemoteSkipForward(issuedAtMilliseconds: YouTubeIntentClock.nowMilliseconds + 100) }
         try #require(await eventually { self.client.getWatchNextCallCount == 1 })
-        if switchToMusic {
-            self.sut.prepareForSourceSwitch()
-        } else {
-            self.sut.playback.update(playbackSample("b"))
+        switch interruption {
+        case .sourceSwitch: self.sut.prepareForSourceSwitch()
+        case .musicStarted: arbiter.musicDidStartPlaying()
+        case .pageChange: self.sut.playback.update(playbackSample("b"))
         }
         self.sut.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: false)
         await gate.open()
         await skip.value
 
         #expect(self.client.requestedWatchNextVideoIds == ["a"])
-        #expect(self.sut.currentVideo?.videoId == (switchToMusic ? "a" : "b"))
+        #expect(self.sut.currentVideo?.videoId == (interruption == .pageChange ? "b" : "a"))
         #expect(self.sut.skipNavigationRequest == nil)
+        #expect(arbiter.routesMediaKeysToVideo == (interruption != .musicStarted))
     }
 
     @Test("Starting or skipping to another video clears the previous video's ad state")
