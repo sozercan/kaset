@@ -131,8 +131,8 @@ struct DeferredRestorationHomePreloadTests {
         #expect(harness.load?.startAt == 15)
     }
 
-    @Test("After a failed brand switch, only a still-selected primary can restore WebKit", arguments: [false, true])
-    func primaryAfterFailedPin(stillSelected: Bool) async throws {
+    @Test("After a failed brand switch, only a still-selected primary can restore WebKit", arguments: [false, true], [false, true])
+    func primaryAfterFailedPin(stillSelected: Bool, freshLogin: Bool) async throws {
         let harness = PlayerHarness()
         let webKit = MockWebKitManager()
         let (auth, accounts) = try await harness.verifiedPlayback(webKit: webKit)
@@ -148,10 +148,16 @@ struct DeferredRestorationHomePreloadTests {
         UserDefaults.standard.set(brand.id, forKey: "selectedBrandId")
         harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [primary, brand])
         webKit.switchErrors = [SessionSwitchError.timedOut]
+        var recoveryToken: String?
         webKit.switchGate = { @MainActor in
+            #expect(harness.player.session.usesCookieFreeDataStore)
+            recoveryToken = harness.load?.token
             if !stillSelected {
                 harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [MockUserAccountData.selectedBrandAccount])
             }
+        }
+        if freshLogin {
+            auth.sessionExpired()
         }
         auth.completeLogin(sapisid: "mock-rotated")
         try #require(await eventually { accounts.currentAccount?.isPrimary == true })
@@ -159,6 +165,7 @@ struct DeferredRestorationHomePreloadTests {
         #expect(accounts.lastError != nil)
         #expect(accounts.verifiedAccountId == nil)
         #expect(harness.player.session.usesCookieFreeDataStore == !stillSelected)
+        #expect((harness.load?.token != recoveryToken) == stillSelected)
         #expect(harness.load?.startAt == 15)
         #expect(harness.load?.wantsPlayback == true)
     }

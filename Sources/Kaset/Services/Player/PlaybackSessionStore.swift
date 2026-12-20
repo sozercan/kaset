@@ -172,6 +172,9 @@ final class PlaybackSessionStore {
     func discardAccountAudio() {
         let auth = self.player.authService
         let allowPlayback = auth?.hasPersonalAccount == true || auth?.needsReauth == true
+        if allowPlayback, self.recoveringAsGuest, self.player.nativeAudio == nil {
+            return
+        }
         self.recoveringAsGuest = allowPlayback
         if let audio = self.player.nativeAudio {
             guard !audio.low else { return }

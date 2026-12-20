@@ -174,7 +174,7 @@ final class AccountService {
         let previousScope = self.currentAccountScopeID
         self.selection.load(response, identity: identity, sapisid: sapisid)
         self.selection.select(next, isGuest: self.authService.isGuestModeEnabled, persists: false)
-        if let previousScope, self.currentAccountScopeID != previousScope {
+        if self.currentAccountScopeID != previousScope, previousScope != nil || next?.isSelected == false {
             self.markIdentityVerified(nil)
         }
         self.logger.info("AccountService: Fetched \(response.accounts.count) accounts (brandId=\(next?.brandId ?? "primary"))")
@@ -235,7 +235,7 @@ final class AccountService {
     }
 
     private func useBrowserSession(for account: UserAccount?) {
-        if self.verifiedAccountId != nil {
+        if self.verifiedAccountId != nil || account?.isSelected != true {
             self.markIdentityVerified(nil)
         }
         if account?.isSelected == true, self.authService.hasPersonalAccount {
