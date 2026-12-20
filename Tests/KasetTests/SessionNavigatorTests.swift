@@ -290,7 +290,7 @@ extension SessionNavigatorTests {
     }
 
     @Test("A new account choice supersedes both profile lookup and browser navigation", arguments: [false, true])
-    func supersededSwitch(duringNavigation: Bool) async throws {
+    func supersededSwitch(duringNavigation: Bool) async {
         let webKit = MockWebKitManager()
         let auth = AuthService(webKitManager: webKit)
         auth.completeLogin(sapisid: "mock-session")
