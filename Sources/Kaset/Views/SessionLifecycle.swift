@@ -66,7 +66,6 @@ struct SessionLifecycle: ViewModifier {
         }
         if !isReauth {
             self.model.normalizeGuestSelections()
-            self.accounts.clearAccounts()
         }
         if refreshesGuestContent {
             self.refreshGuestContent()

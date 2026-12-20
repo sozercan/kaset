@@ -164,11 +164,11 @@ final class AccountServiceTests {
 
         let fetchCalls = services.client.fetchAccountsListCallCount
         let switching = Task { try await services.account.switchAccount(to: Self.brand) }
-        await release.started.wait()
+        #expect(await eventually { services.webKit.switchedBrandIds.contains(Self.brand.brandId) })
         await services.account.fetchAccounts()
         #expect(services.client.fetchAccountsListCallCount == fetchCalls)
         let signOut = Task { await services.auth.signOut() }
-        await release.gate.open()
+        await release.open()
         await #expect(throws: CancellationError.self) { try await switching.value }
         #expect(await signOut.value)
 
@@ -183,11 +183,11 @@ final class AccountServiceTests {
         let release = Self.gateSwitches(services.webKit)
 
         let older = Task { try await services.account.switchAccount(to: Self.brand) }
-        await release.started.wait()
+        #expect(await eventually { services.webKit.switchedBrandIds.contains(Self.brand.brandId) })
         let sequence = services.account.verifiedIdentitySequence
         let newer = Task { try await services.account.switchAccount(to: Self.secondBrand) }
         try await waitUntil { services.account.verifiedIdentitySequence != sequence }
-        await release.gate.open()
+        await release.open()
         await #expect(throws: CancellationError.self) { try await older.value }
         try await newer.value
 
@@ -228,24 +228,22 @@ final class AccountServiceTests {
         #expect(services.account.currentFavoritesScopeID == ownerScope)
     }
 
-    @Test func clearAccountsForgetsSelection() async {
+    @Test func signOutForgetsSelectionWithoutAWindow() async throws {
         let services = await Self.makeServices(accounts: [Self.primary, Self.brand])
-        UserDefaults.standard.set(Self.brand.id, forKey: "selectedBrandId")
+        await services.account.fetchAccounts()
+        try await services.account.switchAccount(to: Self.brand)
+        services.auth.sessionExpired()
+        #expect(UserDefaults.standard.string(forKey: "selectedBrandId") == Self.brand.id)
 
-        services.account.clearAccounts()
-
+        try #require(await services.auth.signOut())
         #expect(UserDefaults.standard.string(forKey: "selectedBrandId") == nil)
         #expect(services.account.currentAccount == nil)
     }
 
-    private static func gateSwitches(_ webKit: MockWebKitManager) -> (started: AsyncGate, gate: AsyncGate) {
-        let started = AsyncGate()
+    private static func gateSwitches(_ webKit: MockWebKitManager) -> AsyncGate {
         let gate = AsyncGate()
-        webKit.switchGate = {
-            await started.open()
-            await gate.wait()
-        }
-        return (started, gate)
+        webKit.switchGate = { await gate.wait() }
+        return gate
     }
 
     private static func makeServices(accounts: [UserAccount], email: String? = "test@example.test") async -> Services {
@@ -287,7 +285,7 @@ extension AccountServiceTests {
             let incoming = audio.prepared?.incoming
             let release = Self.gateSwitches(services.webKit)
             let switching = Task { try await services.account.switchAccount(to: Self.secondBrand) }
-            await release.started.wait()
+            #expect(await eventually { services.webKit.switchedBrandIds.contains(Self.secondBrand.brandId) })
             #expect(services.account.verifiedAccountId == nil)
             #expect(audio.engine.items().isEmpty)
             #expect(incoming?.items().isEmpty != false)
@@ -297,7 +295,7 @@ extension AccountServiceTests {
                 player.transport.pause()
                 await player.seek(to: 3)
             }
-            await release.gate.open()
+            await release.open()
             try await switching.value
             #expect(player.currentTrack?.videoId == "a")
             if paused {

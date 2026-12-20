@@ -315,8 +315,9 @@ extension PlaybackSessionStoreTests {
         }
         #expect(self.harness.web.calls.contains(.rebuild(cookieFree: cleanupFails)))
         #expect(video.playback.phase == .deferred)
-        video.resume()
         #expect(controller.cookieFreeStores == [!cleanupFails, cleanupFails])
+        video.resume()
+        #expect(controller.loads.last?.resumeAt == 10)
     }
 
     @Test("Startup clears a restored session owned by the other account boundary", arguments: [false, true])

@@ -198,6 +198,7 @@ extension MusicStreamTests {
     func playReport() async throws {
         let server = InnerTubeServer { _ in (200, ["playbackTracking": Self.tracking]) }
         let client = try await server.client(authenticated: true)
+        client.transport.accountVerified = { true }
         client.brandIdProvider = { "test-brand" }
         let report = try #require(await client.playReport(videoID: "song") { 20802 })
         #expect(report.schedule == [10, 20, 30] && report.interval == 40)
@@ -222,6 +223,7 @@ extension MusicStreamTests {
         let server = InnerTubeServer { request in (200, ["playbackTracking": request.body["videoId"].string == "foreign" ? foreign : Self.tracking]) }
         #expect(try await server.client().playReport(videoID: "song") { 20802 } == nil)
         let client = try await server.client(authenticated: true)
+        client.transport.accountVerified = { true }
         await #expect(throws: YTMusicError.self) { try await client.playReport(videoID: "foreign") { 20802 } }
         #expect(server.requests.map(\.endpoint) == ["player"])
         await #expect(throws: CancellationError.self) {
@@ -243,6 +245,7 @@ extension MusicStreamTests {
     func playbackDenied(status: Int) async throws {
         let server = InnerTubeServer { _ in (status, [:]) }
         let client = try await server.client(authenticated: true)
+        client.transport.accountVerified = { true }
         let account = try #require(client.transport.playbackAccount)
         do {
             _ = try await client.playReport(videoID: "song") { 20802 }
@@ -253,6 +256,7 @@ extension MusicStreamTests {
         #expect(server.requests.count == 1)
         let stats = InnerTubeServer { $0.endpoint == "player" ? (200, ["playbackTracking": Self.tracking]) : (status, [:]) }
         let listener = try await stats.client(authenticated: true)
+        listener.transport.accountVerified = { true }
         do {
             _ = try await listener.playReport(videoID: "song") { 20802 }
             Issue.record("Expected a rejected stats request")

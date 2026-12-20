@@ -237,6 +237,7 @@ extension AccountAudioTests {
             (200, MusicStreamTests.response([Self.format(141, ["url": "https://rr1.googlevideo.com/audio"])]))
         }
         let client = try await server.client(authenticated: true)
+        client.transport.accountVerified = { true }
         let script = MusicStream.PlayerScript(session: session)
         let solver = MusicStream.Solver(session: session)
         #expect(await client.accountAudioStream(videoID: "song", script: script, solver: solver) != nil)
@@ -265,10 +266,11 @@ extension AccountAudioTests {
         }
         #expect(try await server.client().accountAudioStream(videoID: "song", script: script, solver: solver) == nil)
         let client = try await server.client(authenticated: true)
+        #expect(await client.accountAudioStream(videoID: "song", script: script, solver: solver) == nil)
         client.transport.accountVerified = { false }
         #expect(await client.accountAudioStream(videoID: "song", script: script, solver: solver) == nil)
         #expect(server.requests.isEmpty)
-        client.transport.accountVerified = nil
+        client.transport.accountVerified = { true }
         #expect(await client.accountAudioStream(videoID: "song", script: script, solver: solver) == nil)
         #expect(await client.accountAudioStream(videoID: "ads", script: script, solver: solver) == nil)
         #expect(await client.accountAudioStream(videoID: "song", script: script, solver: solver) == nil)

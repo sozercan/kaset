@@ -43,6 +43,9 @@ final class AccountService {
         self.selection = AccountSelection(defaults: favoritesOwnerDefaults ?? (isTesting ? nil : .standard))
         authService.onPhaseChange = { [weak self] previous in
             guard let self else { return }
+            if self.authService.state == .loggedOut, !self.authService.needsReauth {
+                AccountSelection.forgetSavedAccount()
+            }
             if self.observedIdentity != self.authService.accountIdentityGeneration {
                 self.reset()
             } else if previous.hasPersonalAccount, !self.authService.hasPersonalAccount, self.verifiedAccountId != nil {
@@ -112,12 +115,6 @@ final class AccountService {
         self.pinTask?.cancel()
         await self.pinTask?.value
         await self.navigator.cancel()
-    }
-
-    func clearAccounts() {
-        self.logger.info("AccountService: Clearing accounts data")
-        AccountSelection.forgetSavedAccount()
-        self.reset()
     }
 
     func waitForSessionPin() async {

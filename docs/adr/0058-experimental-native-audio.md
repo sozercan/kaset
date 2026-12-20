@@ -79,11 +79,12 @@ before they can be saved under guest ownership. It also stops video and
 cancels pending YouTube video URL requests. Leaving Guest Mode reloads active
 playback under the selected account and keeps paused tracks paused, even
 when returning to an already verified account. Explicit sign-out clears
-both players, the saved queue and pending video requests.
+both players, the saved queue, the saved profile and pending video requests.
 
 The services also update the WebKit data store when login succeeds or
-cleanup fails. A paused video waits for Play, then loads at its saved
-position using the new store. Failed cleanup selects a cookie-free store.
+cleanup fails. A paused video switches stores immediately but waits for
+Play to load media at the saved position, including any seek while paused.
+Failed cleanup selects a cookie-free store.
 
 The signed-in player protects each stream address with two challenges: a
 ciphered signature and an `n` parameter, both transformed by functions inside

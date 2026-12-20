@@ -152,6 +152,25 @@ struct YouTubeVideoPlaybackTests {
         #expect(!self.playback.end(videoId: "a", eventIssuedAt: nil))
         #expect(self.sut.watchConclusion == nil)
     }
+}
+
+extension YouTubeVideoPlaybackTests {
+    @Test("A paused store change defers seeking until the new document loads", arguments: [35.0, 100.0])
+    func seekAfterStoreChange(target: Double) {
+        self.start()
+        self.sut.pause()
+        self.sut.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: true)
+        #expect(self.controller.cookieFreeStores == [false, true])
+        #expect(self.controller.loads.count == 1)
+        self.controller.clearLog()
+        self.sut.seek(to: target)
+        #expect(self.controller.log.isEmpty)
+        #expect(self.sut.progress == target)
+        #expect(self.playback.phase == .deferred)
+        self.sut.resume()
+        #expect(self.controller.loads.count == 2)
+        #expect(self.controller.loads.last?.resumeAt == (target == 100 ? nil : target))
+    }
 
     @Test("Seeking to the end pauses and concludes without publishing a natural end")
     func seekToEndConcludes() {

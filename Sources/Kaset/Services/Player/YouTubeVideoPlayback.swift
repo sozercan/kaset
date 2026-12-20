@@ -75,6 +75,7 @@ final class YouTubeVideoPlayback {
         if self.intent.wantsPlayback {
             self.reload()
         } else {
+            self.prepare?()
             self.setPhase(.deferred)
         }
     }
@@ -177,6 +178,7 @@ final class YouTubeVideoPlayback {
         }
         self.pendingSeek = target
         self.progress = target
+        guard self.phase != .deferred else { return }
         self.controller.seekWithRecovery(to: target, videoId: video.videoId)
     }
 
@@ -187,10 +189,12 @@ final class YouTubeVideoPlayback {
         self.relativeSeek = nil
         self.intent = .pause(explicit: true)
         self.isPlaying = false
-        self.setPhase(.live)
-        self.controller.cancelPendingRecoverySeek()
-        self.controller.seek(to: max(0, self.duration - 0.5))
-        self.controller.pause()
+        if self.phase != .deferred {
+            self.setPhase(.live)
+            self.controller.cancelPendingRecoverySeek()
+            self.controller.seek(to: max(0, self.duration - 0.5))
+            self.controller.pause()
+        }
         self.end(videoId: nil, eventIssuedAt: nil)
     }
 
