@@ -8,6 +8,79 @@ import Testing
 struct GuestModePlaybackTests {
     private let harness = PlayerHarness()
 
+    @Test("Video stays cookie-free on Guest Mode exit until the browser profile is confirmed", arguments: [false, true], [false, true])
+    func guestVideoRecovery(reselect: Bool, paused: Bool) async throws {
+        defer { self.harness.tearDown() }
+        let controller = MockYouTubeWatchPlaybackController()
+        let video = YouTubePlayerService(playbackController: controller)
+        let (auth, accounts) = try await self.harness.verifiedPlayback(video: video)
+        let primary = MockUserAccountData.primaryAccount
+        self.harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [primary])
+        await accounts.fetchAccounts()
+        await accounts.waitForSessionPin()
+        try #require(accounts.currentAccount == primary && accounts.verifiedAccountId == nil)
+        await auth.enterGuestMode()
+        video.play(video: MockYouTubeClient.makeVideo(videoId: "v"), usesCookieFreeDataStore: true)
+        video.playback.update(playbackSample("v", progress: 32))
+        if paused {
+            video.pause()
+        }
+        self.harness.client.shouldThrowError = URLError(.timedOut)
+        if reselect {
+            try await accounts.switchAccount(to: primary)
+        } else {
+            await auth.exitGuestMode(activeAccountID: primary.id)
+        }
+        try #require(await eventually { !accounts.isLoading && accounts.lastErrorWasFetch })
+        #expect(controller.cookieFreeStores == [true])
+        self.harness.client.shouldThrowError = nil
+        await accounts.fetchAccounts()
+        await accounts.waitForSessionPin()
+        #expect(controller.cookieFreeStores == [true, false])
+        #expect(controller.loads.count == (paused ? 1 : 2))
+        if paused {
+            video.resume()
+        }
+        #expect(controller.loads.last?.resumeAt == 32)
+    }
+
+    @Test("Music and new videos stay cookie-free through startup cleanup until profile confirmation")
+    func startupCleanupRecovery() async throws {
+        defer { self.harness.tearDown() }
+        let webKit = MockWebKitManager()
+        webKit.waitForInitialCookieRestoreResult = .failed
+        let auth = AuthService(webKitManager: webKit)
+        let accounts = AccountService(ytMusicClient: self.harness.client, authService: auth, webKitManager: webKit)
+        let controller = MockYouTubeWatchPlaybackController()
+        let video = YouTubePlayerService(playbackController: controller)
+        let player = self.harness.player
+        AppServices.bindPlayback(auth: auth, accounts: accounts, player: player, youtubePlayer: video)
+        await auth.checkLoginStatus()
+        try #require(auth.loginCleanupRequired)
+        await player.playQueue(PlayerHarness.songs("a"), startingAt: 0)
+        self.harness.confirm(progress: 15)
+        self.harness.web.reset()
+        webKit.waitForInitialCookieRestoreResult = .ready
+        await auth.retryRecovery()
+        #expect(player.session.usesCookieFreeDataStore)
+        self.harness.client.shouldThrowError = URLError(.timedOut)
+        auth.startLogin()
+        try #require(await auth.prepareLogin())
+        await auth.completeLoginIfReady()
+        try #require(await eventually { !accounts.isLoading && accounts.lastErrorWasFetch })
+        #expect(player.session.usesCookieFreeDataStore)
+        #expect(!self.harness.web.calls.contains(.rebuild(cookieFree: false)))
+        video.play(video: MockYouTubeClient.makeVideo(), usesCookieFreeDataStore: auth.shouldUseCookieFreePlaybackDataStore)
+        #expect(controller.cookieFreeStores == [true])
+        self.harness.client.shouldThrowError = nil
+        self.harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [MockUserAccountData.primaryAccount])
+        await accounts.fetchAccounts()
+        await accounts.waitForSessionPin()
+        #expect(!player.session.usesCookieFreeDataStore)
+        #expect(controller.cookieFreeStores == [true, false])
+        #expect(self.harness.load?.startAt == 15)
+    }
+
     @Test("Unconfirmed Guest Mode exits keep WebKit isolated until the primary is selected", arguments: [false, true], [false, true])
     func unconfirmedGuestExit(reselect: Bool, lookupFails: Bool) async throws {
         let player = self.harness.player

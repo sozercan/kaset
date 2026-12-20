@@ -84,15 +84,19 @@ struct AppServices {
 
     static func bindPlayback(auth: AuthService, accounts: AccountService, player: PlayerService, youtubePlayer: YouTubePlayerService) {
         player.setAuthService(auth)
+        youtubePlayer.playbackSession = player.session
         accounts.onVerificationLost = { [weak player] in player?.session.discardAccountAudio() }
-        accounts.onBrowserSessionReady = { [weak player] in
+        accounts.onBrowserSessionReady = { [weak player, weak youtubePlayer] in
             guard let player, player.session.usesCookieFreeDataStore else { return }
             player.session.reloadCurrentTrackForAuthDataStoreChange()
+            if SettingsManager.shared.appExperience.includesVideo, youtubePlayer?.usesCookieFreeDataStore == true {
+                youtubePlayer?.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: false)
+            }
         }
         accounts.onIdentityVerified = { [weak accounts, weak player, weak youtubePlayer] verifiedID in
             player?.session.reloadCurrentTrackForIdentitySwitch(invalidatesLikeSession: accounts?.currentAccount?.id != verifiedID)
             if SettingsManager.shared.appExperience.includesVideo, youtubePlayer?.currentVideo != nil {
-                youtubePlayer?.reloadCurrentVideoForIdentitySwitch()
+                youtubePlayer?.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: false)
             }
         }
         auth.onSessionChange = { [weak player, weak youtubePlayer] change in
@@ -102,9 +106,8 @@ struct AppServices {
             case .enteredGuestMode:
                 player?.session.clearPlaybackForGuestStartup()
             case let .dataStoreChanged(cookieFree):
-                if cookieFree || player?.session.usesCookieFreeDataStore == false {
-                    player?.session.reloadCurrentTrackForAuthDataStoreChange()
-                }
+                guard cookieFree || player?.session.usesCookieFreeDataStore == false else { return }
+                player?.session.reloadCurrentTrackForAuthDataStoreChange()
                 if SettingsManager.shared.appExperience.includesVideo {
                     youtubePlayer?.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: cookieFree)
                 }

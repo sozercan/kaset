@@ -44,8 +44,9 @@ final class YouTubePlayerService {
     }
 
     @ObservationIgnored var playbackWillStart: (() -> Void)?
+    @ObservationIgnored weak var playbackSession: PlaybackSessionStore?
     @ObservationIgnored private var history: [YouTubeVideo] = []
-    @ObservationIgnored private var usesCookieFreeDataStore = false
+    @ObservationIgnored private(set) var usesCookieFreeDataStore = false
     @ObservationIgnored private var pauseInPlaceOnDisappear = false
     @ObservationIgnored private var lookup: Task<Void, Never>?
     @ObservationIgnored private let controller: any YouTubeWatchPlaybackControlling
@@ -112,6 +113,7 @@ final class YouTubePlayerService {
 
     func play(video: YouTubeVideo, usesCookieFreeDataStore: Bool = false, startAt: Double? = nil) {
         self.beginIntent()
+        let usesCookieFreeDataStore = usesCookieFreeDataStore || self.playbackSession?.usesCookieFreeDataStore == true
         let startAt = startAt.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil }
         let reusesDocument = startAt == nil && self.currentVideo?.videoId == video.videoId
             && usesCookieFreeDataStore == self.usesCookieFreeDataStore
