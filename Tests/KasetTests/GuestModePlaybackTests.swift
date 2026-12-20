@@ -44,18 +44,15 @@ struct GuestModePlaybackTests {
         #expect(controller.loads.last?.resumeAt == 32)
     }
 
-    @Test("Music and new videos stay cookie-free after cleanup until profile confirmation", arguments: [false, true])
-    func startupCleanupRecovery(cancelLogin: Bool) async throws {
-        defer { self.harness.tearDown() }
-        let webKit = MockWebKitManager()
-        webKit.waitForInitialCookieRestoreResult = cancelLogin ? .ready : .failed
-        let auth = AuthService(webKitManager: webKit)
-        let accounts = AccountService(ytMusicClient: self.harness.client, authService: auth, webKitManager: webKit)
-        let controller = MockYouTubeWatchPlaybackController()
-        let video = YouTubePlayerService(playbackController: controller)
-        AppServices.bindPlayback(auth: auth, accounts: accounts, player: self.harness.player, youtubePlayer: video)
+    enum LoginStart: CaseIterable {
+        case signedOut, failedRestore, cancelledLogin
+    }
+
+    private func prepareLoginStart(_ start: LoginStart, auth: AuthService, webKit: MockWebKitManager) async throws {
+        webKit.waitForInitialCookieRestoreResult = start == .failedRestore ? .failed : .ready
         await auth.checkLoginStatus()
-        if cancelLogin {
+        guard start != .signedOut else { return }
+        if start == .cancelledLogin {
             auth.startLogin()
             try #require(await auth.prepareLogin())
             webKit.cancelLoginResult = false
@@ -64,10 +61,22 @@ struct GuestModePlaybackTests {
         }
         try #require(await eventually { auth.loginCleanupRequired })
         webKit.clearAllDataResult = true
+        webKit.waitForInitialCookieRestoreResult = .ready
+    }
+
+    @Test("Music and new videos stay cookie-free after login until profile confirmation", arguments: LoginStart.allCases)
+    func startupCleanupRecovery(start: LoginStart) async throws {
+        defer { self.harness.tearDown() }
+        let webKit = MockWebKitManager()
+        let auth = AuthService(webKitManager: webKit)
+        let accounts = AccountService(ytMusicClient: self.harness.client, authService: auth, webKitManager: webKit)
+        let controller = MockYouTubeWatchPlaybackController()
+        let video = YouTubePlayerService(playbackController: controller)
+        AppServices.bindPlayback(auth: auth, accounts: accounts, player: self.harness.player, youtubePlayer: video)
+        try await self.prepareLoginStart(start, auth: auth, webKit: webKit)
         await self.harness.player.playQueue(PlayerHarness.songs("a"), startingAt: 0)
         self.harness.confirm(progress: 15)
         self.harness.web.reset()
-        webKit.waitForInitialCookieRestoreResult = .ready
         await auth.retryRecovery()
         #expect(self.harness.player.session.usesCookieFreeDataStore)
         self.harness.client.shouldThrowError = URLError(.timedOut)

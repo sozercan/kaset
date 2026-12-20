@@ -44,14 +44,12 @@ final class AccountService {
             if identityChanged {
                 self.reset()
             }
-            if previous.hasPersonalAccount, identityChanged || !self.authService.hasPersonalAccount {
+            let personal = self.authService.hasPersonalAccount
+            guard identityChanged || personal != previous.hasPersonalAccount else { return }
+            if previous.hasPersonalAccount || (personal && self.verifiedAccountId == nil) {
                 self.onVerificationLost?()
             }
-            guard self.authService.hasPersonalAccount, identityChanged || !previous.hasPersonalAccount, self.verifiedAccountId == nil else { return }
-            if previous == .initializing || previous == .restoreUnavailable || previous.isGuestModeEnabled {
-                self.onVerificationLost?()
-            }
-            if previous != .initializing {
+            if personal, self.verifiedAccountId == nil, previous != .initializing {
                 Task { await self.fetchAccounts() }
             }
         }
