@@ -222,42 +222,46 @@ struct AccountAudioTests {
 
 @MainActor
 extension AccountAudioTests {
-    @Test("A stalled account request leaves time for native guest playback unless stopped", arguments: [false, true])
-    func stalledAccount(stop: Bool) async throws {
+    enum Stall: CaseIterable {
+        case script, player, stop
+    }
+
+    @Test("A stalled account request leaves time for native guest playback unless stopped", arguments: Stall.allCases)
+    func stalledAccount(stall: Stall) async throws {
         let harness = PlayerHarness()
         let url = try TestFixtures.makeSilentAudio()
         defer { harness.tearDown(removing: url) }
-        let server = InnerTubeServer { _ in (200, .null) }
-        let client = try await server.client(authenticated: true)
-        client.transport.accountVerified = { true }
-        StalledAudioRequest.state.withLock { $0 = .idle }
-        let config = URLSessionConfiguration.ephemeral
-        config.protocolClasses = [StalledAudioRequest.self]
-        let session = URLSession(configuration: config)
+        let session = StalledAudioRequest.session()
         defer { session.invalidateAndCancel() }
-        let script = MusicStream.PlayerScript(session: session)
+        let client = try await InnerTubeServer.client(session: session, authenticated: true)
+        client.transport.accountVerified = { true }
+        let scripts = MockURLProtocol.makeMockSession { try Self.scriptResponse($0) }
+        defer { MockURLProtocol.reset(session: scripts) }
+        let script = MusicStream.PlayerScript(session: stall == .player ? scripts : session)
         var guests: [String] = []
         let player = harness.player
         player.volume = 0
         player.transport.nativeQuality = { .auto }
         player.transport.resolveAudio = { id, low in
-            try await client.audioStream(videoID: id, low: low, script: script) { videoID, _ in
+            let start = ContinuousClock.now
+            return try await client.audioStream(videoID: id, low: low, script: script) { videoID, _ in
+                #expect(ContinuousClock.now - start < .seconds(6))
                 guests.append(videoID)
                 return TestFixtures.audioStream(url)
             }
         }
         await player.play(videoId: "song")
-        try #require(await eventually { StalledAudioRequest.state.withLock { $0 == .loading } })
-        if stop {
+        let endpoint = stall == .player ? "player" : "iframe_api"
+        try #require(await eventually { StalledAudioRequest.state.withLock { $0 == .loading(endpoint) } })
+        if stall == .stop {
             await player.stop()
         } else {
             try #require(await eventually(timeout: .seconds(8)) { player.isPlaying })
             #expect(player.nativeAudio?.stream == TestFixtures.audioStream(url))
         }
         #expect(await eventually { StalledAudioRequest.state.withLock { $0 == .cancelled } })
-        #expect(guests == (stop ? [] : ["song"]))
+        #expect(guests == (stall == .stop ? [] : ["song"]))
         #expect(harness.web.loads.isEmpty)
-        #expect(server.requests.isEmpty)
     }
 
     @Test("A change of account or loss of verification during the index request discards the stream")
@@ -322,8 +326,15 @@ extension AccountAudioTests {
 }
 
 private final class StalledAudioRequest: URLProtocol {
-    enum State { case idle, loading, cancelled }
+    enum State: Equatable { case idle, loading(String), cancelled }
     static let state = Mutex(State.idle)
+
+    static func session() -> URLSession {
+        self.state.withLock { $0 = .idle }
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [Self.self]
+        return URLSession(configuration: config)
+    }
 
     override static func canInit(with _: URLRequest) -> Bool {
         true
@@ -334,7 +345,7 @@ private final class StalledAudioRequest: URLProtocol {
     }
 
     override func startLoading() {
-        Self.state.withLock { $0 = .loading }
+        Self.state.withLock { $0 = .loading(self.request.url?.lastPathComponent ?? "") }
     }
 
     override func stopLoading() {
