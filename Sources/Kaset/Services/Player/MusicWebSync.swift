@@ -241,8 +241,8 @@ final class MusicWebSync {
 
     func expectedNextEntry() -> QueueEntry? {
         let player = self.player
-        guard player.nativeAudio != nil || player.preferredNativeQuality == nil else { return nil }
-        guard player.repeatMode != .one,
+        guard player.nativeAudio != nil || player.preferredNativeQuality == nil,
+              player.repeatMode != .one,
               let entry = player.playbackQueue.entry(after: player.queueEntryIDOwningCurrentPlayback, wrapping: player.repeatMode == .all),
               entry.id != player.playingEntryID, player.nativeAudio != nil || entry.song.videoId != player.currentTrack?.videoId
         else { return nil }

@@ -39,8 +39,8 @@ struct NativeTrackTransitionTests {
         self.configure(style, url: url)
         self.player.transport.resolveAudio = { id, _ in
             switch id {
-            case "a": return TestFixtures.audioStream(url)
-            case "b": return NativeAudioStream(url: url, bitrate: 130_677)
+            case "a": TestFixtures.audioStream(url)
+            case "b": NativeAudioStream(url: url, bitrate: 130_677)
             default: throw URLError(.resourceUnavailable)
             }
         }
