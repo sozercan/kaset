@@ -12,6 +12,11 @@ final class YouTubeVideoPlayback {
         case deferred
     }
 
+    private enum PendingSeek {
+        case position(Double)
+        case end
+    }
+
     private(set) var video: YouTubeVideo?
     private(set) var phase = Phase.idle
     private(set) var intent = YouTubePlaybackIntent.pause(explicit: true)
@@ -27,7 +32,7 @@ final class YouTubeVideoPlayback {
     @ObservationIgnored var willStart: (@MainActor () -> Void)?
     @ObservationIgnored var prepare: (@MainActor () -> Void)?
     @ObservationIgnored private(set) var isConcluded = false
-    @ObservationIgnored private(set) var pendingSeek: Double?
+    @ObservationIgnored private var pendingSeek: PendingSeek?
     @ObservationIgnored private var contentProgress: Double = 0
     @ObservationIgnored private var relativeSeek: (target: Double, at: ContinuousClock.Instant)?
     @ObservationIgnored private var loadingTimeout: Task<Void, Never>?
@@ -42,7 +47,11 @@ final class YouTubeVideoPlayback {
     }
 
     var resumePoint: Double? {
-        self.pendingSeek ?? (self.isConcluded || self.contentProgress <= 0 ? nil : self.contentProgress)
+        switch self.pendingSeek {
+        case let .position(seconds): seconds
+        case .end: nil
+        case nil: self.isConcluded || self.contentProgress <= 0 ? nil : self.contentProgress
+        }
     }
 
     func start(_ video: YouTubeVideo, at startAt: Double?) {
@@ -50,7 +59,7 @@ final class YouTubeVideoPlayback {
         self.intent = .play
         self.isShowingAd = false
         self.resetVideoState(video.videoId)
-        self.pendingSeek = startAt
+        self.pendingSeek = startAt.map(PendingSeek.position)
         self.watchActivity = UUID()
         self.isConcluded = false
         self.setPhase(.loading)
@@ -136,7 +145,7 @@ final class YouTubeVideoPlayback {
     }
 
     func seekSettled(videoId: String, target: Double) {
-        guard videoId == self.video?.videoId, let pendingSeek, abs(pendingSeek - target) < 0.001 else { return }
+        guard videoId == self.video?.videoId, case let .position(seconds) = self.pendingSeek, abs(seconds - target) < 0.001 else { return }
         self.pendingSeek = nil
     }
 
@@ -176,7 +185,7 @@ final class YouTubeVideoPlayback {
             self.seekToEnd()
             return
         }
-        self.pendingSeek = target
+        self.pendingSeek = .position(target)
         self.progress = target
         guard self.phase != .deferred else { return }
         self.controller.seekWithRecovery(to: target, videoId: video.videoId)
@@ -185,7 +194,6 @@ final class YouTubeVideoPlayback {
     private func seekToEnd() {
         self.progress = self.duration
         self.contentProgress = self.duration
-        self.pendingSeek = nil
         self.relativeSeek = nil
         self.intent = .pause(explicit: true)
         self.isPlaying = false
@@ -196,6 +204,7 @@ final class YouTubeVideoPlayback {
             self.controller.pause()
         }
         self.end(videoId: nil, eventIssuedAt: nil)
+        self.pendingSeek = self.phase == .deferred ? .end : nil
     }
 
     private func clamped(_ time: Double) -> Double {
@@ -208,6 +217,9 @@ final class YouTubeVideoPlayback {
         self.prepare?()
         self.options.invalidateMedia()
         self.controller.load(videoId: videoId, resumeAt: self.resumePoint)
+        if case .end = self.pendingSeek {
+            self.pendingSeek = nil
+        }
         self.isPlaying = false
         self.setPhase(.loading)
     }
@@ -248,12 +260,15 @@ extension YouTubeVideoPlayback {
         }
         guard let video else { return }
         let isPlaying = update.isPlaying && !isSuppressed
-        if self.phase == .deferred, update.videoId == nil || update.videoId == video.videoId {
-            if isPlaying {
+        if self.phase == .deferred {
+            let sameVideo = update.videoId == nil || update.videoId == video.videoId
+            if !isPlaying, self.pendingSeek != nil || (sameVideo && self.isConcluded) {
+                return
+            }
+            if isPlaying, sameVideo {
                 self.reload()
                 return
             }
-            guard self.pendingSeek == nil, !self.isConcluded else { return }
         }
         self.intent = self.intent.reconciled(
             with: update,

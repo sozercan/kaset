@@ -165,11 +165,14 @@ extension YouTubeVideoPlaybackTests {
         self.controller.clearLog()
         self.sut.seek(to: target)
         self.playback.update(playbackSample("a", playing: false, progress: 42))
+        self.playback.update(playbackSample("other", playing: false, progress: 12))
         #expect(self.controller.log.isEmpty)
+        #expect(self.sut.currentVideo?.videoId == "a")
         #expect(self.sut.progress == target)
         #expect(self.playback.phase == .deferred)
         self.sut.resume()
         #expect(self.controller.loads.count == 2)
+        #expect(self.controller.loads.last?.videoId == "a")
         #expect(self.controller.loads.last?.resumeAt == (target == 100 ? nil : target))
     }
 
@@ -243,6 +246,22 @@ extension YouTubeVideoPlaybackTests {
         #expect(self.sut.currentVideo?.videoId == "a")
         self.playback.update(playbackSample("b"))
         #expect(self.sut.currentVideo?.videoId == "b")
+    }
+
+    @Test("After a natural end a deferred reload follows a new paused video with ready media", arguments: [false, true])
+    func deferredDriftAfterEnd(pauseAfterEnd: Bool) {
+        self.start()
+        self.playback.end(videoId: "a", eventIssuedAt: YouTubeIntentClock.nowMilliseconds + 100)
+        if pauseAfterEnd {
+            self.sut.pause()
+        }
+        self.sut.reloadCurrentVideoForIdentitySwitch()
+        self.playback.update(playbackSample("b", playing: false, progress: 24))
+        #expect(self.sut.currentVideo?.videoId == "b")
+        #expect(self.playback.phase == .deferred)
+        self.sut.resume()
+        #expect(self.controller.loads.last?.videoId == "b")
+        #expect(self.controller.loads.last?.resumeAt == 24)
     }
 
     @Test("Only the current content's media errors defer a reload")
