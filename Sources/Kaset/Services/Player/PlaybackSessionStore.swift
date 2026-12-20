@@ -143,7 +143,9 @@ final class PlaybackSessionStore {
     }
 
     func reloadCurrentTrackForAuthDataStoreChange() {
-        self.recoveringAsGuest = false
+        if self.player.authService?.shouldUseCookieFreePlaybackDataStore != true {
+            self.recoveringAsGuest = false
+        }
         self.player.webPlayer.rebuildForAuthDataStoreChange(usesCookieFreeDataStore: self.usesCookieFreeDataStore)
         guard self.player.currentTrack != nil else { return }
         self.reloadCurrentTrack(invalidatesLikeSession: true)

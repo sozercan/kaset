@@ -235,6 +235,37 @@ struct DeferredRestorationHomePreloadTests {
 }
 
 extension DeferredRestorationHomePreloadTests {
+    @Test("Failed login cleanup keeps expired music isolated until the next profile is confirmed")
+    func retryExpiredLogin() async throws {
+        let harness = PlayerHarness()
+        defer { harness.tearDown() }
+        let webKit = MockWebKitManager()
+        let (auth, accounts) = try await harness.verifiedPlayback(webKit: webKit)
+        await harness.player.playQueue(PlayerHarness.songs("a"), startingAt: 0)
+        harness.confirm(progress: 15)
+        auth.sessionExpired()
+        auth.startLogin()
+        try #require(await auth.prepareLogin())
+        webKit.cancelLoginResult = false
+        webKit.clearAllDataResult = false
+        auth.cancelLoginIfNeeded()
+        try #require(await eventually { auth.loginCleanupRequired })
+        webKit.clearAllDataResult = true
+        await auth.retryRecovery()
+        #expect(harness.player.session.usesCookieFreeDataStore)
+        let release = AsyncGate()
+        harness.client.accountsListReleaseGate = release
+        auth.startLogin()
+        try #require(await auth.prepareLogin())
+        await auth.completeLoginIfReady()
+        #expect(auth.hasPersonalAccount)
+        #expect(harness.player.session.usesCookieFreeDataStore)
+        await release.open()
+        try #require(await eventually { accounts.verifiedAccountId != nil })
+        #expect(!harness.player.session.usesCookieFreeDataStore)
+        #expect(harness.load?.startAt == 15)
+    }
+
     private static func restoredPlayer(_ song: Song, defaults: UserDefaults) -> PlayerService {
         let source = PlayerService()
         source.queuePersistenceDefaults = defaults

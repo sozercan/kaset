@@ -7,6 +7,72 @@ import Testing
 struct SessionNavigatorTests {
     private static let brand = MockUserAccountData.brandAccountWithSigninURL
 
+    @Test("A stale account list cannot revoke a completed manual switch")
+    func staleListAfterSwitch() async throws {
+        let webKit = MockWebKitManager()
+        let harness = PlayerHarness()
+        let saved = UserDefaults.standard.string(forKey: "selectedBrandId")
+        defer {
+            UserDefaults.standard.set(saved, forKey: "selectedBrandId")
+            harness.tearDown()
+        }
+        let (_, accounts) = try await harness.verifiedPlayback(webKit: webKit)
+        let primary = MockUserAccountData.primaryAccount
+        UserDefaults.standard.set(primary.id, forKey: "selectedBrandId")
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [primary, Self.brand])
+        await accounts.fetchAccounts()
+        await accounts.waitForSessionPin()
+        let started = AsyncGate()
+        let release = AsyncGate()
+        harness.client.accountsListStartedGate = started
+        harness.client.accountsListReleaseGate = release
+        let refresh = Task { await accounts.fetchAccounts() }
+        await started.wait()
+        await #expect(throws: Never.self) { try await accounts.switchAccount(to: Self.brand) }
+        let navigations = webKit.switchedBrandIds
+        let sequence = accounts.verifiedIdentitySequence
+        await release.open()
+        await refresh.value
+        await accounts.waitForSessionPin()
+        #expect(accounts.verifiedAccountId == Self.brand.id)
+        #expect(accounts.verifiedIdentitySequence == sequence)
+        #expect(webKit.switchedBrandIds == navigations)
+    }
+
+    @Test("Reselecting the primary restores WebKit only on fresh server confirmation", arguments: [false, true])
+    func reselectPrimary(confirmed: Bool) async throws {
+        let webKit = MockWebKitManager()
+        let harness = PlayerHarness()
+        let saved = UserDefaults.standard.string(forKey: "selectedBrandId")
+        defer {
+            UserDefaults.standard.set(saved, forKey: "selectedBrandId")
+            harness.tearDown()
+        }
+        let (_, accounts) = try await harness.verifiedPlayback(webKit: webKit)
+        let primary = MockUserAccountData.primaryAccount
+        UserDefaults.standard.set(primary.id, forKey: "selectedBrandId")
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [primary, Self.brand])
+        await accounts.fetchAccounts()
+        await accounts.waitForSessionPin()
+        let started = AsyncGate()
+        let release = AsyncGate()
+        webKit.switchGate = {
+            await started.open()
+            await withTaskCancellationHandler { await release.wait() } onCancel: { Task { await release.open() } }
+        }
+        let switchTask = Task { try await accounts.switchAccount(to: Self.brand) }
+        await started.wait()
+        #expect(harness.player.session.usesCookieFreeDataStore)
+        if !confirmed {
+            harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [MockUserAccountData.minimalAccount])
+        }
+        try await accounts.switchAccount(to: primary)
+        await #expect(throws: CancellationError.self) { try await switchTask.value }
+        #expect(accounts.currentAccount == primary)
+        #expect(accounts.verifiedAccountId == nil)
+        #expect(harness.player.session.usesCookieFreeDataStore == !confirmed)
+    }
+
     @Test("A new account choice supersedes both profile lookup and browser navigation", arguments: [false, true])
     func supersededSwitch(duringNavigation: Bool) async throws {
         let webKit = MockWebKitManager()

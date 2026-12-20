@@ -104,6 +104,7 @@ final class AccountService {
         let isCurrentSwitch = { self.switchInFlight == token && self.isCurrent(identity) }
         let interrupted = self.switchInFlight != nil || self.pinTask != nil
         self.switchInFlight = token
+        self.fetchFlight.cancel()
         defer {
             if self.switchInFlight == token {
                 self.switchInFlight = nil
@@ -116,8 +117,12 @@ final class AccountService {
         guard isCurrentSwitch() else { throw CancellationError() }
         if account.id == current?.id {
             if account.signinURL == nil, self.verifiedAccountId != account.id {
-                account = await self.refreshed(account) ?? account
+                let refreshed = await self.refreshed(account)
                 guard isCurrentSwitch() else { throw CancellationError() }
+                if let refreshed, refreshed.isPrimary, refreshed.signinURL == nil {
+                    self.useBrowserSession(for: refreshed)
+                }
+                account = refreshed ?? account
             }
             guard self.navigator.isEnabled, account.signinURL != nil, self.verifiedAccountId != account.id else {
                 await self.authService.exitGuestMode(activeAccountID: account.id)
@@ -145,7 +150,7 @@ final class AccountService {
     }
 
     private func canApplyFetch(_ identity: UInt64) -> Bool {
-        self.isCurrent(identity) && self.authService.hasPersonalAccount && self.switchInFlight == nil
+        !Task.isCancelled && self.isCurrent(identity) && self.authService.hasPersonalAccount && self.switchInFlight == nil
     }
 
     private func reset() {
@@ -161,7 +166,7 @@ final class AccountService {
     private func loadAccounts() async {
         let identity = self.authService.accountIdentityGeneration
         await self.navigator.waitForCancellation()
-        guard !Task.isCancelled, self.canApplyFetch(identity) else { return }
+        guard self.canApplyFetch(identity) else { return }
         self.logger.info("AccountService: Fetching accounts list")
         do {
             let response = try await self.ytMusicClient.fetchAccountsList()
@@ -170,7 +175,7 @@ final class AccountService {
         } catch is CancellationError {
             return
         } catch {
-            guard self.isCurrent(identity) else { return }
+            guard self.canApplyFetch(identity) else { return }
             self.logger.error("AccountService: Failed to fetch accounts: \(error.localizedDescription)")
             self.failure = AccountFailure(error: error, isFetch: true)
             self.selection.markFailed()
