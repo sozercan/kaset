@@ -178,22 +178,36 @@ struct SessionNavigatorTests {
 }
 
 extension SessionNavigatorTests {
-    @Test("Automatic primary navigation failure restores WebKit only after fresh confirmation", arguments: [false, true])
-    func failedPrimaryPin(confirmed: Bool) async {
-        let primary = UserAccount.from(name: "Primary", handle: nil, brandId: nil, thumbnailURL: nil, isSelected: true, signinURL: URL(string: "https://example.com/old"))
+    enum PrimaryRecovery: CaseIterable {
+        case confirmed, unselected, empty
+    }
+
+    @Test("Automatic primary navigation isolates WebKit until fresh confirmation", arguments: PrimaryRecovery.allCases)
+    func failedPrimaryPin(recovery: PrimaryRecovery) async throws {
+        let primary = MockUserAccountData.primaryAccount
         let services = await AccountServiceTests.makeServices(accounts: [primary])
         defer { UserDefaults.standard.removeObject(forKey: "selectedBrandId") }
-        var ready = 0
-        services.account.onBrowserSessionReady = { _ in ready += 1 }
+        var shared = false
+        services.account.onBrowserSessionReady = { _ in shared = true }
+        services.account.onVerificationLost = { _ in shared = false }
+        await services.fetchAndPin()
+        try #require(shared)
+        let unconfirmed = UserAccount.from(
+            name: primary.name, handle: primary.handle, brandId: nil, thumbnailURL: nil,
+            isSelected: false, signinURL: URL(string: "https://example.com/old")
+        )
+        services.client.accountsListResponse = AccountsListResponse(googleEmail: "test@example.test", accounts: [unconfirmed])
         services.webKit.switchErrors = [SessionSwitchError.timedOut]
         services.webKit.switchGate = { @MainActor [client = services.client] in
-            let refreshed = confirmed ? MockUserAccountData.primaryAccount : MockUserAccountData.minimalAccount
-            client.accountsListResponse = AccountsListResponse(googleEmail: "test@example.test", accounts: [refreshed])
+            #expect(!shared)
+            let refreshed = recovery == .confirmed ? primary : MockUserAccountData.minimalAccount
+            client.accountsListResponse = AccountsListResponse(googleEmail: "test@example.test", accounts: recovery == .empty ? [] : [refreshed])
         }
         await services.fetchAndPin()
         #expect(services.webKit.switchedBrandIds == [nil])
         #expect(services.account.verifiedAccountId == nil)
-        #expect(ready == (confirmed ? 1 : 0))
+        #expect(shared == (recovery == .confirmed))
+        #expect(services.auth.needsReauth == (recovery == .empty))
     }
 
     @Test("A selected saved Brand takes precedence over an unselected primary after a failed pin", arguments: [false, true])

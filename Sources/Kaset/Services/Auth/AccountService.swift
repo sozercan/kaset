@@ -195,8 +195,8 @@ final class AccountService {
         let previousScope = self.currentAccountScopeID
         let ownerChanged = self.selection.load(response, identity: identity, sapisid: sapisid)
         self.selection.select(next, isGuest: self.authService.isGuestModeEnabled, persists: false)
-        let changedScope = self.currentAccountScopeID != previousScope && (previousScope != nil || next?.isSelected == false)
-        let differentSelection = response.selectedAccount.map { $0.id != next?.id } ?? false
+        let changedScope = previousScope != nil && self.currentAccountScopeID != previousScope
+        let differentSelection = (response.selectedAccount?.id ?? self.verifiedAccountId) != next?.id
         let source: VerificationSource = ownerChanged ? .identityChange : .restoration
         if ownerChanged || changedScope || differentSelection {
             self.markIdentityVerified(nil, via: source)
@@ -265,6 +265,10 @@ private extension AccountService {
         guard let response else {
             self.selection.select(fallback, isGuest: self.authService.isGuestModeEnabled, persists: false)
             self.markIdentityVerified(nil, via: source)
+            return
+        }
+        guard !response.accounts.isEmpty else {
+            self.authService.sessionExpired()
             return
         }
         let preferred = self.selection.preferredAccount(in: response)
