@@ -223,7 +223,7 @@ struct AccountAudioTests {
 @MainActor
 extension AccountAudioTests {
     enum Stall: CaseIterable {
-        case script, player, stop
+        case script, player, stop, expiry
     }
 
     @Test("A stalled account request leaves time for native guest playback unless stopped", arguments: Stall.allCases)
@@ -234,10 +234,12 @@ extension AccountAudioTests {
         let session = StalledAudioRequest.session()
         defer { session.invalidateAndCancel() }
         let client = try await InnerTubeServer.client(session: session, authenticated: true)
-        client.transport.accountVerified = { true }
+        let (auth, accounts) = try await harness.verifiedPlayback()
+        client.transport.accountVerified = { accounts.verifiedAccountId != nil }
         let scripts = MockURLProtocol.makeMockSession { try Self.scriptResponse($0) }
         defer { MockURLProtocol.reset(session: scripts) }
-        let script = MusicStream.PlayerScript(session: stall == .player ? scripts : session)
+        let stallsPlayer = stall == .player || stall == .expiry
+        let script = MusicStream.PlayerScript(session: stallsPlayer ? scripts : session)
         var guests: [String] = []
         let player = harness.player
         player.volume = 0
@@ -251,8 +253,12 @@ extension AccountAudioTests {
             }
         }
         await player.play(videoId: "song")
-        let endpoint = stall == .player ? "player" : "iframe_api"
+        let endpoint = stallsPlayer ? "player" : "iframe_api"
         try #require(await eventually { StalledAudioRequest.state.withLock { $0 == .loading(endpoint) } })
+        if stall == .expiry {
+            auth.sessionExpired()
+            try #require(await eventually { guests == ["song"] && StalledAudioRequest.state.withLock { $0 == .cancelled } })
+        }
         if stall == .stop {
             await player.stop()
         } else {
