@@ -8,6 +8,47 @@ import Testing
 struct GuestModePlaybackTests {
     private let harness = PlayerHarness()
 
+    @Test("Unconfirmed Guest Mode exits keep WebKit isolated until the primary is selected", arguments: [false, true], [false, true])
+    func unconfirmedGuestExit(reselect: Bool, lookupFails: Bool) async throws {
+        let player = self.harness.player
+        let saved = UserDefaults.standard.string(forKey: "selectedBrandId")
+        defer {
+            UserDefaults.standard.set(saved, forKey: "selectedBrandId")
+            self.harness.tearDown()
+        }
+        let (auth, accounts) = try await self.harness.verifiedPlayback()
+        let primary = MockUserAccountData.primaryAccount
+        UserDefaults.standard.set(primary.id, forKey: "selectedBrandId")
+        let confirmed = AccountsListResponse(googleEmail: nil, accounts: [primary])
+        self.harness.client.accountsListResponse = confirmed
+        await accounts.fetchAccounts()
+        await accounts.waitForSessionPin()
+        try #require(accounts.currentAccount == primary && accounts.verifiedAccountId == nil)
+        await auth.enterGuestMode()
+        await player.playQueue(PlayerHarness.songs("a"), startingAt: 0)
+        self.harness.confirm(progress: 15)
+        self.harness.web.reset()
+        self.harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [MockUserAccountData.minimalAccount, MockUserAccountData.selectedBrandAccount])
+        if lookupFails {
+            self.harness.client.shouldThrowError = URLError(.timedOut)
+        }
+        if reselect {
+            try await accounts.switchAccount(to: primary)
+        } else {
+            await auth.exitGuestMode(activeAccountID: primary.id)
+        }
+        try #require(await eventually { !accounts.isLoading && (accounts.lastErrorWasFetch || accounts.currentAccount?.isSelected == false) })
+        await accounts.waitForSessionPin()
+        #expect(auth.hasPersonalAccount && player.session.usesCookieFreeDataStore)
+        #expect(!self.harness.web.calls.contains(.rebuild(cookieFree: false)))
+        self.harness.client.shouldThrowError = nil
+        self.harness.client.accountsListResponse = confirmed
+        await accounts.fetchAccounts()
+        await accounts.waitForSessionPin()
+        #expect(!player.session.usesCookieFreeDataStore && accounts.verifiedAccountId == nil)
+        #expect(self.harness.load?.startAt == 15)
+    }
+
     @Test("Guest Mode stops a floating video and drops pending video requests without a window", arguments: [false, true])
     func enterGuestMode(paused: Bool) async throws {
         defer { self.harness.tearDown() }

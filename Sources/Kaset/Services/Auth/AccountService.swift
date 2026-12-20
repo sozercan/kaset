@@ -48,6 +48,9 @@ final class AccountService {
                 self.onVerificationLost?()
             }
             if self.authService.hasPersonalAccount, identityChanged || !previous.hasPersonalAccount, previous != .initializing, self.verifiedAccountId == nil {
+                if previous.isGuestModeEnabled {
+                    self.onVerificationLost?()
+                }
                 Task { await self.fetchAccounts() }
             }
         }
@@ -125,6 +128,7 @@ final class AccountService {
                 account = refreshed ?? account
             }
             guard self.navigator.isEnabled, account.signinURL != nil, self.verifiedAccountId != account.id else {
+                self.switchInFlight = nil
                 await self.authService.exitGuestMode(activeAccountID: account.id)
                 return
             }
