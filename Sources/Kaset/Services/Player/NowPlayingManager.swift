@@ -238,7 +238,7 @@ final class NowPlayingManager {
         switch payload {
         case .play: player.transport.resume()
         case .pause: player.transport.pause()
-        case .togglePlayPause: await player.playPause()
+        case .togglePlayPause: await player.transport.playPause()
         case let .nextPrevious(direction) where usesSkipStyle: await Self.skip(Self.defaultSkipInterval, direction, player: player)
         case let .skip(interval, direction) where usesSkipStyle: await Self.skip(interval, direction, player: player)
         case let .nextPrevious(direction), let .trackNavigation(direction), let .skip(_, direction):

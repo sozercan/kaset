@@ -118,8 +118,7 @@ final class PlayerService {
     }
 
     var queueEntryIDOwningCurrentPlayback: UUID? {
-        guard let id = self.playingEntryID, self.playbackQueue.entry(id: id)?.song.videoId == self.currentTrack?.videoId
-        else { return nil }
+        guard let id = self.playingEntryID, self.playbackQueue.entry(id: id)?.song.videoId == self.currentTrack?.videoId else { return nil }
         return id
     }
 
@@ -284,6 +283,7 @@ extension PlayerService: PlayerServiceProtocol {
     }
 
     func playPause() async {
+        self.musicPlaybackIntentIssuedAt = Date().timeIntervalSince1970 * 1000
         await self.transport.playPause()
     }
 

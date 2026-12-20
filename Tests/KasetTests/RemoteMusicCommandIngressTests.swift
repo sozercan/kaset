@@ -11,8 +11,12 @@ struct RemoteMusicCommandIngressTests {
         Date().timeIntervalSince1970 * 1000
     }
 
-    @Test("Primary profile confirmation preserves the order of queued music commands", arguments: [false, true])
-    func pauseDuringProfileConfirmation(superseded: Bool) async throws {
+    enum NewerCommand: CaseIterable {
+        case none, remotePlay, localPlay
+    }
+
+    @Test("Primary profile confirmation preserves the order of queued music commands", arguments: NewerCommand.allCases)
+    func pauseDuringProfileConfirmation(newer: NewerCommand) async throws {
         let harness = PlayerHarness()
         defer { harness.tearDown() }
         let player = harness.player
@@ -27,9 +31,15 @@ struct RemoteMusicCommandIngressTests {
         harness.confirm(progress: 27)
         try #require(player.session.usesCookieFreeDataStore)
         let capturedAt = player.musicPlaybackIntentIssuedAt.nextUp
-        if superseded {
+        switch newer {
+        case .none: break
+        case .remotePlay:
             await NowPlayingManager.handleMusic(.play, issuedAt: capturedAt.nextUp, player: player, usesSkipStyle: false)
+        case .localPlay:
+            player.transport.pause()
+            await player.playPause()
         }
+        try #require(player.binding.wantsPlayback)
         let previous = player.currentMusicPlaybackIntent
         let reservation = player.reserveMusicPlaybackIntent()
         harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [MockUserAccountData.primaryAccount])
@@ -41,7 +51,7 @@ struct RemoteMusicCommandIngressTests {
 
         await NowPlayingManager.handleMusic(.pause, issuedAt: capturedAt, player: player, usesSkipStyle: false)
 
-        #expect(player.binding.wantsPlayback == superseded)
+        #expect(player.binding.wantsPlayback == (newer != .none))
         #expect(player.progress == 27)
     }
 
@@ -55,6 +65,18 @@ struct RemoteMusicCommandIngressTests {
         await NowPlayingManager.handleMusic(.nextPrevious(direction: .forward), issuedAt: capturedAt, player: harness.player, usesSkipStyle: false)
 
         #expect(harness.player.currentTrack?.videoId == "current")
+    }
+
+    @Test("Remote toggles keep their capture time when delivered late")
+    func remoteToggleTime() async {
+        let harness = PlayerHarness()
+        defer { harness.tearDown() }
+        let player = harness.player
+        await player.playQueue(Self.songs, startingAt: 0)
+        let capturedAt = player.musicPlaybackIntentIssuedAt.nextUp
+        await NowPlayingManager.handleMusic(.togglePlayPause, issuedAt: capturedAt, player: player, usesSkipStyle: false)
+        #expect(!player.binding.wantsPlayback)
+        #expect(player.musicPlaybackIntentIssuedAt == capturedAt)
     }
 
     @Test("Commands captured together all apply in capture order")
