@@ -2,7 +2,7 @@ import Foundation
 
 @MainActor
 struct AccountSelection {
-    private enum Snapshot {
+    private enum Snapshot: Equatable {
         case unresolved
         case failed
         case loaded(identity: UInt64, accounts: [UserAccount], current: UserAccount?)
@@ -50,11 +50,11 @@ struct AccountSelection {
     }
 
     var didCompleteAccountResolution: Bool {
-        if case .unresolved = self.snapshot {
-            false
-        } else {
-            true
-        }
+        self.snapshot != .unresolved
+    }
+
+    var accountResolutionFailed: Bool {
+        self.snapshot == .failed
     }
 
     var currentAccountScopeID: String? {

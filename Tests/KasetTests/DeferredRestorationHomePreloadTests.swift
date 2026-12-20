@@ -46,8 +46,8 @@ struct DeferredRestorationHomePreloadTests {
         #expect(requests == [SingletonPlayerWebView.watchURL(videoId: "a")])
     }
 
-    @Test("WebKit releases the old session on expiry and uses the new login without a pinned profile", arguments: [false, true])
-    func webSessionRecovery(paused: Bool) async throws {
+    @Test("WebKit restores a confirmed primary after expiry, including a retried lookup", arguments: [false, true], [false, true])
+    func webSessionRecovery(paused: Bool, retry: Bool) async throws {
         let harness = PlayerHarness()
         let player = harness.player
         let (auth, accounts) = try await harness.verifiedPlayback()
@@ -73,11 +73,8 @@ struct DeferredRestorationHomePreloadTests {
         #expect(sharedLoads == (paused ? [true] : [true, false]))
         #expect(player.progress == 27)
         #expect(player.binding.wantsPlayback == !paused)
-        harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [MockUserAccountData.primaryAccount])
-        auth.completeLogin(sapisid: "mock-new-session")
-        #expect(player.session.usesCookieFreeDataStore)
-        try #require(await eventually { accounts.currentAccount?.isPrimary == true })
-        await accounts.waitForSessionPin()
+        try await Self.restorePrimary(harness, auth: auth, accounts: accounts, retry: retry)
+        #expect(!accounts.accountResolutionFailed)
         #expect(accounts.verifiedAccountId == nil)
         #expect(browser.webView?.configuration.websiteDataStore === manager.dataStore)
         if paused {
@@ -86,6 +83,29 @@ struct DeferredRestorationHomePreloadTests {
         }
         #expect(sharedLoads == (paused ? [true, true] : [true, false, true]))
         #expect(player.binding.load?.startAt == 27)
+    }
+
+    private static func restorePrimary(_ harness: PlayerHarness, auth: AuthService, accounts: AccountService, retry: Bool) async throws {
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [MockUserAccountData.primaryAccount])
+        if retry {
+            harness.client.shouldThrowError = URLError(.timedOut)
+            auth.startLogin()
+            try #require(await auth.prepareLogin())
+            await auth.completeLoginIfReady()
+            try #require(auth.hasPersonalAccount)
+            try #require(await eventually { !accounts.isLoading && accounts.lastErrorWasFetch })
+            accounts.clearError()
+            #expect(accounts.lastError == nil && accounts.accountResolutionFailed)
+            #expect(accounts.verifiedAccountId == nil)
+            #expect(harness.player.session.usesCookieFreeDataStore)
+            harness.client.shouldThrowError = nil
+            await accounts.fetchAccounts()
+        } else {
+            auth.completeLogin(sapisid: "mock-new-session")
+            #expect(harness.player.session.usesCookieFreeDataStore)
+        }
+        try #require(await eventually { accounts.currentAccount?.isPrimary == true })
+        await accounts.waitForSessionPin()
     }
 
     @Test("WebKit follows switches to and from a primary profile without a sign-in URL", arguments: [false, true])
