@@ -119,7 +119,11 @@ struct GuestModePlaybackTests {
         client.watchNextData.related = [MockYouTubeClient.makeVideo(videoId: "b")]
         video.play(video: MockYouTubeClient.makeVideo(videoId: "a"))
         video.playback.update(playbackSample("a"))
-        let skip = Task { await video.skipForward() }
+        var finishedOn: String?
+        let skip = Task {
+            await video.skipForward()
+            finishedOn = video.currentVideo?.videoId
+        }
         try #require(await eventually { client.getWatchNextCallCount == 1 })
         if paused {
             video.pause()
@@ -127,10 +131,11 @@ struct GuestModePlaybackTests {
         self.harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [MockUserAccountData.primaryAccount])
         await accounts.fetchAccounts()
         await accounts.waitForSessionPin()
+        #expect(await eventually { finishedOn != nil })
         await gate.open()
         await skip.value
 
-        #expect(await eventually { video.currentVideo?.videoId == (paused ? "a" : "b") })
+        #expect(finishedOn == (paused ? "a" : "b"))
         #expect(client.requestedWatchNextVideoIds == (paused ? ["a"] : ["a", "a"]))
         #expect(client.getWatchNextCompletionCount == (paused ? 0 : 1))
         #expect(controller.cookieFreeStores == (paused ? [true, false] : [true, false, false]))

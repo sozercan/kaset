@@ -13,6 +13,12 @@ final class YouTubePlayerService {
         case floating
     }
 
+    private struct PendingSkip {
+        let videoId: String
+        let completion: CheckedContinuation<Void, Never>
+        let task: Task<Void, Never>
+    }
+
     private(set) var surfaceLocation = SurfaceLocation.none
     private(set) var popInRequest: YouTubeVideo?
     private(set) var skipNavigationRequest: YouTubeVideo?
@@ -48,7 +54,7 @@ final class YouTubePlayerService {
     @ObservationIgnored private var history: [YouTubeVideo] = []
     @ObservationIgnored private(set) var usesCookieFreeDataStore = false
     @ObservationIgnored private var pauseInPlaceOnDisappear = false
-    @ObservationIgnored private var lookup: (videoId: String, task: Task<Void, Never>)?
+    @ObservationIgnored private var lookup: PendingSkip?
     @ObservationIgnored private let controller: any YouTubeWatchPlaybackControlling
     @ObservationIgnored private let shouldPopOutOnNavigateAway: @MainActor () -> Bool
     @ObservationIgnored private let logger = DiagnosticsLogger.player
@@ -137,17 +143,20 @@ final class YouTubePlayerService {
     }
 
     func reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: Bool) {
-        let pendingSkip = self.usesCookieFreeDataStore && !usesCookieFreeDataStore ? self.lookup?.videoId : nil
+        let confirmingProfile = self.usesCookieFreeDataStore && !usesCookieFreeDataStore
         self.usesCookieFreeDataStore = usesCookieFreeDataStore
         guard self.currentVideo != nil else { return }
-        self.reloadCurrentVideoForIdentitySwitch()
-        if let pendingSkip, pendingSkip == self.currentVideo?.videoId {
-            self.lookupNext(for: pendingSkip)
-        }
+        self.reloadCurrentVideoForIdentitySwitch(confirmingProfile: confirmingProfile)
     }
 
-    func reloadCurrentVideoForIdentitySwitch() {
-        self.beginIntent()
+    func reloadCurrentVideoForIdentitySwitch(confirmingProfile: Bool = false) {
+        self.playback.clock.beginLocal()
+        if confirmingProfile, let lookup, lookup.videoId == self.currentVideo?.videoId {
+            lookup.task.cancel()
+            self.lookupNext(for: lookup.videoId, completion: lookup.completion)
+        } else {
+            self.cancelLookup()
+        }
         self.logger.info("Identity switch: re-pointing current video under new session identity")
         self.playback.switchIdentity()
     }
@@ -183,7 +192,7 @@ final class YouTubePlayerService {
 
     func skipForward() async {
         self.beginIntent()
-        await self.startSkipForward()?.value
+        await self.performSkipForward()
     }
 
     func skipBackward() {
@@ -252,8 +261,9 @@ final class YouTubePlayerService {
 
     func prepareForSourceSwitch() {
         guard self.surfaceLocation == .inline, self.currentVideo != nil else { return }
+        self.beginIntent()
         if self.playback.intent.wantsPlayback {
-            self.pause()
+            self.playback.pause()
         }
         self.pauseInPlaceOnDisappear = true
     }
@@ -295,7 +305,7 @@ extension YouTubePlayerService {
 
     func handleRemoteSkipForward(issuedAtMilliseconds: Double) async {
         guard self.admitRemote(issuedAtMilliseconds) else { return }
-        await self.startSkipForward()?.value
+        await self.performSkipForward()
     }
 
     func handleRemoteSkipBackward(issuedAtMilliseconds: Double) {
@@ -316,30 +326,32 @@ extension YouTubePlayerService {
 
     private func cancelLookup() {
         self.lookup?.task.cancel()
+        self.lookup?.completion.resume()
         self.lookup = nil
     }
 
-    private func startSkipForward() -> Task<Void, Never>? {
-        guard let current = self.currentVideo else { return nil }
+    private func performSkipForward() async {
+        guard let current = self.currentVideo else { return }
         if let next = self.upNext.first {
             self.advance(to: next)
-            return nil
+            return
         }
-        return self.lookupNext(for: current.videoId)
+        await withCheckedContinuation { completion in
+            self.lookupNext(for: current.videoId, completion: completion)
+        }
     }
 
-    @discardableResult
-    private func lookupNext(for videoId: String) -> Task<Void, Never>? {
-        guard let client = self.youtubeClient else { return nil }
+    private func lookupNext(for videoId: String, completion: CheckedContinuation<Void, Never>) {
         let task = Task {
-            let next = try? await client.getWatchNext(videoId: videoId).related.first { !$0.isShort }
+            guard !Task.isCancelled else { return }
+            let next = try? await self.youtubeClient?.getWatchNext(videoId: videoId).related.first { !$0.isShort }
             guard !Task.isCancelled else { return }
             self.lookup = nil
+            defer { completion.resume() }
             guard let next, self.currentVideo?.videoId == videoId else { return }
             self.advance(to: next)
         }
-        self.lookup = (videoId, task)
-        return task
+        self.lookup = PendingSkip(videoId: videoId, completion: completion, task: task)
     }
 
     private func performSkipBackward() {

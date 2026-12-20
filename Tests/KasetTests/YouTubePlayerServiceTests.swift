@@ -314,21 +314,28 @@ struct YouTubePlayerServiceTests {
 }
 
 extension YouTubePlayerServiceTests {
-    @Test("A profile confirmation cannot carry a pending skip onto a different video")
-    func skipAfterPageDrift() async throws {
+    @Test("Profile confirmation drops a pending skip after a page change or a switch to music", arguments: [false, true])
+    func supersededSkip(switchToMusic: Bool) async throws {
         let gate = AsyncGate()
         self.client.beforeWatchNextReturn = { _ in await gate.wait() }
         self.client.watchNextData.related = [self.video("r")]
         self.sut.play(video: self.video("a"), usesCookieFreeDataStore: true)
-        let skip = Task { await self.sut.skipForward() }
+        if switchToMusic {
+            self.sut.pause()
+        }
+        let skip = Task { await self.sut.handleRemoteSkipForward(issuedAtMilliseconds: YouTubeIntentClock.nowMilliseconds + 100) }
         try #require(await eventually { self.client.getWatchNextCallCount == 1 })
-        self.sut.playback.update(playbackSample("b"))
+        if switchToMusic {
+            self.sut.prepareForSourceSwitch()
+        } else {
+            self.sut.playback.update(playbackSample("b"))
+        }
         self.sut.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: false)
         await gate.open()
         await skip.value
 
         #expect(self.client.requestedWatchNextVideoIds == ["a"])
-        #expect(self.sut.currentVideo?.videoId == "b")
+        #expect(self.sut.currentVideo?.videoId == (switchToMusic ? "a" : "b"))
         #expect(self.sut.skipNavigationRequest == nil)
     }
 
