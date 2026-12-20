@@ -14,7 +14,6 @@ final class YouTubePlayerService {
     }
 
     private struct PendingSkip {
-        let activity: UUID
         let completion: CheckedContinuation<Void, Never>
         let task: Task<Void, Never>
     }
@@ -71,6 +70,7 @@ final class YouTubePlayerService {
         self.playback = YouTubeVideoPlayback(controller: controller, options: self.options, loadingTimeout: playbackLoadingTimeout)
         self.shouldPopOutOnNavigateAway = shouldPopOutOnNavigateAway
         self.playback.willStart = { [weak self] in self?.playbackWillStart?() }
+        self.playback.onVideoChange = { [weak self] in self?.cancelLookup() }
         self.playback.prepare = { [weak self, weak webKitManager] in
             guard let self, let webKitManager else { return }
             if self.playbackSession?.usesCookieFreeDataStore == true {
@@ -156,9 +156,6 @@ final class YouTubePlayerService {
 
     func confirmBrowserSession() {
         self.usesCookieFreeDataStore = false
-        if let lookup, lookup.activity != self.watchActivity {
-            self.cancelLookup()
-        }
         self.playback.switchIdentity()
     }
 
@@ -336,7 +333,7 @@ extension YouTubePlayerService {
     }
 
     private func performSkipForward() async {
-        guard let videoId = self.currentVideo?.videoId, let watchActivity else { return }
+        guard let videoId = self.currentVideo?.videoId else { return }
         if let next = self.upNext.first {
             self.advance(to: next)
             return
@@ -348,10 +345,10 @@ extension YouTubePlayerService {
                 guard !Task.isCancelled else { return }
                 self.lookup = nil
                 defer { completion.resume() }
-                guard let next, self.watchActivity == watchActivity, self.currentVideo?.videoId == videoId else { return }
+                guard let next, self.currentVideo?.videoId == videoId else { return }
                 self.advance(to: next)
             }
-            self.lookup = PendingSkip(activity: watchActivity, completion: completion, task: task)
+            self.lookup = PendingSkip(completion: completion, task: task)
         }
     }
 

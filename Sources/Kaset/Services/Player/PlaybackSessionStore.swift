@@ -166,7 +166,7 @@ final class PlaybackSessionStore {
         player.playbackQueue.mapSongs(QueueSongMetadata.strippingAccountMetadata)
         player.currentTrack = player.currentTrack.map(QueueSongMetadata.strippingAccountMetadata)
         player.library.trackDidChange(player.currentTrack)
-        self.save(ownerScope: player.isPendingRestoredLoadDeferred ? self.restoredOwnerScope : nil)
+        self.save()
         self.reloadBoundTrack()
     }
 

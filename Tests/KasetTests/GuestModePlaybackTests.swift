@@ -97,8 +97,46 @@ struct GuestModePlaybackTests {
         #expect(self.harness.load?.startAt == 15)
     }
 
+    @Test("Signing in saves a paused guest queue for authenticated startup without resuming it", arguments: [false, true])
+    func pausedGuestQueueAfterLogin(saveOnQuit: Bool) async throws {
+        defer { self.harness.tearDown() }
+        let player = self.harness.player
+        let webKit = MockWebKitManager()
+        let auth = AuthService(webKitManager: webKit)
+        let accounts = AccountService(ytMusicClient: self.harness.client, authService: auth, webKitManager: webKit)
+        let video = YouTubePlayerService(playbackController: MockYouTubeWatchPlaybackController())
+        AppServices.bindPlayback(auth: auth, accounts: accounts, player: player, youtubePlayer: video)
+        await auth.checkLoginStatus()
+        player.session.clearPlaybackForGuestStartup()
+        await player.playQueue(PlayerHarness.songs("a", "b"), startingAt: 0)
+        self.harness.confirm(progress: 15)
+        await player.pause()
+        player.session.save()
+        try #require(player.session.restoredOwnerScope == PersistedPlaybackSession.guestScope)
+        self.harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [MockUserAccountData.primaryAccount])
+        auth.startLogin()
+        try #require(await auth.prepareLogin())
+        await auth.completeLoginIfReady()
+        try #require(await eventually { accounts.currentAccount != nil && !player.session.usesCookieFreeDataStore })
+        #expect(player.binding == .deferred(resumeAt: 15))
+        if saveOnQuit {
+            player.session.save()
+        }
+        let restored = PlayerService()
+        restored.webPlayer = FakeMusicWebPlayer()
+        restored.queuePersistenceDefaults = self.harness.defaults
+        try #require(restored.session.restore())
+        restored.session.clearGuestPlaybackForAuthenticatedStartup()
+        #expect(restored.queue.map(\.videoId) == ["a", "b"])
+        #expect(restored.binding == .deferred(resumeAt: 15))
+    }
+
     enum PendingSkip: CaseIterable {
-        case related, empty, paused
+        case related, empty, paused, ended
+
+        var advances: Bool {
+            self == .related || self == .ended
+        }
     }
 
     @Test("Primary confirmation keeps the original Watch Next request without issuing another one", arguments: PendingSkip.allCases)
@@ -127,6 +165,8 @@ struct GuestModePlaybackTests {
         try #require(await eventually { client.getWatchNextCallCount == 1 })
         if result == .paused {
             video.pause()
+        } else if result == .ended {
+            #expect(video.playback.end(videoId: "a", eventIssuedAt: YouTubeIntentClock.nowMilliseconds + 100))
         }
         self.harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [MockUserAccountData.primaryAccount])
         await accounts.fetchAccounts()
@@ -137,11 +177,11 @@ struct GuestModePlaybackTests {
         await gate.open()
         await skip.value
 
-        #expect(finishedOn == (result == .related ? "b" : "a"))
+        #expect(finishedOn == (result.advances ? "b" : "a"))
         #expect(client.requestedWatchNextVideoIds == ["a"])
         #expect(client.getWatchNextCompletionCount == (result == .paused ? 0 : 1))
-        #expect(controller.cookieFreeStores == (result == .related ? [true, false, false] : [true, false]))
-        #expect(video.skipNavigationRequest?.videoId == (result == .related ? "b" : nil))
+        #expect(controller.cookieFreeStores == (result.advances ? [true, false, false] : [true, false]))
+        #expect(video.skipNavigationRequest?.videoId == (result.advances ? "b" : nil))
     }
 
     @Test("Video queue navigation stays cookie-free while the browser profile is unconfirmed")

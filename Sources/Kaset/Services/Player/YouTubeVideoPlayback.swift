@@ -30,6 +30,7 @@ final class YouTubeVideoPlayback {
     private(set) var lastVideoEnd: YouTubeVideoEnd?
     @ObservationIgnored var clock = YouTubeIntentClock()
     @ObservationIgnored var willStart: (@MainActor () -> Void)?
+    @ObservationIgnored var onVideoChange: (@MainActor () -> Void)?
     @ObservationIgnored var prepare: (@MainActor () -> Void)?
     @ObservationIgnored private(set) var isConcluded = false
     @ObservationIgnored private var pendingSeek: PendingSeek?
@@ -225,6 +226,7 @@ final class YouTubeVideoPlayback {
     }
 
     private func resetVideoState(_ videoId: String?) {
+        self.onVideoChange?()
         self.progress = 0
         self.duration = 0
         self.isLive = false
