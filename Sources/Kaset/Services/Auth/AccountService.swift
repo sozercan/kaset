@@ -124,10 +124,12 @@ final class AccountService {
         if account.id == current?.id {
             let unverified = self.verifiedAccountId != account.id
             let needsRefresh = unverified && (account.isPrimary || account.signinURL == nil)
-            let candidate = needsRefresh ? await self.refreshed(account) : account
+            let candidate = needsRefresh ? try await self.refreshSelection(account, isCurrent: isCurrentSwitch) : account
             guard isCurrentSwitch() else { throw CancellationError() }
             if let candidate, unverified, candidate.isPrimary, candidate.signinURL == nil {
-                self.selection.select(account, isGuest: self.authService.isGuestModeEnabled, persists: candidate.isSelected)
+                if candidate.isSelected {
+                    self.selection.select(candidate, isGuest: self.authService.isGuestModeEnabled, persists: true)
+                }
                 self.useBrowserSession(for: candidate)
             }
             guard let candidate, unverified, self.navigator.isEnabled, candidate.signinURL != nil else {
@@ -278,8 +280,24 @@ final class AccountService {
 }
 
 private extension AccountService {
+    func refreshSelection(_ account: UserAccount, isCurrent: () -> Bool) async throws -> UserAccount? {
+        guard let response = try? await self.ytMusicClient.fetchAccountsList(allowGuestMode: self.authService.isGuestModeEnabled),
+              let candidate = response.accounts.first(where: { $0.id == account.id }) else { return nil }
+        guard isCurrent() else { throw CancellationError() }
+        let sapisid = self.authService.state.sapisid
+        if self.selection.requiresBoundary(for: response, sapisid: sapisid, next: candidate) {
+            await self.boundary?.drained()
+            guard isCurrent() else { throw CancellationError() }
+            self.markIdentityVerified(nil)
+            self.selection.load(response, identity: self.authService.accountIdentityGeneration, sapisid: sapisid)
+            self.selection.select(candidate, isGuest: self.authService.isGuestModeEnabled, persists: false)
+        }
+        return candidate
+    }
+
     func performSwitch(to account: UserAccount, from previous: UserAccount?, interrupted: Bool, isCurrentSwitch: () -> Bool) async throws {
         let exitsGuestMode = self.authService.isGuestModeEnabled
+        let source: VerificationSource = !exitsGuestMode && account.id == previous?.id && account.isSelected ? .restoration : .identityChange
         self.logger.info("AccountService: Switching to account: \(account.name)")
         self.boundary?.willBegin()
         defer { self.boundary?.didEnd() }
@@ -287,13 +305,13 @@ private extension AccountService {
         guard isCurrentSwitch() else { throw CancellationError() }
         do {
             if self.navigator.isEnabled, account.signinURL != nil {
-                self.markIdentityVerified(nil)
+                self.markIdentityVerified(nil, via: source)
             }
             try await self.navigator.switchIdentity(to: account)
             guard isCurrentSwitch(), self.accounts.contains(where: { $0.id == account.id }) else { throw CancellationError() }
             self.ytMusicClient.resetSessionStateForAccountSwitch()
             self.selection.select(account, isGuest: self.authService.isGuestModeEnabled, persists: true)
-            self.markIdentityVerified(account.id)
+            self.markIdentityVerified(account.id, via: source)
             if exitsGuestMode {
                 await self.authService.exitGuestMode(activeAccountID: account.id)
             }
@@ -338,8 +356,8 @@ private extension AccountService {
     func markIdentityVerified(_ accountID: String?, via source: VerificationSource = .identityChange) {
         self.verifiedAccountId = accountID
         self.verifiedIdentitySequence = Int.random(in: 1 ... .max)
-        guard self.authService.hasPersonalAccount else { return }
         if let accountID {
+            guard self.authService.hasPersonalAccount else { return }
             self.onIdentityVerified?(accountID, source)
         } else {
             self.onVerificationLost?(source)

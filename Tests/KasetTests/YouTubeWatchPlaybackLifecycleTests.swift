@@ -6,6 +6,7 @@ import Testing
 @MainActor
 struct YouTubeWatchPlaybackLifecycleTests {
     private let controller = MockYouTubeWatchPlaybackController()
+    private let client = MockYouTubeClient()
     private let player: YouTubePlayerService
     private let video = MockYouTubeClient.makeVideo(videoId: "video-a")
 
@@ -32,6 +33,19 @@ struct YouTubeWatchPlaybackLifecycleTests {
         #expect(!self.player.isPlaying && !arbiter.routesMediaKeysToVideo)
     }
 
+    private func pendingSkip(cookieFree: Bool = false) async throws -> (AsyncGate, Task<Void, Never>) {
+        let gate = AsyncGate()
+        self.client.beforeWatchNextReturn = { _ in await gate.wait() }
+        self.client.watchNextData.related = [MockYouTubeClient.makeVideo(videoId: "video-b")]
+        self.player.youtubeClient = self.client
+        self.player.play(video: self.video, usesCookieFreeDataStore: cookieFree)
+        self.player.playback.update(playbackSample(self.video.videoId))
+        self.player.popOutToWindow()
+        let skip = Task { await self.player.skipForward() }
+        try #require(await eventually { self.client.getWatchNextCallCount == 1 })
+        return (gate, skip)
+    }
+
     @Test("Refreshing the signed-in Brand profile keeps a floating video's pending skip", arguments: [false, true])
     func signedInRefresh(fallback: Bool) async throws {
         let harness = PlayerHarness()
@@ -49,16 +63,7 @@ struct YouTubeWatchPlaybackLifecycleTests {
         if fallback {
             webKit.switchErrors = [SessionSwitchError.timedOut]
         }
-        let client = MockYouTubeClient()
-        let gate = AsyncGate()
-        client.beforeWatchNextReturn = { _ in await gate.wait() }
-        client.watchNextData.related = [MockYouTubeClient.makeVideo(videoId: "video-b")]
-        self.player.youtubeClient = client
-        self.player.play(video: self.video)
-        self.player.playback.update(playbackSample(self.video.videoId))
-        self.player.popOutToWindow()
-        let skip = Task { await self.player.skipForward() }
-        try #require(await eventually { client.getWatchNextCallCount == 1 })
+        let (gate, skip) = try await self.pendingSkip()
         await accounts.fetchAccounts()
         await accounts.waitForSessionPin()
         #expect(accounts.verifiedAccountId == (fallback ? primary.id : brand.id))
@@ -66,12 +71,16 @@ struct YouTubeWatchPlaybackLifecycleTests {
         await gate.open()
         await skip.value
         #expect(self.player.currentVideo?.videoId == "video-b")
-        #expect(client.requestedWatchNextVideoIds == [self.video.videoId])
+        #expect(self.client.requestedWatchNextVideoIds == [self.video.videoId])
         #expect(self.player.surfaceLocation == .floating)
     }
 
-    @Test("An account change cancels the pending skip even when the video is already cookie-free", arguments: [false, true])
-    func cookieFreeAccountChange(manual: Bool) async throws {
+    enum AccountChange: CaseIterable {
+        case owner, profile, guest
+    }
+
+    @Test("An account change cancels the pending skip even when the video is already cookie-free", arguments: AccountChange.allCases)
+    func cookieFreeAccountChange(change: AccountChange) async throws {
         let harness = PlayerHarness()
         let saved = UserDefaults.standard.string(forKey: "selectedBrandId")
         defer {
@@ -79,27 +88,22 @@ struct YouTubeWatchPlaybackLifecycleTests {
             harness.tearDown()
         }
         let webKit = MockWebKitManager()
-        let (_, accounts) = try await harness.verifiedPlayback(webKit: webKit, video: self.player)
+        let (auth, accounts) = try await harness.verifiedPlayback(webKit: webKit, video: self.player)
         let brand = MockUserAccountData.brandAccountWithSigninURL
         let primary = UserAccount.from(name: "Primary", handle: nil, brandId: nil, thumbnailURL: nil, isSelected: false, signinURL: URL(string: "https://example.com/primary"))
         UserDefaults.standard.set(brand.id, forKey: "selectedBrandId")
         harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [brand, primary])
         await accounts.fetchAccounts()
         await accounts.waitForSessionPin()
-        let client = MockYouTubeClient()
-        let gate = AsyncGate()
-        client.beforeWatchNextReturn = { _ in await gate.wait() }
-        client.watchNextData.related = [MockYouTubeClient.makeVideo(videoId: "video-b")]
-        self.player.youtubeClient = client
-        self.player.play(video: self.video, usesCookieFreeDataStore: true)
-        self.player.popOutToWindow()
-        let skip = Task { await self.player.skipForward() }
-        try #require(await eventually { client.getWatchNextCallCount == 1 })
+        if change == .guest {
+            await auth.enterGuestMode()
+        }
+        let (gate, skip) = try await self.pendingSkip(cookieFree: true)
         webKit.switchGate = {
             await gate.open()
             await skip.value
         }
-        if manual {
+        if change != .owner {
             try await accounts.switchAccount(to: primary)
         } else {
             harness.client.accountsListResponse = AccountsListResponse(googleEmail: "second@example.test", accounts: [brand, primary])
@@ -110,6 +114,38 @@ struct YouTubeWatchPlaybackLifecycleTests {
         await skip.value
         #expect(self.player.currentVideo == self.video)
         #expect(self.controller.cookieFreeStores == [true, false])
+    }
+
+    @Test("Retrying primary verification keeps the pending skip only for the same owner", arguments: [true, false], [true, false])
+    func retryPrimary(sameOwner: Bool, navigates: Bool) async throws {
+        let harness = PlayerHarness()
+        defer { harness.tearDown() }
+        let webKit = MockWebKitManager()
+        webKit.sapisidValue = "mock-session"
+        let auth = AuthService(webKitManager: webKit)
+        let accounts = AccountService(ytMusicClient: harness.client, authService: auth, webKitManager: webKit)
+        AppServices.bindPlayback(auth: auth, accounts: accounts, player: harness.player, youtubePlayer: self.player)
+        await auth.checkLoginStatus()
+        let primary = MockUserAccountData.minimalAccount
+        let saved = UserDefaults.standard.string(forKey: "selectedBrandId")
+        defer { UserDefaults.standard.set(saved, forKey: "selectedBrandId") }
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [primary])
+        await accounts.fetchAccounts()
+        await accounts.waitForSessionPin()
+        let scope = try #require(accounts.currentAccountScopeID)
+        let (gate, skip) = try await self.pendingSkip()
+        let url = navigates ? URL(string: "https://example.com/primary") : nil
+        let selected = UserAccount.from(name: "Primary", handle: nil, brandId: nil, thumbnailURL: nil, isSelected: true, signinURL: url)
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: sameOwner ? "first@example.test" : "second@example.test", accounts: [selected])
+        try await accounts.switchAccount(to: primary)
+        await accounts.waitForSessionPin()
+        await gate.open()
+        await skip.value
+        #expect(accounts.currentAccount == selected)
+        #expect((accounts.currentAccountScopeID == scope) == sameOwner)
+        #expect(self.player.currentVideo?.videoId == (sameOwner ? "video-b" : self.video.videoId))
+        #expect(self.client.requestedWatchNextVideoIds == [self.video.videoId])
+        #expect(!self.player.usesCookieFreeDataStore)
     }
 
     @Test("Initial presentation starts a new video inline")
