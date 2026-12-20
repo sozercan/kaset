@@ -142,11 +142,11 @@ final class PlaybackSessionStore {
         self.recoveringAsGuest || self.player.authService?.shouldUseCookieFreePlaybackDataStore == true
     }
 
-    func reloadCurrentTrackForAuthDataStoreChange() {
+    func reloadCurrentTrackForAuthDataStoreChange(confirmingProfile: Bool = false) {
         self.recoveringAsGuest = self.player.authService?.loginCleanupRequired == true
         self.player.webPlayer.rebuildForAuthDataStoreChange(usesCookieFreeDataStore: self.usesCookieFreeDataStore)
         guard self.player.currentTrack != nil else { return }
-        self.reloadCurrentTrack(invalidatesLikeSession: true)
+        self.reloadCurrentTrack(invalidatesLikeSession: true, issuedAt: confirmingProfile ? self.player.musicPlaybackIntentIssuedAt : nil)
     }
 
     func reloadCurrentTrackForIdentitySwitch(invalidatesLikeSession: Bool = true) {
@@ -157,11 +157,11 @@ final class PlaybackSessionStore {
         self.reloadCurrentTrack(invalidatesLikeSession: invalidatesLikeSession)
     }
 
-    private func reloadCurrentTrack(invalidatesLikeSession: Bool) {
+    private func reloadCurrentTrack(invalidatesLikeSession: Bool, issuedAt: Double? = nil) {
         guard SettingsManager.shared.appExperience.includesMusic else { return }
         let player = self.player
         player.library.resetAccountSession(invalidatesLikeSession: invalidatesLikeSession, clearsActiveCache: false)
-        player.beginMusicPlaybackIntent()
+        player.beginMusicPlaybackIntent(issuedAt: issuedAt)
         self.resetQueueContext()
         player.playbackQueue.mapSongs(QueueSongMetadata.strippingAccountMetadata)
         player.currentTrack = player.currentTrack.map(QueueSongMetadata.strippingAccountMetadata)

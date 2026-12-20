@@ -191,11 +191,11 @@ final class PlayerService {
     }
 
     @discardableResult
-    func beginMusicPlaybackIntent(preservingNativeEnd: Bool = false) -> MusicPlaybackIntent {
+    func beginMusicPlaybackIntent(preservingNativeEnd: Bool = false, issuedAt: Double? = nil) -> MusicPlaybackIntent {
         if !preservingNativeEnd || self.nativeAudio?.pendingEnd != self.currentMusicPlaybackIntent {
             self.currentMusicPlaybackIntent = MusicPlaybackIntent()
         }
-        self.musicPlaybackIntentIssuedAt = self.remoteCommandIssuedAt ?? Date().timeIntervalSince1970 * 1000
+        self.musicPlaybackIntentIssuedAt = issuedAt ?? self.remoteCommandIssuedAt ?? Date().timeIntervalSince1970 * 1000
         self.reservationID = nil
         return self.currentMusicPlaybackIntent
     }

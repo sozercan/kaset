@@ -95,7 +95,7 @@ struct AppServices {
         }
         accounts.onBrowserSessionReady = { [weak player, weak youtubePlayer] in
             guard let player, player.session.usesCookieFreeDataStore else { return }
-            player.session.reloadCurrentTrackForAuthDataStoreChange()
+            player.session.reloadCurrentTrackForAuthDataStoreChange(confirmingProfile: true)
             if SettingsManager.shared.appExperience.includesVideo, youtubePlayer?.usesCookieFreeDataStore == true {
                 youtubePlayer?.confirmBrowserSession()
             }

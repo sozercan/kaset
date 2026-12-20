@@ -311,7 +311,7 @@ extension PlaybackSessionStoreTests {
         } else {
             self.harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [MockUserAccountData.primaryAccount])
             await auth.completeLoginIfReady()
-            try #require(await eventually { accounts.currentAccount != nil })
+            try #require(await eventually { accounts.currentAccount != nil && !video.usesCookieFreeDataStore })
         }
         #expect(self.harness.web.calls.contains(.rebuild(cookieFree: cleanupFails)))
         #expect(video.playback.phase == .deferred)

@@ -11,6 +11,40 @@ struct RemoteMusicCommandIngressTests {
         Date().timeIntervalSince1970 * 1000
     }
 
+    @Test("Primary profile confirmation preserves the order of queued music commands", arguments: [false, true])
+    func pauseDuringProfileConfirmation(superseded: Bool) async throws {
+        let harness = PlayerHarness()
+        defer { harness.tearDown() }
+        let player = harness.player
+        let webKit = MockWebKitManager()
+        webKit.sapisidValue = "mock-session"
+        let auth = AuthService(webKitManager: webKit)
+        let accounts = AccountService(ytMusicClient: harness.client, authService: auth, webKitManager: webKit)
+        let video = YouTubePlayerService(playbackController: MockYouTubeWatchPlaybackController())
+        AppServices.bindPlayback(auth: auth, accounts: accounts, player: player, youtubePlayer: video)
+        await auth.checkLoginStatus()
+        await player.playQueue(Self.songs, startingAt: 0)
+        harness.confirm(progress: 27)
+        try #require(player.session.usesCookieFreeDataStore)
+        let capturedAt = player.musicPlaybackIntentIssuedAt.nextUp
+        if superseded {
+            await NowPlayingManager.handleMusic(.play, issuedAt: capturedAt.nextUp, player: player, usesSkipStyle: false)
+        }
+        let previous = player.currentMusicPlaybackIntent
+        let reservation = player.reserveMusicPlaybackIntent()
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [MockUserAccountData.primaryAccount])
+        await accounts.fetchAccounts()
+        await accounts.waitForSessionPin()
+        try #require(!player.session.usesCookieFreeDataStore)
+        #expect(!player.acceptsMusicPlaybackIntent(previous))
+        #expect(!player.acceptsMusicPlaybackReservation(reservation))
+
+        await NowPlayingManager.handleMusic(.pause, issuedAt: capturedAt, player: player, usesSkipStyle: false)
+
+        #expect(player.binding.wantsPlayback == superseded)
+        #expect(player.progress == 27)
+    }
+
     @Test("A command captured before a newer native intent is stale when delivered")
     func capturedCommandCannotSupersedeNewerIntent() async {
         let harness = PlayerHarness()

@@ -315,7 +315,7 @@ struct YouTubePlayerServiceTests {
 
 extension YouTubePlayerServiceTests {
     enum SkipInterruption: CaseIterable {
-        case pageChange, sourceSwitch, musicStarted
+        case pageChange, returnBeforeConfirmation, returnAfterConfirmation, sourceSwitch, musicStarted
     }
 
     @Test("Profile confirmation drops a pending skip after a page change or a switch to music", arguments: SkipInterruption.allCases)
@@ -327,7 +327,7 @@ extension YouTubePlayerServiceTests {
         self.client.beforeWatchNextReturn = { _ in await gate.wait() }
         self.client.watchNextData.related = [self.video("r")]
         self.sut.play(video: self.video("a"), usesCookieFreeDataStore: true)
-        if interruption != .pageChange {
+        if interruption == .sourceSwitch || interruption == .musicStarted {
             self.sut.pause()
         }
         if interruption == .musicStarted {
@@ -339,12 +339,21 @@ extension YouTubePlayerServiceTests {
         case .sourceSwitch: self.sut.prepareForSourceSwitch()
         case .musicStarted: arbiter.musicDidStartPlaying()
         case .pageChange: self.sut.playback.update(playbackSample("b"))
+        case .returnBeforeConfirmation, .returnAfterConfirmation:
+            if interruption == .returnAfterConfirmation {
+                self.sut.confirmBrowserSession()
+                try #require(await eventually { self.client.getWatchNextCallCount == 2 })
+            }
+            self.sut.playback.update(playbackSample("b"))
+            self.sut.playback.update(playbackSample("a"))
         }
-        self.sut.confirmBrowserSession()
+        if interruption != .returnAfterConfirmation {
+            self.sut.confirmBrowserSession()
+        }
         await gate.open()
         await skip.value
 
-        #expect(self.client.requestedWatchNextVideoIds == ["a"])
+        #expect(self.client.requestedWatchNextVideoIds == (interruption == .returnAfterConfirmation ? ["a", "a"] : ["a"]))
         #expect(self.sut.currentVideo?.videoId == (interruption == .pageChange ? "b" : "a"))
         #expect(self.sut.skipNavigationRequest == nil)
         #expect(arbiter.routesMediaKeysToVideo == (interruption != .musicStarted))
