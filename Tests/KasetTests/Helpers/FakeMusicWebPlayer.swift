@@ -90,6 +90,30 @@ struct PlayerHarness {
         ids.map { TestFixtures.makeSong(id: $0, duration: 200) }
     }
 
+    enum ProfileConfirmation: CaseIterable {
+        case browser, brand, primaryFallback
+    }
+
+    func confirmProfile(_ profile: ProfileConfirmation, accounts: AccountService, webKit: MockWebKitManager) async {
+        let brand = MockUserAccountData.brandAccountWithSigninURL
+        let saved = UserDefaults.standard.string(forKey: "selectedBrandId")
+        defer { UserDefaults.standard.set(saved, forKey: "selectedBrandId") }
+        let account: UserAccount
+        switch profile {
+        case .browser: account = MockUserAccountData.primaryAccount
+        case .brand: account = brand
+        case .primaryFallback:
+            account = UserAccount.from(name: "Primary", handle: nil, brandId: nil, thumbnailURL: nil, isSelected: false, signinURL: URL(string: "https://example.com/primary"))
+            UserDefaults.standard.set(brand.id, forKey: "selectedBrandId")
+            webKit.switchErrors = [SessionSwitchError.timedOut]
+        }
+        self.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: profile == .primaryFallback ? [account, brand] : [account])
+        await accounts.fetchAccounts()
+        await accounts.waitForSessionPin()
+        #expect(accounts.currentAccount == account)
+        #expect(accounts.verifiedAccountId == (profile == .browser ? nil : account.id))
+    }
+
     func verifiedPlayback(
         webKit: MockWebKitManager = MockWebKitManager(),
         video: YouTubePlayerService = YouTubePlayerService(playbackController: MockYouTubeWatchPlaybackController())

@@ -32,8 +32,8 @@ struct RemoteMusicCommandIngressTests {
         }
     }
 
-    @Test("Browser confirmation and account verification preserve queued music commands", arguments: NewerCommand.allCases, [false, true])
-    func pauseDuringProfileConfirmation(newer: NewerCommand, verified: Bool) async throws {
+    @Test("Browser confirmation and account verification preserve queued music commands", arguments: NewerCommand.allCases, PlayerHarness.ProfileConfirmation.allCases)
+    func pauseDuringProfileConfirmation(newer: NewerCommand, profile: PlayerHarness.ProfileConfirmation) async throws {
         let harness = PlayerHarness()
         defer { harness.tearDown() }
         let player = harness.player
@@ -52,11 +52,7 @@ struct RemoteMusicCommandIngressTests {
         try #require(player.binding.wantsPlayback == (newer != .pause))
         let previous = player.currentMusicPlaybackIntent
         let reservation = player.reserveMusicPlaybackIntent()
-        let account = verified ? MockUserAccountData.brandAccountWithSigninURL : MockUserAccountData.primaryAccount
-        harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [account])
-        await accounts.fetchAccounts()
-        await accounts.waitForSessionPin()
-        try #require(accounts.verifiedAccountId == (verified ? account.id : nil))
+        await harness.confirmProfile(profile, accounts: accounts, webKit: webKit)
         try #require(!player.session.usesCookieFreeDataStore)
         #expect(!player.acceptsMusicPlaybackIntent(previous))
         #expect(!player.acceptsMusicPlaybackReservation(reservation))
@@ -65,6 +61,36 @@ struct RemoteMusicCommandIngressTests {
 
         #expect(player.binding.wantsPlayback == (newer != .none && newer != .pause))
         #expect(player.progress == 27)
+    }
+
+    @Test("A manual account switch rejects a Pause captured during navigation")
+    func pauseDuringAccountSwitch() async throws {
+        let harness = PlayerHarness()
+        let webKit = MockWebKitManager()
+        let saved = UserDefaults.standard.string(forKey: "selectedBrandId")
+        defer {
+            UserDefaults.standard.set(saved, forKey: "selectedBrandId")
+            harness.tearDown()
+        }
+        let (_, accounts) = try await harness.verifiedPlayback(webKit: webKit)
+        let brand = MockUserAccountData.brandAccountWithSigninURL
+        let primary = UserAccount.from(name: "Primary", handle: nil, brandId: nil, thumbnailURL: nil, isSelected: false, signinURL: URL(string: "https://example.com/primary"))
+        UserDefaults.standard.set(brand.id, forKey: "selectedBrandId")
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [brand, primary])
+        await accounts.fetchAccounts()
+        await accounts.waitForSessionPin()
+        await harness.player.playQueue(Self.songs, startingAt: 0)
+        harness.confirm(progress: 27)
+        var capturedAt: Double?
+        webKit.switchGate = { @MainActor in capturedAt = Self.now() }
+        try await accounts.switchAccount(to: primary)
+        try #require(accounts.verifiedAccountId == primary.id)
+        let issuedAt = try #require(capturedAt)
+        await NowPlayingManager.handleMusic(.pause, issuedAt: issuedAt, player: harness.player, usesSkipStyle: false)
+        #expect(harness.player.binding.wantsPlayback)
+        #expect(harness.player.progress == 27)
+        await NowPlayingManager.handleMusic(.pause, issuedAt: Self.now(), player: harness.player, usesSkipStyle: false)
+        #expect(!harness.player.binding.wantsPlayback)
     }
 
     @Test("A command captured before a newer native intent is stale when delivered")

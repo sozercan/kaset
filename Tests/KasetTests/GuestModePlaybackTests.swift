@@ -144,8 +144,8 @@ struct GuestModePlaybackTests {
         }
     }
 
-    @Test("Profile confirmation keeps the original Watch Next request", arguments: PendingSkip.allCases, [false, true])
-    func skipDuringProfileConfirmation(result: PendingSkip, verified: Bool) async throws {
+    @Test("Profile confirmation keeps the original Watch Next request", arguments: PendingSkip.allCases, PlayerHarness.ProfileConfirmation.allCases)
+    func skipDuringProfileConfirmation(result: PendingSkip, profile: PlayerHarness.ProfileConfirmation) async throws {
         defer { self.harness.tearDown() }
         let webKit = MockWebKitManager()
         webKit.sapisidValue = "mock-session"
@@ -160,7 +160,7 @@ struct GuestModePlaybackTests {
         client.watchNextData.related = result == .empty ? [] : [MockYouTubeClient.makeVideo(videoId: "b")]
         video.play(video: MockYouTubeClient.makeVideo(videoId: "a"))
         video.playback.update(playbackSample("a"))
-        if verified {
+        if profile != .browser {
             video.popOutToWindow()
         }
         var finishedOn: String?
@@ -174,7 +174,7 @@ struct GuestModePlaybackTests {
         } else if result == .ended {
             #expect(video.playback.end(videoId: "a", eventIssuedAt: YouTubeIntentClock.nowMilliseconds + 100))
         }
-        await self.confirmProfile(verified ? MockUserAccountData.brandAccountWithSigninURL : MockUserAccountData.primaryAccount, with: accounts)
+        await self.harness.confirmProfile(profile, accounts: accounts, webKit: webKit)
         if result == .paused {
             #expect(await eventually { finishedOn != nil })
         }
@@ -185,8 +185,8 @@ struct GuestModePlaybackTests {
         #expect(client.requestedWatchNextVideoIds == ["a"])
         #expect(client.getWatchNextCompletionCount == (result == .paused ? 0 : 1))
         #expect(controller.cookieFreeStores == (result.advances ? [true, false, false] : [true, false]))
-        #expect(video.surfaceLocation == (verified ? .floating : .inline))
-        #expect(video.skipNavigationRequest?.videoId == (result.advances && !verified ? "b" : nil))
+        #expect(video.surfaceLocation == (profile == .browser ? .inline : .floating))
+        #expect(video.skipNavigationRequest?.videoId == (result.advances && profile == .browser ? "b" : nil))
     }
 
     @Test("Video queue navigation stays cookie-free while the browser profile is unconfirmed")

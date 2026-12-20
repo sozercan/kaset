@@ -146,22 +146,22 @@ final class PlaybackSessionStore {
         self.recoveringAsGuest = self.player.authService?.loginCleanupRequired == true
         self.player.webPlayer.rebuildForAuthDataStoreChange(usesCookieFreeDataStore: self.usesCookieFreeDataStore)
         guard self.player.currentTrack != nil else { return }
-        self.reloadCurrentTrack(invalidatesLikeSession: true, issuedAt: confirmingProfile ? self.player.musicPlaybackIntentIssuedAt : nil)
+        self.reloadCurrentTrack(invalidatesLikeSession: true, confirmingProfile: confirmingProfile)
     }
 
-    func reloadCurrentTrackForIdentitySwitch(invalidatesLikeSession: Bool = true) {
+    func reloadCurrentTrackForIdentitySwitch(invalidatesLikeSession: Bool = true, confirmingProfile: Bool = false) {
         if self.recoveringAsGuest {
             self.recoveringAsGuest = false
             self.player.webPlayer.rebuildForAuthDataStoreChange(usesCookieFreeDataStore: self.usesCookieFreeDataStore)
         }
-        self.reloadCurrentTrack(invalidatesLikeSession: invalidatesLikeSession, issuedAt: self.player.musicPlaybackIntentIssuedAt)
+        self.reloadCurrentTrack(invalidatesLikeSession: invalidatesLikeSession, confirmingProfile: confirmingProfile)
     }
 
-    private func reloadCurrentTrack(invalidatesLikeSession: Bool, issuedAt: Double?) {
+    private func reloadCurrentTrack(invalidatesLikeSession: Bool, confirmingProfile: Bool) {
         guard SettingsManager.shared.appExperience.includesMusic else { return }
         let player = self.player
         player.library.resetAccountSession(invalidatesLikeSession: invalidatesLikeSession, clearsActiveCache: false)
-        player.beginMusicPlaybackIntent(issuedAt: issuedAt)
+        player.beginMusicPlaybackIntent(issuedAt: confirmingProfile ? player.musicPlaybackIntentIssuedAt : Date().timeIntervalSince1970 * 1000)
         self.resetQueueContext()
         player.playbackQueue.mapSongs(QueueSongMetadata.strippingAccountMetadata)
         player.currentTrack = player.currentTrack.map(QueueSongMetadata.strippingAccountMetadata)
