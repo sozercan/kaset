@@ -342,7 +342,6 @@ extension YouTubePlayerServiceTests {
         case .returnBeforeConfirmation, .returnAfterConfirmation:
             if interruption == .returnAfterConfirmation {
                 self.sut.confirmBrowserSession()
-                try #require(await eventually { self.client.getWatchNextCallCount == 2 })
             }
             self.sut.playback.update(playbackSample("b"))
             self.sut.playback.update(playbackSample("a"))
@@ -353,7 +352,7 @@ extension YouTubePlayerServiceTests {
         await gate.open()
         await skip.value
 
-        #expect(self.client.requestedWatchNextVideoIds == (interruption == .returnAfterConfirmation ? ["a", "a"] : ["a"]))
+        #expect(self.client.requestedWatchNextVideoIds == ["a"])
         #expect(self.sut.currentVideo?.videoId == (interruption == .pageChange ? "b" : "a"))
         #expect(self.sut.skipNavigationRequest == nil)
         #expect(arbiter.routesMediaKeysToVideo == (interruption != .musicStarted))

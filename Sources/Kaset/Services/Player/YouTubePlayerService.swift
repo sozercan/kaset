@@ -156,10 +156,7 @@ final class YouTubePlayerService {
 
     func confirmBrowserSession() {
         self.usesCookieFreeDataStore = false
-        if let lookup, lookup.activity == self.watchActivity, let currentVideo {
-            lookup.task.cancel()
-            self.lookupNext(for: currentVideo.videoId, activity: lookup.activity, completion: lookup.completion)
-        } else {
+        if let lookup, lookup.activity != self.watchActivity {
             self.cancelLookup()
         }
         self.playback.switchIdentity()
@@ -339,27 +336,23 @@ extension YouTubePlayerService {
     }
 
     private func performSkipForward() async {
-        guard let current = self.currentVideo, let watchActivity else { return }
+        guard let videoId = self.currentVideo?.videoId, let watchActivity else { return }
         if let next = self.upNext.first {
             self.advance(to: next)
             return
         }
         await withCheckedContinuation { completion in
-            self.lookupNext(for: current.videoId, activity: watchActivity, completion: completion)
+            let task = Task {
+                guard !Task.isCancelled else { return }
+                let next = try? await self.youtubeClient?.getWatchNext(videoId: videoId).related.first { !$0.isShort }
+                guard !Task.isCancelled else { return }
+                self.lookup = nil
+                defer { completion.resume() }
+                guard let next, self.watchActivity == watchActivity, self.currentVideo?.videoId == videoId else { return }
+                self.advance(to: next)
+            }
+            self.lookup = PendingSkip(activity: watchActivity, completion: completion, task: task)
         }
-    }
-
-    private func lookupNext(for videoId: String, activity: UUID, completion: CheckedContinuation<Void, Never>) {
-        let task = Task {
-            guard !Task.isCancelled else { return }
-            let next = try? await self.youtubeClient?.getWatchNext(videoId: videoId).related.first { !$0.isShort }
-            guard !Task.isCancelled else { return }
-            self.lookup = nil
-            defer { completion.resume() }
-            guard let next, self.watchActivity == activity, self.currentVideo?.videoId == videoId else { return }
-            self.advance(to: next)
-        }
-        self.lookup = PendingSkip(activity: activity, completion: completion, task: task)
     }
 
     private func performSkipBackward() {

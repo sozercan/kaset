@@ -154,10 +154,10 @@ final class PlaybackSessionStore {
             self.recoveringAsGuest = false
             self.player.webPlayer.rebuildForAuthDataStoreChange(usesCookieFreeDataStore: self.usesCookieFreeDataStore)
         }
-        self.reloadCurrentTrack(invalidatesLikeSession: invalidatesLikeSession)
+        self.reloadCurrentTrack(invalidatesLikeSession: invalidatesLikeSession, issuedAt: self.player.musicPlaybackIntentIssuedAt)
     }
 
-    private func reloadCurrentTrack(invalidatesLikeSession: Bool, issuedAt: Double? = nil) {
+    private func reloadCurrentTrack(invalidatesLikeSession: Bool, issuedAt: Double?) {
         guard SettingsManager.shared.appExperience.includesMusic else { return }
         let player = self.player
         player.library.resetAccountSession(invalidatesLikeSession: invalidatesLikeSession, clearsActiveCache: false)

@@ -15,8 +15,8 @@ struct RemoteMusicCommandIngressTests {
         case none, remotePlay, localPlay
     }
 
-    @Test("Primary profile confirmation preserves the order of queued music commands", arguments: NewerCommand.allCases)
-    func pauseDuringProfileConfirmation(newer: NewerCommand) async throws {
+    @Test("Browser confirmation and account verification preserve queued music commands", arguments: NewerCommand.allCases, [false, true])
+    func pauseDuringProfileConfirmation(newer: NewerCommand, verified: Bool) async throws {
         let harness = PlayerHarness()
         defer { harness.tearDown() }
         let player = harness.player
@@ -42,9 +42,11 @@ struct RemoteMusicCommandIngressTests {
         try #require(player.binding.wantsPlayback)
         let previous = player.currentMusicPlaybackIntent
         let reservation = player.reserveMusicPlaybackIntent()
-        harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [MockUserAccountData.primaryAccount])
+        let account = verified ? MockUserAccountData.brandAccountWithSigninURL : MockUserAccountData.primaryAccount
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [account])
         await accounts.fetchAccounts()
         await accounts.waitForSessionPin()
+        try #require(accounts.verifiedAccountId == (verified ? account.id : nil))
         try #require(!player.session.usesCookieFreeDataStore)
         #expect(!player.acceptsMusicPlaybackIntent(previous))
         #expect(!player.acceptsMusicPlaybackReservation(reservation))

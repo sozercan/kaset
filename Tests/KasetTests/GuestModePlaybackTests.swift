@@ -97,8 +97,12 @@ struct GuestModePlaybackTests {
         #expect(self.harness.load?.startAt == 15)
     }
 
-    @Test("Primary confirmation retries only the pending video skip under the confirmed profile", arguments: [false, true])
-    func skipDuringProfileConfirmation(paused: Bool) async throws {
+    enum PendingSkip: CaseIterable {
+        case related, empty, paused
+    }
+
+    @Test("Primary confirmation keeps the original Watch Next request without issuing another one", arguments: PendingSkip.allCases)
+    func skipDuringProfileConfirmation(result: PendingSkip) async throws {
         defer { self.harness.tearDown() }
         let webKit = MockWebKitManager()
         webKit.sapisidValue = "mock-session"
@@ -111,12 +115,8 @@ struct GuestModePlaybackTests {
         let client = MockYouTubeClient()
         video.youtubeClient = client
         let gate = AsyncGate()
-        client.beforeWatchNextReturnByCallCount = { call in
-            if call == 1 {
-                await gate.wait()
-            }
-        }
-        client.watchNextData.related = [MockYouTubeClient.makeVideo(videoId: "b")]
+        client.beforeWatchNextReturn = { _ in await gate.wait() }
+        client.watchNextData.related = result == .empty ? [] : [MockYouTubeClient.makeVideo(videoId: "b")]
         video.play(video: MockYouTubeClient.makeVideo(videoId: "a"))
         video.playback.update(playbackSample("a"))
         var finishedOn: String?
@@ -125,21 +125,23 @@ struct GuestModePlaybackTests {
             finishedOn = video.currentVideo?.videoId
         }
         try #require(await eventually { client.getWatchNextCallCount == 1 })
-        if paused {
+        if result == .paused {
             video.pause()
         }
         self.harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [MockUserAccountData.primaryAccount])
         await accounts.fetchAccounts()
         await accounts.waitForSessionPin()
-        #expect(await eventually { finishedOn != nil })
+        if result == .paused {
+            #expect(await eventually { finishedOn != nil })
+        }
         await gate.open()
         await skip.value
 
-        #expect(finishedOn == (paused ? "a" : "b"))
-        #expect(client.requestedWatchNextVideoIds == (paused ? ["a"] : ["a", "a"]))
-        #expect(client.getWatchNextCompletionCount == (paused ? 0 : 1))
-        #expect(controller.cookieFreeStores == (paused ? [true, false] : [true, false, false]))
-        #expect(video.skipNavigationRequest?.videoId == (paused ? nil : "b"))
+        #expect(finishedOn == (result == .related ? "b" : "a"))
+        #expect(client.requestedWatchNextVideoIds == ["a"])
+        #expect(client.getWatchNextCompletionCount == (result == .paused ? 0 : 1))
+        #expect(controller.cookieFreeStores == (result == .related ? [true, false, false] : [true, false]))
+        #expect(video.skipNavigationRequest?.videoId == (result == .related ? "b" : nil))
     }
 
     @Test("Video queue navigation stays cookie-free while the browser profile is unconfirmed")
