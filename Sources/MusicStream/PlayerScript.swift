@@ -9,6 +9,16 @@ package extension MusicStream {
             let checked: ContinuousClock.Instant
         }
 
+        private struct State {
+            var version: Version?
+            var refresh: Task<Version, any Error>?
+        }
+
+        private enum Lookup {
+            case cached(Int)
+            case pending(Task<Version, any Error>)
+        }
+
         package static let shared: PlayerScript = {
             let config = URLSessionConfiguration.ephemeral
             config.httpCookieStorage = nil
@@ -19,25 +29,53 @@ package extension MusicStream {
         }()
 
         private let session: URLSession
-        private let version = Mutex<Version?>(nil)
+        private let state = Mutex(State())
 
         package init(session: URLSession) {
             self.session = session
         }
 
         package func signatureTimestamp() async throws -> Int {
-            let cached = self.version.withLock { $0 }
-            if let cached, ContinuousClock.now - cached.checked < .seconds(3600) {
-                return cached.timestamp
+            let lookup = self.state.withLock { state -> Lookup in
+                if let version = state.version, ContinuousClock.now - version.checked < .seconds(3600) {
+                    return .cached(version.timestamp)
+                }
+                if let refresh = state.refresh {
+                    return .pending(refresh)
+                }
+                let previous = state.version
+                let refresh = Task { try await self.refresh(after: previous) }
+                state.refresh = refresh
+                return .pending(refresh)
             }
+            switch lookup {
+            case let .cached(timestamp):
+                return timestamp
+            case let .pending(refresh):
+                return try await refresh.value.timestamp
+            }
+        }
+
+        private func refresh(after previous: Version?) async throws -> Version {
+            do {
+                let version = try await self.fetch(after: previous)
+                self.state.withLock { $0 = State(version: version) }
+                return version
+            } catch {
+                self.state.withLock { $0.refresh = nil }
+                throw error
+            }
+        }
+
+        private func fetch(after previous: Version?) async throws -> Version {
             guard let id = try await Self.playerID(in: self.text("https://www.youtube.com/iframe_api")) else { throw Failure.unavailable }
-            var timestamp = cached?.id == id ? cached?.timestamp : nil
-            if timestamp == nil {
-                timestamp = try await Self.timestamp(in: self.text("https://www.youtube.com/s/player/\(id)/player_ias.vflset/en_US/base.js"))
+            if let previous, previous.id == id {
+                return Version(id: id, timestamp: previous.timestamp, checked: .now)
             }
-            guard let timestamp else { throw Failure.unavailable }
-            self.version.withLock { $0 = Version(id: id, timestamp: timestamp, checked: .now) }
-            return timestamp
+            guard let timestamp = try await Self.timestamp(in: self.text("https://www.youtube.com/s/player/\(id)/player_ias.vflset/en_US/base.js")) else {
+                throw Failure.unavailable
+            }
+            return Version(id: id, timestamp: timestamp, checked: .now)
         }
 
         private func text(_ address: String) async throws -> String {

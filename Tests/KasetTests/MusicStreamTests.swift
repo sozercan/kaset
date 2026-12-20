@@ -174,8 +174,9 @@ extension MusicStreamTests {
         #expect(MusicStream.rendition("#EXT-X-MEDIA:URI=\"https://example.org/a\",TYPE=AUDIO,GROUP-ID=\"234\"", low: false, track: nil) == nil)
     }
 
-    @Test("The signature timestamp is read once for each player version")
-    func signatureTimestamp() async throws {
+    static let playerScriptPaths = ["/iframe_api", "/s/player/0a1b2c3d/player_ias.vflset/en_US/base.js"]
+
+    static func playerScriptSession() -> (URLSession, @Sendable () -> [String]) {
         let paths = Mutex<[String]>([])
         let session = MockURLProtocol.makeMockSession { request in
             let url = try #require(request.url)
@@ -184,11 +185,32 @@ extension MusicStreamTests {
             let frame = "var scriptUrl = 'https:\\/\\/www.youtube.com\\/s\\/player\\/0a1b2c3d\\/www-widgetapi.vflset\\/www-widgetapi.js';"
             return (response, Data((url.path == "/iframe_api" ? frame : "a={b:1,signatureTimestamp:20802,c:2}").utf8))
         }
+        return (session, { paths.withLock { $0 } })
+    }
+
+    @Test("The signature timestamp is read once for each player version")
+    func signatureTimestamp() async throws {
+        let (session, paths) = Self.playerScriptSession()
         defer { MockURLProtocol.reset(session: session) }
         let script = MusicStream.PlayerScript(session: session)
         #expect(try await script.signatureTimestamp() == 20802)
         #expect(try await script.signatureTimestamp() == 20802)
-        #expect(paths.withLock { $0 } == ["/iframe_api", "/s/player/0a1b2c3d/player_ias.vflset/en_US/base.js"])
+        #expect(paths() == Self.playerScriptPaths)
+    }
+
+    @Test("Simultaneous lookups share one player script download")
+    func simultaneousSignatureTimestamps() async throws {
+        let (session, paths) = Self.playerScriptSession()
+        defer { MockURLProtocol.reset(session: session) }
+        let script = MusicStream.PlayerScript(session: session)
+        let timestamps = try await withThrowingTaskGroup(of: Int.self) { group in
+            for _ in 0 ..< 8 {
+                group.addTask { try await script.signatureTimestamp() }
+            }
+            return try await group.reduce(into: []) { $0.append($1) }
+        }
+        #expect(timestamps == Array(repeating: 20802, count: 8))
+        #expect(paths() == Self.playerScriptPaths)
     }
 }
 
