@@ -137,6 +137,62 @@ struct DeferredRestorationHomePreloadTests {
         #expect(harness.load?.wantsPlayback == true)
     }
 
+    @Test("Superseded account recovery cannot reload the new session", arguments: [false, true])
+    func staleSwitchRecovery(duringNavigation: Bool) async throws {
+        let harness = PlayerHarness()
+        let webKit = MockWebKitManager()
+        let (auth, accounts) = try await harness.verifiedPlayback(webKit: webKit)
+        let brand = MockUserAccountData.brandAccountWithSigninURL
+        let primary = UserAccount.from(name: "Primary", handle: nil, brandId: nil, thumbnailURL: nil, isSelected: false, signinURL: URL(string: "https://example.com/primary"))
+        let saved = UserDefaults.standard.string(forKey: "selectedBrandId")
+        defer {
+            UserDefaults.standard.set(saved, forKey: "selectedBrandId")
+            harness.tearDown()
+        }
+        UserDefaults.standard.set(brand.id, forKey: "selectedBrandId")
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [brand, primary])
+        await accounts.fetchAccounts()
+        await harness.player.playQueue(PlayerHarness.songs("a"), startingAt: 0)
+        harness.confirm(progress: 15)
+        webKit.switchErrors = [SessionSwitchError.timedOut]
+        let recovery = Self.gateRecovery(webKit: webKit, client: harness.client, duringNavigation: duringNavigation)
+        let old = Task { try await accounts.switchAccount(to: primary) }
+        await recovery.started.wait()
+        if duringNavigation {
+            harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [MockUserAccountData.primaryAccount])
+            auth.completeLogin(sapisid: "mock-rotated")
+            #expect(await eventually { accounts.currentAccount?.isPrimary == true })
+            await accounts.waitForSessionPin()
+        } else {
+            await #expect(throws: Never.self) { try await accounts.switchAccount(to: primary) }
+        }
+        let load = harness.load?.token
+        let navigations = webKit.switchedBrandIds
+        await recovery.release.open()
+        await #expect(throws: CancellationError.self) { try await old.value }
+        #expect(accounts.currentAccount?.isPrimary == true)
+        #expect(accounts.verifiedAccountId == (duringNavigation ? nil : primary.id))
+        #expect(accounts.lastError == nil)
+        #expect(webKit.switchedBrandIds == navigations)
+        #expect(load != nil && harness.load?.token == load)
+    }
+
+    private static func gateRecovery(webKit: MockWebKitManager, client: MockYTMusicClient, duringNavigation: Bool) -> (started: AsyncGate, release: AsyncGate) {
+        let started = AsyncGate()
+        let release = AsyncGate()
+        if duringNavigation {
+            webKit.switchGate = { @MainActor [weak webKit] in
+                guard webKit?.switchedBrandIds.last == MockUserAccountData.brandAccountWithSigninURL.brandId else { return }
+                await started.open()
+                await release.wait()
+            }
+        } else {
+            client.accountsListStartedGate = started
+            client.accountsListReleaseGate = release
+        }
+        return (started, release)
+    }
+
     private static func restoredPlayer(_ song: Song, defaults: UserDefaults) -> PlayerService {
         let source = PlayerService()
         source.queuePersistenceDefaults = defaults

@@ -183,10 +183,14 @@ final class AccountServiceTests {
         let older = Task { try await services.account.switchAccount(to: Self.brand) }
         #expect(await eventually { services.webKit.switchedBrandIds.contains(Self.brand.brandId) })
         let sequence = services.account.verifiedIdentitySequence
+        let releaseNewer = AsyncGate()
+        services.webKit.switchGate = { await releaseNewer.wait() }
         let newer = Task { try await services.account.switchAccount(to: Self.secondBrand) }
         try await waitUntil { services.account.verifiedIdentitySequence != sequence }
         await release.open()
         await #expect(throws: CancellationError.self) { try await older.value }
+        #expect(services.account.isLoading)
+        await releaseNewer.open()
         try await newer.value
 
         #expect(services.account.currentAccount == Self.secondBrand)

@@ -5,7 +5,6 @@ import Observation
 @Observable
 @dynamicMemberLookup
 final class AccountService {
-    private(set) var isLoading = false
     private(set) var verifiedAccountId: String?
 
     @ObservationIgnored var onVerificationLost: (@MainActor () -> Void)?
@@ -14,7 +13,7 @@ final class AccountService {
     private(set) var verifiedIdentitySequence = 0
     private(set) var failure: AccountFailure?
     private var selection: AccountSelection
-    @ObservationIgnored private var switchInFlight: (token: UUID, identity: UInt64)?
+    private var switchInFlight: UUID?
     @ObservationIgnored private let fetchFlight = SingleFlight<Void>()
     @ObservationIgnored private var pinTask: Task<Void, Never>?
     @ObservationIgnored private var observedIdentity: UInt64
@@ -61,6 +60,10 @@ final class AccountService {
         self.selection[keyPath: keyPath]
     }
 
+    var isLoading: Bool {
+        self.switchInFlight != nil || self.fetchFlight.isRunning
+    }
+
     var lastError: (any Error)? {
         self.failure?.error
     }
@@ -86,7 +89,7 @@ final class AccountService {
     }
 
     func fetchAccounts() async {
-        guard self.authService.hasPersonalAccount, self.switchInFlight?.identity != self.authService.accountIdentityGeneration else { return }
+        guard self.authService.hasPersonalAccount, self.switchInFlight == nil else { return }
         await self.fetchFlight.run { await self.loadAccounts() }
     }
 
@@ -142,8 +145,6 @@ final class AccountService {
     private func loadAccounts() async {
         let identity = self.authService.accountIdentityGeneration
         self.logger.info("AccountService: Fetching accounts list")
-        self.isLoading = true
-        defer { self.isLoading = false }
         do {
             let response = try await self.ytMusicClient.fetchAccountsList()
             guard self.canApplyFetch(identity) else { return }
@@ -245,15 +246,13 @@ private extension AccountService {
     func performSwitch(to account: UserAccount, from previous: UserAccount?, identity: UInt64) async throws {
         let token = UUID()
         let exitsGuestMode = self.authService.isGuestModeEnabled
-        let isCurrentSwitch = { self.switchInFlight?.token == token && self.isCurrent(identity) }
+        let isCurrentSwitch = { self.switchInFlight == token && self.isCurrent(identity) }
         self.logger.info("AccountService: Switching to account: \(account.name)")
-        self.switchInFlight = (token, identity)
-        self.isLoading = true
+        self.switchInFlight = token
         self.boundary?.willBegin()
         defer {
             self.boundary?.didEnd()
-            self.isLoading = false
-            if self.switchInFlight?.token == token {
+            if self.switchInFlight == token {
                 self.switchInFlight = nil
             }
         }
@@ -276,20 +275,23 @@ private extension AccountService {
             }
         } catch {
             guard isCurrentSwitch() else { throw CancellationError() }
-            await self.recoverFailedSwitch(error, previous: previous, navigated: account.signinURL != nil || interruptedPin)
+            await self.recoverFailedSwitch(error, previous: previous, navigated: account.signinURL != nil || interruptedPin, isCurrent: isCurrentSwitch)
             guard isCurrentSwitch() else { throw CancellationError() }
             throw error
         }
     }
 
-    func recoverFailedSwitch(_ error: any Error, previous: UserAccount?, navigated: Bool) async {
+    func recoverFailedSwitch(_ error: any Error, previous: UserAccount?, navigated: Bool, isCurrent: () -> Bool) async {
         self.logger.error("AccountService: Failed to switch account: \(error.localizedDescription)")
         let navigated = navigated && self.navigator.isEnabled
         var restored = previous
         if navigated, let previous {
             let refreshed = await self.refreshed(previous) ?? previous
+            guard isCurrent() else { return }
+            let verified = await self.navigator.attempt(refreshed)
+            guard isCurrent() else { return }
             restored = refreshed
-            if await self.navigator.attempt(refreshed) {
+            if verified {
                 self.markIdentityVerified(refreshed.id)
             }
         }
