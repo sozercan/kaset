@@ -150,8 +150,9 @@ final class YouTubePlayerService {
     }
 
     func reloadCurrentVideoForIdentitySwitch(confirmingProfile: Bool = false) {
-        self.playback.clock.beginLocal()
-        if confirmingProfile, let lookup, lookup.videoId == self.currentVideo?.videoId {
+        if !confirmingProfile {
+            self.beginIntent()
+        } else if let lookup, lookup.videoId == self.currentVideo?.videoId {
             lookup.task.cancel()
             self.lookupNext(for: lookup.videoId, completion: lookup.completion)
         } else {

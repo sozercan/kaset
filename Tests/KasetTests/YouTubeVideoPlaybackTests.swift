@@ -57,6 +57,22 @@ struct YouTubeVideoPlaybackTests {
         #expect(self.sut.isPlaybackLoading)
     }
 
+    @Test("Queued media keys survive profile confirmation but expire on an identity switch", arguments: [true, false])
+    func queuedMediaKeys(confirmingProfile: Bool) async {
+        self.sut.play(video: MockYouTubeClient.makeVideo(videoId: "a"), usesCookieFreeDataStore: confirmingProfile)
+        self.playback.update(playbackSample("a"))
+        self.sut.setUpNext([MockYouTubeClient.makeVideo(videoId: "b")])
+        self.playback.clock = YouTubeIntentClock()
+        self.playback.clock.beginLocal(now: 1000)
+
+        self.sut.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: false)
+        self.sut.handleRemotePause(issuedAtMilliseconds: 1001)
+        #expect(self.playback.intent.wantsPlayback == !confirmingProfile)
+        await self.sut.handleRemoteSkipForward(issuedAtMilliseconds: 1002)
+        #expect(self.sut.currentVideo?.videoId == (confirmingProfile ? "b" : "a"))
+        #expect(self.controller.cookieFreeStores.last == false)
+    }
+
     @Test("A paused identity switch waits for resume, follows paused progress, and reloads on page playback")
     func identitySwitchWhilePaused() {
         self.start(progress: 42)
