@@ -741,7 +741,7 @@
 "Linear Crossfade" = "Dissolvenza incrociata lineare";
 "Smooth Crossfade" = "Dissolvenza incrociata graduale";
 "Crossfade Duration" = "Durata della dissolvenza";
-"Plays AAC at up to 256 kbps for Premium accounts and up to 128 kbps otherwise. Plays are added to your YouTube history when you are signed in. The equalizer and unsupported tracks use WebKit." = "Riproduce AAC fino a 256 kbps per gli account Premium e fino a 128 kbps per gli altri. Se hai effettuato l’accesso, gli ascolti vengono aggiunti alla cronologia di YouTube. Usa WebKit con l’equalizzatore e per i brani non supportati.";
+"Plays AAC at up to 256 kbps for Premium accounts and up to 128 kbps otherwise. During native playback, Kaset updates your YouTube history only after confirming the selected profile. The equalizer and unsupported tracks use WebKit." = "Riproduce AAC fino a 256 kbps per gli account Premium e fino a 128 kbps per gli altri. Durante la riproduzione nativa, Kaset aggiorna la cronologia di YouTube solo dopo aver confermato il profilo selezionato. Usa WebKit con l’equalizzatore e per i brani non supportati.";
 "Playback Details" = "Dettagli di riproduzione";
 "Playback engine" = "Motore di riproduzione";
 "Ready" = "Pronto";

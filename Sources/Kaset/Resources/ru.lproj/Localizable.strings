@@ -741,7 +741,7 @@
 "Linear Crossfade" = "Линейный переход";
 "Smooth Crossfade" = "Плавный переход";
 "Crossfade Duration" = "Длительность перехода";
-"Plays AAC at up to 256 kbps for Premium accounts and up to 128 kbps otherwise. Plays are added to your YouTube history when you are signed in. The equalizer and unsupported tracks use WebKit." = "Воспроизводит AAC с битрейтом до 256 kbps для аккаунтов Premium и до 128 kbps для остальных. Если вы вошли в аккаунт, прослушанные треки добавляются в историю YouTube. При включённом эквалайзере и для неподдерживаемых треков используется WebKit.";
+"Plays AAC at up to 256 kbps for Premium accounts and up to 128 kbps otherwise. During native playback, Kaset updates your YouTube history only after confirming the selected profile. The equalizer and unsupported tracks use WebKit." = "Воспроизводит AAC с битрейтом до 256 kbps для аккаунтов Premium и до 128 kbps для остальных. При воспроизведении через встроенный плеер Kaset обновляет историю YouTube только после подтверждения выбранного профиля. При включённом эквалайзере и для неподдерживаемых треков используется WebKit.";
 "Playback Details" = "Сведения о воспроизведении";
 "Playback engine" = "Движок воспроизведения";
 "Ready" = "Готово";

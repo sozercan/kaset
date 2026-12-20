@@ -741,7 +741,7 @@
 "Linear Crossfade" = "Lineaire crossfade";
 "Smooth Crossfade" = "Vloeiende crossfade";
 "Crossfade Duration" = "Duur van crossfade";
-"Plays AAC at up to 256 kbps for Premium accounts and up to 128 kbps otherwise. Plays are added to your YouTube history when you are signed in. The equalizer and unsupported tracks use WebKit." = "Speelt AAC af met maximaal 256 kbps voor Premium-accounts en anders met maximaal 128 kbps. Als je bent ingelogd, worden afgespeelde nummers aan je YouTube-geschiedenis toegevoegd. Bij gebruik van de equalizer en voor niet-ondersteunde nummers wordt WebKit gebruikt.";
+"Plays AAC at up to 256 kbps for Premium accounts and up to 128 kbps otherwise. During native playback, Kaset updates your YouTube history only after confirming the selected profile. The equalizer and unsupported tracks use WebKit." = "Speelt AAC af met maximaal 256 kbps voor Premium-accounts en anders met maximaal 128 kbps. Bij native afspelen werkt Kaset je YouTube-geschiedenis pas bij nadat het geselecteerde profiel is bevestigd. Bij gebruik van de equalizer en voor niet-ondersteunde nummers wordt WebKit gebruikt.";
 "Playback Details" = "Afspeeldetails";
 "Playback engine" = "Afspeelengine";
 "Ready" = "Gereed";

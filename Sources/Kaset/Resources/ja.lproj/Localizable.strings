@@ -739,7 +739,7 @@
 "Linear Crossfade" = "リニアクロスフェード";
 "Smooth Crossfade" = "スムーズなクロスフェード";
 "Crossfade Duration" = "クロスフェードの長さ";
-"Plays AAC at up to 256 kbps for Premium accounts and up to 128 kbps otherwise. Plays are added to your YouTube history when you are signed in. The equalizer and unsupported tracks use WebKit." = "AAC を再生します。Premium アカウントでは最大 256 kbps、それ以外では最大 128 kbps です。ログイン中は、再生した曲が YouTube の履歴に追加されます。イコライザの使用時や非対応の曲では WebKit を使います。";
+"Plays AAC at up to 256 kbps for Premium accounts and up to 128 kbps otherwise. During native playback, Kaset updates your YouTube history only after confirming the selected profile. The equalizer and unsupported tracks use WebKit." = "AAC を再生します。Premium アカウントでは最大 256 kbps、それ以外では最大 128 kbps です。ネイティブ再生では、Kaset が選択中のプロフィールを確認した後にのみ YouTube の履歴を更新します。イコライザの使用時や非対応の曲では WebKit を使います。";
 "Playback Details" = "再生の詳細";
 "Playback engine" = "再生エンジン";
 "Ready" = "準備完了";
