@@ -314,6 +314,24 @@ struct YouTubePlayerServiceTests {
 }
 
 extension YouTubePlayerServiceTests {
+    @Test("A profile confirmation cannot carry a pending skip onto a different video")
+    func skipAfterPageDrift() async throws {
+        let gate = AsyncGate()
+        self.client.beforeWatchNextReturn = { _ in await gate.wait() }
+        self.client.watchNextData.related = [self.video("r")]
+        self.sut.play(video: self.video("a"), usesCookieFreeDataStore: true)
+        let skip = Task { await self.sut.skipForward() }
+        try #require(await eventually { self.client.getWatchNextCallCount == 1 })
+        self.sut.playback.update(playbackSample("b"))
+        self.sut.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: false)
+        await gate.open()
+        await skip.value
+
+        #expect(self.client.requestedWatchNextVideoIds == ["a"])
+        #expect(self.sut.currentVideo?.videoId == "b")
+        #expect(self.sut.skipNavigationRequest == nil)
+    }
+
     @Test("Starting or skipping to another video clears the previous video's ad state")
     func startingVideoClearsAdState() {
         self.playLive("a")

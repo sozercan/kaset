@@ -97,6 +97,46 @@ struct GuestModePlaybackTests {
         #expect(self.harness.load?.startAt == 15)
     }
 
+    @Test("Primary confirmation retries only the pending video skip under the confirmed profile", arguments: [false, true])
+    func skipDuringProfileConfirmation(paused: Bool) async throws {
+        defer { self.harness.tearDown() }
+        let webKit = MockWebKitManager()
+        webKit.sapisidValue = "mock-session"
+        let auth = AuthService(webKitManager: webKit)
+        let accounts = AccountService(ytMusicClient: self.harness.client, authService: auth, webKitManager: webKit)
+        let controller = MockYouTubeWatchPlaybackController()
+        let video = YouTubePlayerService(playbackController: controller)
+        AppServices.bindPlayback(auth: auth, accounts: accounts, player: self.harness.player, youtubePlayer: video)
+        await auth.checkLoginStatus()
+        let client = MockYouTubeClient()
+        video.youtubeClient = client
+        let gate = AsyncGate()
+        client.beforeWatchNextReturnByCallCount = { call in
+            if call == 1 {
+                await gate.wait()
+            }
+        }
+        client.watchNextData.related = [MockYouTubeClient.makeVideo(videoId: "b")]
+        video.play(video: MockYouTubeClient.makeVideo(videoId: "a"))
+        video.playback.update(playbackSample("a"))
+        let skip = Task { await video.skipForward() }
+        try #require(await eventually { client.getWatchNextCallCount == 1 })
+        if paused {
+            video.pause()
+        }
+        self.harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [MockUserAccountData.primaryAccount])
+        await accounts.fetchAccounts()
+        await accounts.waitForSessionPin()
+        await gate.open()
+        await skip.value
+
+        #expect(await eventually { video.currentVideo?.videoId == (paused ? "a" : "b") })
+        #expect(client.requestedWatchNextVideoIds == (paused ? ["a"] : ["a", "a"]))
+        #expect(client.getWatchNextCompletionCount == (paused ? 0 : 1))
+        #expect(controller.cookieFreeStores == (paused ? [true, false] : [true, false, false]))
+        #expect(video.skipNavigationRequest?.videoId == (paused ? nil : "b"))
+    }
+
     @Test("Video queue navigation stays cookie-free while the browser profile is unconfirmed")
     func videoQueueRecovery() async throws {
         defer { self.harness.tearDown() }

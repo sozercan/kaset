@@ -48,7 +48,7 @@ final class YouTubePlayerService {
     @ObservationIgnored private var history: [YouTubeVideo] = []
     @ObservationIgnored private(set) var usesCookieFreeDataStore = false
     @ObservationIgnored private var pauseInPlaceOnDisappear = false
-    @ObservationIgnored private var lookup: Task<Void, Never>?
+    @ObservationIgnored private var lookup: (videoId: String, task: Task<Void, Never>)?
     @ObservationIgnored private let controller: any YouTubeWatchPlaybackControlling
     @ObservationIgnored private let shouldPopOutOnNavigateAway: @MainActor () -> Bool
     @ObservationIgnored private let logger = DiagnosticsLogger.player
@@ -137,9 +137,13 @@ final class YouTubePlayerService {
     }
 
     func reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: Bool) {
+        let pendingSkip = self.usesCookieFreeDataStore && !usesCookieFreeDataStore ? self.lookup?.videoId : nil
         self.usesCookieFreeDataStore = usesCookieFreeDataStore
         guard self.currentVideo != nil else { return }
         self.reloadCurrentVideoForIdentitySwitch()
+        if let pendingSkip, pendingSkip == self.currentVideo?.videoId {
+            self.lookupNext(for: pendingSkip)
+        }
     }
 
     func reloadCurrentVideoForIdentitySwitch() {
@@ -301,13 +305,18 @@ extension YouTubePlayerService {
 
     private func admitRemote(_ issuedAtMilliseconds: Double) -> Bool {
         guard self.playback.clock.admit(remoteAt: issuedAtMilliseconds) else { return false }
-        self.lookup?.cancel()
+        self.cancelLookup()
         return true
     }
 
     private func beginIntent() {
         self.playback.clock.beginLocal()
-        self.lookup?.cancel()
+        self.cancelLookup()
+    }
+
+    private func cancelLookup() {
+        self.lookup?.task.cancel()
+        self.lookup = nil
     }
 
     private func startSkipForward() -> Task<Void, Never>? {
@@ -316,13 +325,20 @@ extension YouTubePlayerService {
             self.advance(to: next)
             return nil
         }
+        return self.lookupNext(for: current.videoId)
+    }
+
+    @discardableResult
+    private func lookupNext(for videoId: String) -> Task<Void, Never>? {
         guard let client = self.youtubeClient else { return nil }
         let task = Task {
-            let next = try? await client.getWatchNext(videoId: current.videoId).related.first { !$0.isShort }
-            guard !Task.isCancelled, let next, self.currentVideo?.videoId == current.videoId else { return }
+            let next = try? await client.getWatchNext(videoId: videoId).related.first { !$0.isShort }
+            guard !Task.isCancelled else { return }
+            self.lookup = nil
+            guard let next, self.currentVideo?.videoId == videoId else { return }
             self.advance(to: next)
         }
-        self.lookup = task
+        self.lookup = (videoId, task)
         return task
     }
 
