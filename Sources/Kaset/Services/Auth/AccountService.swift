@@ -51,6 +51,9 @@ final class AccountService {
             } else if previous.hasPersonalAccount, !self.authService.hasPersonalAccount, self.verifiedAccountId != nil {
                 self.onVerificationLost?()
             }
+            if self.authService.hasPersonalAccount, !previous.hasPersonalAccount, previous != .initializing, self.verifiedAccountId == nil {
+                Task { await self.fetchAccounts() }
+            }
         }
         authService.signOutPreparation = { [weak self] in
             await self?.prepareForReauthentication()

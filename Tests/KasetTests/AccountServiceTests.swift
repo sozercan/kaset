@@ -325,9 +325,7 @@ extension AccountServiceTests {
             try #require(await services.auth.prepareLogin())
             await services.auth.completeLoginIfReady()
             try #require(services.auth.hasPersonalAccount)
-            await services.account.fetchAccounts()
-            await services.account.waitForSessionPin()
-            try #require(services.account.verifiedAccountId == Self.brand.id)
+            try #require(await eventually { services.account.verifiedAccountId == Self.brand.id })
             #expect(await eventually { player.isPlaying && player.progress > position && player.nativeAudio?.stream?.requiresAccount == true })
             #expect(player.playingEntryID == entry)
         }

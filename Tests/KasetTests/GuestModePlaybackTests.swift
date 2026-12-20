@@ -49,6 +49,37 @@ struct GuestModePlaybackTests {
         #expect(await eventually { player.isPlaying && player.nativeAudio?.stream?.requiresAccount == true })
     }
 
+    @Test("Leaving Guest Mode verifies an unresolved profile and upgrades playing audio without a window")
+    func resolveOnGuestExit() async throws {
+        let player = self.harness.player
+        let url = try TestFixtures.makeSilentAudio(seconds: 10)
+        defer { self.harness.tearDown(removing: url) }
+        let webKit = MockWebKitManager()
+        webKit.sapisidValue = "mock-sapisid"
+        let auth = AuthService(webKitManager: webKit)
+        await auth.checkLoginStatus()
+        let accounts = AccountService(ytMusicClient: self.harness.client, authService: auth, webKitManager: webKit)
+        let video = YouTubePlayerService(playbackController: MockYouTubeWatchPlaybackController())
+        AppServices.bindPlayback(auth: auth, accounts: accounts, player: player, youtubePlayer: video)
+        let brand = MockUserAccountData.brandAccountWithSigninURL
+        self.harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [brand])
+        webKit.switchErrors = [SessionSwitchError.timedOut]
+        await accounts.fetchAccounts()
+        await accounts.waitForSessionPin()
+        try #require(accounts.currentAccount == brand && accounts.verifiedAccountId == nil)
+        await auth.enterGuestMode()
+        player.volume = 0
+        player.transport.nativeQuality = { .auto }
+        player.transport.resolveAudio = { _, _ in
+            NativeAudioStream(url: url, bitrate: 128_000, requiresAccount: accounts.verifiedAccountId == brand.id)
+        }
+        await player.playQueue(PlayerHarness.songs("a"), startingAt: 0)
+        try #require(await eventually { player.isPlaying && player.nativeAudio?.stream?.requiresAccount == false })
+        await auth.exitGuestMode(activeAccountID: accounts.currentAccount?.id)
+        #expect(await eventually { player.isPlaying && player.nativeAudio?.stream?.requiresAccount == true })
+        #expect(accounts.verifiedAccountId == brand.id)
+    }
+
     @Test("Sign-out stops Low quality audio in Guest Mode")
     func signOutGuestAudio() async throws {
         let player = self.harness.player

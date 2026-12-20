@@ -236,8 +236,7 @@ extension PlaybackSessionStoreTests {
         video.play(video: MockYouTubeClient.makeVideo())
         video.watchRequest = MockYouTubeClient.makeVideo(videoId: "pending")
         auth.sessionExpired()
-        try #require(player.isPlaying)
-        try #require(video.currentVideo != nil)
+        try #require(player.isPlaying && video.currentVideo != nil)
 
         webKit.invalidateResult = false
         #expect(await auth.signOut() == false)
@@ -310,8 +309,9 @@ extension PlaybackSessionStoreTests {
             auth.cancelLoginIfNeeded()
             try #require(await eventually { auth.loginCleanupRequired })
         } else {
+            self.harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [MockUserAccountData.primaryAccount])
             await auth.completeLoginIfReady()
-            try #require(auth.hasPersonalAccount)
+            try #require(await eventually { accounts.currentAccount != nil })
         }
         #expect(self.harness.web.calls.contains(.rebuild(cookieFree: cleanupFails)))
         #expect(video.playback.phase == .deferred)
