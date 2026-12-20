@@ -12,7 +12,24 @@ struct RemoteMusicCommandIngressTests {
     }
 
     enum NewerCommand: CaseIterable {
-        case none, remotePlay, localPlay
+        case none, remotePlay, localPlay, resume, pause
+
+        @MainActor
+        func apply(to player: PlayerService, after capturedAt: Double) async {
+            switch self {
+            case .none: break
+            case .remotePlay:
+                await NowPlayingManager.handleMusic(.play, issuedAt: capturedAt.nextUp, player: player, usesSkipStyle: false)
+            case .localPlay:
+                player.transport.pause()
+                await player.playPause()
+            case .resume:
+                player.transport.pause()
+                await player.resume()
+            case .pause:
+                await player.pause()
+            }
+        }
     }
 
     @Test("Browser confirmation and account verification preserve queued music commands", arguments: NewerCommand.allCases, [false, true])
@@ -31,15 +48,8 @@ struct RemoteMusicCommandIngressTests {
         harness.confirm(progress: 27)
         try #require(player.session.usesCookieFreeDataStore)
         let capturedAt = player.musicPlaybackIntentIssuedAt.nextUp
-        switch newer {
-        case .none: break
-        case .remotePlay:
-            await NowPlayingManager.handleMusic(.play, issuedAt: capturedAt.nextUp, player: player, usesSkipStyle: false)
-        case .localPlay:
-            player.transport.pause()
-            await player.playPause()
-        }
-        try #require(player.binding.wantsPlayback)
+        await newer.apply(to: player, after: capturedAt)
+        try #require(player.binding.wantsPlayback == (newer != .pause))
         let previous = player.currentMusicPlaybackIntent
         let reservation = player.reserveMusicPlaybackIntent()
         let account = verified ? MockUserAccountData.brandAccountWithSigninURL : MockUserAccountData.primaryAccount
@@ -51,9 +61,9 @@ struct RemoteMusicCommandIngressTests {
         #expect(!player.acceptsMusicPlaybackIntent(previous))
         #expect(!player.acceptsMusicPlaybackReservation(reservation))
 
-        await NowPlayingManager.handleMusic(.pause, issuedAt: capturedAt, player: player, usesSkipStyle: false)
+        await NowPlayingManager.handleMusic(newer == .pause ? .play : .pause, issuedAt: capturedAt, player: player, usesSkipStyle: false)
 
-        #expect(player.binding.wantsPlayback == (newer != .none))
+        #expect(player.binding.wantsPlayback == (newer != .none && newer != .pause))
         #expect(player.progress == 27)
     }
 

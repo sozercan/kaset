@@ -135,10 +135,8 @@ final class PlayerService {
     }
 
     var isPendingRestoredLoadDeferred: Bool {
-        if case .deferred = self.binding {
-            return true
-        }
-        return false
+        guard case .deferred = self.binding else { return false }
+        return true
     }
 
     var hasNoLoadedMusicPlayback: Bool {
@@ -288,10 +286,12 @@ extension PlayerService: PlayerServiceProtocol {
     }
 
     func pause() async {
+        self.musicPlaybackIntentIssuedAt = Date().timeIntervalSince1970 * 1000
         self.transport.pause()
     }
 
     func resume() async {
+        self.musicPlaybackIntentIssuedAt = Date().timeIntervalSince1970 * 1000
         self.transport.resume()
     }
 
