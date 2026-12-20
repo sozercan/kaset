@@ -50,7 +50,7 @@ final class AccountService {
             }
             let personal = self.authService.hasPersonalAccount
             guard identityChanged || personal != previous.hasPersonalAccount else { return }
-            if previous.hasPersonalAccount || (personal && self.verifiedAccountId == nil) {
+            if previous.hasPersonalAccount || (personal && self.verifiedAccountId == nil) || (previous.isGuestModeEnabled && self.authService.needsReauth) {
                 self.onVerificationLost?(.identityChange)
             }
             if personal, self.verifiedAccountId == nil, previous != .initializing {

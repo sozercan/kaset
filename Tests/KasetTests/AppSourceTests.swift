@@ -151,6 +151,23 @@ struct AppSourceTests {
         #expect(!session.usesCookieFreeDataStore)
     }
 
+    @Test("Session expiry during Guest Mode keeps WebKit cookie-free until a profile is confirmed")
+    func expiredDuringGuestMode() async throws {
+        let harness = PlayerHarness()
+        defer { harness.tearDown() }
+        let (auth, accounts) = try await harness.verifiedPlayback()
+        let session = harness.player.session
+        await auth.enterGuestMode()
+        #expect(session.usesCookieFreeDataStore)
+        auth.sessionExpired()
+        #expect(auth.needsReauth)
+        #expect(session.usesCookieFreeDataStore)
+
+        auth.completeLogin(sapisid: "mock-restored")
+        try #require(await eventually { accounts.verifiedAccountId != nil })
+        #expect(!session.usesCookieFreeDataStore)
+    }
+
     @Test("Tearing down for experience change preserves saved queue and latest progress across repeated empty saves")
     func experienceTeardownPreservesSavedSessionAcrossRepeatedSaves() {
         let player = PlayerService()
