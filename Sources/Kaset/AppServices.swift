@@ -57,6 +57,7 @@ struct AppServices {
     }
 
     private func wire() {
+        SingletonPlayerWebView.shared.bind(player: self.player, webKitManager: .shared)
         self.player.transport.nativeTransition = { SettingsManager.shared.nativeTransition }
         self.player.transport.nativeQuality = {
             guard !UITestConfig.isUITestMode else { return nil }
@@ -102,7 +103,7 @@ struct AppServices {
             case let .dataStoreChanged(cookieFree):
                 let experience = SettingsManager.shared.appExperience
                 if experience.includesMusic {
-                    player?.session.reloadCurrentTrackForAuthDataStoreChange(usesCookieFreeDataStore: cookieFree)
+                    player?.session.reloadCurrentTrackForAuthDataStoreChange()
                 }
                 if experience.includesVideo {
                     youtubePlayer?.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: cookieFree)

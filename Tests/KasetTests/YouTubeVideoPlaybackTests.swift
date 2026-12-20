@@ -155,15 +155,16 @@ struct YouTubeVideoPlaybackTests {
 }
 
 extension YouTubeVideoPlaybackTests {
-    @Test("A paused store change defers seeking until the new document loads", arguments: [35.0, 100.0])
-    func seekAfterStoreChange(target: Double) {
-        self.start()
+    @Test("A deferred seek survives late samples until the new document loads", arguments: [35.0, 100.0], [false, true])
+    func seekAfterStoreChange(target: Double, changeStore: Bool) {
+        self.start(progress: 42)
         self.sut.pause()
-        self.sut.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: true)
-        #expect(self.controller.cookieFreeStores == [false, true])
+        self.sut.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: changeStore)
+        #expect(self.controller.cookieFreeStores == [false, changeStore])
         #expect(self.controller.loads.count == 1)
         self.controller.clearLog()
         self.sut.seek(to: target)
+        self.playback.update(playbackSample("a", playing: false, progress: 42))
         #expect(self.controller.log.isEmpty)
         #expect(self.sut.progress == target)
         #expect(self.playback.phase == .deferred)

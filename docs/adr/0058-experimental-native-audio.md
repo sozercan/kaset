@@ -69,8 +69,10 @@ new item's queue entry and position before removing the audio. Recovery uses
 that entry only if it still matches the next entry in the queue.
 
 During an account switch or after session expiry, active playback resumes as
-a guest at the current position while verification is pending. Once the
-account is verified, Kaset reloads the playing track at its current position
+a guest at the current position while verification is pending. If native
+recovery fails, the music player creates a cookie-free WebView even with no
+window open. Opening a window attaches that same WebView without restarting
+the track. Once the account is verified, Kaset reloads the playing track at its current position
 even if the main window is closed. A paused track waits for Play to load
 under the verified account.
 
@@ -84,7 +86,9 @@ both players, the saved queue, the saved profile and pending video requests.
 The services also update the WebKit data store when login succeeds or
 cleanup fails. A paused video switches stores immediately but waits for
 Play to load media at the saved position, including any seek while paused.
-Failed cleanup selects a cookie-free store.
+Late samples from the previous page cannot overwrite a deferred seek.
+Failed cleanup selects a cookie-free store while a personal queue stays
+personal during reauthentication.
 
 The signed-in player protects each stream address with two challenges: a
 ciphered signature and an `n` parameter, both transformed by functions inside

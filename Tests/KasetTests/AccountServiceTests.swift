@@ -287,6 +287,7 @@ extension AccountServiceTests {
             let switching = Task { try await services.account.switchAccount(to: Self.secondBrand) }
             #expect(await eventually { services.webKit.switchedBrandIds.contains(Self.secondBrand.brandId) })
             #expect(services.account.verifiedAccountId == nil)
+            #expect(player.session.usesCookieFreeDataStore)
             #expect(audio.engine.items().isEmpty)
             #expect(incoming?.items().isEmpty != false)
             #expect(audio.prepared == nil)
@@ -297,6 +298,7 @@ extension AccountServiceTests {
             }
             await release.open()
             try await switching.value
+            #expect(!player.session.usesCookieFreeDataStore)
             #expect(player.currentTrack?.videoId == "a")
             if paused {
                 #expect(player.binding == .deferred(resumeAt: 3))

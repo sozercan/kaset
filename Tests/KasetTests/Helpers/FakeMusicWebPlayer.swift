@@ -91,9 +91,9 @@ struct PlayerHarness {
     }
 
     func verifiedPlayback(
+        webKit: MockWebKitManager = MockWebKitManager(),
         video: YouTubePlayerService = YouTubePlayerService(playbackController: MockYouTubeWatchPlaybackController())
     ) async throws -> (AuthService, AccountService) {
-        let webKit = MockWebKitManager()
         webKit.sapisidValue = "mock-sapisid"
         let auth = AuthService(webKitManager: webKit)
         await auth.checkLoginStatus()

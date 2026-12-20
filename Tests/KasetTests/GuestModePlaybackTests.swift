@@ -80,6 +80,33 @@ struct GuestModePlaybackTests {
         #expect(accounts.verifiedAccountId == brand.id)
     }
 
+    @Test("Failed cleanup keeps the saved queue personal during reauthentication", arguments: [false, true])
+    func personalQueueAfterCleanup(paused: Bool) async throws {
+        let player = self.harness.player
+        defer { self.harness.tearDown() }
+        let webKit = MockWebKitManager()
+        let (auth, _) = try await self.harness.verifiedPlayback(webKit: webKit)
+        await player.playQueue(PlayerHarness.songs("a", "b"), startingAt: 0)
+        self.harness.confirm()
+        if paused {
+            player.transport.pause()
+        }
+        auth.sessionExpired()
+        auth.startLogin()
+        try #require(await auth.prepareLogin())
+        webKit.cancelLoginResult = false
+        webKit.clearAllDataResult = false
+        auth.cancelLoginIfNeeded()
+        try #require(await eventually { auth.loginCleanupRequired })
+        let restored = PlayerService()
+        restored.webPlayer = FakeMusicWebPlayer()
+        restored.queuePersistenceDefaults = self.harness.defaults
+        try #require(restored.session.restore())
+        #expect(restored.session.restoredOwnerScope == PersistedPlaybackSession.authenticatedScope)
+        restored.session.clearPlaybackForGuestStartup()
+        #expect(restored.queue.isEmpty)
+    }
+
     @Test("Sign-out stops Low quality audio in Guest Mode")
     func signOutGuestAudio() async throws {
         let player = self.harness.player

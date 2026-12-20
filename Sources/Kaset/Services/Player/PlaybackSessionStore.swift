@@ -20,6 +20,7 @@ final class PlaybackSessionStore {
     private var keySuffix = ""
     private var suppressNextEmptyPersistence = false
     private var hasResolvedStartupOwnership = false
+    private var recoveringAsGuest = false
     private var lastSavedSignature: Data?
     private unowned let player: PlayerService
 
@@ -137,17 +138,25 @@ final class PlaybackSessionStore {
         }
     }
 
-    func reloadCurrentTrackForAuthDataStoreChange(usesCookieFreeDataStore: Bool) {
+    var usesCookieFreeDataStore: Bool {
+        self.recoveringAsGuest || self.player.authService?.shouldUseCookieFreePlaybackDataStore == true
+    }
+
+    func reloadCurrentTrackForAuthDataStoreChange() {
         guard self.player.currentTrack != nil else { return }
-        let isDeferredGuest = self.restoredOwnerScope == PersistedPlaybackSession.guestScope && self.player.isPendingRestoredLoadDeferred
-        if usesCookieFreeDataStore || !isDeferredGuest {
-            self.updateOwnerScope(usesCookieFreeDataStore ? PersistedPlaybackSession.guestScope : PersistedPlaybackSession.authenticatedScope)
-        }
-        self.player.webPlayer.rebuildForAuthDataStoreChange(usesCookieFreeDataStore: usesCookieFreeDataStore)
-        self.reloadCurrentTrackForIdentitySwitch()
+        self.player.webPlayer.rebuildForAuthDataStoreChange(usesCookieFreeDataStore: self.usesCookieFreeDataStore)
+        self.reloadCurrentTrack(invalidatesLikeSession: true)
     }
 
     func reloadCurrentTrackForIdentitySwitch(invalidatesLikeSession: Bool = true) {
+        if self.recoveringAsGuest {
+            self.recoveringAsGuest = false
+            self.player.webPlayer.rebuildForAuthDataStoreChange(usesCookieFreeDataStore: self.usesCookieFreeDataStore)
+        }
+        self.reloadCurrentTrack(invalidatesLikeSession: invalidatesLikeSession)
+    }
+
+    private func reloadCurrentTrack(invalidatesLikeSession: Bool) {
         let player = self.player
         player.library.resetAccountSession(invalidatesLikeSession: invalidatesLikeSession, clearsActiveCache: false)
         player.beginMusicPlaybackIntent()
@@ -155,7 +164,7 @@ final class PlaybackSessionStore {
         player.playbackQueue.mapSongs(QueueSongMetadata.strippingAccountMetadata)
         player.currentTrack = player.currentTrack.map(QueueSongMetadata.strippingAccountMetadata)
         player.library.trackDidChange(player.currentTrack)
-        self.save(ownerScope: self.restoredOwnerScope)
+        self.save(ownerScope: player.isPendingRestoredLoadDeferred ? self.restoredOwnerScope : nil)
         self.reloadBoundTrack()
     }
 
@@ -163,6 +172,7 @@ final class PlaybackSessionStore {
         guard let audio = self.player.nativeAudio, !audio.low else { return }
         let auth = self.player.authService
         let allowPlayback = auth?.hasPersonalAccount == true || auth?.needsReauth == true
+        self.recoveringAsGuest = allowPlayback
         if audio.canKeepGuestStream {
             audio.discardAccountPrefetch(restart: allowPlayback || auth?.isGuestModeEnabled == true)
         } else {
@@ -286,19 +296,6 @@ private extension PlaybackSessionStore {
         self.player.queueEditor.clearHistory()
     }
 
-    func updateOwnerScope(_ scope: String) {
-        guard !self.preservesRestoredOwnership else { return }
-        self.restoredOwnerScope = scope
-        guard let data = self.defaults.data(forKey: self.key(Key.session)),
-              var session = try? JSONDecoder().decode(PersistedPlaybackSession.self, from: data)
-        else { return }
-        session.ownerScope = scope
-        if let updated = try? JSONEncoder().encode(session) {
-            self.defaults.set(updated, forKey: self.key(Key.session))
-        }
-        self.lastSavedSignature = nil
-    }
-
     func clearForBoundary() {
         self.preservesSavedSessionWhileDisabled = false
         self.suppressNextEmptyPersistence = false
@@ -307,6 +304,7 @@ private extension PlaybackSessionStore {
     }
 
     func clearForPrivacyBoundary(persistEmptyQueue: Bool) {
+        self.recoveringAsGuest = false
         let player = self.player
         player.library.resetAccountSession(invalidatesLikeSession: true, clearsActiveCache: true)
         player.transport.stop()

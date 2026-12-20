@@ -1,10 +1,51 @@
 import Foundation
 import Testing
+import WebKit
 @testable import Kaset
 
 @Suite("Deferred restoration home preload", .serialized, .tags(.service))
 @MainActor
 struct DeferredRestorationHomePreloadTests {
+    @Test("Music fallback after native teardown starts without a window and uses the recovery session", arguments: [false, true])
+    func fallbackWithoutWindow(expired: Bool) async throws {
+        let harness = PlayerHarness()
+        let player = harness.player
+        let (auth, accounts) = try await harness.verifiedPlayback()
+        let manager = WebKitManager.makeTestInstance()
+        let browser = SingletonPlayerWebView()
+        var requests: [URL?] = []
+        browser.loadRequest = { _, request in requests.append(request.url) }
+        browser.bind(player: player, webKitManager: manager)
+        player.webPlayer = browser
+        defer {
+            player.transport.stop()
+            browser.tearDown()
+            harness.tearDown()
+        }
+        let container = NSView()
+        if expired {
+            browser.ensureInHierarchy(container: container)
+        }
+        player.transport.nativeQuality = { .auto }
+        player.transport.resolveAudio = { _, _ in throw YTMusicError.notAuthenticated }
+        player.transport.start(.init(song: TestFixtures.makeSong(id: "a"), entryID: nil, episode: nil), at: 12)
+        try #require(browser.webView == nil)
+        if expired {
+            auth.sessionExpired()
+            #expect(accounts.verifiedAccountId == nil)
+        }
+        try #require(await eventually { browser.webView != nil })
+        let view = try #require(browser.webView)
+        #expect(view.superview == nil)
+        #expect((view.configuration.websiteDataStore !== manager.dataStore) == expired)
+        #expect(view.configuration.userContentController.userScripts.isEmpty == false)
+        #expect(player.binding.load?.startAt == 12)
+        browser.ensureInHierarchy(container: container)
+        #expect(view.superview === container)
+        #expect(browser.webView === view)
+        #expect(requests == [SingletonPlayerWebView.watchURL(videoId: "a")])
+    }
+
     private static func restoredPlayer(_ song: Song, defaults: UserDefaults) -> PlayerService {
         let source = PlayerService()
         source.queuePersistenceDefaults = defaults
@@ -46,22 +87,32 @@ struct DeferredRestorationHomePreloadTests {
     }
 
     @Test("Auth data-store rebuild leaves a deferred restored video unloaded")
-    func authDataStoreRebuildLeavesDeferredRestoredVideoUnloaded() throws {
+    func authDataStoreRebuildLeavesDeferredRestoredVideoUnloaded() async throws {
         let suite = "DeferredRestoration.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        let singleton = SingletonPlayerWebView.shared
-        singleton.tearDown()
+        let singleton = SingletonPlayerWebView()
         defer { singleton.tearDown() }
         let restoredSong = Song(id: "restored-song", title: "Restored Song", artists: [], duration: 180, videoId: "restored-video")
         let playerService = Self.restoredPlayer(restoredSong, defaults: defaults)
         playerService.setYTMusicClient(MockYTMusicClient())
+        let auth = AuthService(webKitManager: MockWebKitManager())
+        await auth.checkLoginStatus()
+        playerService.setAuthService(auth)
+        playerService.webPlayer = singleton
         let webKitManager = WebKitManager.makeTestInstance()
-        _ = singleton.getWebView(webKitManager: webKitManager, playerService: playerService, usesCookieFreeDataStore: true)
+        singleton.bind(player: playerService, webKitManager: webKitManager)
+        let container = NSView()
+        singleton.ensureInHierarchy(container: container)
+        let guest = try #require(singleton.webView)
+        #expect(guest.configuration.websiteDataStore !== webKitManager.dataStore)
 
-        playerService.session.reloadCurrentTrackForAuthDataStoreChange(usesCookieFreeDataStore: false)
-        let webView = singleton.getWebView(webKitManager: webKitManager, playerService: playerService, usesCookieFreeDataStore: false)
+        auth.completeLogin(sapisid: "mock-sapisid")
+        playerService.session.reloadCurrentTrackForAuthDataStoreChange()
+        let webView = try #require(singleton.webView)
 
+        #expect(webView.superview === container)
+        #expect(webView.configuration.websiteDataStore === webKitManager.dataStore)
         #expect(playerService.isPendingRestoredLoadDeferred)
         #expect(playerService.pendingPlayVideoId == "restored-video")
         #expect(webView.url == nil)

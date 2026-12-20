@@ -248,9 +248,12 @@ extension YouTubeVideoPlayback {
         }
         guard let video else { return }
         let isPlaying = update.isPlaying && !isSuppressed
-        if self.phase == .deferred, isPlaying, update.videoId == nil || update.videoId == video.videoId {
-            self.reload()
-            return
+        if self.phase == .deferred, update.videoId == nil || update.videoId == video.videoId {
+            if isPlaying {
+                self.reload()
+                return
+            }
+            guard self.pendingSeek == nil, !self.isConcluded else { return }
         }
         self.intent = self.intent.reconciled(
             with: update,
