@@ -132,8 +132,8 @@ struct SessionNavigatorTests {
         #expect(harness.player.session.usesCookieFreeDataStore == !confirmed)
     }
 
-    @Test("A confirmed primary choice after a failed Brand restore survives refresh", arguments: [false, true])
-    func reselectAfterFallback(confirmed: Bool) async throws {
+    @Test("A confirmed primary choice after a failed Brand restore survives refresh", arguments: [false, true], [false, true])
+    func reselectAfterFallback(confirmed: Bool, expiredURL: Bool) async throws {
         let harness = PlayerHarness()
         let webKit = MockWebKitManager()
         let saved = UserDefaults.standard.string(forKey: "selectedBrandId")
@@ -144,17 +144,24 @@ struct SessionNavigatorTests {
         let (auth, accounts) = try await harness.verifiedPlayback(webKit: webKit)
         let primary = MockUserAccountData.primaryAccount
         UserDefaults.standard.set(Self.brand.id, forKey: "selectedBrandId")
-        harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [MockUserAccountData.minimalAccount, Self.brand])
-        webKit.switchErrors = [SessionSwitchError.timedOut]
+        let fallback = UserAccount.from(
+            name: primary.name, handle: primary.handle, brandId: nil, thumbnailURL: nil, isSelected: false,
+            signinURL: expiredURL ? URL(string: "https://example.com/primary") : nil
+        )
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [fallback, Self.brand])
+        webKit.switchErrors = [SessionSwitchError.timedOut, SessionSwitchError.timedOut]
         auth.completeLogin(sapisid: "mock-rotated")
         try #require(await eventually { accounts.currentAccount?.isPrimary == true })
         await accounts.waitForSessionPin()
         try #require(harness.player.session.usesCookieFreeDataStore)
-        if confirmed {
-            harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [primary, Self.brand])
-        }
+        let fresh = confirmed ? primary : MockUserAccountData.minimalAccount
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [fresh, Self.brand])
+        let navigations = webKit.switchedBrandIds
         try await accounts.switchAccount(to: primary)
+        #expect(webKit.switchedBrandIds == navigations)
+        #expect(accounts.verifiedAccountId == nil)
         #expect(harness.player.session.usesCookieFreeDataStore == !confirmed)
+        webKit.switchErrors = []
         await accounts.fetchAccounts()
         await accounts.waitForSessionPin()
         #expect(accounts.currentAccount?.id == (confirmed ? primary.id : Self.brand.id))

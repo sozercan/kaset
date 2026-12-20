@@ -118,7 +118,7 @@ final class AccountService {
         await self.navigator.waitForCancellation()
         guard isCurrentSwitch() else { throw CancellationError() }
         if account.id == current?.id {
-            if account.signinURL == nil, self.verifiedAccountId != account.id {
+            if self.verifiedAccountId != account.id, account.isPrimary || account.signinURL == nil {
                 let refreshed = await self.refreshed(account)
                 guard isCurrentSwitch() else { throw CancellationError() }
                 if let refreshed, refreshed.isPrimary, refreshed.signinURL == nil {
