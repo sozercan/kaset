@@ -158,6 +158,7 @@ final class PlaybackSessionStore {
     }
 
     private func reloadCurrentTrack(invalidatesLikeSession: Bool) {
+        guard SettingsManager.shared.appExperience.includesMusic else { return }
         let player = self.player
         player.library.resetAccountSession(invalidatesLikeSession: invalidatesLikeSession, clearsActiveCache: false)
         player.beginMusicPlaybackIntent()
@@ -313,7 +314,6 @@ private extension PlaybackSessionStore {
     }
 
     func clearForPrivacyBoundary(persistEmptyQueue: Bool) {
-        self.recoveringAsGuest = false
         let player = self.player
         player.library.resetAccountSession(invalidatesLikeSession: true, clearsActiveCache: true)
         player.transport.stop()
@@ -324,6 +324,7 @@ private extension PlaybackSessionStore {
         self.suppressNextEmptyPersistence = !persistEmptyQueue
         player.playbackQueue = PlaybackQueue()
         if persistEmptyQueue {
+            self.recoveringAsGuest = false
             self.save()
         }
     }

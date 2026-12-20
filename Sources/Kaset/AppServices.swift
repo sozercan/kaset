@@ -90,11 +90,8 @@ struct AppServices {
             player.session.reloadCurrentTrackForAuthDataStoreChange()
         }
         accounts.onIdentityVerified = { [weak accounts, weak player, weak youtubePlayer] verifiedID in
-            let experience = SettingsManager.shared.appExperience
-            if experience.includesMusic {
-                player?.session.reloadCurrentTrackForIdentitySwitch(invalidatesLikeSession: accounts?.currentAccount?.id != verifiedID)
-            }
-            if experience.includesVideo, youtubePlayer?.currentVideo != nil {
+            player?.session.reloadCurrentTrackForIdentitySwitch(invalidatesLikeSession: accounts?.currentAccount?.id != verifiedID)
+            if SettingsManager.shared.appExperience.includesVideo, youtubePlayer?.currentVideo != nil {
                 youtubePlayer?.reloadCurrentVideoForIdentitySwitch()
             }
         }
@@ -105,11 +102,8 @@ struct AppServices {
             case .enteredGuestMode:
                 player?.session.clearPlaybackForGuestStartup()
             case let .dataStoreChanged(cookieFree):
-                let experience = SettingsManager.shared.appExperience
-                if experience.includesMusic {
-                    player?.session.reloadCurrentTrackForAuthDataStoreChange()
-                }
-                if experience.includesVideo {
+                player?.session.reloadCurrentTrackForAuthDataStoreChange()
+                if SettingsManager.shared.appExperience.includesVideo {
                     youtubePlayer?.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: cookieFree)
                 }
                 return
