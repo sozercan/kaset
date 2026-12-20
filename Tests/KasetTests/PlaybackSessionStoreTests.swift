@@ -231,13 +231,14 @@ extension PlaybackSessionStoreTests {
         let video = YouTubePlayerService(playbackController: MockYouTubeWatchPlaybackController())
         AppServices.bindPlayback(auth: auth, accounts: accounts, player: player, youtubePlayer: video)
         await player.playQueue(PlayerHarness.songs("a"), startingAt: 0)
-        self.harness.confirm()
-        player.session.save()
+        self.harness.confirm(progress: 24)
+        let initial = self.harness.load
         video.play(video: MockYouTubeClient.makeVideo())
         video.watchRequest = MockYouTubeClient.makeVideo(videoId: "pending")
         auth.sessionExpired()
-        try #require(player.isPlaying && video.currentVideo != nil)
-
+        try #require(player.session.usesCookieFreeDataStore && self.harness.load?.token != initial?.token)
+        try self.harness.confirm(progress: #require(self.harness.load?.startAt))
+        #expect(player.progress == 24)
         webKit.invalidateResult = false
         #expect(await auth.signOut() == false)
         #expect(player.isPlaying)
@@ -246,7 +247,6 @@ extension PlaybackSessionStoreTests {
         let saved = self.restored()
         try #require(saved.session.restore())
         #expect(saved.currentTrack?.videoId == "a")
-
         webKit.invalidateResult = true
         webKit.clearAllDataResult = false
         #expect(await auth.signOut() == false)

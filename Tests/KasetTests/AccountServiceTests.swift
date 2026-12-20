@@ -147,13 +147,11 @@ final class AccountServiceTests {
         let stale = Task { await services.account.fetchAccounts() }
         await started.wait()
         services.auth.completeLogin(sapisid: "mock-sapisid-rotated")
-        let fresh = Task { await services.account.fetchAccounts() }
         await release.open()
         await stale.value
-        await fresh.value
+        #expect(await eventually { services.account.didCompleteAccountResolution })
 
         #expect(services.client.fetchAccountsListCallCount == 2)
-        #expect(services.account.didCompleteAccountResolution)
         #expect(services.account.accounts == [Self.primary])
     }
 

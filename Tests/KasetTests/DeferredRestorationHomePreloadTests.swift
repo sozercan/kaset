@@ -86,6 +86,25 @@ struct DeferredRestorationHomePreloadTests {
         #expect(player.binding.load?.startAt == 27)
     }
 
+    @Test("A refresh selecting a primary profile without a sign-in URL restores WebKit only")
+    func primaryAfterBrandRemoval() async throws {
+        let harness = PlayerHarness()
+        defer { harness.tearDown() }
+        let (auth, accounts) = try await harness.verifiedPlayback()
+        await harness.player.playQueue(PlayerHarness.songs("a"), startingAt: 0)
+        harness.confirm(progress: 15)
+        let primary = MockUserAccountData.primaryAccount
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [primary])
+        await accounts.fetchAccounts()
+        await accounts.waitForSessionPin()
+        #expect(auth.hasPersonalAccount)
+        #expect(accounts.currentAccount == primary)
+        #expect(accounts.verifiedAccountId == nil)
+        #expect(!harness.player.session.usesCookieFreeDataStore)
+        #expect(harness.load?.startAt == 15)
+        #expect(harness.load?.wantsPlayback == true)
+    }
+
     private static func restoredPlayer(_ song: Song, defaults: UserDefaults) -> PlayerService {
         let source = PlayerService()
         source.queuePersistenceDefaults = defaults

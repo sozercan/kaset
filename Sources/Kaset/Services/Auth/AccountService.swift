@@ -6,15 +6,10 @@ import Observation
 @dynamicMemberLookup
 final class AccountService {
     private(set) var isLoading = false
-    private(set) var verifiedAccountId: String? {
-        didSet {
-            if oldValue != nil, self.verifiedAccountId == nil {
-                self.onVerificationLost?()
-            }
-        }
-    }
+    private(set) var verifiedAccountId: String?
 
     @ObservationIgnored var onVerificationLost: (@MainActor () -> Void)?
+    @ObservationIgnored var onBrowserSessionReady: (@MainActor () -> Void)?
     @ObservationIgnored var onIdentityVerified: (@MainActor (String) -> Void)?
     private(set) var verifiedIdentitySequence = 0
     private(set) var failure: AccountFailure?
@@ -46,12 +41,14 @@ final class AccountService {
             if self.authService.state == .loggedOut, !self.authService.needsReauth {
                 AccountSelection.forgetSavedAccount()
             }
-            if self.observedIdentity != self.authService.accountIdentityGeneration {
+            let identityChanged = self.observedIdentity != self.authService.accountIdentityGeneration
+            if identityChanged {
                 self.reset()
-            } else if previous.hasPersonalAccount, !self.authService.hasPersonalAccount, self.verifiedAccountId != nil {
+            }
+            if previous.hasPersonalAccount, identityChanged || !self.authService.hasPersonalAccount {
                 self.onVerificationLost?()
             }
-            if self.authService.hasPersonalAccount, !previous.hasPersonalAccount, previous != .initializing, self.verifiedAccountId == nil {
+            if self.authService.hasPersonalAccount, identityChanged || !previous.hasPersonalAccount, previous != .initializing, self.verifiedAccountId == nil {
                 Task { await self.fetchAccounts() }
             }
         }
@@ -135,6 +132,7 @@ final class AccountService {
 
     private func reset() {
         self.observedIdentity = self.authService.accountIdentityGeneration
+        self.switchInFlight = nil
         self.fetchFlight.cancel()
         self.pinTask?.cancel()
         self.verifiedAccountId = nil
@@ -186,9 +184,13 @@ final class AccountService {
     }
 
     private func pinSession(to account: UserAccount, identity: UInt64) async {
+        guard self.isCurrent(identity, account: account) else { return }
         guard let signinURL = account.signinURL else {
             if account.isPrimary {
                 self.markIdentityVerified(nil)
+                if account.isSelected, self.authService.hasPersonalAccount {
+                    self.onBrowserSessionReady?()
+                }
             } else {
                 await self.fallBackToPrimary(from: account, error: SessionSwitchError.identityNotApplied(expectedBrandId: account.brandId), identity: identity)
             }
@@ -290,10 +292,14 @@ private extension AccountService {
     }
 
     func markIdentityVerified(_ accountID: String?) {
+        let wasVerified = self.verifiedAccountId != nil
         self.verifiedAccountId = accountID
         self.verifiedIdentitySequence = Int.random(in: 1 ... .max)
-        if let accountID, self.authService.hasPersonalAccount {
+        guard self.authService.hasPersonalAccount else { return }
+        if let accountID {
             self.onIdentityVerified?(accountID)
+        } else if wasVerified {
+            self.onVerificationLost?()
         }
     }
 }

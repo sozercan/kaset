@@ -85,6 +85,10 @@ struct AppServices {
     static func bindPlayback(auth: AuthService, accounts: AccountService, player: PlayerService, youtubePlayer: YouTubePlayerService) {
         player.setAuthService(auth)
         accounts.onVerificationLost = { [weak player] in player?.session.discardAccountAudio() }
+        accounts.onBrowserSessionReady = { [weak player] in
+            guard let player, player.session.usesCookieFreeDataStore else { return }
+            player.session.reloadCurrentTrackForAuthDataStoreChange()
+        }
         accounts.onIdentityVerified = { [weak accounts, weak player, weak youtubePlayer] verifiedID in
             let experience = SettingsManager.shared.appExperience
             if experience.includesMusic {
