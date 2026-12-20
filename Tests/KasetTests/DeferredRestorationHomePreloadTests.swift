@@ -105,6 +105,38 @@ struct DeferredRestorationHomePreloadTests {
         #expect(harness.load?.wantsPlayback == true)
     }
 
+    @Test("After a failed brand switch, only a still-selected primary can restore WebKit", arguments: [false, true])
+    func primaryAfterFailedPin(stillSelected: Bool) async throws {
+        let harness = PlayerHarness()
+        let webKit = MockWebKitManager()
+        let (auth, accounts) = try await harness.verifiedPlayback(webKit: webKit)
+        let brand = MockUserAccountData.brandAccountWithSigninURL
+        let primary = MockUserAccountData.primaryAccount
+        let saved = UserDefaults.standard.string(forKey: "selectedBrandId")
+        defer {
+            UserDefaults.standard.set(saved, forKey: "selectedBrandId")
+            harness.tearDown()
+        }
+        await harness.player.playQueue(PlayerHarness.songs("a"), startingAt: 0)
+        harness.confirm(progress: 15)
+        UserDefaults.standard.set(brand.id, forKey: "selectedBrandId")
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [primary, brand])
+        webKit.switchErrors = [SessionSwitchError.timedOut]
+        webKit.switchGate = { @MainActor in
+            if !stillSelected {
+                harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [MockUserAccountData.selectedBrandAccount])
+            }
+        }
+        auth.completeLogin(sapisid: "mock-rotated")
+        try #require(await eventually { accounts.currentAccount?.isPrimary == true })
+        await accounts.waitForSessionPin()
+        #expect(accounts.lastError != nil)
+        #expect(accounts.verifiedAccountId == nil)
+        #expect(harness.player.session.usesCookieFreeDataStore == !stillSelected)
+        #expect(harness.load?.startAt == 15)
+        #expect(harness.load?.wantsPlayback == true)
+    }
+
     private static func restoredPlayer(_ song: Song, defaults: UserDefaults) -> PlayerService {
         let source = PlayerService()
         source.queuePersistenceDefaults = defaults

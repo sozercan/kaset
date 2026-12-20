@@ -187,10 +187,7 @@ final class AccountService {
         guard self.isCurrent(identity, account: account) else { return }
         guard let signinURL = account.signinURL else {
             if account.isPrimary {
-                self.markIdentityVerified(nil)
-                if account.isSelected, self.authService.hasPersonalAccount {
-                    self.onBrowserSessionReady?()
-                }
+                self.useBrowserSession(for: account)
             } else {
                 await self.fallBackToPrimary(from: account, error: SessionSwitchError.identityNotApplied(expectedBrandId: account.brandId), identity: identity)
             }
@@ -222,8 +219,25 @@ final class AccountService {
         let verified = await self.navigator.attempt(fallback)
         guard self.isCurrent(identity, account: account) else { return }
         self.ytMusicClient.resetSessionStateForAccountSwitch()
+        let browserAccount = if fallback.isPrimary, fallback.signinURL == nil {
+            account.signinURL == nil ? fallback : await self.refreshed(fallback)
+        } else {
+            nil as UserAccount?
+        }
+        guard self.isCurrent(identity, account: account) else { return }
         self.selection.select(fallback, isGuest: self.authService.isGuestModeEnabled, persists: true)
-        self.markIdentityVerified(verified ? fallback.id : nil)
+        if verified {
+            self.markIdentityVerified(fallback.id)
+        } else {
+            self.useBrowserSession(for: browserAccount)
+        }
+    }
+
+    private func useBrowserSession(for account: UserAccount?) {
+        self.markIdentityVerified(nil)
+        if account?.isSelected == true, self.authService.hasPersonalAccount {
+            self.onBrowserSessionReady?()
+        }
     }
 }
 
