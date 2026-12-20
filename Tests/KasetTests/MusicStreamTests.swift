@@ -212,6 +212,24 @@ extension MusicStreamTests {
         #expect(timestamps == Array(repeating: 20802, count: 8))
         #expect(paths() == Self.playerScriptPaths)
     }
+
+    @Test("A player script download is cancelled only after every lookup waiting on it is cancelled")
+    @MainActor
+    func abandonedSignatureTimestamp() async throws {
+        let session = StalledScriptRequest.session()
+        defer { session.invalidateAndCancel() }
+        let script = MusicStream.PlayerScript(session: session)
+        let first = Task { try await script.signatureTimestamp() }
+        let second = Task { try await script.signatureTimestamp() }
+        try #require(await eventually { StalledScriptRequest.state.withLock { $0 == .loading(1) } })
+        first.cancel()
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(StalledScriptRequest.state.withLock { $0 == .loading(1) })
+        second.cancel()
+        try #require(await eventually { StalledScriptRequest.state.withLock { $0 == .cancelled } })
+        await #expect(throws: (any Error).self) { try await first.value }
+        await #expect(throws: (any Error).self) { try await second.value }
+    }
 }
 
 @MainActor
@@ -281,5 +299,39 @@ extension MusicStreamTests {
         } catch YTMusicError.authExpired {
             #expect(listener.transport.playbackAccount != nil)
         }
+    }
+}
+
+private final class StalledScriptRequest: URLProtocol {
+    enum State: Equatable { case idle, loading(Int), cancelled }
+    static let state = Mutex(State.idle)
+
+    static func session() -> URLSession {
+        self.state.withLock { $0 = .idle }
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [Self.self]
+        return URLSession(configuration: config)
+    }
+
+    override static func canInit(with _: URLRequest) -> Bool {
+        true
+    }
+
+    override static func canonicalRequest(for request: URLRequest) -> URLRequest {
+        request
+    }
+
+    override func startLoading() {
+        Self.state.withLock { state in
+            if case let .loading(count) = state {
+                state = .loading(count + 1)
+            } else {
+                state = .loading(1)
+            }
+        }
+    }
+
+    override func stopLoading() {
+        Self.state.withLock { $0 = .cancelled }
     }
 }

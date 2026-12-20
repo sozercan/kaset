@@ -9,9 +9,15 @@ package extension MusicStream {
             let checked: ContinuousClock.Instant
         }
 
+        private struct Refresh {
+            let id: UUID
+            let task: Task<Version, any Error>
+            var waiters: Int
+        }
+
         private struct State {
             var version: Version?
-            var refresh: Task<Version, any Error>?
+            var refresh: Refresh?
         }
 
         private enum Lookup {
@@ -40,30 +46,58 @@ package extension MusicStream {
                 if let version = state.version, ContinuousClock.now - version.checked < .seconds(3600) {
                     return .cached(version.timestamp)
                 }
-                if let refresh = state.refresh {
-                    return .pending(refresh)
-                }
-                let previous = state.version
-                let refresh = Task { try await self.refresh(after: previous) }
+                var refresh = state.refresh ?? self.startRefresh(after: state.version)
+                refresh.waiters += 1
                 state.refresh = refresh
-                return .pending(refresh)
+                return .pending(refresh.task)
             }
             switch lookup {
             case let .cached(timestamp):
                 return timestamp
-            case let .pending(refresh):
-                return try await refresh.value.timestamp
+            case let .pending(task):
+                return try await withTaskCancellationHandler {
+                    try await task.value.timestamp
+                } onCancel: {
+                    self.abandon(task)
+                }
             }
         }
 
-        private func refresh(after previous: Version?) async throws -> Version {
+        private func startRefresh(after previous: Version?) -> Refresh {
+            let id = UUID()
+            let task = Task { try await self.refresh(id: id, after: previous) }
+            return Refresh(id: id, task: task, waiters: 0)
+        }
+
+        private func refresh(id: UUID, after previous: Version?) async throws -> Version {
+            let version: Version
             do {
-                let version = try await self.fetch(after: previous)
-                self.state.withLock { $0 = State(version: version) }
-                return version
+                version = try await self.fetch(after: previous)
             } catch {
-                self.state.withLock { $0.refresh = nil }
+                self.state.withLock { state in
+                    if state.refresh?.id == id {
+                        state.refresh = nil
+                    }
+                }
                 throw error
+            }
+            self.state.withLock { state in
+                if state.refresh?.id == id {
+                    state = State(version: version)
+                }
+            }
+            return version
+        }
+
+        private func abandon(_ task: Task<Version, any Error>) {
+            let cancel = self.state.withLock { state -> Bool in
+                guard var refresh = state.refresh, refresh.task == task else { return false }
+                refresh.waiters -= 1
+                state.refresh = refresh.waiters > 0 ? refresh : nil
+                return refresh.waiters == 0
+            }
+            if cancel {
+                task.cancel()
             }
         }
 
