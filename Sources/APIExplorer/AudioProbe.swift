@@ -27,13 +27,14 @@ enum AudioProbe {
             }
             let json = try JSON(data: response.data)
             let tracking = json["playbackTracking"]
-            let hosts = ["videostatsPlaybackUrl", "videostatsWatchtimeUrl"].map { URL(string: tracking[$0, "baseUrl"].string ?? "")?.host ?? "missing" }
+            let urls = ["videostatsPlaybackUrl", "videostatsWatchtimeUrl"].map { URL(string: tracking[$0, "baseUrl"].string ?? "") }
+            let hosts = urls.map { $0?.host ?? "missing" }
             let schedule = tracking["videostatsScheduledFlushWalltimeSeconds"].array.compactMap(\.int)
             let session = try DiscoveryAudit(response: json, request: request).session
             Self.write("Server session: \(session)")
             Self.write("Signature timestamp \(timestamp); playback \(hosts[0]); watch time \(hosts[1])")
             Self.write("Reports at \(schedule) s, then every \(tracking["videostatsDefaultFlushIntervalSeconds"].int ?? 0) s.")
-            guard session == .signedIn, hosts.allSatisfy({ $0 == "s.youtube.com" }) else { return false }
+            guard session == .signedIn, urls.allSatisfy(Self.acceptsReportURL) else { return false }
             guard send else {
                 Self.write("No play was reported.")
                 return true
@@ -44,6 +45,10 @@ enum AudioProbe {
             Self.write("Play reporting is unavailable (\(type(of: error)))")
             return false
         }
+    }
+
+    nonisolated static func acceptsReportURL(_ url: URL?) -> Bool {
+        url?.scheme == "https" && url?.host == "s.youtube.com"
     }
 
     private static func send(_ tracking: JSON, headers: [String: String]) async throws -> Bool {
