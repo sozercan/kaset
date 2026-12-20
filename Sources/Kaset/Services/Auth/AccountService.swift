@@ -193,12 +193,12 @@ final class AccountService {
             guard self.canApplyFetch(identity) else { return }
         }
         let previousScope = self.currentAccountScopeID
-        self.selection.load(response, identity: identity, sapisid: sapisid)
+        let ownerChanged = self.selection.load(response, identity: identity, sapisid: sapisid)
         self.selection.select(next, isGuest: self.authService.isGuestModeEnabled, persists: false)
         let changedScope = self.currentAccountScopeID != previousScope && (previousScope != nil || next?.isSelected == false)
         let differentSelection = response.selectedAccount.map { $0.id != next?.id } ?? false
-        let source: VerificationSource = changedScope && previousScope != nil ? .identityChange : .restoration
-        if changedScope || differentSelection {
+        let source: VerificationSource = ownerChanged ? .identityChange : .restoration
+        if ownerChanged || changedScope || differentSelection {
             self.markIdentityVerified(nil, via: source)
         }
         self.logger.info("AccountService: Fetched \(response.accounts.count) accounts (brandId=\(next?.brandId ?? "primary"))")
@@ -244,23 +244,32 @@ final class AccountService {
         let verified = await self.navigator.attempt(fallback)
         guard self.isCurrent(identity, account: account) else { return }
         self.ytMusicClient.resetSessionStateForAccountSwitch()
-        let browserAccount = if fallback.isPrimary, fallback.signinURL == nil {
-            account.signinURL == nil ? fallback : await self.refreshed(fallback)
-        } else {
-            nil as UserAccount?
-        }
-        guard self.isCurrent(identity, account: account) else { return }
-        self.selection.select(fallback, isGuest: self.authService.isGuestModeEnabled, persists: verified || browserAccount?.isSelected == true)
         if verified {
+            self.selection.select(fallback, isGuest: self.authService.isGuestModeEnabled, persists: true)
             self.markIdentityVerified(fallback.id, via: source)
-        } else {
-            self.useBrowserSession(for: browserAccount, via: source)
+            return
         }
+        var recovery = source
+        var browserAccount: UserAccount?
+        if fallback.isPrimary, fallback.signinURL == nil {
+            browserAccount = fallback
+            if account.signinURL != nil {
+                let response = try? await self.ytMusicClient.fetchAccountsList()
+                guard self.isCurrent(identity, account: account) else { return }
+                browserAccount = response?.accounts.first(where: \.isPrimary)
+                if let response, self.selection.load(response, identity: identity, sapisid: self.authService.state.sapisid) {
+                    recovery = .identityChange
+                    self.markIdentityVerified(nil, via: recovery)
+                }
+            }
+        }
+        self.selection.select(browserAccount ?? fallback, isGuest: self.authService.isGuestModeEnabled, persists: browserAccount?.isSelected == true)
+        self.useBrowserSession(for: browserAccount, via: recovery)
     }
 
     private func useBrowserSession(for account: UserAccount?, via source: VerificationSource) {
         if self.verifiedAccountId != nil || account?.isSelected != true {
-            self.markIdentityVerified(nil)
+            self.markIdentityVerified(nil, via: source)
         }
         if account?.isSelected == true, self.authService.hasPersonalAccount {
             self.onBrowserSessionReady?(source)
@@ -355,11 +364,6 @@ private extension AccountService {
         if navigated {
             Task { await self.fetchAccounts() }
         }
-    }
-
-    func refreshed(_ account: UserAccount) async -> UserAccount? {
-        let response = try? await self.ytMusicClient.fetchAccountsList(allowGuestMode: self.authService.isGuestModeEnabled)
-        return response?.accounts.first { $0.id == account.id }
     }
 
     func markIdentityVerified(_ accountID: String?, via source: VerificationSource = .identityChange) {

@@ -78,9 +78,12 @@ struct AccountSelection {
         self.scopes.requiresBoundary(response: response, sapisid: sapisid, currentAccountID: self.currentAccount?.id, nextAccountID: next?.id)
     }
 
-    mutating func load(_ response: AccountsListResponse, identity: UInt64, sapisid: String?) {
+    @discardableResult
+    mutating func load(_ response: AccountsListResponse, identity: UInt64, sapisid: String?) -> Bool {
+        let previousOwner = self.scopes.lastEmailAliasID
         self.scopes.update(from: response, sapisid: sapisid)
         self.snapshot = .loaded(identity: identity, accounts: response.accounts, current: nil)
+        return previousOwner != nil && previousOwner != self.scopes.lastEmailAliasID
     }
 
     mutating func markFailed() {

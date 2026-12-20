@@ -88,6 +88,7 @@ struct AppServices {
         accounts.onVerificationLost = { [weak player, weak youtubePlayer] source in
             player?.session.discardAccountAudio()
             if source == .identityChange {
+                player?.expireQueuedMusicCommands()
                 youtubePlayer?.beginIntent()
             }
             if SettingsManager.shared.appExperience.includesVideo, youtubePlayer?.usesCookieFreeDataStore == false,

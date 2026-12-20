@@ -75,6 +75,45 @@ struct YouTubeWatchPlaybackLifecycleTests {
         #expect(self.player.surfaceLocation == .floating)
     }
 
+    enum BrowserFallback: CaseIterable {
+        case missingBrand, unconfirmed, changedOwner
+    }
+
+    @Test("Automatic primary fallback preserves a pending skip only for the original owner", arguments: BrowserFallback.allCases)
+    func browserFallback(reason: BrowserFallback) async throws {
+        let harness = PlayerHarness()
+        let saved = UserDefaults.standard.string(forKey: "selectedBrandId")
+        defer {
+            UserDefaults.standard.set(saved, forKey: "selectedBrandId")
+            harness.tearDown()
+        }
+        let webKit = MockWebKitManager()
+        let (_, accounts) = try await harness.verifiedPlayback(webKit: webKit, video: self.player)
+        let brand = MockUserAccountData.brandAccountWithSigninURL
+        let primary = MockUserAccountData.primaryAccount
+        UserDefaults.standard.set(brand.id, forKey: "selectedBrandId")
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [brand, MockUserAccountData.minimalAccount])
+        await accounts.fetchAccounts()
+        await accounts.waitForSessionPin()
+        let (gate, skip) = try await self.pendingSkip()
+        let profiles = reason == .missingBrand ? [primary] : [primary, brand]
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: profiles)
+        webKit.switchErrors = [SessionSwitchError.timedOut]
+        webKit.switchGate = { @MainActor in
+            let email = reason == .changedOwner ? "second@example.test" : "first@example.test"
+            harness.client.accountsListResponse = AccountsListResponse(googleEmail: email, accounts: [reason == .unconfirmed ? MockUserAccountData.minimalAccount : primary])
+        }
+        await accounts.fetchAccounts()
+        await accounts.waitForSessionPin()
+        #expect(accounts.currentAccount?.isPrimary == true)
+        #expect(self.player.usesCookieFreeDataStore == (reason == .unconfirmed))
+        #expect((accounts.currentFavoritesScopeID == nil) == (reason == .changedOwner))
+        await gate.open()
+        await skip.value
+        #expect(self.player.currentVideo?.videoId == (reason == .changedOwner ? self.video.videoId : "video-b"))
+        #expect(self.client.requestedWatchNextVideoIds == [self.video.videoId])
+    }
+
     enum AccountChange: CaseIterable {
         case owner, profile, guest
     }
@@ -156,7 +195,9 @@ struct YouTubeWatchPlaybackLifecycleTests {
         #expect(self.client.requestedWatchNextVideoIds == [self.video.videoId])
         #expect(!self.player.usesCookieFreeDataStore)
     }
+}
 
+extension YouTubeWatchPlaybackLifecycleTests {
     @Test("Initial presentation starts a new video inline")
     func initialPresentationStartsInline() {
         self.present()

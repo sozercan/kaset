@@ -280,18 +280,22 @@ extension PlayerService: PlayerServiceProtocol {
         await self.transport.play(videoId: videoId)
     }
 
-    func playPause() async {
+    func expireQueuedMusicCommands() {
         self.musicPlaybackIntentIssuedAt = Date().timeIntervalSince1970 * 1000
+    }
+
+    func playPause() async {
+        self.expireQueuedMusicCommands()
         await self.transport.playPause()
     }
 
     func pause() async {
-        self.musicPlaybackIntentIssuedAt = Date().timeIntervalSince1970 * 1000
+        self.expireQueuedMusicCommands()
         self.transport.pause()
     }
 
     func resume() async {
-        self.musicPlaybackIntentIssuedAt = Date().timeIntervalSince1970 * 1000
+        self.expireQueuedMusicCommands()
         self.transport.resume()
     }
 
@@ -329,12 +333,8 @@ extension PlayerService: PlayerServiceProtocol {
     }
 
     func reserveMusicPlaybackIntent() -> MusicPlaybackReservation {
-        let reservation = MusicPlaybackReservation(
-            intent: self.currentMusicPlaybackIntent,
-            queueMutation: self.queueContext,
-            queueEntryID: self.queueEntryIDOwningCurrentPlayback,
-            videoID: self.currentTrack?.videoId
-        )
+        let reservation = MusicPlaybackReservation(intent: self.currentMusicPlaybackIntent, queueMutation: self.queueContext,
+                                                   queueEntryID: self.queueEntryIDOwningCurrentPlayback, videoID: self.currentTrack?.videoId)
         self.reservationID = reservation.id
         return reservation
     }

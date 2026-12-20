@@ -118,7 +118,11 @@ struct RemoteMusicCommandIngressTests {
         let selected = UserAccount.from(name: "Primary", handle: nil, brandId: nil, thumbnailURL: nil, isSelected: true, signinURL: url)
         harness.client.accountsListResponse = AccountsListResponse(googleEmail: "second@example.test", accounts: [selected])
         var capturedAt = Self.now()
-        webKit.switchGate = { @MainActor in capturedAt = Self.now() }
+        webKit.switchGate = { @MainActor in
+            await NowPlayingManager.handleMusic(.pause, issuedAt: capturedAt, player: harness.player, usesSkipStyle: false)
+            #expect(harness.player.binding.wantsPlayback)
+            capturedAt = Self.now()
+        }
         try await accounts.switchAccount(to: primary)
         try #require(!harness.player.session.usesCookieFreeDataStore)
         await NowPlayingManager.handleMusic(.pause, issuedAt: capturedAt, player: harness.player, usesSkipStyle: false)
