@@ -317,7 +317,7 @@ extension YouTubePlayerService {
         return true
     }
 
-    private func beginIntent() {
+    func beginIntent() {
         self.playback.clock.beginLocal()
         self.cancelLookup()
     }

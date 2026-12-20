@@ -87,10 +87,13 @@ struct AppServices {
         youtubePlayer.playbackSession = player.session
         accounts.onVerificationLost = { [weak player, weak youtubePlayer] source in
             player?.session.discardAccountAudio()
+            if source == .identityChange {
+                youtubePlayer?.beginIntent()
+            }
             if SettingsManager.shared.appExperience.includesVideo, youtubePlayer?.usesCookieFreeDataStore == false,
                player?.session.usesCookieFreeDataStore == true, player?.authService?.isGuestModeEnabled == false
             {
-                youtubePlayer?.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: true, preservingIntent: source == .restoration)
+                youtubePlayer?.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: true, preservingIntent: true)
             }
         }
         accounts.onBrowserSessionReady = { [weak player, weak youtubePlayer] in

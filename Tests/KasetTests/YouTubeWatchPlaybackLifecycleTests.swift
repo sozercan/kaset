@@ -70,6 +70,48 @@ struct YouTubeWatchPlaybackLifecycleTests {
         #expect(self.player.surfaceLocation == .floating)
     }
 
+    @Test("An account change cancels the pending skip even when the video is already cookie-free", arguments: [false, true])
+    func cookieFreeAccountChange(manual: Bool) async throws {
+        let harness = PlayerHarness()
+        let saved = UserDefaults.standard.string(forKey: "selectedBrandId")
+        defer {
+            UserDefaults.standard.set(saved, forKey: "selectedBrandId")
+            harness.tearDown()
+        }
+        let webKit = MockWebKitManager()
+        let (_, accounts) = try await harness.verifiedPlayback(webKit: webKit, video: self.player)
+        let brand = MockUserAccountData.brandAccountWithSigninURL
+        let primary = UserAccount.from(name: "Primary", handle: nil, brandId: nil, thumbnailURL: nil, isSelected: false, signinURL: URL(string: "https://example.com/primary"))
+        UserDefaults.standard.set(brand.id, forKey: "selectedBrandId")
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [brand, primary])
+        await accounts.fetchAccounts()
+        await accounts.waitForSessionPin()
+        let client = MockYouTubeClient()
+        let gate = AsyncGate()
+        client.beforeWatchNextReturn = { _ in await gate.wait() }
+        client.watchNextData.related = [MockYouTubeClient.makeVideo(videoId: "video-b")]
+        self.player.youtubeClient = client
+        self.player.play(video: self.video, usesCookieFreeDataStore: true)
+        self.player.popOutToWindow()
+        let skip = Task { await self.player.skipForward() }
+        try #require(await eventually { client.getWatchNextCallCount == 1 })
+        webKit.switchGate = {
+            await gate.open()
+            await skip.value
+        }
+        if manual {
+            try await accounts.switchAccount(to: primary)
+        } else {
+            harness.client.accountsListResponse = AccountsListResponse(googleEmail: "second@example.test", accounts: [brand, primary])
+            await accounts.fetchAccounts()
+            await accounts.waitForSessionPin()
+        }
+        await gate.open()
+        await skip.value
+        #expect(self.player.currentVideo == self.video)
+        #expect(self.controller.cookieFreeStores == [true, false])
+    }
+
     @Test("Initial presentation starts a new video inline")
     func initialPresentationStartsInline() {
         self.present()
