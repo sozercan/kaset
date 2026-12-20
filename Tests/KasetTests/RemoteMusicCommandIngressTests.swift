@@ -130,6 +130,42 @@ struct RemoteMusicCommandIngressTests {
         #expect(harness.player.progress == 27)
     }
 
+    @Test("A pending Mix Next survives profile confirmation but cannot advance under another owner", arguments: [true, false])
+    func nextDuringConfirmation(sameOwner: Bool) async throws {
+        let harness = PlayerHarness()
+        let saved = UserDefaults.standard.string(forKey: "selectedBrandId")
+        defer {
+            UserDefaults.standard.set(saved, forKey: "selectedBrandId")
+            harness.tearDown()
+        }
+        let webKit = MockWebKitManager()
+        webKit.sapisidValue = "mock-session"
+        let auth = AuthService(webKitManager: webKit)
+        let accounts = AccountService(ytMusicClient: harness.client, authService: auth, webKitManager: webKit)
+        let video = YouTubePlayerService(playbackController: MockYouTubeWatchPlaybackController())
+        AppServices.bindPlayback(auth: auth, accounts: accounts, player: harness.player, youtubePlayer: video)
+        await auth.checkLoginStatus()
+        let primary = MockUserAccountData.minimalAccount
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [primary])
+        await accounts.fetchAccounts()
+        await accounts.waitForSessionPin()
+        let gate = await harness.playMixWithDelayedContinuation()
+        harness.confirm(progress: 27)
+        let next = Task { await harness.player.next() }
+        try #require(await eventually { harness.client.getMixQueueContinuationCallCount == 1 })
+        harness.client.accountsListResponse = AccountsListResponse(
+            googleEmail: sameOwner ? "first@example.test" : "second@example.test",
+            accounts: [sameOwner ? MockUserAccountData.primaryAccount : primary]
+        )
+        await accounts.fetchAccounts()
+        await accounts.waitForSessionPin()
+        await gate.open()
+        await next.value
+        #expect(harness.player.session.usesCookieFreeDataStore == !sameOwner)
+        #expect(harness.player.currentTrack?.videoId == (sameOwner ? "b" : "a"))
+        #expect(harness.player.queue.map(\.videoId) == (sameOwner ? ["a", "b"] : ["a"]))
+    }
+
     @Test("A command captured before a newer native intent is stale when delivered")
     func capturedCommandCannotSupersedeNewerIntent() async {
         let harness = PlayerHarness()

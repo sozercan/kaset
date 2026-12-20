@@ -161,13 +161,20 @@ final class PlaybackSessionStore {
         guard SettingsManager.shared.appExperience.includesMusic else { return }
         let player = self.player
         player.library.resetAccountSession(invalidatesLikeSession: invalidatesLikeSession, clearsActiveCache: false)
-        player.beginMusicPlaybackIntent(issuedAt: confirmingProfile ? player.musicPlaybackIntentIssuedAt : Date().timeIntervalSince1970 * 1000)
-        self.resetQueueContext()
+        if !confirmingProfile || player.transport.playNextIntent != player.currentMusicPlaybackIntent {
+            self.invalidateQueueWork(preservingCommandTime: confirmingProfile)
+        }
         player.playbackQueue.mapSongs(QueueSongMetadata.strippingAccountMetadata)
         player.currentTrack = player.currentTrack.map(QueueSongMetadata.strippingAccountMetadata)
         player.library.trackDidChange(player.currentTrack)
         self.save()
         self.reloadBoundTrack()
+    }
+
+    func invalidateQueueWork(preservingCommandTime: Bool = false) {
+        let issuedAt = preservingCommandTime ? self.player.musicPlaybackIntentIssuedAt : Date().timeIntervalSince1970 * 1000
+        self.player.beginMusicPlaybackIntent(issuedAt: issuedAt)
+        self.resetQueueContext()
     }
 
     func discardAccountAudio() {

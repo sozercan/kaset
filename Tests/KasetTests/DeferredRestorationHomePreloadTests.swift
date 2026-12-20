@@ -182,7 +182,7 @@ struct DeferredRestorationHomePreloadTests {
             auth.sessionExpired()
         }
         auth.completeLogin(sapisid: "mock-rotated")
-        try #require(await eventually { accounts.currentAccount?.isPrimary == true })
+        try #require(await eventually { accounts.currentAccount == (stillSelected ? primary : MockUserAccountData.selectedBrandAccount) })
         await accounts.waitForSessionPin()
         #expect(accounts.lastError != nil)
         #expect(accounts.verifiedAccountId == nil)

@@ -263,7 +263,8 @@ final class AccountService {
                 }
             }
         }
-        self.selection.select(browserAccount ?? fallback, isGuest: self.authService.isGuestModeEnabled, persists: browserAccount?.isSelected == true)
+        let selection = browserAccount ?? self.accounts.first(where: { $0.id == fallback.id }) ?? self.accounts.first
+        self.selection.select(selection, isGuest: self.authService.isGuestModeEnabled, persists: browserAccount?.isSelected == true)
         self.useBrowserSession(for: browserAccount, via: recovery)
     }
 

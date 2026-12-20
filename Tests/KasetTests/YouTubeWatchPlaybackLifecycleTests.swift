@@ -76,7 +76,7 @@ struct YouTubeWatchPlaybackLifecycleTests {
     }
 
     enum BrowserFallback: CaseIterable {
-        case missingBrand, unconfirmed, changedOwner
+        case missingBrand, unconfirmed, changedOwner, missingPrimary
     }
 
     @Test("Automatic primary fallback preserves a pending skip only for the original owner", arguments: BrowserFallback.allCases)
@@ -101,12 +101,13 @@ struct YouTubeWatchPlaybackLifecycleTests {
         webKit.switchErrors = [SessionSwitchError.timedOut]
         webKit.switchGate = { @MainActor in
             let email = reason == .changedOwner ? "second@example.test" : "first@example.test"
-            harness.client.accountsListResponse = AccountsListResponse(googleEmail: email, accounts: [reason == .unconfirmed ? MockUserAccountData.minimalAccount : primary])
+            let refreshed = reason == .unconfirmed ? MockUserAccountData.minimalAccount : primary
+            harness.client.accountsListResponse = AccountsListResponse(googleEmail: email, accounts: [reason == .missingPrimary ? brand : refreshed])
         }
         await accounts.fetchAccounts()
         await accounts.waitForSessionPin()
-        #expect(accounts.currentAccount?.isPrimary == true)
-        #expect(self.player.usesCookieFreeDataStore == (reason == .unconfirmed))
+        #expect(accounts.currentAccount == (reason == .missingPrimary ? brand : accounts.accounts.first(where: \.isPrimary)))
+        #expect(self.player.usesCookieFreeDataStore == (reason == .unconfirmed || reason == .missingPrimary))
         #expect((accounts.currentFavoritesScopeID == nil) == (reason == .changedOwner))
         await gate.open()
         await skip.value

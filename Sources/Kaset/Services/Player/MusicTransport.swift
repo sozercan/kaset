@@ -21,7 +21,7 @@ final class MusicTransport {
     var reportPlay: NativePlayReporter.Begin = { _ in nil }
     private var backStack: [UUID] = []
     private var metadataTask: Task<Void, Never>?
-    private var playNextIntent: MusicPlaybackIntent?
+    private(set) var playNextIntent: MusicPlaybackIntent?
 
     init(player: PlayerService) {
         self.player = player
@@ -226,6 +226,7 @@ extension MusicTransport {
         let player = self.player
         let intent = player.beginMusicPlaybackIntent()
         self.playNextIntent = intent
+        defer { self.playNextIntent = self.playNextIntent == intent ? nil : self.playNextIntent }
         if player.playbackQueue.isEmpty {
             guard player.currentEpisode == nil, let track = player.currentTrack,
                   await player.queueLoader.loadRadio(seed: track, intent: intent) else { return }
