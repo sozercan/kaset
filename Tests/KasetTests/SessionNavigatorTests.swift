@@ -132,6 +132,35 @@ struct SessionNavigatorTests {
         #expect(harness.player.session.usesCookieFreeDataStore == !confirmed)
     }
 
+    @Test("A confirmed primary choice after a failed Brand restore survives refresh", arguments: [false, true])
+    func reselectAfterFallback(confirmed: Bool) async throws {
+        let harness = PlayerHarness()
+        let webKit = MockWebKitManager()
+        let saved = UserDefaults.standard.string(forKey: "selectedBrandId")
+        defer {
+            UserDefaults.standard.set(saved, forKey: "selectedBrandId")
+            harness.tearDown()
+        }
+        let (auth, accounts) = try await harness.verifiedPlayback(webKit: webKit)
+        let primary = MockUserAccountData.primaryAccount
+        UserDefaults.standard.set(Self.brand.id, forKey: "selectedBrandId")
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [MockUserAccountData.minimalAccount, Self.brand])
+        webKit.switchErrors = [SessionSwitchError.timedOut]
+        auth.completeLogin(sapisid: "mock-rotated")
+        try #require(await eventually { accounts.currentAccount?.isPrimary == true })
+        await accounts.waitForSessionPin()
+        try #require(harness.player.session.usesCookieFreeDataStore)
+        if confirmed {
+            harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [primary, Self.brand])
+        }
+        try await accounts.switchAccount(to: primary)
+        #expect(harness.player.session.usesCookieFreeDataStore == !confirmed)
+        await accounts.fetchAccounts()
+        await accounts.waitForSessionPin()
+        #expect(accounts.currentAccount?.id == (confirmed ? primary.id : Self.brand.id))
+        #expect(!harness.player.session.usesCookieFreeDataStore)
+    }
+
     @Test("A new account choice supersedes both profile lookup and browser navigation", arguments: [false, true])
     func supersededSwitch(duringNavigation: Bool) async throws {
         let webKit = MockWebKitManager()

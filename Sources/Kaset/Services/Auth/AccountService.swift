@@ -122,6 +122,7 @@ final class AccountService {
                 let refreshed = await self.refreshed(account)
                 guard isCurrentSwitch() else { throw CancellationError() }
                 if let refreshed, refreshed.isPrimary, refreshed.signinURL == nil {
+                    self.selection.select(account, isGuest: self.authService.isGuestModeEnabled, persists: refreshed.isSelected)
                     self.useBrowserSession(for: refreshed)
                 }
                 account = refreshed ?? account
