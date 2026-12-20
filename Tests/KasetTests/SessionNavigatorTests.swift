@@ -178,6 +178,36 @@ struct SessionNavigatorTests {
 }
 
 extension SessionNavigatorTests {
+    @Test("An omitted selection keeps a verified Brand ahead of the first profile")
+    func omittedSelection() async throws {
+        let selected = UserAccount.from(
+            name: Self.brand.name, handle: Self.brand.handle, brandId: Self.brand.brandId, thumbnailURL: nil,
+            isSelected: true, signinURL: Self.brand.signinURL
+        )
+        let primary = MockUserAccountData.minimalAccount
+        let services = await AccountServiceTests.makeServices(accounts: [primary, selected])
+        defer { UserDefaults.standard.removeObject(forKey: "selectedBrandId") }
+        await services.fetchAndPin()
+        try #require(services.account.verifiedAccountId == Self.brand.id)
+        services.client.accountsListResponse = AccountsListResponse(googleEmail: "test@example.test", accounts: [primary, Self.brand])
+        await services.fetchAndPin()
+        #expect(services.account.currentAccount == Self.brand)
+        #expect(services.account.verifiedAccountId == Self.brand.id)
+        #expect(services.webKit.switchedBrandIds == [Self.brand.brandId])
+    }
+
+    @Test("An empty account list during primary reselection requires reauthentication")
+    func emptyReselection() async {
+        let primary = MockUserAccountData.primaryAccount
+        let services = await AccountServiceTests.makeServices(accounts: [primary])
+        defer { UserDefaults.standard.removeObject(forKey: "selectedBrandId") }
+        await services.fetchAndPin()
+        services.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [])
+        await #expect(throws: CancellationError.self) { try await services.account.switchAccount(to: primary) }
+        #expect(services.auth.needsReauth)
+        #expect(services.account.currentAccount == nil)
+    }
+
     enum PrimaryRecovery: CaseIterable {
         case confirmed, unselected, empty
     }

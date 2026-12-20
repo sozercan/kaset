@@ -180,14 +180,16 @@ final class AccountService {
         }
     }
 
+    private func validateAccounts(_ response: AccountsListResponse) -> Bool {
+        guard response.accounts.isEmpty else { return true }
+        self.authService.sessionExpired()
+        return false
+    }
+
     private func apply(_ response: AccountsListResponse, identity: UInt64) async {
-        guard !response.accounts.isEmpty else {
-            self.logger.warning("AccountService: 0 accounts returned, marking session as expired")
-            self.authService.sessionExpired()
-            return
-        }
+        guard self.validateAccounts(response) else { return }
         let sapisid = self.authService.state.sapisid
-        let next = self.selection.preferredAccount(in: response)
+        let next = self.selection.preferredAccount(in: response, verifiedID: self.verifiedAccountId)
         if self.selection.requiresBoundary(for: response, sapisid: sapisid, next: next) {
             await self.boundary?.drained()
             guard self.canApplyFetch(identity) else { return }
@@ -267,10 +269,7 @@ private extension AccountService {
             self.markIdentityVerified(nil, via: source)
             return
         }
-        guard !response.accounts.isEmpty else {
-            self.authService.sessionExpired()
-            return
-        }
+        guard self.validateAccounts(response) else { return }
         let preferred = self.selection.preferredAccount(in: response)
         let primary = response.accounts.first(where: \.isPrimary)
         let target = preferred?.isSelected == true ? preferred : primary ?? preferred
@@ -319,9 +318,9 @@ private extension AccountService {
     }
 
     func refreshSelection(_ account: UserAccount, isCurrent: () -> Bool) async throws -> UserAccount? {
-        guard let response = try? await self.ytMusicClient.fetchAccountsList(allowGuestMode: self.authService.isGuestModeEnabled),
-              let candidate = response.accounts.first(where: { $0.id == account.id }) else { return nil }
+        guard let response = try? await self.ytMusicClient.fetchAccountsList(allowGuestMode: self.authService.isGuestModeEnabled) else { return nil }
         guard isCurrent() else { throw CancellationError() }
+        guard self.validateAccounts(response), let candidate = response.accounts.first(where: { $0.id == account.id }) else { return nil }
         let sapisid = self.authService.state.sapisid
         if self.selection.requiresBoundary(for: response, sapisid: sapisid, next: candidate) {
             await self.boundary?.drained()

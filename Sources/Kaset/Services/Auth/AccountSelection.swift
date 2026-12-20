@@ -69,9 +69,12 @@ struct AccountSelection {
         UserDefaults.standard.removeObject(forKey: self.savedAccountKey)
     }
 
-    func preferredAccount(in response: AccountsListResponse) -> UserAccount? {
+    func preferredAccount(in response: AccountsListResponse, verifiedID: String? = nil) -> UserAccount? {
         let saved = UserDefaults.standard.string(forKey: Self.savedAccountKey)
-        return response.accounts.first { $0.id == saved } ?? response.selectedAccount ?? response.accounts.first
+        return response.accounts.first { $0.id == saved }
+            ?? response.selectedAccount
+            ?? response.accounts.first { $0.id == verifiedID }
+            ?? response.accounts.first
     }
 
     func requiresBoundary(for response: AccountsListResponse, sapisid: String?, next: UserAccount?) -> Bool {
