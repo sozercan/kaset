@@ -132,8 +132,12 @@ struct SessionNavigatorTests {
         #expect(harness.player.session.usesCookieFreeDataStore == !confirmed)
     }
 
-    @Test("A confirmed primary choice after a failed Brand restore survives refresh", arguments: [false, true], [false, true])
-    func reselectAfterFallback(confirmed: Bool, expiredURL: Bool) async throws {
+    enum PrimaryLookup: CaseIterable {
+        case confirmed, unselected, missing, timedOut
+    }
+
+    @Test("A confirmed primary choice after a failed Brand restore survives refresh", arguments: PrimaryLookup.allCases, [false, true])
+    func reselectAfterFallback(lookup: PrimaryLookup, expiredURL: Bool) async throws {
         let harness = PlayerHarness()
         let webKit = MockWebKitManager()
         let saved = UserDefaults.standard.string(forKey: "selectedBrandId")
@@ -154,14 +158,18 @@ struct SessionNavigatorTests {
         try #require(await eventually { accounts.currentAccount?.isPrimary == true })
         await accounts.waitForSessionPin()
         try #require(harness.player.session.usesCookieFreeDataStore)
+        let confirmed = lookup == .confirmed
         let fresh = confirmed ? primary : MockUserAccountData.minimalAccount
-        harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [fresh, Self.brand])
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: lookup == .missing ? [Self.brand] : [fresh, Self.brand])
+        harness.client.shouldThrowError = lookup == .timedOut ? URLError(.timedOut) : nil
         let navigations = webKit.switchedBrandIds
         try await accounts.switchAccount(to: primary)
         #expect(webKit.switchedBrandIds == navigations)
         #expect(accounts.verifiedAccountId == nil)
         #expect(harness.player.session.usesCookieFreeDataStore == !confirmed)
         webKit.switchErrors = []
+        harness.client.shouldThrowError = nil
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [fresh, Self.brand])
         await accounts.fetchAccounts()
         await accounts.waitForSessionPin()
         #expect(accounts.currentAccount?.id == (confirmed ? primary.id : Self.brand.id))

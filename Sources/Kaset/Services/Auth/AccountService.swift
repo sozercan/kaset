@@ -118,20 +118,20 @@ final class AccountService {
         await self.navigator.waitForCancellation()
         guard isCurrentSwitch() else { throw CancellationError() }
         if account.id == current?.id {
-            if self.verifiedAccountId != account.id, account.isPrimary || account.signinURL == nil {
-                let refreshed = await self.refreshed(account)
-                guard isCurrentSwitch() else { throw CancellationError() }
-                if let refreshed, refreshed.isPrimary, refreshed.signinURL == nil {
-                    self.selection.select(account, isGuest: self.authService.isGuestModeEnabled, persists: refreshed.isSelected)
-                    self.useBrowserSession(for: refreshed)
-                }
-                account = refreshed ?? account
+            let unverified = self.verifiedAccountId != account.id
+            let needsRefresh = unverified && (account.isPrimary || account.signinURL == nil)
+            let candidate = needsRefresh ? await self.refreshed(account) : account
+            guard isCurrentSwitch() else { throw CancellationError() }
+            if let candidate, unverified, candidate.isPrimary, candidate.signinURL == nil {
+                self.selection.select(account, isGuest: self.authService.isGuestModeEnabled, persists: candidate.isSelected)
+                self.useBrowserSession(for: candidate)
             }
-            guard self.navigator.isEnabled, account.signinURL != nil, self.verifiedAccountId != account.id else {
+            guard let candidate, unverified, self.navigator.isEnabled, candidate.signinURL != nil else {
                 self.switchInFlight = nil
                 await self.authService.exitGuestMode(activeAccountID: account.id)
                 return
             }
+            account = candidate
         }
         try await self.performSwitch(to: account, from: current, interrupted: interrupted, isCurrentSwitch: isCurrentSwitch)
     }
