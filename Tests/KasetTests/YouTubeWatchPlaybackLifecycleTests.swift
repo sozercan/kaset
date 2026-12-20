@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import Kaset
 
@@ -13,6 +14,60 @@ struct YouTubeWatchPlaybackLifecycleTests {
             playbackController: self.controller,
             shouldPopOutOnNavigateAway: { true }
         )
+    }
+
+    @Test("Music pauses a replay even before the video reports ready media")
+    func musicDuringReplay() throws {
+        let harness = PlayerHarness()
+        defer { harness.tearDown() }
+        let arbiter = PlaybackArbiter(playerService: harness.player, youtubePlayerService: self.player)
+        self.player.play(video: self.video)
+        self.player.playback.update(playbackSample(self.video.videoId))
+        try #require(self.player.playback.end(videoId: self.video.videoId, eventIssuedAt: nil))
+        self.player.playback.update(playbackSample(self.video.videoId, ready: false))
+        try #require(self.player.isPlaying && !self.player.playback.intent.wantsPlayback)
+        arbiter.musicDidStartPlaying()
+        #expect(self.controller.count("pause") == 1)
+        self.player.playback.update(playbackSample(self.video.videoId))
+        #expect(!self.player.isPlaying && !arbiter.routesMediaKeysToVideo)
+    }
+
+    @Test("Refreshing the signed-in Brand profile keeps a floating video's pending skip", arguments: [false, true])
+    func signedInRefresh(fallback: Bool) async throws {
+        let harness = PlayerHarness()
+        let saved = UserDefaults.standard.string(forKey: "selectedBrandId")
+        defer {
+            UserDefaults.standard.set(saved, forKey: "selectedBrandId")
+            harness.tearDown()
+        }
+        let webKit = MockWebKitManager()
+        let (_, accounts) = try await harness.verifiedPlayback(webKit: webKit, video: self.player)
+        let brand = MockUserAccountData.brandAccountWithSigninURL
+        UserDefaults.standard.set(brand.id, forKey: "selectedBrandId")
+        let primary = UserAccount.from(name: "Primary", handle: nil, brandId: nil, thumbnailURL: nil, isSelected: true, signinURL: URL(string: "https://example.com/primary"))
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [primary, brand])
+        if fallback {
+            webKit.switchErrors = [SessionSwitchError.timedOut]
+        }
+        let client = MockYouTubeClient()
+        let gate = AsyncGate()
+        client.beforeWatchNextReturn = { _ in await gate.wait() }
+        client.watchNextData.related = [MockYouTubeClient.makeVideo(videoId: "video-b")]
+        self.player.youtubeClient = client
+        self.player.play(video: self.video)
+        self.player.playback.update(playbackSample(self.video.videoId))
+        self.player.popOutToWindow()
+        let skip = Task { await self.player.skipForward() }
+        try #require(await eventually { client.getWatchNextCallCount == 1 })
+        await accounts.fetchAccounts()
+        await accounts.waitForSessionPin()
+        #expect(accounts.verifiedAccountId == (fallback ? primary.id : brand.id))
+        #expect(self.controller.cookieFreeStores == [false, true, false])
+        await gate.open()
+        await skip.value
+        #expect(self.player.currentVideo?.videoId == "video-b")
+        #expect(client.requestedWatchNextVideoIds == [self.video.videoId])
+        #expect(self.player.surfaceLocation == .floating)
     }
 
     @Test("Initial presentation starts a new video inline")

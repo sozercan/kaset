@@ -341,13 +341,13 @@ extension YouTubePlayerServiceTests {
         case .pageChange: self.sut.playback.update(playbackSample("b"))
         case .returnBeforeConfirmation, .returnAfterConfirmation:
             if interruption == .returnAfterConfirmation {
-                self.sut.confirmBrowserSession()
+                self.sut.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: false, preservingIntent: true)
             }
             self.sut.playback.update(playbackSample("b"))
             self.sut.playback.update(playbackSample("a"))
         }
         if interruption != .returnAfterConfirmation {
-            self.sut.confirmBrowserSession()
+            self.sut.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: false, preservingIntent: true)
         }
         await gate.open()
         await skip.value

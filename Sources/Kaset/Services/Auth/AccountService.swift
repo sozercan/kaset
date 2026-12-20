@@ -6,12 +6,12 @@ import Observation
 @dynamicMemberLookup
 final class AccountService {
     enum VerificationSource {
-        case restoration, accountSwitch
+        case restoration, identityChange
     }
 
     private(set) var verifiedAccountId: String?
 
-    @ObservationIgnored var onVerificationLost: (@MainActor () -> Void)?
+    @ObservationIgnored var onVerificationLost: (@MainActor (VerificationSource) -> Void)?
     @ObservationIgnored var onBrowserSessionReady: (@MainActor () -> Void)?
     @ObservationIgnored var onIdentityVerified: (@MainActor (String, VerificationSource) -> Void)?
     private(set) var verifiedIdentitySequence = 0
@@ -51,7 +51,7 @@ final class AccountService {
             let personal = self.authService.hasPersonalAccount
             guard identityChanged || personal != previous.hasPersonalAccount else { return }
             if previous.hasPersonalAccount || (personal && self.verifiedAccountId == nil) {
-                self.onVerificationLost?()
+                self.onVerificationLost?(.identityChange)
             }
             if personal, self.verifiedAccountId == nil, previous != .initializing {
                 Task { await self.fetchAccounts() }
@@ -208,7 +208,7 @@ final class AccountService {
         let changedScope = self.currentAccountScopeID != previousScope && (previousScope != nil || next?.isSelected == false)
         let differentSelection = response.selectedAccount.map { $0.id != next?.id } ?? false
         if changedScope || differentSelection {
-            self.markIdentityVerified(nil)
+            self.markIdentityVerified(nil, via: changedScope && previousScope != nil ? .identityChange : .restoration)
         }
         self.logger.info("AccountService: Fetched \(response.accounts.count) accounts (brandId=\(next?.brandId ?? "primary"))")
         if let next, self.verifiedAccountId != next.id, self.navigator.isEnabled {
@@ -335,14 +335,14 @@ private extension AccountService {
         return response?.accounts.first { $0.id == account.id }
     }
 
-    func markIdentityVerified(_ accountID: String?, via source: VerificationSource = .accountSwitch) {
+    func markIdentityVerified(_ accountID: String?, via source: VerificationSource = .identityChange) {
         self.verifiedAccountId = accountID
         self.verifiedIdentitySequence = Int.random(in: 1 ... .max)
         guard self.authService.hasPersonalAccount else { return }
         if let accountID {
             self.onIdentityVerified?(accountID, source)
         } else {
-            self.onVerificationLost?()
+            self.onVerificationLost?(source)
         }
     }
 }

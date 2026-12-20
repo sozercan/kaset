@@ -271,7 +271,7 @@ extension AccountServiceTests {
         await services.fetchAndPin()
         try #require(services.account.verifiedAccountId == Self.brand.id)
         var losses = 0
-        services.account.onVerificationLost = { losses += 1 }
+        services.account.onVerificationLost = { _ in losses += 1 }
         await services.account.fetchAccounts()
         #expect(losses == 0)
         services.client.accountsListResponse = otherProfileSelected

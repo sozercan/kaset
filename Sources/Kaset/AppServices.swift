@@ -85,27 +85,24 @@ struct AppServices {
     static func bindPlayback(auth: AuthService, accounts: AccountService, player: PlayerService, youtubePlayer: YouTubePlayerService) {
         player.setAuthService(auth)
         youtubePlayer.playbackSession = player.session
-        accounts.onVerificationLost = { [weak player, weak youtubePlayer] in
+        accounts.onVerificationLost = { [weak player, weak youtubePlayer] source in
             player?.session.discardAccountAudio()
             if SettingsManager.shared.appExperience.includesVideo, youtubePlayer?.usesCookieFreeDataStore == false,
                player?.session.usesCookieFreeDataStore == true, player?.authService?.isGuestModeEnabled == false
             {
-                youtubePlayer?.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: true)
+                youtubePlayer?.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: true, preservingIntent: source == .restoration)
             }
         }
         accounts.onBrowserSessionReady = { [weak player, weak youtubePlayer] in
             guard let player, player.session.usesCookieFreeDataStore else { return }
             player.session.reloadCurrentTrackForAuthDataStoreChange(confirmingProfile: true)
             guard SettingsManager.shared.appExperience.includesVideo, youtubePlayer?.usesCookieFreeDataStore == true else { return }
-            youtubePlayer?.confirmBrowserSession()
+            youtubePlayer?.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: false, preservingIntent: true)
         }
         accounts.onIdentityVerified = { [weak accounts, weak player, weak youtubePlayer] verifiedID, source in
             player?.session.reloadCurrentTrackForIdentitySwitch(invalidatesLikeSession: accounts?.currentAccount?.id != verifiedID, confirmingProfile: source == .restoration)
             guard SettingsManager.shared.appExperience.includesVideo, let youtubePlayer, youtubePlayer.currentVideo != nil else { return }
-            switch source {
-            case .restoration: youtubePlayer.confirmBrowserSession()
-            case .accountSwitch: youtubePlayer.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: false)
-            }
+            youtubePlayer.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: false, preservingIntent: source == .restoration)
         }
         auth.onSessionChange = { [weak player, weak youtubePlayer] change in
             switch change {
