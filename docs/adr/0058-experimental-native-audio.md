@@ -84,8 +84,9 @@ playback under the selected account and keeps paused tracks paused, even
 when returning to an already verified account. Explicit sign-out clears
 both players, the saved queue, the saved profile and pending video requests.
 
-After session expiry, playback stays cookie-free until Kaset confirms the
-selected profile. If account discovery fails after login, the sidebar keeps
+At startup and after session expiry, playback stays cookie-free until Kaset
+confirms the selected profile. Restoring cookies alone does not confirm a
+saved Brand account. If account discovery fails after login, the sidebar keeps
 the retry button available after the error message disappears. When the
 server confirms the primary profile is selected, WebKit can use the signed-in
 store even if the profile has no sign-in URL. Native account audio still

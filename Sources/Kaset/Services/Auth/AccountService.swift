@@ -47,10 +47,11 @@ final class AccountService {
             if previous.hasPersonalAccount, identityChanged || !self.authService.hasPersonalAccount {
                 self.onVerificationLost?()
             }
-            if self.authService.hasPersonalAccount, identityChanged || !previous.hasPersonalAccount, previous != .initializing, self.verifiedAccountId == nil {
-                if previous.isGuestModeEnabled {
-                    self.onVerificationLost?()
-                }
+            guard self.authService.hasPersonalAccount, identityChanged || !previous.hasPersonalAccount, self.verifiedAccountId == nil else { return }
+            if previous == .initializing || previous == .restoreUnavailable || previous.isGuestModeEnabled {
+                self.onVerificationLost?()
+            }
+            if previous != .initializing {
                 Task { await self.fetchAccounts() }
             }
         }

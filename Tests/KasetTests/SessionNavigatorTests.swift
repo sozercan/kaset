@@ -1,11 +1,70 @@
 import Foundation
 import Testing
+import WebKit
 @testable import Kaset
 
 @Suite(.serialized, .tags(.service))
 @MainActor
 struct SessionNavigatorTests {
     private static let brand = MockUserAccountData.brandAccountWithSigninURL
+
+    @Test("Cold-start fallback stays cookie-free through failed discovery until the saved Brand or primary is confirmed", arguments: [false, true])
+    func coldStartFallback(brandAvailable: Bool) async throws {
+        let harness = PlayerHarness()
+        let player = harness.player
+        let webKit = MockWebKitManager()
+        webKit.sapisidValue = "mock-session"
+        let auth = AuthService(webKitManager: webKit)
+        let accounts = AccountService(ytMusicClient: harness.client, authService: auth, webKitManager: webKit)
+        let controller = MockYouTubeWatchPlaybackController()
+        let video = YouTubePlayerService(playbackController: controller)
+        let manager = WebKitManager.makeTestInstance()
+        let browser = SingletonPlayerWebView()
+        let saved = UserDefaults.standard.string(forKey: "selectedBrandId")
+        defer {
+            UserDefaults.standard.set(saved, forKey: "selectedBrandId")
+            player.transport.stop()
+            browser.tearDown()
+            harness.tearDown()
+        }
+        let primary = MockUserAccountData.primaryAccount
+        UserDefaults.standard.set(Self.brand.id, forKey: "selectedBrandId")
+        var sharedLoads: [Bool] = []
+        browser.loadRequest = { view, _ in sharedLoads.append(view.configuration.websiteDataStore === manager.dataStore) }
+        browser.bind(player: player, webKitManager: manager)
+        player.webPlayer = browser
+        AppServices.bindPlayback(auth: auth, accounts: accounts, player: player, youtubePlayer: video)
+        #expect(player.session.usesCookieFreeDataStore)
+        await auth.checkLoginStatus()
+        try #require(auth.hasPersonalAccount)
+        player.transport.nativeQuality = { .auto }
+        player.transport.resolveAudio = { _, _ in throw YTMusicError.notAuthenticated }
+        player.transport.start(.init(song: TestFixtures.makeSong(id: "a"), entryID: nil, episode: nil), at: 12)
+        try #require(await eventually { !sharedLoads.isEmpty })
+        #expect(sharedLoads == [false])
+        harness.confirm(progress: 12)
+        video.play(video: MockYouTubeClient.makeVideo())
+        #expect(controller.cookieFreeStores == [true])
+        try await Self.retryColdStart(harness, accounts: accounts, webKit: webKit, profiles: brandAvailable ? [primary, Self.brand] : [primary])
+        #expect(accounts.verifiedAccountId == (brandAvailable ? Self.brand.id : nil))
+        #expect(await eventually { sharedLoads == [false, true] })
+        #expect(harness.load?.startAt == 12)
+        #expect(controller.cookieFreeStores == [true, false])
+    }
+
+    private static func retryColdStart(_ harness: PlayerHarness, accounts: AccountService, webKit: MockWebKitManager, profiles: [UserAccount]) async throws {
+        harness.client.shouldThrowError = URLError(.timedOut)
+        await accounts.fetchAccounts()
+        try #require(accounts.accountResolutionFailed)
+        #expect(harness.player.session.usesCookieFreeDataStore)
+        harness.client.shouldThrowError = nil
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: profiles)
+        webKit.switchGate = { @MainActor in
+            #expect(harness.player.session.usesCookieFreeDataStore)
+        }
+        await accounts.fetchAccounts()
+        await accounts.waitForSessionPin()
+    }
 
     @Test("A stale account list cannot revoke a completed manual switch")
     func staleListAfterSwitch() async throws {
