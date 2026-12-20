@@ -123,7 +123,7 @@ struct DiscoveryTests {
     }
 
     @Test("Request validation rejects mutations, forms, and coerced scalars")
-    func requestValidation() throws {
+    func requestValidation() {
         typealias Request = (String, [String: JSON])
         let mutations: [Request] = [
             ("feedback", ["videoId": "test-video"]), ("playlist/create", ["videoId": "test-video"]), ("get_answer", ["videoId": "test-video"]),
