@@ -44,31 +44,38 @@ struct GuestModePlaybackTests {
         #expect(controller.loads.last?.resumeAt == 32)
     }
 
-    @Test("Music and new videos stay cookie-free through startup cleanup until profile confirmation")
-    func startupCleanupRecovery() async throws {
+    @Test("Music and new videos stay cookie-free after cleanup until profile confirmation", arguments: [false, true])
+    func startupCleanupRecovery(cancelLogin: Bool) async throws {
         defer { self.harness.tearDown() }
         let webKit = MockWebKitManager()
-        webKit.waitForInitialCookieRestoreResult = .failed
+        webKit.waitForInitialCookieRestoreResult = cancelLogin ? .ready : .failed
         let auth = AuthService(webKitManager: webKit)
         let accounts = AccountService(ytMusicClient: self.harness.client, authService: auth, webKitManager: webKit)
         let controller = MockYouTubeWatchPlaybackController()
         let video = YouTubePlayerService(playbackController: controller)
-        let player = self.harness.player
-        AppServices.bindPlayback(auth: auth, accounts: accounts, player: player, youtubePlayer: video)
+        AppServices.bindPlayback(auth: auth, accounts: accounts, player: self.harness.player, youtubePlayer: video)
         await auth.checkLoginStatus()
-        try #require(auth.loginCleanupRequired)
-        await player.playQueue(PlayerHarness.songs("a"), startingAt: 0)
+        if cancelLogin {
+            auth.startLogin()
+            try #require(await auth.prepareLogin())
+            webKit.cancelLoginResult = false
+            webKit.clearAllDataResult = false
+            auth.cancelLoginIfNeeded()
+        }
+        try #require(await eventually { auth.loginCleanupRequired })
+        webKit.clearAllDataResult = true
+        await self.harness.player.playQueue(PlayerHarness.songs("a"), startingAt: 0)
         self.harness.confirm(progress: 15)
         self.harness.web.reset()
         webKit.waitForInitialCookieRestoreResult = .ready
         await auth.retryRecovery()
-        #expect(player.session.usesCookieFreeDataStore)
+        #expect(self.harness.player.session.usesCookieFreeDataStore)
         self.harness.client.shouldThrowError = URLError(.timedOut)
         auth.startLogin()
         try #require(await auth.prepareLogin())
         await auth.completeLoginIfReady()
         try #require(await eventually { !accounts.isLoading && accounts.lastErrorWasFetch })
-        #expect(player.session.usesCookieFreeDataStore)
+        #expect(self.harness.player.session.usesCookieFreeDataStore)
         #expect(!self.harness.web.calls.contains(.rebuild(cookieFree: false)))
         video.play(video: MockYouTubeClient.makeVideo(), usesCookieFreeDataStore: auth.shouldUseCookieFreePlaybackDataStore)
         #expect(controller.cookieFreeStores == [true])
@@ -76,9 +83,25 @@ struct GuestModePlaybackTests {
         self.harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [MockUserAccountData.primaryAccount])
         await accounts.fetchAccounts()
         await accounts.waitForSessionPin()
-        #expect(!player.session.usesCookieFreeDataStore)
+        #expect(!self.harness.player.session.usesCookieFreeDataStore)
         #expect(controller.cookieFreeStores == [true, false])
         #expect(self.harness.load?.startAt == 15)
+    }
+
+    @Test("Video queue navigation stays cookie-free while the browser profile is unconfirmed")
+    func videoQueueRecovery() async throws {
+        defer { self.harness.tearDown() }
+        let controller = MockYouTubeWatchPlaybackController()
+        let video = YouTubePlayerService(playbackController: controller)
+        let (auth, accounts) = try await self.harness.verifiedPlayback(video: video)
+        video.play(video: MockYouTubeClient.makeVideo(videoId: "a"))
+        video.setUpNext([MockYouTubeClient.makeVideo(videoId: "b")])
+        auth.sessionExpired()
+        try #require(accounts.verifiedAccountId == nil && self.harness.player.session.usesCookieFreeDataStore)
+        await video.skipForward()
+        #expect(video.currentVideo?.videoId == "b" && controller.cookieFreeStores.last == true)
+        video.skipBackward()
+        #expect(video.currentVideo?.videoId == "a" && controller.cookieFreeStores.last == true)
     }
 
     @Test("Unconfirmed Guest Mode exits keep WebKit isolated until the primary is selected", arguments: [false, true], [false, true])

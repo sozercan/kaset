@@ -67,6 +67,9 @@ final class YouTubePlayerService {
         self.playback.willStart = { [weak self] in self?.playbackWillStart?() }
         self.playback.prepare = { [weak self, weak webKitManager] in
             guard let self, let webKitManager else { return }
+            if self.playbackSession?.usesCookieFreeDataStore == true {
+                self.usesCookieFreeDataStore = true
+            }
             controller.prepare(webKitManager: webKitManager, playerService: self, usesCookieFreeDataStore: self.usesCookieFreeDataStore)
         }
     }
