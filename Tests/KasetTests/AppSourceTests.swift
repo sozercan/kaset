@@ -130,6 +130,27 @@ struct AppSourceTests {
         #expect(player.progress == 47)
     }
 
+    @Test("Clearing a disabled music queue on session expiry keeps WebKit cookie-free until login")
+    func expiredScopeWhileMusicDisabled() async throws {
+        let harness = PlayerHarness()
+        defer { harness.tearDown() }
+        let (auth, accounts) = try await harness.verifiedPlayback()
+        let session = harness.player.session
+        await harness.player.playQueue(PlayerHarness.songs("a"), startingAt: 0)
+        session.tearDownForExperienceChange()
+        auth.sessionExpired()
+        #expect(accounts.currentAccountScopeID == nil)
+        session.clearPlaybackForSignOut()
+        session.preservesSavedSessionWhileDisabled = true
+        session.resumeAfterExperienceChange()
+        #expect(session.usesCookieFreeDataStore)
+        #expect(harness.player.queue.isEmpty)
+
+        auth.completeLogin(sapisid: "mock-restored")
+        try #require(await eventually { accounts.verifiedAccountId != nil })
+        #expect(!session.usesCookieFreeDataStore)
+    }
+
     @Test("Tearing down for experience change preserves saved queue and latest progress across repeated empty saves")
     func experienceTeardownPreservesSavedSessionAcrossRepeatedSaves() {
         let player = PlayerService()

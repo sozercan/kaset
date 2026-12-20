@@ -324,7 +324,6 @@ private extension PlaybackSessionStore {
         self.suppressNextEmptyPersistence = !persistEmptyQueue
         player.playbackQueue = PlaybackQueue()
         if persistEmptyQueue {
-            self.recoveringAsGuest = false
             self.save()
         }
     }
