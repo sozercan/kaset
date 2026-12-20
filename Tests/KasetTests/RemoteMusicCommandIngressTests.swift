@@ -130,8 +130,8 @@ struct RemoteMusicCommandIngressTests {
         #expect(harness.player.progress == 27)
     }
 
-    @Test("A pending Mix Next survives profile confirmation but cannot advance under another owner", arguments: [true, false])
-    func nextDuringConfirmation(sameOwner: Bool) async throws {
+    @Test("A pending Mix Next survives profile confirmation but cannot advance under another owner", arguments: [true, false], [true, false])
+    func nextDuringConfirmation(sameOwner: Bool, queued: Bool) async throws {
         let harness = PlayerHarness()
         let saved = UserDefaults.standard.string(forKey: "selectedBrandId")
         defer {
@@ -151,8 +151,11 @@ struct RemoteMusicCommandIngressTests {
         await accounts.waitForSessionPin()
         let gate = await harness.playMixWithDelayedContinuation()
         harness.confirm(progress: 27)
-        let next = Task { await harness.player.next() }
-        try #require(await eventually { harness.client.getMixQueueContinuationCallCount == 1 })
+        let issued = Self.now()
+        let next = queued ? nil : Task { await harness.player.next() }
+        if !queued {
+            try #require(await eventually { harness.client.getMixQueueContinuationCallCount == 1 })
+        }
         harness.client.accountsListResponse = AccountsListResponse(
             googleEmail: sameOwner ? "first@example.test" : "second@example.test",
             accounts: [sameOwner ? MockUserAccountData.primaryAccount : primary]
@@ -160,7 +163,11 @@ struct RemoteMusicCommandIngressTests {
         await accounts.fetchAccounts()
         await accounts.waitForSessionPin()
         await gate.open()
-        await next.value
+        if queued {
+            await NowPlayingManager.handleMusic(.nextPrevious(direction: .forward), issuedAt: issued, player: harness.player, usesSkipStyle: false)
+        }
+        await next?.value
+        #expect(harness.client.getMixQueueContinuationCallCount == (queued && !sameOwner ? 0 : 1))
         #expect(harness.player.session.usesCookieFreeDataStore == !sameOwner)
         #expect(harness.player.currentTrack?.videoId == (sameOwner ? "b" : "a"))
         #expect(harness.player.queue.map(\.videoId) == (sameOwner ? ["a", "b"] : ["a"]))

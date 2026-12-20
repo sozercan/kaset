@@ -250,20 +250,20 @@ final class AccountService {
             return
         }
         var recovery = source
-        var browserAccount: UserAccount?
-        if fallback.isPrimary, fallback.signinURL == nil {
-            browserAccount = fallback
-            if account.signinURL != nil {
-                let response = try? await self.ytMusicClient.fetchAccountsList()
-                guard self.isCurrent(identity, account: account) else { return }
-                browserAccount = response?.accounts.first(where: \.isPrimary)
-                if let response, self.selection.load(response, identity: identity, sapisid: self.authService.state.sapisid) {
+        var selection: UserAccount? = fallback
+        var browserAccount = fallback.isPrimary ? fallback : nil
+        if fallback.isPrimary, account.signinURL != nil || fallback.signinURL != nil {
+            let response = try? await self.ytMusicClient.fetchAccountsList()
+            guard self.isCurrent(identity, account: account) else { return }
+            browserAccount = response?.accounts.first(where: \.isPrimary)
+            if let response {
+                selection = browserAccount ?? self.selection.preferredAccount(in: response)
+                if self.selection.load(response, identity: identity, sapisid: self.authService.state.sapisid) {
                     recovery = .identityChange
                     self.markIdentityVerified(nil, via: recovery)
                 }
             }
         }
-        let selection = browserAccount ?? self.accounts.first(where: { $0.id == fallback.id }) ?? self.accounts.first
         self.selection.select(selection, isGuest: self.authService.isGuestModeEnabled, persists: browserAccount?.isSelected == true)
         self.useBrowserSession(for: browserAccount, via: recovery)
     }
