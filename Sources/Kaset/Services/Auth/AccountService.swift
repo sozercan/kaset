@@ -288,13 +288,16 @@ private extension AccountService {
         let navigated = navigated && self.navigator.isEnabled
         var restored = previous
         if navigated, let previous {
-            let refreshed = await self.refreshed(previous) ?? previous
+            let refreshed = await self.refreshed(previous)
             guard isCurrent() else { return }
-            let verified = await self.navigator.attempt(refreshed)
+            let fallback = refreshed ?? previous
+            let verified = await self.navigator.attempt(fallback)
             guard isCurrent() else { return }
-            restored = refreshed
+            restored = fallback
             if verified {
-                self.markIdentityVerified(refreshed.id)
+                self.markIdentityVerified(fallback.id)
+            } else if let refreshed, refreshed.isPrimary, refreshed.signinURL == nil {
+                self.useBrowserSession(for: refreshed)
             }
         }
         self.selection.select(restored, isGuest: self.authService.isGuestModeEnabled, persists: false)

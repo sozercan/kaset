@@ -109,15 +109,15 @@ final class AccountServiceTests {
     @Test func failedSwitchRollsBackToPreviousAccount() async {
         let services = await Self.makeServices(accounts: [Self.primary, Self.brand])
         await services.account.fetchAccounts()
+        await services.account.waitForSessionPin()
+        var restoredAt: Int?
+        services.account.onBrowserSessionReady = { [client = services.client] in restoredAt = restoredAt ?? client.fetchAccountsListCallCount }
         services.webKit.switchErrors = [SessionSwitchError.timedOut]
+        await #expect(throws: SessionSwitchError.self) { try await services.account.switchAccount(to: Self.brand) }
 
-        await #expect(throws: SessionSwitchError.self) {
-            try await services.account.switchAccount(to: Self.brand)
-        }
-
+        #expect(restoredAt == 2 && services.account.verifiedAccountId == nil)
         #expect(services.account.currentAccount == Self.primary)
-        #expect(services.account.lastError != nil)
-        #expect(!services.account.lastErrorWasFetch)
+        #expect(services.account.lastError != nil && !services.account.lastErrorWasFetch)
         #expect(UserDefaults.standard.string(forKey: "selectedBrandId") == nil)
     }
 
