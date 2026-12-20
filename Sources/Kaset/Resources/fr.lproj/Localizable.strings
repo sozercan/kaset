@@ -741,7 +741,6 @@
 "Linear Crossfade" = "Fondu enchaîné linéaire";
 "Smooth Crossfade" = "Fondu enchaîné progressif";
 "Crossfade Duration" = "Durée du fondu";
-"Native Audio (Experimental)" = "Audio natif (expérimental)";
 "Plays AAC at up to 256 kbps for Premium accounts and up to 128 kbps otherwise. Plays are added to your YouTube history when you are signed in. The equalizer and unsupported tracks use WebKit." = "Lit les flux AAC jusqu’à 256 kbps pour les comptes Premium et jusqu’à 128 kbps pour les autres. Si vous êtes connecté, vos écoutes sont ajoutées à votre historique YouTube. WebKit prend le relais si l’égaliseur est activé ou si le titre est incompatible.";
 "Playback Details" = "Détails de lecture";
 "Playback engine" = "Moteur de lecture";

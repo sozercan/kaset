@@ -1,19 +1,22 @@
-# ADR-0058: Experimental native music playback
+# ADR-0058: Native music playback by default
 
 ## Status
 
-Experimental. Extends [ADR-0035](0035-gapless-playback-native-queue.md) for direct AAC streams.
+Accepted. Extends [ADR-0035](0035-gapless-playback-native-queue.md) for direct AAC streams.
 
 ## Context
 
-Kaset normally plays music through the YouTube Music web player. Direct AAC streams
-can also play in AVFoundation. We want to evaluate startup, seeking and transitions
-without changing the default or depending on a separate media runtime.
+AVFoundation can play compatible AAC streams and prepare the next track for
+gapless playback or crossfade. Some tracks and features still require the
+YouTube Music web player.
 
 ## Decision
 
-Enable **Native Audio (Experimental)** in Settings → Music → Audio. WebKit remains
-the default. During playback, open **Playback Details** from the waveform or globe
+Kaset uses AVFoundation by default for eligible music and switches to WebKit
+automatically when needed. Settings → Music → Audio controls playback quality
+and track transitions. Kaset ignores the old Native Audio preference.
+
+During playback, open **Playback Details** from the waveform or globe
 in the player bar, the badge in Now Playing, or Music settings. The details show
 the selected AAC bitrate, or the reason WebKit took over.
 The next track’s readiness and transition are separate from the current stream.
@@ -167,8 +170,8 @@ until the solver is updated. For accounts without Premium, Kaset makes an extra
 player request per track until the first ad response in each session. A report
 that fails is not retried, so that play is missing from the history. The
 player script is about three megabytes. Web extensions cannot affect the
-native stream. Turning off the experiment returns playback to
-WebKit. YouTube can change stream availability independently of the installed app.
+native stream. YouTube can change stream availability independently of the
+installed app.
 
 Run `swift run api-explorer audio-probe dQw4w9WgXcQ` to exercise muted guest
 playback and seeking, and `audio-probe-account <videoId>` for the 256 kbps

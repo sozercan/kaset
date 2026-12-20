@@ -14,7 +14,7 @@ final class SettingsManager {
         case smartShuffleEnabled, smartShuffleSuggestEveryN, smartShuffleBurst, smartShuffleSuggestionsAhead
         case ambientBackdropEnabled, ambientBackdropStyle, popOutVideoOnNavigateAway, autoAdvanceShorts
         case showYouTubeControlsOnVideo, swipeToGoBackEnabled, hiddenPlayerBarControls, hiddenYouTubePlayerBarControls
-        case useLegacyMacOS15UI, nativeAudioEnabled, transitionStyle, crossfadeSeconds
+        case useLegacyMacOS15UI, transitionStyle, crossfadeSeconds
 
         var name: String {
             self == .useLegacyMacOS15UI ? "settings.debug.\(rawValue)" : "settings.\(rawValue)"
@@ -107,10 +107,6 @@ final class SettingsManager {
         didSet { self.save(self.mediaControlStyle.rawValue, .mediaControlStyle) }
     }
 
-    var nativeAudioEnabled: Bool {
-        didSet { self.save(self.nativeAudioEnabled, .nativeAudioEnabled) }
-    }
-
     var transitionStyle: NativeTrackTransition.Style {
         didSet { self.save(self.transitionStyle.rawValue, .transitionStyle) }
     }
@@ -125,6 +121,10 @@ final class SettingsManager {
 
     var playbackAudioQuality: PlaybackAudioQuality {
         didSet { self.save(self.playbackAudioQuality.rawValue, .playbackAudioQuality) }
+    }
+
+    func nativeAudioQuality(equalizerEnabled: Bool) -> PlaybackAudioQuality? {
+        equalizerEnabled ? nil : self.playbackAudioQuality
     }
 
     var ambientBackdropStyle: AmbientBackdropStyle {
@@ -202,7 +202,6 @@ final class SettingsManager {
         self.contentLanguage = load.raw(.contentLanguage, .system)
         self.defaultLaunchPage = load.raw(.defaultLaunchPage, .home)
         self.mediaControlStyle = load.raw(.mediaControlStyle, .nextPreviousTrack)
-        self.nativeAudioEnabled = load.value(.nativeAudioEnabled, false)
         self.transitionStyle = load.raw(.transitionStyle, .gapless)
         self.crossfadeSeconds = load.clamped(.crossfadeSeconds, 5, NativeTrackTransition.secondsRange)
         self.playbackAudioQuality = load.raw(.playbackAudioQuality, .auto)

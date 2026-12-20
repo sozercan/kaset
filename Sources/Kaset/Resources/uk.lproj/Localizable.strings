@@ -741,7 +741,6 @@
 "Linear Crossfade" = "Лінійний перехід";
 "Smooth Crossfade" = "Плавний перехід";
 "Crossfade Duration" = "Тривалість переходу";
-"Native Audio (Experimental)" = "Вбудований аудіопрогравач (експериментальний)";
 "Plays AAC at up to 256 kbps for Premium accounts and up to 128 kbps otherwise. Plays are added to your YouTube history when you are signed in. The equalizer and unsupported tracks use WebKit." = "Відтворює AAC із бітрейтом до 256 kbps для облікових записів Premium і до 128 kbps для інших. Якщо ви ввійшли в обліковий запис, прослухані композиції додаються до історії YouTube. Для еквалайзера й непідтримуваних композицій використовується WebKit.";
 "Playback Details" = "Відомості про відтворення";
 "Playback engine" = "Рушій відтворення";

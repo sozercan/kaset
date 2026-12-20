@@ -59,9 +59,8 @@ struct AppServices {
     private func wire() {
         self.player.transport.nativeTransition = { SettingsManager.shared.nativeTransition }
         self.player.transport.nativeQuality = {
-            guard !UITestConfig.isUITestMode, SettingsManager.shared.nativeAudioEnabled,
-                  !EqualizerService.shared.settings.isEnabled else { return nil }
-            return SettingsManager.shared.playbackAudioQuality
+            guard !UITestConfig.isUITestMode else { return nil }
+            return SettingsManager.shared.nativeAudioQuality(equalizerEnabled: EqualizerService.shared.settings.isEnabled)
         }
         self.player.setYTMusicClient(self.client)
         Self.bindPlayback(auth: self.auth, accounts: self.accounts, player: self.player, youtubePlayer: self.youtubePlayer)

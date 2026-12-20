@@ -740,7 +740,6 @@
 "Linear Crossfade" = "線性交叉淡化";
 "Smooth Crossfade" = "平滑交叉淡化";
 "Crossfade Duration" = "交叉淡化時間";
-"Native Audio (Experimental)" = "原生音訊（實驗性）";
 "Plays AAC at up to 256 kbps for Premium accounts and up to 128 kbps otherwise. Plays are added to your YouTube history when you are signed in. The equalizer and unsupported tracks use WebKit." = "播放 AAC 音訊：Premium 帳號最高 256 kbps，其他帳號最高 128 kbps。登入後，播放的曲目會加入你的 YouTube 記錄。啟用等化器或播放不支援的曲目時使用 WebKit。";
 "Playback Details" = "播放詳細資訊";
 "Playback engine" = "播放引擎";

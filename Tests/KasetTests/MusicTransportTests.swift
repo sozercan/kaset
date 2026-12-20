@@ -22,8 +22,8 @@ struct MusicTransportTests {
         delegate.systemWillSleep(Notification(name: NSWorkspace.willSleepNotification))
     }
 
-    @Test("Enabling native audio on an ended WebKit track waits for Replay and starts at zero")
-    func replayAfterEnablingNativeAudio() async {
+    @Test("Returning to native playback after a WebKit track ends waits for Replay and starts at zero")
+    func replayAfterWebPlayback() async {
         defer {
             self.player.transport.stop()
             self.harness.tearDown()
@@ -68,9 +68,11 @@ struct MusicTransportTests {
         #expect(self.player.state == .paused)
     }
 
-    @Test("WebKit remains the default and an explicit video request never resolves guest audio")
-    func optIn() async {
+    @Test("The equalizer and explicit video requests use WebKit without resolving native audio")
+    func webPlaybackRoutes() async {
         defer { self.harness.tearDown() }
+        let manager = SettingsManager(defaults: self.harness.defaults, applyLocalization: { _ = $0 })
+        self.player.transport.nativeQuality = { manager.nativeAudioQuality(equalizerEnabled: true) }
         var resolved = false
         self.player.transport.resolveAudio = { _, _ in
             resolved = true
@@ -78,7 +80,7 @@ struct MusicTransportTests {
         }
         await self.player.play(videoId: "a")
         #expect(self.harness.web.loads.first?.videoId == "a")
-        self.player.transport.nativeQuality = { .auto }
+        self.player.transport.nativeQuality = { manager.nativeAudioQuality(equalizerEnabled: false) }
         self.player.showVideo = true
         self.player.presentation.videoWindowDidOpen()
         await self.player.play(videoId: "b")

@@ -4,7 +4,7 @@ import MusicStream
 import Testing
 @testable import Kaset
 
-@Suite("Experimental native music playback", .serialized, .tags(.service))
+@Suite("Native music playback", .serialized, .tags(.service))
 @MainActor
 struct NativeMusicPlaybackTests {
     private let harness = PlayerHarness()
@@ -14,8 +14,7 @@ struct NativeMusicPlaybackTests {
 
     init() {
         let manager = SettingsManager(defaults: self.harness.defaults, applyLocalization: { _ = $0 })
-        manager.nativeAudioEnabled = true
-        self.player.transport.nativeQuality = { manager.nativeAudioEnabled ? manager.playbackAudioQuality : nil }
+        self.player.transport.nativeQuality = { manager.nativeAudioQuality(equalizerEnabled: false) }
         self.player.transport.resolveAudio = { _, _ in
             try await Task.sleep(for: .seconds(10))
             throw URLError(.timedOut)
@@ -185,8 +184,8 @@ struct NativeMusicPlaybackTests {
         #expect(audio.engine.rate == 0)
     }
 
-    @Test("Replay honors the current quality and disabling native audio preserves position", arguments: [false, true], [false, true])
-    func replayAndDisable(changeQuality: Bool, seekToEnd: Bool) async throws {
+    @Test("Replay honors the current quality and switching to WebKit preserves position", arguments: [false, true], [false, true])
+    func replayAndFallback(changeQuality: Bool, seekToEnd: Bool) async throws {
         defer { self.finish() }
         let url = try TestFixtures.makeSilentAudio()
         defer { try? FileManager.default.removeItem(at: url) }

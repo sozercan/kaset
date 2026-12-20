@@ -377,7 +377,7 @@ extension NativeTrackTransitionTests {
         #expect(self.harness.web.loads.count == 1)
     }
 
-    @Test("The transition and bounded duration persist independently of native audio")
+    @Test("Transitions default to gapless and persist the selected style and bounded duration")
     func settings() throws {
         let settings = try IsolatedSettings()
         defer { settings.tearDown() }
@@ -393,6 +393,5 @@ extension NativeTrackTransitionTests {
         restored.transitionStyle = .linear
         #expect(restored.crossfadeSeconds == 1)
         #expect(restored.nativeTransition.incomingGain(at: 0.25) == 0.25)
-        #expect(!restored.nativeAudioEnabled)
     }
 }

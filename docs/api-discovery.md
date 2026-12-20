@@ -508,6 +508,7 @@ Action endpoints perform operations or fetch specific data.
 | `search` | Search | 🌐 | Search songs, videos, albums/audiobooks, artists/profiles, playlists, podcasts, and episodes |
 | `music/get_search_suggestions` | Suggestions | 🌐 | Autocomplete for search |
 | `next` | Now Playing | 🌐 | Track info, lyrics ID, radio queue |
+| `player` | Player | 🌐 | [Native music playback](adr/0058-experimental-native-audio.md) uses a guest or verified account session. WebKit handles unsupported tracks. |
 | `music/get_queue` | Get Queue | 🌐 | Metadata for video IDs and playlist queues |
 | `like/like` | Like | 🔐 | Like a song/album/playlist |
 | `like/dislike` | Dislike | 🔐 | Dislike a song |
@@ -838,7 +839,6 @@ _ = try await request("like/removelike", body: body)
 
 | Endpoint | Name | Auth | Notes |
 |----------|------|------|-------|
-| `player` | Player | 🌐 | WebKit by default. The optional [native audio experiment](adr/0058-experimental-native-audio.md) uses a separate guest profile |
 | `get_transcript` | YouTube Transcript | Unverified | Server-issued commands found, but both guest replays returned HTTP 400 on 2026-09-04. Captions are implemented separately |
 
 ---

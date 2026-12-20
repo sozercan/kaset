@@ -741,7 +741,6 @@
 "Linear Crossfade" = "Transisi Silang Linear";
 "Smooth Crossfade" = "Transisi Silang Halus";
 "Crossfade Duration" = "Durasi Transisi Silang";
-"Native Audio (Experimental)" = "Audio bawaan (eksperimental)";
 "Plays AAC at up to 256 kbps for Premium accounts and up to 128 kbps otherwise. Plays are added to your YouTube history when you are signed in. The equalizer and unsupported tracks use WebKit." = "Memutar AAC hingga 256 kbps untuk akun Premium dan hingga 128 kbps untuk akun lainnya. Jika Anda login, lagu yang diputar ditambahkan ke histori YouTube Anda. Ekualiser dan lagu yang tidak didukung menggunakan WebKit.";
 "Playback Details" = "Detail Pemutaran";
 "Playback engine" = "Mesin pemutaran";
