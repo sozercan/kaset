@@ -15,9 +15,7 @@ struct GuestModePlaybackTests {
         let video = YouTubePlayerService(playbackController: controller)
         let (auth, accounts) = try await self.harness.verifiedPlayback(video: video)
         let primary = MockUserAccountData.primaryAccount
-        self.harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [primary])
-        await accounts.fetchAccounts()
-        await accounts.waitForSessionPin()
+        await self.confirmProfile(primary, with: accounts)
         try #require(accounts.currentAccount == primary && accounts.verifiedAccountId == nil)
         await auth.enterGuestMode()
         video.play(video: MockYouTubeClient.makeVideo(videoId: "v"), usesCookieFreeDataStore: true)
@@ -64,15 +62,27 @@ struct GuestModePlaybackTests {
         webKit.waitForInitialCookieRestoreResult = .ready
     }
 
+    private func confirmProfile(_ account: UserAccount, with accounts: AccountService) async {
+        self.harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [account])
+        await accounts.fetchAccounts()
+        await accounts.waitForSessionPin()
+        #expect(accounts.verifiedAccountId == (account.signinURL == nil ? nil : account.id))
+    }
+
+    private func bindPlayback(webKit: MockWebKitManager, video: YouTubePlayerService) -> (AuthService, AccountService) {
+        let auth = AuthService(webKitManager: webKit)
+        let accounts = AccountService(ytMusicClient: self.harness.client, authService: auth, webKitManager: webKit)
+        AppServices.bindPlayback(auth: auth, accounts: accounts, player: self.harness.player, youtubePlayer: video)
+        return (auth, accounts)
+    }
+
     @Test("Music and new videos stay cookie-free after login until profile confirmation", arguments: LoginStart.allCases)
     func startupCleanupRecovery(start: LoginStart) async throws {
         defer { self.harness.tearDown() }
         let webKit = MockWebKitManager()
-        let auth = AuthService(webKitManager: webKit)
-        let accounts = AccountService(ytMusicClient: self.harness.client, authService: auth, webKitManager: webKit)
         let controller = MockYouTubeWatchPlaybackController()
         let video = YouTubePlayerService(playbackController: controller)
-        AppServices.bindPlayback(auth: auth, accounts: accounts, player: self.harness.player, youtubePlayer: video)
+        let (auth, accounts) = self.bindPlayback(webKit: webKit, video: video)
         try await self.prepareLoginStart(start, auth: auth, webKit: webKit)
         await self.harness.player.playQueue(PlayerHarness.songs("a"), startingAt: 0)
         self.harness.confirm(progress: 15)
@@ -89,9 +99,7 @@ struct GuestModePlaybackTests {
         video.play(video: MockYouTubeClient.makeVideo(), usesCookieFreeDataStore: auth.shouldUseCookieFreePlaybackDataStore)
         #expect(controller.cookieFreeStores == [true])
         self.harness.client.shouldThrowError = nil
-        self.harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [MockUserAccountData.primaryAccount])
-        await accounts.fetchAccounts()
-        await accounts.waitForSessionPin()
+        await self.confirmProfile(MockUserAccountData.primaryAccount, with: accounts)
         #expect(!self.harness.player.session.usesCookieFreeDataStore)
         #expect(controller.cookieFreeStores == [true, false])
         #expect(self.harness.load?.startAt == 15)
@@ -101,11 +109,8 @@ struct GuestModePlaybackTests {
     func pausedGuestQueueAfterLogin(saveOnQuit: Bool) async throws {
         defer { self.harness.tearDown() }
         let player = self.harness.player
-        let webKit = MockWebKitManager()
-        let auth = AuthService(webKitManager: webKit)
-        let accounts = AccountService(ytMusicClient: self.harness.client, authService: auth, webKitManager: webKit)
         let video = YouTubePlayerService(playbackController: MockYouTubeWatchPlaybackController())
-        AppServices.bindPlayback(auth: auth, accounts: accounts, player: player, youtubePlayer: video)
+        let (auth, accounts) = self.bindPlayback(webKit: MockWebKitManager(), video: video)
         await auth.checkLoginStatus()
         player.session.clearPlaybackForGuestStartup()
         await player.playQueue(PlayerHarness.songs("a", "b"), startingAt: 0)
@@ -139,16 +144,14 @@ struct GuestModePlaybackTests {
         }
     }
 
-    @Test("Primary confirmation keeps the original Watch Next request without issuing another one", arguments: PendingSkip.allCases)
-    func skipDuringProfileConfirmation(result: PendingSkip) async throws {
+    @Test("Profile confirmation keeps the original Watch Next request", arguments: PendingSkip.allCases, [false, true])
+    func skipDuringProfileConfirmation(result: PendingSkip, verified: Bool) async throws {
         defer { self.harness.tearDown() }
         let webKit = MockWebKitManager()
         webKit.sapisidValue = "mock-session"
-        let auth = AuthService(webKitManager: webKit)
-        let accounts = AccountService(ytMusicClient: self.harness.client, authService: auth, webKitManager: webKit)
         let controller = MockYouTubeWatchPlaybackController()
         let video = YouTubePlayerService(playbackController: controller)
-        AppServices.bindPlayback(auth: auth, accounts: accounts, player: self.harness.player, youtubePlayer: video)
+        let (auth, accounts) = self.bindPlayback(webKit: webKit, video: video)
         await auth.checkLoginStatus()
         let client = MockYouTubeClient()
         video.youtubeClient = client
@@ -157,6 +160,9 @@ struct GuestModePlaybackTests {
         client.watchNextData.related = result == .empty ? [] : [MockYouTubeClient.makeVideo(videoId: "b")]
         video.play(video: MockYouTubeClient.makeVideo(videoId: "a"))
         video.playback.update(playbackSample("a"))
+        if verified {
+            video.popOutToWindow()
+        }
         var finishedOn: String?
         let skip = Task {
             await video.skipForward()
@@ -168,9 +174,7 @@ struct GuestModePlaybackTests {
         } else if result == .ended {
             #expect(video.playback.end(videoId: "a", eventIssuedAt: YouTubeIntentClock.nowMilliseconds + 100))
         }
-        self.harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [MockUserAccountData.primaryAccount])
-        await accounts.fetchAccounts()
-        await accounts.waitForSessionPin()
+        await self.confirmProfile(verified ? MockUserAccountData.brandAccountWithSigninURL : MockUserAccountData.primaryAccount, with: accounts)
         if result == .paused {
             #expect(await eventually { finishedOn != nil })
         }
@@ -181,7 +185,8 @@ struct GuestModePlaybackTests {
         #expect(client.requestedWatchNextVideoIds == ["a"])
         #expect(client.getWatchNextCompletionCount == (result == .paused ? 0 : 1))
         #expect(controller.cookieFreeStores == (result.advances ? [true, false, false] : [true, false]))
-        #expect(video.skipNavigationRequest?.videoId == (result.advances ? "b" : nil))
+        #expect(video.surfaceLocation == (verified ? .floating : .inline))
+        #expect(video.skipNavigationRequest?.videoId == (result.advances && !verified ? "b" : nil))
     }
 
     @Test("Video queue navigation stays cookie-free while the browser profile is unconfirmed")

@@ -5,11 +5,15 @@ import Observation
 @Observable
 @dynamicMemberLookup
 final class AccountService {
+    enum VerificationSource {
+        case restoration, accountSwitch
+    }
+
     private(set) var verifiedAccountId: String?
 
     @ObservationIgnored var onVerificationLost: (@MainActor () -> Void)?
     @ObservationIgnored var onBrowserSessionReady: (@MainActor () -> Void)?
-    @ObservationIgnored var onIdentityVerified: (@MainActor (String) -> Void)?
+    @ObservationIgnored var onIdentityVerified: (@MainActor (String, VerificationSource) -> Void)?
     private(set) var verifiedIdentitySequence = 0
     private(set) var failure: AccountFailure?
     private var selection: AccountSelection
@@ -229,7 +233,7 @@ final class AccountService {
             try await self.navigator.navigate(to: signinURL, brandId: account.brandId)
             guard self.isCurrent(identity, account: account) else { return }
             self.logger.info("AccountService: Restored session identity for \(account.name)")
-            self.markIdentityVerified(account.id)
+            self.markIdentityVerified(account.id, via: .restoration)
         } catch {
             guard self.isCurrent(identity, account: account) else { return }
             await self.fallBackToPrimary(from: account, error: error, identity: identity)
@@ -331,12 +335,12 @@ private extension AccountService {
         return response?.accounts.first { $0.id == account.id }
     }
 
-    func markIdentityVerified(_ accountID: String?) {
+    func markIdentityVerified(_ accountID: String?, via source: VerificationSource = .accountSwitch) {
         self.verifiedAccountId = accountID
         self.verifiedIdentitySequence = Int.random(in: 1 ... .max)
         guard self.authService.hasPersonalAccount else { return }
         if let accountID {
-            self.onIdentityVerified?(accountID)
+            self.onIdentityVerified?(accountID, source)
         } else {
             self.onVerificationLost?()
         }

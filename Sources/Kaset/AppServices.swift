@@ -96,22 +96,21 @@ struct AppServices {
         accounts.onBrowserSessionReady = { [weak player, weak youtubePlayer] in
             guard let player, player.session.usesCookieFreeDataStore else { return }
             player.session.reloadCurrentTrackForAuthDataStoreChange(confirmingProfile: true)
-            if SettingsManager.shared.appExperience.includesVideo, youtubePlayer?.usesCookieFreeDataStore == true {
-                youtubePlayer?.confirmBrowserSession()
-            }
+            guard SettingsManager.shared.appExperience.includesVideo, youtubePlayer?.usesCookieFreeDataStore == true else { return }
+            youtubePlayer?.confirmBrowserSession()
         }
-        accounts.onIdentityVerified = { [weak accounts, weak player, weak youtubePlayer] verifiedID in
+        accounts.onIdentityVerified = { [weak accounts, weak player, weak youtubePlayer] verifiedID, source in
             player?.session.reloadCurrentTrackForIdentitySwitch(invalidatesLikeSession: accounts?.currentAccount?.id != verifiedID)
-            if SettingsManager.shared.appExperience.includesVideo, youtubePlayer?.currentVideo != nil {
-                youtubePlayer?.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: false)
+            guard SettingsManager.shared.appExperience.includesVideo, let youtubePlayer, youtubePlayer.currentVideo != nil else { return }
+            switch source {
+            case .restoration: youtubePlayer.confirmBrowserSession()
+            case .accountSwitch: youtubePlayer.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: false)
             }
         }
         auth.onSessionChange = { [weak player, weak youtubePlayer] change in
             switch change {
-            case .signedOut:
-                player?.session.clearPlaybackForSignOut()
-            case .enteredGuestMode:
-                player?.session.clearPlaybackForGuestStartup()
+            case .signedOut: player?.session.clearPlaybackForSignOut()
+            case .enteredGuestMode: player?.session.clearPlaybackForGuestStartup()
             case let .dataStoreChanged(cookieFree):
                 guard cookieFree || player?.session.usesCookieFreeDataStore == false else { return }
                 player?.session.reloadCurrentTrackForAuthDataStoreChange()
