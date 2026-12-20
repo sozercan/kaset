@@ -143,8 +143,9 @@ final class PlaybackSessionStore {
     }
 
     func reloadCurrentTrackForAuthDataStoreChange() {
-        guard self.player.currentTrack != nil else { return }
+        self.recoveringAsGuest = false
         self.player.webPlayer.rebuildForAuthDataStoreChange(usesCookieFreeDataStore: self.usesCookieFreeDataStore)
+        guard self.player.currentTrack != nil else { return }
         self.reloadCurrentTrack(invalidatesLikeSession: true)
     }
 
@@ -169,15 +170,20 @@ final class PlaybackSessionStore {
     }
 
     func discardAccountAudio() {
-        guard let audio = self.player.nativeAudio, !audio.low else { return }
         let auth = self.player.authService
         let allowPlayback = auth?.hasPersonalAccount == true || auth?.needsReauth == true
         self.recoveringAsGuest = allowPlayback
-        if audio.canKeepGuestStream {
-            audio.discardAccountPrefetch(restart: allowPlayback || auth?.isGuestModeEnabled == true)
+        if let audio = self.player.nativeAudio {
+            guard !audio.low else { return }
+            if audio.canKeepGuestStream {
+                audio.discardAccountPrefetch(restart: allowPlayback || auth?.isGuestModeEnabled == true)
+                return
+            }
         } else {
-            self.reloadBoundTrack(allowPlayback: allowPlayback)
+            guard allowPlayback else { return }
+            self.player.webPlayer.rebuildForAuthDataStoreChange(usesCookieFreeDataStore: true)
         }
+        self.reloadBoundTrack(allowPlayback: allowPlayback)
     }
 
     private func reloadBoundTrack(allowPlayback: Bool = true) {

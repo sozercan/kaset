@@ -52,10 +52,11 @@ and the current player script’s signature timestamp, under the same
 verified-session rule as play reports. It uses the response only when it lists
 the 256 kbps stream and no ads. Otherwise, Kaset falls back to the guest stream.
 
-After a response with ads, Kaset skips Premium stream requests for that account
-for the rest of the signed-in session, even if the listener switches accounts
-and returns. Signing out and back in lets Kaset check again. Play history
-reports continue independently.
+After an on-demand track returns ads, Kaset skips Premium stream requests
+for that account for the rest of the signed-in session, even if the listener
+switches accounts and returns. Live streams are unsupported and do not
+determine eligibility for later tracks. Signing out and back in lets Kaset
+check again. Play history reports continue independently.
 
 Session expiry revokes account audio before the authentication service returns,
 even with no window open. Entering Guest Mode also revokes account audio but
@@ -69,12 +70,12 @@ new item's queue entry and position before removing the audio. Recovery uses
 that entry only if it still matches the next entry in the queue.
 
 During an account switch or after session expiry, active playback resumes as
-a guest at the current position while verification is pending. If native
-recovery fails, the music player creates a cookie-free WebView even with no
-window open. Opening a window attaches that same WebView without restarting
-the track. Once the account is verified, Kaset reloads the playing track at its current position
-even if the main window is closed. A paused track waits for Play to load
-under the verified account.
+a guest at the current position. Kaset replaces an existing signed-in music
+WebView with a cookie-free one. If native recovery fails, the player can
+create that WebView even with no window open. Opening a window attaches it
+without restarting the track. Verification reloads the playing track at its
+current position even with the main window closed. A paused track waits for
+Play.
 
 Entering Guest Mode clears the personal queue and any gapless successor
 before they can be saved under guest ownership. It also stops video and
@@ -83,8 +84,9 @@ playback under the selected account and keeps paused tracks paused, even
 when returning to an already verified account. Explicit sign-out clears
 both players, the saved queue, the saved profile and pending video requests.
 
-The services also update the WebKit data store when login succeeds or
-cleanup fails. A paused video switches stores immediately but waits for
+A fresh login restores the signed-in WebKit store even if the profile has
+no sign-in URL. Native account audio still requires profile verification.
+A paused video switches stores immediately but waits for
 Play to load media at the saved position, including any seek while paused.
 Late samples from the previous page cannot overwrite a deferred seek.
 Failed cleanup selects a cookie-free store while a personal queue stays

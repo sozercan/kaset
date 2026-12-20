@@ -46,6 +46,46 @@ struct DeferredRestorationHomePreloadTests {
         #expect(requests == [SingletonPlayerWebView.watchURL(videoId: "a")])
     }
 
+    @Test("WebKit releases the old session on expiry and uses the new login without a pinned profile", arguments: [false, true])
+    func webSessionRecovery(paused: Bool) async throws {
+        let harness = PlayerHarness()
+        let player = harness.player
+        let (auth, accounts) = try await harness.verifiedPlayback()
+        let manager = WebKitManager.makeTestInstance()
+        let browser = SingletonPlayerWebView()
+        var sharedLoads: [Bool] = []
+        browser.loadRequest = { view, _ in sharedLoads.append(view.configuration.websiteDataStore === manager.dataStore) }
+        browser.bind(player: player, webKitManager: manager)
+        player.webPlayer = browser
+        defer {
+            player.transport.stop()
+            browser.tearDown()
+            harness.tearDown()
+        }
+        await player.playQueue(PlayerHarness.songs("a"), startingAt: 0)
+        harness.confirm(progress: 27)
+        let original = try #require(browser.webView)
+        if paused {
+            player.transport.pause()
+        }
+        auth.sessionExpired()
+        #expect(browser.webView !== original)
+        #expect(sharedLoads == (paused ? [true] : [true, false]))
+        #expect(player.progress == 27)
+        #expect(player.binding.wantsPlayback == !paused)
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [MockUserAccountData.primaryAccount])
+        auth.completeLogin(sapisid: "mock-new-session")
+        try #require(await eventually { accounts.currentAccount?.isPrimary == true })
+        #expect(accounts.verifiedAccountId == nil)
+        #expect(browser.webView?.configuration.websiteDataStore === manager.dataStore)
+        if paused {
+            #expect(player.binding == .deferred(resumeAt: 27))
+            player.transport.resume()
+        }
+        #expect(sharedLoads == (paused ? [true, true] : [true, false, true]))
+        #expect(player.binding.load?.startAt == 27)
+    }
+
     private static func restoredPlayer(_ song: Song, defaults: UserDefaults) -> PlayerService {
         let source = PlayerService()
         source.queuePersistenceDefaults = defaults
