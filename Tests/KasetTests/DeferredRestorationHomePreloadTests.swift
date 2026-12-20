@@ -86,23 +86,49 @@ struct DeferredRestorationHomePreloadTests {
         #expect(player.binding.load?.startAt == 27)
     }
 
-    @Test("A refresh selecting a primary profile without a sign-in URL restores WebKit only")
-    func primaryAfterBrandRemoval() async throws {
+    @Test("WebKit follows switches to and from a primary profile without a sign-in URL", arguments: [false, true])
+    func primaryAfterBrandRemoval(automatic: Bool) async throws {
         let harness = PlayerHarness()
-        defer { harness.tearDown() }
-        let (auth, accounts) = try await harness.verifiedPlayback()
+        let webKit = MockWebKitManager()
+        let saved = UserDefaults.standard.string(forKey: "selectedBrandId")
+        defer {
+            UserDefaults.standard.set(saved, forKey: "selectedBrandId")
+            harness.tearDown()
+        }
+        let (auth, accounts) = try await harness.verifiedPlayback(webKit: webKit)
         await harness.player.playQueue(PlayerHarness.songs("a"), startingAt: 0)
         harness.confirm(progress: 15)
         let primary = MockUserAccountData.primaryAccount
         harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [primary])
         await accounts.fetchAccounts()
         await accounts.waitForSessionPin()
-        #expect(auth.hasPersonalAccount)
-        #expect(accounts.currentAccount == primary)
+        #expect(auth.hasPersonalAccount && accounts.currentAccount == primary)
         #expect(accounts.verifiedAccountId == nil)
         #expect(!harness.player.session.usesCookieFreeDataStore)
+        #expect(harness.load?.startAt == 15 && harness.load?.wantsPlayback == true)
+
+        let brand = MockUserAccountData.brandAccountWithSigninURL
+        let original = try #require(harness.load?.token)
+        UserDefaults.standard.set(primary.id, forKey: "selectedBrandId")
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [primary, brand])
+        await accounts.fetchAccounts()
+        await accounts.waitForSessionPin()
+        #expect(harness.load?.token == original)
+        webKit.switchGate = { @MainActor in
+            #expect(harness.player.session.usesCookieFreeDataStore)
+            #expect(harness.load?.token != original)
+            #expect(harness.load?.startAt == 15)
+        }
+        if automatic {
+            harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [brand])
+            await accounts.fetchAccounts()
+            await accounts.waitForSessionPin()
+        } else {
+            try await accounts.switchAccount(to: brand)
+        }
+        #expect(accounts.verifiedAccountId == brand.id)
+        #expect(!harness.player.session.usesCookieFreeDataStore)
         #expect(harness.load?.startAt == 15)
-        #expect(harness.load?.wantsPlayback == true)
     }
 
     @Test("After a failed brand switch, only a still-selected primary can restore WebKit", arguments: [false, true])
@@ -192,7 +218,9 @@ struct DeferredRestorationHomePreloadTests {
         }
         return (started, release)
     }
+}
 
+extension DeferredRestorationHomePreloadTests {
     private static func restoredPlayer(_ song: Song, defaults: UserDefaults) -> PlayerService {
         let source = PlayerService()
         source.queuePersistenceDefaults = defaults
