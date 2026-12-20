@@ -1,0 +1,72 @@
+import AVFoundation
+import Foundation
+import Testing
+@testable import Kaset
+
+@Suite("Guest Mode playback", .serialized, .tags(.service))
+@MainActor
+struct GuestModePlaybackTests {
+    private let harness = PlayerHarness()
+
+    @Test("Guest Mode stops a floating video and drops pending video requests without a window", arguments: [false, true])
+    func enterGuestMode(paused: Bool) async throws {
+        defer { self.harness.tearDown() }
+        let video = YouTubePlayerService(playbackController: MockYouTubeWatchPlaybackController())
+        let (auth, _) = try await self.harness.verifiedPlayback(video: video)
+        video.play(video: MockYouTubeClient.makeVideo(videoId: "a"))
+        video.playback.update(playbackSample("a"))
+        video.popOutToWindow()
+        if paused {
+            video.pause()
+        }
+        video.watchRequest = MockYouTubeClient.makeVideo(videoId: "pending")
+        await auth.enterGuestMode()
+        #expect(video.currentVideo == nil)
+        #expect(video.surfaceLocation == .none)
+        #expect(video.watchRequest == nil)
+    }
+
+    @Test("Leaving Guest Mode restores verified playback without a window", arguments: [false, true])
+    func exitGuestMode(paused: Bool) async throws {
+        let player = self.harness.player
+        let url = try TestFixtures.makeSilentAudio(seconds: 10)
+        defer { self.harness.tearDown(removing: url) }
+        let (auth, accounts) = try await self.harness.verifiedPlayback()
+        await auth.enterGuestMode()
+        player.volume = 0
+        player.transport.nativeQuality = { .auto }
+        player.transport.resolveAudio = { _, _ in NativeAudioStream(url: url, bitrate: 128_000, requiresAccount: auth.hasPersonalAccount) }
+        await player.playQueue(PlayerHarness.songs("a"), startingAt: 0)
+        try #require(await eventually { player.isPlaying && player.nativeAudio?.stream?.requiresAccount == false })
+        if paused {
+            player.transport.pause()
+        }
+        try await accounts.switchAccount(to: MockUserAccountData.brandAccountWithSigninURL)
+        if paused {
+            #expect(player.state == .paused)
+            player.transport.resume()
+        }
+        #expect(await eventually { player.isPlaying && player.nativeAudio?.stream?.requiresAccount == true })
+    }
+
+    @Test("Sign-out stops Low quality audio in Guest Mode")
+    func signOutGuestAudio() async throws {
+        let player = self.harness.player
+        let url = try TestFixtures.makeSilentAudio(seconds: 10)
+        defer { self.harness.tearDown(removing: url) }
+        let (auth, accounts) = try await self.harness.verifiedPlayback()
+        await auth.enterGuestMode()
+        try #require(auth.isGuestModeEnabled)
+        player.volume = 0
+        player.transport.nativeQuality = { .low }
+        player.transport.resolveAudio = { _, _ in TestFixtures.audioStream(url) }
+        await player.playQueue(PlayerHarness.songs("a"), startingAt: 0)
+        try #require(await eventually { player.isPlaying })
+        let audio = try #require(player.nativeAudio)
+        try #require(await auth.signOut())
+        #expect(accounts.verifiedAccountId == nil)
+        #expect(audio.engine.items().isEmpty)
+        #expect(player.nativeAudio == nil)
+        #expect(player.queue.isEmpty)
+    }
+}

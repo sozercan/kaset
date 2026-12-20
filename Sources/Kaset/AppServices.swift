@@ -93,10 +93,28 @@ struct AppServices {
                 youtubePlayer?.reloadCurrentVideoForIdentitySwitch()
             }
         }
-        auth.onSignOut = { [weak player, weak youtubePlayer] in
-            player?.session.clearPlaybackForSignOut()
+        auth.onSessionChange = { [weak player, weak youtubePlayer] change in
+            switch change {
+            case .signedOut:
+                player?.session.clearPlaybackForSignOut()
+            case .enteredGuestMode:
+                player?.session.clearPlaybackForGuestStartup()
+            case .exitedGuestMode:
+                Self.reloadPlayback(player: player, youtubePlayer: youtubePlayer, cookieFree: false)
+                return
+            }
             youtubePlayer?.watchRequest = nil
             youtubePlayer?.stop()
+        }
+    }
+
+    static func reloadPlayback(player: PlayerService?, youtubePlayer: YouTubePlayerService?, cookieFree: Bool) {
+        let experience = SettingsManager.shared.appExperience
+        if experience.includesMusic {
+            player?.session.reloadCurrentTrackForAuthDataStoreChange(usesCookieFreeDataStore: cookieFree)
+        }
+        if experience.includesVideo {
+            youtubePlayer?.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: cookieFree)
         }
     }
 

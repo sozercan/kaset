@@ -20,12 +20,12 @@ struct PlaybackSessionStoreTests {
         case expireDuringLoad, expireDuringPrefetch, enterGuestDuringPrefetch
     }
 
-    @Test("Verification loss cancels a pending current track or prefetch without interrupting a playing guest track", arguments: VerificationLoss.allCases)
+    @Test("Session expiry keeps guest audio while Guest Mode clears the personal queue and prefetch", arguments: VerificationLoss.allCases)
     func revokePendingAudio(_ loss: VerificationLoss) async throws {
         let player = self.harness.player
         let url = try TestFixtures.makeSilentAudio(seconds: 10)
         defer { self.harness.tearDown(removing: url) }
-        let (auth, accounts) = try await self.verifiedPlayback()
+        let (auth, accounts) = try await self.harness.verifiedPlayback()
         let pending = loss == .expireDuringLoad ? "a" : "b"
         player.volume = 0
         player.transport.nativeQuality = { .auto }
@@ -46,12 +46,14 @@ struct PlaybackSessionStoreTests {
         let audio = try #require(player.nativeAudio)
         if loss == .enterGuestDuringPrefetch {
             await auth.enterGuestMode()
-            #expect(auth.isGuestModeEnabled)
-            #expect(accounts.currentAccount != nil)
-        } else {
-            auth.sessionExpired()
-            #expect(accounts.verifiedAccountId == nil)
+            await gate.open()
+            #expect(await eventually { cancelled })
+            #expect(player.queue.isEmpty)
+            #expect(player.nativeAudio == nil)
+            return
         }
+        auth.sessionExpired()
+        #expect(accounts.verifiedAccountId == nil)
         await gate.open()
         #expect(await eventually { cancelled && player.isPlaying && player.nativeAudio?.prepared != nil })
         if pending == "b" {
@@ -118,7 +120,6 @@ struct PlaybackSessionStoreTests {
             try #require(audio.engine.currentItem === audio.prepared?.item)
             await auth.enterGuestMode()
             #expect(audio.engine.items().isEmpty)
-            player.session.clearPlaybackForGuestStartup()
             #expect(player.queue.isEmpty)
             let restored = self.restored()
             #expect(!restored.session.restore())
@@ -132,7 +133,7 @@ struct PlaybackSessionStoreTests {
         let player = self.harness.player
         let url = try TestFixtures.makeSilentAudio(seconds: 10)
         defer { self.harness.tearDown(removing: url) }
-        let (auth, accounts) = try await self.verifiedPlayback()
+        let (auth, accounts) = try await self.harness.verifiedPlayback()
         player.volume = 0
         player.transport.nativeQuality = { .auto }
         player.transport.nativeTransition = { NativeTrackTransition(style: style, seconds: 2) }
@@ -143,22 +144,6 @@ struct PlaybackSessionStoreTests {
         let audio = try #require(player.nativeAudio)
         try #require(await eventually { player.isPlaying && audio.prepared?.stream.requiresAccount == true })
         try await perform(auth, player, audio)
-    }
-
-    private func verifiedPlayback() async throws -> (AuthService, AccountService) {
-        let webKit = MockWebKitManager()
-        webKit.sapisidValue = "mock-sapisid"
-        let auth = AuthService(webKitManager: webKit)
-        await auth.checkLoginStatus()
-        let brand = MockUserAccountData.brandAccountWithSigninURL
-        self.harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [brand])
-        let accounts = AccountService(ytMusicClient: self.harness.client, authService: auth, webKitManager: webKit)
-        await accounts.fetchAccounts()
-        await accounts.waitForSessionPin()
-        try #require(accounts.verifiedAccountId == brand.id)
-        let video = YouTubePlayerService(playbackController: MockYouTubeWatchPlaybackController())
-        AppServices.bindPlayback(auth: auth, accounts: accounts, player: self.harness.player, youtubePlayer: video)
-        return (auth, accounts)
     }
 }
 
@@ -297,27 +282,6 @@ extension PlaybackSessionStoreTests {
         #expect(webKit.calls.contains("clearAllData"))
         #expect(player.isPlaying)
         #expect(player.currentTrack?.videoId == "a")
-    }
-
-    @Test("Sign-out stops Low quality audio in Guest Mode")
-    func signOutGuestAudio() async throws {
-        let player = self.harness.player
-        let url = try TestFixtures.makeSilentAudio(seconds: 10)
-        defer { self.harness.tearDown(removing: url) }
-        let (auth, accounts) = try await self.verifiedPlayback()
-        await auth.enterGuestMode()
-        try #require(auth.isGuestModeEnabled)
-        player.volume = 0
-        player.transport.nativeQuality = { .low }
-        player.transport.resolveAudio = { _, _ in TestFixtures.audioStream(url) }
-        await player.playQueue(PlayerHarness.songs("a"), startingAt: 0)
-        try #require(await eventually { player.isPlaying })
-        let audio = try #require(player.nativeAudio)
-        try #require(await auth.signOut())
-        #expect(accounts.verifiedAccountId == nil)
-        #expect(audio.engine.items().isEmpty)
-        #expect(player.nativeAudio == nil)
-        #expect(player.queue.isEmpty)
     }
 
     @Test("Startup clears a restored session owned by the other account boundary", arguments: [false, true])

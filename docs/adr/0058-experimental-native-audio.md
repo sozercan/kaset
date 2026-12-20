@@ -72,10 +72,14 @@ During an account switch or after session expiry, active playback resumes as
 a guest at the current position while verification is pending. Once the
 account is verified, Kaset reloads the playing track at its current position
 even if the main window is closed. A paused track waits for Play to load
-under the verified account. Entering Guest Mode clears the personal queue, so Kaset does
-not save a gapless successor as guest playback during that transition.
-Explicit sign-out stops playback, clears the queue and cancels any pending
-YouTube video URL request.
+under the verified account.
+
+Entering Guest Mode clears the personal queue and any gapless successor
+before they can be saved under guest ownership. It also stops video and
+cancels pending YouTube video URL requests. Leaving Guest Mode reloads active
+playback under the selected account and keeps paused tracks paused, even
+when returning to an already verified account. Explicit sign-out clears
+both players, the saved queue and pending video requests.
 
 The signed-in player protects each stream address with two challenges: a
 ciphered signature and an `n` parameter, both transformed by functions inside

@@ -7,12 +7,16 @@ import Observation
 final class AuthService {
     typealias State = AuthState
 
+    enum SessionChange {
+        case signedOut, enteredGuestMode, exitedGuestMode
+    }
+
     private(set) var phase: AuthPhase {
         didSet { self.onPhaseChange?(oldValue) }
     }
 
     @ObservationIgnored var onPhaseChange: (@MainActor (AuthPhase) -> Void)?
-    @ObservationIgnored var onSignOut: (@MainActor () -> Void)?
+    @ObservationIgnored var onSessionChange: (@MainActor (SessionChange) -> Void)?
     private(set) var accountIdentityGeneration: UInt64 = 0
     private(set) var didSignOut = false
     private let statusCheck = SingleFlight<Void>()
@@ -205,7 +209,7 @@ private extension AuthService {
         await self.boundary?.drained()
         guard !Task.isCancelled else { return }
         if next == .signedOut(reauth: false) {
-            self.onSignOut?()
+            self.onSessionChange?(.signedOut)
         }
         self.applyIdentity(next)
     }
@@ -243,7 +247,7 @@ private extension AuthService {
         self.boundary?.willBegin()
         defer { self.boundary?.didEnd() }
         self.didSignOut = true
-        self.onSignOut?()
+        self.onSessionChange?(.signedOut)
         self.applyIdentity(.signedOut(reauth: false))
         await self.boundary?.drain()
         await self.signOutPreparation?()
@@ -273,6 +277,7 @@ private extension AuthService {
                 FavoritesManager.shared.exitGuestMode()
             }
             self.phase = .signedIn(sapisid: sapisid, guest: guest)
+            self.onSessionChange?(guest ? .enteredGuestMode : .exitedGuestMode)
         }
         self.guestTransition = task
         await task.value

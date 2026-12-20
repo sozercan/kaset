@@ -1,4 +1,5 @@
 import Foundation
+import Testing
 @testable import Kaset
 
 @MainActor
@@ -87,6 +88,23 @@ struct PlayerHarness {
 
     static func songs(_ ids: String...) -> [Song] {
         ids.map { TestFixtures.makeSong(id: $0, duration: 200) }
+    }
+
+    func verifiedPlayback(
+        video: YouTubePlayerService = YouTubePlayerService(playbackController: MockYouTubeWatchPlaybackController())
+    ) async throws -> (AuthService, AccountService) {
+        let webKit = MockWebKitManager()
+        webKit.sapisidValue = "mock-sapisid"
+        let auth = AuthService(webKitManager: webKit)
+        await auth.checkLoginStatus()
+        let brand = MockUserAccountData.brandAccountWithSigninURL
+        self.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [brand])
+        let accounts = AccountService(ytMusicClient: self.client, authService: auth, webKitManager: webKit)
+        await accounts.fetchAccounts()
+        await accounts.waitForSessionPin()
+        try #require(accounts.verifiedAccountId == brand.id)
+        AppServices.bindPlayback(auth: auth, accounts: accounts, player: self.player, youtubePlayer: video)
+        return (auth, accounts)
     }
 
     func playMixWithDelayedContinuation() async -> AsyncGate {

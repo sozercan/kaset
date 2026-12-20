@@ -105,13 +105,10 @@ struct SessionLifecycle: ViewModifier {
         self.services.podcasts.reset()
         if enabled {
             self.resetContent(accountId: nil)
-            self.player.session.clearPlaybackForGuestStartup()
-            self.services.youtubePlayer.stop()
             self.model.normalizeGuestSelections()
             self.refreshGuestContent()
         } else {
             self.resetContent(accountId: self.accounts.currentAccount?.id)
-            self.reloadPlayback(cookieFree: false)
             Task {
                 await self.accounts.fetchAccounts()
                 await self.refreshSignedInContent()
@@ -170,12 +167,7 @@ struct SessionLifecycle: ViewModifier {
     }
 
     private func reloadPlayback(cookieFree: Bool) {
-        if self.settings.appExperience.includesMusic {
-            self.player.session.reloadCurrentTrackForAuthDataStoreChange(usesCookieFreeDataStore: cookieFree)
-        }
-        if self.settings.appExperience.includesVideo {
-            self.services.youtubePlayer.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: cookieFree)
-        }
+        AppServices.reloadPlayback(player: self.player, youtubePlayer: self.services.youtubePlayer, cookieFree: cookieFree)
     }
 
     private func loadPersonalCollections(expectedScope: String?) {
