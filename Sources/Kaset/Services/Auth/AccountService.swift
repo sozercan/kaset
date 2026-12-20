@@ -230,18 +230,20 @@ final class AccountService {
             await self.fallBackToPrimary(from: account, error: error, identity: identity, via: source)
         }
     }
+}
 
-    private func fallBackToPrimary(from account: UserAccount, error: any Error, identity: UInt64, via source: VerificationSource) async {
+private extension AccountService {
+    func fallBackToPrimary(from account: UserAccount, error: any Error, identity: UInt64, via source: VerificationSource) async {
         self.logger.error("AccountService: Could not restore session identity: \(error.localizedDescription)")
         self.failure = AccountFailure(error: error, isFetch: false)
-        guard account.brandId != nil,
-              let fallback = self.accounts.first(where: \.isPrimary) ?? self.accounts.first, fallback.id != account.id
+        guard let fallback = self.accounts.first(where: \.isPrimary) ?? self.accounts.first,
+              fallback.isPrimary || fallback.id != account.id
         else { return }
         self.boundary?.willBegin()
         defer { self.boundary?.didEnd() }
         await self.boundary?.drain()
         guard self.isCurrent(identity, account: account) else { return }
-        let verified = await self.navigator.attempt(fallback)
+        let verified = fallback.id == account.id ? false : await self.navigator.attempt(fallback)
         guard self.isCurrent(identity, account: account) else { return }
         self.ytMusicClient.resetSessionStateForAccountSwitch()
         if verified {
@@ -249,26 +251,42 @@ final class AccountService {
             self.markIdentityVerified(fallback.id, via: source)
             return
         }
-        var recovery = source
-        var selection: UserAccount? = fallback
-        var browserAccount = fallback.isPrimary ? fallback : nil
         if fallback.isPrimary, account.signinURL != nil || fallback.signinURL != nil {
-            let response = try? await self.ytMusicClient.fetchAccountsList()
-            guard self.isCurrent(identity, account: account) else { return }
-            browserAccount = response?.accounts.first(where: \.isPrimary)
-            if let response {
-                selection = browserAccount ?? self.selection.preferredAccount(in: response)
-                if self.selection.load(response, identity: identity, sapisid: self.authService.state.sapisid) {
-                    recovery = .identityChange
-                    self.markIdentityVerified(nil, via: recovery)
-                }
-            }
+            await self.refreshAfterFailedPin(from: account, fallback: fallback, identity: identity, via: source)
+            return
         }
-        self.selection.select(selection, isGuest: self.authService.isGuestModeEnabled, persists: browserAccount?.isSelected == true)
-        self.useBrowserSession(for: browserAccount, via: recovery)
+        self.selection.select(fallback, isGuest: self.authService.isGuestModeEnabled, persists: fallback.isPrimary && fallback.isSelected)
+        self.useBrowserSession(for: fallback.isPrimary ? fallback : nil, via: source)
     }
 
-    private func useBrowserSession(for account: UserAccount?, via source: VerificationSource) {
+    func refreshAfterFailedPin(from account: UserAccount, fallback: UserAccount, identity: UInt64, via source: VerificationSource) async {
+        let response = try? await self.ytMusicClient.fetchAccountsList()
+        guard self.isCurrent(identity, account: account) else { return }
+        guard let response else {
+            self.selection.select(fallback, isGuest: self.authService.isGuestModeEnabled, persists: false)
+            self.markIdentityVerified(nil, via: source)
+            return
+        }
+        let preferred = self.selection.preferredAccount(in: response)
+        let primary = response.accounts.first(where: \.isPrimary)
+        let target = preferred?.isSelected == true ? preferred : primary ?? preferred
+        let ownerChanged = self.selection.load(response, identity: identity, sapisid: self.authService.state.sapisid)
+        let recovery: VerificationSource = ownerChanged ? .identityChange : source
+        if ownerChanged {
+            self.markIdentityVerified(nil, via: recovery)
+        }
+        self.selection.select(target, isGuest: self.authService.isGuestModeEnabled, persists: primary?.isSelected == true)
+        guard let target, !target.isPrimary, target.isSelected else {
+            self.useBrowserSession(for: primary, via: recovery)
+            return
+        }
+        let verified = await self.navigator.attempt(target)
+        guard self.isCurrent(identity, account: target) else { return }
+        self.ytMusicClient.resetSessionStateForAccountSwitch()
+        self.markIdentityVerified(verified ? target.id : nil, via: recovery)
+    }
+
+    func useBrowserSession(for account: UserAccount?, via source: VerificationSource) {
         if self.verifiedAccountId != nil || account?.isSelected != true {
             self.markIdentityVerified(nil, via: source)
         }
@@ -276,9 +294,7 @@ final class AccountService {
             self.onBrowserSessionReady?(source)
         }
     }
-}
 
-private extension AccountService {
     func switchTarget(_ account: UserAccount, isCurrent: () -> Bool) async throws -> (UserAccount, VerificationSource)? {
         guard account.id == self.currentAccount?.id else { return (account, .identityChange) }
         guard self.verifiedAccountId != account.id else { return nil }

@@ -175,6 +175,49 @@ struct SessionNavigatorTests {
         #expect(accounts.currentAccount?.id == (confirmed ? primary.id : Self.brand.id))
         #expect(!harness.player.session.usesCookieFreeDataStore)
     }
+}
+
+extension SessionNavigatorTests {
+    @Test("Automatic primary navigation failure restores WebKit only after fresh confirmation", arguments: [false, true])
+    func failedPrimaryPin(confirmed: Bool) async {
+        let primary = UserAccount.from(name: "Primary", handle: nil, brandId: nil, thumbnailURL: nil, isSelected: true, signinURL: URL(string: "https://example.com/old"))
+        let services = await AccountServiceTests.makeServices(accounts: [primary])
+        defer { UserDefaults.standard.removeObject(forKey: "selectedBrandId") }
+        var ready = 0
+        services.account.onBrowserSessionReady = { _ in ready += 1 }
+        services.webKit.switchErrors = [SessionSwitchError.timedOut]
+        services.webKit.switchGate = { @MainActor [client = services.client] in
+            let refreshed = confirmed ? MockUserAccountData.primaryAccount : MockUserAccountData.minimalAccount
+            client.accountsListResponse = AccountsListResponse(googleEmail: "test@example.test", accounts: [refreshed])
+        }
+        await services.fetchAndPin()
+        #expect(services.webKit.switchedBrandIds == [nil])
+        #expect(services.account.verifiedAccountId == nil)
+        #expect(ready == (confirmed ? 1 : 0))
+    }
+
+    @Test("A selected saved Brand takes precedence over an unselected primary after a failed pin", arguments: [false, true])
+    func freshSelectedBrand(verified: Bool) async {
+        let primary = MockUserAccountData.minimalAccount
+        let services = await AccountServiceTests.makeServices(accounts: [primary, Self.brand])
+        UserDefaults.standard.set(Self.brand.id, forKey: "selectedBrandId")
+        defer { UserDefaults.standard.removeObject(forKey: "selectedBrandId") }
+        let fresh = UserAccount.from(
+            name: Self.brand.name, handle: Self.brand.handle, brandId: Self.brand.brandId, thumbnailURL: nil,
+            isSelected: true, signinURL: URL(string: "https://example.com/new")
+        )
+        var ready = 0
+        services.account.onBrowserSessionReady = { _ in ready += 1 }
+        services.webKit.switchErrors = [SessionSwitchError.timedOut, verified ? nil : SessionSwitchError.timedOut]
+        services.webKit.switchGate = { @MainActor [client = services.client] in
+            client.accountsListResponse = AccountsListResponse(googleEmail: "test@example.test", accounts: [primary, fresh])
+        }
+        await services.fetchAndPin()
+        #expect(services.account.currentAccount?.id == Self.brand.id)
+        #expect(services.account.verifiedAccountId == (verified ? Self.brand.id : nil))
+        #expect(services.webKit.switchedBrandIds == [Self.brand.brandId, Self.brand.brandId])
+        #expect(ready == 0)
+    }
 
     @Test("Failed primary reselection never replays the cached sign-in URL when recovery cannot refresh it", arguments: [false, true])
     func failedPrimaryReselection(timedOut: Bool) async throws {

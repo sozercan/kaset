@@ -249,7 +249,7 @@ final class AccountServiceTests {
         return gate
     }
 
-    private static func makeServices(accounts: [UserAccount], email: String? = "test@example.test") async -> Services {
+    static func makeServices(accounts: [UserAccount], email: String? = "test@example.test") async -> Services {
         UserDefaults.standard.removeObject(forKey: "selectedBrandId")
         let webKit = MockWebKitManager()
         webKit.sapisidValue = "mock-sapisid"
