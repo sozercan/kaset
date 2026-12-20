@@ -157,9 +157,10 @@ final class PlaybackSessionStore {
         self.save(ownerScope: self.restoredOwnerScope)
         guard player.binding.load != nil else { return }
         let position = player.state == .ended ? 0 : player.progress
-        if player.isPlaying || player.state == .loading {
+        if player.isPlaying || player.state == .loading || player.state == .buffering {
             player.transport.reload(at: position, playing: true)
         } else {
+            player.transport.stopNativeAudio()
             player.binding = .deferred(resumeAt: position)
             if player.state != .ended {
                 player.state = .paused

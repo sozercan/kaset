@@ -65,7 +65,7 @@ final class SingletonPlayerWebView: NSObject, MusicWebPlaying {
             self.ensureInHierarchy(container: previousContainer)
             self.updateDisplayMode(previousMode)
         }
-        if case let .loading(load) = playerService.binding {
+        if playerService.nativeAudio == nil, case let .loading(load) = playerService.binding {
             self.load(load)
         } else if playerService.binding == .idle, !UITestConfig.isRunningUnitTests {
             self.navigate(webView, to: nil)
