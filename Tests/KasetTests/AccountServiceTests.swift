@@ -11,6 +11,11 @@ final class AccountServiceTests {
         let auth: AuthService
         let client: MockYTMusicClient
         let webKit: MockWebKitManager
+
+        @MainActor func fetchAndPin() async {
+            await self.account.fetchAccounts()
+            await self.account.waitForSessionPin()
+        }
     }
 
     private static let primary = MockUserAccountData.primaryAccount
@@ -72,8 +77,7 @@ final class AccountServiceTests {
         let services = await Self.makeServices(accounts: [Self.primary, Self.brand])
         UserDefaults.standard.set(Self.brand.id, forKey: "selectedBrandId")
 
-        await services.account.fetchAccounts()
-        await services.account.waitForSessionPin()
+        await services.fetchAndPin()
 
         #expect(services.account.currentAccount == Self.brand)
         #expect(services.account.verifiedAccountId == Self.brand.id)
@@ -85,8 +89,7 @@ final class AccountServiceTests {
         UserDefaults.standard.set(Self.brand.id, forKey: "selectedBrandId")
         services.webKit.switchErrors = [SessionSwitchError.timedOut]
 
-        await services.account.fetchAccounts()
-        await services.account.waitForSessionPin()
+        await services.fetchAndPin()
 
         #expect(services.account.currentAccount == Self.primary)
         #expect(services.account.lastError != nil)
@@ -108,8 +111,7 @@ final class AccountServiceTests {
 
     @Test func failedSwitchRollsBackToPreviousAccount() async {
         let services = await Self.makeServices(accounts: [Self.primary, Self.brand])
-        await services.account.fetchAccounts()
-        await services.account.waitForSessionPin()
+        await services.fetchAndPin()
         var restoredAt: Int?
         services.account.onBrowserSessionReady = { [client = services.client] in restoredAt = restoredAt ?? client.fetchAccountsListCallCount }
         services.webKit.switchErrors = [SessionSwitchError.timedOut]
@@ -124,8 +126,7 @@ final class AccountServiceTests {
     @Test func reselectingUnverifiedCurrentAccountVerifiesIt() async throws {
         let primary = MockUserAccountData.primaryAccount
         let services = await Self.makeServices(accounts: [primary, Self.brand])
-        await services.account.fetchAccounts()
-        await services.account.waitForSessionPin()
+        await services.fetchAndPin()
         let signinURL = try #require(URL(string: "https://www.youtube.com/signin?authuser=0&next=%2F"))
         let refreshed = UserAccount.from(name: "Renamed User", handle: primary.handle, brandId: nil, thumbnailURL: primary.thumbnailURL, isSelected: true, signinURL: signinURL)
         services.client.accountsListResponse = AccountsListResponse(googleEmail: "test@example.test", accounts: [refreshed, Self.brand])
@@ -263,22 +264,22 @@ final class AccountServiceTests {
 }
 
 extension AccountServiceTests {
-    @Test("A changed account owner retires verified media even if the selected brand ID is unchanged")
-    func refreshReplacesVerifiedOwner() async throws {
+    @Test("A changed owner or selected profile invalidates the saved brand verification", arguments: [false, true])
+    func refreshReplacesVerifiedOwner(otherProfileSelected: Bool) async throws {
         let services = await Self.makeServices(accounts: [Self.brand])
         UserDefaults.standard.set(Self.brand.id, forKey: "selectedBrandId")
-        await services.account.fetchAccounts()
-        await services.account.waitForSessionPin()
+        await services.fetchAndPin()
         try #require(services.account.verifiedAccountId == Self.brand.id)
         var losses = 0
         services.account.onVerificationLost = { losses += 1 }
         await services.account.fetchAccounts()
         #expect(losses == 0)
-        services.client.accountsListResponse = AccountsListResponse(googleEmail: "different@example.test", accounts: [Self.brand])
-        await services.account.fetchAccounts()
-        await services.account.waitForSessionPin()
-        #expect(losses == 1)
-        #expect(services.account.verifiedAccountId == Self.brand.id)
+        services.client.accountsListResponse = otherProfileSelected
+            ? AccountsListResponse(googleEmail: "test@example.test", accounts: [Self.primary, Self.brand])
+            : AccountsListResponse(googleEmail: "different@example.test", accounts: [Self.brand])
+        await services.fetchAndPin()
+        #expect(losses == 1 && services.account.verifiedAccountId == Self.brand.id)
+        #expect(services.webKit.switchedBrandIds == [Self.brand.brandId, Self.brand.brandId])
     }
 
     @Test("Account switches retire old audio and restore playback without a window", arguments: [NativeTrackTransition.Style.gapless, .smooth], [false, true])
@@ -377,8 +378,7 @@ extension AccountServiceTests {
     ) async throws {
         let services = await Self.makeServices(accounts: [Self.primary, Self.brand, Self.secondBrand])
         UserDefaults.standard.set(Self.brand.id, forKey: "selectedBrandId")
-        await services.account.fetchAccounts()
-        await services.account.waitForSessionPin()
+        await services.fetchAndPin()
         try #require(services.account.verifiedAccountId == Self.brand.id)
         let harness = PlayerHarness()
         let player = harness.player

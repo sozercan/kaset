@@ -217,7 +217,12 @@ struct DeferredRestorationHomePreloadTests {
             webKit.switchGate = { @MainActor [weak webKit] in
                 guard webKit?.switchedBrandIds.last == MockUserAccountData.brandAccountWithSigninURL.brandId else { return }
                 await started.open()
-                await release.wait()
+                await withTaskCancellationHandler {
+                    await release.wait()
+                } onCancel: {
+                    Task { await release.open() }
+                }
+                #expect(Task.isCancelled)
             }
         } else {
             client.accountsListStartedGate = started

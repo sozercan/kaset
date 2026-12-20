@@ -117,7 +117,8 @@ final class AccountService {
         await self.boundary?.drained()
         self.pinTask?.cancel()
         await self.pinTask?.value
-        await self.navigator.cancel()
+        self.navigator.cancel()
+        await self.navigator.waitForCancellation()
     }
 
     func waitForSessionPin() async {
@@ -138,12 +139,15 @@ final class AccountService {
         self.switchInFlight = nil
         self.fetchFlight.cancel()
         self.pinTask?.cancel()
+        self.navigator.cancel()
         self.verifiedAccountId = nil
         self.selection.reset()
     }
 
     private func loadAccounts() async {
         let identity = self.authService.accountIdentityGeneration
+        await self.navigator.waitForCancellation()
+        guard !Task.isCancelled, self.canApplyFetch(identity) else { return }
         self.logger.info("AccountService: Fetching accounts list")
         do {
             let response = try await self.ytMusicClient.fetchAccountsList()
@@ -174,7 +178,9 @@ final class AccountService {
         let previousScope = self.currentAccountScopeID
         self.selection.load(response, identity: identity, sapisid: sapisid)
         self.selection.select(next, isGuest: self.authService.isGuestModeEnabled, persists: false)
-        if self.currentAccountScopeID != previousScope, previousScope != nil || next?.isSelected == false {
+        let changedScope = self.currentAccountScopeID != previousScope && (previousScope != nil || next?.isSelected == false)
+        let differentSelection = response.selectedAccount.map { $0.id != next?.id } ?? false
+        if changedScope || differentSelection {
             self.markIdentityVerified(nil)
         }
         self.logger.info("AccountService: Fetched \(response.accounts.count) accounts (brandId=\(next?.brandId ?? "primary"))")
