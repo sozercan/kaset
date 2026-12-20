@@ -16,11 +16,7 @@ final class AccountServiceTests {
     private static let primary = MockUserAccountData.primaryAccount
     private static let brand = MockUserAccountData.brandAccountWithSigninURL
     private static let secondBrand = UserAccount.from(
-        name: "Second Brand",
-        handle: "@secondbrand",
-        brandId: "222222222222222222222",
-        thumbnailURL: nil,
-        isSelected: false,
+        name: "Second Brand", handle: "@secondbrand", brandId: "222222222222222222222", thumbnailURL: nil, isSelected: false,
         signinURL: URL(string: "https://www.youtube.com/signin?pageid=222222222222222222222&authuser=0&next=%2F")
     )
 
@@ -285,8 +281,8 @@ extension AccountServiceTests {
         #expect(services.account.verifiedAccountId == Self.brand.id)
     }
 
-    @Test("Losing verification retires native account audio before the identity switch completes", arguments: [NativeTrackTransition.Style.gapless, .smooth])
-    func retireAccountAudio(style: NativeTrackTransition.Style) async throws {
+    @Test("Account switches retire old audio and restore playback without a window", arguments: [NativeTrackTransition.Style.gapless, .smooth], [false, true])
+    func retireAccountAudio(style: NativeTrackTransition.Style, paused: Bool) async throws {
         try await Self.withAccountPlayback(style) { services, player, audio in
             let incoming = audio.prepared?.incoming
             let release = Self.gateSwitches(services.webKit)
@@ -297,9 +293,19 @@ extension AccountServiceTests {
             #expect(incoming?.items().isEmpty != false)
             #expect(audio.prepared == nil)
             #expect(await eventually { player.isPlaying && player.nativeAudio?.stream?.requiresAccount == false })
-            #expect(player.currentTrack?.videoId == "a")
+            if paused {
+                player.transport.pause()
+                await player.seek(to: 3)
+            }
             await release.gate.open()
             try await switching.value
+            #expect(player.currentTrack?.videoId == "a")
+            if paused {
+                #expect(player.binding == .deferred(resumeAt: 3))
+                #expect(player.state == .paused)
+                player.transport.resume()
+            }
+            #expect(await eventually { player.isPlaying && player.nativeAudio?.stream?.requiresAccount == true })
         }
     }
 
@@ -321,11 +327,9 @@ extension AccountServiceTests {
             try #require(await services.auth.prepareLogin())
             await services.auth.completeLoginIfReady()
             try #require(services.auth.hasPersonalAccount)
-            player.session.reloadCurrentTrackForAuthDataStoreChange(usesCookieFreeDataStore: false)
             await services.account.fetchAccounts()
             await services.account.waitForSessionPin()
             try #require(services.account.verifiedAccountId == Self.brand.id)
-            player.session.reloadCurrentTrackForIdentitySwitch()
             #expect(await eventually { player.isPlaying && player.progress > position && player.nativeAudio?.stream?.requiresAccount == true })
             #expect(player.playingEntryID == entry)
         }
@@ -379,11 +383,7 @@ extension AccountServiceTests {
         let harness = PlayerHarness()
         let player = harness.player
         let url = try TestFixtures.makeSilentAudio(seconds: 10)
-        defer {
-            player.transport.stop()
-            harness.tearDown()
-            try? FileManager.default.removeItem(at: url)
-        }
+        defer { harness.tearDown(removing: url) }
         player.volume = 0
         let video = YouTubePlayerService(playbackController: MockYouTubeWatchPlaybackController())
         AppServices.bindPlayback(auth: services.auth, accounts: services.account, player: player, youtubePlayer: video)

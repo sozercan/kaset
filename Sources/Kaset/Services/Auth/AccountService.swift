@@ -15,6 +15,7 @@ final class AccountService {
     }
 
     @ObservationIgnored var onVerificationLost: (@MainActor () -> Void)?
+    @ObservationIgnored var onIdentityVerified: (@MainActor (String) -> Void)?
     private(set) var verifiedIdentitySequence = 0
     private(set) var failure: AccountFailure?
     private var selection: AccountSelection
@@ -291,5 +292,8 @@ private extension AccountService {
     func markIdentityVerified(_ accountID: String?) {
         self.verifiedAccountId = accountID
         self.verifiedIdentitySequence = Int.random(in: 1 ... .max)
+        if let accountID, self.authService.hasPersonalAccount {
+            self.onIdentityVerified?(accountID)
+        }
     }
 }

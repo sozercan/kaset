@@ -61,10 +61,8 @@ and gate the switch on a verified `ytcfg.DATASYNC_ID` read.**
   local-only switch.
 - Because the data store is shared, the switch re-points identity for
   both playback WebViews and cookie-derived API calls at once.
-  `MainWindow` re-points the in-flight track
-  (`PlayerService.reloadCurrentTrackForIdentitySwitch`,
-  `forceFullPageWhenSameVideoId` + restored-session resume) so continued
-  listening records to the new account.
+  Once the session is verified, `AppServices` tells the music and video
+  players to reload under the new account, even if the main window is closed.
 - Personalize API cache partitions by hashing an identity that includes the
   account handle and name alongside its ID. The literal ID `primary` alone
   cannot distinguish two Google accounts; do not expose the unhashed inputs
@@ -85,8 +83,8 @@ and gate the switch on a verified `ytcfg.DATASYNC_ID` read.**
   verifies in the background (deliberately off the launch path so a ≤20s
   navigation never stalls startup). If the user starts playback in that
   brief window, the first stats pings can attribute to the primary account
-  until the pin lands; the `verifiedIdentitySequence` reload then re-points
-  the in-flight track so subsequent listening records to the brand. We
+  until the pin lands. The verification callback then reloads the current
+  track so subsequent listening records to the brand. We
   accept this small residual rather than block all playback on launch for
   up to 20s (which would be a worse, universal UX regression). The window
   is bounded by the pin's verification, and the common case (switching

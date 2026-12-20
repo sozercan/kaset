@@ -41,7 +41,6 @@ struct SessionLifecycle: ViewModifier {
                 }
             }
             .onChange(of: self.accounts.currentAccountScopeID) { self.accountScopeChanged(from: $0, to: $1) }
-            .onChange(of: self.accounts.verifiedIdentitySequence) { self.identityVerified() }
             .onChange(of: self.settings.appExperience) { old, new in
                 if !old.includesMusic, new.includesMusic {
                     self.loadPersonalCollections(expectedScope: self.accounts.currentAccountScopeID)
@@ -160,16 +159,6 @@ struct SessionLifecycle: ViewModifier {
                 await self.player.library.fetchSongMetadata(videoId: videoId)
             }
             await content
-        }
-    }
-
-    private func identityVerified() {
-        guard let verifiedId = self.accounts.verifiedAccountId else { return }
-        if self.settings.appExperience.includesMusic {
-            self.player.session.reloadCurrentTrackForIdentitySwitch(invalidatesLikeSession: self.accounts.currentAccount?.id != verifiedId)
-        }
-        if self.settings.appExperience.includesVideo, self.services.youtubePlayer.currentVideo != nil {
-            self.services.youtubePlayer.reloadCurrentVideoForIdentitySwitch()
         }
     }
 
