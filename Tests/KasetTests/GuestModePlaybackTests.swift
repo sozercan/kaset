@@ -103,6 +103,36 @@ struct GuestModePlaybackTests {
         video.skipBackward()
         #expect(video.currentVideo?.videoId == "a" && controller.cookieFreeStores.last == true)
     }
+}
+
+extension GuestModePlaybackTests {
+    @Test("A floating video switches stores on expiry before it can resume during a failed profile lookup", arguments: [false, true])
+    func floatingVideoRecovery(paused: Bool) async throws {
+        defer { self.harness.tearDown() }
+        let controller = MockYouTubeWatchPlaybackController()
+        let video = YouTubePlayerService(playbackController: controller)
+        let (auth, accounts) = try await self.harness.verifiedPlayback(video: video)
+        video.play(video: MockYouTubeClient.makeVideo(videoId: "a"))
+        video.playback.update(playbackSample("a", progress: 32))
+        video.popOutToWindow()
+        if paused {
+            video.pause()
+        }
+        auth.sessionExpired()
+        #expect(controller.cookieFreeStores == [false, true])
+        #expect(controller.loads.count == (paused ? 1 : 2))
+        self.harness.client.shouldThrowError = URLError(.timedOut)
+        auth.startLogin()
+        try #require(await auth.prepareLogin())
+        await auth.completeLoginIfReady()
+        try #require(await eventually { !accounts.isLoading && accounts.lastErrorWasFetch })
+        if paused {
+            video.resume()
+        }
+        #expect(controller.cookieFreeStores.last == true)
+        #expect(controller.loads.last?.resumeAt == 32)
+        #expect(video.surfaceLocation == .floating)
+    }
 
     @Test("Unconfirmed Guest Mode exits keep WebKit isolated until the primary is selected", arguments: [false, true], [false, true])
     func unconfirmedGuestExit(reselect: Bool, lookupFails: Bool) async throws {

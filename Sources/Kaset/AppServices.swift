@@ -85,7 +85,14 @@ struct AppServices {
     static func bindPlayback(auth: AuthService, accounts: AccountService, player: PlayerService, youtubePlayer: YouTubePlayerService) {
         player.setAuthService(auth)
         youtubePlayer.playbackSession = player.session
-        accounts.onVerificationLost = { [weak player] in player?.session.discardAccountAudio() }
+        accounts.onVerificationLost = { [weak player, weak youtubePlayer] in
+            player?.session.discardAccountAudio()
+            if SettingsManager.shared.appExperience.includesVideo, youtubePlayer?.usesCookieFreeDataStore == false,
+               player?.session.usesCookieFreeDataStore == true, player?.authService?.isGuestModeEnabled == false
+            {
+                youtubePlayer?.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: true)
+            }
+        }
         accounts.onBrowserSessionReady = { [weak player, weak youtubePlayer] in
             guard let player, player.session.usesCookieFreeDataStore else { return }
             player.session.reloadCurrentTrackForAuthDataStoreChange()
