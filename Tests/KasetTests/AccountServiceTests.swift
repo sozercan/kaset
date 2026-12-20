@@ -245,7 +245,7 @@ final class AccountServiceTests {
 
     private static func gateSwitches(_ webKit: MockWebKitManager) -> AsyncGate {
         let gate = AsyncGate()
-        webKit.switchGate = { await gate.wait() }
+        webKit.switchGate = { await withTaskCancellationHandler { await gate.wait() } onCancel: { Task { await gate.open() } } }
         return gate
     }
 

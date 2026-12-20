@@ -7,6 +7,48 @@ import Testing
 struct SessionNavigatorTests {
     private static let brand = MockUserAccountData.brandAccountWithSigninURL
 
+    @Test("A new account choice supersedes both profile lookup and browser navigation", arguments: [false, true])
+    func supersededSwitch(duringNavigation: Bool) async throws {
+        let webKit = MockWebKitManager()
+        let auth = AuthService(webKitManager: webKit)
+        auth.completeLogin(sapisid: "mock-session")
+        let client = MockYTMusicClient()
+        let accounts = AccountService(ytMusicClient: client, authService: auth, webKitManager: webKit)
+        let primary = MockUserAccountData.primaryAccount
+        let missingURL = UserAccount.from(name: "Other", handle: nil, brandId: "other", thumbnailURL: nil, isSelected: false)
+        let saved = UserDefaults.standard.string(forKey: "selectedBrandId")
+        defer { UserDefaults.standard.set(saved, forKey: "selectedBrandId") }
+        UserDefaults.standard.set(primary.id, forKey: "selectedBrandId")
+        client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [primary, Self.brand, missingURL])
+        await accounts.fetchAccounts()
+        await accounts.waitForSessionPin()
+        let started = AsyncGate()
+        let release = AsyncGate()
+        if duringNavigation {
+            webKit.switchGate = {
+                await started.open()
+                await withTaskCancellationHandler { await release.wait() } onCancel: { Task { await release.open() } }
+                #expect(Task.isCancelled)
+            }
+        } else {
+            let refreshed = UserAccount.from(name: "Primary", handle: nil, brandId: nil, thumbnailURL: nil, isSelected: true, signinURL: URL(string: "https://example.com/primary"))
+            client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [refreshed, Self.brand])
+            client.accountsListStartedGate = started
+            client.accountsListReleaseGate = release
+        }
+        let obsolete = Task { try await accounts.switchAccount(to: duringNavigation ? Self.brand : primary) }
+        await started.wait()
+        if duringNavigation {
+            await #expect(throws: SessionSwitchError.self) { try await accounts.switchAccount(to: missingURL) }
+        } else {
+            await #expect(throws: Never.self) { try await accounts.switchAccount(to: Self.brand) }
+        }
+        await release.open()
+        await #expect(throws: CancellationError.self) { try await obsolete.value }
+        #expect(accounts.currentAccount == (duringNavigation ? primary : Self.brand))
+        #expect(webKit.switchedBrandIds == [Self.brand.brandId])
+    }
+
     @Test func attemptReportsNavigationOutcome() async {
         let webKit = MockWebKitManager()
         let navigator = SessionNavigator(webKitManager: webKit)

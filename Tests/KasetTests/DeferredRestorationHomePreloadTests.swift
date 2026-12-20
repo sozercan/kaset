@@ -75,7 +75,9 @@ struct DeferredRestorationHomePreloadTests {
         #expect(player.binding.wantsPlayback == !paused)
         harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [MockUserAccountData.primaryAccount])
         auth.completeLogin(sapisid: "mock-new-session")
+        #expect(player.session.usesCookieFreeDataStore)
         try #require(await eventually { accounts.currentAccount?.isPrimary == true })
+        await accounts.waitForSessionPin()
         #expect(accounts.verifiedAccountId == nil)
         #expect(browser.webView?.configuration.websiteDataStore === manager.dataStore)
         if paused {

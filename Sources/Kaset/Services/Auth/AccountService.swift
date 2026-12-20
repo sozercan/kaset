@@ -100,17 +100,31 @@ final class AccountService {
         guard self.authService.state.isLoggedIn, self.selection.loadedIdentity == identity,
               var account = self.accounts.first(where: { $0.id == target.id })
         else { throw CancellationError() }
+        let token = UUID()
+        let isCurrentSwitch = { self.switchInFlight == token && self.isCurrent(identity) }
+        let interrupted = self.switchInFlight != nil || self.pinTask != nil
+        self.switchInFlight = token
+        defer {
+            if self.switchInFlight == token {
+                self.switchInFlight = nil
+            }
+        }
+        self.pinTask?.cancel()
+        self.pinTask = nil
+        self.navigator.cancel()
+        await self.navigator.waitForCancellation()
+        guard isCurrentSwitch() else { throw CancellationError() }
         if account.id == current?.id {
-            self.pinTask?.cancel()
             if account.signinURL == nil, self.verifiedAccountId != account.id {
                 account = await self.refreshed(account) ?? account
+                guard isCurrentSwitch() else { throw CancellationError() }
             }
             guard self.navigator.isEnabled, account.signinURL != nil, self.verifiedAccountId != account.id else {
                 await self.authService.exitGuestMode(activeAccountID: account.id)
                 return
             }
         }
-        try await self.performSwitch(to: account, from: current, identity: identity)
+        try await self.performSwitch(to: account, from: current, interrupted: interrupted, isCurrentSwitch: isCurrentSwitch)
     }
 
     func prepareForReauthentication() async {
@@ -251,24 +265,13 @@ final class AccountService {
 }
 
 private extension AccountService {
-    func performSwitch(to account: UserAccount, from previous: UserAccount?, identity: UInt64) async throws {
-        let token = UUID()
+    func performSwitch(to account: UserAccount, from previous: UserAccount?, interrupted: Bool, isCurrentSwitch: () -> Bool) async throws {
         let exitsGuestMode = self.authService.isGuestModeEnabled
-        let isCurrentSwitch = { self.switchInFlight == token && self.isCurrent(identity) }
         self.logger.info("AccountService: Switching to account: \(account.name)")
-        self.switchInFlight = token
         self.boundary?.willBegin()
-        defer {
-            self.boundary?.didEnd()
-            if self.switchInFlight == token {
-                self.switchInFlight = nil
-            }
-        }
+        defer { self.boundary?.didEnd() }
         await self.boundary?.drain()
         guard isCurrentSwitch() else { throw CancellationError() }
-        let interruptedPin = self.pinTask != nil
-        self.pinTask?.cancel()
-        self.pinTask = nil
         do {
             if self.navigator.isEnabled, account.signinURL != nil {
                 self.markIdentityVerified(nil)
@@ -283,7 +286,7 @@ private extension AccountService {
             }
         } catch {
             guard isCurrentSwitch() else { throw CancellationError() }
-            await self.recoverFailedSwitch(error, previous: previous, navigated: account.signinURL != nil || interruptedPin, isCurrent: isCurrentSwitch)
+            await self.recoverFailedSwitch(error, previous: previous, navigated: account.signinURL != nil || interrupted, isCurrent: isCurrentSwitch)
             guard isCurrentSwitch() else { throw CancellationError() }
             throw error
         }

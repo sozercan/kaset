@@ -102,7 +102,9 @@ struct AppServices {
             case .enteredGuestMode:
                 player?.session.clearPlaybackForGuestStartup()
             case let .dataStoreChanged(cookieFree):
-                player?.session.reloadCurrentTrackForAuthDataStoreChange()
+                if cookieFree || player?.session.usesCookieFreeDataStore == false {
+                    player?.session.reloadCurrentTrackForAuthDataStoreChange()
+                }
                 if SettingsManager.shared.appExperience.includesVideo {
                     youtubePlayer?.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: cookieFree)
                 }
