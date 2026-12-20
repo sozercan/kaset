@@ -39,7 +39,8 @@
 --trailingclosures
 --trimwhitespace always
 --typeattributes prev-line
---varattributes same-line
+--stored-var-attributes same-line
+--complex-attributes prev-line
 --voidtype void
 --wraparguments preserve
 --wrapcollections preserve

@@ -63,8 +63,7 @@ final class PlaybackSessionStore {
         )
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
-        guard let data = try? encoder.encode(session), let queueData = try? encoder.encode(session.queue) else { return }
-        guard data != self.lastSavedSignature || self.defaults.data(forKey: self.key(Key.session)) == nil else { return }
+        guard let data = try? encoder.encode(session), let queueData = try? encoder.encode(session.queue), data != self.lastSavedSignature || self.defaults.data(forKey: self.key(Key.session)) == nil else { return }
         self.defaults.set(queueData, forKey: self.key(Key.queue))
         self.defaults.set(session.currentIndex, forKey: self.key(Key.queueIndex))
         self.defaults.set(data, forKey: self.key(Key.session))
