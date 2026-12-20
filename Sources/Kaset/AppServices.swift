@@ -96,11 +96,11 @@ struct AppServices {
                 youtubePlayer?.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: true, preservingIntent: true)
             }
         }
-        accounts.onBrowserSessionReady = { [weak player, weak youtubePlayer] in
+        accounts.onBrowserSessionReady = { [weak player, weak youtubePlayer] source in
             guard let player, player.session.usesCookieFreeDataStore else { return }
-            player.session.reloadCurrentTrackForAuthDataStoreChange(confirmingProfile: true)
+            player.session.reloadCurrentTrackForAuthDataStoreChange(confirmingProfile: source == .restoration)
             guard SettingsManager.shared.appExperience.includesVideo, youtubePlayer?.usesCookieFreeDataStore == true else { return }
-            youtubePlayer?.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: false, preservingIntent: true)
+            youtubePlayer?.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: false, preservingIntent: source == .restoration)
         }
         accounts.onIdentityVerified = { [weak accounts, weak player, weak youtubePlayer] verifiedID, source in
             player?.session.reloadCurrentTrackForIdentitySwitch(invalidatesLikeSession: accounts?.currentAccount?.id != verifiedID, confirmingProfile: source == .restoration)

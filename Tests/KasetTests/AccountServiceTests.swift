@@ -113,7 +113,7 @@ final class AccountServiceTests {
         let services = await Self.makeServices(accounts: [Self.primary, Self.brand])
         await services.fetchAndPin()
         var restoredAt: Int?
-        services.account.onBrowserSessionReady = { [client = services.client] in restoredAt = restoredAt ?? client.fetchAccountsListCallCount }
+        services.account.onBrowserSessionReady = { [client = services.client] _ in restoredAt = restoredAt ?? client.fetchAccountsListCallCount }
         services.webKit.switchErrors = [SessionSwitchError.timedOut]
         await #expect(throws: SessionSwitchError.self) { try await services.account.switchAccount(to: Self.brand) }
 

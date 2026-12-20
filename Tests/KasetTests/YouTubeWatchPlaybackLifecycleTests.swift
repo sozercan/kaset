@@ -116,8 +116,12 @@ struct YouTubeWatchPlaybackLifecycleTests {
         #expect(self.controller.cookieFreeStores == [true, false])
     }
 
-    @Test("Retrying primary verification keeps the pending skip only for the same owner", arguments: [true, false], [true, false])
-    func retryPrimary(sameOwner: Bool, navigates: Bool) async throws {
+    enum PrimaryVerification: CaseIterable {
+        case browser, navigation, recovery
+    }
+
+    @Test("Retrying primary verification keeps the pending skip only for the same owner", arguments: [true, false], PrimaryVerification.allCases)
+    func retryPrimary(sameOwner: Bool, verification: PrimaryVerification) async throws {
         let harness = PlayerHarness()
         defer { harness.tearDown() }
         let webKit = MockWebKitManager()
@@ -134,10 +138,15 @@ struct YouTubeWatchPlaybackLifecycleTests {
         await accounts.waitForSessionPin()
         let scope = try #require(accounts.currentAccountScopeID)
         let (gate, skip) = try await self.pendingSkip()
-        let url = navigates ? URL(string: "https://example.com/primary") : nil
+        let url = verification == .browser ? nil : URL(string: "https://example.com/primary")
         let selected = UserAccount.from(name: "Primary", handle: nil, brandId: nil, thumbnailURL: nil, isSelected: true, signinURL: url)
         harness.client.accountsListResponse = AccountsListResponse(googleEmail: sameOwner ? "first@example.test" : "second@example.test", accounts: [selected])
-        try await accounts.switchAccount(to: primary)
+        if verification == .recovery {
+            webKit.switchErrors = [SessionSwitchError.timedOut]
+            await #expect(throws: SessionSwitchError.self) { try await accounts.switchAccount(to: primary) }
+        } else {
+            try await accounts.switchAccount(to: primary)
+        }
         await accounts.waitForSessionPin()
         await gate.open()
         await skip.value

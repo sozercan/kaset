@@ -93,6 +93,39 @@ struct RemoteMusicCommandIngressTests {
         #expect(!harness.player.binding.wantsPlayback)
     }
 
+    @Test("A primary owner change expires Pause at browser confirmation or navigation commit", arguments: [false, true])
+    func pauseDuringOwnerChange(navigates: Bool) async throws {
+        let harness = PlayerHarness()
+        let saved = UserDefaults.standard.string(forKey: "selectedBrandId")
+        defer {
+            UserDefaults.standard.set(saved, forKey: "selectedBrandId")
+            harness.tearDown()
+        }
+        let webKit = MockWebKitManager()
+        webKit.sapisidValue = "mock-session"
+        let auth = AuthService(webKitManager: webKit)
+        let accounts = AccountService(ytMusicClient: harness.client, authService: auth, webKitManager: webKit)
+        let video = YouTubePlayerService(playbackController: MockYouTubeWatchPlaybackController())
+        AppServices.bindPlayback(auth: auth, accounts: accounts, player: harness.player, youtubePlayer: video)
+        await auth.checkLoginStatus()
+        let primary = MockUserAccountData.minimalAccount
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [primary])
+        await accounts.fetchAccounts()
+        await accounts.waitForSessionPin()
+        await harness.player.playQueue(Self.songs, startingAt: 0)
+        harness.confirm(progress: 27)
+        let url = navigates ? URL(string: "https://example.com/primary") : nil
+        let selected = UserAccount.from(name: "Primary", handle: nil, brandId: nil, thumbnailURL: nil, isSelected: true, signinURL: url)
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: "second@example.test", accounts: [selected])
+        var capturedAt = Self.now()
+        webKit.switchGate = { @MainActor in capturedAt = Self.now() }
+        try await accounts.switchAccount(to: primary)
+        try #require(!harness.player.session.usesCookieFreeDataStore)
+        await NowPlayingManager.handleMusic(.pause, issuedAt: capturedAt, player: harness.player, usesSkipStyle: false)
+        #expect(harness.player.binding.wantsPlayback)
+        #expect(harness.player.progress == 27)
+    }
+
     @Test("A command captured before a newer native intent is stale when delivered")
     func capturedCommandCannotSupersedeNewerIntent() async {
         let harness = PlayerHarness()

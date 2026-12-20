@@ -12,7 +12,7 @@ final class AccountService {
     private(set) var verifiedAccountId: String?
 
     @ObservationIgnored var onVerificationLost: (@MainActor (VerificationSource) -> Void)?
-    @ObservationIgnored var onBrowserSessionReady: (@MainActor () -> Void)?
+    @ObservationIgnored var onBrowserSessionReady: (@MainActor (VerificationSource) -> Void)?
     @ObservationIgnored var onIdentityVerified: (@MainActor (String, VerificationSource) -> Void)?
     private(set) var verifiedIdentitySequence = 0
     private(set) var failure: AccountFailure?
@@ -102,9 +102,8 @@ final class AccountService {
     func switchAccount(to target: UserAccount) async throws {
         self.authService.cancelPendingGuestModeTransition()
         let identity = self.authService.accountIdentityGeneration
-        let current = self.currentAccount
         guard self.authService.state.isLoggedIn, self.selection.loadedIdentity == identity,
-              var account = self.accounts.first(where: { $0.id == target.id })
+              let account = self.accounts.first(where: { $0.id == target.id })
         else { throw CancellationError() }
         let token = UUID()
         let isCurrentSwitch = { self.switchInFlight == token && self.isCurrent(identity) }
@@ -121,25 +120,14 @@ final class AccountService {
         self.navigator.cancel()
         await self.navigator.waitForCancellation()
         guard isCurrentSwitch() else { throw CancellationError() }
-        if account.id == current?.id {
-            let unverified = self.verifiedAccountId != account.id
-            let needsRefresh = unverified && (account.isPrimary || account.signinURL == nil)
-            let candidate = needsRefresh ? try await self.refreshSelection(account, isCurrent: isCurrentSwitch) : account
-            guard isCurrentSwitch() else { throw CancellationError() }
-            if let candidate, unverified, candidate.isPrimary, candidate.signinURL == nil {
-                if candidate.isSelected {
-                    self.selection.select(candidate, isGuest: self.authService.isGuestModeEnabled, persists: true)
-                }
-                self.useBrowserSession(for: candidate)
-            }
-            guard let candidate, unverified, self.navigator.isEnabled, candidate.signinURL != nil else {
-                self.switchInFlight = nil
-                await self.authService.exitGuestMode(activeAccountID: account.id)
-                return
-            }
-            account = candidate
+        let candidate = try await self.switchTarget(account, isCurrent: isCurrentSwitch)
+        guard isCurrentSwitch() else { throw CancellationError() }
+        guard let (target, source) = candidate else {
+            self.switchInFlight = nil
+            await self.authService.exitGuestMode(activeAccountID: account.id)
+            return
         }
-        try await self.performSwitch(to: account, from: current, interrupted: interrupted, isCurrentSwitch: isCurrentSwitch)
+        try await self.performSwitch(to: target, via: source, interrupted: interrupted, isCurrentSwitch: isCurrentSwitch)
     }
 
     func prepareForReauthentication() async {
@@ -209,23 +197,24 @@ final class AccountService {
         self.selection.select(next, isGuest: self.authService.isGuestModeEnabled, persists: false)
         let changedScope = self.currentAccountScopeID != previousScope && (previousScope != nil || next?.isSelected == false)
         let differentSelection = response.selectedAccount.map { $0.id != next?.id } ?? false
+        let source: VerificationSource = changedScope && previousScope != nil ? .identityChange : .restoration
         if changedScope || differentSelection {
-            self.markIdentityVerified(nil, via: changedScope && previousScope != nil ? .identityChange : .restoration)
+            self.markIdentityVerified(nil, via: source)
         }
         self.logger.info("AccountService: Fetched \(response.accounts.count) accounts (brandId=\(next?.brandId ?? "primary"))")
         if let next, self.verifiedAccountId != next.id, self.navigator.isEnabled {
             self.pinTask?.cancel()
-            self.pinTask = Task { await self.pinSession(to: next, identity: identity) }
+            self.pinTask = Task { await self.pinSession(to: next, identity: identity, via: source) }
         }
     }
 
-    private func pinSession(to account: UserAccount, identity: UInt64) async {
+    private func pinSession(to account: UserAccount, identity: UInt64, via source: VerificationSource) async {
         guard self.isCurrent(identity, account: account) else { return }
         guard let signinURL = account.signinURL else {
             if account.isPrimary {
-                self.useBrowserSession(for: account)
+                self.useBrowserSession(for: account, via: source)
             } else {
-                await self.fallBackToPrimary(from: account, error: SessionSwitchError.identityNotApplied(expectedBrandId: account.brandId), identity: identity)
+                await self.fallBackToPrimary(from: account, error: SessionSwitchError.identityNotApplied(expectedBrandId: account.brandId), identity: identity, via: source)
             }
             return
         }
@@ -235,14 +224,14 @@ final class AccountService {
             try await self.navigator.navigate(to: signinURL, brandId: account.brandId)
             guard self.isCurrent(identity, account: account) else { return }
             self.logger.info("AccountService: Restored session identity for \(account.name)")
-            self.markIdentityVerified(account.id, via: .restoration)
+            self.markIdentityVerified(account.id, via: source)
         } catch {
             guard self.isCurrent(identity, account: account) else { return }
-            await self.fallBackToPrimary(from: account, error: error, identity: identity)
+            await self.fallBackToPrimary(from: account, error: error, identity: identity, via: source)
         }
     }
 
-    private func fallBackToPrimary(from account: UserAccount, error: any Error, identity: UInt64) async {
+    private func fallBackToPrimary(from account: UserAccount, error: any Error, identity: UInt64, via source: VerificationSource) async {
         self.logger.error("AccountService: Could not restore session identity: \(error.localizedDescription)")
         self.failure = AccountFailure(error: error, isFetch: false)
         guard account.brandId != nil,
@@ -263,23 +252,42 @@ final class AccountService {
         guard self.isCurrent(identity, account: account) else { return }
         self.selection.select(fallback, isGuest: self.authService.isGuestModeEnabled, persists: verified || browserAccount?.isSelected == true)
         if verified {
-            self.markIdentityVerified(fallback.id, via: .restoration)
+            self.markIdentityVerified(fallback.id, via: source)
         } else {
-            self.useBrowserSession(for: browserAccount)
+            self.useBrowserSession(for: browserAccount, via: source)
         }
     }
 
-    private func useBrowserSession(for account: UserAccount?) {
+    private func useBrowserSession(for account: UserAccount?, via source: VerificationSource) {
         if self.verifiedAccountId != nil || account?.isSelected != true {
             self.markIdentityVerified(nil)
         }
         if account?.isSelected == true, self.authService.hasPersonalAccount {
-            self.onBrowserSessionReady?()
+            self.onBrowserSessionReady?(source)
         }
     }
 }
 
 private extension AccountService {
+    func switchTarget(_ account: UserAccount, isCurrent: () -> Bool) async throws -> (UserAccount, VerificationSource)? {
+        guard account.id == self.currentAccount?.id else { return (account, .identityChange) }
+        guard self.verifiedAccountId != account.id else { return nil }
+        let scope = self.currentAccountScopeID
+        let needsRefresh = account.isPrimary || account.signinURL == nil
+        let refreshed = needsRefresh ? try await self.refreshSelection(account, isCurrent: isCurrent) : account
+        guard isCurrent(), let candidate = refreshed else { return nil }
+        let sameProfile = candidate.isSelected && scope == self.currentAccountScopeID && self.authService.hasPersonalAccount
+        let source: VerificationSource = sameProfile ? .restoration : .identityChange
+        if candidate.isPrimary, candidate.signinURL == nil {
+            if candidate.isSelected {
+                self.selection.select(candidate, isGuest: self.authService.isGuestModeEnabled, persists: true)
+            }
+            self.useBrowserSession(for: candidate, via: source)
+        }
+        guard self.navigator.isEnabled, candidate.signinURL != nil else { return nil }
+        return (candidate, source)
+    }
+
     func refreshSelection(_ account: UserAccount, isCurrent: () -> Bool) async throws -> UserAccount? {
         guard let response = try? await self.ytMusicClient.fetchAccountsList(allowGuestMode: self.authService.isGuestModeEnabled),
               let candidate = response.accounts.first(where: { $0.id == account.id }) else { return nil }
@@ -295,9 +303,8 @@ private extension AccountService {
         return candidate
     }
 
-    func performSwitch(to account: UserAccount, from previous: UserAccount?, interrupted: Bool, isCurrentSwitch: () -> Bool) async throws {
+    func performSwitch(to account: UserAccount, via source: VerificationSource, interrupted: Bool, isCurrentSwitch: () -> Bool) async throws {
         let exitsGuestMode = self.authService.isGuestModeEnabled
-        let source: VerificationSource = !exitsGuestMode && account.id == previous?.id && account.isSelected ? .restoration : .identityChange
         self.logger.info("AccountService: Switching to account: \(account.name)")
         self.boundary?.willBegin()
         defer { self.boundary?.didEnd() }
@@ -317,31 +324,33 @@ private extension AccountService {
             }
         } catch {
             guard isCurrentSwitch() else { throw CancellationError() }
-            await self.recoverFailedSwitch(error, previous: previous, navigated: account.signinURL != nil || interrupted, isCurrent: isCurrentSwitch)
+            await self.recoverFailedSwitch(error, via: source, navigated: account.signinURL != nil || interrupted, isCurrent: isCurrentSwitch)
             guard isCurrentSwitch() else { throw CancellationError() }
             throw error
         }
     }
 
-    func recoverFailedSwitch(_ error: any Error, previous: UserAccount?, navigated: Bool, isCurrent: () -> Bool) async {
+    func recoverFailedSwitch(_ error: any Error, via source: VerificationSource, navigated: Bool, isCurrent: () -> Bool) async {
         self.logger.error("AccountService: Failed to switch account: \(error.localizedDescription)")
         let navigated = navigated && self.navigator.isEnabled
-        let refreshed: UserAccount? = if navigated, let previous {
-            await self.refreshed(previous)
+        let scope = self.currentAccountScopeID
+        let refreshed: UserAccount? = if navigated, let previous = self.currentAccount {
+            try? await self.refreshSelection(previous, isCurrent: isCurrent)
         } else {
             nil
         }
         guard isCurrent() else { return }
         if let refreshed {
+            let recovery = scope == self.currentAccountScopeID ? source : .identityChange
             let verified = await self.navigator.attempt(refreshed)
             guard isCurrent() else { return }
             if verified {
-                self.markIdentityVerified(refreshed.id)
+                self.markIdentityVerified(refreshed.id, via: recovery)
             } else if refreshed.isPrimary, refreshed.signinURL == nil {
-                self.useBrowserSession(for: refreshed)
+                self.useBrowserSession(for: refreshed, via: recovery)
             }
         }
-        self.selection.select(refreshed ?? previous, isGuest: self.authService.isGuestModeEnabled, persists: false)
+        self.selection.select(refreshed ?? self.currentAccount, isGuest: self.authService.isGuestModeEnabled, persists: false)
         self.failure = AccountFailure(error: error, isFetch: false)
         if navigated {
             Task { await self.fetchAccounts() }
