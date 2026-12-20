@@ -176,6 +176,32 @@ struct SessionNavigatorTests {
         #expect(!harness.player.session.usesCookieFreeDataStore)
     }
 
+    @Test("Failed primary reselection never replays the cached sign-in URL when recovery cannot refresh it", arguments: [false, true])
+    func failedPrimaryReselection(timedOut: Bool) async throws {
+        let cached = UserAccount.from(name: "Primary", handle: nil, brandId: nil, thumbnailURL: nil, isSelected: true, signinURL: URL(string: "https://example.com/old"))
+        let fresh = UserAccount.from(name: "Primary", handle: nil, brandId: nil, thumbnailURL: nil, isSelected: true, signinURL: URL(string: "https://example.com/new"))
+        let webKit = MockWebKitManager()
+        let auth = AuthService(webKitManager: webKit)
+        auth.completeLogin(sapisid: "mock-session")
+        let client = MockYTMusicClient()
+        let accounts = AccountService(ytMusicClient: client, authService: auth, webKitManager: webKit)
+        client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [cached])
+        webKit.switchErrors = [SessionSwitchError.timedOut, SessionSwitchError.timedOut]
+        await accounts.fetchAccounts()
+        await accounts.waitForSessionPin()
+        try #require(accounts.verifiedAccountId == nil)
+        client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [fresh])
+        webKit.switchGate = { @MainActor in
+            client.shouldThrowError = timedOut ? URLError(.timedOut) : nil
+            client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [MockUserAccountData.selectedBrandAccount])
+        }
+
+        await #expect(throws: SessionSwitchError.self) { try await accounts.switchAccount(to: cached) }
+
+        #expect(webKit.switchedBrandIds == [nil, nil])
+        #expect(accounts.verifiedAccountId == nil)
+    }
+
     @Test("A new account choice supersedes both profile lookup and browser navigation", arguments: [false, true])
     func supersededSwitch(duringNavigation: Bool) async throws {
         let webKit = MockWebKitManager()

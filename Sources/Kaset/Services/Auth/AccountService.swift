@@ -304,21 +304,22 @@ private extension AccountService {
     func recoverFailedSwitch(_ error: any Error, previous: UserAccount?, navigated: Bool, isCurrent: () -> Bool) async {
         self.logger.error("AccountService: Failed to switch account: \(error.localizedDescription)")
         let navigated = navigated && self.navigator.isEnabled
-        var restored = previous
-        if navigated, let previous {
-            let refreshed = await self.refreshed(previous)
+        let refreshed: UserAccount? = if navigated, let previous {
+            await self.refreshed(previous)
+        } else {
+            nil
+        }
+        guard isCurrent() else { return }
+        if let refreshed {
+            let verified = await self.navigator.attempt(refreshed)
             guard isCurrent() else { return }
-            let fallback = refreshed ?? previous
-            let verified = await self.navigator.attempt(fallback)
-            guard isCurrent() else { return }
-            restored = fallback
             if verified {
-                self.markIdentityVerified(fallback.id)
-            } else if let refreshed, refreshed.isPrimary, refreshed.signinURL == nil {
+                self.markIdentityVerified(refreshed.id)
+            } else if refreshed.isPrimary, refreshed.signinURL == nil {
                 self.useBrowserSession(for: refreshed)
             }
         }
-        self.selection.select(restored, isGuest: self.authService.isGuestModeEnabled, persists: false)
+        self.selection.select(refreshed ?? previous, isGuest: self.authService.isGuestModeEnabled, persists: false)
         self.failure = AccountFailure(error: error, isFetch: false)
         if navigated {
             Task { await self.fetchAccounts() }
