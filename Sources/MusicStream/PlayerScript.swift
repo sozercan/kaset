@@ -3,15 +3,20 @@ import Synchronization
 
 package extension MusicStream {
     final class PlayerScript: Sendable {
+        package struct Player: Sendable {
+            package let id: String
+            package let timestamp: Int
+            let script: String
+        }
+
         private struct Version {
-            let id: String
-            let timestamp: Int
+            let player: Player
             let checked: ContinuousClock.Instant
         }
 
         private struct Refresh {
             let id: UUID
-            let task: Task<Version, any Error>
+            let task: Task<Player, any Error>
             var waiters: Int
         }
 
@@ -21,8 +26,8 @@ package extension MusicStream {
         }
 
         private enum Lookup {
-            case cached(Int)
-            case pending(Task<Version, any Error>)
+            case cached(Player)
+            case pending(Task<Player, any Error>)
         }
 
         package static let shared: PlayerScript = {
@@ -42,37 +47,41 @@ package extension MusicStream {
         }
 
         package func signatureTimestamp() async throws -> Int {
+            try await self.player().timestamp
+        }
+
+        package func player() async throws -> Player {
             let lookup = self.state.withLock { state -> Lookup in
                 if let version = state.version, ContinuousClock.now - version.checked < .seconds(3600) {
-                    return .cached(version.timestamp)
+                    return .cached(version.player)
                 }
-                var refresh = state.refresh ?? self.startRefresh(after: state.version)
+                var refresh = state.refresh ?? self.startRefresh(after: state.version?.player)
                 refresh.waiters += 1
                 state.refresh = refresh
                 return .pending(refresh.task)
             }
             switch lookup {
-            case let .cached(timestamp):
-                return timestamp
+            case let .cached(player):
+                return player
             case let .pending(task):
                 return try await withTaskCancellationHandler {
-                    try await task.value.timestamp
+                    try await task.value
                 } onCancel: {
                     self.abandon(task)
                 }
             }
         }
 
-        private func startRefresh(after previous: Version?) -> Refresh {
+        private func startRefresh(after previous: Player?) -> Refresh {
             let id = UUID()
             let task = Task { try await self.refresh(id: id, after: previous) }
             return Refresh(id: id, task: task, waiters: 0)
         }
 
-        private func refresh(id: UUID, after previous: Version?) async throws -> Version {
-            let version: Version
+        private func refresh(id: UUID, after previous: Player?) async throws -> Player {
+            let player: Player
             do {
-                version = try await self.fetch(after: previous)
+                player = try await self.fetch(after: previous)
             } catch {
                 self.state.withLock { state in
                     if state.refresh?.id == id {
@@ -83,13 +92,13 @@ package extension MusicStream {
             }
             self.state.withLock { state in
                 if state.refresh?.id == id {
-                    state = State(version: version)
+                    state = State(version: Version(player: player, checked: .now))
                 }
             }
-            return version
+            return player
         }
 
-        private func abandon(_ task: Task<Version, any Error>) {
+        private func abandon(_ task: Task<Player, any Error>) {
             let cancel = self.state.withLock { state -> Bool in
                 guard var refresh = state.refresh, refresh.task == task else { return false }
                 refresh.waiters -= 1
@@ -101,15 +110,14 @@ package extension MusicStream {
             }
         }
 
-        private func fetch(after previous: Version?) async throws -> Version {
+        private func fetch(after previous: Player?) async throws -> Player {
             guard let id = try await Self.playerID(in: self.text("https://www.youtube.com/iframe_api")) else { throw Failure.unavailable }
             if let previous, previous.id == id {
-                return Version(id: id, timestamp: previous.timestamp, checked: .now)
+                return previous
             }
-            guard let timestamp = try await Self.timestamp(in: self.text("https://www.youtube.com/s/player/\(id)/player_ias.vflset/en_US/base.js")) else {
-                throw Failure.unavailable
-            }
-            return Version(id: id, timestamp: timestamp, checked: .now)
+            let script = try await self.text("https://www.youtube.com/s/player/\(id)/player_ias.vflset/en_US/base.js")
+            guard let timestamp = Self.timestamp(in: script) else { throw Failure.unavailable }
+            return Player(id: id, timestamp: timestamp, script: script)
         }
 
         private func text(_ address: String) async throws -> String {

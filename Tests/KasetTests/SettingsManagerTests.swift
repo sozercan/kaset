@@ -51,6 +51,20 @@ struct SettingsManagerTests {
         #expect(SettingsManager.MediaControlStyle.nextPreviousTrack.displayName == "Next/Previous Track")
     }
 
+    @Test("Music defaults to native playback even after an earlier opt-out", arguments: [false, true])
+    func nativePlayback(previouslyDisabled: Bool) throws {
+        let isolated = try IsolatedSettings()
+        defer { isolated.tearDown() }
+        if previouslyDisabled {
+            isolated.defaults.set(false, forKey: "settings.nativeAudioEnabled")
+        }
+        let manager = isolated.make()
+        #expect(manager.nativeAudioQuality(equalizerEnabled: false) == .auto)
+        manager.playbackAudioQuality = .low
+        #expect(manager.nativeAudioQuality(equalizerEnabled: true) == nil)
+        #expect(manager.nativeAudioQuality(equalizerEnabled: false) == .low)
+    }
+
     @Test("Fresh settings use the documented defaults")
     func defaults() throws {
         let isolated = try IsolatedSettings()
@@ -60,7 +74,7 @@ struct SettingsManagerTests {
         #expect(manager.showNowPlayingNotifications)
         #expect(manager.hapticFeedbackEnabled)
         #expect(!manager.rememberPlaybackSettings)
-        #expect(!manager.nativeAudioEnabled)
+        #expect(manager.playbackAudioQuality == .auto)
         #expect(manager.popOutVideoOnNavigateAway)
         #expect(manager.autoAdvanceShorts)
         #expect(manager.swipeToGoBackEnabled)
@@ -76,14 +90,13 @@ struct SettingsManagerTests {
         "Boolean settings persist under their stable keys and reload",
         arguments: [
             SettingsManager.Key.popOutVideoOnNavigateAway, .autoAdvanceShorts, .swipeToGoBackEnabled,
-            .showYouTubeControlsOnVideo, .keepYouTubeVideoOnTop, .nativeAudioEnabled,
+            .showYouTubeControlsOnVideo, .keepYouTubeVideoOnTop,
         ]
     )
     func booleanPersistence(key: SettingsManager.Key) throws {
         let keyPath: ReferenceWritableKeyPath<SettingsManager, Bool> = switch key {
         case .popOutVideoOnNavigateAway: \.popOutVideoOnNavigateAway
         case .autoAdvanceShorts: \.autoAdvanceShorts
-        case .nativeAudioEnabled: \.nativeAudioEnabled
         case .swipeToGoBackEnabled: \.swipeToGoBackEnabled
         case .showYouTubeControlsOnVideo: \.showYouTubeControlsOnVideo
         default: \.keepYouTubeVideoOnTop

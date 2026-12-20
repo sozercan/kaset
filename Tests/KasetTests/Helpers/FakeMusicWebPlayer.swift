@@ -1,4 +1,5 @@
 import Foundation
+import Testing
 @testable import Kaset
 
 @MainActor
@@ -89,6 +90,56 @@ struct PlayerHarness {
         ids.map { TestFixtures.makeSong(id: $0, duration: 200) }
     }
 
+    enum ProfileConfirmation: CaseIterable {
+        case browser, brand, primaryFallback
+    }
+
+    func confirmProfile(_ profile: ProfileConfirmation, accounts: AccountService, webKit: MockWebKitManager) async {
+        let brand = MockUserAccountData.brandAccountWithSigninURL
+        let saved = UserDefaults.standard.string(forKey: "selectedBrandId")
+        defer { UserDefaults.standard.set(saved, forKey: "selectedBrandId") }
+        let account: UserAccount
+        switch profile {
+        case .browser: account = MockUserAccountData.primaryAccount
+        case .brand: account = brand
+        case .primaryFallback:
+            account = UserAccount.from(name: "Primary", handle: nil, brandId: nil, thumbnailURL: nil, isSelected: false, signinURL: URL(string: "https://example.com/primary"))
+            UserDefaults.standard.set(brand.id, forKey: "selectedBrandId")
+            webKit.switchErrors = [SessionSwitchError.timedOut]
+        }
+        self.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: profile == .primaryFallback ? [account, brand] : [account])
+        await accounts.fetchAccounts()
+        await accounts.waitForSessionPin()
+        #expect(accounts.currentAccount == account)
+        #expect(accounts.verifiedAccountId == (profile == .browser ? nil : account.id))
+    }
+
+    func verifiedPlayback(
+        webKit: MockWebKitManager = MockWebKitManager(),
+        video: YouTubePlayerService = YouTubePlayerService(playbackController: MockYouTubeWatchPlaybackController())
+    ) async throws -> (AuthService, AccountService) {
+        webKit.sapisidValue = "mock-sapisid"
+        let auth = AuthService(webKitManager: webKit)
+        await auth.checkLoginStatus()
+        let brand = MockUserAccountData.brandAccountWithSigninURL
+        self.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [brand])
+        let accounts = AccountService(ytMusicClient: self.client, authService: auth, webKitManager: webKit)
+        await accounts.fetchAccounts()
+        await accounts.waitForSessionPin()
+        try #require(accounts.verifiedAccountId == brand.id)
+        AppServices.bindPlayback(auth: auth, accounts: accounts, player: self.player, youtubePlayer: video)
+        return (auth, accounts)
+    }
+
+    func playMixWithDelayedContinuation() async -> AsyncGate {
+        let gate = AsyncGate()
+        self.client.mixQueueResult = RadioQueueResult(songs: PlayerHarness.songs("a"), continuationToken: "next")
+        self.client.mixQueueContinuationGate = gate
+        self.client.mixQueueContinuationResult = RadioQueueResult(songs: PlayerHarness.songs("b"), continuationToken: nil)
+        await self.player.playWithMix(playlistId: "RDmix", startVideoId: nil)
+        return gate
+    }
+
     var load: MusicWebLoad? {
         self.player.binding.load
     }
@@ -116,6 +167,12 @@ struct PlayerHarness {
 
     func end(_ videoId: String? = nil) {
         self.send(["type": "TRACK_ENDED", "videoId": .string(videoId ?? self.load?.videoId ?? "")])
+    }
+
+    func tearDown(removing url: URL) {
+        self.player.transport.stop()
+        self.tearDown()
+        try? FileManager.default.removeItem(at: url)
     }
 
     func tearDown() {

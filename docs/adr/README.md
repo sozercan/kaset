@@ -92,4 +92,4 @@ What becomes easier or more difficult because of this change?
 | [0055](0055-simplified-architecture.md) | Simplified architecture | Accepted |
 | [0056](0056-native-playback-signals.md) | Native lyrics timing, video availability, like status, and teardown pauses | Accepted |
 | [0057](0057-song-video-counterpart.md) | Play a song's video counterpart in the video window | Accepted |
-| [0058](0058-experimental-native-audio.md) | Experimental native music playback | Experimental |
+| [0058](0058-experimental-native-audio.md) | Native music playback by default | Accepted |

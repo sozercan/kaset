@@ -121,8 +121,7 @@
 "Linear Crossfade" = "Linear Crossfade";
 "Smooth Crossfade" = "Smooth Crossfade";
 "Crossfade Duration" = "Crossfade Duration";
-"Native Audio (Experimental)" = "Native Audio (Experimental)";
-"Plays AAC as a guest without Premium quality. Plays are added to your YouTube history when you are signed in. The equalizer and unsupported tracks use WebKit." = "Plays AAC as a guest without Premium quality. Plays are added to your YouTube history when you are signed in. The equalizer and unsupported tracks use WebKit.";
+"Plays AAC at up to 256 kbps for Premium accounts and up to 128 kbps otherwise. During native playback, Kaset updates your YouTube history only after confirming the selected profile. The equalizer and unsupported tracks use WebKit." = "Plays AAC at up to 256 kbps for Premium accounts and up to 128 kbps otherwise. During native playback, Kaset updates your YouTube history only after confirming the selected profile. The equalizer and unsupported tracks use WebKit.";
 "Playback Details" = "Playback Details";
 "Playback engine" = "Playback engine";
 "Ready" = "Ready";

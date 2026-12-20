@@ -8,6 +8,12 @@ final class MusicTransport {
         let episode: ArtistEpisode?
     }
 
+    enum Handoff {
+        case web(token: String)
+        case resume(at: TimeInterval)
+        case paused(at: TimeInterval)
+    }
+
     unowned let player: PlayerService
     var nativeQuality: () -> SettingsManager.PlaybackAudioQuality? = { nil }
     var nativeTransition: () -> NativeTrackTransition = { .gapless }
@@ -15,7 +21,7 @@ final class MusicTransport {
     var reportPlay: NativePlayReporter.Begin = { _ in nil }
     private var backStack: [UUID] = []
     private var metadataTask: Task<Void, Never>?
-    private var playNextIntent: MusicPlaybackIntent?
+    private(set) var playNextIntent: MusicPlaybackIntent?
 
     init(player: PlayerService) {
         self.player = player
@@ -71,13 +77,21 @@ final class MusicTransport {
         self.reload(at: startAt ?? 0, playing: playing)
     }
 
-    func adopt(_ entry: QueueEntry, token: String) {
+    func adopt(_ entry: QueueEntry, _ handoff: Handoff) {
         guard let current = self.player.playingEntryID else { return }
         self.backStack.append(current)
-        self.begin(Item(song: entry.song, entryID: entry.id, episode: nil))
-        self.player.binding = .loaded(MusicWebLoad(videoId: entry.song.videoId, startAt: 0, wantsPlayback: true, token: token))
-        self.player.state = .playing
-        self.afterTrackChange()
+        let item = Item(song: entry.song, entryID: entry.id, episode: nil)
+        switch handoff {
+        case let .web(token):
+            self.begin(item)
+            self.player.binding = .loaded(MusicWebLoad(videoId: entry.song.videoId, startAt: 0, wantsPlayback: true, token: token))
+            self.player.state = .playing
+            self.afterTrackChange()
+        case let .resume(position):
+            self.start(item, at: position)
+        case let .paused(position):
+            self.present(item, progress: position, duration: 0, ended: false)
+        }
         Task { [player = self.player] in await player.queueLoader.queueDidAdvance(intent: player.currentMusicPlaybackIntent) }
     }
 
@@ -212,6 +226,7 @@ extension MusicTransport {
         let player = self.player
         let intent = player.beginMusicPlaybackIntent()
         self.playNextIntent = intent
+        defer { self.playNextIntent = self.playNextIntent == intent ? nil : self.playNextIntent }
         if player.playbackQueue.isEmpty {
             guard player.currentEpisode == nil, let track = player.currentTrack,
                   await player.queueLoader.loadRadio(seed: track, intent: intent) else { return }
@@ -292,7 +307,7 @@ private extension MusicTransport {
             _ = await player.queueLoader.fetchMixContinuation(intent: intent)
             target = player.playbackQueue.entry(after: source, wrapping: player.repeatMode == .all)
         }
-        guard player.acceptsMusicPlaybackIntent(intent), player.playingEntryID == source else { return }
+        guard !Task.isCancelled, player.acceptsMusicPlaybackIntent(intent), player.playingEntryID == source else { return }
         guard let entry = target else {
             self.markEnded()
             return

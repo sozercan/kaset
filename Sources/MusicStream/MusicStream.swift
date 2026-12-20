@@ -57,10 +57,12 @@ package extension MusicStream {
     struct Audio: Sendable, Equatable {
         package let url: URL
         package let bitrate: Int
+        package let requiresAccount: Bool
 
-        package init(url: URL, bitrate: Int) {
+        package init(url: URL, bitrate: Int, requiresAccount: Bool = false) {
             self.url = url
             self.bitrate = bitrate
+            self.requiresAccount = requiresAccount
         }
     }
 

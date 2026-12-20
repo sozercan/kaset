@@ -19,7 +19,8 @@ struct CLITests {
         #expect(try self.command("continuation", "mock-token") == .continuation(token: "mock-token", endpoint: "browse"))
         #expect(try self.command("continuation", "mock-token", "next") == .continuation(token: "mock-token", endpoint: "next"))
         #expect(try self.command("discover", "help") == .discoverHelp)
-        #expect(try self.command("audio-probe", "test") == .audioProbe(videoID: "test"))
+        #expect(try self.command("audio-probe", "test") == .audioProbe(videoID: "test", source: .guest))
+        #expect(try self.command("audio-probe-account", "test") == .audioProbe(videoID: "test", source: .account))
         #expect(try self.command("play-report-probe", "test") == .playReportProbe(videoID: "test", send: false))
         #expect(try self.command("play-report-send", "test", "--confirm-history-write") == .playReportProbe(videoID: "test", send: true))
         #expect(try self.command("signin-probe", "brand", "2") == .signinProbe(brand: "brand", authUser: 2, next: nil))
@@ -34,6 +35,7 @@ struct CLITests {
     func rejectsInvalidInvocations() {
         let cases: [([String], String)] = [
             (["browse"], "Usage: browse <browseId> [params]"),
+            (["audio-probe-account", "test", "--guest"], "requires a signed-in Music session"),
             (["play-report-probe", "test", "--guest"], "requires a signed-in Music session"),
             (["play-report-probe", "test", "--youtube"], "requires a signed-in Music session"),
             (["play-report-send", "test"], "--confirm-history-write is required"),

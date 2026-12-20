@@ -37387,112 +37387,6 @@
         }
       }
     },
-    "Native Audio (Experimental)": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "الصوت الأصلي للنظام (تجريبي)"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Native Audiowiedergabe (experimentell)"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Audio nativo (experimental)"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Audio natif (expérimental)"
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Audio bawaan (eksperimental)"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Audio nativo (sperimentale)"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ネイティブオーディオ（実験的）"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "네이티브 오디오(실험적 기능)"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Native audio (experimenteel)"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Natywne odtwarzanie dźwięku (eksperymentalne)"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Áudio nativo (experimental)"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Встроенный аудиоплеер (экспериментальный)"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Inbyggt ljud (experimentellt)"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Yerel ses oynatma (deneysel)"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Вбудований аудіопрогравач (експериментальний)"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "原生音频（实验性）"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "原生音訊（實驗性）"
-          }
-        }
-      }
-    },
     "Native Interface": {
       "localizations": {
         "ar": {
@@ -75200,108 +75094,108 @@
         }
       }
     },
-    "Plays AAC as a guest without Premium quality. Plays are added to your YouTube history when you are signed in. The equalizer and unsupported tracks use WebKit.": {
+    "Plays AAC at up to 256 kbps for Premium accounts and up to 128 kbps otherwise. During native playback, Kaset updates your YouTube history only after confirming the selected profile. The equalizer and unsupported tracks use WebKit.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "يشغّل صوت AAC كضيف بدون جودة Premium. تُضاف المقاطع التي تستمع إليها إلى سجلّ YouTube عند تسجيل الدخول. يُستخدم WebKit مع معادل الصوت والمقاطع غير المدعومة."
+            "value": "يشغّل صوت AAC بمعدل يصل إلى 256 kbps لحسابات Premium وإلى 128 kbps لغيرها. عند التشغيل الأصلي، لا يحدّث Kaset سجلّ YouTube إلا بعد التأكد من الملف الشخصي المحدّد. يُستخدم WebKit مع معادل الصوت والمقاطع غير المدعومة."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Spielt AAC als Gast ohne Premium-Qualität ab. Wenn du angemeldet bist, werden gehörte Titel in deinem YouTube-Verlauf gespeichert. Bei aktivem Equalizer und für nicht unterstützte Titel wird WebKit verwendet."
+            "value": "Spielt AAC mit bis zu 256 kbps für Premium-Konten und sonst mit bis zu 128 kbps ab. Bei nativer Wiedergabe aktualisiert Kaset deinen YouTube-Verlauf erst nach Bestätigung des ausgewählten Profils. Bei aktivem Equalizer und für nicht unterstützte Titel wird WebKit verwendet."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reproduce AAC como invitado, sin calidad Premium. Si has iniciado sesión, lo que escuchas se añade a tu historial de YouTube. El ecualizador y las pistas no compatibles usan WebKit."
+            "value": "Reproduce AAC a hasta 256 kbps en cuentas Premium y a hasta 128 kbps en las demás. Durante la reproducción nativa, Kaset solo actualiza tu historial de YouTube tras confirmar el perfil seleccionado. El ecualizador y las pistas no compatibles usan WebKit."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lit les flux AAC en mode invité, sans qualité Premium. Si vous êtes connecté, vos écoutes sont ajoutées à votre historique YouTube. WebKit prend le relais si l’égaliseur est activé ou si le titre est incompatible."
+            "value": "Lit les flux AAC jusqu’à 256 kbps pour les comptes Premium et jusqu’à 128 kbps pour les autres. En lecture native, Kaset ne met à jour votre historique YouTube qu’après avoir confirmé le profil sélectionné. WebKit prend le relais si l’égaliseur est activé ou si le titre est incompatible."
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Memutar AAC sebagai tamu tanpa kualitas Premium. Jika Anda login, lagu yang diputar ditambahkan ke histori YouTube Anda. Ekualiser dan lagu yang tidak didukung menggunakan WebKit."
+            "value": "Memutar AAC hingga 256 kbps untuk akun Premium dan hingga 128 kbps untuk akun lainnya. Saat menggunakan pemutar bawaan, Kaset hanya memperbarui histori YouTube Anda setelah mengonfirmasi profil yang dipilih. Ekualiser dan lagu yang tidak didukung menggunakan WebKit."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Riproduce AAC come ospite senza qualità Premium. Se hai effettuato l’accesso, gli ascolti vengono aggiunti alla cronologia di YouTube. Usa WebKit con l’equalizzatore e per i brani non supportati."
+            "value": "Riproduce AAC fino a 256 kbps per gli account Premium e fino a 128 kbps per gli altri. Durante la riproduzione nativa, Kaset aggiorna la cronologia di YouTube solo dopo aver confermato il profilo selezionato. Usa WebKit con l’equalizzatore e per i brani non supportati."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ゲストとして AAC を再生します。Premium 音質は利用できません。ログイン中は、再生した曲が YouTube の履歴に追加されます。イコライザの使用時や非対応の曲では WebKit を使います。"
+            "value": "AAC を再生します。Premium アカウントでは最大 256 kbps、それ以外では最大 128 kbps です。ネイティブ再生では、Kaset が選択中のプロフィールを確認した後にのみ YouTube の履歴を更新します。イコライザの使用時や非対応の曲では WebKit を使います。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "게스트로 AAC를 재생하며 Premium 음질은 지원하지 않습니다. 로그인한 경우 재생한 곡이 YouTube 기록에 추가됩니다. 이퀄라이저를 켜거나 지원되지 않는 곡을 재생하면 WebKit을 사용합니다."
+            "value": "Premium 계정에서는 최대 256kbps, 그 외에는 최대 128kbps로 AAC를 재생합니다. 기본 플레이어로 재생할 때는 Kaset이 선택한 프로필을 확인한 후에만 YouTube 기록을 업데이트합니다. 이퀄라이저를 켜거나 지원되지 않는 곡을 재생하면 WebKit을 사용합니다."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Speelt AAC af als gast zonder Premium-kwaliteit. Als je bent ingelogd, worden afgespeelde nummers aan je YouTube-geschiedenis toegevoegd. Bij gebruik van de equalizer en voor niet-ondersteunde nummers wordt WebKit gebruikt."
+            "value": "Speelt AAC af met maximaal 256 kbps voor Premium-accounts en anders met maximaal 128 kbps. Bij native afspelen werkt Kaset je YouTube-geschiedenis pas bij nadat het geselecteerde profiel is bevestigd. Bij gebruik van de equalizer en voor niet-ondersteunde nummers wordt WebKit gebruikt."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Odtwarza AAC jako gość, bez jakości Premium. Po zalogowaniu odtwarzane utwory są dodawane do historii YouTube. Korektor i nieobsługiwane utwory korzystają z WebKit."
+            "value": "Odtwarza AAC w jakości do 256 kbps na kontach Premium i do 128 kbps na pozostałych. Podczas odtwarzania natywnego Kaset aktualizuje historię w YouTube dopiero po potwierdzeniu wybranego profilu. Korektor i nieobsługiwane utwory korzystają z WebKit."
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reproduz AAC como visitante, sem qualidade Premium. Com login feito, o que você ouve é adicionado ao seu histórico do YouTube. O equalizador e as faixas não compatíveis usam o WebKit."
+            "value": "Reproduz AAC a até 256 kbps em contas Premium e a até 128 kbps nas demais. Na reprodução nativa, o Kaset só atualiza seu histórico do YouTube após confirmar o perfil selecionado. O equalizador e as faixas não compatíveis usam o WebKit."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Воспроизводит AAC в гостевом режиме без качества Premium. Если вы вошли в аккаунт, прослушанные треки добавляются в историю YouTube. При включённом эквалайзере и для неподдерживаемых треков используется WebKit."
+            "value": "Воспроизводит AAC с битрейтом до 256 kbps для аккаунтов Premium и до 128 kbps для остальных. При воспроизведении через встроенный плеер Kaset обновляет историю YouTube только после подтверждения выбранного профиля. При включённом эквалайзере и для неподдерживаемых треков используется WebKit."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Spelar AAC som gäst utan Premium-kvalitet. När du är inloggad läggs det du lyssnar på till i din YouTube-historik. WebKit används för equalizern och låtar som inte stöds."
+            "value": "Spelar AAC i upp till 256 kbps för Premium-konton och annars i upp till 128 kbps. Vid uppspelning med den inbyggda spelaren uppdaterar Kaset din YouTube-historik först när den valda profilen har bekräftats. WebKit används för equalizern och låtar som inte stöds."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "AAC akışlarını misafir olarak, Premium ses kalitesi olmadan oynatır. Oturum açtıysanız dinledikleriniz YouTube geçmişinize eklenir. Ekolayzır ve desteklenmeyen parçalar için WebKit kullanılır."
+            "value": "AAC akışlarını Premium hesaplarda en fazla 256 kbps, diğer hesaplarda en fazla 128 kbps ile oynatır. Yerleşik oynatıcıyı kullanırken Kaset, YouTube geçmişinizi yalnızca seçili profili doğruladıktan sonra günceller. Ekolayzır ve desteklenmeyen parçalar için WebKit kullanılır."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Відтворює AAC у гостьовому режимі без якості Premium. Якщо ви ввійшли в обліковий запис, прослухані композиції додаються до історії YouTube. Для еквалайзера й непідтримуваних композицій використовується WebKit."
+            "value": "Відтворює AAC із бітрейтом до 256 kbps для облікових записів Premium і до 128 kbps для інших. Під час відтворення у вбудованому програвачі Kaset оновлює історію YouTube лише після підтвердження вибраного профілю. Для еквалайзера й непідтримуваних композицій використовується WebKit."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "以访客身份播放 AAC 音频，不支持 Premium 音质。登录后，播放的曲目会添加到你的 YouTube 历史记录。启用均衡器或播放不支持的曲目时使用 WebKit。"
+            "value": "播放 AAC 音频：Premium 账号最高 256 kbps，其他账号最高 128 kbps。使用原生播放器时，Kaset 仅在确认所选个人资料后才会更新你的 YouTube 历史记录。启用均衡器或播放不支持的曲目时使用 WebKit。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "以訪客身分播放 AAC 音訊，不支援 Premium 音質。登入後，播放的曲目會加入你的 YouTube 記錄。啟用等化器或播放不支援的曲目時使用 WebKit。"
+            "value": "播放 AAC 音訊：Premium 帳號最高 256 kbps，其他帳號最高 128 kbps。使用原生播放器時，Kaset 只會在確認所選個人檔案後更新你的 YouTube 記錄。啟用等化器或播放不支援的曲目時使用 WebKit。"
           }
         }
       }

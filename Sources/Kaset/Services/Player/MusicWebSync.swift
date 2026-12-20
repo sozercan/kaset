@@ -179,7 +179,7 @@ final class MusicWebSync {
            let next = self.expectedNextEntry(), next.song.videoId == expected
         {
             self.resetLoad()
-            player.transport.adopt(next, token: load.token)
+            player.transport.adopt(next, .web(token: load.token))
             self.applyClock(state)
             self.syncInjection()
             player.transport.syncVideoRecording()

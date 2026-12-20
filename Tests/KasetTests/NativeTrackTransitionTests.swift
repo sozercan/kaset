@@ -62,6 +62,30 @@ struct NativeTrackTransitionTests {
         #expect(audio.next?.status == nil)
     }
 
+    @Test("Verification loss keeps a paused guest item and removes only an account prefetch", arguments: [false, true])
+    func pausedVerificationLoss(accountPrefetch: Bool) async throws {
+        let url = try TestFixtures.makeSilentAudio(seconds: 10)
+        defer { self.stop(url) }
+        self.configure(.gapless, url: url)
+        self.player.transport.resolveAudio = { id, _ in
+            NativeAudioStream(url: url, bitrate: 128_000, requiresAccount: accountPrefetch && id == "b")
+        }
+        await self.player.playQueue(PlayerHarness.songs("a", "b"), startingAt: 0)
+        let audio = try #require(self.player.nativeAudio)
+        try #require(await eventually(timeout: .seconds(5)) { self.player.progress > 0 && audio.prepared != nil })
+        self.player.transport.pause()
+        let position = self.player.progress
+        let entries = self.player.queueEntries
+        let current = try #require(audio.engine.currentItem)
+        self.player.session.discardAccountAudio()
+        #expect(self.player.queueEntries == entries)
+        #expect(self.player.state == .paused)
+        #expect(self.player.progress == position)
+        #expect(self.player.nativeAudio === audio)
+        #expect(audio.engine.currentItem === current)
+        #expect(audio.engine.items().count == (accountPrefetch ? 1 : 2))
+    }
+
     @Test("Gapless advances exactly once through repeated recordings without interrupting the queue")
     func automaticAdvance() async throws {
         let url = try TestFixtures.makeSilentAudio(seconds: 2)
@@ -234,6 +258,23 @@ struct NativeTrackTransitionTests {
 }
 
 extension NativeTrackTransitionTests {
+    @Test("A retired native player's Mix continuation cannot skip a replayed track")
+    func retireDuringMix() async throws {
+        let url = try TestFixtures.makeSilentAudio(seconds: 2)
+        defer { self.stop(url) }
+        self.configure(.gapless, url: url)
+        self.player.transport.resolveAudio = { _, _ in NativeAudioStream(url: url, bitrate: 256_000, requiresAccount: true) }
+        let gate = await self.harness.playMixWithDelayedContinuation()
+        try #require(await eventually(timeout: .seconds(5)) { self.harness.client.getMixQueueContinuationCallCount == 1 })
+        self.player.session.discardAccountAudio()
+        self.configure(.gapless, url: url)
+        await self.player.seek(to: 0)
+        self.player.transport.resume()
+        await gate.open()
+        #expect(await eventually { self.player.queue.count == 2 && self.player.isPlaying })
+        #expect(self.player.currentTrack?.videoId == "a")
+    }
+
     @Test("Overlap survives a duration change and pause, then promotes without restarting", arguments: [NativeTrackTransition.Style.linear, .smooth])
     func crossfade(style: NativeTrackTransition.Style) async throws {
         let url = try TestFixtures.makeSilentAudio(seconds: 6)
@@ -336,7 +377,7 @@ extension NativeTrackTransitionTests {
         #expect(self.harness.web.loads.count == 1)
     }
 
-    @Test("The transition and bounded duration persist independently of native audio")
+    @Test("Transitions default to gapless and persist the selected style and bounded duration")
     func settings() throws {
         let settings = try IsolatedSettings()
         defer { settings.tearDown() }
@@ -352,6 +393,5 @@ extension NativeTrackTransitionTests {
         restored.transitionStyle = .linear
         #expect(restored.crossfadeSeconds == 1)
         #expect(restored.nativeTransition.incomingGain(at: 0.25) == 0.25)
-        #expect(!restored.nativeAudioEnabled)
     }
 }

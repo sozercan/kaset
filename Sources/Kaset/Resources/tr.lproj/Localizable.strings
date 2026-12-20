@@ -741,8 +741,7 @@
 "Linear Crossfade" = "Doğrusal Çapraz Geçiş";
 "Smooth Crossfade" = "Yumuşak Çapraz Geçiş";
 "Crossfade Duration" = "Çapraz Geçiş Süresi";
-"Native Audio (Experimental)" = "Yerel ses oynatma (deneysel)";
-"Plays AAC as a guest without Premium quality. Plays are added to your YouTube history when you are signed in. The equalizer and unsupported tracks use WebKit." = "AAC akışlarını misafir olarak, Premium ses kalitesi olmadan oynatır. Oturum açtıysanız dinledikleriniz YouTube geçmişinize eklenir. Ekolayzır ve desteklenmeyen parçalar için WebKit kullanılır.";
+"Plays AAC at up to 256 kbps for Premium accounts and up to 128 kbps otherwise. During native playback, Kaset updates your YouTube history only after confirming the selected profile. The equalizer and unsupported tracks use WebKit." = "AAC akışlarını Premium hesaplarda en fazla 256 kbps, diğer hesaplarda en fazla 128 kbps ile oynatır. Yerleşik oynatıcıyı kullanırken Kaset, YouTube geçmişinizi yalnızca seçili profili doğruladıktan sonra günceller. Ekolayzır ve desteklenmeyen parçalar için WebKit kullanılır.";
 "Playback Details" = "Çalma Ayrıntıları";
 "Playback engine" = "Çalma motoru";
 "Ready" = "Hazır";

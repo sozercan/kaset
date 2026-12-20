@@ -1,10 +1,6 @@
 import SwiftUI
 
 struct VideoWebViewContainer: NSViewRepresentable {
-    @Environment(WebKitManager.self) private var webKitManager
-    @Environment(PlayerService.self) private var playerService
-    @Environment(AuthService.self) private var authService
-
     let videoId: String?
 
     func makeNSView(context _: Context) -> VideoContainerView {
@@ -22,11 +18,6 @@ struct VideoWebViewContainer: NSViewRepresentable {
     }
 
     private func attachPlayerWebView(to container: VideoContainerView) {
-        _ = SingletonPlayerWebView.shared.getWebView(
-            webKitManager: self.webKitManager,
-            playerService: self.playerService,
-            usesCookieFreeDataStore: self.authService.shouldUseCookieFreePlaybackDataStore
-        )
         SingletonPlayerWebView.shared.ensureInHierarchy(container: container)
         SingletonPlayerWebView.shared.updateDisplayMode(.video)
     }

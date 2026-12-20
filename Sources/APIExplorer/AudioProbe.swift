@@ -7,40 +7,59 @@ enum AudioProbe {
         FileHandle.standardOutput.write(Data((message + "\n").utf8))
     }
 
-    static func playReport(_ videoID: String, settings: Settings, send: Bool = false) async -> Bool {
+    enum Source {
+        case guest, account
+    }
+
+    private struct Unavailable: Error {
+        let reason: String
+    }
+
+    private struct Session {
+        let api: InnerTube
+        let request: DiscoveryRequest
+        let credentials: Credentials
+        let script: MusicStream.PlayerScript.Player
+        let data: Data
+    }
+
+    private static func player(_ videoID: String, settings: Settings) async throws -> Session {
         var settings = settings
         settings.clientVersion = settings.clientVersion ?? Target.music.fallbackClientVersion
         guard let credentials = settings.usableCredentials else {
-            Self.write("No signed-in Music session available to the explorer")
-            return false
+            throw Unavailable(reason: "No signed-in Music session available to the explorer")
         }
+        let script = try await MusicStream.PlayerScript.shared.player()
+        let context: JSON = ["contentPlaybackContext": ["signatureTimestamp": .number(Double(script.timestamp))]]
+        let request = try DiscoveryRequest(endpoint: "player", body: ["videoId": .string(videoID)])
+        let api = try await InnerTube.connect(settings)
+        let response = try await api.send(request.endpoint, request.body.merging(["playbackContext": context]) { $1 }, auth: credentials)
+        guard response.status == 200 else { throw Unavailable(reason: "Music player returned HTTP \(response.status)") }
+        return Session(api: api, request: request, credentials: credentials, script: script, data: response.data)
+    }
+
+    static func playReport(_ videoID: String, settings: Settings, send: Bool = false) async -> Bool {
         do {
-            let timestamp = try await MusicStream.PlayerScript.shared.signatureTimestamp()
-            let context: JSON = ["contentPlaybackContext": ["signatureTimestamp": .number(Double(timestamp))]]
-            let request = try DiscoveryRequest(endpoint: "player", body: ["videoId": .string(videoID)])
-            let body = request.body.merging(["playbackContext": context]) { $1 }
-            let api = try await InnerTube.connect(settings)
-            let response = try await api.send(request.endpoint, body, auth: credentials)
-            guard response.status == 200 else {
-                Self.write("Music player returned HTTP \(response.status)")
-                return false
-            }
-            let json = try JSON(data: response.data)
+            let player = try await Self.player(videoID, settings: settings)
+            let json = try JSON(data: player.data)
             let tracking = json["playbackTracking"]
             let urls = ["videostatsPlaybackUrl", "videostatsWatchtimeUrl"].map { URL(string: tracking[$0, "baseUrl"].string ?? "") }
             let hosts = urls.map { $0?.host ?? "missing" }
             let schedule = tracking["videostatsScheduledFlushWalltimeSeconds"].array.compactMap(\.int)
-            let session = try DiscoveryAudit(response: json, request: request).session
+            let session = try DiscoveryAudit(response: json, request: player.request).session
             Self.write("Server session: \(session)")
-            Self.write("Signature timestamp \(timestamp); playback \(hosts[0]); watch time \(hosts[1])")
+            Self.write("Signature timestamp \(player.script.timestamp); playback \(hosts[0]); watch time \(hosts[1])")
             Self.write("Reports at \(schedule) s, then every \(tracking["videostatsDefaultFlushIntervalSeconds"].int ?? 0) s.")
             guard session == .signedIn, urls.allSatisfy(Self.acceptsReportURL) else { return false }
             guard send else {
                 Self.write("No play was reported.")
                 return true
             }
-            let headers = try api.prepare(request.endpoint, [:], auth: credentials).headers.filter { $0.key != "Content-Type" }
+            let headers = try player.api.prepare(player.request.endpoint, [:], auth: player.credentials).headers.filter { $0.key != "Content-Type" }
             return try await Self.send(tracking, headers: headers)
+        } catch let error as Unavailable {
+            Self.write(error.reason)
+            return false
         } catch {
             Self.write("Play reporting is unavailable (\(type(of: error)))")
             return false
@@ -75,49 +94,67 @@ enum AudioProbe {
         return true
     }
 
-    static func run(_ videoID: String) async -> Bool {
+    private static func account(_ videoID: String, settings: Settings) async throws -> MusicStream.Audio {
+        let player = try await Self.player(videoID, settings: settings)
+        let started = ContinuousClock.now
+        let stream = try await MusicStream.Solver.shared.audio(player.data, videoID: videoID, player: player.script)
+        Self.write("Player \(player.script.id) solved in \((ContinuousClock.now - started).formatted(.units(allowed: [.milliseconds])))")
+        return stream
+    }
+
+    static func run(_ videoID: String, source: Source, settings: Settings) async -> Bool {
         let failure: String
         do {
-            let stream = try await MusicStream.resolve(videoID: videoID, low: false)
-            Self.write("Guest AAC audio, \(stream.bitrate) bits/s, HLS segments")
-            let item = AVPlayerItem(url: stream.url)
-            let player = AVQueuePlayer(items: [item])
-            player.isMuted = true
-            player.volume = 0
-            defer { player.pause() }
-            player.play()
-            let deadline = ContinuousClock.now + .seconds(15)
-            var positionAfterSeek: Double?
-            while ContinuousClock.now < deadline {
-                if item.status == .failed || player.status == .failed {
-                    break
-                }
-                let position = player.currentTime().seconds
-                if let positionAfterSeek, position > positionAfterSeek + 1 {
-                    Self.write("Muted playback advanced before and after seeking in \(Int(item.duration.seconds)) s of audio")
-                    return true
-                }
-                if positionAfterSeek == nil, position > 1, item.duration.seconds.isFinite {
-                    let target = max(0, item.duration.seconds * 0.75 - 1)
-                    let time = CMTime(seconds: target, preferredTimescale: 600)
-                    player.pause()
-                    guard await player.seek(to: time, toleranceBefore: .zero, toleranceAfter: .zero) else { break }
-                    let landed = player.currentTime().seconds
-                    guard abs(landed - target) < 0.5 else { break }
-                    positionAfterSeek = landed
-                    player.play()
-                }
-                try await Task.sleep(for: .milliseconds(100))
+            let stream = switch source {
+            case .account: try await Self.account(videoID, settings: settings)
+            case .guest: try await MusicStream.resolve(videoID: videoID, low: false)
             }
-            let error = (item.error ?? player.error).map { " (\(($0 as NSError).domain) \(($0 as NSError).code))" } ?? ""
-            let position = player.currentTime().seconds
-            failure = "AVFoundation could not advance the stream at \(position.isFinite ? Int(position) : 0) s\(error)"
+            Self.write("\(source == .account ? "Account AAC audio" : "Guest AAC audio"), \(stream.bitrate) bits/s, HLS segments")
+            failure = try await Self.play(stream)
         } catch MusicStream.Failure.signInRequired {
             failure = "YouTube requires sign-in for this request."
+        } catch let error as Unavailable {
+            failure = error.reason
         } catch {
             failure = "No compatible audio stream (\(type(of: error)))"
         }
+        guard !failure.isEmpty else { return true }
         Self.write(failure)
         return false
+    }
+
+    private static func play(_ stream: MusicStream.Audio) async throws -> String {
+        let item = AVPlayerItem(url: stream.url)
+        let player = AVQueuePlayer(items: [item])
+        player.isMuted = true
+        player.volume = 0
+        defer { player.pause() }
+        player.play()
+        let deadline = ContinuousClock.now + .seconds(15)
+        var positionAfterSeek: Double?
+        while ContinuousClock.now < deadline {
+            if item.status == .failed || player.status == .failed {
+                break
+            }
+            let position = player.currentTime().seconds
+            if let positionAfterSeek, position > positionAfterSeek + 1 {
+                Self.write("Muted playback advanced before and after seeking in \(Int(item.duration.seconds)) s of audio")
+                return ""
+            }
+            if positionAfterSeek == nil, position > 1, item.duration.seconds.isFinite {
+                let target = max(0, item.duration.seconds * 0.75 - 1)
+                let time = CMTime(seconds: target, preferredTimescale: 600)
+                player.pause()
+                guard await player.seek(to: time, toleranceBefore: .zero, toleranceAfter: .zero) else { break }
+                let landed = player.currentTime().seconds
+                guard abs(landed - target) < 0.5 else { break }
+                positionAfterSeek = landed
+                player.play()
+            }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        let error = (item.error ?? player.error).map { " (\(($0 as NSError).domain) \(($0 as NSError).code))" } ?? ""
+        let position = player.currentTime().seconds
+        return "AVFoundation could not advance the stream at \(position.isFinite ? Int(position) : 0) s\(error)"
     }
 }

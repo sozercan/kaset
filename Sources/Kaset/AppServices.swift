@@ -38,6 +38,7 @@ struct AppServices {
         realClient.transport.accountVerified = { [weak accounts] in
             accounts?.currentAccount.map { $0.id == accounts?.verifiedAccountId } == true
         }
+        self.player.transport.resolveAudio = { videoID, low in try await realClient.audioStream(videoID: videoID, low: low) }
         self.player.transport.reportPlay = { [weak accounts, auth = self.auth] videoID in
             let selected = { (auth.accountIdentityGeneration, accounts?.currentAccount?.id) }
             let started = selected()
@@ -56,14 +57,14 @@ struct AppServices {
     }
 
     private func wire() {
+        SingletonPlayerWebView.shared.bind(player: self.player, webKitManager: .shared)
         self.player.transport.nativeTransition = { SettingsManager.shared.nativeTransition }
         self.player.transport.nativeQuality = {
-            guard !UITestConfig.isUITestMode, SettingsManager.shared.nativeAudioEnabled,
-                  !EqualizerService.shared.settings.isEnabled else { return nil }
-            return SettingsManager.shared.playbackAudioQuality
+            guard !UITestConfig.isUITestMode else { return nil }
+            return SettingsManager.shared.nativeAudioQuality(equalizerEnabled: EqualizerService.shared.settings.isEnabled)
         }
         self.player.setYTMusicClient(self.client)
-        self.player.setAuthService(self.auth)
+        Self.bindPlayback(auth: self.auth, accounts: self.accounts, player: self.player, youtubePlayer: self.youtubePlayer)
         self.player.setNowPlayingTracklistProvider(self.tracklist)
         PlayerService.shared = self.player
         YouTubePlayerService.shared = self.youtubePlayer
@@ -79,6 +80,49 @@ struct AppServices {
         }
         self.scrobbling.restoreAuthState()
         self.scrobbling.startMonitoring()
+    }
+
+    static func bindPlayback(auth: AuthService, accounts: AccountService, player: PlayerService, youtubePlayer: YouTubePlayerService) {
+        player.setAuthService(auth)
+        youtubePlayer.playbackSession = player.session
+        accounts.onVerificationLost = { [weak player, weak youtubePlayer] source in
+            player?.session.discardAccountAudio()
+            if source == .identityChange {
+                player?.session.invalidateQueueWork()
+                youtubePlayer?.beginIntent()
+            }
+            if SettingsManager.shared.appExperience.includesVideo, youtubePlayer?.usesCookieFreeDataStore == false,
+               player?.session.usesCookieFreeDataStore == true, player?.authService?.isGuestModeEnabled == false
+            {
+                youtubePlayer?.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: true, preservingIntent: true)
+            }
+        }
+        accounts.onBrowserSessionReady = { [weak player, weak youtubePlayer] source in
+            guard let player, player.session.usesCookieFreeDataStore else { return }
+            player.session.reloadCurrentTrackForAuthDataStoreChange(confirmingProfile: source == .restoration)
+            guard SettingsManager.shared.appExperience.includesVideo, youtubePlayer?.usesCookieFreeDataStore == true else { return }
+            youtubePlayer?.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: false, preservingIntent: source == .restoration)
+        }
+        accounts.onIdentityVerified = { [weak accounts, weak player, weak youtubePlayer] verifiedID, source in
+            player?.session.reloadCurrentTrackForIdentitySwitch(invalidatesLikeSession: accounts?.currentAccount?.id != verifiedID, confirmingProfile: source == .restoration)
+            guard SettingsManager.shared.appExperience.includesVideo, let youtubePlayer, youtubePlayer.currentVideo != nil else { return }
+            youtubePlayer.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: false, preservingIntent: source == .restoration)
+        }
+        auth.onSessionChange = { [weak player, weak youtubePlayer] change in
+            switch change {
+            case .signedOut: player?.session.clearPlaybackForSignOut()
+            case .enteredGuestMode: player?.session.clearPlaybackForGuestStartup()
+            case let .dataStoreChanged(cookieFree):
+                guard cookieFree || player?.session.usesCookieFreeDataStore == false else { return }
+                player?.session.reloadCurrentTrackForAuthDataStoreChange()
+                if SettingsManager.shared.appExperience.includesVideo {
+                    youtubePlayer?.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: cookieFree)
+                }
+                return
+            }
+            youtubePlayer?.watchRequest = nil
+            youtubePlayer?.stop()
+        }
     }
 
     var routesToVideo: Bool {

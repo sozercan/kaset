@@ -8,7 +8,7 @@ struct PlaybackStatisticsButton: View {
     @State private var isPresented = false
 
     var body: some View {
-        if SettingsManager.shared.nativeAudioEnabled, self.player.binding.load != nil {
+        if self.player.binding.load != nil {
             let audio = self.player.nativeAudio
             let label = audio?.stream?.format ?? (audio == nil ? "WebKit" : "AVFoundation")
             Button {

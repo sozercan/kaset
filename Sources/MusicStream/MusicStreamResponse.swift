@@ -7,6 +7,10 @@ extension MusicStream {
         let track: String?
     }
 
+    struct ByteRange: Decodable {
+        let end: String
+    }
+
     struct AudioTrack: Decodable {
         enum CodingKeys: String, CodingKey {
             case id, audioIsDefault
@@ -33,10 +37,13 @@ extension MusicStream {
         }
 
         struct Format: Decodable {
+            let itag: Int?
             let mimeType: String
             let bitrate: Int?
             let averageBitrate: Int?
             let url: String?
+            let signatureCipher: String?
+            let indexRange: ByteRange?
             let drmFamilies: ListPresence?
             let audioTrack: AudioTrack?
             let xtags: String?
@@ -50,11 +57,15 @@ extension MusicStream {
                 return self.audioTrack?.isDefault == false ? 0 : 1
             }
 
-            var audio: Audio? {
+            var rate: Int? {
                 guard self.mimeType.hasPrefix("audio/mp4;"), self.mimeType.contains("mp4a"), self.drmFamilies?.isEmpty != false,
-                      let bitrate = self.averageBitrate ?? self.bitrate, bitrate > 0, let url = MusicStream.streamURL(self.url)
-                else { return nil }
-                return Audio(url: url, bitrate: bitrate)
+                      let bitrate = self.averageBitrate ?? self.bitrate, bitrate > 0 else { return nil }
+                return bitrate
+            }
+
+            var audio: Audio? {
+                guard let rate = self.rate, let url = MusicStream.streamURL(self.url) else { return nil }
+                return Audio(url: url, bitrate: rate)
             }
         }
 
@@ -88,13 +99,7 @@ extension MusicStream {
     }
 
     static func select(_ result: Response, videoID: String, low: Bool) throws -> Selection {
-        if result.playabilityStatus.status == "LOGIN_REQUIRED" {
-            throw Failure.signInRequired
-        }
-        guard result.playabilityStatus.status == "OK", result.videoDetails?.videoId == videoID else { throw Failure.unavailable }
-        guard result.videoDetails?.isLiveContent == false else { throw Failure.live }
-        guard result.adPlacements?.isEmpty != false, result.playerAds?.isEmpty != false else { throw Failure.ads }
-        guard let streams = result.streamingData else { throw Failure.unavailable }
+        let streams = try Self.streams(result, videoID: videoID)
         let formats = streams.adaptiveFormats.compactMap { format in format.audio.map { (format: format, audio: $0) } }
         let rank = formats.map(\.format.rank).max()
         let preferred = formats.filter { $0.format.rank == rank }
@@ -104,5 +109,16 @@ extension MusicStream {
         return Selection(
             audio: best.audio, manifest: MusicStream.streamURL(streams.hlsManifestUrl), track: best.format.audioTrack?.id
         )
+    }
+
+    static func streams(_ result: Response, videoID: String) throws -> Response.Streams {
+        if result.playabilityStatus.status == "LOGIN_REQUIRED" {
+            throw Failure.signInRequired
+        }
+        guard result.playabilityStatus.status == "OK", result.videoDetails?.videoId == videoID else { throw Failure.unavailable }
+        guard result.videoDetails?.isLiveContent == false else { throw Failure.live }
+        guard result.adPlacements?.isEmpty != false, result.playerAds?.isEmpty != false else { throw Failure.ads }
+        guard let streams = result.streamingData else { throw Failure.unavailable }
+        return streams
     }
 }

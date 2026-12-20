@@ -7,7 +7,26 @@ import Observation
 final class AuthService {
     typealias State = AuthState
 
-    private(set) var phase: AuthPhase
+    enum SessionChange {
+        case signedOut, enteredGuestMode
+        case dataStoreChanged(cookieFree: Bool)
+    }
+
+    private(set) var phase: AuthPhase {
+        didSet {
+            self.onPhaseChange?(oldValue)
+            if self.phase.isGuestModeEnabled, oldValue.hasPersonalAccount {
+                self.onSessionChange?(.enteredGuestMode)
+            } else if self.phase.loginCleanupRequired, !oldValue.loginCleanupRequired {
+                self.onSessionChange?(.dataStoreChanged(cookieFree: true))
+            } else if self.phase.hasPersonalAccount, !oldValue.hasPersonalAccount, oldValue != .initializing {
+                self.onSessionChange?(.dataStoreChanged(cookieFree: false))
+            }
+        }
+    }
+
+    @ObservationIgnored var onPhaseChange: (@MainActor (AuthPhase) -> Void)?
+    @ObservationIgnored var onSessionChange: (@MainActor (SessionChange) -> Void)?
     private(set) var accountIdentityGeneration: UInt64 = 0
     private(set) var didSignOut = false
     private let statusCheck = SingleFlight<Void>()
@@ -185,24 +204,27 @@ final class AuthService {
             self.publishLogin(sapisid: sapisid, from: self.phase.settled)
         }
     #endif
+}
 
-    private func resolveStatus() async {
+private extension AuthService {
+    func resolveStatus() async {
         let restore = AuthPhase.uiTest == nil ? await self.webKitManager.waitForInitialCookieRestore() : .ready
         let sapisid = restore == .ready ? await self.webKitManager.getSAPISID() : nil
         guard !Task.isCancelled else { return }
         let next = AuthPhase.uiTest ?? self.phase.resolved(restore: restore, sapisid: sapisid)
-        guard let identity = self.sapisid, case .signedIn(identity, _) = next else {
-            if self.sapisid != nil {
-                await self.boundary?.drained()
-            }
-            guard !Task.isCancelled else { return }
-            self.applyIdentity(next, rotates: self.sapisid != nil)
+        guard let identity = self.sapisid, identity != next.sapisid else {
+            self.phase = next
             return
         }
-        self.phase = next
+        await self.boundary?.drained()
+        guard !Task.isCancelled else { return }
+        if next == .signedOut(reauth: false) {
+            self.onSessionChange?(.signedOut)
+        }
+        self.applyIdentity(next)
     }
 
-    private func completeLogin(attempt: UUID, from: AuthPhase) async {
+    func completeLogin(attempt: UUID, from: AuthPhase) async {
         guard await self.webKitManager.readyLoginSession() != nil, self.loginAttemptID == attempt else { return }
         self.boundary?.willBegin()
         defer { self.boundary?.didEnd() }
@@ -217,7 +239,7 @@ final class AuthService {
         self.logger.info("Login completed successfully")
     }
 
-    private func publishLogin(sapisid: String, from: AuthPhase) {
+    func publishLogin(sapisid: String, from: AuthPhase) {
         self.guestTransition?.cancel()
         if case .signedIn(_, guest: true) = from {
             SongLikeStatusManager.shared.setActiveAccountID(nil)
@@ -226,7 +248,7 @@ final class AuthService {
         self.applyIdentity(.signedIn(sapisid: sapisid, guest: false))
     }
 
-    private func performSignOut() async -> Bool {
+    func performSignOut() async -> Bool {
         guard await self.webKitManager.invalidateAuthCookieRestoration() else {
             self.logger.error("Could not persist sign-out intent")
             return false
@@ -235,6 +257,7 @@ final class AuthService {
         self.boundary?.willBegin()
         defer { self.boundary?.didEnd() }
         self.didSignOut = true
+        self.onSessionChange?(.signedOut)
         self.applyIdentity(.signedOut(reauth: false))
         await self.boundary?.drain()
         await self.signOutPreparation?()
@@ -247,7 +270,7 @@ final class AuthService {
         return cleared
     }
 
-    private func transitionGuestMode(to guest: Bool, activeAccountID: String?) async {
+    func transitionGuestMode(to guest: Bool, activeAccountID: String?) async {
         guard let sapisid = self.sapisid, self.phase == .signedIn(sapisid: sapisid, guest: !guest) else { return }
         self.guestTransition?.cancel()
         let task = Task {
@@ -269,15 +292,13 @@ final class AuthService {
         await task.value
     }
 
-    private func applyIdentity(_ next: AuthPhase, rotates: Bool = true) {
-        if rotates {
-            self.accountIdentityGeneration = UInt64.random(in: 1 ... .max)
-            self.clearResponseCaches()
-        }
+    func applyIdentity(_ next: AuthPhase) {
+        self.accountIdentityGeneration = UInt64.random(in: 1 ... .max)
         self.phase = next
+        self.clearResponseCaches()
     }
 
-    private func clearResponseCaches() {
+    func clearResponseCaches() {
         APICache.shared.invalidateAll()
         URLCache.shared.removeAllCachedResponses()
     }

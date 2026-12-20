@@ -741,8 +741,7 @@
 "Linear Crossfade" = "تلاشي متداخل خطي";
 "Smooth Crossfade" = "تلاشي متداخل سلس";
 "Crossfade Duration" = "مدة التلاشي المتداخل";
-"Native Audio (Experimental)" = "الصوت الأصلي للنظام (تجريبي)";
-"Plays AAC as a guest without Premium quality. Plays are added to your YouTube history when you are signed in. The equalizer and unsupported tracks use WebKit." = "يشغّل صوت AAC كضيف بدون جودة Premium. تُضاف المقاطع التي تستمع إليها إلى سجلّ YouTube عند تسجيل الدخول. يُستخدم WebKit مع معادل الصوت والمقاطع غير المدعومة.";
+"Plays AAC at up to 256 kbps for Premium accounts and up to 128 kbps otherwise. During native playback, Kaset updates your YouTube history only after confirming the selected profile. The equalizer and unsupported tracks use WebKit." = "يشغّل صوت AAC بمعدل يصل إلى 256 kbps لحسابات Premium وإلى 128 kbps لغيرها. عند التشغيل الأصلي، لا يحدّث Kaset سجلّ YouTube إلا بعد التأكد من الملف الشخصي المحدّد. يُستخدم WebKit مع معادل الصوت والمقاطع غير المدعومة.";
 "Playback Details" = "تفاصيل التشغيل";
 "Playback engine" = "محرك التشغيل";
 "Ready" = "جاهز";

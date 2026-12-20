@@ -216,8 +216,31 @@ extension NativeMusicPlayback {
         return prepared
     }
 
+    var canKeepGuestStream: Bool {
+        guard self.stream?.requiresAccount == false else { return false }
+        guard let prepared, prepared.stream.requiresAccount else { return true }
+        return self.engine.currentItem !== prepared.item
+    }
+
+    var gaplessHandoff: (entry: QueueEntry, position: TimeInterval)? {
+        guard let prepared, self.engine.currentItem === prepared.item,
+              let entry = self.player?.webSync.expectedNextEntry(),
+              entry.id == prepared.target.entryID, entry.song.videoId == prepared.target.videoID else { return nil }
+        let position = prepared.item.currentTime().seconds
+        return (entry, position.isFinite ? max(0, position) : 0)
+    }
+
+    func discardAccountPrefetch(restart: Bool) {
+        guard self.prefetch != nil || self.prepared?.stream.requiresAccount == true else { return }
+        self.clearNext()
+        if restart {
+            self.prepareNext()
+        }
+    }
+
     private func clearNext() {
         self.prefetch?.cancel()
+        self.prefetch = nil
         self.requested = nil
         self.prepared?.discard()
         self.prepared = nil

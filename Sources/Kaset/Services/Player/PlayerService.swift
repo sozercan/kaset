@@ -118,8 +118,7 @@ final class PlayerService {
     }
 
     var queueEntryIDOwningCurrentPlayback: UUID? {
-        guard let id = self.playingEntryID, self.playbackQueue.entry(id: id)?.song.videoId == self.currentTrack?.videoId
-        else { return nil }
+        guard let id = self.playingEntryID, self.playbackQueue.entry(id: id)?.song.videoId == self.currentTrack?.videoId else { return nil }
         return id
     }
 
@@ -136,10 +135,8 @@ final class PlayerService {
     }
 
     var isPendingRestoredLoadDeferred: Bool {
-        if case .deferred = self.binding {
-            return true
-        }
-        return false
+        guard case .deferred = self.binding else { return false }
+        return true
     }
 
     var hasNoLoadedMusicPlayback: Bool {
@@ -191,11 +188,11 @@ final class PlayerService {
     }
 
     @discardableResult
-    func beginMusicPlaybackIntent(preservingNativeEnd: Bool = false) -> MusicPlaybackIntent {
+    func beginMusicPlaybackIntent(preservingNativeEnd: Bool = false, issuedAt: Double? = nil) -> MusicPlaybackIntent {
         if !preservingNativeEnd || self.nativeAudio?.pendingEnd != self.currentMusicPlaybackIntent {
             self.currentMusicPlaybackIntent = MusicPlaybackIntent()
         }
-        self.musicPlaybackIntentIssuedAt = self.remoteCommandIssuedAt ?? Date().timeIntervalSince1970 * 1000
+        self.musicPlaybackIntentIssuedAt = issuedAt ?? self.remoteCommandIssuedAt ?? Date().timeIntervalSince1970 * 1000
         self.reservationID = nil
         return self.currentMusicPlaybackIntent
     }
@@ -283,15 +280,22 @@ extension PlayerService: PlayerServiceProtocol {
         await self.transport.play(videoId: videoId)
     }
 
+    func expireQueuedMusicCommands() {
+        self.musicPlaybackIntentIssuedAt = Date().timeIntervalSince1970 * 1000
+    }
+
     func playPause() async {
+        self.expireQueuedMusicCommands()
         await self.transport.playPause()
     }
 
     func pause() async {
+        self.expireQueuedMusicCommands()
         self.transport.pause()
     }
 
     func resume() async {
+        self.expireQueuedMusicCommands()
         self.transport.resume()
     }
 
@@ -329,12 +333,8 @@ extension PlayerService: PlayerServiceProtocol {
     }
 
     func reserveMusicPlaybackIntent() -> MusicPlaybackReservation {
-        let reservation = MusicPlaybackReservation(
-            intent: self.currentMusicPlaybackIntent,
-            queueMutation: self.queueContext,
-            queueEntryID: self.queueEntryIDOwningCurrentPlayback,
-            videoID: self.currentTrack?.videoId
-        )
+        let reservation = MusicPlaybackReservation(intent: self.currentMusicPlaybackIntent, queueMutation: self.queueContext,
+                                                   queueEntryID: self.queueEntryIDOwningCurrentPlayback, videoID: self.currentTrack?.videoId)
         self.reservationID = reservation.id
         return reservation
     }

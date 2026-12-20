@@ -741,8 +741,7 @@
 "Linear Crossfade" = "Przenikanie liniowe";
 "Smooth Crossfade" = "Płynne przenikanie";
 "Crossfade Duration" = "Czas przenikania";
-"Native Audio (Experimental)" = "Natywne odtwarzanie dźwięku (eksperymentalne)";
-"Plays AAC as a guest without Premium quality. Plays are added to your YouTube history when you are signed in. The equalizer and unsupported tracks use WebKit." = "Odtwarza AAC jako gość, bez jakości Premium. Po zalogowaniu odtwarzane utwory są dodawane do historii YouTube. Korektor i nieobsługiwane utwory korzystają z WebKit.";
+"Plays AAC at up to 256 kbps for Premium accounts and up to 128 kbps otherwise. During native playback, Kaset updates your YouTube history only after confirming the selected profile. The equalizer and unsupported tracks use WebKit." = "Odtwarza AAC w jakości do 256 kbps na kontach Premium i do 128 kbps na pozostałych. Podczas odtwarzania natywnego Kaset aktualizuje historię w YouTube dopiero po potwierdzeniu wybranego profilu. Korektor i nieobsługiwane utwory korzystają z WebKit.";
 "Playback Details" = "Szczegóły odtwarzania";
 "Playback engine" = "Silnik odtwarzania";
 "Ready" = "Gotowy";

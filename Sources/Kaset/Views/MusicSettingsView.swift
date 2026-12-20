@@ -33,25 +33,19 @@ struct MusicSettingsView: View {
     }
 
     private var audioSection: some View {
-        Section(String(localized: "Audio")) {
-            self.nativeAudio
-            if self.settings.nativeAudioEnabled {
-                if self.player.binding.load != nil {
-                    LabeledContent(String(localized: "Playback Details")) { PlaybackStatisticsButton() }
-                }
-                self.trackTransitions
-            }
+        Section {
             Picker(String(localized: "Playback Audio Quality"), selection: self.$settings.playbackAudioQuality) {
                 ForEach(SettingsManager.PlaybackAudioQuality.allCases) { Text($0.displayName).tag($0) }
             }
             .help(String(localized: "Choose the preferred audio quality for YouTube Music playback"))
-        }
-    }
-
-    private var nativeAudio: some View {
-        Toggle(isOn: self.$settings.nativeAudioEnabled) {
-            Text("Native Audio (Experimental)")
-            Text("Plays AAC as a guest without Premium quality. Plays are added to your YouTube history when you are signed in. The equalizer and unsupported tracks use WebKit.")
+            self.trackTransitions
+            if self.player.binding.load != nil {
+                LabeledContent(String(localized: "Playback Details")) { PlaybackStatisticsButton() }
+            }
+        } header: {
+            Text(String(localized: "Audio"))
+        } footer: {
+            Text("Plays AAC at up to 256 kbps for Premium accounts and up to 128 kbps otherwise. During native playback, Kaset updates your YouTube history only after confirming the selected profile. The equalizer and unsupported tracks use WebKit.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
