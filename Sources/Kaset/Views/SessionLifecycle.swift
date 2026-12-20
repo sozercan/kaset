@@ -35,11 +35,6 @@ struct SessionLifecycle: ViewModifier {
                     self.model.sheet = .login
                 }
             }
-            .onChange(of: self.auth.loginCleanupRequired) { _, required in
-                if required {
-                    self.reloadPlayback(cookieFree: true)
-                }
-            }
             .onChange(of: self.accounts.currentAccountScopeID) { self.accountScopeChanged(from: $0, to: $1) }
             .onChange(of: self.settings.appExperience) { old, new in
                 if !old.includesMusic, new.includesMusic {
@@ -83,7 +78,6 @@ struct SessionLifecycle: ViewModifier {
         let refreshes = old == .loggingIn || old == .loggedOut
         if refreshes {
             self.resetContent(accountId: self.accounts.currentAccount?.id)
-            self.reloadPlayback(cookieFree: false)
         }
         if case .login = self.model.sheet {
             self.model.sheet = nil
@@ -164,10 +158,6 @@ struct SessionLifecycle: ViewModifier {
         self.services.youtubeClient.resetSessionStateForAccountSwitch()
         self.model.rebuildPages(accountId: accountId)
         self.model.youtube.resetForAccountChange()
-    }
-
-    private func reloadPlayback(cookieFree: Bool) {
-        AppServices.reloadPlayback(player: self.player, youtubePlayer: self.services.youtubePlayer, cookieFree: cookieFree)
     }
 
     private func loadPersonalCollections(expectedScope: String?) {

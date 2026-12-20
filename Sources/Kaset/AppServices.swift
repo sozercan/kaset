@@ -99,22 +99,18 @@ struct AppServices {
                 player?.session.clearPlaybackForSignOut()
             case .enteredGuestMode:
                 player?.session.clearPlaybackForGuestStartup()
-            case .exitedGuestMode:
-                Self.reloadPlayback(player: player, youtubePlayer: youtubePlayer, cookieFree: false)
+            case let .dataStoreChanged(cookieFree):
+                let experience = SettingsManager.shared.appExperience
+                if experience.includesMusic {
+                    player?.session.reloadCurrentTrackForAuthDataStoreChange(usesCookieFreeDataStore: cookieFree)
+                }
+                if experience.includesVideo {
+                    youtubePlayer?.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: cookieFree)
+                }
                 return
             }
             youtubePlayer?.watchRequest = nil
             youtubePlayer?.stop()
-        }
-    }
-
-    static func reloadPlayback(player: PlayerService?, youtubePlayer: YouTubePlayerService?, cookieFree: Bool) {
-        let experience = SettingsManager.shared.appExperience
-        if experience.includesMusic {
-            player?.session.reloadCurrentTrackForAuthDataStoreChange(usesCookieFreeDataStore: cookieFree)
-        }
-        if experience.includesVideo {
-            youtubePlayer?.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: cookieFree)
         }
     }
 

@@ -8,11 +8,21 @@ final class AuthService {
     typealias State = AuthState
 
     enum SessionChange {
-        case signedOut, enteredGuestMode, exitedGuestMode
+        case signedOut, enteredGuestMode
+        case dataStoreChanged(cookieFree: Bool)
     }
 
     private(set) var phase: AuthPhase {
-        didSet { self.onPhaseChange?(oldValue) }
+        didSet {
+            self.onPhaseChange?(oldValue)
+            if self.phase.isGuestModeEnabled, oldValue.hasPersonalAccount {
+                self.onSessionChange?(.enteredGuestMode)
+            } else if self.phase.loginCleanupRequired, !oldValue.loginCleanupRequired {
+                self.onSessionChange?(.dataStoreChanged(cookieFree: true))
+            } else if self.phase.hasPersonalAccount, !oldValue.hasPersonalAccount, oldValue != .initializing {
+                self.onSessionChange?(.dataStoreChanged(cookieFree: false))
+            }
+        }
     }
 
     @ObservationIgnored var onPhaseChange: (@MainActor (AuthPhase) -> Void)?
@@ -277,7 +287,6 @@ private extension AuthService {
                 FavoritesManager.shared.exitGuestMode()
             }
             self.phase = .signedIn(sapisid: sapisid, guest: guest)
-            self.onSessionChange?(guest ? .enteredGuestMode : .exitedGuestMode)
         }
         self.guestTransition = task
         await task.value

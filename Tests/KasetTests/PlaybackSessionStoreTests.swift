@@ -284,6 +284,41 @@ extension PlaybackSessionStoreTests {
         #expect(player.currentTrack?.videoId == "a")
     }
 
+    @Test("Login and failed cleanup change playback stores without a window", arguments: [false, true])
+    func playbackDataStore(cleanupFails: Bool) async throws {
+        defer { self.harness.tearDown() }
+        let webKit = MockWebKitManager()
+        let auth = AuthService(webKitManager: webKit)
+        await auth.checkLoginStatus()
+        if cleanupFails {
+            auth.sessionExpired()
+        }
+        let accounts = AccountService(ytMusicClient: self.harness.client, authService: auth, webKitManager: webKit)
+        let controller = MockYouTubeWatchPlaybackController()
+        let video = YouTubePlayerService(playbackController: controller)
+        AppServices.bindPlayback(auth: auth, accounts: accounts, player: self.harness.player, youtubePlayer: video)
+        await self.harness.player.playQueue(PlayerHarness.songs("a"), startingAt: 0)
+        self.harness.confirm()
+        video.play(video: MockYouTubeClient.makeVideo(videoId: "v"), usesCookieFreeDataStore: auth.shouldUseCookieFreePlaybackDataStore)
+        video.playback.update(playbackSample("v"))
+        video.pause()
+        auth.startLogin()
+        try #require(await auth.prepareLogin())
+        if cleanupFails {
+            webKit.cancelLoginResult = false
+            webKit.clearAllDataResult = false
+            auth.cancelLoginIfNeeded()
+            try #require(await eventually { auth.loginCleanupRequired })
+        } else {
+            await auth.completeLoginIfReady()
+            try #require(auth.hasPersonalAccount)
+        }
+        #expect(self.harness.web.calls.contains(.rebuild(cookieFree: cleanupFails)))
+        #expect(video.playback.phase == .deferred)
+        video.resume()
+        #expect(controller.cookieFreeStores == [!cleanupFails, cleanupFails])
+    }
+
     @Test("Startup clears a restored session owned by the other account boundary", arguments: [false, true])
     func startupOwnershipBoundary(guestOwned: Bool) async {
         defer { self.harness.tearDown() }
