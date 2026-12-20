@@ -254,7 +254,7 @@ final class AccountService {
             nil as UserAccount?
         }
         guard self.isCurrent(identity, account: account) else { return }
-        self.selection.select(fallback, isGuest: self.authService.isGuestModeEnabled, persists: true)
+        self.selection.select(fallback, isGuest: self.authService.isGuestModeEnabled, persists: verified || browserAccount?.isSelected == true)
         if verified {
             self.markIdentityVerified(fallback.id)
         } else {

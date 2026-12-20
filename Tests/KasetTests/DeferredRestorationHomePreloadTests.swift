@@ -190,6 +190,11 @@ struct DeferredRestorationHomePreloadTests {
         #expect((harness.load?.token != recoveryToken) == stillSelected)
         #expect(harness.load?.startAt == 15)
         #expect(harness.load?.wantsPlayback == true)
+        #expect(UserDefaults.standard.string(forKey: "selectedBrandId") == (stillSelected ? primary.id : brand.id))
+        if !stillSelected {
+            webKit.switchGate = nil
+            await Self.retrySavedBrand(harness, accounts: accounts, brand: brand)
+        }
     }
 
     @Test("Superseded account recovery cannot reload the new session", arguments: [false, true])
@@ -255,6 +260,14 @@ struct DeferredRestorationHomePreloadTests {
 }
 
 extension DeferredRestorationHomePreloadTests {
+    private static func retrySavedBrand(_ harness: PlayerHarness, accounts: AccountService, brand: UserAccount) async {
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [MockUserAccountData.minimalAccount, brand])
+        await accounts.fetchAccounts()
+        await accounts.waitForSessionPin()
+        #expect(accounts.verifiedAccountId == brand.id)
+        #expect(!harness.player.session.usesCookieFreeDataStore)
+    }
+
     @Test("Failed login cleanup keeps expired music isolated until the next profile is confirmed")
     func retryExpiredLogin() async throws {
         let harness = PlayerHarness()
