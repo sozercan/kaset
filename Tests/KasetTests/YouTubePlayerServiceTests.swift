@@ -340,7 +340,7 @@ extension YouTubePlayerServiceTests {
         case .musicStarted: arbiter.musicDidStartPlaying()
         case .pageChange: self.sut.playback.update(playbackSample("b"))
         }
-        self.sut.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: false)
+        self.sut.confirmBrowserSession()
         await gate.open()
         await skip.value
 

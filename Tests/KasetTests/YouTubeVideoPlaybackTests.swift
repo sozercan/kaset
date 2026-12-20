@@ -58,17 +58,43 @@ struct YouTubeVideoPlaybackTests {
     }
 
     @Test("Queued media keys survive profile confirmation but expire on an identity switch", arguments: [true, false])
-    func queuedMediaKeys(confirmingProfile: Bool) async {
-        self.sut.play(video: MockYouTubeClient.makeVideo(videoId: "a"), usesCookieFreeDataStore: confirmingProfile)
-        self.playback.update(playbackSample("a"))
+    func queuedMediaKeys(confirmingProfile: Bool) async throws {
+        let harness = PlayerHarness()
+        let saved = UserDefaults.standard.string(forKey: "selectedBrandId")
+        defer {
+            UserDefaults.standard.set(saved, forKey: "selectedBrandId")
+            harness.tearDown()
+        }
+        let webKit = MockWebKitManager()
+        webKit.sapisidValue = "mock-session"
+        let auth = AuthService(webKitManager: webKit)
+        let accounts = AccountService(ytMusicClient: harness.client, authService: auth, webKitManager: webKit)
+        AppServices.bindPlayback(auth: auth, accounts: accounts, player: harness.player, youtubePlayer: self.sut)
+        await auth.checkLoginStatus()
+        let primary = MockUserAccountData.primaryAccount
+        let brand = MockUserAccountData.brandAccountWithSigninURL
+        UserDefaults.standard.set(primary.id, forKey: "selectedBrandId")
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [primary, brand])
+        if !confirmingProfile {
+            await accounts.fetchAccounts()
+            await accounts.waitForSessionPin()
+        }
+        self.start()
+        self.sut.popOutToWindow()
         self.sut.setUpNext([MockYouTubeClient.makeVideo(videoId: "b")])
-        self.playback.clock = YouTubeIntentClock()
-        self.playback.clock.beginLocal(now: 1000)
-
-        self.sut.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: false)
-        self.sut.handleRemotePause(issuedAtMilliseconds: 1001)
+        var issuedAt = self.playback.clock.issuedAt.nextUp
+        if confirmingProfile {
+            await accounts.fetchAccounts()
+            await accounts.waitForSessionPin()
+        } else {
+            webKit.switchGate = { @MainActor in issuedAt = self.playback.clock.issuedAt.nextUp }
+            try await accounts.switchAccount(to: brand)
+        }
+        #expect(accounts.verifiedAccountId == (confirmingProfile ? nil : brand.id))
+        #expect(self.controller.cookieFreeStores == (confirmingProfile ? [true, false] : [false, true, false]))
+        self.sut.handleRemotePause(issuedAtMilliseconds: issuedAt)
         #expect(self.playback.intent.wantsPlayback == !confirmingProfile)
-        await self.sut.handleRemoteSkipForward(issuedAtMilliseconds: 1002)
+        await self.sut.handleRemoteSkipForward(issuedAtMilliseconds: issuedAt.nextUp)
         #expect(self.sut.currentVideo?.videoId == (confirmingProfile ? "b" : "a"))
         #expect(self.controller.cookieFreeStores.last == false)
     }

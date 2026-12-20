@@ -97,7 +97,7 @@ struct AppServices {
             guard let player, player.session.usesCookieFreeDataStore else { return }
             player.session.reloadCurrentTrackForAuthDataStoreChange()
             if SettingsManager.shared.appExperience.includesVideo, youtubePlayer?.usesCookieFreeDataStore == true {
-                youtubePlayer?.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: false)
+                youtubePlayer?.confirmBrowserSession()
             }
         }
         accounts.onIdentityVerified = { [weak accounts, weak player, weak youtubePlayer] verifiedID in

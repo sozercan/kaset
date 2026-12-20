@@ -143,22 +143,25 @@ final class YouTubePlayerService {
     }
 
     func reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: Bool) {
-        let confirmingProfile = self.usesCookieFreeDataStore && !usesCookieFreeDataStore
         self.usesCookieFreeDataStore = usesCookieFreeDataStore
         guard self.currentVideo != nil else { return }
-        self.reloadCurrentVideoForIdentitySwitch(confirmingProfile: confirmingProfile)
+        self.reloadCurrentVideoForIdentitySwitch()
     }
 
-    func reloadCurrentVideoForIdentitySwitch(confirmingProfile: Bool = false) {
-        if !confirmingProfile {
-            self.beginIntent()
-        } else if let lookup, lookup.videoId == self.currentVideo?.videoId {
+    func reloadCurrentVideoForIdentitySwitch() {
+        self.beginIntent()
+        self.logger.info("Identity switch: re-pointing current video under new session identity")
+        self.playback.switchIdentity()
+    }
+
+    func confirmBrowserSession() {
+        self.usesCookieFreeDataStore = false
+        if let lookup, lookup.videoId == self.currentVideo?.videoId {
             lookup.task.cancel()
             self.lookupNext(for: lookup.videoId, completion: lookup.completion)
         } else {
             self.cancelLookup()
         }
-        self.logger.info("Identity switch: re-pointing current video under new session identity")
         self.playback.switchIdentity()
     }
 
