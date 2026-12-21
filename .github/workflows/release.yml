@@ -67,15 +67,9 @@ jobs:
           INPUT_TAG: ${{ inputs.tag }}
           GITHUB_REF_NAME_VALUE: ${{ github.ref_name }}
         run: |
-          if [ -n "$INPUT_TAG" ]; then
-            TAG="$INPUT_TAG"
-          elif [ -n "$GITHUB_REF_NAME_VALUE" ]; then
-            TAG="$GITHUB_REF_NAME_VALUE"
-          else
-            TAG="0.0.0"
-          fi
-          if [[ ! "$TAG" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
-            echo "ERROR: Invalid release tag '$TAG'. Expected semantic version (e.g. v1.2.3 or 1.2.3-beta.1)." >&2
+          TAG="${INPUT_TAG:-$GITHUB_REF_NAME_VALUE}"
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "ERROR: Invalid release tag '$TAG'. Expected a v-prefixed semantic version (e.g. v1.2.3 or v1.2.3-beta.1)." >&2
             exit 1
           fi
           VERSION="${TAG#v}"
@@ -262,17 +256,8 @@ jobs:
       - name: Determine artifact name
         id: artifact
         env:
-          VALIDATED_TAG: ${{ steps.version.outputs.tag }}
-          VERSION: ${{ steps.version.outputs.version }}
+          TAG: ${{ steps.version.outputs.tag }}
         run: |
-          if [ -n "$VALIDATED_TAG" ]; then
-            TAG="$VALIDATED_TAG"
-          elif [ -n "$VERSION" ]; then
-            TAG="v$VERSION"
-          else
-            TAG="release"
-          fi
-
           {
             echo "tag=$TAG"
             echo "filename=kaset-$TAG.dmg"
