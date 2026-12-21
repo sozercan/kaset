@@ -158,5 +158,28 @@ extension LibraryMutationSerialTests {
             }
             #expect(self.client.getLibraryContentCallCount >= 2)
         }
+
+        @Test("refreshAll refreshes registered library view models concurrently")
+        func refreshAllRunsConcurrently() async throws {
+            let other = LibraryViewModel(client: self.client)
+            self.client.shouldWaitForLibraryContentResponse = true
+
+            let refreshTask = Task { await LibraryMutationBroadcaster.shared.refreshAll() }
+            let deadline = ContinuousClock.now + .seconds(1)
+            while self.client.getLibraryContentCallCount < 2, ContinuousClock.now < deadline {
+                try await Task.sleep(for: .milliseconds(10))
+            }
+
+            let inFlightCount = self.client.getLibraryContentCallCount
+            self.client.shouldWaitForLibraryContentResponse = false
+            for _ in 0 ..< inFlightCount {
+                self.client.resumeNextLibraryContentResponse()
+            }
+            await refreshTask.value
+
+            #expect(inFlightCount >= 2)
+            #expect(self.library.loadingState == .loaded)
+            #expect(other.loadingState == .loaded)
+        }
     }
 }

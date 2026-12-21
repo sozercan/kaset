@@ -46,6 +46,7 @@ final class YTMusicTransport {
     var accountScopeProvider: (() -> String?)?
     var accountVerified: () -> Bool = { false }
     var adSupportedAccounts: Set<PlaybackAccount> = []
+    var fetchHandler: @Sendable (URLRequest, URLSession) async -> Result<Response, any Error> = YTMusicTransport.fetch
     private let authService: AuthService
     private let webKitManager: WebKitManager
     private let session: URLSession
@@ -114,7 +115,7 @@ final class YTMusicTransport {
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 6)
         request.allHTTPHeaderFields = try await self.authHeaders()
         guard self.playbackAccount == account else { throw CancellationError() }
-        switch await Self.fetch(request, session: self.session) {
+        switch await self.fetchHandler(request, self.session) {
         case .success(.json): return
         case .success(.status(401)), .success(.status(403)): throw YTMusicError.authExpired
         case let .success(.status(status)): throw YTMusicError.apiError(message: "HTTP \(status)", code: status)
@@ -230,7 +231,7 @@ final class YTMusicTransport {
         request.httpShouldHandleCookies = credentials.identity != nil
         request.allHTTPHeaderFields = credentials.headers
         request.httpBody = try body.data()
-        let result = await Self.fetch(request, session: self.session)
+        let result = await self.fetchHandler(request, self.session)
         try validateRequest()
         return try self.decode(result, identity: credentials.identity, expiresSession: playbackAccount == nil)
     }
