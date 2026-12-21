@@ -74,7 +74,7 @@ struct AmbientVideoBackdrop: View {
         lowPowerModeEnabled: Bool,
         liveFraction: () -> Double?
     ) -> Double? {
-        guard Self.effectiveStyle(
+        guard self.effectiveStyle(
             requestedStyle: style,
             reduceMotion: reduceMotion,
             lowPowerModeEnabled: lowPowerModeEnabled

@@ -38,7 +38,7 @@ enum YouTubeChapterProgress {
     }
 
     static func activeChapterID(in chapters: [YouTubeChapter], at currentTime: TimeInterval) -> YouTubeChapter.ID? {
-        guard currentTime.isFinite, let index = Self.chapterIndex(in: chapters, at: currentTime) else {
+        guard currentTime.isFinite, let index = chapterIndex(in: chapters, at: currentTime) else {
             return nil
         }
         let chapter = chapters[index]
