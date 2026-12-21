@@ -272,13 +272,14 @@ extension YouTubeVideoPlayback {
                 return
             }
         }
-        self.intent = self.intent.reconciled(
+        let reconciledIntent = self.intent.reconciled(
             with: update,
             isPlaying: isPlaying,
             wasPlaying: self.isPlaying,
             isLoading: self.phase == .loading,
             isConcluded: self.isConcluded
         )
+        self.assign(\.intent, reconciledIntent)
         self.applySnapshot(update, isPlaying: isPlaying)
         if self.isConcluded, isPlaying, !update.isAd, update.videoId == video.videoId {
             self.isConcluded = false
@@ -291,22 +292,35 @@ extension YouTubeVideoPlayback {
         if isPlaying, !self.isPlaying {
             self.willStart?()
         }
-        self.isPlaying = isPlaying
-        self.progress = update.progress
-        self.duration = update.duration
-        self.isShowingAd = update.isAd
-        if update.isReadyContent(of: update.videoId) {
-            self.isLive = update.isLive || self.video?.isLive == true
-            if self.isLive, update.videoId == self.video?.videoId {
-                self.video?.isLive = true
-            }
-        }
+        self.assign(\.isPlaying, isPlaying)
+        self.assign(\.progress, update.progress)
+        self.assign(\.duration, update.duration)
+        self.assign(\.isShowingAd, update.isAd)
+        self.updateLiveState(from: update)
         guard !update.isAd else { return }
         if isPlaying {
             self.options.refreshMediaIfNeeded()
         }
         if update.isPlaying, Self.showsLiveAmbient {
             self.options.refreshStoryboardIfNeeded()
+        }
+    }
+
+    private func updateLiveState(from update: YouTubePlaybackUpdate) {
+        guard update.isReadyContent(of: update.videoId) else { return }
+        let isLive = update.isLive || self.video?.isLive == true
+        self.assign(\.isLive, isLive)
+        if isLive, update.videoId == self.video?.videoId, self.video?.isLive != true {
+            self.video?.isLive = true
+        }
+    }
+
+    private func assign<Value: Equatable>(
+        _ keyPath: ReferenceWritableKeyPath<YouTubeVideoPlayback, Value>,
+        _ value: Value
+    ) {
+        if self[keyPath: keyPath] != value {
+            self[keyPath: keyPath] = value
         }
     }
 

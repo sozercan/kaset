@@ -19,7 +19,7 @@ struct YouTubeAskPanelView: View {
 
     let viewModel: YouTubeAskViewModel
     let maximumHeight: CGFloat
-    let playerOffsetMilliseconds: Int64
+    let playerOffsetMilliseconds: () -> Int64
 
     @Namespace private var askPanelNamespace
     @FocusState private var focusedControl: FocusTarget?

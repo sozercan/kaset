@@ -2,7 +2,7 @@ import SwiftUI
 
 struct YouTubeAskInputRow: View {
     let viewModel: YouTubeAskViewModel
-    let playerOffsetMilliseconds: Int64
+    let playerOffsetMilliseconds: () -> Int64
     var focusedControl: FocusState<YouTubeAskPanelView.FocusTarget?>.Binding
 
     var body: some View {
@@ -20,7 +20,7 @@ struct YouTubeAskInputRow: View {
                 .onSubmit {
                     guard self.viewModel.canSubmitInput else { return }
                     self.viewModel.submitInput(
-                        playerOffsetMilliseconds: self.playerOffsetMilliseconds
+                        playerOffsetMilliseconds: self.playerOffsetMilliseconds()
                     )
                 }
                 .disabled(!self.viewModel.acceptsFreeTextInput)

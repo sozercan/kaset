@@ -56,7 +56,7 @@ struct YouTubeChaptersSectionLayoutTests {
     ) throws -> CGFloat {
         let renderer = ImageRenderer(content: YouTubeChaptersSection(
             chapters: chapters,
-            isActiveChapter: { _ in false },
+            activeChapterID: { nil },
             canSeekToChapter: { _ in false },
             seekToChapter: { _ in Issue.record("Rendering must not seek") },
             initiallyExpanded: initiallyExpanded

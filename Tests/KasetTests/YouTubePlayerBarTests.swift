@@ -174,6 +174,101 @@ struct YouTubePlayerBarTests {
         #expect(segments[2].end == 1)
     }
 
+    @Test("Chapter progress cache reuses results across repeated steady-state reads")
+    func chapterProgressCacheReusesResultsAcrossSteadyStateReads() {
+        let cache = YouTubeChapterProgressCache()
+        let chapters = [
+            self.chapter(title: "Opening", start: 0, end: 45),
+            self.chapter(title: "Main topic", start: 60),
+            self.chapter(title: "Closing", start: 180),
+        ]
+        var markerCalls = 0
+        var segmentCalls = 0
+        let countMarkers: ([YouTubeChapter], TimeInterval) -> [PlayerBarProgressMarker] = { items, duration in
+            markerCalls += 1
+            return YouTubeChapterProgress.markers(chapters: items, duration: duration)
+        }
+        let countSegments: ([YouTubeChapter], TimeInterval) -> [PlayerBarProgressSegment] = { items, duration in
+            segmentCalls += 1
+            return YouTubeChapterProgress.segments(chapters: items, duration: duration)
+        }
+
+        let initial = cache.snapshot(chapters: chapters, duration: 300, makeMarkers: countMarkers, makeSegments: countSegments)
+        #expect(markerCalls == 1)
+        #expect(segmentCalls == 1)
+        #expect(initial.markers.count == 2)
+        #expect(initial.segments.count == 3)
+
+        for _ in 0 ..< 60 {
+            let repeated = cache.snapshot(chapters: chapters, duration: 300, makeMarkers: countMarkers, makeSegments: countSegments)
+            #expect(repeated == initial)
+        }
+        #expect(markerCalls == 1)
+        #expect(segmentCalls == 1)
+    }
+
+    @Test("Chapter progress cache recomputes only when chapters or duration change")
+    func chapterProgressCacheRecomputesOnlyOnInputChange() {
+        let cache = YouTubeChapterProgressCache()
+        let firstChapters = [self.chapter(title: "Opening", start: 0), self.chapter(title: "Closing", start: 180)]
+        let secondChapters = [self.chapter(title: "Intro", start: 0), self.chapter(title: "Outro", start: 120)]
+        var markerCalls = 0
+        var segmentCalls = 0
+
+        let fetch: ([YouTubeChapter], TimeInterval) -> YouTubeChapterProgressCache.Snapshot = { items, duration in
+            cache.snapshot(
+                chapters: items,
+                duration: duration,
+                makeMarkers: { chapters, length in
+                    markerCalls += 1
+                    return YouTubeChapterProgress.markers(chapters: chapters, duration: length)
+                },
+                makeSegments: { chapters, length in
+                    segmentCalls += 1
+                    return YouTubeChapterProgress.segments(chapters: chapters, duration: length)
+                }
+            )
+        }
+
+        let initial = fetch(firstChapters, 300)
+        let updatedDuration = fetch(firstChapters, 360)
+        let updatedChapters = fetch(secondChapters, 360)
+        let repeatedChapters = fetch(secondChapters, 360)
+        let invalidDuration = fetch(secondChapters, .nan)
+
+        #expect(updatedDuration != initial)
+        #expect(updatedChapters == repeatedChapters)
+        #expect(invalidDuration == .empty)
+        #expect(markerCalls == 3)
+        #expect(segmentCalls == 3)
+    }
+
+    @Test("Active chapter resolution handles explicit ends, nil ends, gaps, and out-of-range times")
+    func activeChapterResolutionHandlesBoundariesAndGaps() {
+        let opening = self.chapter(title: "Opening", start: 10, end: 45)
+        let mainTopic = self.chapter(title: "Main topic", start: 60)
+        let closing = self.chapter(title: "Closing", start: 180)
+        let chapters = [opening, mainTopic, closing]
+
+        #expect(YouTubeChapterProgress.activeChapterID(in: [], at: 10) == nil)
+        #expect(YouTubeChapterProgress.activeChapterID(in: chapters, at: .nan) == nil)
+        #expect(YouTubeChapterProgress.activeChapterID(in: chapters, at: .infinity) == nil)
+        #expect(YouTubeChapterProgress.activeChapterID(in: chapters, at: -5) == nil)
+        #expect(YouTubeChapterProgress.activeChapterID(in: chapters, at: 9.9) == nil)
+        #expect(YouTubeChapterProgress.activeChapterID(in: chapters, at: 10) == opening.id)
+        #expect(YouTubeChapterProgress.activeChapterID(in: chapters, at: 44.9) == opening.id)
+        #expect(YouTubeChapterProgress.activeChapterID(in: chapters, at: 45) == nil)
+        #expect(YouTubeChapterProgress.activeChapterID(in: chapters, at: 55) == nil)
+        #expect(YouTubeChapterProgress.activeChapterID(in: chapters, at: 60) == mainTopic.id)
+        #expect(YouTubeChapterProgress.activeChapterID(in: chapters, at: 179.9) == mainTopic.id)
+        #expect(YouTubeChapterProgress.activeChapterID(in: chapters, at: 180) == closing.id)
+        #expect(YouTubeChapterProgress.activeChapterID(in: chapters, at: 500) == closing.id)
+
+        let bounded = [self.chapter(title: "Only", start: 0, end: 30)]
+        #expect(YouTubeChapterProgress.activeChapterID(in: bounded, at: 29.9) == bounded[0].id)
+        #expect(YouTubeChapterProgress.activeChapterID(in: bounded, at: 30) == nil)
+    }
+
     private func chapter(
         title: String,
         start: TimeInterval,

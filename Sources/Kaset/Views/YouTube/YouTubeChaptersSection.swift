@@ -2,7 +2,7 @@ import SwiftUI
 
 struct YouTubeChaptersSection: View {
     let chapters: [YouTubeChapter]
-    let isActiveChapter: (YouTubeChapter) -> Bool
+    let activeChapterID: () -> YouTubeChapter.ID?
     let canSeekToChapter: (YouTubeChapter) -> Bool
     let seekToChapter: (YouTubeChapter) -> Void
 
@@ -10,13 +10,13 @@ struct YouTubeChaptersSection: View {
 
     init(
         chapters: [YouTubeChapter],
-        isActiveChapter: @escaping (YouTubeChapter) -> Bool,
+        activeChapterID: @escaping () -> YouTubeChapter.ID?,
         canSeekToChapter: @escaping (YouTubeChapter) -> Bool,
         seekToChapter: @escaping (YouTubeChapter) -> Void,
         initiallyExpanded: Bool = true
     ) {
         self.chapters = chapters
-        self.isActiveChapter = isActiveChapter
+        self.activeChapterID = activeChapterID
         self.canSeekToChapter = canSeekToChapter
         self.seekToChapter = seekToChapter
         self._isExpanded = State(initialValue: initiallyExpanded)
@@ -27,7 +27,12 @@ struct YouTubeChaptersSection: View {
             self.header
 
             if self.isExpanded {
-                self.shelf
+                YouTubeChaptersShelf(
+                    chapters: self.chapters,
+                    activeChapterID: self.activeChapterID,
+                    canSeekToChapter: self.canSeekToChapter,
+                    seekToChapter: self.seekToChapter
+                )
             }
         }
         .accessibilityIdentifier(AccessibilityID.YouTubeContent.chaptersSection)
@@ -52,8 +57,16 @@ struct YouTubeChaptersSection: View {
             self.isExpanded ? String(localized: "Showing") : String(localized: "Hidden")
         )
     }
+}
 
-    private var shelf: some View {
+private struct YouTubeChaptersShelf: View {
+    let chapters: [YouTubeChapter]
+    let activeChapterID: () -> YouTubeChapter.ID?
+    let canSeekToChapter: (YouTubeChapter) -> Bool
+    let seekToChapter: (YouTubeChapter) -> Void
+
+    var body: some View {
+        let activeID = self.activeChapterID()
         CarouselShelf(
             accessibilityLabel: String(localized: "Video chapters"),
             pageFraction: 0.82,
@@ -66,7 +79,7 @@ struct YouTubeChaptersSection: View {
                     Button {
                         self.seekToChapter(chapter)
                     } label: {
-                        YouTubeChapterCard(chapter: chapter, isActive: self.isActiveChapter(chapter))
+                        YouTubeChapterCard(chapter: chapter, isActive: chapter.id == activeID)
                     }
                     .buttonStyle(.interactiveRow)
                     .accessibilityLabel(

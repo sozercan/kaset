@@ -37,6 +37,32 @@ enum YouTubeChapterProgress {
         }
     }
 
+    static func activeChapterID(in chapters: [YouTubeChapter], at currentTime: TimeInterval) -> YouTubeChapter.ID? {
+        guard currentTime.isFinite, let index = Self.chapterIndex(in: chapters, at: currentTime) else {
+            return nil
+        }
+        let chapter = chapters[index]
+        let upperBound = chapter.endTime ?? (index + 1 < chapters.count ? chapters[index + 1].startTime : nil)
+        if let upperBound {
+            return currentTime < upperBound ? chapter.id : nil
+        }
+        return chapter.id
+    }
+
+    private static func chapterIndex(in chapters: [YouTubeChapter], at currentTime: TimeInterval) -> Int? {
+        var low = 0
+        var high = chapters.count
+        while low < high {
+            let mid = low + (high - low) / 2
+            if chapters[mid].startTime <= currentTime {
+                low = mid + 1
+            } else {
+                high = mid
+            }
+        }
+        return low > 0 ? low - 1 : nil
+    }
+
     private static func uniqueChapters(_ chapters: [YouTubeChapter], duration: TimeInterval) -> [YouTubeChapter] {
         let sorted = chapters
             .filter { $0.startTime.isFinite && $0.startTime >= 0 && $0.startTime < duration }
@@ -58,5 +84,47 @@ enum YouTubeChapterProgress {
             let end = min(explicitEnd ?? upperBound, upperBound)
             return end > start ? Span(chapter: chapter, start: start, end: end) : nil
         }
+    }
+}
+
+@MainActor
+final class YouTubeChapterProgressCache {
+    struct Key: Equatable {
+        let chapters: [YouTubeChapter]
+        let duration: TimeInterval
+    }
+
+    struct Snapshot: Equatable {
+        let markers: [PlayerBarProgressMarker]
+        let segments: [PlayerBarProgressSegment]
+
+        static let empty = Self(markers: [], segments: [])
+    }
+
+    private var cachedKey: Key?
+    private var cachedSnapshot = Snapshot.empty
+
+    func snapshot(
+        chapters: [YouTubeChapter],
+        duration: TimeInterval,
+        makeMarkers: ([YouTubeChapter], TimeInterval) -> [PlayerBarProgressMarker] = YouTubeChapterProgress.markers,
+        makeSegments: ([YouTubeChapter], TimeInterval) -> [PlayerBarProgressSegment] = YouTubeChapterProgress.segments
+    ) -> Snapshot {
+        let normalizedDuration = duration.isFinite && duration > 0 ? duration : 0
+        let key = Key(chapters: chapters, duration: normalizedDuration)
+        if self.cachedKey == key {
+            return self.cachedSnapshot
+        }
+        self.cachedKey = key
+        guard normalizedDuration > 0, !chapters.isEmpty else {
+            self.cachedSnapshot = .empty
+            return .empty
+        }
+        let snapshot = Snapshot(
+            markers: makeMarkers(chapters, normalizedDuration),
+            segments: makeSegments(chapters, normalizedDuration)
+        )
+        self.cachedSnapshot = snapshot
+        return snapshot
     }
 }

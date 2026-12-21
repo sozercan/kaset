@@ -22,11 +22,6 @@ struct YouTubeWatchView: View {
         self.youtubePlayer.currentVideo?.videoId == self.video.videoId
     }
 
-    private var ambientLiveFraction: Double? {
-        guard self.isCurrentVideo, self.youtubePlayer.duration > 0 else { return nil }
-        return min(max(self.youtubePlayer.progress / self.youtubePlayer.duration, 0), 1)
-    }
-
     private var askAccountScope: [AnyHashable] {
         [
             self.authService.accountIdentityGeneration,
@@ -69,9 +64,7 @@ struct YouTubeWatchView: View {
         .ambientVideoBackdrop(
             videoId: self.video.videoId,
             thumbnailURL: self.video.thumbnailURL,
-            style: self.settings.resolvedAmbientStyle,
-            liveFraction: self.ambientLiveFraction,
-            storyboardSpec: self.isCurrentVideo ? self.youtubePlayer.options.storyboardSpec : nil
+            style: self.settings.resolvedAmbientStyle
         )
         .navigationTitle(String(localized: ""))
         .toolbarBackgroundVisibility(.hidden, for: .automatic)
@@ -85,7 +78,7 @@ struct YouTubeWatchView: View {
         .overlay {
             YouTubeAskFloatingOverlay(
                 viewModel: self.viewModel.ask,
-                playerOffsetMilliseconds: self.askPlayerOffsetMilliseconds
+                playerOffsetMilliseconds: self.currentAskPlayerOffsetMilliseconds
             )
         }
         .youtubeAskAccessibilityAnnouncements(viewModel: self.viewModel.ask)
@@ -121,7 +114,7 @@ struct YouTubeWatchView: View {
 
                 YouTubeChaptersSection(
                     chapters: self.viewModel.data.chapters,
-                    isActiveChapter: self.isActiveChapter,
+                    activeChapterID: self.activeChapterID,
                     canSeekToChapter: self.canSeekToChapter,
                     seekToChapter: self.seekToChapter
                 )
@@ -139,7 +132,7 @@ struct YouTubeWatchView: View {
         }
     }
 
-    private var askPlayerOffsetMilliseconds: Int64 {
+    private func currentAskPlayerOffsetMilliseconds() -> Int64 {
         guard self.isCurrentVideo else { return 0 }
         return YouTubeAskPlayerOffset.milliseconds(for: self.youtubePlayer.progress)
     }
@@ -208,17 +201,11 @@ struct YouTubeWatchView: View {
             && !self.youtubePlayer.isShowingAd
     }
 
-    private func isActiveChapter(_ chapter: YouTubeChapter) -> Bool {
-        guard self.isCurrentVideo else { return false }
-        let currentTime = self.youtubePlayer.progress
-        guard currentTime >= chapter.startTime else { return false }
-        if let endTime = chapter.endTime {
-            return currentTime < endTime
-        }
-        let chapters = self.viewModel.data.chapters
-        guard let index = chapters.firstIndex(where: { $0.id == chapter.id }) else { return false }
-        let nextIndex = chapters.index(after: index)
-        guard nextIndex < chapters.endIndex else { return true }
-        return currentTime < chapters[nextIndex].startTime
+    private func activeChapterID() -> YouTubeChapter.ID? {
+        guard self.isCurrentVideo else { return nil }
+        return YouTubeChapterProgress.activeChapterID(
+            in: self.viewModel.data.chapters,
+            at: self.youtubePlayer.progress
+        )
     }
 }

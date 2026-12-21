@@ -5,7 +5,7 @@ struct AmbientVideoBackdrop: View {
     let videoId: String?
     let thumbnailURL: URL?
     let style: AmbientBackdropStyle
-    var liveFraction: Double?
+    var liveFraction: (() -> Double?)?
     var storyboardSpec: String?
 
     @State private var palette: ColorExtractor.ColorPalette = .default
@@ -68,6 +68,22 @@ struct AmbientVideoBackdrop: View {
         return style
     }
 
+    static func resolvedLiveFraction(
+        requestedStyle style: AmbientBackdropStyle,
+        reduceMotion: Bool,
+        lowPowerModeEnabled: Bool,
+        liveFraction: () -> Double?
+    ) -> Double? {
+        guard Self.effectiveStyle(
+            requestedStyle: style,
+            reduceMotion: reduceMotion,
+            lowPowerModeEnabled: lowPowerModeEnabled
+        ) == .live else {
+            return nil
+        }
+        return liveFraction()
+    }
+
     private var ambientContent: some View {
         GeometryReader { geo in
             let style = self.effectiveStyle
@@ -91,19 +107,14 @@ struct AmbientVideoBackdrop: View {
         if frames.count <= 1 || self.reduceMotion {
             AmbientAuroraLayer(colors: frames.first ?? self.fallbackColors, size: size, time: time, intensity: intensity)
         } else {
-            let position = (self.liveFraction ?? 0) * Double(frames.count - 1)
-            let lower = min(max(Int(position.rounded(.down)), 0), frames.count - 1)
-            let upper = min(lower + 1, frames.count - 1)
-            let blend = position - Double(lower)
-            let lowerColors = frames[lower].isEmpty ? self.fallbackColors : frames[lower]
-            let upperColors = frames[upper].isEmpty ? self.fallbackColors : frames[upper]
-            ZStack {
-                AmbientAuroraLayer(colors: lowerColors, size: size, time: time, intensity: intensity)
-                    .opacity(1 - blend)
-                AmbientAuroraLayer(colors: upperColors, size: size, time: time, intensity: intensity)
-                    .opacity(blend)
-            }
-            .animation(.easeInOut(duration: 0.7), value: self.liveFraction)
+            AmbientLiveAuroraLayer(
+                frames: frames,
+                fallbackColors: self.fallbackColors,
+                size: size,
+                time: time,
+                intensity: intensity,
+                liveFraction: self.liveFraction
+            )
         }
     }
 
@@ -204,21 +215,69 @@ struct AmbientVideoBackdrop: View {
     }
 }
 
+private struct AmbientLiveAuroraLayer: View {
+    let frames: [[Color]]
+    let fallbackColors: [Color]
+    let size: CGSize
+    let time: TimeInterval?
+    let intensity: Double
+    let liveFraction: (() -> Double?)?
+
+    var body: some View {
+        let fraction = self.liveFraction?()
+        let position = (fraction ?? 0) * Double(self.frames.count - 1)
+        let lower = min(max(Int(position.rounded(.down)), 0), self.frames.count - 1)
+        let upper = min(lower + 1, self.frames.count - 1)
+        let blend = position - Double(lower)
+        let lowerColors = self.frames[lower].isEmpty ? self.fallbackColors : self.frames[lower]
+        let upperColors = self.frames[upper].isEmpty ? self.fallbackColors : self.frames[upper]
+        ZStack {
+            AmbientAuroraLayer(colors: lowerColors, size: self.size, time: self.time, intensity: self.intensity)
+                .opacity(1 - blend)
+            AmbientAuroraLayer(colors: upperColors, size: self.size, time: self.time, intensity: self.intensity)
+                .opacity(blend)
+        }
+        .animation(.easeInOut(duration: 0.7), value: fraction)
+    }
+}
+
+struct YouTubeAmbientBackdrop: View {
+    let videoId: String
+    let thumbnailURL: URL?
+    let style: AmbientBackdropStyle
+
+    @Environment(YouTubePlayerService.self) private var youtubePlayer
+
+    var body: some View {
+        let isCurrentVideo = self.youtubePlayer.currentVideo?.videoId == self.videoId
+        AmbientVideoBackdrop(
+            videoId: self.videoId,
+            thumbnailURL: self.thumbnailURL,
+            style: self.style,
+            liveFraction: {
+                Self.liveFraction(for: self.videoId, player: self.youtubePlayer)
+            },
+            storyboardSpec: isCurrentVideo ? self.youtubePlayer.options.storyboardSpec : nil
+        )
+    }
+
+    static func liveFraction(for videoId: String, player: YouTubePlayerService) -> Double? {
+        guard player.currentVideo?.videoId == videoId, player.duration > 0 else { return nil }
+        return min(max(player.progress / player.duration, 0), 1)
+    }
+}
+
 extension View {
     func ambientVideoBackdrop(
-        videoId: String?,
+        videoId: String,
         thumbnailURL: URL?,
-        style: AmbientBackdropStyle,
-        liveFraction: Double?,
-        storyboardSpec: String?
+        style: AmbientBackdropStyle
     ) -> some View {
         self.background {
-            AmbientVideoBackdrop(
+            YouTubeAmbientBackdrop(
                 videoId: videoId,
                 thumbnailURL: thumbnailURL,
-                style: style,
-                liveFraction: liveFraction,
-                storyboardSpec: storyboardSpec
+                style: style
             )
             .ignoresSafeArea()
         }

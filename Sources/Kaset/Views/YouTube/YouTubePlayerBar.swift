@@ -18,6 +18,7 @@ struct YouTubePlayerBar: View {
     @State private var settings = SettingsManager.shared
     @State private var showsVolumeOverlay = false
     @State private var chapterPreviewMarker: PlayerBarProgressMarker?
+    @State private var chapterCache = YouTubeChapterProgressCache()
 
     init(isDetachedWindow: Bool, onVolumeOverlayChange: ((Bool) -> Void)? = nil) {
         self.isDetachedWindow = isDetachedWindow
@@ -96,9 +97,15 @@ struct YouTubePlayerBar: View {
                 if self.youtubePlayer.isShowingAd {
                     PlayerBarAdIndicator()
                 } else {
+                    let chapterTimeline = self.canSeek
+                        ? self.chapterCache.snapshot(
+                            chapters: self.youtubePlayer.options.chapters,
+                            duration: self.youtubePlayer.duration
+                        )
+                        : .empty
                     YouTubePlayerBarTimelineLane(
-                        markers: self.canSeek ? YouTubeChapterProgress.markers(chapters: self.youtubePlayer.options.chapters, duration: self.youtubePlayer.duration) : [],
-                        segments: self.canSeek ? YouTubeChapterProgress.segments(chapters: self.youtubePlayer.options.chapters, duration: self.youtubePlayer.duration) : [],
+                        markers: chapterTimeline.markers,
+                        segments: chapterTimeline.segments,
                         isLive: self.isLive,
                         canSeek: self.canSeek,
                         onMarkerPreviewChange: { self.chapterPreviewMarker = $0 }
