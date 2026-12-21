@@ -7,8 +7,8 @@ import Testing
 @Suite("Native music playback", .serialized, .tags(.service))
 @MainActor
 struct NativeMusicPlaybackTests {
-    private let harness = PlayerHarness()
-    private var player: PlayerService {
+    let harness = PlayerHarness()
+    var player: PlayerService {
         self.harness.player
     }
 
@@ -22,7 +22,7 @@ struct NativeMusicPlaybackTests {
         self.player.volume = 0
     }
 
-    private func finish() {
+    func finish() {
         self.player.transport.stop()
         self.harness.tearDown()
     }

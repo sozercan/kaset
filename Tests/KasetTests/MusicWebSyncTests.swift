@@ -321,4 +321,70 @@ extension MusicWebSyncTests {
         #expect(self.player.currentLyricsLineIndex == nil)
         #expect(self.player.lyricsTimeline.clock.anchor == nil)
     }
+
+    @Test("Steady-state WebView ticks advance progress without invalidating discrete properties")
+    func steadyStateTicksDoNotInvalidateDiscreteObservers() async {
+        defer { self.harness.tearDown() }
+        await self.startConfirmed("a", "b")
+
+        let stateChanges = observeChanges { _ = self.player.state }
+        let durationChanges = observeChanges { _ = self.player.duration }
+        let adChanges = observeChanges { _ = self.player.isShowingAd }
+        let airPlayChanges = observeChanges { _ = self.player.isAirPlayConnected }
+        let videoIdChanges = observeChanges { _ = self.player.playbackStateVideoId }
+        let progressChanges = observeChanges { _ = self.player.progress }
+
+        for progress in [1.0, 1.5, 2.0, 2.5] {
+            self.harness.confirm(progress: progress, duration: 200)
+            self.player.webSync.handle(.airPlay(isConnected: false))
+        }
+        #expect(self.player.progress == 2.5)
+        #expect(progressChanges.count == 1)
+        #expect(stateChanges.isEmpty)
+        #expect(durationChanges.isEmpty)
+        #expect(adChanges.isEmpty)
+        #expect(airPlayChanges.isEmpty)
+        #expect(videoIdChanges.isEmpty)
+
+        self.player.transport.pause()
+        let pausedProgressChanges = observeChanges { _ = self.player.progress }
+        self.harness.confirm(playing: false, progress: 2.5, duration: 200)
+        self.harness.confirm(playing: false, progress: 2.5, duration: 200)
+        #expect(pausedProgressChanges.isEmpty)
+    }
+
+    @Test("WebView playback transitions immediately invalidate observed properties")
+    func transitionsInvalidateDiscreteObservers() async {
+        defer { self.harness.tearDown() }
+        await self.startConfirmed("a", "b")
+
+        let adStart = observeChanges { _ = self.player.isShowingAd }
+        self.harness.confirm("creative", progress: 1, duration: 15, isAd: true)
+        #expect(adStart.count == 1)
+
+        let adSteady = observeChanges { _ = self.player.isShowingAd }
+        self.harness.confirm("creative", progress: 2, duration: 15, isAd: true)
+        #expect(adSteady.isEmpty)
+        self.harness.confirm(progress: 3, duration: 200)
+        #expect(adSteady.count == 1)
+
+        let airPlayOn = observeChanges { _ = self.player.isAirPlayConnected }
+        self.player.webSync.handle(.airPlay(isConnected: true))
+        #expect(airPlayOn.count == 1)
+
+        let airPlaySteady = observeChanges { _ = self.player.isAirPlayConnected }
+        self.player.webSync.handle(.airPlay(isConnected: true))
+        #expect(airPlaySteady.isEmpty)
+        self.player.webSync.handle(.airPlay(isConnected: false))
+        #expect(airPlaySteady.count == 1)
+
+        let durationChanges = observeChanges { _ = self.player.duration }
+        let videoIdChanges = observeChanges { _ = self.player.playbackStateVideoId }
+        self.harness.confirm(progress: 4, duration: 240)
+        #expect(durationChanges.count == 1)
+
+        await self.player.next()
+        self.harness.confirm("b", progress: 1, duration: 200)
+        #expect(videoIdChanges.count == 1)
+    }
 }

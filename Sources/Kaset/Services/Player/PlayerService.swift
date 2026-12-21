@@ -229,7 +229,9 @@ final class PlayerService {
     }
 
     func recordPlaybackStateObservation(videoId: String) {
-        self.playbackStateVideoId = videoId
+        if self.playbackStateVideoId != videoId {
+            self.playbackStateVideoId = videoId
+        }
         self.playbackStateObservationSequence += 1
     }
 
@@ -237,16 +239,16 @@ final class PlayerService {
         guard let observedVideoId, !observedVideoId.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         self.recordPlaybackStateObservation(videoId: observedVideoId)
         guard observedVideoId == self.currentTrack?.videoId else { return }
-        self.progress = progress
-        if duration > 0 {
+        if self.progress != progress {
+            self.progress = progress
+        }
+        if duration > 0, duration != self.duration {
             self.duration = duration
             self.nowPlayingTracklistProvider?.update(track: self.currentTrack, duration: duration)
         }
-        self.state = switch (isPlaying, self.state) {
-        case (true, _): .playing
-        case (false, _) where isBuffering: .buffering
-        case (false, .loading), (false, .ended): self.state
-        case (false, _): .paused
+        let nextState = self.state.updated(isPlaying: isPlaying, isBuffering: isBuffering)
+        if self.state != nextState {
+            self.state = nextState
         }
     }
 
@@ -333,8 +335,7 @@ extension PlayerService: PlayerServiceProtocol {
     }
 
     func reserveMusicPlaybackIntent() -> MusicPlaybackReservation {
-        let reservation = MusicPlaybackReservation(intent: self.currentMusicPlaybackIntent, queueMutation: self.queueContext,
-                                                   queueEntryID: self.queueEntryIDOwningCurrentPlayback, videoID: self.currentTrack?.videoId)
+        let reservation = MusicPlaybackReservation(intent: self.currentMusicPlaybackIntent, queueMutation: self.queueContext, queueEntryID: self.queueEntryIDOwningCurrentPlayback, videoID: self.currentTrack?.videoId)
         self.reservationID = reservation.id
         return reservation
     }
@@ -345,8 +346,7 @@ extension PlayerService: PlayerServiceProtocol {
     }
 
     func acceptsMusicPlaybackReservation(_ reservation: MusicPlaybackReservation) -> Bool {
-        reservation.intent == self.currentMusicPlaybackIntent && reservation.id == self.reservationID
-            && reservation.queueEntryID == self.queueEntryIDOwningCurrentPlayback && reservation.videoID == self.currentTrack?.videoId
+        reservation.intent == self.currentMusicPlaybackIntent && reservation.id == self.reservationID && reservation.queueEntryID == self.queueEntryIDOwningCurrentPlayback && reservation.videoID == self.currentTrack?.videoId
     }
 
     func reserveQueueMutation() -> UUID {

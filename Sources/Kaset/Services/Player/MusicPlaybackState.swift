@@ -12,6 +12,15 @@ enum MusicPlaybackState: Equatable {
     var isPlaying: Bool {
         self == .playing
     }
+
+    func updated(isPlaying: Bool, isBuffering: Bool) -> Self {
+        switch (isPlaying, self) {
+        case (true, _): .playing
+        case (false, _) where isBuffering: .buffering
+        case (false, .loading), (false, .ended): self
+        case (false, _): .paused
+        }
+    }
 }
 
 enum MusicRepeatMode: String {

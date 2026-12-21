@@ -65,7 +65,9 @@ final class MusicWebSync {
         case let .remote(command):
             NowPlayingManager.shared.receive(command)
         case let .airPlay(isConnected):
-            self.player.isAirPlayConnected = isConnected
+            if self.player.isAirPlayConnected != isConnected {
+                self.player.isAirPlayConnected = isConnected
+            }
         case let .injection(videoId, confirmed, sourceNotReady):
             self.handleInjectionResult(videoId: videoId, confirmed: confirmed, sourceNotReady: sourceNotReady)
         }
@@ -114,7 +116,9 @@ final class MusicWebSync {
             }
             return
         }
-        player.isShowingAd = state.isAd
+        if player.isShowingAd != state.isAd {
+            player.isShowingAd = state.isAd
+        }
         if state.isAd {
             self.recordAdProgress(state.progress)
             player.lyricsTimeline.holdPosition(at: .now)

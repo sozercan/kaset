@@ -276,7 +276,7 @@ extension NativeMusicPlayback {
                 self.endReport()
                 self.playback?.cancel()
                 player.lyricsTimeline.observePlayback(progress: player.duration, isPlaying: false, rate: 1, videoId: load.videoId, at: .now)
-                if player.binding.wantsPlayback {
+                if player.binding.wantsPlayback, player.state != .loading {
                     player.state = .loading
                 }
                 if self.prepared == nil {
