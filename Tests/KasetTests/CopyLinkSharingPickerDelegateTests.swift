@@ -35,7 +35,7 @@ struct CopyLinkSharingPickerDelegateTests {
     @Test("Copy Link is not added when the system already proposes one")
     func skipsDuplicateCopyLink() throws {
         let url = try #require(URL(string: Self.link))
-        let proposed = [self.service(titled: String(localized: "Copy Link").uppercased()), self.service(titled: "Mail")]
+        let proposed = [self.service(titled: String(localized: "Copy Link").localizedUppercase), self.service(titled: "Mail")]
 
         let services = self.services(for: [url], proposed: proposed)
 

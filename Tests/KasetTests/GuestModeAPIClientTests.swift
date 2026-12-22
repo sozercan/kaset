@@ -24,7 +24,7 @@ struct GuestModeAPIClientTests {
 
     @Test("YouTube private requests fail before network when logged out")
     @MainActor
-    func youTubePrivateRequestsFailBeforeNetworkWhenLoggedOut() async throws {
+    func youTubePrivateRequestsFailBeforeNetworkWhenLoggedOut() async {
         let authService = AuthService(webKitManager: MockWebKitManager())
         await authService.checkLoginStatus()
 
@@ -61,7 +61,7 @@ struct GuestModeAPIClientTests {
 
     @Test("YouTube Music private requests fail before network when logged out")
     @MainActor
-    func youTubeMusicPrivateRequestsFailBeforeNetworkWhenLoggedOut() async throws {
+    func youTubeMusicPrivateRequestsFailBeforeNetworkWhenLoggedOut() async {
         let webKitManager = WebKitManager.makeTestInstance()
         let authService = AuthService(webKitManager: webKitManager)
         await authService.checkLoginStatus()
@@ -99,7 +99,7 @@ struct GuestModeAPIClientTests {
 
     @Test("YouTube private requests fail before network in logged-in guest mode")
     @MainActor
-    func youTubePrivateRequestsFailBeforeNetworkInLoggedInGuestMode() async throws {
+    func youTubePrivateRequestsFailBeforeNetworkInLoggedInGuestMode() async {
         let authService = AuthService(webKitManager: MockWebKitManager())
         authService.completeLogin(sapisid: "test-sapisid")
         await authService.enterGuestMode()

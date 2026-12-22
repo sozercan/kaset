@@ -96,10 +96,10 @@ indirect enum AuthPhase: Equatable {
 
     var shouldUseCookieFreePlaybackDataStore: Bool {
         switch self.settled {
-        case .restoreUnavailable, .cleanupRequired: true
+        case .initializing, .restoreUnavailable, .cleanupRequired: true
         case let .signedOut(reauth): !reauth
         case let .signedIn(_, guest): guest
-        case .initializing, .signingIn: false
+        case .signingIn: false
         }
     }
 

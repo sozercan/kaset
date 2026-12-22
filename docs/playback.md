@@ -1,16 +1,19 @@
 # YouTube Music Playback System
 
-This document details Kaset's YouTube Music WebView-based playback system, its architecture, and implementation notes. Regular YouTube video playback is a separate source with its own `YouTubePlayerService` and `YouTubeWatchWebView`; see [YouTube Mode](youtube.md).
+Kaset plays eligible music through AVFoundation by default. See
+[ADR-0058](adr/0058-experimental-native-audio.md) for AAC selection, gapless
+playback, crossfade and automatic fallback. Open **Playback Details** during
+playback to see the selected bitrate or why Kaset switched to WebKit.
 
-## Overview
+## WebKit playback
 
-Native playback via AVPlayer is not practical because:
+Kaset uses WebKit for video, podcasts, AirPlay, the equalizer and tracks that
+cannot play natively. A single WebView keeps the YouTube Music app shell alive.
+When possible, Kaset uses the in-page router and **Up Next** queue to avoid
+full page reloads between tracks. The sections below describe this WebKit path.
 
-1. **Bot Detection**: YouTube's APIs detect non-browser clients and block them
-2. **Stream Access**: Many playable stream URLs require YouTube's player JavaScript to decipher signatures and the `n` parameter. Depending on the client and format, they can also require proof-of-origin tokens from BotGuard attestation. YouTube's own web player handles this, along with any content protection it applies.
-3. **User Interaction**: YouTube requires a user gesture to start playback
-
-Our solution: A **singleton WebView** that keeps the YouTube Music app shell alive and plays audio through WebKit's media pipeline. When possible, Kaset uses YouTube Music's in-page router and native **Up Next** queue so track changes avoid full page reloads.
+Regular YouTube video playback uses a separate `YouTubePlayerService` and
+`YouTubeWatchWebView`. See [YouTube Mode](youtube.md).
 
 ## Architecture
 
@@ -260,8 +263,8 @@ The audio-quality script probes `ytmusic-player`, its `playerApi`,
 
 YouTube may still choose the final stream based on account entitlement,
 availability, network conditions, or player policy, so this is a preference
-request, not a guarantee. Kaset no longer reports audio-quality diagnostics; to
-check the selected stream, open Stats for Nerds in a browser session.
+request, not a guarantee. For the stream selected by the web player,
+open Stats for Nerds in a browser session.
 
 ## Background Audio
 

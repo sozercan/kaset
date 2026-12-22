@@ -29,7 +29,7 @@ struct LastFMServiceTests {
     }
 
     @Test("Requires a session before talking to Last.fm")
-    func requiresSession() async throws {
+    func requiresSession() async {
         let service = self.makeService()
         let track = ScrobbleTrack(title: "Song", artist: "Artist")
         await #expect(throws: ScrobbleError.sessionExpired) { try await service.scrobble([track]) }

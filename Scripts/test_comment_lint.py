@@ -4,7 +4,7 @@ import sys
 import tempfile
 import unittest
 
-from comment_lint import comments
+from comment_lint import comments, language
 
 
 CHECKER = Path(__file__).with_name("comment_lint.py").resolve()
@@ -28,6 +28,10 @@ class CommentLexerTests(unittest.TestCase):
         self.assertEqual(comments("script.sh", "#!/usr/bin/env bash\n"), [])
         self.assertEqual(len(comments("Example.swift", "// swift-tools-version: 6.2\n")), 1)
         self.assertEqual(len(comments("script.sh", "#!explanation\n")), 1)
+
+    def test_vendored_files_keep_their_license_notices(self):
+        self.assertIsNone(language("Sources/MusicStream/Resources/yt.solver.lib.min.js"))
+        self.assertEqual(language("worker/src/index.js"), "javascript")
 
     def test_non_swift_code_and_literal_delimiters(self):
         examples = {

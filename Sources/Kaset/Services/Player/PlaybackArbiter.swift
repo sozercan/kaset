@@ -23,6 +23,7 @@ final class PlaybackArbiter {
         let intent = self.playerService.beginMusicPlaybackIntent()
         let hasActiveOrPendingMusic = self.playerService.isPlaying
             || self.playerService.state == .loading
+            || self.playerService.state == .buffering
             || self.playerService.pendingPlayVideoId != nil
         guard hasActiveOrPendingMusic else { return }
         Task {
@@ -34,9 +35,7 @@ final class PlaybackArbiter {
     func musicDidStartPlaying() {
         guard self.activeSource != .music else { return }
         self.activeSource = .music
-
-        guard self.youtubePlayerService.isPlaying else { return }
-        self.youtubePlayerService.pause()
+        self.youtubePlayerService.pauseForMusic()
     }
 
     var routesMediaKeysToVideo: Bool {

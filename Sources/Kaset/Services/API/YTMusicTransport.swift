@@ -2,6 +2,11 @@ import Foundation
 
 @MainActor
 final class YTMusicTransport {
+    struct PlaybackAccount: Hashable {
+        fileprivate let identity: UInt64
+        fileprivate let scope: String
+    }
+
     private struct Credentials {
         let headers: [String: String]
         let identity: UInt64?
@@ -39,6 +44,8 @@ final class YTMusicTransport {
     let cache: APICache
     var brandIdProvider: (() -> String?)?
     var accountScopeProvider: (() -> String?)?
+    var accountVerified: () -> Bool = { false }
+    var adSupportedAccounts: Set<PlaybackAccount> = []
     private let authService: AuthService
     private let webKitManager: WebKitManager
     private let session: URLSession
@@ -83,6 +90,36 @@ final class YTMusicTransport {
             self.cache.set(key, json, ttl: ttl, requestedAt: requestedAt)
         }
         return json
+    }
+
+    var playbackAccount: PlaybackAccount? {
+        guard self.authService.hasPersonalAccount, self.accountVerified() else { return nil }
+        return PlaybackAccount(identity: self.authService.accountIdentityGeneration, scope: self.cacheScope(authenticated: true))
+    }
+
+    func player(videoID: String, account: PlaybackAccount, signatureTimestamp: Int) async throws -> JSON {
+        try Task.checkCancellation()
+        guard self.playbackAccount == account else { throw CancellationError() }
+        let headers = try await self.authHeaders()
+        let credentials = Credentials(headers: headers, identity: account.identity, allowGuest: false)
+        let body: JSON = [
+            "videoId": .string(videoID), "context": self.context(authenticated: true),
+            "playbackContext": ["contentPlaybackContext": ["signatureTimestamp": .number(Double(signatureTimestamp))]],
+        ]
+        return try await self.perform("player", body: body, credentials: credentials, playbackAccount: account)
+    }
+
+    func ping(_ url: URL, account: PlaybackAccount) async throws {
+        guard self.playbackAccount == account else { throw CancellationError() }
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 6)
+        request.allHTTPHeaderFields = try await self.authHeaders()
+        guard self.playbackAccount == account else { throw CancellationError() }
+        switch await Self.fetch(request, session: self.session) {
+        case .success(.json): return
+        case .success(.status(401)), .success(.status(403)): throw YTMusicError.authExpired
+        case let .success(.status(status)): throw YTMusicError.apiError(message: "HTTP \(status)", code: status)
+        case let .failure(error): throw YTMusicError.networkError(underlying: error)
+        }
     }
 
     func cacheScope(authenticated: Bool) -> String {
@@ -168,26 +205,37 @@ final class YTMusicTransport {
         return ["client": client, "user": .object(user)]
     }
 
-    private func perform(_ endpoint: String, body: JSON, credentials: Credentials) async throws -> JSON {
-        try self.validate(credentials.identity, allowGuest: credentials.allowGuest)
+    private func perform(_ endpoint: String, body: JSON, credentials: Credentials, playbackAccount: PlaybackAccount? = nil) async throws -> JSON {
+        func validateRequest() throws {
+            try self.validate(credentials.identity, allowGuest: credentials.allowGuest)
+            if let playbackAccount {
+                try Task.checkCancellation()
+                guard self.playbackAccount == playbackAccount else { throw CancellationError() }
+            }
+        }
+        try validateRequest()
         let apiKey = try await self.apiKeyResolver.resolve()
-        try self.validate(credentials.identity, allowGuest: credentials.allowGuest)
+        try validateRequest()
         var components = URLComponents(string: "\(Self.baseURL)/\(endpoint)")
         components?.queryItems = [URLQueryItem(name: "key", value: apiKey), URLQueryItem(name: "prettyPrint", value: "false")]
         guard let url = components?.url else {
             throw YTMusicError.unknown(message: "Invalid API URL for endpoint: \(endpoint)")
         }
         var request = URLRequest(url: url)
+        if playbackAccount != nil {
+            request.cachePolicy = .reloadIgnoringLocalCacheData
+            request.timeoutInterval = 6
+        }
         request.httpMethod = "POST"
         request.httpShouldHandleCookies = credentials.identity != nil
         request.allHTTPHeaderFields = credentials.headers
         request.httpBody = try body.data()
         let result = await Self.fetch(request, session: self.session)
-        try self.validate(credentials.identity, allowGuest: credentials.allowGuest)
-        return try self.decode(result, identity: credentials.identity)
+        try validateRequest()
+        return try self.decode(result, identity: credentials.identity, expiresSession: playbackAccount == nil)
     }
 
-    private func decode(_ result: Result<Response, any Error>, identity: UInt64?) throws -> JSON {
+    private func decode(_ result: Result<Response, any Error>, identity: UInt64?, expiresSession: Bool) throws -> JSON {
         switch result {
         case let .failure(error as URLError) where error.code == .cancelled:
             throw CancellationError()
@@ -195,7 +243,9 @@ final class YTMusicTransport {
             throw YTMusicError.networkError(underlying: error)
         case let .success(.status(status)) where status == 401 || status == 403:
             guard let identity else { throw YTMusicError.notAuthenticated }
-            self.authService.sessionExpired(ifIdentityGenerationMatches: identity)
+            if expiresSession {
+                self.authService.sessionExpired(ifIdentityGenerationMatches: identity)
+            }
             throw YTMusicError.authExpired
         case let .success(.status(status)):
             throw YTMusicError.apiError(message: "HTTP \(status)", code: status)

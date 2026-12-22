@@ -18,6 +18,6 @@ SwiftFormat's `markTypes` rule stays disabled so formatting doesn't reintroduce 
 
 ## Consequences
 
-The inventory covers checked-in Swift, web source, scripts, and comment-bearing configuration formats. The local Python checker uses SwiftFormat for Swift, the standard tokenizers for Python and Ruby, and lightweight lexical matching for the other formats. Documentation, vendored autoreview code, Xcode's generated project annotations, and code stored inside strings, heredocs, or YAML block scalars are outside the automated gate. Audit embedded code manually when touching it.
+The inventory covers checked-in Swift, web source, scripts, and comment-bearing configuration formats. The local Python checker uses SwiftFormat for Swift, the standard tokenizers for Python and Ruby, and lightweight lexical matching for the other formats. Documentation, vendored autoreview code, the vendored stream solver in `Sources/MusicStream/Resources` with its license notices, Xcode's generated project annotations, and code stored inside strings, heredocs, or YAML block scalars are outside the automated gate. Audit embedded code manually when touching it.
 
 A mixed code/comment line doesn't count toward the number of source lines that can disappear. Removing prose may also add ADR or issue text, so the source-line savings are not net repository shrinkage.

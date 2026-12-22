@@ -63,15 +63,17 @@ jobs:
 
       - name: Determine version from tag
         id: version
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          GITHUB_REF_NAME_VALUE: ${{ github.ref_name }}
         run: |
-          if [ -n "${{ inputs.tag }}" ]; then
-            TAG="${{ inputs.tag }}"
-          elif [ -n "${{ github.ref_name }}" ]; then
-            TAG="${{ github.ref_name }}"
-          else
-            TAG="0.0.0"
+          TAG="${INPUT_TAG:-$GITHUB_REF_NAME_VALUE}"
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "ERROR: Invalid release tag '$TAG'. Expected a v-prefixed semantic version (e.g. v1.2.3 or v1.2.3-beta.1)." >&2
+            exit 1
           fi
-          VERSION="${TAG#v}"  # Remove 'v' prefix if present
+          VERSION="${TAG#v}"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Using version: $VERSION"
 
@@ -177,15 +179,19 @@ jobs:
           KASET_SIGNING: ${{ steps.import_cert.outputs.signing_mode }}
           APP_IDENTITY: ${{ steps.import_cert.outputs.identity }}
           ARCHES: "arm64 x86_64"
+          VERSION: ${{ steps.version.outputs.version }}
+          BUILD_NUMBER: ${{ github.run_number }}
         run: |
-          echo "MARKETING_VERSION=${{ steps.version.outputs.version }}" > version.env
-          echo "BUILD_NUMBER=${{ github.run_number }}" >> version.env
+          echo "MARKETING_VERSION=${VERSION}" > version.env
+          echo "BUILD_NUMBER=${BUILD_NUMBER}" >> version.env
           Scripts/build-app.sh release
 
       - name: Verify release app
+        env:
+          SIGNING_MODE: ${{ steps.import_cert.outputs.signing_mode }}
         run: |
           VERIFY_ARGS=()
-          if [ "${{ steps.import_cert.outputs.signing_mode }}" = "developer-id" ]; then
+          if [ "$SIGNING_MODE" = "developer-id" ]; then
             VERIFY_ARGS+=(--require-developer-id)
           fi
           Scripts/verify-release-app.sh "${VERIFY_ARGS[@]}" .build/app/Kaset.app
@@ -203,6 +209,8 @@ jobs:
         run: brew install create-dmg
 
       - name: Create DMG
+        env:
+          EXPECTED_VERSION: ${{ steps.version.outputs.version }}
         run: |
           APP_PATH=".build/app/Kaset.app"
 
@@ -215,7 +223,6 @@ jobs:
           rm -f kaset.dmg || true
 
           PLIST_VERSION=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$APP_PATH/Contents/Info.plist")
-          EXPECTED_VERSION="${{ steps.version.outputs.version }}"
           echo "Built app version: $PLIST_VERSION"
           echo "Expected version: $EXPECTED_VERSION"
           if [ "$PLIST_VERSION" != "$EXPECTED_VERSION" ]; then
@@ -248,19 +255,9 @@ jobs:
 
       - name: Determine artifact name
         id: artifact
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
         run: |
-          if [ -n "${{ inputs.tag }}" ]; then
-            TAG="${{ inputs.tag }}"
-          elif [ -n "${{ github.ref_name }}" ]; then
-            TAG="${{ github.ref_name }}"
-          else
-            TAG="v${{ steps.version.outputs.version }}"
-          fi
-
-          if [ -z "$TAG" ]; then
-            TAG="release"
-          fi
-
           {
             echo "tag=$TAG"
             echo "filename=kaset-$TAG.dmg"
@@ -268,10 +265,15 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       - name: Rename DMG
-        run: mv kaset.dmg "${{ steps.artifact.outputs.filename }}"
+        env:
+          ARTIFACT_FILENAME: ${{ steps.artifact.outputs.filename }}
+        run: mv kaset.dmg "$ARTIFACT_FILENAME"
 
       - name: Package Chrome extension
-        run: Scripts/package-chrome-extension.sh "${{ steps.version.outputs.version }}" "${{ steps.artifact.outputs.chrome_extension }}"
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          CHROME_EXTENSION: ${{ steps.artifact.outputs.chrome_extension }}
+        run: Scripts/package-chrome-extension.sh "$VERSION" "$CHROME_EXTENSION"
 
       - name: Sign and notarize DMG
         env:
@@ -280,9 +282,8 @@ jobs:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          FILE: ${{ steps.artifact.outputs.filename }}
         run: |
-          FILE="${{ steps.artifact.outputs.filename }}"
-
           if [ "$SIGNING_MODE" != "developer-id" ]; then
             echo "Skipping DMG Developer ID signing and notarization because SIGNING_MODE=$SIGNING_MODE."
             echo "This release will rely on checksum verification, GitHub/Homebrew transport, and Sparkle EdDSA update signatures."
@@ -318,14 +319,17 @@ jobs:
 
       - name: Calculate SHA256
         id: sha256
+        env:
+          ARTIFACT_FILENAME: ${{ steps.artifact.outputs.filename }}
         run: |
-          SHA256=$(shasum -a 256 "${{ steps.artifact.outputs.filename }}" | awk '{print $1}')
+          SHA256=$(shasum -a 256 "$ARTIFACT_FILENAME" | awk '{print $1}')
           echo "sha256=$SHA256" >> "$GITHUB_OUTPUT"
 
       - name: Sign DMG for Sparkle
         id: sparkle_sign
         env:
           SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+          ARTIFACT_FILENAME: ${{ steps.artifact.outputs.filename }}
         run: |
           if [ -z "$SPARKLE_PRIVATE_KEY" ]; then
             echo "Warning: SPARKLE_PRIVATE_KEY not set, skipping Sparkle signing"
@@ -347,10 +351,10 @@ jobs:
           printf '%s' "$SPARKLE_PRIVATE_KEY" > "$SPARKLE_KEY_FILE"
           chmod 600 "$SPARKLE_KEY_FILE"
 
-          SIGN_OUTPUT=$("$SIGN_UPDATE" --ed-key-file "$SPARKLE_KEY_FILE" "${{ steps.artifact.outputs.filename }}")
+          SIGN_OUTPUT=$("$SIGN_UPDATE" --ed-key-file "$SPARKLE_KEY_FILE" "$ARTIFACT_FILENAME")
 
           SIGNATURE=$(echo "$SIGN_OUTPUT" | grep -o 'sparkle:edSignature="[^"]*"' | sed 's/sparkle:edSignature="//;s/"$//')
-          LENGTH=$(stat -f%z "${{ steps.artifact.outputs.filename }}")
+          LENGTH=$(stat -f%z "$ARTIFACT_FILENAME")
 
           echo "signature=$SIGNATURE" >> "$GITHUB_OUTPUT"
           echo "length=$LENGTH" >> "$GITHUB_OUTPUT"
@@ -358,12 +362,12 @@ jobs:
 
       - name: Generate release notes
         id: release_notes
+        env:
+          TAG: ${{ steps.artifact.outputs.tag }}
+          VERSION: ${{ steps.version.outputs.version }}
+          SHA256: ${{ steps.sha256.outputs.sha256 }}
         run: |
-          TAG="${{ steps.artifact.outputs.tag }}"
-          VERSION="${{ steps.version.outputs.version }}"
-          SHA256="${{ steps.sha256.outputs.sha256 }}"
-
-          CURRENT_TAG="${{ steps.artifact.outputs.tag }}"
+          CURRENT_TAG="$TAG"
           PREV_TAG=$(git tag -l 'v*' --sort=-v:refname | grep -A1 "^${CURRENT_TAG}$" | tail -1)
           if [ "$PREV_TAG" = "$CURRENT_TAG" ] || [ -z "$PREV_TAG" ]; then
             PREV_TAG=$(git describe --tags --abbrev=0 "${CURRENT_TAG}^" 2>/dev/null || echo "")
@@ -386,8 +390,9 @@ jobs:
 
       - name: Check if pre-release
         id: prerelease
+        env:
+          TAG: ${{ steps.artifact.outputs.tag }}
         run: |
-          TAG="${{ steps.artifact.outputs.tag }}"
           if [[ "$TAG" =~ -(alpha|beta|rc|dev) ]]; then
             echo "is_prerelease=true" >> "$GITHUB_OUTPUT"
           else
@@ -397,16 +402,17 @@ jobs:
       - name: Create GitHub release and upload assets
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.artifact.outputs.tag }}
+          FILE: ${{ steps.artifact.outputs.filename }}
+          CHROME_EXTENSION: ${{ steps.artifact.outputs.chrome_extension }}
+          IS_PRERELEASE: ${{ steps.prerelease.outputs.is_prerelease }}
         run: |
           set -eo pipefail
 
-          TAG="${{ steps.artifact.outputs.tag }}"
-          FILE="${{ steps.artifact.outputs.filename }}"
-          CHROME_EXTENSION="${{ steps.artifact.outputs.chrome_extension }}"
           TITLE="${TAG}"
           PRERELEASE_FLAG=""
 
-          if [ "${{ steps.prerelease.outputs.is_prerelease }}" = "true" ]; then
+          if [ "$IS_PRERELEASE" = "true" ]; then
             PRERELEASE_FLAG="--prerelease"
           fi
 
@@ -429,8 +435,10 @@ jobs:
           fetch-depth: 0
 
       - name: Update Homebrew Cask
+        env:
+          TAG: ${{ steps.artifact.outputs.tag }}
+          SHA256: ${{ steps.sha256.outputs.sha256 }}
         run: |
-          TAG="${{ steps.artifact.outputs.tag }}"
           VERSION="${TAG#v}"
 
           cd homebrew-repo
@@ -439,7 +447,7 @@ jobs:
           cat > Casks/kaset.rb << EOF
           cask "kaset" do
             version "$VERSION"
-            sha256 "${{ steps.sha256.outputs.sha256 }}"
+            sha256 "$SHA256"
 
             url "https://github.com/sozercan/kaset/releases/download/v#{version}/kaset-v#{version}.dmg"
             name "Kaset"
@@ -472,34 +480,38 @@ jobs:
       - name: Update Appcast
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          TAG: ${{ steps.artifact.outputs.tag }}
+          ARTIFACT_FILENAME: ${{ steps.artifact.outputs.filename }}
+          SIGNATURE: ${{ steps.sparkle_sign.outputs.signature }}
+          LENGTH: ${{ steps.sparkle_sign.outputs.length }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          REPO: ${{ github.repository }}
+          RUN_NUMBER: ${{ github.run_number }}
         run: |
-          DEFAULT_BRANCH="${{ github.event.repository.default_branch }}"
           git fetch origin "$DEFAULT_BRANCH"
 
-          TAG="${{ steps.artifact.outputs.tag }}"
           VERSION="${TAG#v}"
-
-          SIGNATURE="${{ steps.sparkle_sign.outputs.signature }}"
-          LENGTH="${{ steps.sparkle_sign.outputs.length }}"
 
           if [ -z "$SIGNATURE" ]; then
             echo "No Sparkle signature available; skipping appcast update"
             exit 0
           fi
 
-          BRANCH="appcast-${VERSION}-${{ github.run_id }}-${{ github.run_attempt }}"
+          BRANCH="appcast-${VERSION}-${RUN_ID}-${RUN_ATTEMPT}"
           git checkout -b "$BRANCH" "origin/${DEFAULT_BRANCH}"
 
           PUB_DATE=$(date -u "+%a, %d %b %Y %H:%M:%S %z")
-          DOWNLOAD_URL="https://github.com/${{ github.repository }}/releases/download/${TAG}/${{ steps.artifact.outputs.filename }}"
-          RELEASE_NOTES_URL="https://github.com/${{ github.repository }}/releases/tag/${TAG}"
+          DOWNLOAD_URL="https://github.com/${REPO}/releases/download/${TAG}/${ARTIFACT_FILENAME}"
+          RELEASE_NOTES_URL="https://github.com/${REPO}/releases/tag/${TAG}"
 
           cat > appcast.xml << APPCAST_EOF
           <?xml version="1.0" encoding="utf-8"?>
           <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" xmlns:dc="http://purl.org/dc/elements/1.1/">
               <channel>
                   <title>Kaset Updates</title>
-                  <link>https://github.com/${{ github.repository }}/releases</link>
+                  <link>https://github.com/${REPO}/releases</link>
                   <description>Most recent updates for Kaset, a native macOS YouTube Music client.</description>
                   <language>en</language>
 
@@ -509,7 +521,7 @@ jobs:
                       <pubDate>${PUB_DATE}</pubDate>
                       <enclosure
                           url="${DOWNLOAD_URL}"
-                          sparkle:version="${{ github.run_number }}"
+                          sparkle:version="${RUN_NUMBER}"
                           sparkle:shortVersionString="${VERSION}"
                           length="${LENGTH}"
                           type="application/octet-stream"
@@ -534,7 +546,7 @@ jobs:
             --base "$DEFAULT_BRANCH" \
             --head "$BRANCH" \
             --title "Update appcast to ${TAG}" \
-            --body "Automated Sparkle appcast update for ${TAG} (release run ${{ github.run_id }}).")
+            --body "Automated Sparkle appcast update for ${TAG} (release run ${RUN_ID}).")
           echo "Opened appcast PR: $PR_URL"
 
           for attempt in 1 2 3 4 5 6; do
