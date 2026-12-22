@@ -61,7 +61,7 @@ struct YouTubeCommentRow: View {
                         .font(.system(size: 11))
                 }
             }
-            .foregroundStyle(self.isLiked ? AnyShapeStyle(.red) : AnyShapeStyle(.tertiary))
+            .foregroundStyle(self.isLiked ? AnyShapeStyle(.red) : AnyShapeStyle(.artworkTertiary))
         }
         .buttonStyle(.plain)
         .disabled(!self.allowsActions || self.comment.actions.like == nil)
@@ -72,7 +72,7 @@ struct YouTubeCommentRow: View {
         Button(action: self.onDislike) {
             Image(systemName: self.isDisliked ? "hand.thumbsdown.fill" : "hand.thumbsdown")
                 .font(.system(size: 11))
-                .foregroundStyle(self.isDisliked ? AnyShapeStyle(.red) : AnyShapeStyle(.tertiary))
+                .foregroundStyle(self.isDisliked ? AnyShapeStyle(.red) : AnyShapeStyle(.artworkTertiary))
         }
         .buttonStyle(.plain)
         .disabled(!self.allowsActions || self.comment.actions.dislike == nil)
@@ -87,7 +87,7 @@ struct YouTubeCommentRow: View {
                 Text("Reply", comment: "Button under a comment that opens a field to reply to it")
                     .font(.system(size: 11, weight: .semibold))
             }
-            .foregroundStyle(self.isReplying ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.tertiary))
+            .foregroundStyle(self.isReplying ? AnyShapeStyle(.artworkSystemAccent) : AnyShapeStyle(.artworkTertiary))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

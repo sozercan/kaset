@@ -5,6 +5,7 @@ struct PlaybackStatisticsButton: View {
     var compact = false
 
     @Environment(PlayerService.self) private var player
+    @Environment(\.deepColorTheme) private var theme
     @State private var isPresented = false
 
     var body: some View {
@@ -24,7 +25,8 @@ struct PlaybackStatisticsButton: View {
                         .monospacedDigit()
                         .padding(.horizontal, 9)
                         .padding(.vertical, 4)
-                        .background(.quaternary, in: .capsule)
+                        .foregroundStyle(.artworkPrimary)
+                        .background(self.theme == nil ? AnyShapeStyle(.quaternary) : AnyShapeStyle(.artwork(.surface, else: .clear)), in: .capsule)
                 }
             }
             .buttonStyle(.plain)
