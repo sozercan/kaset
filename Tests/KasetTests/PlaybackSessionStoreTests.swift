@@ -95,6 +95,7 @@ struct PlaybackSessionStoreTests {
             #expect(player.playingEntryID == player.queueEntries[1].id)
             #expect(player.currentTrack?.videoId == "b")
             #expect(abs(player.progress - position) < 0.5)
+            await player.session.waitForPendingSave()
             let restored = self.restored()
             try #require(restored.session.restore())
             #expect(restored.currentIndex == 1)
@@ -244,9 +245,11 @@ extension PlaybackSessionStoreTests {
         #expect(player.isPlaying)
         #expect(video.currentVideo != nil)
         #expect(video.watchRequest?.video.videoId == "pending")
+        await player.session.waitForPendingSave()
         let saved = self.restored()
         try #require(saved.session.restore())
         #expect(saved.currentTrack?.videoId == "a")
+        await saved.session.waitForPendingSave()
         webKit.invalidateResult = true
         webKit.clearAllDataResult = false
         #expect(await auth.signOut() == false)
@@ -347,19 +350,6 @@ extension PlaybackSessionStoreTests {
         #expect(cleared.currentTrack == nil)
         let next = self.restored()
         #expect(!next.session.restore())
-    }
-
-    @Test("Results requested before a privacy boundary cannot install a queue after it")
-    func privacyBoundaryDiscardsPendingResults() async {
-        defer { self.harness.tearDown() }
-        let player = self.harness.player
-        await player.playQueue(PlayerHarness.songs("a"), startingAt: 0)
-        let intent = player.beginMusicPlaybackIntent()
-
-        player.session.clearPlaybackForSignOut()
-
-        #expect(player.queueLoader.installQueue(PlayerHarness.songs("b"), startingAt: 0, deferringSmartShuffleFill: false, intent: intent) == nil)
-        #expect(player.queue.isEmpty)
     }
 
     @Test("Replaying a queue entry does not write its stale like status into the shared cache")

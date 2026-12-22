@@ -83,7 +83,7 @@ struct PlaylistDetailViewModelTests {
         #expect(viewModel.hasMore)
         #expect(self.client.getPlaylistContinuationCallCount == 0)
 
-        viewModel.loadMoreIfNeeded(appearingAt: 0)
+        viewModel.loadMoreIfNeeded(appearingAt: 0, of: viewModel.playlistDetail?.tracks.count ?? 0)
         await viewModel.loadMore()
         #expect(viewModel.playlistDetail?.tracks.map(\.videoId) == ["a", "b"])
 
