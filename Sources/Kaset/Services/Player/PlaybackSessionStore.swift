@@ -15,6 +15,7 @@ final class PlaybackSessionStore {
     }
 
     var preservesSavedSessionWhileDisabled = false
+    var encodeInBackground: (PersistedPlaybackSession) async -> PersistedPlaybackSession.Encoded? = { await $0.encodedInBackground() }
     private(set) var restoredOwnerScope: String?
     private(set) var writeCount = 0
     private var keySuffix = ""
@@ -50,8 +51,8 @@ final class PlaybackSessionStore {
     func saveSoon() {
         self.pendingSave?.cancel()
         guard let session = self.snapshot(ownerScope: nil) else { return }
-        self.pendingSave = Task { [player = self.player] in
-            guard let encoded = await session.encodedInBackground(), !Task.isCancelled else { return }
+        self.pendingSave = Task { [player = self.player, encode = self.encodeInBackground] in
+            guard let encoded = await encode(session), !Task.isCancelled else { return }
             player.session.write(session, encoded)
         }
     }

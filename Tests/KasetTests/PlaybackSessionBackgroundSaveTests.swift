@@ -14,6 +14,13 @@ struct PlaybackSessionBackgroundSaveTests {
         return player
     }
 
+    private func install(_ songs: [Song]) {
+        let player = self.harness.player
+        player.playbackQueue = PlaybackQueue(songs: songs)
+        player.currentTrack = songs.first
+        player.playingEntryID = player.queueEntries.first?.id
+    }
+
     @Test("Rapid background saves write only the latest queue")
     func coalescesSaves() async {
         defer { self.harness.tearDown() }
@@ -63,6 +70,38 @@ struct PlaybackSessionBackgroundSaveTests {
         #expect(player.queue.isEmpty)
         let restored = self.restored()
         #expect(!restored.session.restore())
+    }
+
+    @Test("Sign-out or an immediate save discards a background save that is already encoding", arguments: [false, true])
+    func discardsInFlightSave(signsOut: Bool) async throws {
+        defer { self.harness.tearDown() }
+        let player = self.harness.player
+        await player.playQueue(PlayerHarness.songs("a"), startingAt: 0)
+        await player.session.waitForPendingSave()
+        let gate = AsyncGate()
+        var encoded: PersistedPlaybackSession.Encoded?
+        player.session.encodeInBackground = { session in
+            encoded = session.encoded()
+            await gate.wait()
+            return encoded
+        }
+        self.install(PlayerHarness.songs("stale"))
+        let writes = player.session.writeCount
+        player.session.saveSoon()
+        try #require(await eventually { encoded != nil })
+        if signsOut {
+            player.session.clearPlaybackForSignOut()
+        } else {
+            self.install(PlayerHarness.songs("b"))
+            player.session.save()
+        }
+        await gate.open()
+        await player.session.waitForPendingSave()
+
+        #expect(player.session.writeCount == (signsOut ? writes : writes + 1))
+        let restored = self.restored()
+        #expect(restored.session.restore() == !signsOut)
+        #expect(restored.queue.map(\.videoId) == (signsOut ? [] : ["b"]))
     }
 
     @Test("Signing in clears a guest queue whose background save is still pending")
