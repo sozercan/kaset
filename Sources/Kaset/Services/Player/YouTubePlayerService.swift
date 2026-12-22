@@ -27,7 +27,13 @@ final class YouTubePlayerService {
         self.activeInlineVideo?.videoId
     }
 
-    var watchRequest: YouTubeVideo?
+    var watchRequest: WatchRequest?
+
+    struct WatchRequest: Equatable {
+        let video: YouTubeVideo
+        let startAt: Double?
+    }
+
     var windowFullscreenPhase = YouTubeVideoWindowFullscreenPhase.windowed
     let playback: YouTubeVideoPlayback
     let options: YouTubeVideoOptions

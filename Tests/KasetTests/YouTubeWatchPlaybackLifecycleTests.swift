@@ -17,6 +17,81 @@ struct YouTubeWatchPlaybackLifecycleTests {
         )
     }
 
+    @Test("A timestamped link starts once and the watch page adopts the load")
+    func timestampedLink() {
+        YouTubeWatchPlaybackLifecycle.openLink(
+            .init(video: self.video, startAt: 90), player: self.player, usesCookieFreeDataStore: true
+        )
+        self.present()
+        #expect(self.controller.loads.map(\.resumeAt) == [90])
+        self.player.playback.update(playbackSample(self.video.videoId, progress: 90))
+
+        YouTubeWatchPlaybackLifecycle.openLink(
+            .init(video: self.video, startAt: 12), player: self.player, usesCookieFreeDataStore: true
+        )
+        #expect(self.controller.loads.count == 1)
+        #expect(self.player.playback.resumePoint == 12)
+    }
+
+    @Test("A link at or past the end leaves the current video paused", arguments: [100.0, 120.0])
+    func linkAtEnd(startAt: Double) {
+        self.player.play(video: self.video)
+        self.player.playback.update(playbackSample(self.video.videoId, progress: 90))
+        self.controller.clearLog()
+
+        YouTubeWatchPlaybackLifecycle.openLink(
+            .init(video: self.video, startAt: startAt), player: self.player, usesCookieFreeDataStore: false
+        )
+
+        #expect(self.player.watchConclusion != nil)
+        #expect(self.controller.log == ["cancelSeek", "seek(99.5)", "pause"])
+    }
+
+    @Test("A link past the end keeps a deferred video paused")
+    func linkAtEndWhileDeferred() {
+        self.player.play(video: self.video)
+        self.player.playback.update(playbackSample(self.video.videoId, progress: 90))
+        self.player.pause()
+        self.player.reloadCurrentVideoForIdentitySwitch()
+        self.controller.clearLog()
+
+        YouTubeWatchPlaybackLifecycle.openLink(
+            .init(video: self.video, startAt: 120), player: self.player, usesCookieFreeDataStore: false
+        )
+
+        #expect(self.player.playback.phase == .deferred)
+        #expect(!self.player.playback.intent.wantsPlayback)
+        #expect(self.controller.log.isEmpty)
+    }
+
+    @Test("A link before the end resumes a video that has concluded")
+    func linkBeforeEnd() {
+        self.player.play(video: self.video)
+        self.player.playback.update(playbackSample(self.video.videoId, progress: 90))
+        self.player.seek(to: 100)
+        self.controller.clearLog()
+
+        YouTubeWatchPlaybackLifecycle.openLink(
+            .init(video: self.video, startAt: 30), player: self.player, usesCookieFreeDataStore: false
+        )
+
+        #expect(self.controller.log == ["recoverySeek(30.0,video-a)", "play"])
+    }
+
+    @Test("A newer link supersedes a loading offset without losing the queue")
+    func replacePendingOffset() {
+        self.player.play(video: self.video, startAt: 30)
+        let next = MockYouTubeClient.makeVideo(videoId: "video-b")
+        self.player.setUpNext([next])
+
+        YouTubeWatchPlaybackLifecycle.openLink(
+            .init(video: self.video, startAt: 45), player: self.player, usesCookieFreeDataStore: false
+        )
+
+        #expect(self.controller.loads.last?.resumeAt == 45)
+        #expect(self.player.upNext == [next])
+    }
+
     @Test("Music pauses a replay even before the video reports ready media")
     func musicDuringReplay() throws {
         let harness = PlayerHarness()

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct YouTubeWatchCommentsSection: View {
     let comments: YouTubeCommentsModel
+    let videoDuration: TimeInterval?
     let hasPersonalAccount: Bool
     let replyAuthor: (name: String, avatarURL: URL?)?
 
@@ -22,6 +23,7 @@ struct YouTubeWatchCommentsSection: View {
                         YouTubeCommentThread(
                             comment: comment,
                             comments: self.comments,
+                            videoDuration: self.videoDuration,
                             allowsActions: self.hasPersonalAccount,
                             replyAuthor: self.replyAuthor
                         )

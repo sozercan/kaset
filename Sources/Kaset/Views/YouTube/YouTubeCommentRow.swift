@@ -2,6 +2,7 @@ import SwiftUI
 
 struct YouTubeCommentRow: View {
     let comment: YouTubeComment
+    let videoDuration: TimeInterval?
     let isLiked: Bool
     let isDisliked: Bool
     let isReplying: Bool
@@ -33,10 +34,9 @@ struct YouTubeCommentRow: View {
                     }
                 }
 
-                Text(self.comment.text)
+                YouTubeCommentText(text: self.comment.text, videoDuration: self.videoDuration)
                     .font(.system(size: 12))
                     .foregroundStyle(.artworkPrimary)
-                    .textSelection(.enabled)
 
                 HStack(spacing: 14) {
                     self.likeButton
