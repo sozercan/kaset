@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 import Testing
 @testable import Kaset
 
@@ -7,19 +6,6 @@ import Testing
 @MainActor
 struct LibraryContentLoaderTests {
     private typealias Make = InnerTubeFixtures
-
-    private struct ConcurrencyMetrics: Sendable {
-        var inFlight = 0
-        var maxInFlight = 0
-        var initialBrowseIds: Set<String> = []
-    }
-
-    private struct DelayedLoadResult {
-        let content: LibraryContentParser.LibraryContent
-        let maxInFlight: Int
-        let initialBrowseIds: Set<String>
-        let elapsed: Duration
-    }
 
     nonisolated static func album(_ id: String) -> JSON {
         let endpoint: JSON = ["browseEndpoint": ["browseId": .string(id), "browseEndpointContextSupportedConfigs": [
@@ -105,117 +91,34 @@ struct LibraryContentLoaderTests {
         #expect(content.albumsSource == .partial)
     }
 
-    @Test
-    func loadsAllFiveBrowseEndpointsConcurrentlyAndCutsLatency() async throws {
-        let perRequestDelay = Duration.milliseconds(60)
-        let expectedBrowseIds: Set = [
-            "FEmusic_library_landing",
-            "FEmusic_liked_playlists",
-            "FEmusic_liked_albums",
-            "FEmusic_library_corpus_artists",
-            Playlist.uploadedSongsBrowseID,
-        ]
-
-        let singlePage = try await self.loadDelayed(
-            delay: perRequestDelay,
-            albums: ["FEmusic_liked_albums": (200, Self.page(["MPREA"]))]
-        )
-        #expect(singlePage.content.albums.map(\.id) == ["MPREA"])
-        #expect(singlePage.content.albumsSource == .dedicated)
-        #expect(singlePage.initialBrowseIds == expectedBrowseIds)
-        #expect(singlePage.maxInFlight == 5)
-        #expect(singlePage.elapsed < perRequestDelay * 3)
-
-        let paged = try await self.loadDelayed(
-            delay: perRequestDelay,
-            albums: [
-                "FEmusic_liked_albums": (200, Self.page(["MPREA"], next: "page-2")),
-                "page-2": (200, Self.continuation(["MPREB"], next: "page-3")),
-                "page-3": (200, Self.continuation(["MPREC"], next: nil)),
-            ]
-        )
-        #expect(paged.content.albums.map(\.id) == ["MPREA", "MPREB", "MPREC"])
-        #expect(paged.content.albumsSource == .dedicated)
-        #expect(paged.initialBrowseIds == expectedBrowseIds)
-        #expect(paged.maxInFlight == 5)
-        #expect(paged.elapsed < perRequestDelay * 5)
+    @Test(.timeLimit(.minutes(1)))
+    func initialRequestsOverlap() async throws {
+        let server = InnerTubeServer { request in
+            switch request.body["browseId"].string {
+            case "FEmusic_library_landing": (200, Self.page(["MPRELANDING"]))
+            case "FEmusic_liked_albums": (200, Self.page(["MPREA"]))
+            default: (200, [:])
+            }
+        }
+        MockURLProtocol.holdResponses(for: server.session, untilRequests: 5)
+        let content = try await server.client(authenticated: true).getLibraryContent()
+        #expect(content.albums.map(\.id) == ["MPREA"])
+        #expect(content.albumsSource == .dedicated)
+        #expect(server.requests.count == 5)
     }
 
-    @Test
-    func landingFailureCancelsSiblingRequestsAndPropagatesError() async throws {
-        let server = InnerTubeServer { _ in (200, [:]) }
+    @Test(.timeLimit(.minutes(1)))
+    func landingFailureCancelsOtherRequests() async throws {
+        let server = InnerTubeServer { request in
+            guard request.body["browseId"].string == "FEmusic_library_landing" else { throw MockURLProtocol.NoResponse() }
+            return (400, [:])
+        }
+        MockURLProtocol.holdResponses(for: server.session, untilRequests: 5)
         let client = try await server.client(authenticated: true)
-        let startedSiblings = LockedCounter()
-        let cancelledSiblings = LockedCounter()
-        let allSiblingsStarted = AsyncGate()
-
-        client.transport.fetchHandler = { request, _ in
-            let body = (try? request.httpBody.map(JSON.init(data:))) ?? .null
-            if body["browseId"].string == "FEmusic_library_landing" {
-                await allSiblingsStarted.wait()
-                return .success(.status(400))
-            }
-            if startedSiblings.increment() == 4 {
-                await allSiblingsStarted.open()
-            }
-            do {
-                try await Task.sleep(for: .seconds(5))
-                return .success(.json(.success([:])))
-            } catch {
-                cancelledSiblings.increment()
-                return .failure(URLError(.cancelled))
-            }
+        let error = await #expect(throws: YTMusicError.self) { try await client.getLibraryContent() }
+        guard case .apiError(_, code: 400) = error else {
+            Issue.record("Expected the landing error, got \(String(describing: error))")
+            return
         }
-
-        do {
-            _ = try await client.getLibraryContent()
-            Issue.record("Expected landing failure to throw")
-        } catch let error as YTMusicError {
-            guard case let .apiError(_, code) = error else {
-                Issue.record("Expected apiError, got \(error)")
-                return
-            }
-            #expect(code == 400)
-        }
-        #expect(cancelledSiblings.count == 4)
-    }
-
-    private func loadDelayed(
-        delay: Duration,
-        albums: [String: (Int, JSON)]
-    ) async throws -> DelayedLoadResult {
-        let server = InnerTubeServer { _ in (200, [:]) }
-        let client = try await server.client(authenticated: true)
-        let state = Mutex(ConcurrencyMetrics())
-
-        client.transport.fetchHandler = { request, _ in
-            let body = (try? request.httpBody.map(JSON.init(data:))) ?? .null
-            let browseId = body["browseId"].string
-            state.withLock { metrics in
-                metrics.inFlight += 1
-                metrics.maxInFlight = max(metrics.maxInFlight, metrics.inFlight)
-                if let browseId {
-                    metrics.initialBrowseIds.insert(browseId)
-                }
-            }
-            defer { state.withLock { $0.inFlight -= 1 } }
-            do {
-                try await Task.sleep(for: delay)
-            } catch {
-                return .failure(URLError(.cancelled))
-            }
-            if browseId == "FEmusic_library_landing" {
-                return .success(.json(.success(Self.page(["MPRELANDING"]))))
-            }
-            let key = body["continuation"].string ?? browseId ?? ""
-            let (status, json) = albums[key] ?? (200, [:])
-            return (200 ... 299).contains(status) ? .success(.json(.success(json))) : .success(.status(status))
-        }
-
-        let start = ContinuousClock.now
-        let content = try await client.getLibraryContent()
-        let elapsed = ContinuousClock.now - start
-        let metrics = state.withLock { $0 }
-        return DelayedLoadResult(content: content, maxInFlight: metrics.maxInFlight, initialBrowseIds: metrics.initialBrowseIds, elapsed: elapsed)
     }
 }

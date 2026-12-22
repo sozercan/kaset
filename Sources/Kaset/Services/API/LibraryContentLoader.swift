@@ -24,12 +24,12 @@ struct LibraryContentLoader {
         let (albums, albumsSource) = try await Self.resolveAlbums(fetchedAlbums, fallback: landing.albums)
         let playlists = await Self.resolvePlaylists(playlistsJSON, fallback: landing.playlists)
         let (artists, artistsSource) = await Self.resolveArtists(artistsJSON, fallback: landing.artists)
-        return Parser.LibraryContent(
+        return await Parser.LibraryContent(
             playlists: playlists,
             albums: albums,
             artists: artists,
             podcastShows: landing.podcastShows,
-            uploadedSongsPlaylist: await uploads,
+            uploadedSongsPlaylist: uploads,
             albumsSource: albumsSource,
             artistsSource: artistsSource,
             accountScope: accountScope

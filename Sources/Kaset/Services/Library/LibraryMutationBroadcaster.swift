@@ -48,10 +48,8 @@ final class LibraryMutationBroadcaster {
     }
 
     func refreshAll() async {
-        await withTaskGroup(of: Void.self) { group in
-            for model in self.libraryViewModels {
-                group.addTask { await model.refresh() }
-            }
+        for model in self.libraryViewModels {
+            await model.refresh()
         }
     }
 }
