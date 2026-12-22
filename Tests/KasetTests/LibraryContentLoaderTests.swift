@@ -54,7 +54,7 @@ struct LibraryContentLoaderTests {
         #expect(content.albums.map(\.id) == ["MPREA", "MPREB", "MPREC", "MPRELANDING"])
         #expect(content.albumsSource == .partial)
         #expect(server.requests.compactMap { $0.body["continuation"].string } == ["page-2", "page-3"])
-        #expect(server.requests.compactMap { $0.body["browseId"].string } == [
+        #expect(Set(server.requests.compactMap { $0.body["browseId"].string }) == [
             "FEmusic_library_landing", "FEmusic_liked_playlists", "FEmusic_liked_albums", "FEmusic_library_corpus_artists", Playlist.uploadedSongsBrowseID,
         ])
     }
@@ -89,5 +89,36 @@ struct LibraryContentLoaderTests {
         ])
         #expect(content.albums.map(\.id) == ["MPREA", "MPRELANDING"])
         #expect(content.albumsSource == .partial)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func initialRequestsOverlap() async throws {
+        let server = InnerTubeServer { request in
+            switch request.body["browseId"].string {
+            case "FEmusic_library_landing": (200, Self.page(["MPRELANDING"]))
+            case "FEmusic_liked_albums": (200, Self.page(["MPREA"]))
+            default: (200, [:])
+            }
+        }
+        MockURLProtocol.holdResponses(for: server.session, untilRequests: 5)
+        let content = try await server.client(authenticated: true).getLibraryContent()
+        #expect(content.albums.map(\.id) == ["MPREA"])
+        #expect(content.albumsSource == .dedicated)
+        #expect(server.requests.count == 5)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func landingFailureCancelsOtherRequests() async throws {
+        let server = InnerTubeServer { request in
+            guard request.body["browseId"].string == "FEmusic_library_landing" else { throw MockURLProtocol.NoResponse() }
+            return (400, [:])
+        }
+        MockURLProtocol.holdResponses(for: server.session, untilRequests: 5)
+        let client = try await server.client(authenticated: true)
+        let error = await #expect(throws: YTMusicError.self) { try await client.getLibraryContent() }
+        guard case .apiError(_, code: 400) = error else {
+            Issue.record("Expected the landing error, got \(String(describing: error))")
+            return
+        }
     }
 }
