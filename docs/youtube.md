@@ -328,6 +328,10 @@ Comments come from the watch page's `comment-item-section` continuation
 `comment/create_comment`, like/dislike toggles via
 `comment/perform_comment_action` (like/unlike/dislike/undislike action
 tokens), expandable reply threads, and author → channel navigation.
+Timestamps in comments and replies (`13:45`, `1:02:03`) are links that seek the
+video natively and scroll back to it. `YouTubeCommentTimestamps` finds them in
+the comment text, skipping clock times such as `5:30pm` and, when the video's
+length is known, times past its end.
 
 When enabled by a validated request profile and an eligible watch response, Ask
 Gemini appears as a sparkles action in the top toolbar. Activating it presents a
