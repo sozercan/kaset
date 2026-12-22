@@ -25,7 +25,7 @@ struct PlaybackStatisticsButton: View {
                         .monospacedDigit()
                         .padding(.horizontal, 9)
                         .padding(.vertical, 4)
-                        .foregroundStyle(.artworkPrimary)
+                        .deepColorText()
                         .background(self.theme == nil ? AnyShapeStyle(.quaternary) : AnyShapeStyle(.artwork(.surface, else: .clear)), in: .capsule)
                 }
             }
