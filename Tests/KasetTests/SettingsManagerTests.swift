@@ -72,6 +72,7 @@ struct SettingsManagerTests {
         let manager = isolated.make()
 
         #expect(manager.showNowPlayingNotifications)
+        #expect(manager.showMenuBarPlayer)
         #expect(manager.hapticFeedbackEnabled)
         #expect(!manager.rememberPlaybackSettings)
         #expect(manager.playbackAudioQuality == .auto)

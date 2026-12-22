@@ -68,6 +68,8 @@ struct GeneralSettingsView: View {
         Section(String(localized: "Behavior")) {
             Self.picker(String(localized: "App Mode"), self.$settings.appExperience, AppExperience.allCases, \.displayName)
                 .help(String(localized: "Choose whether to show YouTube Music, YouTube, or both"))
+            Toggle(String(localized: "Show Menu Bar Player"), isOn: self.$settings.showMenuBarPlayer)
+                .help(String(localized: "Show playback controls in the macOS menu bar"))
             Toggle("Haptic Feedback", isOn: self.$settings.hapticFeedbackEnabled)
                 .help(String(localized: "Provide tactile feedback for actions on Force Touch trackpads"))
             Toggle(String(localized: "Swipe to Go Back"), isOn: self.$settings.swipeToGoBackEnabled)
