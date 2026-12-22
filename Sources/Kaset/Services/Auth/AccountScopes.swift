@@ -74,6 +74,7 @@ struct AccountScopes {
     private let favorites: FavoritesManager
     private var ownerID: String?
     private var verifiedOwnerID: String?
+    private(set) var lastEmailAliasID: String?
     private var ownerIDByAlias: [String: String] = [:]
     private var accountIDsByOwner: [String: Set<String>] = [:]
     private var emailAliasIDs: Set<String> = []
@@ -111,11 +112,13 @@ struct AccountScopes {
     mutating func reset() {
         self.ownerID = nil
         self.verifiedOwnerID = nil
+        self.lastEmailAliasID = nil
         self.favoritesScopes = [:]
         self.contentScopes = [:]
     }
 
     mutating func update(from response: AccountsListResponse, sapisid: String?) {
+        self.lastEmailAliasID = Self.emailAliasID(response.googleEmail) ?? self.lastEmailAliasID
         var conflict = false
         if let owner = self.resolveOwnerID(response: response, sapisid: sapisid, conflict: &conflict) {
             let scopes = response.accounts.map { ($0.id, FavoritesManager.accountScopeID(ownerID: owner, accountID: $0.id)) }

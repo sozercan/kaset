@@ -15,9 +15,14 @@ final class SessionNavigator {
 
     func navigate(to signinURL: URL, brandId: String?) async throws {
         guard let webKitManager else { return }
-        await self.cancel()
         try Task.checkCancellation()
-        let task = Task { try await webKitManager.switchSessionIdentity(to: signinURL, expectedBrandId: brandId) }
+        let previous = self.navigation
+        previous?.cancel()
+        let task = Task {
+            _ = await previous?.result
+            try Task.checkCancellation()
+            try await webKitManager.switchSessionIdentity(to: signinURL, expectedBrandId: brandId)
+        }
         self.navigation = task
         defer {
             if self.navigation == task {
@@ -49,10 +54,12 @@ final class SessionNavigator {
         }
     }
 
-    func cancel() async {
-        let navigation = self.navigation
-        self.navigation = nil
-        navigation?.cancel()
-        _ = try? await navigation?.value
+    func cancel() {
+        self.navigation?.cancel()
+    }
+
+    func waitForCancellation() async {
+        guard let navigation = self.navigation, navigation.isCancelled else { return }
+        _ = await navigation.result
     }
 }

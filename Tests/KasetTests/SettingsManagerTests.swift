@@ -49,7 +49,20 @@ struct SettingsManagerTests {
     func displayNames() {
         #expect(SettingsManager.MediaControlStyle.skipForwardBackward.displayName == "Skip Forward/Backward")
         #expect(SettingsManager.MediaControlStyle.nextPreviousTrack.displayName == "Next/Previous Track")
-        #expect(SettingsManager.PlaybackAudioQuality.allCases.map(\.displayName) == ["Auto", "Low", "Normal", "High"])
+    }
+
+    @Test("Music defaults to native playback even after an earlier opt-out", arguments: [false, true])
+    func nativePlayback(previouslyDisabled: Bool) throws {
+        let isolated = try IsolatedSettings()
+        defer { isolated.tearDown() }
+        if previouslyDisabled {
+            isolated.defaults.set(false, forKey: "settings.nativeAudioEnabled")
+        }
+        let manager = isolated.make()
+        #expect(manager.nativeAudioQuality(equalizerEnabled: false) == .auto)
+        manager.playbackAudioQuality = .low
+        #expect(manager.nativeAudioQuality(equalizerEnabled: true) == nil)
+        #expect(manager.nativeAudioQuality(equalizerEnabled: false) == .low)
     }
 
     @Test("Fresh settings use the documented defaults")
@@ -61,6 +74,7 @@ struct SettingsManagerTests {
         #expect(manager.showNowPlayingNotifications)
         #expect(manager.hapticFeedbackEnabled)
         #expect(!manager.rememberPlaybackSettings)
+        #expect(manager.playbackAudioQuality == .auto)
         #expect(manager.popOutVideoOnNavigateAway)
         #expect(manager.autoAdvanceShorts)
         #expect(manager.swipeToGoBackEnabled)
@@ -209,11 +223,13 @@ struct SettingsManagerTests {
         }
 
         manager.contentLanguage = .english
+        #expect(SettingsManager.PlaybackAudioQuality.allCases.map(\.displayName) == ["Auto", "Low", "Normal", "High"])
         APICache.shared.set("browse:test-home", ["title": "Home"] as JSON, ttl: 60)
         #expect(APICache.shared.get("browse:test-home", as: JSON.self) != nil)
 
         manager.contentLanguage = .korean
         #expect(APICache.shared.get("browse:test-home", as: JSON.self) == nil)
+        #expect(SettingsManager.PlaybackAudioQuality.allCases.map(\.displayName) == ["자동", "낮음", "보통", "높음"])
         #expect(AppLocalization.bundle.localizedString(forKey: "Home", value: nil, table: nil) == "홈")
     }
 }

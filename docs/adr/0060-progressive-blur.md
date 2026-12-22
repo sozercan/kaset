@@ -1,4 +1,4 @@
-# ADR-0059: Progressive blur with a private filter
+# ADR-0060: Progressive blur with a private filter
 
 ## Status
 

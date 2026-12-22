@@ -14,7 +14,8 @@ final class SettingsManager {
         case smartShuffleEnabled, smartShuffleSuggestEveryN, smartShuffleBurst, smartShuffleSuggestionsAhead
         case ambientBackdropEnabled, ambientBackdropStyle, popOutVideoOnNavigateAway, autoAdvanceShorts
         case showYouTubeControlsOnVideo, swipeToGoBackEnabled, hiddenPlayerBarControls, hiddenYouTubePlayerBarControls
-        case deepColorMatchEnabled, matchesHomeBackground, animatesBackground, backgroundStyle, progressiveBlurEnabled, useLegacyMacOS15UI
+        case deepColorMatchEnabled, matchesHomeBackground, animatesBackground, backgroundStyle, progressiveBlurEnabled
+        case useLegacyMacOS15UI, transitionStyle, crossfadeSeconds
 
         var name: String {
             self == .useLegacyMacOS15UI ? "settings.debug.\(rawValue)" : "settings.\(rawValue)"
@@ -107,8 +108,24 @@ final class SettingsManager {
         didSet { self.save(self.mediaControlStyle.rawValue, .mediaControlStyle) }
     }
 
+    var transitionStyle: NativeTrackTransition.Style {
+        didSet { self.save(self.transitionStyle.rawValue, .transitionStyle) }
+    }
+
+    var crossfadeSeconds: Int {
+        didSet { self.saveClamped(\.crossfadeSeconds, NativeTrackTransition.secondsRange, .crossfadeSeconds) }
+    }
+
+    var nativeTransition: NativeTrackTransition {
+        self.transitionStyle == .gapless ? .gapless : NativeTrackTransition(style: self.transitionStyle, seconds: self.crossfadeSeconds)
+    }
+
     var playbackAudioQuality: PlaybackAudioQuality {
         didSet { self.save(self.playbackAudioQuality.rawValue, .playbackAudioQuality) }
+    }
+
+    func nativeAudioQuality(equalizerEnabled: Bool) -> PlaybackAudioQuality? {
+        equalizerEnabled ? nil : self.playbackAudioQuality
     }
 
     var showNowPlayingNotifications: Bool {
@@ -185,8 +202,8 @@ final class SettingsManager {
 
     init(defaults: UserDefaults = .standard, applyLocalization: ((String?) -> Void)? = nil) {
         self.defaults = defaults
-        self.applyLocalization = applyLocalization ?? Self.localization(for: defaults)
         let load = Loader(defaults: defaults)
+        self.applyLocalization = applyLocalization ?? load.applyLocalization
         self.appearance = load.raw(.appearance, .system)
         let experience = load.raw(.appExperience, AppExperience.both)
         self.appExperience = experience
@@ -194,6 +211,8 @@ final class SettingsManager {
         self.contentLanguage = load.raw(.contentLanguage, .system)
         self.defaultLaunchPage = load.raw(.defaultLaunchPage, .home)
         self.mediaControlStyle = load.raw(.mediaControlStyle, .nextPreviousTrack)
+        self.transitionStyle = load.raw(.transitionStyle, .gapless)
+        self.crossfadeSeconds = load.clamped(.crossfadeSeconds, 5, NativeTrackTransition.secondsRange)
         self.playbackAudioQuality = load.raw(.playbackAudioQuality, .auto)
         self.showNowPlayingNotifications = load.value(.showNowPlayingNotifications, true)
         self.hapticFeedbackEnabled = load.value(.hapticFeedbackEnabled, true)
@@ -221,10 +240,6 @@ final class SettingsManager {
         self.progressiveBlurEnabled = load.value(.progressiveBlurEnabled, false)
         self.useLegacyMacOS15UI = load.debugFlag(.useLegacyMacOS15UI)
         self.applyLocalization(self.contentLanguage.languageCode)
-    }
-
-    private static func localization(for defaults: UserDefaults) -> (String?) -> Void {
-        defaults === UserDefaults.standard ? { AppLocalization.setLanguage($0) } : { _ = $0 }
     }
 
     var lastFMEnabled: Bool {
@@ -259,6 +274,12 @@ final class SettingsManager {
 
 private struct Loader {
     let defaults: UserDefaults
+
+    @MainActor func applyLocalization(_ language: String?) {
+        if self.defaults === UserDefaults.standard {
+            AppLocalization.setLanguage(language)
+        }
+    }
 
     func value<Value>(_ key: SettingsManager.Key, _ fallback: Value) -> Value {
         self.defaults.object(forKey: key.name) as? Value ?? fallback

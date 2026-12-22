@@ -83,6 +83,7 @@ final class MusicQueueLoader {
         if case let .shuffled(original) = self.player.playbackQueue.order {
             self.player.playbackQueue.order = .shuffled(original: original + entries)
         }
+        self.player.nativeAudio?.prepareNext()
         if !self.isQueueLoading {
             self.player.session.save()
         }

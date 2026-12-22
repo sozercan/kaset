@@ -79,7 +79,6 @@ struct KasetApp: App {
             AppIntentsBridge.shared.markStartupComplete()
             self.appDelegate.urlHandler = self.open
         }
-        self.services.accounts.authenticationIdentityDidChange()
         await self.services.accounts.fetchAccounts()
         if self.settings.appExperience.includesMusic, !self.settings.useLegacyMacOS15UI, #available(macOS 26.0, *),
            !FoundationModelsService.shared.isWarmedUp

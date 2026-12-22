@@ -127,9 +127,8 @@ struct SyncedLyricsPlaybackClock: Equatable {
         guard instant < horizon else { return nil }
         let targetElapsedMs = ((Double(targetMs) - anchor.positionMs) / anchor.rate).rounded(.up)
         guard targetElapsedMs.isFinite,
-              targetElapsedMs <= Self.milliseconds(anchor.extrapolationLimit)
-        else { return nil }
-        guard let elapsedMs = Int64(exactly: max(0, targetElapsedMs)) else { return nil }
+              targetElapsedMs <= Self.milliseconds(anchor.extrapolationLimit),
+              let elapsedMs = Int64(exactly: max(0, targetElapsedMs)) else { return nil }
         let targetInstant = anchor.instant + .milliseconds(elapsedMs)
         return max(targetInstant - instant, .zero)
     }
