@@ -11,6 +11,7 @@ struct YouTubeCommentTimestampsTests {
     @Test("Timestamps are found in every common form", arguments: [
         ("13:45", [825]),
         ("0:07 wow", [7]),
+        ("2:10: the drop\n1:02:03: outro", [130, 3723]),
         ("Best part is at 1:02:03!", [3723]),
         ("75:30 is the encore", [4530]),
         ("(2:15) [3:20]", [135, 200]),
