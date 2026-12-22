@@ -7,13 +7,6 @@ import Testing
 struct PlaybackSessionBackgroundSaveTests {
     private let harness = PlayerHarness()
 
-    private func restored() -> PlayerService {
-        let player = PlayerService()
-        player.webPlayer = FakeMusicWebPlayer()
-        player.queuePersistenceDefaults = self.harness.defaults
-        return player
-    }
-
     private func install(_ songs: [Song]) {
         let player = self.harness.player
         player.playbackQueue = PlaybackQueue(songs: songs)
@@ -36,7 +29,7 @@ struct PlaybackSessionBackgroundSaveTests {
         await player.session.waitForPendingSave()
 
         #expect(player.session.writeCount == writes + 1)
-        let restored = self.restored()
+        let restored = self.harness.restored()
         #expect(restored.session.restore())
         #expect(restored.queue.map(\.videoId) == ["a", "b", "c"])
         #expect(restored.progress == 5)
@@ -53,7 +46,7 @@ struct PlaybackSessionBackgroundSaveTests {
         player.session.save()
         await player.session.waitForPendingSave()
 
-        let restored = self.restored()
+        let restored = self.harness.restored()
         #expect(restored.session.restore())
         #expect(restored.progress == 9)
     }
@@ -68,7 +61,7 @@ struct PlaybackSessionBackgroundSaveTests {
         await player.session.waitForPendingSave()
 
         #expect(player.queue.isEmpty)
-        let restored = self.restored()
+        let restored = self.harness.restored()
         #expect(!restored.session.restore())
     }
 
@@ -99,7 +92,7 @@ struct PlaybackSessionBackgroundSaveTests {
         await player.session.waitForPendingSave()
 
         #expect(player.session.writeCount == (signsOut ? writes : writes + 1))
-        let restored = self.restored()
+        let restored = self.harness.restored()
         #expect(restored.session.restore() == !signsOut)
         #expect(restored.queue.map(\.videoId) == (signsOut ? [] : ["b"]))
     }
@@ -119,7 +112,7 @@ struct PlaybackSessionBackgroundSaveTests {
         await player.session.waitForPendingSave()
 
         #expect(player.queue.isEmpty)
-        let restored = self.restored()
+        let restored = self.harness.restored()
         #expect(!restored.session.restore())
     }
 

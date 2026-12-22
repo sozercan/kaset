@@ -8,14 +8,6 @@ import Testing
 struct PlaybackSessionStoreTests {
     private let harness = PlayerHarness()
 
-    private func restored() -> PlayerService {
-        let player = PlayerService()
-        player.webPlayer = FakeMusicWebPlayer()
-        player.queuePersistenceDefaults = self.harness.defaults
-        player.smartShuffleConfig = self.harness.player.smartShuffleConfig
-        return player
-    }
-
     enum VerificationLoss: CaseIterable {
         case expireDuringLoad, expireDuringPrefetch, enterGuestDuringPrefetch
     }
@@ -96,7 +88,7 @@ struct PlaybackSessionStoreTests {
             #expect(player.currentTrack?.videoId == "b")
             #expect(abs(player.progress - position) < 0.5)
             await player.session.waitForPendingSave()
-            let restored = self.restored()
+            let restored = self.harness.restored()
             try #require(restored.session.restore())
             #expect(restored.currentIndex == 1)
             #expect(restored.progress == player.progress)
@@ -122,7 +114,7 @@ struct PlaybackSessionStoreTests {
             await auth.enterGuestMode()
             #expect(audio.engine.items().isEmpty)
             #expect(player.queue.isEmpty)
-            let restored = self.restored()
+            let restored = self.harness.restored()
             #expect(!restored.session.restore())
         }
     }
@@ -159,7 +151,7 @@ extension PlaybackSessionStoreTests {
         let shuffled = player.queue.map(\.videoId)
         player.session.save()
 
-        let restored = self.restored()
+        let restored = self.harness.restored()
         #expect(restored.session.restore())
         #expect(restored.queue.map(\.videoId) == shuffled)
         #expect(restored.currentTrack?.videoId == "c")
@@ -181,7 +173,7 @@ extension PlaybackSessionStoreTests {
         player.playingEntryID = player.queueEntries[0].id
         player.session.save()
 
-        let restored = self.restored()
+        let restored = self.harness.restored()
         restored.session.restore()
         #expect(restored.queue.map(\.videoId) == ["a"])
     }
@@ -198,7 +190,7 @@ extension PlaybackSessionStoreTests {
         player.playingEntryID = player.queueEntries[0].id
         player.session.save(ownerScope: PersistedPlaybackSession.guestScope)
 
-        let restored = self.restored()
+        let restored = self.harness.restored()
         restored.session.restore()
         #expect(restored.session.restoredOwnerScope == PersistedPlaybackSession.guestScope)
         #expect(restored.queue.first?.feedbackTokens == nil)
@@ -213,7 +205,7 @@ extension PlaybackSessionStoreTests {
         self.harness.defaults.set(1, forKey: "kaset.saved.queueIndex")
         self.harness.defaults.set(Data("not json".utf8), forKey: "kaset.saved.playbackSession")
 
-        let restored = self.restored()
+        let restored = self.harness.restored()
         #expect(restored.session.restore())
         #expect(restored.queue.map(\.videoId) == ["a", "b"])
         #expect(restored.currentTrack?.videoId == "b")
@@ -246,10 +238,9 @@ extension PlaybackSessionStoreTests {
         #expect(video.currentVideo != nil)
         #expect(video.watchRequest?.video.videoId == "pending")
         await player.session.waitForPendingSave()
-        let saved = self.restored()
+        let saved = self.harness.restored()
         try #require(saved.session.restore())
         #expect(saved.currentTrack?.videoId == "a")
-        await saved.session.waitForPendingSave()
         webKit.invalidateResult = true
         webKit.clearAllDataResult = false
         #expect(await auth.signOut() == false)
@@ -259,7 +250,7 @@ extension PlaybackSessionStoreTests {
         #expect(player.queue.isEmpty)
         #expect(player.currentTrack == nil)
         #expect(self.harness.web.calls.contains(.tearDown))
-        let restored = self.restored()
+        let restored = self.harness.restored()
         #expect(!restored.session.restore())
         #expect(restored.queue.isEmpty)
     }
@@ -330,7 +321,7 @@ extension PlaybackSessionStoreTests {
         await player.playQueue(PlayerHarness.songs("a", "b"), startingAt: 0)
         player.session.save(ownerScope: guestOwned ? PersistedPlaybackSession.guestScope : PersistedPlaybackSession.authenticatedScope)
 
-        let kept = self.restored()
+        let kept = self.harness.restored()
         #expect(kept.session.restore())
         if guestOwned {
             kept.session.clearPlaybackForGuestStartup()
@@ -339,7 +330,7 @@ extension PlaybackSessionStoreTests {
         }
         #expect(kept.queue.map(\.videoId) == ["a", "b"])
 
-        let cleared = self.restored()
+        let cleared = self.harness.restored()
         #expect(cleared.session.restore())
         if guestOwned {
             cleared.session.clearGuestPlaybackForAuthenticatedStartup()
@@ -348,7 +339,7 @@ extension PlaybackSessionStoreTests {
         }
         #expect(cleared.queue.isEmpty)
         #expect(cleared.currentTrack == nil)
-        let next = self.restored()
+        let next = self.harness.restored()
         #expect(!next.session.restore())
     }
 

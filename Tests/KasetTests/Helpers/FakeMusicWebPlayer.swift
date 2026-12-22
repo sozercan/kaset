@@ -175,7 +175,17 @@ struct PlayerHarness {
         try? FileManager.default.removeItem(at: url)
     }
 
+    func restored() -> PlayerService {
+        let player = PlayerService()
+        player.webPlayer = FakeMusicWebPlayer()
+        player.queuePersistenceDefaults = self.defaults
+        player.smartShuffleConfig = self.player.smartShuffleConfig
+        player.session.encodeInBackground = { _ in nil }
+        return player
+    }
+
     func tearDown() {
+        self.player.session.clearSaved()
         self.defaults.removePersistentDomain(forName: self.suiteName)
     }
 }
