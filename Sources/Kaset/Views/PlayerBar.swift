@@ -86,7 +86,7 @@ struct PlayerBar: View {
 
 struct PlayerBarUnderlay: View {
     private static let blurHeight: CGFloat = 88
-    private static let gradientHeight: CGFloat = 140
+    private static let gradientHeight: CGFloat = 112
 
     @Environment(\.deepColorTheme) private var theme
     @Environment(\.usesProgressiveBlur) private var usesProgressiveBlur
