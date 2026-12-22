@@ -234,7 +234,7 @@ extension PlaybackSessionStoreTests {
         self.harness.confirm(progress: 24)
         let initial = self.harness.load
         video.play(video: MockYouTubeClient.makeVideo())
-        video.watchRequest = MockYouTubeClient.makeVideo(videoId: "pending")
+        video.watchRequest = .init(video: MockYouTubeClient.makeVideo(videoId: "pending"), startAt: nil)
         auth.sessionExpired()
         try #require(player.session.usesCookieFreeDataStore && self.harness.load?.token != initial?.token)
         try self.harness.confirm(progress: #require(self.harness.load?.startAt))
@@ -243,7 +243,7 @@ extension PlaybackSessionStoreTests {
         #expect(await auth.signOut() == false)
         #expect(player.isPlaying)
         #expect(video.currentVideo != nil)
-        #expect(video.watchRequest?.videoId == "pending")
+        #expect(video.watchRequest?.video.videoId == "pending")
         let saved = self.restored()
         try #require(saved.session.restore())
         #expect(saved.currentTrack?.videoId == "a")

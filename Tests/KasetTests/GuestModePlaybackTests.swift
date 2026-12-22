@@ -287,7 +287,7 @@ extension GuestModePlaybackTests {
         if paused {
             video.pause()
         }
-        video.watchRequest = MockYouTubeClient.makeVideo(videoId: "pending")
+        video.watchRequest = .init(video: MockYouTubeClient.makeVideo(videoId: "pending"), startAt: nil)
         await auth.enterGuestMode()
         #expect(video.currentVideo == nil)
         #expect(video.surfaceLocation == .none)
