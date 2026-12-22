@@ -40,7 +40,8 @@ struct PersistedPlaybackSession: Codable, Hashable {
         self.preShuffleQueue = songs(original)
         self.preShuffleEntrySources = original.map(\.source)
         self.preShuffleActiveIndex = currentID.flatMap { id in original.firstIndex { $0.id == id } }
-        self.preShuffleEntryIndices = original.compactMap { queue.index(of: $0.id) }
+        let liveIndices = Dictionary(queue.entries.enumerated().map { ($1.id, $0) }) { first, _ in first }
+        self.preShuffleEntryIndices = original.compactMap { liveIndices[$0.id] }
     }
 
     init(from decoder: Decoder) throws {
