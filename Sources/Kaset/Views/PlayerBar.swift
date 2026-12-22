@@ -85,14 +85,17 @@ struct PlayerBar: View {
 }
 
 struct PlayerBarUnderlay: View {
-    private static let blurHeight: CGFloat = 140
-    private static let gradientHeight: CGFloat = 112
+    private static let blurHeight: CGFloat = 88
+    private static let gradientHeight: CGFloat = 140
 
     @Environment(\.deepColorTheme) private var theme
     @Environment(\.usesProgressiveBlur) private var usesProgressiveBlur
+    @Environment(\.usesSystemBottomEdgeEffect) private var usesSystemBottomEdgeEffect
 
     var body: some View {
-        if self.usesProgressiveBlur {
+        if self.usesSystemBottomEdgeEffect {
+            EmptyView()
+        } else if self.usesProgressiveBlur {
             ZStack(alignment: .bottom) {
                 ProgressiveBlur(edge: .bottom)
                     .frame(height: Self.blurHeight)

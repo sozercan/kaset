@@ -46,7 +46,7 @@ struct PlaylistDetailView: View {
         )
         .navigationTitle(self.playlist.title)
         .toolbarBackgroundVisibility(.hidden, for: .automatic)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        .playerBarSafeArea {
             switch self.viewModel.loadingState {
             case .error:
                 EmptyView()

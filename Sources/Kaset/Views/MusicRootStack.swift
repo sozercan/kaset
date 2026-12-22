@@ -17,7 +17,7 @@ struct MusicRootStack<Content: View>: View {
                 .playerBarMusicNavigation(path: self.$navigationPath)
         }
         .playerBarMusicNavigation(path: self.$navigationPath)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        .playerBarSafeArea {
             PlayerBar()
                 .playerBarMusicNavigation(path: self.$navigationPath)
         }

@@ -30,7 +30,7 @@ struct SimplePlaylistDetailView: View {
         .topFade(style: .themeOnly)
         .deepColorPage(artwork: [self.viewModel.playlistDetail?.thumbnailURL, self.playlist.thumbnailURL].map { $0?.highQualityThumbnailURL })
         .navigationTitle(self.playlist.title)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        .playerBarSafeArea {
             if !self.viewModel.loadingState.isError {
                 PlayerBar()
                     .environment(\.playerBarCurrentAlbumIDs, PlayerBarCurrentRoute.albumIDs(for: self.playlist, detail: self.viewModel.playlistDetail))

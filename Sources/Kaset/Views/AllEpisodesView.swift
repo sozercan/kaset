@@ -31,7 +31,7 @@ struct AllEpisodesView: View {
         .topFade(style: .themeOnly)
         .accentBackground(from: self.show.thumbnailURL)
         .localizedNavigationTitle("All Episodes")
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        .playerBarSafeArea {
             PlayerBar()
         }
     }
