@@ -49,10 +49,14 @@ struct QueueRow: View {
     @ViewBuilder
     private var indicator: some View {
         if self.isCurrent {
-            Image(systemName: "waveform")
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(self.playerService.isPlaying ? AnyShapeStyle(PackageResourceLookup.brandAccent) : AnyShapeStyle(.tertiary))
-                .symbolEffect(.variableColor.iterative, options: .repeating, isActive: self.playerService.isPlaying)
+            if self.playerService.isPlaying {
+                EqualizerView()
+                    .frame(height: 12)
+            } else {
+                Image(systemName: "waveform")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.tertiary)
+            }
         } else if self.entry.source == .suggested {
             Image(systemName: "sparkles")
                 .font(.system(size: 12, weight: .semibold))

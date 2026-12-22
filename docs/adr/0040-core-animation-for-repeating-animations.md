@@ -65,8 +65,14 @@ work.
   as a page with nothing animating. In a 5 s sample with the equalizer on
   screen, the main thread is 89% idle and `NSHostingView.layout()` drops from
   ~600 samples to ~56.
-- New indefinitely repeating animations (spinners, shimmers, visualizers) should
-  follow the same approach. Short, finite SwiftUI animations are unaffected:
+- The current track's row in the queue panel, the full screen Now Playing
+  queue and the mini player queue also uses `EqualizerView`, which takes a bar
+  color, instead of a repeating `variableColor` SF Symbol effect. A repeating
+  `symbolEffect` ticks through SwiftUI the same way: with the queue panel open
+  and a song playing (debug build, window in front, track muted), Kaset used
+  ~30% CPU with the symbol effect and ~3% with `EqualizerView`.
+- New indefinitely repeating animations (spinners, shimmers, visualizers,
+  repeating symbol effects) should follow the same approach. Short, finite SwiftUI animations are unaffected:
   they tick only while they run.
 - Text in the marquee is drawn by `CATextLayer` with `labelColor`, resolved
   against the view's appearance in `updateLayer`.

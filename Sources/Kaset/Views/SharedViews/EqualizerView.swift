@@ -18,12 +18,15 @@ struct NowPlayingIndicator: View {
 }
 
 struct EqualizerView: NSViewRepresentable {
+    var color: Color = PackageResourceLookup.brandAccent
+
     func makeNSView(context _: Context) -> EqualizerBarsView {
         EqualizerBarsView()
     }
 
     func updateNSView(_ view: EqualizerBarsView, context: Context) {
         view.reduceMotion = context.environment.accessibilityReduceMotion
+        view.color = self.color
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, nsView _: EqualizerBarsView, context _: Context) -> CGSize? {
@@ -52,6 +55,14 @@ final class EqualizerBarsView: NSView {
         didSet {
             if self.reduceMotion != oldValue {
                 self.needsLayout = true
+            }
+        }
+    }
+
+    var color: Color = PackageResourceLookup.brandAccent {
+        didSet {
+            if self.color != oldValue {
+                self.needsDisplay = true
             }
         }
     }
@@ -88,7 +99,7 @@ final class EqualizerBarsView: NSView {
 
     override func updateLayer() {
         self.effectiveAppearance.performAsCurrentDrawingAppearance {
-            let color = NSColor(PackageResourceLookup.brandAccent).cgColor
+            let color = NSColor(self.color).cgColor
             self.layers.forEach { $0.backgroundColor = color }
         }
     }
