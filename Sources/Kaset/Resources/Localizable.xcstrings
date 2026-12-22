@@ -37346,7 +37346,7 @@
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sem som"
+            "value": "Silenciar"
           }
         },
         "ru": {
@@ -70518,7 +70518,7 @@
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Não foi possível baixar a extensão. Verifique sua conexão e tente novamente."
+            "value": "Não foi possível transferir a extensão. Verifique a ligação e tente novamente."
           }
         },
         "ru": {
