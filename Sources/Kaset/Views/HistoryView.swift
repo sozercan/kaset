@@ -134,7 +134,7 @@ struct HistoryView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 6) {
                             Text(song.title).font(.system(size: 14)).lineLimit(1)
-                            if song.isExplicit == true {
+                            if song.isExplicit {
                                 ExplicitBadge()
                             }
                         }

@@ -47,7 +47,7 @@ enum QueueSongMetadata {
         album: Album,
         purpose: AlbumSongPurpose
     ) -> [Song] {
-        let cleanAlbumArtists = (album.artists ?? []).compactMap(Self.cleanedArtistPreservingMetadata)
+        let cleanAlbumArtists = album.artists.compactMap(Self.cleanedArtistPreservingMetadata)
         let albumForSong = self.albumForSong(
             album,
             artists: cleanAlbumArtists,
@@ -120,7 +120,7 @@ enum QueueSongMetadata {
             Album(
                 id: album.id,
                 title: album.title,
-                artists: artists.isEmpty ? nil : artists,
+                artists: artists,
                 thumbnailURL: album.thumbnailURL,
                 year: album.year,
                 trackCount: trackCount
@@ -144,10 +144,10 @@ enum QueueSongMetadata {
             thumbnailURL: thumbnailURL,
             videoId: song.videoId,
             isPlayable: song.isPlayable,
-            hasVideo: song.hasVideo,
+            videoAvailability: song.videoAvailability,
             musicVideoType: song.musicVideoType,
             likeStatus: song.likeStatus,
-            isInLibrary: song.isInLibrary,
+            libraryMembership: song.libraryMembership,
             feedbackTokens: carried,
             isExplicit: song.isExplicit,
             playlistSetVideoId: song.playlistSetVideoId,
@@ -172,12 +172,12 @@ extension QueueSongMetadata {
             thumbnailURL: current.thumbnailURL ?? response.thumbnailURL,
             videoId: current.videoId,
             isPlayable: includesAccountMetadata ? response.isPlayable : current.isPlayable,
-            hasVideo: current.hasVideo ?? response.hasVideo,
+            videoAvailability: current.videoAvailability.resolved(or: response.videoAvailability),
             musicVideoType: current.musicVideoType ?? response.musicVideoType,
             likeStatus: includesAccountMetadata ? current.likeStatus ?? response.likeStatus : current.likeStatus,
-            isInLibrary: includesAccountMetadata ? current.isInLibrary ?? response.isInLibrary : current.isInLibrary,
+            libraryMembership: includesAccountMetadata ? current.libraryMembership.resolved(or: response.libraryMembership) : current.libraryMembership,
             feedbackTokens: includesAccountMetadata ? current.feedbackTokens ?? response.feedbackTokens : current.feedbackTokens,
-            isExplicit: current.isExplicit ?? response.isExplicit,
+            isExplicit: current.isExplicit || response.isExplicit,
             playlistSetVideoId: current.playlistSetVideoId ?? response.playlistSetVideoId,
             audioTrackVideoId: current.audioTrackVideoId ?? response.audioTrackVideoId,
             videoCounterpartId: current.videoCounterpartId ?? response.videoCounterpartId
@@ -213,12 +213,12 @@ extension QueueSongMetadata {
             thumbnailURL: fetched.thumbnailURL ?? track.thumbnailURL,
             videoId: track.videoId,
             isPlayable: fetched.isPlayable,
-            hasVideo: fetched.hasVideo ?? track.hasVideo,
+            videoAvailability: fetched.videoAvailability.resolved(or: track.videoAvailability),
             musicVideoType: fetched.musicVideoType ?? track.musicVideoType,
             likeStatus: likeStatus,
-            isInLibrary: includesLibrary ? fetched.isInLibrary : track.isInLibrary,
+            libraryMembership: includesLibrary ? fetched.libraryMembership : track.libraryMembership,
             feedbackTokens: includesLibrary ? fetched.feedbackTokens : track.feedbackTokens,
-            isExplicit: fetched.isExplicit ?? track.isExplicit,
+            isExplicit: fetched.isExplicit,
             playlistSetVideoId: track.playlistSetVideoId ?? fetched.playlistSetVideoId,
             audioTrackVideoId: fetched.audioTrackVideoId ?? track.audioTrackVideoId,
             videoCounterpartId: fetched.videoCounterpartId ?? track.videoCounterpartId
@@ -228,7 +228,7 @@ extension QueueSongMetadata {
     static func strippingAccountMetadata(_ song: Song) -> Song {
         var stripped = song
         stripped.likeStatus = nil
-        stripped.isInLibrary = nil
+        stripped.libraryMembership = .unknown
         stripped.feedbackTokens = nil
         return stripped
     }

@@ -26,7 +26,7 @@ struct HomeItemCard {
 
     var isExplicit: Bool {
         if case let .song(song) = self.item {
-            song.isExplicit == true
+            song.isExplicit
         } else {
             false
         }

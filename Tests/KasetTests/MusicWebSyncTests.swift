@@ -131,6 +131,23 @@ struct MusicWebSyncTests {
         #expect(self.harness.load?.wantsPlayback == true)
     }
 
+    @Test("WebKit recovery preserves the playback settings reason after loading or advancing", arguments: [false, true])
+    func preferenceRecovery(advance: Bool) async {
+        defer { self.harness.tearDown() }
+        self.player.transport.nativeQuality = { nil }
+        await self.startConfirmed("a", "b")
+        if advance {
+            self.injectionResult("b", reason: "queue-readback-confirmed")
+            self.harness.end()
+            self.harness.confirm("b", progress: 1)
+        }
+        let token = self.harness.load?.token
+        self.player.webSync.contentProcessTerminated()
+        #expect(self.harness.load?.token != token)
+        #expect(self.harness.load?.videoId == (advance ? "b" : "a"))
+        #expect(self.harness.load?.webReason == .preferences)
+    }
+
     @Test("Navigation failure defers the track and a crashed page reloads it")
     func pageFailureRecovery() async {
         defer { self.harness.tearDown() }
@@ -144,6 +161,121 @@ struct MusicWebSyncTests {
         self.player.webSync.navigationFailed()
         #expect(self.player.binding == .deferred(resumeAt: 20))
         #expect(self.player.state == .paused)
+    }
+}
+
+extension MusicWebSyncTests {
+    @Test("The later of AirPlay and Next wins while a Mix is loading", arguments: [false, true], [false, true])
+    func airPlayAndNext(airPlayLast: Bool, confirmBeforeResponse: Bool) async throws {
+        let url = try TestFixtures.makeSilentAudio(seconds: 10)
+        defer {
+            self.player.transport.stop()
+            self.harness.tearDown()
+            try? FileManager.default.removeItem(at: url)
+        }
+        let gate = AsyncGate()
+        self.harness.client.mixQueueResult = RadioQueueResult(songs: PlayerHarness.songs("a"), continuationToken: "next")
+        self.harness.client.mixQueueContinuationGate = gate
+        self.harness.client.mixQueueContinuationResult = RadioQueueResult(songs: PlayerHarness.songs("b"), continuationToken: nil)
+        self.player.transport.nativeQuality = { .auto }
+        self.player.transport.resolveAudio = { _, _ in TestFixtures.audioStream(url) }
+        self.player.volume = 0
+        await self.player.playWithMix(playlistId: "RDmix", startVideoId: nil)
+        try #require(await eventually(timeout: .seconds(5)) { self.player.isPlaying && self.player.progress > 0 })
+        if !airPlayLast {
+            self.player.showAirPlayPicker()
+        }
+        let next = Task { await self.player.next() }
+        #expect(await eventually { self.harness.client.getMixQueueContinuationCallCount == 1 })
+        if airPlayLast {
+            self.player.showAirPlayPicker()
+        }
+        #expect(!self.harness.web.calls.contains(.airPlayPicker))
+        if confirmBeforeResponse {
+            self.harness.confirm("a")
+        }
+        await gate.open()
+        await next.value
+        #expect(self.player.queue.map(\.videoId) == ["a", "b"])
+        #expect(self.player.currentTrack?.videoId == (airPlayLast ? "a" : "b"))
+        #expect(self.player.binding.wantsPlayback)
+        let load = try #require(self.harness.web.loads.first)
+        self.harness.send(["type": "STATE_UPDATE", "token": .string(load.token), "videoId": "a", "hasReadyMedia": true, "isPlaying": true])
+        #expect(self.harness.web.calls.filter { $0 == .airPlayPicker }.count == (airPlayLast ? 1 : 0))
+    }
+
+    private func interruptAirPlay() async throws -> MusicWebLoad {
+        self.player.transport.nativeQuality = { .auto }
+        self.player.transport.resolveAudio = { _, _ in
+            try await Task.sleep(for: .seconds(10))
+            throw URLError(.cancelled)
+        }
+        await self.player.play(videoId: "a")
+        await self.player.seek(to: 15)
+        self.player.showAirPlayPicker()
+        let first = try #require(self.harness.web.loads.first)
+        self.player.webSync.navigationFailed()
+        #expect(self.player.binding == .deferred(resumeAt: 15))
+        return first
+    }
+
+    @Test("An interrupted AirPlay request retries on the same song and opens once", arguments: [false, true])
+    func airPlayNavigationRetry(resume: Bool) async throws {
+        defer {
+            self.player.transport.stop()
+            self.harness.tearDown()
+        }
+        let first = try await self.interruptAirPlay()
+        if resume {
+            await self.player.resume()
+        } else {
+            self.player.showAirPlayPicker()
+        }
+        #expect(self.player.nativeAudio == nil)
+        #expect(self.harness.web.loads.count == 2)
+        #expect(self.harness.load?.token != first.token)
+        #expect(self.harness.load?.startAt == 15)
+        #expect(self.player.binding.wantsPlayback == resume)
+        self.harness.send(["type": "STATE_UPDATE", "token": .string(first.token), "videoId": "a", "hasReadyMedia": true])
+        #expect(!self.harness.web.calls.contains(.airPlayPicker))
+        self.harness.confirm(playing: resume)
+        self.harness.confirm(playing: resume)
+        #expect(self.harness.web.calls.filter { $0 == .airPlayPicker }.count == 1)
+    }
+
+    @Test("Changing songs cancels an interrupted AirPlay request")
+    func replaceAirPlayTrack() async throws {
+        defer { self.harness.tearDown() }
+        _ = try await self.interruptAirPlay()
+        self.player.transport.nativeQuality = { nil }
+        await self.player.play(videoId: "b")
+        self.harness.confirm()
+        #expect(self.player.currentTrack?.videoId == "b")
+        #expect(!self.harness.web.calls.contains(.airPlayPicker))
+    }
+
+    @Test("Enabling native audio preserves WebKit during AirPlay or ads", arguments: [false, true])
+    func keepsWebPlayback(duringAd: Bool) async {
+        defer {
+            self.player.transport.stop()
+            self.harness.tearDown()
+        }
+        await self.player.play(videoId: "a")
+        self.harness.confirm(progress: 13)
+        if duringAd {
+            self.harness.confirm("creative", isAd: true)
+        } else {
+            self.player.webSync.handle(.airPlay(isConnected: true))
+        }
+        let load = self.harness.load
+        self.harness.web.reset()
+        self.player.transport.nativeQuality = { .auto }
+        self.player.transport.resolveAudio = { _, _ in throw URLError(.resourceUnavailable) }
+        self.player.audioPreferenceChanged()
+        #expect(self.harness.web.calls.isEmpty)
+        #expect(self.harness.load == load)
+        #expect(self.player.isPlaying)
+        #expect(self.player.nativeAudio == nil)
     }
 
     @Test("AirPlay events update the player")

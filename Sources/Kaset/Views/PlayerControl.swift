@@ -21,9 +21,10 @@ struct PlayerControl {
 @MainActor
 extension PlayerControl {
     static func playPause(_ player: PlayerService) -> PlayerControl {
-        PlayerControl(
-            symbol: player.isPlaying ? "pause.fill" : "play.fill",
-            label: player.isPlaying ? String(localized: "Pause") : String(localized: "Play")
+        let willPause = player.binding.wantsPlayback
+        return PlayerControl(
+            symbol: willPause ? "pause.fill" : "play.fill",
+            label: willPause ? String(localized: "Pause") : String(localized: "Play")
         ) {
             HapticService.playback()
             Task { await player.playPause() }

@@ -49,7 +49,7 @@ struct SidebarPinnedItemsManagerTests {
 
     @Test("One-track albums are labelled as singles")
     func singles() {
-        let single = Album(id: "MPRE-s", title: "Single", artists: nil, thumbnailURL: nil, year: nil, trackCount: 1)
+        let single = Album(id: "MPRE-s", title: "Single", artists: [], thumbnailURL: nil, year: nil, trackCount: 1)
         #expect(SidebarPinnedItem.from(single).typeLabel == "Single")
         #expect(SidebarPinnedItem.from(TestFixtures.makeAlbum()).typeLabel == "Album")
     }

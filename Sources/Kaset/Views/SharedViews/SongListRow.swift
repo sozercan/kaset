@@ -33,7 +33,7 @@ struct SongListRow: View {
                         Text(self.song.title)
                             .foregroundStyle(.primary)
                             .lineLimit(1)
-                        if self.song.isExplicit == true {
+                        if self.song.isExplicit {
                             ExplicitBadge()
                         }
                     }

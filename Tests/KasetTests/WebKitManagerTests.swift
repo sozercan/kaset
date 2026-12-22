@@ -28,8 +28,8 @@ struct WebKitManagerTests {
             .appendingPathComponent("WebKitManagerExtensionContext-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: directory) }
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let manifest: [String: Any] = ["name": "Test", "version": "1.0", "manifest_version": 3]
-        try JSONSerialization.data(withJSONObject: manifest).write(to: directory.appendingPathComponent("manifest.json"))
+        let manifest: JSON = ["name": "Test", "version": "1.0", "manifest_version": 3]
+        try manifest.data().write(to: directory.appendingPathComponent("manifest.json"))
         let webExtension = try await WKWebExtension(resourceBaseURL: directory)
 
         let context = WebKitManager.makeExtensionContext(for: webExtension, id: "test-extension")
@@ -83,13 +83,13 @@ struct WebKitManagerTests {
                 try FileManager.default.createDirectory(at: tempDirectory, withIntermediateDirectories: true)
                 defer { try? FileManager.default.removeItem(at: tempDirectory) }
 
-                let manifest: [String: Any] = [
+                let manifest: JSON = [
                     "manifest_version": 3,
                     "name": "Window Active Tab Test",
                     "description": "Test extension",
                     "version": "1.0",
                 ]
-                let manifestData = try JSONSerialization.data(withJSONObject: manifest, options: [.sortedKeys])
+                let manifestData = try manifest.data()
                 try manifestData.write(to: tempDirectory.appendingPathComponent("manifest.json"))
 
                 let webExtension = try await WKWebExtension(resourceBaseURL: tempDirectory)

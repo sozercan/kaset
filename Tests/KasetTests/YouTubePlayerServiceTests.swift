@@ -314,6 +314,50 @@ struct YouTubePlayerServiceTests {
 }
 
 extension YouTubePlayerServiceTests {
+    enum SkipInterruption: CaseIterable {
+        case pageChange, returnBeforeConfirmation, returnAfterConfirmation, sourceSwitch, musicStarted
+    }
+
+    @Test("Profile confirmation drops a pending skip after a page change or a switch to music", arguments: SkipInterruption.allCases)
+    func supersededSkip(interruption: SkipInterruption) async throws {
+        let harness = PlayerHarness()
+        defer { harness.tearDown() }
+        let arbiter = PlaybackArbiter(playerService: harness.player, youtubePlayerService: self.sut)
+        let gate = AsyncGate()
+        self.client.beforeWatchNextReturn = { _ in await gate.wait() }
+        self.client.watchNextData.related = [self.video("r")]
+        self.sut.play(video: self.video("a"), usesCookieFreeDataStore: true)
+        if interruption == .sourceSwitch || interruption == .musicStarted {
+            self.sut.pause()
+        }
+        if interruption == .musicStarted {
+            self.sut.popOutToWindow()
+        }
+        let skip = Task { await self.sut.handleRemoteSkipForward(issuedAtMilliseconds: YouTubeIntentClock.nowMilliseconds + 100) }
+        try #require(await eventually { self.client.getWatchNextCallCount == 1 })
+        switch interruption {
+        case .sourceSwitch: self.sut.prepareForSourceSwitch()
+        case .musicStarted: arbiter.musicDidStartPlaying()
+        case .pageChange: self.sut.playback.update(playbackSample("b"))
+        case .returnBeforeConfirmation, .returnAfterConfirmation:
+            if interruption == .returnAfterConfirmation {
+                self.sut.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: false, preservingIntent: true)
+            }
+            self.sut.playback.update(playbackSample("b"))
+            self.sut.playback.update(playbackSample("a"))
+        }
+        if interruption != .returnAfterConfirmation {
+            self.sut.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: false, preservingIntent: true)
+        }
+        await gate.open()
+        await skip.value
+
+        #expect(self.client.requestedWatchNextVideoIds == ["a"])
+        #expect(self.sut.currentVideo?.videoId == (interruption == .pageChange ? "b" : "a"))
+        #expect(self.sut.skipNavigationRequest == nil)
+        #expect(arbiter.routesMediaKeysToVideo == (interruption != .musicStarted))
+    }
+
     @Test("Starting or skipping to another video clears the previous video's ad state")
     func startingVideoClearsAdState() {
         self.playLive("a")

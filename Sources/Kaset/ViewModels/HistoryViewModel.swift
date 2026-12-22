@@ -94,8 +94,7 @@ final class HistoryViewModel {
     func refreshAfterPlaybackChange() async {
         guard await (try? Task.sleep(for: Self.playbackRefreshDelay)) != nil, !Task.isCancelled else { return }
         let changed = await self.refresh()
-        guard !changed, !Task.isCancelled else { return }
-        guard await (try? Task.sleep(for: Self.playbackRefreshRetryDelay)) != nil, !Task.isCancelled else { return }
+        guard !changed, !Task.isCancelled, await (try? Task.sleep(for: Self.playbackRefreshRetryDelay)) != nil, !Task.isCancelled else { return }
         await self.refresh()
     }
 

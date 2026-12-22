@@ -12,10 +12,10 @@ struct YouTubeAskRequestBuilderTests {
         let command = try #require(bootstrap.panelCommand)
 
         let data = YouTubeAskRequestBuilder.makePanelBootstrapBody(command: command)
-        let body = try YouTubeAskTestFixture.object(from: data)
+        let body = try YouTubeAskTestFixture.value(from: data)
 
-        #expect(Set(body.keys) == ["continuation"])
-        #expect(body["continuation"] as? String == "fixture-panel-continuation")
+        #expect(Set(body.object.keys) == ["continuation"])
+        #expect(body["continuation"]?.stringValue == "fixture-panel-continuation")
     }
 
     @Test("Builds the exact direct-chip body without forbidden fields")
@@ -29,17 +29,17 @@ struct YouTubeAskRequestBuilderTests {
             command: suggestion.command,
             clientMessageID: "youchat-1000"
         )
-        let body = try YouTubeAskTestFixture.object(from: data)
+        let body = try YouTubeAskTestFixture.value(from: data)
 
-        #expect(Set(body.keys) == ["continuation", "formData"])
-        #expect(body["continuation"] as? String == "fixture-chip-continuation-a")
-        let formData = try #require(body["formData"] as? [String: Any])
-        #expect(Set(formData.keys) == ["inputComposerFormData"])
-        let composer = try #require(formData["inputComposerFormData"] as? [String: Any])
-        #expect(Set(composer.keys) == ["clientMessageId"])
-        #expect(composer["clientMessageId"] as? String == "youchat-1000")
+        #expect(Set(body.object.keys) == ["continuation", "formData"])
+        #expect(body["continuation"]?.stringValue == "fixture-chip-continuation-a")
+        let formData = try #require(body["formData"])
+        #expect(Set(formData.object.keys) == ["inputComposerFormData"])
+        let composer = try #require(formData["inputComposerFormData"])
+        #expect(Set(composer.object.keys) == ["clientMessageId"])
+        #expect(composer["clientMessageId"]?.stringValue == "youchat-1000")
 
-        let keys = Self.allKeys(in: body)
+        let keys = body.allKeys
         for forbidden in [
             "chipId",
             "clickTrackingParams",
@@ -67,26 +67,26 @@ struct YouTubeAskRequestBuilderTests {
             userInputText: " What is this video about? ",
             playerOffsetMilliseconds: 234_000
         )
-        let body = try YouTubeAskTestFixture.object(from: data)
+        let body = try YouTubeAskTestFixture.value(from: data)
 
-        #expect(Set(body.keys) == ["continuation", "formData"])
-        #expect(body["continuation"] as? String == "fixture-free-text-continuation")
-        let formData = try #require(body["formData"] as? [String: Any])
-        #expect(Set(formData.keys) == ["inputComposerFormData"])
-        let composer = try #require(formData["inputComposerFormData"] as? [String: Any])
-        #expect(Set(composer.keys) == ["clientMessageId", "playerOffsetMs", "userInputText"])
-        #expect(composer["clientMessageId"] as? String == "youchat-1000")
-        #expect(composer["playerOffsetMs"] as? String == "234000")
-        #expect(composer["userInputText"] as? String == "What is this video about?")
+        #expect(Set(body.object.keys) == ["continuation", "formData"])
+        #expect(body["continuation"]?.stringValue == "fixture-free-text-continuation")
+        let formData = try #require(body["formData"])
+        #expect(Set(formData.object.keys) == ["inputComposerFormData"])
+        let composer = try #require(formData["inputComposerFormData"])
+        #expect(Set(composer.object.keys) == ["clientMessageId", "playerOffsetMs", "userInputText"])
+        #expect(composer["clientMessageId"]?.stringValue == "youchat-1000")
+        #expect(composer["playerOffsetMs"]?.stringValue == "234000")
+        #expect(composer["userInputText"]?.stringValue == "What is this video about?")
 
         let contextData = try YouTubeAskRequestBuilder.makeFreeTextClickTrackingContext(
             command: command
         )
-        let context = try YouTubeAskTestFixture.object(from: contextData)
-        #expect(Set(context.keys) == ["clickTracking"])
-        let clickTracking = try #require(context["clickTracking"] as? [String: Any])
-        #expect(Set(clickTracking.keys) == ["clickTrackingParams"])
-        #expect(clickTracking["clickTrackingParams"] as? String == "fixture-free-text-click-tracking")
+        let context = try YouTubeAskTestFixture.value(from: contextData)
+        #expect(Set(context.object.keys) == ["clickTracking"])
+        let clickTracking = try #require(context["clickTracking"])
+        #expect(Set(clickTracking.object.keys) == ["clickTrackingParams"])
+        #expect(clickTracking["clickTrackingParams"]?.stringValue == "fixture-free-text-click-tracking")
     }
 
     @Test("Rejects empty and oversized free-text input")
@@ -165,19 +165,5 @@ struct YouTubeAskRequestBuilderTests {
         #expect(String(describing: command) == "<redacted YouTube Ask command>")
         #expect(String(reflecting: command) == "<redacted YouTube Ask command>")
         #expect(!String(describing: command.customMirror.subjectType).contains("fixture"))
-    }
-
-    private static func allKeys(in value: Any) -> Set<String> {
-        if let object = value as? [String: Any] {
-            return object.reduce(into: Set(object.keys)) { result, element in
-                result.formUnion(Self.allKeys(in: element.value))
-            }
-        }
-        if let array = value as? [Any] {
-            return array.reduce(into: []) { result, element in
-                result.formUnion(Self.allKeys(in: element))
-            }
-        }
-        return []
     }
 }

@@ -8,7 +8,7 @@ struct CopyLinkSharingPickerDelegateTests {
     private static let link = "https://music.youtube.com/watch?v=test-video"
     private let delegate = CopyLinkSharingPickerDelegate()
 
-    private func services(for items: [Any], proposed: [NSSharingService]) -> [NSSharingService] {
+    private func services(for items: [some Any], proposed: [NSSharingService]) -> [NSSharingService] {
         self.delegate.sharingServicePicker(
             NSSharingServicePicker(items: items),
             sharingServicesForItems: items,
@@ -17,7 +17,9 @@ struct CopyLinkSharingPickerDelegateTests {
     }
 
     private func service(titled title: String) -> NSSharingService {
-        NSSharingService(title: title, image: NSImage(), alternateImage: nil) {}
+        NSSharingService(title: title, image: NSImage(), alternateImage: nil) {
+            Issue.record("Unexpected perform of the \(title) sharing service")
+        }
     }
 
     @Test("Copy Link comes first, followed by the proposed services in order")
@@ -33,7 +35,7 @@ struct CopyLinkSharingPickerDelegateTests {
     @Test("Copy Link is not added when the system already proposes one")
     func skipsDuplicateCopyLink() throws {
         let url = try #require(URL(string: Self.link))
-        let proposed = [self.service(titled: String(localized: "Copy Link").uppercased()), self.service(titled: "Mail")]
+        let proposed = [self.service(titled: String(localized: "Copy Link").localizedUppercase), self.service(titled: "Mail")]
 
         let services = self.services(for: [url], proposed: proposed)
 

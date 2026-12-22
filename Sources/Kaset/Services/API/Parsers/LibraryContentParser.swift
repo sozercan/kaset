@@ -184,7 +184,7 @@ enum LibraryContentParser {
         return Album(
             id: id,
             title: title,
-            artists: linked.isEmpty ? fallback.map { [Artist.inline(name: $0, namespace: "library-album-artist")] } : linked,
+            artists: linked.isEmpty ? fallback.map { [Artist.inline(name: $0, namespace: "library-album-artist")] } ?? [] : linked,
             thumbnailURL: renderer.thumbnailURL,
             year: year,
             trackCount: nil,

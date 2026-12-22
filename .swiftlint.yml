@@ -8,7 +8,6 @@ opt_in_rules:
   - closure_spacing
   - contains_over_first_not_nil
   - direct_return
-  - discouraged_optional_boolean
   - discouraged_optional_collection
   - empty_count
   - empty_string
@@ -91,6 +90,10 @@ cyclomatic_complexity:
   error: 12
   ignores_case_statements: true
 
+no_empty_block:
+  disabled_block_types:
+    - function_bodies
+
 nesting:
   type_level: 2
   function_level: 2
@@ -109,12 +112,46 @@ custom_rules:
     severity: error
     excluded:
       - "Sources/Kaset/Utilities/JSON.swift"
+      - "Sources/Kaset/Views/SharedViews/CopyLinkSharingPickerDelegate.swift"
+      - "Sources/KasetSafariExtension/SafariWebExtensionHandler.swift"
 
   no_unchecked_concurrency:
     name: "No unchecked concurrency"
-    regex: "@unchecked Sendable|nonisolated\\(unsafe\\)"
+    regex: "@unchecked Sendable|nonisolated\\(unsafe\\)|uncheckedState:|withLockUnchecked"
     message: "Make the type genuinely Sendable or isolate it to an actor"
     severity: error
+    excluded:
+      - "Sources/KasetSafariExtension/SafariWebExtensionHandler.swift"
+      - "Tests/KasetTests/BiquadFilterTests.swift"
+      - "Tests/KasetTests/HomeRefreshCacheTests.swift"
+
+  no_optional_boolean:
+    name: "No optional Bool"
+    regex: "\\bBool\\?|Optional<Bool>"
+    message: "Use a non-optional Bool, or an enum when unknown is a real state"
+    severity: error
+    excluded:
+      - "Sources/Kaset/Utilities/JSON.swift"
+    excluded_match_kinds:
+      - comment
+      - doccomment
+      - string
+
+  no_empty_function:
+    name: "No empty function"
+    regex: "\\bfunc\\b[^{}]*\\{\\s*\\}"
+    message: "Give the function a body or remove it; only required no-op overrides are exempt"
+    severity: error
+    excluded:
+      - "Sources/Kaset/Views/LoginWebView.swift"
+      - "Sources/Kaset/Views/WindowDragHandle.swift"
+      - "Tests/KasetTests/Helpers/MockURLProtocol.swift"
+      - "Tests/KasetTests/HomeRefreshCacheTests.swift"
+      - "Tests/KasetTests/MiniPlayerWindowControllerTests.swift"
+    excluded_match_kinds:
+      - comment
+      - doccomment
+      - string
 
   no_staleness_counter:
     name: "No staleness counters"

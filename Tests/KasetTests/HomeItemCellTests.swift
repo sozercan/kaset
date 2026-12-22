@@ -21,7 +21,7 @@ struct HomeItemCellTests {
         #expect(HomeItemCard.width(for: .song(Self.song())) == 160)
         #expect(HomeItemCard.width(for: .song(Self.song(musicVideoType: .atv))) == 160)
         #expect(HomeItemCard.width(for: .song(Self.song(artists: "1.2M views"))) == 284)
-        #expect(HomeItemCard.width(for: .album(Album(id: "al", title: "Album", artists: nil, thumbnailURL: nil, year: nil, trackCount: nil))) == 160)
+        #expect(HomeItemCard.width(for: .album(Album(id: "al", title: "Album", artists: [], thumbnailURL: nil, year: nil, trackCount: nil))) == 160)
         let video = Self.song(musicVideoType: .omv)
         let urls = HomeItemArtworkLayers.thumbnailURLs(for: .song(video))
         #expect(HomeItemCard.width(for: .song(video)) == 284)

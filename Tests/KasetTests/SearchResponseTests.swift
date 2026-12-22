@@ -84,7 +84,7 @@ struct SearchResponseTests {
     @Test("Responses preserve server ranking and project each kind")
     func orderedSearchResponsePreservesRanking() {
         #expect(SearchResponse.empty.isEmpty && SearchResponse.empty.allItems.isEmpty)
-        let audiobook = Album(id: "MPREb_audiobook", title: "Audiobook", artists: nil, thumbnailURL: nil, year: nil, trackCount: nil)
+        let audiobook = Album(id: "MPREb_audiobook", title: "Audiobook", artists: [], thumbnailURL: nil, year: nil, trackCount: nil)
         let items: [SearchResultItem] = [
             .profile(Artist(id: "UCprofile", name: "Profile", profileKind: .profile)),
             .video(Song(id: "video", title: "Video", artists: [], videoId: "video", musicVideoType: .ugc)),

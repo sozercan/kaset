@@ -14,7 +14,7 @@ struct NativePlaybackMetadataTests {
     private static func song(_ id: String, type: MusicVideoType?, hasVideo: Bool = false, likeStatus: LikeStatus? = .indifferent) -> Song {
         var song = TestFixtures.makeSong(id: id, duration: 200)
         song.musicVideoType = type
-        song.hasVideo = hasVideo
+        song.videoAvailability = VideoAvailability(hasVideo)
         song.likeStatus = likeStatus
         song.feedbackTokens = FeedbackTokens(add: "add-\(id)", remove: "remove-\(id)")
         return song
@@ -22,7 +22,7 @@ struct NativePlaybackMetadataTests {
 
     private static func unresolved(_ id: String, type: MusicVideoType?) -> Song {
         var song = Self.song(id, type: type)
-        song.hasVideo = nil
+        song.videoAvailability = .unresolved
         return song
     }
 
@@ -264,9 +264,9 @@ struct NativePlaybackMetadataTests {
     @Test("A decoded audio track without a counterpart treats a stored false video state as unresolved")
     func decodedAudioTrackVideoStateIsUnresolved() throws {
         let decode = { (song: Song) throws -> Song in try JSONDecoder().decode(Song.self, from: JSONEncoder().encode(song)) }
-        #expect(try decode(Self.song("atv", type: .atv, hasVideo: false)).hasVideo == nil)
-        #expect(try decode(Self.audioTrackWithVideo("atv")).hasVideo == true)
-        #expect(try decode(Self.song("ugc", type: .ugc, hasVideo: false)).hasVideo == false)
+        #expect(try decode(Self.song("atv", type: .atv, hasVideo: false)).videoAvailability == .unresolved)
+        #expect(try decode(Self.audioTrackWithVideo("atv")).videoAvailability == .available)
+        #expect(try decode(Self.song("ugc", type: .ugc, hasVideo: false)).videoAvailability == .unavailable)
     }
 
     @Test("Showing video keeps the recording for a track that is itself a video or has no counterpart")

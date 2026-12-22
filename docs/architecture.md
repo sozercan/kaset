@@ -373,7 +373,8 @@ Manages user-curated Favorites section on Home view:
 Posts local notifications when the current track changes:
 
 - Observes `PlayerService.currentTrack` for changes
-- Posts silent alerts with track title and artist
+- Posts silent alerts with track title, artist, and cover artwork
+- Loads artwork through `ImageCache` via `NotificationArtworkProvider`, and posts without it if loading fails, takes longer than two seconds, or macOS rejects the attachment
 - Respects user preference via `SettingsManager.showNowPlayingNotifications`
 - Requests notification authorization on init
 

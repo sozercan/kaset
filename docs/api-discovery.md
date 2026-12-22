@@ -85,7 +85,7 @@ Personal surfaces and mutations remain sign-in-only. Gate or hide UI for:
 - Music: library, history, liked music, add-to-playlist, like/dislike, save/remove from library, account/brand switching.
 - YouTube: subscriptions, history, playlists, liked videos, Watch Later, subscribe/rate/comment mutations.
 
-Do **not** rely on `/player` streaming URLs for guest playback. Signed-out
+The default guest player uses WebKit. Signed-out
 `player` probes for both WEB_REMIX and WEB returned HTTP 200 but
 `playabilityStatus.status = UNPLAYABLE` and no `streamingData`; the browser
 player/WebView remains the correct playback surface.
@@ -508,6 +508,7 @@ Action endpoints perform operations or fetch specific data.
 | `search` | Search | 🌐 | Search songs, videos, albums/audiobooks, artists/profiles, playlists, podcasts, and episodes |
 | `music/get_search_suggestions` | Suggestions | 🌐 | Autocomplete for search |
 | `next` | Now Playing | 🌐 | Track info, lyrics ID, radio queue |
+| `player` | Player | 🌐 | [Native music playback](adr/0058-experimental-native-audio.md) uses a guest or verified account session. WebKit handles unsupported tracks. |
 | `music/get_queue` | Get Queue | 🌐 | Metadata for video IDs and playlist queues |
 | `like/like` | Like | 🔐 | Like a song/album/playlist |
 | `like/dislike` | Dislike | 🔐 | Dislike a song |
@@ -838,7 +839,6 @@ _ = try await request("like/removelike", body: body)
 
 | Endpoint | Name | Auth | Notes |
 |----------|------|------|-------|
-| `player` | Player | 🌐 | No direct native-client integration; playback uses WebView. Guest responses can be `UNPLAYABLE` without streaming data |
 | `get_transcript` | YouTube Transcript | Unverified | Server-issued commands found, but both guest replays returned HTTP 400 on 2026-09-04. Captions are implemented separately |
 
 ---
@@ -850,6 +850,80 @@ _ = try await request("like/removelike", body: body)
 ```swift
 let body = ["videoId": "dQw4w9WgXcQ"]
 ```
+
+**Guest audio probe, 2026-12-16.** The Music web profile returned HTTP 200
+and `UNPLAYABLE` for `dQw4w9WgXcQ`. A signed-out `VISIONOS` 1.02 request to
+`www.youtube.com/youtubei/v1/player` with the same video ID returned `OK`, a
+matching `videoDetails.videoId`, and direct AAC entries in
+`streamingData.adaptiveFormats` (50,152 and 130,677 bits/s). AVFoundation advanced
+on the higher bitrate stream both from the beginning and after seeking near 75%.
+Run `swift run api-explorer audio-probe dQw4w9WgXcQ` to repeat the check. The
+command always runs as a guest, mutes playback and omits media URLs.
+In a separate sample of five Music search audio tracks (`ATV`), guest playback
+required sign-in and exposed no formats. Availability can vary by track and network.
+
+**Guest visitor ID, 2026-12-18.** After a few requests without `visitorData`,
+the `VISIONOS` request returned `LOGIN_REQUIRED` ("Sign in to confirm you’re not
+a bot") for every tested track. The same requests with the `visitorData` from
+any earlier `responseContext`, sent in the client context and as
+`X-Goog-Visitor-Id`, returned `OK`. This explains the earlier sample of five
+audio tracks that required sign-in.
+
+**File and HLS delivery, 2026-12-18.** For two of six fresh visitor IDs, every
+direct file URL answered HTTP 403 to byte ranges past the first mebibyte, on
+each of six tracks. The other four IDs served every range. The response also
+carries `streamingData.hlsManifestUrl`. Its audio groups `234` (AAC-LC) and
+`233` (HE-AAC) played and seeked in AVFoundation for all eleven tested tracks,
+including a one-hour track. Files of 13 to 25 MB failed to start or reported
+twice their length in four of six cases. A dubbed video lists each format once
+for each language. The original has `acont=original` in `xtags`.
+
+**File length, 2026-12-18.** AVFoundation reported twice the real length for
+every direct file tested as a guest: 38 s for a 19 s track, 426 s for 213 s,
+504 s for 252 s and 563 s for 281 s. Playback continued past the real end
+without an end notification. A 256 kbps file from a signed-in response doubled
+the same way, also when read from disk. It is a fragmented MP4 whose `mvhd`,
+`tkhd` and `mdhd` state the full length, with no `mehd`, so AVFoundation
+appears to add the fragments to that length. The HLS segments of the same
+tracks reported the real length.
+`swift run api-explorer audio-probe <videoId>` plays the segments and prints
+the length.
+
+**Account audio, 2026-12-18.** For a Premium account, the signed-in
+`WEB_REMIX` player response lists AAC itag 141 at about 257,500 bits/s. Each
+format has a `signatureCipher` with `s`, `sp` and `url`, and the address has an
+`n` parameter. With both solved by yt-dlp/ejs 0.9.0 against player scripts
+`32ecd6ef` and `e03ac44d`, the address answered HTTP 206 to a byte range past
+the first mebibyte without cookies, for files of 6.7 to 17.5 MB. Extraction
+took about 2.0 s for each script and solving 1 to 2 ms. AVFoundation doubled
+the length of these files as well. A playlist of `EXT-X-BYTERANGE` entries
+built from the file’s `sidx` box, with the address in an `EXT-X-DEFINE`
+variable and the playlist passed as a `data:` URL, played and seeked with the
+real length (213 s, 516 s and 556 s) for the same tracks. The same playlist
+from a `file:` URL did not play. Run
+`swift run api-explorer audio-probe-account <videoId>` to repeat the check.
+
+**Music account probe, 2026-12-18.** A signed-in `WEB_REMIX` player request
+without `playbackContext.contentPlaybackContext.signatureTimestamp` returned
+three top-level keys and no `streamingData` or `playbackTracking`. With the
+timestamp from the current player script (`signatureTimestamp:20802` in
+`base.js`) it returned `OK`, a signed-in session, and AAC at 130,677 and
+258,454 bits/s. Every format had a `signatureCipher` and no `url`. `playbackTracking` gave
+`videostatsPlaybackUrl` and `videostatsWatchtimeUrl` on `s.youtube.com`,
+`videostatsScheduledFlushWalltimeSeconds` of 10, 20 and 30, and a default
+interval of 40. A signed-in `VISIONOS` request with cookies returned HTTP 400.
+Run `swift run api-explorer play-report-probe <videoId>` to repeat the check.
+It reports no play.
+
+**Play report, 2026-12-18.** With the account owner’s approval, one play was
+reported for a track that was absent from the latest 200 history items. The
+playback request with `ver=2`, `c=WEB_REMIX` and a 16-character `cpn`, and
+watch-time requests ending at 10, 20 and 22 seconds with `cmt`, `st`, `et`,
+`rt` and `state`, the last with `final=1`, each returned HTTP 204. The track
+was then first in `FEmusic_history`. Run
+`swift run api-explorer play-report-send <videoId> --confirm-history-write` to
+repeat it. It adds a play to the signed-in account’s history, so get approval
+first.
 
 **Historical response example**: The 2024 probe included streaming data. On
 2026-07-01, guest Music and YouTube requests instead returned `UNPLAYABLE`

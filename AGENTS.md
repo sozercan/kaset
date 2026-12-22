@@ -27,7 +27,7 @@ Kaset is a native macOS client for YouTube Music and YouTube, written in Swift 6
 ```bash
 swift build                              # Build
 swift test --skip KasetUITests --no-parallel  # Unit tests, serial like CI (UI tests live in a separate Xcode project)
-swiftlint --strict --baseline .swiftlint-baseline.json && swiftformat .  # Lint & format
+swiftlint --strict && swiftformat .  # Lint & format
 ```
 
 A code change is done when these pass for the code you touched. Stay CLI-first; use Xcode or `xcodebuild` only for UI tests, runtime debugging, screenshots, or scheme-specific investigation.
@@ -50,7 +50,7 @@ Project rules that differ from standard Swift/SwiftUI conventions and aren't mec
 - Throw `YTMusicError.authExpired` on HTTP 401/403.
 - Use `.task` instead of `.onAppear { Task { } }`.
 
-`swiftlint --strict` enforces the mechanically checkable bans (`print()`, `DispatchQueue`, `NavigationView`, `foregroundColor`, `cornerRadius`, `contentMargins`, untyped JSON, lint suppression, unchecked concurrency, staleness counters) and tight size and complexity budgets, and names the replacement in each message; see `.swiftlint.yml` and [ADR-0055](docs/adr/0055-simplified-architecture.md). `.swiftlint-baseline.json` records pre-existing violations; never add to it, and regenerate it with `swiftlint lint --write-baseline .swiftlint-baseline.json` only after removing violations.
+`swiftlint --strict` enforces the mechanically checkable bans (`print()`, `DispatchQueue`, `NavigationView`, `foregroundColor`, `cornerRadius`, `contentMargins`, untyped JSON, lint suppression, unchecked concurrency, staleness counters) and tight size and complexity budgets, and names the replacement in each message; see `.swiftlint.yml` and [ADR-0055](docs/adr/0055-simplified-architecture.md). There is no baseline: fix every violation. The few Apple-API boundaries that cannot comply are listed by path in the custom rules' `excluded` entries in `.swiftlint.yml`; add to that list only for an API signature you cannot change.
 
 ## Localization
 
@@ -90,10 +90,11 @@ Sandboxed builds without a valid Developer ID or provisioning profile (local deb
 
 Run the `autoreview` skill by default after committing non-trivial code changes and before pushing them. Skip it for docs-only or trivial changes, or when the human opts out. Finish the focused tests first, and don't run the review at the same time as tests: the CPU contention makes timing-sensitive tests flaky.
 
-Use these Kaset settings with the skill, from the repository root:
+Use these Kaset settings with the skill, from the repository root. Set `AUTOREVIEW` first if the skill is installed somewhere other than `~/.agents/skills/autoreview`:
 
 ```bash
-python3 .agents/skills/autoreview/scripts/autoreview --mode branch --base origin/<base> --max-priority P3 \
+AUTOREVIEW="${AUTOREVIEW:-$HOME/.agents/skills/autoreview/scripts/autoreview}"
+python3 "$AUTOREVIEW" --mode branch --base origin/<base> --max-priority P3 \
   --source-context-file AGENTS.md \
   --prompt "Also report changes that violate the repository rules in the AGENTS.md source context, such as credential handling, API-over-WebView, localization parity, and the Coding Rules table."
 ```
@@ -106,7 +107,7 @@ python3 .agents/skills/autoreview/scripts/autoreview --mode branch --base origin
 
 Review findings are advisory, including P2 and P3: check each one against the real code path, fix the ones that hold up, and reject the rest only with a reason. After review-driven code changes, rerun the focused tests and the review once. When you report back, include the review command, the tests you ran, which findings you accepted or rejected and why, and the result of the final run.
 
-`.agents/skills/autoreview/` is an unmodified copy of [`sozercan/skills`](https://github.com/sozercan/skills/tree/main/skills/autoreview) (commit `1b8ef21`), without that directory's own `AGENTS.md`/`CLAUDE.md`, which only govern maintenance of the source repository. Don't edit it in place: change the source repository, then replace the whole directory with the new version, again leaving out those two files.
+The skill is installed per machine from [`sozercan/skills`](https://github.com/sozercan/skills/tree/main/skills/autoreview), not vendored here. `.agents/skills/autoreview/SKILL.md` is only an entrypoint, copied from that repository's template: if `~/.agents/skills/autoreview` is missing, clone `sozercan/skills` (or `git pull` an existing checkout) and run `python3 scripts/install-skills autoreview` from the checkout. That links the skill to the checkout, so `git pull` there updates it. Fix the helper in `sozercan/skills`, never in this repository.
 
 ## Skills
 

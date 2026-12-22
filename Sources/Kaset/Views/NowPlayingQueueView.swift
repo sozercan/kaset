@@ -192,7 +192,7 @@ struct NowPlayingQueueRow: View {
                 Text(self.entry.song.title)
                     .font(.system(size: self.isCompact ? 12 : 13, weight: .semibold))
                     .foregroundStyle(.white)
-                if self.entry.song.isExplicit == true {
+                if self.entry.song.isExplicit {
                     ExplicitBadge()
                 }
                 if self.entry.source == .suggested {

@@ -142,9 +142,7 @@ final class AuthCookieJar {
 
     func commitLogin() async -> String? {
         let cookies = await self.allCookies()
-        guard case .login = self.state, let data = AuthCookies.encodeArchive(cookies) else { return nil }
-        guard await self.archive.allowRestore(), await self.archive.save(data) else { return nil }
-        guard case .login = self.state else { return nil }
+        guard case .login = self.state, let data = AuthCookies.encodeArchive(cookies), await self.archive.allowRestore(), await self.archive.save(data), case .login = self.state else { return nil }
         self.state = .settled(.ready)
         return AuthCookies.sapisid(in: AuthCookies.decodeArchive(data))
     }

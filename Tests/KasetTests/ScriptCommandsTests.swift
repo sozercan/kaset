@@ -47,7 +47,7 @@ final class ScriptCommandsTests {
         let player = await self.player()
         player.currentTrack = Song(
             id: "test-id", title: "Test Song", artists: [Artist(id: "artist-1", name: "Test Artist")],
-            album: Album(id: "album-1", title: "Test Album", artists: nil, thumbnailURL: nil, year: nil, trackCount: nil),
+            album: Album(id: "album-1", title: "Test Album", artists: [], thumbnailURL: nil, year: nil, trackCount: nil),
             duration: 180, thumbnailURL: nil, videoId: "test-video-id"
         )
         let info = try self.json(GetPlayerInfoCommand())
@@ -88,7 +88,7 @@ final class ScriptCommandsTests {
         #expect(try self.json(GetPlayQueueCommand())["tracks"].array.isEmpty)
         await player.playQueue([
             Song(id: "song-1", title: "Song 1", artists: [Artist(id: "art-1", name: "Artist 1")],
-                 album: Album(id: "alb-1", title: "Album 1", artists: nil, thumbnailURL: nil, year: nil, trackCount: nil),
+                 album: Album(id: "alb-1", title: "Album 1", artists: [], thumbnailURL: nil, year: nil, trackCount: nil),
                  duration: 120, thumbnailURL: URL(string: "https://example.com/song1.jpg"), videoId: "vid-1"),
             Song(id: "mv", title: "Song 2", artists: [], videoId: "mv", audioTrackVideoId: "atv"),
         ], startingAt: 1)

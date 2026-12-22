@@ -142,7 +142,7 @@ enum MusicItemParser {
                   let id = run["navigationEndpoint", "browseEndpoint", "browseId"].string,
                   id.hasPrefix("MPRE") || id.hasPrefix("OLAK")
             else { continue }
-            return Album(id: id, title: title, artists: nil, thumbnailURL: nil, year: nil, trackCount: nil)
+            return Album(id: id, title: title, artists: [], thumbnailURL: nil, year: nil, trackCount: nil)
         }
         return nil
     }
@@ -204,8 +204,8 @@ enum MusicItemParser {
     static func song(_ song: Song, duration: TimeInterval) -> Song {
         Song(
             id: song.id, title: song.title, artists: song.artists, album: song.album, duration: duration,
-            thumbnailURL: song.thumbnailURL, videoId: song.videoId, isPlayable: song.isPlayable, hasVideo: song.hasVideo,
-            musicVideoType: song.musicVideoType, likeStatus: song.likeStatus, isInLibrary: song.isInLibrary,
+            thumbnailURL: song.thumbnailURL, videoId: song.videoId, isPlayable: song.isPlayable, videoAvailability: song.videoAvailability,
+            musicVideoType: song.musicVideoType, likeStatus: song.likeStatus, libraryMembership: song.libraryMembership,
             feedbackTokens: song.feedbackTokens, isExplicit: song.isExplicit, playlistSetVideoId: song.playlistSetVideoId,
             audioTrackVideoId: song.audioTrackVideoId, videoCounterpartId: song.videoCounterpartId
         )

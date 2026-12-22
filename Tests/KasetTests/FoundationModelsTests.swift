@@ -67,8 +67,8 @@ struct FoundationModelsTests {
             PlaylistChanges(removals: [], reorderedIds: order, reasoning: "").normalized(forOriginalTrackIds: original).reorderedIds
         }
 
-        #expect(changes([]) == nil)
-        #expect(changes(original) == nil)
+        #expect(changes([]).isEmpty)
+        #expect(changes(original).isEmpty)
         #expect(changes(["v3", "v1", "v2"]) == ["v3", "v1", "v2"])
     }
 

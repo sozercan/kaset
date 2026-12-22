@@ -57,6 +57,48 @@ struct YouTubeVideoPlaybackTests {
         #expect(self.sut.isPlaybackLoading)
     }
 
+    @Test("Queued media keys survive profile confirmation but expire on an identity switch", arguments: [true, false])
+    func queuedMediaKeys(confirmingProfile: Bool) async throws {
+        let harness = PlayerHarness()
+        let saved = UserDefaults.standard.string(forKey: "selectedBrandId")
+        defer {
+            UserDefaults.standard.set(saved, forKey: "selectedBrandId")
+            harness.tearDown()
+        }
+        let webKit = MockWebKitManager()
+        webKit.sapisidValue = "mock-session"
+        let auth = AuthService(webKitManager: webKit)
+        let accounts = AccountService(ytMusicClient: harness.client, authService: auth, webKitManager: webKit)
+        AppServices.bindPlayback(auth: auth, accounts: accounts, player: harness.player, youtubePlayer: self.sut)
+        await auth.checkLoginStatus()
+        let primary = MockUserAccountData.primaryAccount
+        let brand = MockUserAccountData.brandAccountWithSigninURL
+        UserDefaults.standard.set(primary.id, forKey: "selectedBrandId")
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [primary, brand])
+        if !confirmingProfile {
+            await accounts.fetchAccounts()
+            await accounts.waitForSessionPin()
+        }
+        self.start()
+        self.sut.popOutToWindow()
+        self.sut.setUpNext([MockYouTubeClient.makeVideo(videoId: "b")])
+        var issuedAt = self.playback.clock.issuedAt.nextUp
+        if confirmingProfile {
+            await accounts.fetchAccounts()
+            await accounts.waitForSessionPin()
+        } else {
+            webKit.switchGate = { @MainActor in issuedAt = self.playback.clock.issuedAt.nextUp }
+            try await accounts.switchAccount(to: brand)
+        }
+        #expect(accounts.verifiedAccountId == (confirmingProfile ? nil : brand.id))
+        #expect(self.controller.cookieFreeStores == (confirmingProfile ? [true, false] : [false, true, false]))
+        self.sut.handleRemotePause(issuedAtMilliseconds: issuedAt)
+        #expect(self.playback.intent.wantsPlayback == !confirmingProfile)
+        await self.sut.handleRemoteSkipForward(issuedAtMilliseconds: issuedAt.nextUp)
+        #expect(self.sut.currentVideo?.videoId == (confirmingProfile ? "b" : "a"))
+        #expect(self.controller.cookieFreeStores.last == false)
+    }
+
     @Test("A paused identity switch waits for resume, follows paused progress, and reloads on page playback")
     func identitySwitchWhilePaused() {
         self.start(progress: 42)
@@ -152,6 +194,29 @@ struct YouTubeVideoPlaybackTests {
         #expect(!self.playback.end(videoId: "a", eventIssuedAt: nil))
         #expect(self.sut.watchConclusion == nil)
     }
+}
+
+extension YouTubeVideoPlaybackTests {
+    @Test("A deferred seek survives late samples until the new document loads", arguments: [35.0, 100.0], [false, true])
+    func seekAfterStoreChange(target: Double, changeStore: Bool) {
+        self.start(progress: 42)
+        self.sut.pause()
+        self.sut.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: changeStore)
+        #expect(self.controller.cookieFreeStores == [false, changeStore])
+        #expect(self.controller.loads.count == 1)
+        self.controller.clearLog()
+        self.sut.seek(to: target)
+        self.playback.update(playbackSample("a", playing: false, progress: 42))
+        self.playback.update(playbackSample("other", playing: false, progress: 12))
+        #expect(self.controller.log.isEmpty)
+        #expect(self.sut.currentVideo?.videoId == "a")
+        #expect(self.sut.progress == target)
+        #expect(self.playback.phase == .deferred)
+        self.sut.resume()
+        #expect(self.controller.loads.count == 2)
+        #expect(self.controller.loads.last?.videoId == "a")
+        #expect(self.controller.loads.last?.resumeAt == (target == 100 ? nil : target))
+    }
 
     @Test("Seeking to the end pauses and concludes without publishing a natural end")
     func seekToEndConcludes() {
@@ -223,6 +288,22 @@ struct YouTubeVideoPlaybackTests {
         #expect(self.sut.currentVideo?.videoId == "a")
         self.playback.update(playbackSample("b"))
         #expect(self.sut.currentVideo?.videoId == "b")
+    }
+
+    @Test("After a natural end a deferred reload follows a new paused video with ready media", arguments: [false, true])
+    func deferredDriftAfterEnd(pauseAfterEnd: Bool) {
+        self.start()
+        self.playback.end(videoId: "a", eventIssuedAt: YouTubeIntentClock.nowMilliseconds + 100)
+        if pauseAfterEnd {
+            self.sut.pause()
+        }
+        self.sut.reloadCurrentVideoForIdentitySwitch()
+        self.playback.update(playbackSample("b", playing: false, progress: 24))
+        #expect(self.sut.currentVideo?.videoId == "b")
+        #expect(self.playback.phase == .deferred)
+        self.sut.resume()
+        #expect(self.controller.loads.last?.videoId == "b")
+        #expect(self.controller.loads.last?.resumeAt == 24)
     }
 
     @Test("Only the current content's media errors defer a reload")

@@ -60,7 +60,7 @@ struct SidebarPinnedItem: Identifiable, Codable, Hashable {
                 description: nil,
                 thumbnailURL: album.thumbnailURL,
                 trackCount: album.trackCount,
-                author: album.artists?.first ?? Artist.inline(name: album.artistsDisplay, namespace: "album-artist")
+                author: album.artists.first ?? Artist.inline(name: album.artistsDisplay, namespace: "album-artist")
             )
         case let .playlist(playlist):
             playlist
@@ -95,7 +95,7 @@ struct SidebarPinnedItem: Identifiable, Codable, Hashable {
         return self.from(Album(
             id: detail.id,
             title: detail.title,
-            artists: detail.author.map { [$0] },
+            artists: detail.author.map { [$0] } ?? [],
             thumbnailURL: detail.thumbnailURL,
             year: nil,
             trackCount: detail.resolvedTrackCount

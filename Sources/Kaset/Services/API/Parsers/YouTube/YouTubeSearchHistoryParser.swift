@@ -1,8 +1,9 @@
 import Foundation
 
 enum YouTubeSearchHistoryParser {
-    static func queries(fromSuggestResponse data: Data) -> [String]? {
-        guard let text = String(data: data, encoding: .utf8) else { return nil }
+    static func queries(fromSuggestResponse data: Data) throws -> [String] {
+        let unexpected = YTMusicError.parseError(message: "Unexpected YouTube search history response")
+        guard let text = String(data: data, encoding: .utf8) else { throw unexpected }
         var body = Substring(text.trimmingCharacters(in: .whitespacesAndNewlines))
         if body.hasSuffix(";") {
             body = body.dropLast()
@@ -12,7 +13,7 @@ enum YouTubeSearchHistoryParser {
               body[..<open].unicodeScalars.allSatisfy({ callbackCharacters.contains($0) }),
               let root = try? JSON(data: Data(body[body.index(after: open) ..< body.index(before: body.endIndex)].utf8)),
               case let .array(items) = root[1]
-        else { return nil }
+        else { throw unexpected }
         var seen = Set<String>()
         return items.compactMap { item in
             let isPersonal = item[1].int == 35 || item[2].array.contains { $0.int == 39 }
