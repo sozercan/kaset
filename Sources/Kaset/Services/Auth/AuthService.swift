@@ -5,8 +5,6 @@ import Observation
 @Observable
 @dynamicMemberLookup
 final class AuthService {
-    typealias State = AuthState
-
     enum SessionChange {
         case signedOut, enteredGuestMode
     }
@@ -24,7 +22,6 @@ final class AuthService {
     @ObservationIgnored var onSessionChange: (@MainActor (SessionChange) -> Void)?
     private(set) var accountIdentityGeneration: UInt64 = 0
     private(set) var channelSelection = ChannelSelection.unresolved
-    private(set) var didSignOut = false
     private let statusCheck = SingleFlight<Void>()
     private let signOutFlight = SingleFlight<Bool>()
     private let loginCompletion = SingleFlight<Void>()
@@ -77,8 +74,8 @@ final class AuthService {
         self.channelSelection = selection
     }
 
-    var startupState: State? {
-        self.isCookieRestoreUnavailable || self.statusCheck.isRunning ? nil : self.state
+    var startupPhase: AuthPhase? {
+        self.settled == .restoreUnavailable || self.statusCheck.isRunning ? nil : self.phase
     }
 
     func checkLoginStatus() async {
@@ -95,12 +92,19 @@ final class AuthService {
         }
     }
 
-    func checkLoginStatusForStartup(expectedState: State) async -> Bool {
-        guard !Task.isCancelled, self.startupState == expectedState else { return false }
-        if expectedState == .initializing {
+    func confirmStartup(from phase: AuthPhase) async -> Bool {
+        guard !Task.isCancelled, self.startupPhase == phase else { return false }
+        switch phase {
+        case .initializing:
             await self.checkLoginStatus()
+            return false
+        case .signingIn, .restoreUnavailable:
+            return false
+        case .cleanupRequired, .signedOut:
+            return true
+        case .signedIn:
+            return !self.signOutFlight.isRunning
         }
-        return expectedState == .loggedOut || (expectedState.isLoggedIn && !self.signOutFlight.isRunning)
     }
 
     func startLogin() {
@@ -112,9 +116,11 @@ final class AuthService {
 
     func prepareLogin() async -> Bool {
         await self.loginRollback?.value
-        guard case let .signingIn(attempt, from) = self.phase,
-              from != .restoreUnavailable, !self.loginCleanupRequired
-        else { return false }
+        guard case let .signingIn(attempt, from) = self.phase else { return false }
+        switch from {
+        case .restoreUnavailable, .cleanupRequired: return false
+        case .initializing, .signedOut, .signingIn, .signedIn: break
+        }
         switch await self.webKitManager.waitForInitialCookieRestore() {
         case .ready:
             break
@@ -126,12 +132,12 @@ final class AuthService {
         case .failed:
             guard await self.webKitManager.clearAllData() else {
                 if self.loginAttemptID == attempt {
-                    self.phase = .cleanupRequired(reauth: from.needsReauth)
+                    self.phase = .cleanupRequired(Self.reason(leaving: from))
                 }
                 return false
             }
         }
-        guard self.loginAttemptID == attempt, await self.webKitManager.beginLogin(clearingSession: from.needsReauth) else {
+        guard self.loginAttemptID == attempt, await self.webKitManager.beginLogin(clearingSession: from.isSessionInterrupted) else {
             self.cancelLoginIfNeeded(attempt: attempt)
             return false
         }
@@ -156,9 +162,9 @@ final class AuthService {
         self.phase = from
         self.loginRollback = Task {
             if await !self.webKitManager.cancelLogin(), self.phase == from {
-                let reauth = from.needsReauth || self.sapisid != nil
+                let reason = Self.reason(leaving: from)
                 let cleared = await self.webKitManager.clearAllData()
-                self.applyIdentity(cleared ? .signedOut(reauth: reauth) : .cleanupRequired(reauth: reauth))
+                self.applyIdentity(cleared ? .signedOut(reason) : .cleanupRequired(reason))
             }
             self.loginRollback = nil
             if self.phase == .initializing {
@@ -172,10 +178,10 @@ final class AuthService {
         case .restoreUnavailable:
             self.phase = .restoreUnavailable
             await self.checkLoginStatus()
-        case let .cleanupRequired(reauth):
-            self.phase = .cleanupRequired(reauth: reauth)
-            if await self.webKitManager.clearAllData(), self.phase == .cleanupRequired(reauth: reauth) {
-                self.phase = .signedOut(reauth: reauth)
+        case let .cleanupRequired(reason):
+            self.phase = .cleanupRequired(reason)
+            if await self.webKitManager.clearAllData(), self.phase == .cleanupRequired(reason) {
+                self.phase = .signedOut(reason)
             }
         case .initializing, .signedOut, .signingIn, .signedIn:
             return
@@ -228,6 +234,10 @@ final class AuthService {
 }
 
 private extension AuthService {
+    static func reason(leaving phase: AuthPhase) -> SignOutReason {
+        phase.signOutReason ?? (phase == .initializing ? .noSession : .sessionLost)
+    }
+
     func resolveStatus() async {
         let restore = AuthPhase.uiTest == nil ? await self.webKitManager.waitForInitialCookieRestore() : .ready
         let sapisid = restore == .ready ? await self.webKitManager.getSAPISID() : nil
@@ -239,7 +249,7 @@ private extension AuthService {
         }
         await self.boundary?.drained()
         guard !Task.isCancelled else { return }
-        if next == .signedOut(reauth: false) {
+        if next == .signedOut(.noSession) {
             self.onSessionChange?(.signedOut)
         }
         self.applyIdentity(next)
@@ -273,16 +283,15 @@ private extension AuthService {
         self.cancelLoginIfNeeded()
         self.boundary?.willBegin()
         defer { self.boundary?.didEnd() }
-        self.didSignOut = true
         self.onSessionChange?(.signedOut)
-        self.applyIdentity(.signedOut(reauth: false))
+        self.applyIdentity(.signedOut(.byUser))
         await self.boundary?.drain()
         await self.signOutPreparation?()
         let cleared = await self.webKitManager.clearAllData()
         self.clearResponseCaches()
-        if !cleared, self.phase == .signedOut(reauth: false) {
+        if !cleared, self.phase == .signedOut(.byUser) {
             self.logger.error("Signed out, but saved sign-in data could not be removed")
-            self.phase = .cleanupRequired(reauth: false)
+            self.phase = .cleanupRequired(.byUser)
         }
         return cleared
     }

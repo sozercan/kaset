@@ -198,7 +198,7 @@ final class PlaybackSessionStore {
 
     func leaveBrowserSession(replacesDataStore: Bool) {
         let auth = self.player.authService
-        let allowPlayback = auth?.hasPersonalAccount == true || auth?.needsReauth == true
+        let allowPlayback = auth?.actsAsGuest == false
         if let audio = self.player.nativeAudio {
             guard !audio.low else { return }
             if audio.canKeepGuestStream {
@@ -280,8 +280,7 @@ extension PlaybackSessionStore {
 
     func loginEnded() {
         guard self.owner == .signedIn || self.owner == nil else { return }
-        let auth = self.player.authService
-        self.owner = auth?.needsReauth == true || auth?.hasPersonalAccount == true ? .user(UUID().uuidString) : nil
+        self.owner = self.player.authService?.actsAsGuest == false ? .user(UUID().uuidString) : nil
     }
 }
 
@@ -292,7 +291,7 @@ private extension PlaybackSessionStore {
 
     var playbackOwner: QueueOwner {
         let auth = self.player.authService
-        guard auth?.shouldPersistGuestPlaybackState != true else { return .guest }
+        guard auth?.actsAsGuest != true else { return .guest }
         guard let owner = self.owner, owner != .guest else {
             return auth?.principal.channel?.ownerID.map(QueueOwner.user) ?? .signedIn
         }

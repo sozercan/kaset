@@ -7,7 +7,7 @@ struct SignInRequiredView: View {
     @Environment(AuthService.self) private var authService
 
     var body: some View {
-        let shouldExitGuestMode = self.authService.state.isLoggedIn && self.authService.isGuestModeEnabled
+        let shouldExitGuestMode = self.authService.isGuestModeEnabled
 
         VStack(spacing: 16) {
             Image(systemName: "person.crop.circle.badge.exclamationmark").font(.system(size: 48)).foregroundStyle(.artworkSecondary)

@@ -248,7 +248,7 @@ final class MockUITestYTMusicClient: YTMusicClientProtocol {
     func fetchAccountsList(allowGuestMode _: Bool) async throws -> AccountsListResponse {
         let slow = UITestConfig.environmentValue(for: UITestConfig.mockAccountLoadingDelayKey) == "true"
         await Self.pause(.milliseconds(slow ? 800 : 100))
-        return AccountsListResponse(googleEmail: "test@example.com", accounts: Fixtures.accounts())
+        return Fixtures.accountsList()
     }
 
     private static func pause(_ duration: Duration = .milliseconds(100)) async {

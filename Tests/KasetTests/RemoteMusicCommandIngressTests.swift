@@ -74,9 +74,9 @@ struct RemoteMusicCommandIngressTests {
         }
         let (_, accounts) = try await harness.verifiedPlayback(webKit: webKit)
         let brand = MockUserAccountData.brandAccountWithSigninURL
-        let primary = UserAccount.from(name: "Primary", handle: nil, brandId: nil, thumbnailURL: nil, isSelected: false, signinURL: URL(string: "https://example.com/primary"))
+        let primary = UserAccount.from(name: "Primary", handle: nil, brandId: nil, thumbnailURL: nil, signinURL: URL(string: "https://example.com/primary"))
         UserDefaults.standard.set(brand.id, forKey: "selectedBrandId")
-        harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [brand, primary])
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [brand, primary], selectedAccountID: nil)
         await accounts.fetchAccounts()
         await accounts.waitForSessionPin()
         await harness.player.playQueue(Self.songs, startingAt: 0)
@@ -109,14 +109,14 @@ struct RemoteMusicCommandIngressTests {
         AppServices.bindPlayback(auth: auth, accounts: accounts, player: harness.player, youtubePlayer: video)
         await auth.checkLoginStatus()
         let primary = MockUserAccountData.minimalAccount
-        harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [primary])
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [primary], selectedAccountID: nil)
         await accounts.fetchAccounts()
         await accounts.waitForSessionPin()
         await harness.player.playQueue(Self.songs, startingAt: 0)
         harness.confirm(progress: 27)
         let url = navigates ? URL(string: "https://example.com/primary") : nil
-        let selected = UserAccount.from(name: "Primary", handle: nil, brandId: nil, thumbnailURL: nil, isSelected: true, signinURL: url)
-        harness.client.accountsListResponse = AccountsListResponse(googleEmail: "second@example.test", accounts: [selected])
+        let selected = UserAccount.from(name: "Primary", handle: nil, brandId: nil, thumbnailURL: nil, signinURL: url)
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: "second@example.test", accounts: [selected], selectedAccountID: selected.id)
         webKit.switchGate = { @MainActor in #expect(harness.player.queue.isEmpty) }
         try await accounts.switchAccount(to: primary)
         try #require(!harness.player.usesCookieFreeDataStore)
@@ -141,7 +141,7 @@ struct RemoteMusicCommandIngressTests {
         AppServices.bindPlayback(auth: auth, accounts: accounts, player: harness.player, youtubePlayer: video)
         await auth.checkLoginStatus()
         let primary = MockUserAccountData.minimalAccount
-        harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [primary])
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [primary], selectedAccountID: nil)
         await accounts.fetchAccounts()
         await accounts.waitForSessionPin()
         let gate = await harness.playMixWithDelayedContinuation()
@@ -153,7 +153,8 @@ struct RemoteMusicCommandIngressTests {
         }
         harness.client.accountsListResponse = AccountsListResponse(
             googleEmail: sameOwner ? "first@example.test" : "second@example.test",
-            accounts: [sameOwner ? MockUserAccountData.primaryAccount : primary]
+            accounts: [sameOwner ? MockUserAccountData.primaryAccount : primary],
+            selectedAccountID: sameOwner ? primary.id : nil
         )
         await accounts.fetchAccounts()
         await accounts.waitForSessionPin()

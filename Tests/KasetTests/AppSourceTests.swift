@@ -160,7 +160,7 @@ struct AppSourceTests {
         await auth.enterGuestMode()
         #expect(harness.player.usesCookieFreeDataStore)
         auth.sessionExpired()
-        #expect(auth.needsReauth)
+        #expect(auth.phase == .signedOut(.sessionLost))
         #expect(harness.player.usesCookieFreeDataStore)
 
         auth.completeLogin(sapisid: "mock-restored")

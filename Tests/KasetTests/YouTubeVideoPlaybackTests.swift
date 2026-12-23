@@ -74,7 +74,7 @@ struct YouTubeVideoPlaybackTests {
         let primary = MockUserAccountData.primaryAccount
         let brand = MockUserAccountData.brandAccountWithSigninURL
         UserDefaults.standard.set(primary.id, forKey: "selectedBrandId")
-        harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [primary, brand])
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [primary, brand], selectedAccountID: primary.id)
         if !confirmingProfile {
             await accounts.fetchAccounts()
             await accounts.waitForSessionPin()

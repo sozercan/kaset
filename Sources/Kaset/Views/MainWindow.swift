@@ -1,6 +1,10 @@
 import SwiftUI
 
 struct MainWindow: View {
+    private enum Stage {
+        case unavailable, preparing, ready
+    }
+
     nonisolated static func shouldMountPersistentPlayer(
         isLoggedIn: Bool,
         pendingVideoId: String?,
@@ -68,7 +72,7 @@ struct MainWindow: View {
             guard !Task.isCancelled else { return }
             self.failOpenIdentity = identity
         }
-        .onChange(of: self.isReady && self.auth.hasPersonalAccount, initial: true) { _, rendered in
+        .onChange(of: self.stage == .ready && self.auth.hasPersonalAccount, initial: true) { _, rendered in
             if rendered {
                 self.model.hasRenderedAuthenticatedContent = true
             }
@@ -77,14 +81,15 @@ struct MainWindow: View {
     }
 
     @ViewBuilder private var content: some View {
-        if self.auth.isCookieRestoreUnavailable {
+        switch self.stage {
+        case .unavailable:
             SignInRequiredView(
                 title: String(localized: "Sign-In Temporarily Unavailable"),
                 message: String(localized: "Kaset could not read saved sign-in data. Retry to restore your session.")
             )
-        } else if self.isReady {
+        case .ready:
             self.mainContent
-        } else {
+        case .preparing:
             VStack(spacing: 16) {
                 CassetteIcon(size: 60)
                     .foregroundStyle(.tint)
@@ -97,10 +102,21 @@ struct MainWindow: View {
         }
     }
 
-    private var isReady: Bool {
-        guard !self.auth.state.isInitializing else { return false }
-        guard self.auth.hasPersonalAccount else { return self.model.isStartupComplete }
-        return UITestConfig.isUITestMode
+    private var stage: Stage {
+        switch self.auth.phase {
+        case .initializing:
+            .preparing
+        case .restoreUnavailable, .signingIn(_, from: .restoreUnavailable):
+            .unavailable
+        case .cleanupRequired, .signedOut, .signingIn, .signedIn(_, guest: true):
+            self.model.isStartupComplete ? .ready : .preparing
+        case .signedIn(_, guest: false):
+            self.isAccountSettled ? .ready : .preparing
+        }
+    }
+
+    private var isAccountSettled: Bool {
+        UITestConfig.isUITestMode
             || self.model.services.accounts.didCompleteAccountResolution
             || self.failOpenIdentity == self.auth.accountIdentityGeneration
     }
@@ -111,8 +127,8 @@ struct MainWindow: View {
     }
 
     private var mountsPersistentPlayer: Bool {
-        self.player.nativeAudio == nil && !self.auth.isCookieRestoreUnavailable && !self.player.shouldHostPlaybackInMiniPlayer && Self.shouldMountPersistentPlayer(
-            isLoggedIn: self.auth.state.isLoggedIn,
+        self.player.nativeAudio == nil && self.stage != .unavailable && !self.player.shouldHostPlaybackInMiniPlayer && Self.shouldMountPersistentPlayer(
+            isLoggedIn: self.auth.isSignedIn,
             pendingVideoId: self.player.pendingPlayVideoId,
             isPendingRestoredLoadDeferred: self.player.isPendingRestoredLoadDeferred,
             showVideo: self.player.showVideo,

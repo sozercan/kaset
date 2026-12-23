@@ -39,8 +39,7 @@ final class AccountService {
         self.navigator = SessionNavigator(webKitManager: webKitManager)
         self.retry = retry ?? RetrySchedule()
         self.observedIdentity = authService.accountIdentityGeneration
-        let isTesting = UITestConfig.isUITestMode || UITestConfig.isRunningUnitTests
-        self.selection = AccountSelection(defaults: favoritesOwnerDefaults ?? (isTesting ? nil : .standard))
+        self.selection = AccountSelection(defaults: favoritesOwnerDefaults)
         authService.onPhaseChange = { [weak self] previous in self?.phaseChanged(from: previous) }
         authService.signOutPreparation = { [weak self] in await self?.prepareForReauthentication() }
     }
@@ -73,7 +72,7 @@ final class AccountService {
     func switchAccount(to target: UserAccount) async throws {
         self.authService.cancelPendingGuestModeTransition()
         let identity = self.authService.accountIdentityGeneration
-        guard self.authService.state.isLoggedIn, self.selection.loadedIdentity == identity,
+        guard self.authService.isSignedIn, self.selection.loadedIdentity == identity,
               let account = self.accounts.first(where: { $0.id == target.id })
         else { throw CancellationError() }
         let current = Switch()
@@ -112,7 +111,7 @@ final class AccountService {
     }
 
     private func isCurrent(_ identity: UInt64, account: UserAccount? = nil) -> Bool {
-        identity == self.authService.accountIdentityGeneration && self.authService.state.isLoggedIn
+        identity == self.authService.accountIdentityGeneration && self.authService.isSignedIn
             && (account == nil || (!Task.isCancelled && self.currentAccount?.id == account?.id))
     }
 
@@ -152,7 +151,7 @@ final class AccountService {
         guard self.validateAccounts(response) else { return }
         let verified = self.verifiedAccountId
         let next = self.selection.preferredAccount(in: response, verifiedID: verified)
-        if self.selection.requiresBoundary(for: response, sapisid: self.authService.state.sapisid, next: next) {
+        if self.selection.requiresBoundary(for: response, sapisid: self.authService.sapisid, next: next) {
             await self.boundary?.drained()
             guard self.canApplyFetch(identity) else { return }
         }
@@ -192,7 +191,7 @@ final class AccountService {
 
 private extension AccountService {
     func phaseChanged(from previous: AuthPhase) {
-        if self.authService.state == .loggedOut, !self.authService.needsReauth {
+        if let reason = self.authService.signOutReason, reason != .sessionLost {
             AccountSelection.forgetSavedAccount()
         }
         let identityChanged = self.observedIdentity != self.authService.accountIdentityGeneration
@@ -206,7 +205,7 @@ private extension AccountService {
         if self.authService.hasPersonalAccount {
             guard identityChanged || !previous.hasPersonalAccount else { return }
             self.resume(fetching: previous != .initializing)
-        } else if previous.hasPersonalAccount || (identityChanged && previous.isGuestModeEnabled && self.authService.needsReauth) {
+        } else if previous.hasPersonalAccount || (identityChanged && previous.isGuestModeEnabled && self.authService.isSessionInterrupted) {
             self.leave()
         }
     }
@@ -252,7 +251,7 @@ private extension AccountService {
 
     func load(_ response: AccountsListResponse, identity: UInt64, selecting account: UserAccount?) -> Bool {
         let previousScope = self.currentAccountScopeID
-        self.selection.load(response, identity: identity, sapisid: self.authService.state.sapisid, selecting: account)
+        self.selection.load(response, identity: identity, sapisid: self.authService.sapisid, selecting: account)
         self.playbackEvents.onOwnerIdentified?(self.selection.ownerID)
         return previousScope != nil && previousScope != self.currentAccountScopeID
     }
@@ -279,7 +278,7 @@ private extension AccountService {
             await self.refreshAfterFailedPin(from: account, fallback: fallback, identity: identity)
             return
         }
-        self.selection.select(fallback, persists: fallback.isPrimary && fallback.isSelected)
+        self.selection.select(fallback, persists: fallback.isPrimary && self.selection.isReported(fallback))
         self.useBrowserSession(for: fallback.isPrimary ? fallback : nil)
     }
 
@@ -297,8 +296,8 @@ private extension AccountService {
         if self.load(response, identity: identity, selecting: target) {
             self.settle(.unconfirmed)
         }
-        self.selection.select(target, persists: primary?.isSelected == true)
-        guard let target, !target.isPrimary, target.isSelected else {
+        self.selection.select(target, persists: self.selection.isReported(primary))
+        guard let target, !target.isPrimary, self.selection.isReported(target) else {
             self.useBrowserSession(for: primary)
             return
         }
@@ -309,10 +308,11 @@ private extension AccountService {
     }
 
     func useBrowserSession(for account: UserAccount?) {
-        if self.browserIdentity == .verified || account?.isSelected != true {
+        let isReported = self.selection.isReported(account)
+        if self.browserIdentity == .verified || !isReported {
             self.settle(.unconfirmed)
         }
-        if account?.isSelected == true, self.authService.hasPersonalAccount {
+        if isReported, self.authService.hasPersonalAccount {
             self.settle(.reported)
         }
     }
@@ -324,12 +324,11 @@ private extension AccountService {
         }
         guard self.verifiedAccountId != account.id else { return nil }
         let scope = self.currentAccountScopeID
-        let needsRefresh = account.isPrimary || account.signinURL == nil
-        let refreshed = needsRefresh ? try await self.refreshSelection(account, isCurrent: isCurrent) : account
-        guard isCurrent(), let candidate = refreshed else { return nil }
-        self.switchInFlight?.changesChannel = !candidate.isSelected || scope != self.currentAccountScopeID || !self.authService.hasPersonalAccount
+        let canReuse = !account.isPrimary && account.signinURL != nil
+        guard let candidate = canReuse ? account : try await self.refreshSelection(account, isCurrent: isCurrent), isCurrent() else { return nil }
+        self.switchInFlight?.changesChannel = !self.selection.isReported(candidate) || scope != self.currentAccountScopeID || !self.authService.hasPersonalAccount
         if candidate.isPrimary, candidate.signinURL == nil {
-            if candidate.isSelected {
+            if self.selection.isReported(candidate) {
                 self.selection.select(candidate, persists: true)
             }
             self.useBrowserSession(for: candidate)
@@ -341,7 +340,8 @@ private extension AccountService {
         guard let response = try? await self.ytMusicClient.fetchAccountsList(allowGuestMode: self.authService.isGuestModeEnabled) else { return nil }
         guard isCurrent() else { throw CancellationError() }
         guard self.validateAccounts(response), let candidate = response.accounts.first(where: { $0.id == account.id }) else { return nil }
-        if self.selection.requiresBoundary(for: response, sapisid: self.authService.state.sapisid, next: candidate) {
+        self.selection.record(response)
+        if self.selection.requiresBoundary(for: response, sapisid: self.authService.sapisid, next: candidate) {
             await self.boundary?.drained()
             guard isCurrent() else { throw CancellationError() }
             _ = self.load(response, identity: self.authService.accountIdentityGeneration, selecting: candidate)

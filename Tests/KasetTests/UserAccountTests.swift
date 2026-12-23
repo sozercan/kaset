@@ -26,8 +26,7 @@ struct UserAccountTests {
             name: "Factory User",
             handle: "@factoryuser",
             brandId: nil,
-            thumbnailURL: URL(string: "https://example.com/avatar.jpg"),
-            isSelected: true
+            thumbnailURL: URL(string: "https://example.com/avatar.jpg")
         )
 
         #expect(account.id == "primary")
@@ -35,7 +34,6 @@ struct UserAccountTests {
         #expect(account.handle == "@factoryuser")
         #expect(account.brandId == nil)
         #expect(account.isPrimary == true)
-        #expect(account.isSelected == true)
         #expect(account.thumbnailURL?.absoluteString == "https://example.com/avatar.jpg")
     }
 
@@ -45,8 +43,7 @@ struct UserAccountTests {
             name: "Factory Brand",
             handle: "@factorybrand",
             brandId: brandId,
-            thumbnailURL: URL(string: "https://example.com/brand.jpg"),
-            isSelected: false
+            thumbnailURL: URL(string: "https://example.com/brand.jpg")
         )
 
         #expect(account.id == brandId)
@@ -54,7 +51,6 @@ struct UserAccountTests {
         #expect(account.handle == "@factorybrand")
         #expect(account.brandId == brandId)
         #expect(account.isPrimary == false)
-        #expect(account.isSelected == false)
     }
 
     @Test func accountEqualitySameAccounts() {
@@ -71,39 +67,18 @@ struct UserAccountTests {
         #expect(account1 != account2)
     }
 
-    @Test func accountEqualityDifferentSelectionState() {
-        let account1 = UserAccount.from(
-            name: "Test User",
-            handle: "@testuser",
-            brandId: nil,
-            thumbnailURL: URL(string: "https://example.com/avatar.jpg"),
-            isSelected: true
-        )
-        let account2 = UserAccount.from(
-            name: "Test User",
-            handle: "@testuser",
-            brandId: nil,
-            thumbnailURL: URL(string: "https://example.com/avatar.jpg"),
-            isSelected: false
-        )
-
-        #expect(account1 == account2)
-    }
-
     @Test func accountEqualityDifferentNames() {
         let account1 = UserAccount.from(
             name: "User A",
             handle: "@testuser",
             brandId: nil,
-            thumbnailURL: nil,
-            isSelected: false
+            thumbnailURL: nil
         )
         let account2 = UserAccount.from(
             name: "User B",
             handle: "@testuser",
             brandId: nil,
-            thumbnailURL: nil,
-            isSelected: false
+            thumbnailURL: nil
         )
 
         #expect(account1 != account2)
@@ -127,8 +102,7 @@ struct UserAccountTests {
             name: "Minimal User",
             handle: nil,
             brandId: nil,
-            thumbnailURL: nil,
-            isSelected: false
+            thumbnailURL: nil
         )
 
         #expect(account.name == "Minimal User")
@@ -146,8 +120,7 @@ enum MockUserAccountData {
             name: "Test User",
             handle: "@testuser",
             brandId: nil,
-            thumbnailURL: URL(string: "https://example.com/avatar.jpg"),
-            isSelected: true
+            thumbnailURL: URL(string: "https://example.com/avatar.jpg")
         )
     }
 
@@ -156,8 +129,7 @@ enum MockUserAccountData {
             name: "Brand Account",
             handle: "@brandaccount",
             brandId: "123456789012345678901",
-            thumbnailURL: URL(string: "https://example.com/brand-avatar.jpg"),
-            isSelected: false
+            thumbnailURL: URL(string: "https://example.com/brand-avatar.jpg")
         )
     }
 
@@ -167,7 +139,6 @@ enum MockUserAccountData {
             handle: "@brandaccount",
             brandId: "123456789012345678901",
             thumbnailURL: URL(string: "https://example.com/brand-avatar.jpg"),
-            isSelected: false,
             signinURL: URL(string: "https://www.youtube.com/signin?pageid=123456789012345678901&authuser=0&next=%2F")
         )
     }
@@ -177,8 +148,7 @@ enum MockUserAccountData {
             name: "Selected Brand",
             handle: "@selectedbrand",
             brandId: "999888777666555444333",
-            thumbnailURL: URL(string: "https://example.com/selected-brand.jpg"),
-            isSelected: true
+            thumbnailURL: URL(string: "https://example.com/selected-brand.jpg")
         )
     }
 
@@ -187,8 +157,7 @@ enum MockUserAccountData {
             name: "Minimal User",
             handle: nil,
             brandId: nil,
-            thumbnailURL: nil,
-            isSelected: false
+            thumbnailURL: nil
         )
     }
 }

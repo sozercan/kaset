@@ -21,7 +21,7 @@ final class AccountServiceTests {
     private static let primary = MockUserAccountData.primaryAccount
     private static let brand = MockUserAccountData.brandAccountWithSigninURL
     private static let secondBrand = UserAccount.from(
-        name: "Second Brand", handle: "@secondbrand", brandId: "222222222222222222222", thumbnailURL: nil, isSelected: false,
+        name: "Second Brand", handle: "@secondbrand", brandId: "222222222222222222222", thumbnailURL: nil,
         signinURL: URL(string: "https://www.youtube.com/signin?pageid=222222222222222222222&authuser=0&next=%2F")
     )
 
@@ -46,7 +46,7 @@ final class AccountServiceTests {
 
         await services.account.fetchAccounts()
 
-        #expect(services.auth.needsReauth)
+        #expect(services.auth.phase == .signedOut(.sessionLost))
         #expect(!services.account.didCompleteAccountResolution)
     }
 
@@ -127,8 +127,8 @@ final class AccountServiceTests {
         let services = await Self.makeServices(accounts: [primary, Self.brand])
         await services.fetchAndPin()
         let signinURL = try #require(URL(string: "https://www.youtube.com/signin?authuser=0&next=%2F"))
-        let refreshed = UserAccount.from(name: "Renamed User", handle: primary.handle, brandId: nil, thumbnailURL: primary.thumbnailURL, isSelected: true, signinURL: signinURL)
-        services.client.accountsListResponse = AccountsListResponse(googleEmail: "test@example.test", accounts: [refreshed, Self.brand])
+        let refreshed = UserAccount.from(name: "Renamed User", handle: primary.handle, brandId: nil, thumbnailURL: primary.thumbnailURL, signinURL: signinURL)
+        services.client.accountsListResponse = AccountsListResponse(googleEmail: "test@example.test", accounts: [refreshed, Self.brand], selectedAccountID: refreshed.id)
 
         try await services.account.switchAccount(to: primary)
 
@@ -216,17 +216,17 @@ final class AccountServiceTests {
         let contentScope = try #require(services.account.currentAccountScopeID)
         #expect(services.account.currentFavoritesScopeID == nil)
 
-        services.client.accountsListResponse = AccountsListResponse(googleEmail: "owner@example.test", accounts: [Self.primary])
+        services.client.accountsListResponse = AccountsListResponse(googleEmail: "owner@example.test", accounts: [Self.primary], selectedAccountID: Self.primary.id)
         await services.account.fetchAccounts()
         let ownerScope = try #require(services.account.currentFavoritesScopeID)
         #expect(services.account.currentAccountScopeID == contentScope)
 
-        services.client.accountsListResponse = AccountsListResponse(googleEmail: "different@example.test", accounts: [Self.primary])
+        services.client.accountsListResponse = AccountsListResponse(googleEmail: "different@example.test", accounts: [Self.primary], selectedAccountID: Self.primary.id)
         await services.account.fetchAccounts()
         #expect(services.account.currentFavoritesScopeID == nil)
         #expect(services.account.currentAccountScopeID != contentScope)
 
-        services.client.accountsListResponse = AccountsListResponse(googleEmail: "owner@example.test", accounts: [Self.primary])
+        services.client.accountsListResponse = AccountsListResponse(googleEmail: "owner@example.test", accounts: [Self.primary], selectedAccountID: Self.primary.id)
         await services.account.fetchAccounts()
         #expect(services.account.currentFavoritesScopeID == ownerScope)
     }
@@ -249,14 +249,14 @@ final class AccountServiceTests {
         return gate
     }
 
-    static func makeServices(accounts: [UserAccount], email: String? = "test@example.test") async -> Services {
+    static func makeServices(accounts: [UserAccount], email: String? = "test@example.test", selected: String? = "primary") async -> Services {
         UserDefaults.standard.removeObject(forKey: "selectedBrandId")
         let webKit = MockWebKitManager()
         webKit.sapisidValue = "mock-sapisid"
         let auth = AuthService(webKitManager: webKit)
         await auth.checkLoginStatus()
         let client = MockYTMusicClient()
-        client.accountsListResponse = AccountsListResponse(googleEmail: email, accounts: accounts)
+        client.accountsListResponse = AccountsListResponse(googleEmail: email, accounts: accounts, selectedAccountID: selected)
         let account = AccountService(ytMusicClient: client, authService: auth, webKitManager: webKit)
         SongLikeStatusManager.shared.clearCache()
         return Services(account: account, auth: auth, client: client, webKit: webKit)
@@ -275,8 +275,8 @@ extension AccountServiceTests {
         await services.account.fetchAccounts()
         #expect(losses == 0)
         services.client.accountsListResponse = otherProfileSelected
-            ? AccountsListResponse(googleEmail: "test@example.test", accounts: [Self.primary, Self.brand])
-            : AccountsListResponse(googleEmail: "different@example.test", accounts: [Self.brand])
+            ? AccountsListResponse(googleEmail: "test@example.test", accounts: [Self.primary, Self.brand], selectedAccountID: Self.primary.id)
+            : AccountsListResponse(googleEmail: "different@example.test", accounts: [Self.brand], selectedAccountID: nil)
         await services.fetchAndPin()
         #expect(losses == 1 && services.account.verifiedAccountId == Self.brand.id)
         #expect(services.webKit.switchedBrandIds == [Self.brand.brandId, Self.brand.brandId])

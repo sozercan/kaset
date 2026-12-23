@@ -135,8 +135,7 @@ final class YTMusicTransport {
     }
 
     private func canAuthenticate(allowGuest: Bool) -> Bool {
-        self.authService.hasPersonalAccount
-            || (allowGuest && self.authService.state.isLoggedIn && self.authService.isGuestModeEnabled)
+        allowGuest ? self.authService.isSignedIn : self.authService.hasPersonalAccount
     }
 
     private func validate(_ credentials: Credentials) throws {

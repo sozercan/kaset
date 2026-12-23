@@ -57,13 +57,13 @@ struct GuestModePlaybackTests {
             webKit.clearAllDataResult = false
             auth.cancelLoginIfNeeded()
         }
-        try #require(await eventually { auth.loginCleanupRequired })
+        try #require(await eventually { auth.phase == .cleanupRequired(start == .cancelledLogin ? .noSession : .sessionLost) })
         webKit.clearAllDataResult = true
         webKit.waitForInitialCookieRestoreResult = .ready
     }
 
     private func confirmProfile(_ account: UserAccount, with accounts: AccountService) async {
-        self.harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [account])
+        self.harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [account], selectedAccountID: account.signinURL == nil ? account.id : nil)
         await accounts.fetchAccounts()
         await accounts.waitForSessionPin()
         #expect(accounts.verifiedAccountId == (account.signinURL == nil ? nil : account.id))
@@ -118,7 +118,7 @@ struct GuestModePlaybackTests {
         await player.pause()
         player.session.save()
         try #require(player.session.owner == .guest)
-        self.harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [MockUserAccountData.primaryAccount])
+        self.harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [MockUserAccountData.primaryAccount], selectedAccountID: "primary")
         auth.startLogin()
         try #require(await auth.prepareLogin())
         await auth.completeLoginIfReady()
@@ -246,7 +246,7 @@ extension GuestModePlaybackTests {
         let (auth, accounts) = try await self.harness.verifiedPlayback()
         let primary = MockUserAccountData.primaryAccount
         UserDefaults.standard.set(primary.id, forKey: "selectedBrandId")
-        let confirmed = AccountsListResponse(googleEmail: "first@example.test", accounts: [primary])
+        let confirmed = AccountsListResponse(googleEmail: "first@example.test", accounts: [primary], selectedAccountID: primary.id)
         self.harness.client.accountsListResponse = confirmed
         await accounts.fetchAccounts()
         await accounts.waitForSessionPin()
@@ -255,7 +255,7 @@ extension GuestModePlaybackTests {
         await player.playQueue(PlayerHarness.songs("a"), startingAt: 0)
         self.harness.confirm(progress: 15)
         self.harness.web.reset()
-        self.harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [MockUserAccountData.minimalAccount, MockUserAccountData.selectedBrandAccount])
+        self.harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [MockUserAccountData.minimalAccount, MockUserAccountData.selectedBrandAccount], selectedAccountID: MockUserAccountData.selectedBrandAccount.id)
         if lookupFails {
             self.harness.client.shouldThrowError = URLError(.timedOut)
         }
@@ -264,7 +264,7 @@ extension GuestModePlaybackTests {
         } else {
             await auth.exitGuestMode()
         }
-        try #require(await eventually { !accounts.isLoading && (accounts.lastErrorWasFetch || accounts.currentAccount?.isSelected == false) })
+        try #require(await eventually { !accounts.isLoading && (accounts.lastErrorWasFetch || accounts.currentAccount == MockUserAccountData.minimalAccount) })
         await accounts.waitForSessionPin()
         #expect(auth.hasPersonalAccount && player.usesCookieFreeDataStore)
         #expect(!self.harness.web.calls.contains(.rebuild(cookieFree: false)))
@@ -330,7 +330,7 @@ extension GuestModePlaybackTests {
         let video = YouTubePlayerService(playbackController: MockYouTubeWatchPlaybackController())
         AppServices.bindPlayback(auth: auth, accounts: accounts, player: player, youtubePlayer: video)
         let brand = MockUserAccountData.brandAccountWithSigninURL
-        self.harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [brand])
+        self.harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [brand], selectedAccountID: nil)
         webKit.switchErrors = [SessionSwitchError.timedOut]
         await accounts.fetchAccounts()
         await accounts.waitForSessionPin()
@@ -365,7 +365,7 @@ extension GuestModePlaybackTests {
         webKit.cancelLoginResult = false
         webKit.clearAllDataResult = false
         auth.cancelLoginIfNeeded()
-        try #require(await eventually { auth.loginCleanupRequired })
+        try #require(await eventually { auth.phase == .cleanupRequired(.sessionLost) })
         let restored = PlayerService()
         restored.webPlayer = FakeMusicWebPlayer()
         restored.queuePersistenceDefaults = self.harness.defaults

@@ -70,7 +70,7 @@ final class AppIntentsBridge {
     func configureForLaunch(playerService: PlayerService, client: any YTMusicClientProtocol, authService: AuthService) {
         let spotlightIndexer = UITestConfig.isUITestMode || UITestConfig.isRunningUnitTests ? nil : SpotlightLibraryIndexer()
         self.configure(playerService: playerService, client: client, environment: Environment(
-            isAuthInitializing: { authService.state.isInitializing },
+            isAuthInitializing: { authService.phase == .initializing },
             hasPersonalAccount: { authService.hasPersonalAccount },
             isMusicEnabled: { SettingsManager.shared.appExperience.includesMusic },
             transport: { NowPlayingManager.shared.handleAppIntentCommand($0) },

@@ -170,22 +170,23 @@ enum UITestMusicFixtures {
         return configured.isEmpty ? Self.defaultPlaylists() : configured
     }
 
-    static func accounts() -> [UserAccount] {
-        let configured = Self.environmentArray(UITestConfig.mockAccountsKey).compactMap { account -> UserAccount? in
-            guard let id = account["id"].string, let name = account["name"].string, let isSelected = account["isSelected"].bool else {
-                return nil
-            }
+    static func accountsList() -> AccountsListResponse {
+        let configured = Self.environmentArray(UITestConfig.mockAccountsKey)
+        let selected = configured.first { $0["isSelected"].bool == true }?["id"].string
+        let accounts = configured.compactMap { account -> UserAccount? in
+            guard let id = account["id"].string, let name = account["name"].string else { return nil }
             return UserAccount(
                 id: id,
                 name: name,
                 handle: account["handle"].string,
                 brandId: account["brandId"].string,
-                thumbnailURL: account["thumbnailURL"].string.flatMap(URL.init(string:)),
-                isSelected: isSelected
+                thumbnailURL: account["thumbnailURL"].string.flatMap(URL.init(string:))
             )
         }
-        let primary = UserAccount(id: "primary", name: "Test User", handle: "@testuser", brandId: nil, thumbnailURL: nil, isSelected: true)
-        return configured.isEmpty ? [primary] : configured
+        let primary = UserAccount(id: "primary", name: "Test User", handle: "@testuser", brandId: nil, thumbnailURL: nil)
+        return AccountsListResponse(
+            googleEmail: "test@example.com", accounts: accounts.isEmpty ? [primary] : accounts, selectedAccountID: accounts.isEmpty ? primary.id : selected
+        )
     }
 
     static func libraryAlbums() -> [Album] {

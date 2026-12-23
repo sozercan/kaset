@@ -243,7 +243,7 @@ extension PlaybackSessionStoreTests {
         webKit.invalidateResult = true
         webKit.clearAllDataResult = false
         #expect(await auth.signOut() == false)
-        #expect(auth.loginCleanupRequired)
+        #expect(auth.phase == .cleanupRequired(.byUser))
         #expect(video.currentVideo == nil)
         #expect(video.watchRequest == nil)
         #expect(player.queue.isEmpty)
@@ -300,9 +300,9 @@ extension PlaybackSessionStoreTests {
             webKit.cancelLoginResult = false
             webKit.clearAllDataResult = false
             auth.cancelLoginIfNeeded()
-            try #require(await eventually { auth.loginCleanupRequired })
+            try #require(await eventually { auth.phase == .cleanupRequired(.sessionLost) })
         } else {
-            self.harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [MockUserAccountData.primaryAccount])
+            self.harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [MockUserAccountData.primaryAccount], selectedAccountID: "primary")
             await auth.completeLoginIfReady()
             try #require(await eventually { accounts.currentAccount != nil && auth.playbackDataStore == .shared })
         }

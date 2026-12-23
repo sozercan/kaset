@@ -13,10 +13,12 @@ struct AccountSelection {
 
     private var snapshot = Snapshot.unresolved
     private var scopes: AccountScopes
+    private var reportedAccountID: String?
     var browserIdentity = BrowserIdentity.unconfirmed
 
     init(defaults: UserDefaults?) {
-        self.scopes = AccountScopes(defaults: defaults)
+        let standard: UserDefaults? = UITestConfig.isUITestMode || UITestConfig.isRunningUnitTests ? nil : .standard
+        self.scopes = AccountScopes(defaults: defaults ?? standard)
     }
 
     var accounts: [UserAccount] {
@@ -97,7 +99,7 @@ struct AccountSelection {
 
     private func localDataOwner(for auth: AuthService) -> LocalDataOwner {
         switch auth.settled {
-        case .initializing, .signingIn, .restoreUnavailable, .cleanupRequired(reauth: true), .signedOut(reauth: true):
+        case .initializing, .signingIn, .restoreUnavailable, .cleanupRequired(.sessionLost), .signedOut(.sessionLost):
             return .unknown
         case .cleanupRequired, .signedOut, .signedIn(_, guest: true):
             return .guest
@@ -136,7 +138,7 @@ struct AccountSelection {
 
     func fallbackAccount(in response: AccountsListResponse) -> UserAccount? {
         let preferred = self.preferredAccount(in: response)
-        return preferred?.isSelected == true ? preferred : response.accounts.first(where: \.isPrimary) ?? preferred
+        return preferred != nil && preferred?.id == response.selectedAccountID ? preferred : response.accounts.first(where: \.isPrimary) ?? preferred
     }
 
     func requiresBoundary(for response: AccountsListResponse, sapisid: String?, next: UserAccount?) -> Bool {
@@ -145,7 +147,16 @@ struct AccountSelection {
 
     mutating func load(_ response: AccountsListResponse, identity: UInt64, sapisid: String?, selecting account: UserAccount?) {
         self.scopes.update(from: response, sapisid: sapisid)
+        self.record(response)
         self.snapshot = .loaded(identity: identity, accounts: response.accounts, current: account)
+    }
+
+    mutating func record(_ response: AccountsListResponse) {
+        self.reportedAccountID = response.selectedAccountID
+    }
+
+    func isReported(_ account: UserAccount?) -> Bool {
+        account != nil && account?.id == self.reportedAccountID
     }
 
     mutating func markFailed() {
@@ -165,6 +176,7 @@ struct AccountSelection {
 
     mutating func reset() {
         self.snapshot = .unresolved
+        self.reportedAccountID = nil
         self.browserIdentity = .unconfirmed
         self.scopes.reset()
     }

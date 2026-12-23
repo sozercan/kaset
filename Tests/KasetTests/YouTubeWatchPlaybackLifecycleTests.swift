@@ -133,8 +133,8 @@ struct YouTubeWatchPlaybackLifecycleTests {
         let (_, accounts) = try await harness.verifiedPlayback(webKit: webKit, video: self.player)
         let brand = MockUserAccountData.brandAccountWithSigninURL
         UserDefaults.standard.set(brand.id, forKey: "selectedBrandId")
-        let primary = UserAccount.from(name: "Primary", handle: nil, brandId: nil, thumbnailURL: nil, isSelected: true, signinURL: URL(string: "https://example.com/primary"))
-        harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [primary, brand])
+        let primary = UserAccount.from(name: "Primary", handle: nil, brandId: nil, thumbnailURL: nil, signinURL: URL(string: "https://example.com/primary"))
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [primary, brand], selectedAccountID: primary.id)
         if fallback {
             webKit.switchErrors = [SessionSwitchError.timedOut]
         }
@@ -167,19 +167,19 @@ struct YouTubeWatchPlaybackLifecycleTests {
         let brand = MockUserAccountData.brandAccountWithSigninURL
         let primary = MockUserAccountData.primaryAccount
         UserDefaults.standard.set(brand.id, forKey: "selectedBrandId")
-        harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [brand, MockUserAccountData.minimalAccount])
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [brand, MockUserAccountData.minimalAccount], selectedAccountID: nil)
         await accounts.fetchAccounts()
         await accounts.waitForSessionPin()
         let (gate, skip) = try await self.pendingSkip()
-        let expired = UserAccount.from(name: "Primary", handle: nil, brandId: nil, thumbnailURL: nil, isSelected: true, signinURL: URL(string: "https://example.com/primary"))
+        let expired = UserAccount.from(name: "Primary", handle: nil, brandId: nil, thumbnailURL: nil, signinURL: URL(string: "https://example.com/primary"))
         let profiles = reason == .missingBrand ? [primary] : [reason == .failedPrimary ? expired : primary, brand]
-        harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: profiles)
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: profiles, selectedAccountID: primary.id)
         webKit.switchErrors = [SessionSwitchError.timedOut, SessionSwitchError.timedOut]
         webKit.switchGate = { @MainActor in
             let email = reason == .changedOwner ? "second@example.test" : "first@example.test"
             let refreshed = reason == .unconfirmed ? MockUserAccountData.minimalAccount : primary
             let profiles = reason == .missingPrimary ? [MockUserAccountData.selectedBrandAccount, brand] : [refreshed]
-            harness.client.accountsListResponse = AccountsListResponse(googleEmail: email, accounts: profiles)
+            harness.client.accountsListResponse = AccountsListResponse(googleEmail: email, accounts: profiles, selectedAccountID: reason == .unconfirmed ? nil : profiles.first?.id)
         }
         await accounts.fetchAccounts()
         await accounts.waitForSessionPin()
@@ -207,9 +207,9 @@ struct YouTubeWatchPlaybackLifecycleTests {
         let webKit = MockWebKitManager()
         let (auth, accounts) = try await harness.verifiedPlayback(webKit: webKit, video: self.player)
         let brand = MockUserAccountData.brandAccountWithSigninURL
-        let primary = UserAccount.from(name: "Primary", handle: nil, brandId: nil, thumbnailURL: nil, isSelected: false, signinURL: URL(string: "https://example.com/primary"))
+        let primary = UserAccount.from(name: "Primary", handle: nil, brandId: nil, thumbnailURL: nil, signinURL: URL(string: "https://example.com/primary"))
         UserDefaults.standard.set(brand.id, forKey: "selectedBrandId")
-        harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [brand, primary])
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [brand, primary], selectedAccountID: nil)
         await accounts.fetchAccounts()
         await accounts.waitForSessionPin()
         if change == .guest {
@@ -223,7 +223,7 @@ struct YouTubeWatchPlaybackLifecycleTests {
         if change != .owner {
             try await accounts.switchAccount(to: primary)
         } else {
-            harness.client.accountsListResponse = AccountsListResponse(googleEmail: "second@example.test", accounts: [brand, primary])
+            harness.client.accountsListResponse = AccountsListResponse(googleEmail: "second@example.test", accounts: [brand, primary], selectedAccountID: nil)
             await accounts.fetchAccounts()
             await accounts.waitForSessionPin()
         }
@@ -250,14 +250,14 @@ struct YouTubeWatchPlaybackLifecycleTests {
         let primary = MockUserAccountData.minimalAccount
         let saved = UserDefaults.standard.string(forKey: "selectedBrandId")
         defer { UserDefaults.standard.set(saved, forKey: "selectedBrandId") }
-        harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [primary])
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [primary], selectedAccountID: nil)
         await accounts.fetchAccounts()
         await accounts.waitForSessionPin()
         let scope = try #require(accounts.currentAccountScopeID)
         let (gate, skip) = try await self.pendingSkip()
         let url = verification == .browser ? nil : URL(string: "https://example.com/primary")
-        let selected = UserAccount.from(name: "Primary", handle: nil, brandId: nil, thumbnailURL: nil, isSelected: true, signinURL: url)
-        harness.client.accountsListResponse = AccountsListResponse(googleEmail: sameOwner ? "first@example.test" : "second@example.test", accounts: [selected])
+        let selected = UserAccount.from(name: "Primary", handle: nil, brandId: nil, thumbnailURL: nil, signinURL: url)
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: sameOwner ? "first@example.test" : "second@example.test", accounts: [selected], selectedAccountID: selected.id)
         if verification == .recovery {
             webKit.switchErrors = [SessionSwitchError.timedOut]
             await #expect(throws: SessionSwitchError.self) { try await accounts.switchAccount(to: primary) }

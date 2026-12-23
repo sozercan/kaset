@@ -26,7 +26,7 @@ struct ChannelResolutionTests {
         }
 
         func respond(as email: String?, accounts: [UserAccount] = [MockUserAccountData.primaryAccount]) {
-            self.harness.client.accountsListResponse = AccountsListResponse(googleEmail: email, accounts: accounts)
+            self.harness.client.accountsListResponse = AccountsListResponse(googleEmail: email, accounts: accounts, selectedAccountID: "primary")
         }
 
         func resolve() async {

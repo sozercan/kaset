@@ -8,12 +8,10 @@ struct SidebarProfileView: View {
 
     var body: some View {
         Group {
-            if self.authService.hasPersonalAccount {
-                self.loggedInContent
-            } else if self.authService.state.isLoggedIn {
-                self.loggedInGuestContent
-            } else {
-                self.loggedOutContent
+            switch self.authService.phase {
+            case .signedIn(_, guest: false): self.loggedInContent
+            case .signedIn(_, guest: true): self.loggedInGuestContent
+            case .initializing, .restoreUnavailable, .cleanupRequired, .signedOut, .signingIn: self.loggedOutContent
             }
         }
         .padding(.bottom, SidebarMetrics.gap)
@@ -29,7 +27,7 @@ struct SidebarProfileView: View {
                 SidebarProfileLabel(
                     title: account.name,
                     subtitle: account.handle,
-                    showsSwitcher: self.accountService.hasBrandAccounts || self.authService.state.isLoggedIn
+                    showsSwitcher: true
                 ) { size in
                     self.avatarView(for: account, size: size)
                 }
