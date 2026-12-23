@@ -29,6 +29,14 @@ struct NativeAirPlayTests {
         player?.value(forKey: "outputContext") as? NSObject
     }
 
+    private func fallBackFromSpeaker() async throws {
+        await self.player.play(videoId: "a")
+        try #require(await eventually(timeout: .seconds(5)) { self.player.isPlaying })
+        try self.connect()
+        self.player.transport.fallbackToWeb(.stalled)
+        self.harness.confirm(playing: false)
+    }
+
     private func connect() throws {
         try #require(self.player.nativeAirPlay.prepareContext())
         self.setConnected(true)
@@ -167,11 +175,7 @@ struct NativeAirPlayTests {
     @Test("Later web playback asks for a speaker until the listener plays on the Mac", arguments: [true, false])
     func laterWebPlayback(playsLocally: Bool) async throws {
         defer { self.harness.tearDown(removing: self.url) }
-        await self.player.play(videoId: "a")
-        try #require(await eventually(timeout: .seconds(5)) { self.player.isPlaying })
-        try self.connect()
-        self.player.transport.fallbackToWeb(.stalled)
-        self.harness.confirm(playing: false)
+        try await self.fallBackFromSpeaker()
         if playsLocally {
             await self.player.resume()
             self.harness.confirm(playing: true)
@@ -184,11 +188,7 @@ struct NativeAirPlayTests {
     @Test("Pausing while the web picker is open keeps the song paused")
     func pauseDuringPicker() async throws {
         defer { self.harness.tearDown(removing: self.url) }
-        await self.player.play(videoId: "a")
-        try #require(await eventually(timeout: .seconds(5)) { self.player.isPlaying })
-        try self.connect()
-        self.player.transport.fallbackToWeb(.stalled)
-        self.harness.confirm(playing: false)
+        try await self.fallBackFromSpeaker()
         await self.player.pause()
         self.player.webSync.handle(.airPlay(isConnected: true))
         #expect(!self.player.binding.wantsPlayback)
@@ -198,11 +198,7 @@ struct NativeAirPlayTests {
     @Test("A disconnection is still confirmed after moving to another web track")
     func disconnectAcrossWebTracks() async throws {
         defer { self.harness.tearDown(removing: self.url) }
-        await self.player.play(videoId: "a")
-        try #require(await eventually(timeout: .seconds(5)) { self.player.isPlaying })
-        try self.connect()
-        self.player.transport.fallbackToWeb(.stalled)
-        self.harness.confirm(playing: false)
+        try await self.fallBackFromSpeaker()
         self.player.nativeAirPlay.disconnectGrace = .milliseconds(50)
         self.player.webSync.handle(.airPlay(isConnected: true))
         self.player.webSync.handle(.airPlay(isConnected: false))
@@ -213,14 +209,14 @@ struct NativeAirPlayTests {
         #expect(await eventually { !self.player.nativeAirPlay.isConnected })
     }
 
-    @Test("Losing a web speaker does not count as choosing the Mac")
-    func webSpeakerLost() async throws {
+    @Test("Losing a web speaker does not count as choosing the Mac", arguments: [true, false])
+    func webSpeakerLost(playedLocallyFirst: Bool) async throws {
         defer { self.harness.tearDown(removing: self.url) }
-        await self.player.play(videoId: "a")
-        try #require(await eventually(timeout: .seconds(5)) { self.player.isPlaying })
-        try self.connect()
-        self.player.transport.fallbackToWeb(.stalled)
-        self.harness.confirm(playing: false)
+        try await self.fallBackFromSpeaker()
+        if playedLocallyFirst {
+            await self.player.resume()
+            self.harness.confirm(playing: true)
+        }
         self.player.webSync.handle(.airPlay(isConnected: true))
         self.harness.confirm(playing: true)
         self.player.webSync.handle(.airPlay(isConnected: false))

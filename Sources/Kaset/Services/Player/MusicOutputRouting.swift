@@ -47,6 +47,7 @@ extension PlayerService {
     func webAirPlayChanged(isConnected: Bool) {
         if isConnected {
             self.nativeAirPlay.keepRoute()
+            self.nativeAirPlay.keepsWebOutput = false
         } else if self.isAirPlayConnected {
             self.confirmWebDisconnect()
         }
