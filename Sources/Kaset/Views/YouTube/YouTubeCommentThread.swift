@@ -5,7 +5,7 @@ struct YouTubeCommentThread: View {
     let comments: YouTubeCommentsModel
     let videoDuration: TimeInterval?
     let allowsActions: Bool
-    let replyAuthor: (name: String, avatarURL: URL?)?
+    let author: YouTubeCommentAuthor
 
     @State private var showsReplies = false
     @State private var replyTarget: YouTubeComment?
@@ -88,7 +88,7 @@ struct YouTubeCommentThread: View {
             if self.replyTarget?.id == comment.id {
                 YouTubeCommentReplyField(
                     draft: self.$replyDraft,
-                    avatarURL: self.replyAuthor?.avatarURL,
+                    avatarURL: self.author.avatarURL,
                     isPosting: self.isPostingReply,
                     canPost: self.canPostReply,
                     onCancel: self.cancelReply,
@@ -152,7 +152,7 @@ struct YouTubeCommentThread: View {
                 text: draft,
                 to: target,
                 inThread: self.comment,
-                author: self.replyAuthor
+                author: self.author
             )
             if posted, self.replyTarget?.id == target.id, self.replyDraft == draft {
                 self.cancelReply()

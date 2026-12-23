@@ -348,6 +348,11 @@ Comments come from the watch page's `comment-item-section` continuation
 `comment/create_comment`, like/dislike toggles via
 `comment/perform_comment_action` (like/unlike/dislike/undislike action
 tokens), expandable reply threads, and author → channel navigation.
+A posted comment or reply shows at once as a local copy. The loaded copy
+replaces it: the first new comment with the same text that YouTube marks as
+written by the current user (`author.isCurrentUser`), whatever name or handle
+the account shows. The `comment/create_comment` response is not read, because
+its shape has not been verified.
 Timestamps in comments and replies (`13:45`, `1:02:03`) are links that seek the
 video natively and scroll back to it. `YouTubeCommentTimestamps` finds them in
 the comment text, skipping clock times such as `5:30pm` and, when the video's
@@ -419,9 +424,8 @@ the native scrubber is disabled; YouTube Premium accounts see no ads.
 - Watch-page DOM selectors (`#movie_player`, autonav toggle) can shift;
   the extraction enforcement loop and `api-explorer --youtube` are the
   debugging tools of choice.
-- Reply posting and comment sorting controls are intentionally minimal; the
-  current watch page supports loading top-level comments, posting a top-level
-  comment, and optimistic like/dislike toggles.
+- Comment controls are intentionally minimal: there is no sorting, editing or
+  deleting.
 
 Chapter markers are available from the same `next` watch-page response for
 videos that expose chapters. The stable watch-page path observed on

@@ -131,9 +131,9 @@ struct YouTubeWatchView: View {
                 comments: self.viewModel.comments,
                 videoDuration: self.videoDuration,
                 hasPersonalAccount: self.authService.hasPersonalAccount,
-                replyAuthor: self.accountService.currentAccount.map { account in
-                    (name: account.handle ?? account.name, avatarURL: account.thumbnailURL)
-                }
+                author: self.accountService.currentAccount.map { account in
+                    YouTubeCommentAuthor(name: account.handle ?? account.name, avatarURL: account.thumbnailURL)
+                } ?? YouTubeCommentAuthor()
             )
             .environment(\.openURL, OpenURLAction { self.openCommentLink($0) })
         }

@@ -194,7 +194,7 @@ struct YouTubeParserTests {
             "frameworkUpdates": ["entityBatchUpdate": ["mutations": [
                 ["entityKey": "key-c1", "payload": ["commentEntityPayload": [
                     "properties": ["commentId": "c1", "content": ["content": "Nice video"], "publishedTime": "2 days ago"],
-                    "author": ["displayName": "@someone", "channelId": "UCauthor"],
+                    "author": ["displayName": "@someone", "channelId": "UCauthor", "isCurrentUser": true],
                     "toolbar": ["likeCountNotliked": "42"],
                 ]]],
                 ["entityKey": "key-s1", "payload": ["engagementToolbarSurfaceEntityPayload": [
@@ -217,6 +217,7 @@ struct YouTubeParserTests {
         #expect(comment.publishedText == "2 days ago")
         #expect(comment.likeCountText == "42")
         #expect(comment.authorChannelId == "UCauthor")
+        #expect(comment.isMine)
         #expect(comment.actions.like == "like-token")
         #expect(comment.actions.dislike == "dislike-token")
         #expect(comment.repliesContinuation == "replies-token")
