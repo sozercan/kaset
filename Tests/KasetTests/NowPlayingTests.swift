@@ -133,6 +133,15 @@ struct NowPlayingTests {
         #expect(self.player.playID != second)
     }
 
+    @Test("Only albums with a page are linked")
+    func linkedAlbum() {
+        var song = TestFixtures.makeSong()
+        for (id, isLinked) in [(AlbumID("MPREb_1"), true), ("OLAK5uy_1", true), ("inline:album:Unknown", false)] {
+            song.album = TestFixtures.makeAlbum(id: id)
+            #expect((NowPlayingLinks(track: song).album != nil) == isLinked)
+        }
+    }
+
     @Test("A podcast credit is not looked up as an artist")
     func episodeCreditIsNotSearched() async {
         var episode = podcastEpisode

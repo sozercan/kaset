@@ -80,7 +80,8 @@ enum YouTubeFeedParser {
         let playlist = YouTubePlaylist(
             source: .playlist(reference),
             title: title ?? reference.playlistId,
-            videoCountText: YouTubeItemParser.text(header["playlistHeaderRenderer"]["numVideosText"]),
+            videoCountText: YouTubeItemParser.text(json["sidebar"].first("playlistSidebarPrimaryInfoRenderer")?["stats"][0] ?? .null)
+                ?? YouTubeItemParser.text(header["playlistHeaderRenderer"]["numVideosText"]),
             thumbnailURL: videos.first?.thumbnailURL
         )
         return YouTubePlaylistDetail(playlist: playlist, videos: videos)

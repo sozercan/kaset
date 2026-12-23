@@ -143,12 +143,27 @@ struct CommandExecutor {
     }
 
     private func shuffleLikedSongs(intent: MusicPlaybackIntent, ownership: Ownership) async -> Outcome {
-        let response = try? await self.client.getCollection(.playlist(.likedMusic))
+        let songs = await self.likedSongs()
         guard self.isCurrent(ownership) else { return .ignored }
-        let songs = (response?.detail.tracks ?? []).filter(\.isPlayable)
         guard !songs.isEmpty else { return .failed(String(localized: "Couldn't load your liked songs")) }
         await self.playerService.playQueue(songs.shuffled(), startingAt: 0, deferringSmartShuffleFill: false, intent: intent)
         return self.isCurrent(ownership) ? .done("Shuffling your liked songs") : .ignored
+    }
+
+    private func likedSongs() async -> [Song] {
+        guard let response = try? await self.client.getCollection(.playlist(.likedMusic)) else { return [] }
+        let requiresAuth = response.detail.collection.requiresPersonalAccountForContinuations
+        var songs = response.detail.tracks
+        var token = response.continuationToken
+        var seenTokens: Set<String> = []
+        while let current = token, seenTokens.insert(current).inserted, !Task.isCancelled,
+              let page = try? await self.client.getPlaylistContinuation(token: current, requiresAuth: requiresAuth)
+        {
+            songs += page.entries.map(\.song)
+            token = page.continuationToken
+        }
+        var seenVideos: Set<String> = []
+        return songs.filter { $0.isPlayable && seenVideos.insert($0.videoId).inserted }
     }
 
     private func enqueue(_ songs: [Song], label: String?, ownership: Ownership) async -> Outcome {

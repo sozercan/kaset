@@ -63,7 +63,7 @@ struct PlaylistDetailHeader: View {
     @ViewBuilder
     private var authorView: some View {
         let isAlbum = self.detail.collection.album != nil
-        let artists = self.detail.collection.artists.first.map { [$0] } ?? self.detail.tracks.flatMap(\.artists).unique
+        let artists = self.detail.credits
         let separatorStyle = isAlbum ? AnyShapeStyle(.artworkAccent) : AnyShapeStyle(.artworkSecondary)
         if !artists.isEmpty {
             HStack(spacing: 0) {

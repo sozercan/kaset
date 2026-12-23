@@ -117,12 +117,12 @@ struct PlaylistDetailView: View {
     @ViewBuilder
     private func trackRows(_ detail: TrackCollectionDetail) -> some View {
         let isAlbum = detail.collection.album != nil
-        let author = detail.collection.artists.first
-        let albumArtists = isAlbum && author?.linkID != nil ? [author?.name].compactMap(\.self) : []
+        let credits = detail.collection.artists
+        let albumArtists = isAlbum ? credits.filter { $0.linkID != nil }.map(\.name) : []
         let canRemove = !self.viewModel.isRemovingTrack && detail.collection.canDelete
         ForEach(Array(detail.entries.enumerated()), id: \.offset) { index, entry in
             let track = entry.song
-            let artists = track.artists.isEmpty ? [author].compactMap(\.self) : track.artists.unique
+            let artists = track.artists.isEmpty ? credits : track.artists.unique
             let names = artists.map(\.name)
             let play = { self.playAndLoadFullPlaylist(detail, startingAt: index) }
             VStack(spacing: 0) {

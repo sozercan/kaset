@@ -77,5 +77,13 @@ struct YouTubeLocalizedFactsTests {
             ["header": ["playlistHeaderRenderer": ["numVideosText": ["runs": [["text": "124"], ["text": " 本の動画"]]]]]], reference: .list(id: "PL1")
         )
         #expect(playlist.playlist.videoCountText == "124 本の動画")
+
+        let modern = YouTubeFeedParser.playlist([
+            "header": ["pageHeaderRenderer": ["pageTitle": "再生リスト"]],
+            "sidebar": ["playlistSidebarRenderer": ["items": [["playlistSidebarPrimaryInfoRenderer": ["stats": [
+                ["runs": [["text": "182"], ["text": " 本の動画"]]], ["simpleText": "1,045,685,495回視聴"],
+            ]]]]]],
+        ], reference: .list(id: "PL1"))
+        #expect(modern.playlist.videoCountText == "182 本の動画")
     }
 }

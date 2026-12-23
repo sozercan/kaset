@@ -124,6 +124,24 @@ struct CommandExecutorTests {
         #expect(!player.shuffleEnabled)
     }
 
+    @Test("Shuffling my likes includes the songs beyond the first page")
+    func shuffleAllLikes() async {
+        let client = MockYTMusicClient()
+        let player = MockPlayerService()
+        client.playlists.playlistDetails["LM"] = TrackCollectionDetail(collection: .playlist(LikedMusicPlaylist.playlist), entries: Self.queue.map { PlaylistEntry($0) })
+        client.playlists.playlistContinuationTracks["LM"] = [[Self.song("Four", "song-4"), Self.queue[0]], [Self.song("Five", "song-5")]]
+
+        _ = await CommandExecutor(client: client, playerService: player).execute(.shuffleLikedSongs, reservation: player.reserveMusicPlaybackIntent())
+
+        #expect(player.queue.map(\.videoId).sorted() == ["song-1", "song-2", "song-3", "song-4", "song-5"])
+        #expect(client.playlists.getPlaylistContinuationRequiresAuthFlags == [true, true])
+    }
+
+    @Test("Favorites are not liked songs", arguments: ["shuffle my favorites", "shuffle my favourites"])
+    func favoritesAreNotLikes(command: String) {
+        #expect(CommandIntentParser.fallbackIntent(for: command) == .control(.toggleShuffle))
+    }
+
     @Test("A cancelled command cannot claim or exercise playback ownership")
     func cancelledCommandCannotClaimPlayback() async {
         let player = MockPlayerService()

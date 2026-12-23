@@ -41,6 +41,17 @@ struct ModelTests {
         #expect(detail.trackCountDisplay == "2 songs")
     }
 
+    @Test("A collection is credited to all of its artists, or to those of its tracks when it names none")
+    func collectionCredits() {
+        let both = [Credit.artist(Artist(id: "UC1", name: "First")), .artist(Artist(id: "UC2", name: "Second"))]
+        var album = TestFixtures.makeAlbum()
+        album.artists = both
+        let entries = TestFixtures.makeSongs(count: 2).map { PlaylistEntry($0) }
+        #expect(TrackCollectionDetail(collection: .album(album), entries: entries).credits == both)
+        album.artists = []
+        #expect(TrackCollectionDetail(collection: .album(album), entries: entries).credits.map(\.name) == ["Artist 0", "Artist 1"])
+    }
+
     @Test("Album artists join for display and are empty when unknown")
     func albumArtistsDisplay() {
         let artists = [Credit.text("Artist A"), .text("Artist B")]

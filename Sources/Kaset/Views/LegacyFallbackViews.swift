@@ -54,8 +54,8 @@ struct SimplePlaylistDetailView: View {
             Self.artwork(detail.collection.thumbnailURL, size: 220, radius: 8)
             VStack(alignment: .leading, spacing: 8) {
                 Text(detail.collection.displayTitle).font(.largeTitle.bold())
-                if let author = detail.collection.artists.first?.name {
-                    Text(author).foregroundStyle(.artworkSecondary)
+                if !detail.collection.artists.isEmpty {
+                    Text(detail.collection.artists.displayText).foregroundStyle(.artworkSecondary)
                 }
                 Text(detail.trackCountDisplay).font(.subheadline).foregroundStyle(.artworkSecondary)
                 HStack(spacing: 10) {

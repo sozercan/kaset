@@ -3,6 +3,15 @@ import SwiftUI
 enum MusicRoute: Hashable {
     case item(NavigationItem)
     case pinned(SidebarPinnedItem)
+
+    @MainActor
+    func available(in pins: SidebarPinnedItemsManager) -> MusicRoute {
+        if case let .pinned(item) = self, !pins.isPinned(item) {
+            .item(.home)
+        } else {
+            self
+        }
+    }
 }
 
 enum MainWindowSheet: Identifiable {

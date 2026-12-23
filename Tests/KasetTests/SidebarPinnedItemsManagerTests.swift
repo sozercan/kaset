@@ -66,6 +66,17 @@ struct SidebarPinnedItemsManagerTests {
         #expect(manager.items.map(\.contentId) == ["PL1"])
     }
 
+    @Test("Another channel's pinned page is left when that channel has not pinned it")
+    func pinnedPageOfAnotherOwner() {
+        let manager = self.manager(.channel("first"))
+        manager.add(self.playlist("PL1"))
+        let route = MusicRoute.pinned(self.playlist("PL1"))
+        #expect(route.available(in: manager) == route)
+        manager.activate(.channel("second"), adoptsUnowned: false)
+        #expect(route.available(in: manager) == .item(.home))
+        #expect(MusicRoute.item(.library).available(in: manager) == .item(.library))
+    }
+
     @Test("Pins cannot be edited while their owner is unknown")
     func unknownOwnerIsReadOnly() {
         let manager = self.manager(.unknown)
@@ -88,16 +99,18 @@ struct SidebarPinnedItemsManagerTests {
     func adoptOlderPins() throws {
         let older = self.directory.appendingPathComponent("sidebar-pins.json")
         try FileManager.default.createDirectory(at: self.directory, withIntermediateDirectories: true)
-        try JSONEncoder().encode([self.playlist("VLPL1"), self.playlist("VLPL2")]).write(to: older)
+        try FileManager.default.copyItem(at: #require(Bundle.module.url(forResource: "sidebar_pins_unowned", withExtension: "json")), to: older)
 
         #expect(self.manager(.channel("ineligible")).items.isEmpty)
         #expect(FileManager.default.fileExists(atPath: older.path))
 
         let first = self.manager(.channel("first"), adoptsUnowned: true)
-        #expect(first.items.map(\.contentId) == ["PL1", "PL2"])
+        #expect(first.items.map(\.contentId) == ["PL1", "PL2", "MPREb_album"])
+        #expect(first.items.map(\.title) == ["Evening Mix", "Road Trip", "First Album"])
+        #expect(first.items.map(\.subtitle) == ["Someone", "Owner", "Artist"])
         first.remove(contentId: "PL1")
         #expect(self.manager(.channel("second"), adoptsUnowned: true).items.isEmpty)
-        #expect(self.manager(.channel("first"), adoptsUnowned: true).items.map(\.contentId) == ["PL2"])
+        #expect(self.manager(.channel("first"), adoptsUnowned: true).items.map(\.contentId) == ["PL2", "MPREb_album"])
     }
 
     @Test("Unreadable pins are kept on disk instead of being overwritten")

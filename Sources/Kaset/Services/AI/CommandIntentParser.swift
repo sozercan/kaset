@@ -12,7 +12,7 @@ enum CommandIntentParser {
         (.shuffleQueue, ["shuffle queue", "shuffle my queue", "shuffle the queue"]),
     ].flatMap { control, phrases in phrases.map { ($0, control) } })
 
-    private static let likedSongsWords: Set<String> = ["likes", "liked", "library", "favorites", "favourites"]
+    private static let likedSongsWords: Set<String> = ["likes", "liked", "library"]
     private static let queueInspectionPrefixes = ["describe", "how many", "list", "show", "tell me", "what", "what is", "what s", "whats"]
     private static let upcomingPrefixes = ["show me what", "tell me what", "what", "what is", "what s", "whats"]
     private static let upcomingSuffixes = ["coming up", "playing next", "up next"]

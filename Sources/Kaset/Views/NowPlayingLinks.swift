@@ -32,7 +32,7 @@ struct NowPlayingLinks: Equatable {
         if let title = track.album?.title,
            let response = try? await client.search("\(title) \(artistName)", filter: .albums),
            let album = response.albums.first(where: { album in
-               Self.matches(album.title, title) && album.artists.contains { Self.matches($0.name, artistName) }
+               album.id.isBrowsable && Self.matches(album.title, title) && album.artists.contains { Self.matches($0.name, artistName) }
            })
         {
             return album
@@ -59,7 +59,7 @@ struct NowPlayingLinks: Equatable {
 
 extension Song {
     var linkedAlbum: Album? {
-        guard var album else { return nil }
+        guard var album, album.id.isBrowsable else { return nil }
         album.thumbnailURL = album.thumbnailURL ?? self.thumbnailURL
         return album
     }

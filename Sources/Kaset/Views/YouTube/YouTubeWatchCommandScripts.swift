@@ -73,7 +73,8 @@ enum YouTubeWatchCommandScripts {
             if (!response) { return null; }
             const renderer = response.captions && response.captions.playerCaptionsTracklistRenderer;
             return ((renderer && renderer.captionTracks) || []).map(function(track) {
-                return { vss_id: track.vssId, languageCode: track.languageCode, languageName: text(track.name), displayName: text(track.name) };
+                const name = text(track.name);
+                return { vss_id: track.vssId, languageCode: track.languageCode, languageName: name, displayName: name, kind: track.kind || '' };
             });
         }
         function caption(track) {

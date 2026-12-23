@@ -29,6 +29,9 @@ struct SessionLifecycle: ViewModifier {
         content
             .modifier(LibrarySync(model: self.model))
             .onChange(of: self.auth.phase) { self.authChanged(from: $0, to: $1) }
+            .onChange(of: SidebarPinnedItemsManager.shared.owner) {
+                self.model.musicRoute = self.model.musicRoute?.available(in: .shared)
+            }
             .onChange(of: self.accounts.currentAccountScopeID) { self.accountScopeChanged(from: $0, to: $1) }
             .onChange(of: self.settings.appExperience) { old, new in
                 if !old.includesMusic, new.includesMusic {

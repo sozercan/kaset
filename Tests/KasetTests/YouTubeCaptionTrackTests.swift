@@ -71,6 +71,15 @@ struct YouTubeCaptionTrackTests {
         #expect(context.evaluateScript("selected.displayName").toString() == track.displayName)
     }
 
+    @Test("An automatic track chosen before the player loads its list is still marked automatic")
+    func selectAutomaticBeforeLoading() throws {
+        let context = try Self.context()
+        let track = try #require(Self.options(context).captionTracks.first { $0.id == "a.en" })
+        context.evaluateScript(YouTubeWatchCommandScripts.captionTrack(track))
+        #expect(context.evaluateScript("selected.vss_id").toString() == "a.en")
+        #expect(context.evaluateScript("selected.kind").toString() == "asr")
+    }
+
     @Test("The playing track is the listed one, and turning captions off leaves none")
     func active() throws {
         let context = try Self.context(Self.loaded + "activeTrack = loadedTracks[2];")

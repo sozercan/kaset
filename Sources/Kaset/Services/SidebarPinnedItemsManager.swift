@@ -17,7 +17,7 @@ final class SidebarPinnedItemsManager {
     )
 
     private(set) var items: [SidebarPinnedItem] = []
-    private var owner = LocalDataOwner.unknown
+    private(set) var owner = LocalDataOwner.unknown
     private var isWritable: Bool
     private let directory: URL?
 

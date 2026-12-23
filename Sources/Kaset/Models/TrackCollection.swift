@@ -135,6 +135,10 @@ struct TrackCollectionDetail {
         self.entries.map(\.song)
     }
 
+    var credits: [Credit] {
+        self.collection.artists.isEmpty ? self.tracks.flatMap(\.artists).unique : self.collection.artists.unique
+    }
+
     var trackCountDisplay: String {
         let count = self.collection.trackCount ?? self.entries.count
         return count == 1 ? "1 song" : "\(count.formatted()) songs"

@@ -1,0 +1,56 @@
+[
+  {
+    "itemType" : {
+      "playlist" : {
+        "_0" : {
+          "author" : {
+            "id" : "inline:playlist-author:Someone",
+            "name" : "Someone",
+            "profileKind" : "unknown"
+          },
+          "canDelete" : false,
+          "id" : "VLPL1",
+          "thumbnailURL" : "https://example.com/1.jpg",
+          "title" : "Evening Mix",
+          "trackCount" : 12
+        }
+      }
+    }
+  },
+  {
+    "itemType" : {
+      "playlist" : {
+        "_0" : {
+          "author" : {
+            "id" : "UCowner",
+            "name" : "Owner",
+            "profileKind" : "profile"
+          },
+          "canDelete" : true,
+          "description" : "Long drives",
+          "id" : "PL2",
+          "title" : "Road Trip"
+        }
+      }
+    }
+  },
+  {
+    "itemType" : {
+      "album" : {
+        "_0" : {
+          "artists" : [
+            {
+              "id" : "UCartist",
+              "name" : "Artist",
+              "profileKind" : "artist"
+            }
+          ],
+          "id" : "MPREb_album",
+          "title" : "First Album",
+          "trackCount" : 9,
+          "year" : "2020"
+        }
+      }
+    }
+  }
+]
