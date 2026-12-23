@@ -4,16 +4,27 @@ import Foundation
 struct LibraryContentLoader {
     typealias Parser = LibraryContentParser
 
+    private enum FetchedAlbums {
+        case landingFallback
+        case dedicated([Album])
+        case partial([Album])
+    }
+
     let transport: YTMusicTransport
 
     func load() async throws -> Parser.LibraryContent {
         let accountScope = self.transport.cacheScope(authenticated: true)
-        let landing = try await Parser.parseLibraryContent(self.browse(["browseId": "FEmusic_library_landing"]))
-        let playlists = await self.playlists(fallback: landing.playlists)
-        let (albums, albumsSource) = try await self.albums(fallback: landing.albums)
-        let (artists, artistsSource) = await self.artists(fallback: landing.artists)
-        let uploads = try? await Parser.parseUploadedSongsPlaylist(self.browse(["browseId": .string(Playlist.uploadedSongsBrowseID)]))
-        return Parser.LibraryContent(
+        async let landingJSON = self.browse(["browseId": "FEmusic_library_landing"])
+        async let playlistsJSON = self.optionalBrowse(["browseId": "FEmusic_liked_playlists"])
+        async let fetchedAlbums = self.fetchAlbums()
+        async let artistsJSON = self.optionalBrowse(["browseId": "FEmusic_library_corpus_artists", "params": "ggMCCAU="])
+        async let uploads = self.fetchUploads()
+
+        let landing = try await Parser.parseLibraryContent(landingJSON)
+        let (albums, albumsSource) = try await Self.resolveAlbums(fetchedAlbums, fallback: landing.albums)
+        let playlists = await Self.resolvePlaylists(playlistsJSON, fallback: landing.playlists)
+        let (artists, artistsSource) = await Self.resolveArtists(artistsJSON, fallback: landing.artists)
+        return await Parser.LibraryContent(
             playlists: playlists,
             albums: albums,
             artists: artists,
@@ -29,35 +40,53 @@ struct LibraryContentLoader {
         try await self.transport.request("browse", body, ttl: APICache.TTL.library, requiresAuth: requiresAuth)
     }
 
-    private func playlists(fallback: [Playlist]) async -> [Playlist] {
-        guard let json = try? await self.browse(["browseId": "FEmusic_liked_playlists"]) else { return fallback }
+    private func optionalBrowse(_ body: JSON) async -> JSON? {
+        try? await self.browse(body)
+    }
+
+    private func fetchUploads() async -> Playlist? {
+        try? await Parser.parseUploadedSongsPlaylist(self.browse(["browseId": .string(Playlist.uploadedSongsBrowseID)]))
+    }
+
+    private static func resolvePlaylists(_ json: JSON?, fallback: [Playlist]) -> [Playlist] {
+        guard let json else { return fallback }
         let dedicated = Parser.parseLibraryContent(json).playlists
         return dedicated.isEmpty ? fallback : Parser.mergedLibraryPlaylists(dedicated: dedicated, fallback: fallback)
     }
 
-    private func artists(fallback: [Artist]) async -> ([Artist], Parser.LibraryArtistsSource) {
-        let body: JSON = ["browseId": "FEmusic_library_corpus_artists", "params": "ggMCCAU="]
-        let artists = await (try? self.browse(body)).map(Parser.parseLibraryArtists) ?? []
+    private static func resolveArtists(_ json: JSON?, fallback: [Artist]) -> ([Artist], Parser.LibraryArtistsSource) {
+        let artists = json.map(Parser.parseLibraryArtists) ?? []
         return artists.isEmpty ? (fallback, .landingFallback) : (artists, .dedicated)
     }
 
-    private func albums(fallback: [Album]) async throws -> ([Album], Parser.LibraryAlbumsSource) {
+    private func fetchAlbums() async throws -> FetchedAlbums {
         let first: Parser.LibraryAlbumsPage
         do {
             first = try await Parser.parseLibraryAlbumsPage(self.browse(["browseId": "FEmusic_liked_albums"]))
         } catch is CancellationError {
             throw CancellationError()
         } catch {
-            return (fallback, .landingFallback)
+            return .landingFallback
         }
         if !first.isRecognized, first.albums.isEmpty, first.nextPages.isEmpty {
-            return (fallback, .landingFallback)
+            return .landingFallback
         }
         let (albums, complete) = try await self.remainingAlbums(after: first)
-        if complete {
-            return (albums, .dedicated)
+        return complete ? .dedicated(albums) : .partial(albums)
+    }
+
+    private static func resolveAlbums(
+        _ fetched: FetchedAlbums,
+        fallback: [Album]
+    ) -> ([Album], Parser.LibraryAlbumsSource) {
+        switch fetched {
+        case .landingFallback:
+            (fallback, .landingFallback)
+        case let .dedicated(albums):
+            (albums, .dedicated)
+        case let .partial(albums):
+            (albums.isEmpty ? fallback : Parser.mergedLibraryAlbums(dedicated: albums, fallback: fallback), .partial)
         }
-        return (albums.isEmpty ? fallback : Parser.mergedLibraryAlbums(dedicated: albums, fallback: fallback), .partial)
     }
 
     private func remainingAlbums(after first: Parser.LibraryAlbumsPage) async throws -> ([Album], Bool) {

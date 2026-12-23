@@ -75,8 +75,8 @@ final class PlaylistDetailViewModel {
         return self.loadingState == .loaded && self.loaded != nil
     }
 
-    func loadMoreIfNeeded(appearingAt index: Int) {
-        guard self.hasMore, index >= (self.playlistDetail?.tracks.count ?? 0) - 3 else { return }
+    func loadMoreIfNeeded(appearingAt index: Int, of count: Int) {
+        guard self.hasMore, index >= count - 3 else { return }
         Task { await self.loadMore() }
     }
 

@@ -17,6 +17,7 @@ final class PlaybackSessionStore {
     }
 
     var preservesSavedSessionWhileDisabled = false
+    var encodeInBackground: (PersistedPlaybackSession) async -> PersistedPlaybackSession.Encoded? = { await $0.encodedInBackground() }
     private(set) var restoredOwnerScope: String?
     private(set) var hasResolvedStartupOwnership = false
     private(set) var writeCount = 0
@@ -24,6 +25,7 @@ final class PlaybackSessionStore {
     private var suppressNextEmptyPersistence = false
     private var recoveringAsGuest = false
     private var lastSavedSignature: Data?
+    private var pendingSave: Task<Void, Never>?
     private unowned let player: PlayerService
 
     init(player: PlayerService) {
@@ -43,36 +45,61 @@ final class PlaybackSessionStore {
     }
 
     func save(ownerScope override: String? = nil) {
+        self.pendingSave?.cancel()
+        guard let session = self.snapshot(ownerScope: override), let encoded = session.encoded() else { return }
+        self.write(session, encoded)
+    }
+
+    func saveSoon() {
+        self.pendingSave?.cancel()
+        guard let session = self.snapshot(ownerScope: nil) else { return }
+        self.pendingSave = Task { [player = self.player, encode = self.encodeInBackground] in
+            guard let encoded = await encode(session), !Task.isCancelled else { return }
+            player.session.write(session, encoded)
+        }
+    }
+
+    func waitForPendingSave() async {
+        while let task = self.pendingSave {
+            await task.value
+            if self.pendingSave == task {
+                return
+            }
+        }
+    }
+
+    private func snapshot(ownerScope override: String?) -> PersistedPlaybackSession? {
         let player = self.player
         guard !player.playbackQueue.isEmpty || player.currentTrack != nil else {
             self.handleEmptyQueue()
-            return
+            return nil
         }
         self.suppressNextEmptyPersistence = false
         self.preservesSavedSessionWhileDisabled = false
         let (queue, currentID) = self.persistableQueue()
         guard !queue.isEmpty else {
             self.clearSaved()
-            return
+            return nil
         }
         let guest = player.authService?.shouldPersistGuestPlaybackState == true
         let scope = self.preservesRestoredOwnership
             ? self.restoredOwnerScope ?? PersistedPlaybackSession.authenticatedScope
             : override ?? (guest ? PersistedPlaybackSession.guestScope : PersistedPlaybackSession.authenticatedScope)
         let duration = player.duration > 0 ? player.duration : player.currentTrack?.duration ?? 0
-        let session = PersistedPlaybackSession(
+        self.restoredOwnerScope = scope
+        return PersistedPlaybackSession(
             queue: queue, currentID: currentID, clock: (player.progress, duration),
             currentVideoId: player.currentTrack?.videoId, ownerScope: scope, shuffleMode: player.shuffleMode
         )
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys]
-        guard let data = try? encoder.encode(session), let queueData = try? encoder.encode(session.queue), data != self.lastSavedSignature || self.defaults.data(forKey: self.key(Key.session)) == nil else { return }
-        self.defaults.set(queueData, forKey: self.key(Key.queue))
+    }
+
+    private func write(_ session: PersistedPlaybackSession, _ encoded: PersistedPlaybackSession.Encoded) {
+        guard encoded.session != self.lastSavedSignature || self.defaults.data(forKey: self.key(Key.session)) == nil else { return }
+        self.defaults.set(encoded.queue, forKey: self.key(Key.queue))
         self.defaults.set(session.currentIndex, forKey: self.key(Key.queueIndex))
-        self.defaults.set(data, forKey: self.key(Key.session))
-        self.lastSavedSignature = data
+        self.defaults.set(encoded.session, forKey: self.key(Key.session))
+        self.lastSavedSignature = encoded.session
         self.writeCount += 1
-        self.restoredOwnerScope = scope
     }
 
     @discardableResult
@@ -99,6 +126,7 @@ final class PlaybackSessionStore {
     }
 
     func clearSaved() {
+        self.pendingSave?.cancel()
         [Key.queue, Key.queueIndex, Key.session].forEach { self.defaults.removeObject(forKey: self.key($0)) }
         self.restoredOwnerScope = nil
         self.lastSavedSignature = nil

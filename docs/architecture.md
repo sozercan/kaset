@@ -231,7 +231,7 @@ and delegates behavior to one collaborator per responsibility:
 | `MusicQueueLoader` | Mix continuations, radio, Smart Shuffle window |
 | `QueueMetadataEnricher` | Background metadata for queued songs |
 | `CurrentTrackLibrary` | Like/dislike and library membership, serialized per song |
-| `PlaybackSessionStore` | Saves and restores the queue and position |
+| `PlaybackSessionStore` | Saves and restores the queue and position; routine saves encode off the main thread, while quit, sign-out, and account changes save immediately |
 | `PlayerPresentation` | Mini player, full-screen, lyrics, and queue panels |
 
 Every async path checks `MusicPlaybackIntent` or the queue context by identity
