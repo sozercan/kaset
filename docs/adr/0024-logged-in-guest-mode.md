@@ -47,7 +47,7 @@ session, rather than as logout.
   switch succeeds. If the switch fails, Guest Mode remains active and the
   popover stays open for retry.
 - Sidebars and action surfaces use `hasPersonalAccount` instead of raw
-  `state.isLoggedIn` so logged-in Guest Mode does not expose account-only
+  `isSignedIn` so logged-in Guest Mode does not expose account-only
   destinations or mutations that would fail or use personalization.
 
 ## Consequences
@@ -57,12 +57,13 @@ session, rather than as logout.
 - API behavior now has three meaningful modes: signed out, signed in personal,
   and signed-in guest. Code that needs account-backed behavior should use
   `hasPersonalAccount`; code that only needs to know whether cookies exist can
-  still inspect `state.isLoggedIn`.
+  use `isSignedIn`. Mutations also need a resolved channel, `canWrite`
+  ([ADR-0062](0062-acting-principal.md)).
 - Cache invalidation on Guest Mode transitions is intentionally broad. It avoids
   personalized-data leaks at the cost of refetching public/personal surfaces
   after mode switches.
 - Account switch UX becomes explicit: Guest Mode is shown alongside real
   accounts, but account switching itself remains an authenticated operation.
 - Future account-only surfaces should be reviewed for `hasPersonalAccount`
-  gating, not merely `state.isLoggedIn`, to avoid exposing unavailable actions
+  gating, not merely `isSignedIn`, to avoid exposing unavailable actions
   while the user is browsing as guest.

@@ -16,6 +16,22 @@ Kaset's regular YouTube surface: recommendations, search, subscriptions, Shorts,
 
 The coordinator that keeps YouTube Music and regular YouTube from playing over each other. It pauses music when a YouTube video starts, pauses YouTube video when music starts, and lets media-key handling follow whichever source played most recently.
 
+## Principal
+
+Who Kaset acts as right now: nobody, a login whose channel is not known yet, a login whose channel lookup failed, or one channel. Reads may continue while the channel is unknown. Writes need a channel.
+
+## Channel
+
+One YouTube identity of a Google user: the primary channel or a brand channel. Channel IDs are only unique within one Google user, so anything stored per channel also includes the owner.
+
+## Owner
+
+The Google user behind the channels, identified by a local UUID that Kaset links to hashed credentials and email. An owner is proven only after the account list confirms the email. Favorites, sidebar pins, local YouTube searches, and saved queues belong to an owner or to the guest.
+
+## Sign-Out Reason
+
+Why there is no session: none was found, the user signed out, or the session was lost. After a lost session the user's data waits for them to sign back in. Otherwise the user is a guest.
+
 ## Library
 
 The signed-in user's saved YouTube Music collection. Kaset surfaces Music Library content as playlists, saved albums, followed artists, subscribed podcast shows, and uploaded songs. Regular YouTube has separate library-like surfaces such as subscriptions, Watch Later, liked videos, history, and playlists.
