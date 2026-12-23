@@ -71,12 +71,12 @@ final class NativeAirPlay {
     func webRouteEnded(isConfirmed: @escaping @MainActor () -> Bool) {
         self.disconnecting?.cancel()
         self.disconnecting = Task { [weak self, disconnectGrace] in
-            try? await Task.sleep(for: disconnectGrace)
-            guard !Task.isCancelled else { return }
+            repeat {
+                try? await Task.sleep(for: disconnectGrace)
+                guard !Task.isCancelled else { return }
+            } while !isConfirmed()
             self?.disconnecting = nil
-            if isConfirmed() {
-                self?.forget()
-            }
+            self?.forget()
         }
     }
 

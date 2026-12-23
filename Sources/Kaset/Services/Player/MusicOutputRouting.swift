@@ -48,15 +48,21 @@ extension PlayerService {
         if isConnected {
             self.nativeAirPlay.keepRoute()
         } else if self.isAirPlayConnected {
-            self.nativeAirPlay.webRouteEnded { [weak self] in
-                guard let self, self.nativeAudio == nil, !self.isAirPlayConnected, case .loaded = self.binding else { return false }
-                return true
-            }
+            self.confirmWebDisconnect()
         }
         self.isAirPlayConnected = isConnected
         if isConnected, self.nativeAirPlay.resumesOnWebRoute {
             self.nativeAirPlay.resumesOnWebRoute = false
             self.transport.resume()
+        }
+    }
+
+    private func confirmWebDisconnect() {
+        self.nativeAirPlay.webRouteEnded { [weak self] in
+            if case .loading = self?.binding {
+                return false
+            }
+            return true
         }
     }
 
@@ -112,14 +118,17 @@ extension PlayerService {
     }
 
     func route(_ load: MusicWebLoad) {
-        self.nativeAirPlay.keepRoute()
         self.nativeAirPlay.resumesOnWebRoute = false
         guard load.webReason == nil, let quality = self.transport.nativeQuality() else {
             let load = self.leavingNativeAirPlay(load)
+            if self.nativeAirPlay.isConfirmingDisconnect {
+                self.confirmWebDisconnect()
+            }
             self.transport.stopNativeAudio()
             self.webPlayer.load(load)
             return
         }
+        self.nativeAirPlay.keepRoute()
         self.nativeAirPlay.keepsWebOutput = false
         let low = quality == .low
         if self.nativeAudio?.low != low {

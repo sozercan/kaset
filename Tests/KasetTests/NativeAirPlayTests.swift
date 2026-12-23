@@ -195,6 +195,24 @@ struct NativeAirPlayTests {
         #expect(!self.harness.web.calls.contains(.play))
     }
 
+    @Test("A disconnection is still confirmed after moving to another web track")
+    func disconnectAcrossWebTracks() async throws {
+        defer { self.harness.tearDown(removing: self.url) }
+        await self.player.play(videoId: "a")
+        try #require(await eventually(timeout: .seconds(5)) { self.player.isPlaying })
+        try self.connect()
+        self.player.transport.fallbackToWeb(.stalled)
+        self.harness.confirm(playing: false)
+        self.player.nativeAirPlay.disconnectGrace = .milliseconds(50)
+        self.player.webSync.handle(.airPlay(isConnected: true))
+        self.player.webSync.handle(.airPlay(isConnected: false))
+        self.player.transport.reload(at: 0, playing: true, webReason: .podcast)
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(self.player.nativeAirPlay.isConnected)
+        self.harness.confirm(playing: false)
+        #expect(await eventually { !self.player.nativeAirPlay.isConnected })
+    }
+
     @Test("Losing a web speaker does not count as choosing the Mac")
     func webSpeakerLost() async throws {
         defer { self.harness.tearDown(removing: self.url) }
