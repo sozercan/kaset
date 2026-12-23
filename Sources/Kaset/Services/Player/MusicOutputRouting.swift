@@ -99,7 +99,7 @@ extension PlayerService {
         }
         self.webSync.pendingAirPlayPicker = { [webPlayer] in webPlayer.showAirPlayPicker(at: screenPoint) }
         if case let .deferred(resumeAt) = self.binding {
-            self.transport.reload(at: resumeAt, playing: false, webReason: .airPlay)
+            self.transport.reload(at: resumeAt, playing: self.wantsPlaybackAfterRecovery, webReason: .airPlay)
         } else {
             self.transport.fallbackToWeb(.airPlay)
         }

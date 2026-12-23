@@ -291,6 +291,26 @@ extension NativeAirPlayTests {
         #expect(self.player.binding.wantsPlayback)
     }
 
+    @Test("Retrying the picker after a failed page load still resumes on the speaker", arguments: [true, false])
+    func retryPickerAfterFailedLoad(pauses: Bool) async throws {
+        defer { self.harness.tearDown(removing: self.url) }
+        await self.player.play(videoId: "a")
+        try #require(await eventually(timeout: .seconds(5)) { self.player.isPlaying })
+        try self.connect()
+        self.player.transport.fallbackToWeb(.stalled)
+        self.player.webSync.navigationFailed()
+        if pauses {
+            self.player.transport.pause()
+        }
+        self.player.showAirPlayPicker(at: nil)
+        #expect(self.harness.web.loads.count == 2)
+        #expect(self.harness.web.loads.last?.wantsPlayback == false)
+        self.harness.confirm(playing: false)
+        #expect(self.harness.web.calls.contains(.airPlayPicker))
+        self.player.webSync.handle(.airPlay(isConnected: true))
+        #expect(self.player.binding.wantsPlayback != pauses)
+    }
+
     @Test("A web page that fails to load does not confirm a disconnection")
     func disconnectDuringFailedLoad() async throws {
         defer { self.harness.tearDown(removing: self.url) }
