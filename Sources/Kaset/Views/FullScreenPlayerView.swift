@@ -11,6 +11,7 @@ struct FullScreenPlayerView: View {
     @Environment(PlayerService.self) private var playerService
     @Environment(AuthService.self) private var authService
     @Environment(\.usesLegacyMacOS15UI) private var usesLegacyMacOS15UI
+    @Environment(\.deepColorTheme) private var theme
     @State private var sidePane: SidePane? = .lyrics
 
     var body: some View {
@@ -25,6 +26,7 @@ struct FullScreenPlayerView: View {
                         .frame(maxHeight: .infinity)
                     if let sidePane = self.sidePane {
                         self.sidePaneView(sidePane)
+                            .deepColorText()
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                             .padding(.vertical, 56)
                             .padding(.trailing, 48)
@@ -42,8 +44,8 @@ struct FullScreenPlayerView: View {
 
     private var backdrop: some View {
         ZStack {
-            Color.black
-            if let track = self.playerService.currentTrack {
+            Color.black.opacity(self.theme == nil ? 1 : 0)
+            if self.theme == nil, let track = self.playerService.currentTrack {
                 SongThumbnailView(song: track, size: 320, cornerRadius: 0)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .scaleEffect(1.8)
@@ -51,7 +53,7 @@ struct FullScreenPlayerView: View {
                     .opacity(0.85)
                     .clipped()
             }
-            Color.black.opacity(0.25)
+            Color.black.opacity(self.theme == nil ? 0.25 : 0)
         }
         .ignoresSafeArea()
         .overlay { WindowDragHandle() }
@@ -113,11 +115,11 @@ struct FullScreenPlayerView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(track?.title ?? String(localized: "Not Playing"))
                     .font(.system(size: fontSize, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(.artwork(.accent, else: .white))
                 Button(action: self.openArtist) {
                     Text(track.map(Self.subtitle(for:)) ?? "")
                         .font(.system(size: fontSize))
-                        .foregroundStyle(.white.opacity(0.6))
+                        .foregroundStyle(.artwork(.secondary, else: .white.opacity(0.6)))
                 }
                 .buttonStyle(.plain)
                 .disabled(track == nil)

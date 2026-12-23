@@ -13,6 +13,7 @@ struct MainWindow: View {
 
     @Bindable var model: MainWindowModel
     @Environment(\.usesLegacyMacOS15UI) private var usesLegacyMacOS15UI
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @State private var settings = SettingsManager.shared
     @State private var failOpenIdentity: UInt64?
 
@@ -31,6 +32,7 @@ struct MainWindow: View {
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
             self.content
+                .toolbarBackgroundVisibility(self.hidesToolbarBackground ? .hidden : .automatic, for: .windowToolbar)
             if self.mountsPersistentPlayer {
                 PersistentPlayerView(videoId: self.player.pendingPlayVideoId, isExpanded: false)
                     .frame(width: 1, height: 1)
@@ -40,12 +42,15 @@ struct MainWindow: View {
             }
         }
         .sheet(item: self.$model.sheet) { sheet in
-            switch sheet {
-            case .login:
-                LoginSheet()
-            case let .whatsNew(whatsNew, requested):
-                WhatsNewView(whatsNew: whatsNew) { self.model.dismissWhatsNew(requested: requested) }
+            Group {
+                switch sheet {
+                case .login:
+                    LoginSheet()
+                case let .whatsNew(whatsNew, requested):
+                    WhatsNewView(whatsNew: whatsNew) { self.model.dismissWhatsNew(requested: requested) }
+                }
             }
+            .withoutDeepColor()
         }
         .environment(\.navigationSwipeBackSuspended, self.showsCommandBar)
         .overlay { self.commandBarOverlay }
@@ -54,6 +59,7 @@ struct MainWindow: View {
                 .padding(.top, 60)
         }
         .frame(minWidth: MainWindowLayout.minimumWidth, minHeight: MainWindowLayout.minimumHeight)
+        .deepColorScope(.window(self.settings.appSource))
         .environment(\.sidebarNavigationReselectGenerations, self.$model.reselectGenerations)
         .task(id: self.accountResolutionGate) {
             self.failOpenIdentity = nil
@@ -86,7 +92,8 @@ struct MainWindow: View {
                     .controlSize(.regular)
                     .frame(width: 20, height: 20)
             }
-            .frame(minWidth: MainWindowLayout.minimumWidth, minHeight: MainWindowLayout.minimumHeight)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .withoutDeepColor()
         }
     }
 
@@ -111,6 +118,15 @@ struct MainWindow: View {
             showVideo: self.player.showVideo,
             includesMusic: self.settings.appExperience.includesMusic
         )
+    }
+
+    private var usesProgressiveBlur: Bool {
+        self.settings.progressiveBlurEnabled
+            && ProgressiveBlur.Availability.current(reduceTransparency: self.reduceTransparency) == .available
+    }
+
+    private var hidesToolbarBackground: Bool {
+        self.settings.deepColorMatchEnabled || self.usesProgressiveBlur
     }
 
     private var isShowingFullScreenPlayer: Bool {
@@ -145,6 +161,7 @@ struct MainWindow: View {
 
             if self.isShowingFullScreenPlayer {
                 FullScreenPlayerView()
+                    .deepColorScope(.nowPlaying)
                     .ignoresSafeArea()
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                     .zIndex(1)
@@ -152,6 +169,7 @@ struct MainWindow: View {
         }
         .animation(.easeInOut(duration: 0.25), value: self.player.showLyrics)
         .animation(.easeInOut(duration: 0.25), value: self.player.showQueue)
+        .environment(\.usesProgressiveBlur, self.usesProgressiveBlur)
         .toolbar(self.isShowingFullScreenPlayer ? .hidden : .automatic, for: .windowToolbar)
         .toolbar {
             if self.model.supportsCommandBar {

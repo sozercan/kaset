@@ -17,7 +17,7 @@ struct YouTubeWatchRelatedColumn: View {
             case let .error(error):
                 Text(error.message)
                     .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.artworkSecondary)
             case .loaded, .loadingMore:
                 LazyVStack(alignment: .leading, spacing: 10) {
                     ForEach(self.related) { related in

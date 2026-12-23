@@ -35,8 +35,19 @@ private struct AccentBackground: View {
     }
 }
 
+extension EnvironmentValues {
+    @Entry var hasAccentBackground = false
+}
+
 extension View {
-    func accentBackground(from imageURL: URL?) -> some View {
-        self.background { AccentBackground(imageURL: imageURL).ignoresSafeArea() }
+    func accentBackground(from imageURL: URL?, preview: URL? = nil) -> some View {
+        self
+            .environment(\.hasAccentBackground, true)
+            .background {
+                if !SettingsManager.shared.deepColorMatchEnabled {
+                    AccentBackground(imageURL: imageURL).ignoresSafeArea()
+                }
+            }
+            .deepColorPage(artwork: [imageURL, preview])
     }
 }

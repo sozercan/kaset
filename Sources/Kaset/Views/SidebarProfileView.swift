@@ -39,7 +39,7 @@ struct SidebarProfileView: View {
                             Text(handle)
                                 .font(.system(size: 11))
                                 .lineLimit(1)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(.artworkSecondary)
                         }
                     }
 
@@ -48,7 +48,7 @@ struct SidebarProfileView: View {
                     if self.accountService.hasBrandAccounts || self.authService.state.isLoggedIn {
                         Image(systemName: "chevron.up.chevron.down")
                             .font(.system(size: 10, weight: .medium))
-                            .foregroundStyle(.tertiary)
+                            .foregroundStyle(.artworkTertiary)
                     }
                 }
                 .contentShape(Rectangle())
@@ -123,7 +123,7 @@ struct SidebarProfileView: View {
 
                 Text(String(localized: "Tap to retry"))
                     .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.artworkSecondary)
             }
 
             Spacer()
@@ -162,7 +162,7 @@ struct SidebarProfileView: View {
         HStack(spacing: 10) {
             Image(systemName: "person.crop.circle")
                 .font(.system(size: 24))
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.artworkTertiary)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(String(localized: "Guest Mode"))
@@ -171,7 +171,7 @@ struct SidebarProfileView: View {
 
                 Text(subtitle)
                     .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.artworkSecondary)
             }
 
             Spacer()
@@ -203,7 +203,7 @@ struct SidebarProfileView: View {
             .overlay {
                 Image(systemName: "person.fill")
                     .font(.system(size: 14))
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.artworkTertiary)
             }
     }
 

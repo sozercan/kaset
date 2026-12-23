@@ -20,7 +20,10 @@ struct ArtistDetailView: View {
                 ErrorView(title: String(localized: "Unable to load artist"), message: String(localized: "Artist not found"), retryAction: self.reload)
             }
         }
-        .accentBackground(from: self.viewModel.artistDetail?.thumbnailURL?.highQualityThumbnailURL)
+        .accentBackground(
+            from: self.viewModel.artistDetail?.thumbnailURL?.highQualityThumbnailURL,
+            preview: self.artist.thumbnailURL?.highQualityThumbnailURL
+        )
         .navigationTitle(self.artist.name)
         .toolbarBackgroundVisibility(.hidden, for: .automatic)
         .playerBarInset(hiddenOn: self.viewModel.loadingState)
@@ -44,7 +47,7 @@ struct ArtistDetailView: View {
             VStack(alignment: .leading, spacing: 24) {
                 Group {
                     ArtistHeaderView(detail: detail, viewModel: self.viewModel)
-                    Divider()
+                    ArtworkDivider()
                     if !detail.songs.isEmpty {
                         ArtistTopSongsSection(detail: detail, viewModel: self.viewModel)
                     }
@@ -66,6 +69,7 @@ struct ArtistDetailView: View {
                 }
             }
             .padding(.vertical, 24)
+            .deepColorText()
         }
         .topFade(style: .contentMask)
     }

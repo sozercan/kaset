@@ -21,6 +21,7 @@ struct LibraryView: View {
         NavigationStack(path: self.$navigationPath) {
             self.rootContent
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .deepColorText()
                 .localizedNavigationTitle("Library")
                 .swipeBackNavigationDestination(for: Playlist.self) { playlist in
                     self.playlistDestination(playlist)
@@ -51,7 +52,7 @@ struct LibraryView: View {
         }
         .playerBarMusicNavigation(path: self.$navigationPath)
         .environment(\.libraryViewModel, self.viewModel)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        .playerBarSafeArea {
             PlayerBar()
                 .playerBarMusicNavigation(path: self.$navigationPath)
         }
@@ -115,6 +116,7 @@ struct LibraryView: View {
             .padding(.vertical, 20)
             .detailScrollContentInset()
         }
+        .topFade(style: .themeOnly)
     }
 
     private var filterChips: some View {
@@ -140,9 +142,9 @@ struct LibraryView: View {
                 .padding(.vertical, 8)
                 .background {
                     Capsule()
-                        .fill(isSelected ? Color.accentColor : Color.secondary.opacity(0.15))
+                        .fill(isSelected ? AnyShapeStyle(.artworkSystemAccent) : AnyShapeStyle(.artwork(.surface, else: .secondary.opacity(0.15))))
                 }
-                .foregroundStyle(isSelected ? .white : .primary)
+                .foregroundStyle(isSelected ? AnyShapeStyle(.artworkOnAccent) : AnyShapeStyle(.primary))
         }
         .buttonStyle(.plain)
     }
@@ -170,13 +172,13 @@ struct LibraryView: View {
             VStack(spacing: 12) {
                 Image(systemName: self.selectedFilter.icon)
                     .font(.largeTitle)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.artworkSecondary)
                 Text(self.selectedFilter.emptyTitle)
                     .font(.headline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.artworkSecondary)
                 Text(self.selectedFilter.emptyMessage)
                     .font(.subheadline)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.artworkTertiary)
                     .multilineTextAlignment(.center)
             }
             .padding(.vertical, 40)
@@ -211,7 +213,7 @@ struct LibraryView: View {
                         .overlay {
                             Image(systemName: item.placeholderIcon)
                                 .font(.largeTitle)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(.artworkSecondary)
                         }
                 }
                 .frame(width: self.libraryItemSize, height: self.libraryItemSize)
@@ -224,7 +226,7 @@ struct LibraryView: View {
                 if let subtitle = item.subtitle {
                     Text(subtitle)
                         .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.artworkSecondary)
                         .lineLimit(1)
                         .frame(width: self.libraryItemSize, alignment: isArtist ? .center : .leading)
                 }

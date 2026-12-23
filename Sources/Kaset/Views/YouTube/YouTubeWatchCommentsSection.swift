@@ -16,7 +16,7 @@ struct YouTubeWatchCommentsSection: View {
             if self.comments.comments.isEmpty, !self.comments.isLoading {
                 Text("No comments yet.", comment: "Empty comments section")
                     .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.artworkSecondary)
             } else {
                 LazyVStack(alignment: .leading, spacing: 16) {
                     ForEach(self.comments.comments) { comment in
@@ -50,10 +50,10 @@ struct YouTubeWatchCommentsSection: View {
         } label: {
             Text("Show more comments", comment: "Load more comments button")
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(.artworkOnAccent)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 6)
-                .background(PackageResourceLookup.brandAccent, in: Capsule())
+                .background(.artworkAccent, in: Capsule())
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)

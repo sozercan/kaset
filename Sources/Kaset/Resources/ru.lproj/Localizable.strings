@@ -3,8 +3,6 @@
 
 "%lld songs" = "%lld треков";
 "%lld songs listened today" = "Сегодня прослушано %lld треков";
-"\"Live\" shifts the colors as the video plays; the others stay constant" = "\"В эфире\" меняет цвета по мере воспроизведения видео; остальные остаются постоянными";
-"A soft color glow drawn from the video plays behind the player. Applies to YouTube videos, not Music." = "Позади проигрывателя появляется мягкое цветное свечение, взятое из видео. Применяется к видео YouTube, а не к Music.";
 "About" = "О приложении";
 "About Extensions" = "О расширениях";
 "Access your playlists and liked songs" = "Получите доступ к своим плейлистам и понравившимся трекам";
@@ -30,12 +28,10 @@
 "All" = "Все";
 "All Episodes" = "Все выпуски";
 "Ambient" = "Атмосферный";
-"Ambient Backdrop" = "Атмосферный фон";
-"Ambient backdrop style (developer)" = "Стиль атмосферного фона (для разработчика)";
-"Ambient Color Backdrop" = "Фоновая цветовая подсветка";
 "An unknown error occurred" = "Произошла неизвестная ошибка";
 "Analyzing playlist..." = "Анализ плейлиста…";
 "Analyzing..." = "Анализ…";
+"Animated" = "Анимированный";
 "Apple Intelligence" = "Apple Intelligence";
 "Apple Intelligence & Siri Settings" = "Настройки Apple Intelligence и Siri";
 "Apple Intelligence is currently unavailable." = "Apple Intelligence сейчас недоступна.";
@@ -56,6 +52,7 @@
 "Available" = "Доступно";
 "Back 30 seconds" = "Назад на 30 секунд";
 "Background Playback" = "Фоновое воспроизведение";
+"Background Style" = "Стиль фона";
 "Bands" = "Полосы";
 "Bass Booster" = "Усиление басов";
 "Bass Reducer" = "Ослабление басов";
@@ -72,7 +69,7 @@
 "Check for Updates" = "Проверить обновления";
 "Check for Updates..." = "Проверить обновления…";
 "Check Now" = "Проверить сейчас";
-"Choose the language for content and search results from YouTube Music" = "Выберите язык контента и результатов поиска YouTube Music";
+"Choose the language for content and search results" = "Выберите язык контента и результатов поиска";
 "Choose the preferred audio quality for YouTube Music playback" = "Выберите предпочтительное качество звука для воспроизведения в YouTube Music";
 "Choose which buttons appear in the Now Playing widget in Control Center" = "Выберите, какие кнопки отображаются в виджете «Сейчас играет» в Пункте управления";
 "Classical" = "Классика";
@@ -89,6 +86,9 @@
 "Close side panel" = "Закрыть боковую панель";
 "Closed captions" = "Субтитры";
 "Collection" = "Коллекция";
+"Color Match" = "Подбор цвета";
+"Colors the background of Home and other browsing pages to match what’s playing" = "Подбирает цвет фона главной и других страниц просмотра под воспроизводимый контент";
+"Colors the window, text, and controls to match the current page or what’s playing" = "Подбирает цвета окна, текста и элементов управления под текущую страницу или воспроизводимый контент";
 "Command Bar" = "Панель команд";
 "Comments" = "Комментарии";
 "Community playlists" = "Плейлисты сообщества";
@@ -135,7 +135,12 @@
 "Downloading" = "Загрузка";
 "Drag to reorder" = "Перетащите, чтобы изменить порядок";
 "E" = "E";
+"Gradually blurs content under the page title and behind the player" = "Плавно размывает содержимое под заголовком страницы и за плеером";
+"Home Background" = "Фон главной страницы";
+"Not supported by this version of macOS" = "Не поддерживается этой версией macOS";
 "Number %lld, %@" = "Номер %1$lld, %2$@";
+"Progressive Blur" = "Прогрессивное размытие";
+"Unavailable while Reduce Transparency is on in System Settings" = "Недоступно, пока в Системных настройках включено «Уменьшение прозрачности»";
 "e.g., Remove slow songs, reorder by energy..." = "например, убрать медленные треки, перестроить по энергии…";
 "Edit" = "Правка";
 "Electronic" = "Электроника";
@@ -179,7 +184,6 @@
 "Gaming" = "Игры";
 "General" = "Основные";
 "GitHub" = "GitHub";
-"Glow" = "Свечение";
 "Go to Album" = "Перейти к альбому";
 "Go to Artist" = "Перейти к исполнителю";
 "Guest Mode" = "Гостевой режим";
@@ -240,7 +244,6 @@
 "Listening History" = "История прослушивания";
 "LIVE" = "В ЭФИРЕ";
 "Live" = "В эфире";
-"Live (follows video)" = "В эфире (следует за видео)";
 "Live stream" = "Прямая трансляция";
 "Load More" = "Загрузить еще";
 "Loading account" = "Загрузка аккаунта";
@@ -428,7 +431,6 @@
 "Shorts" = "Shorts";
 "Shorts from your feed appear here." = "Здесь появятся Shorts из вашей ленты.";
 "Show a notification when a new track starts playing" = "Показывать уведомление, когда начинает играть новый трек";
-"Show a soft color glow, drawn from the video, behind the player" = "Показывать за проигрывателем мягкое цветное свечение из видео";
 "Show All" = "Показать все";
 "Show All Controls" = "Показать все элементы управления";
 "Show Controls on Video" = "Показывать элементы управления на видео";
@@ -459,7 +461,6 @@
 "Small Speakers" = "Маленькие динамики";
 "Smart" = "Умный";
 "Smart Shuffle" = "Умное перемешивание";
-"Soft" = "Мягкий";
 "Software Update" = "Обновление ПО";
 "Song" = "Трек";
 "Songs" = "Треки";
@@ -468,8 +469,9 @@
 "Spoken Word" = "Разговорный жанр";
 "Sports" = "Спорт";
 "Start Radio" = "Запустить радио";
+"Static" = "Статичный";
+"Static keeps the background still. Animated moves it gently. Live follows video colors during playback." = "«Статичный» фон неподвижен. «Анимированный» плавно движется. В режиме «В эфире» фон меняет цвет вслед за видео во время воспроизведения.";
 "Storage" = "Хранилище";
-"Style" = "Стиль";
 "Subscribe" = "Подписаться";
 "Subscribe %@" = "Подписаться на %@";
 "Subscribe to podcasts on YouTube Music to see them here." = "Подписывайтесь на подкасты в YouTube Music, чтобы видеть их здесь.";

@@ -1,6 +1,8 @@
 import Foundation
+import Observation
 
 @MainActor
+@Observable
 final class PlaybackSessionStore {
     private enum Key {
         static let queue = "kaset.saved.queue"
@@ -17,10 +19,10 @@ final class PlaybackSessionStore {
     var preservesSavedSessionWhileDisabled = false
     var encodeInBackground: (PersistedPlaybackSession) async -> PersistedPlaybackSession.Encoded? = { await $0.encodedInBackground() }
     private(set) var restoredOwnerScope: String?
+    private(set) var hasResolvedStartupOwnership = false
     private(set) var writeCount = 0
     private var keySuffix = ""
     private var suppressNextEmptyPersistence = false
-    private var hasResolvedStartupOwnership = false
     private var recoveringAsGuest = false
     private var lastSavedSignature: Data?
     private var pendingSave: Task<Void, Never>?

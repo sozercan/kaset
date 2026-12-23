@@ -41,10 +41,13 @@ struct PlaylistDetailView: View {
                 }
             }
         }
-        .accentBackground(from: detail?.thumbnailURL?.highQualityThumbnailURL)
+        .accentBackground(
+            from: detail?.thumbnailURL?.highQualityThumbnailURL,
+            preview: self.playlist.thumbnailURL?.highQualityThumbnailURL
+        )
         .navigationTitle(self.playlist.title)
         .toolbarBackgroundVisibility(.hidden, for: .automatic)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        .playerBarSafeArea {
             switch self.viewModel.loadingState {
             case .error:
                 EmptyView()
@@ -73,6 +76,7 @@ struct PlaylistDetailView: View {
                         libraryViewModel: self.libraryViewModel
                     )
                 }
+                .withoutDeepColor()
             }
         }
     }
@@ -146,6 +150,7 @@ struct PlaylistDetailView: View {
             }
             .padding(.vertical, 24)
             .detailScrollContentInset()
+            .deepColorText()
         }
         .topFade(style: .contentMask)
         .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
@@ -177,7 +182,7 @@ struct PlaylistDetailView: View {
                 }
                 .staggeredAppearance(index: min(index, 10))
                 if index < detail.tracks.count - 1 {
-                    Divider().padding(.leading, detail.isAlbum ? 40 : 96)
+                    ArtworkDivider().padding(.leading, detail.isAlbum ? 40 : 96)
                 }
             }
             .onAppear { self.viewModel.loadMoreIfNeeded(appearingAt: index, of: detail.tracks.count) }

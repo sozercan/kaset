@@ -14,7 +14,7 @@ struct ArtistShelfHeader: View {
             if let more {
                 self.seeAll(more)
                     .buttonStyle(.plain)
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(.artworkSystemAccent)
             }
         }
     }

@@ -66,7 +66,7 @@ struct YouTubeCommentThread: View {
                 systemImage: self.showsReplies ? "chevron.up" : "chevron.down"
             )
             .font(.system(size: 11, weight: .semibold))
-            .foregroundStyle(Color.accentColor)
+            .foregroundStyle(.artworkSystemAccent)
         }
         .buttonStyle(.plain)
         .padding(.leading, Self.replyIndent)

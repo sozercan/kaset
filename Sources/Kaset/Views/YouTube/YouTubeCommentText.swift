@@ -5,6 +5,7 @@ struct YouTubeCommentText: View {
     let videoDuration: TimeInterval?
 
     @Environment(\.openURL) private var openURL
+    @Environment(\.deepColorTheme) private var theme
 
     var body: some View {
         self.linkedText
@@ -29,16 +30,17 @@ struct YouTubeCommentText: View {
     }
 
     private var linkedText: Text {
-        YouTubeCommentTimestamps.segments(of: self.text, videoDuration: self.videoDuration)
-            .map { Self.text(for: $0) }
+        let accent = self.theme?.accent.color ?? .accentColor
+        return YouTubeCommentTimestamps.segments(of: self.text, videoDuration: self.videoDuration)
+            .map { Self.text(for: $0, accent: accent) }
             .reduce(Text(verbatim: ""), +)
     }
 
-    private static func text(for segment: YouTubeCommentTimestamps.Segment) -> Text {
+    private static func text(for segment: YouTubeCommentTimestamps.Segment, accent: Color) -> Text {
         guard let url = segment.link else { return Text(verbatim: segment.text) }
         var link = AttributedString(segment.text)
         link.link = url
-        link.foregroundColor = Color.accentColor
+        link.foregroundColor = accent
         return Text(link).customAttribute(LinkAttribute(url: url))
     }
 

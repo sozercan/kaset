@@ -3,8 +3,6 @@
 
 "%lld songs" = "%lld lagu";
 "%lld songs listened today" = "%lld lagu didengarkan hari ini";
-"\"Live\" shifts the colors as the video plays; the others stay constant" = "\"Live\" mengubah warna saat video diputar; yang lain tetap konstan";
-"A soft color glow drawn from the video plays behind the player. Applies to YouTube videos, not Music." = "Menampilkan cahaya warna lembut dari video di belakang pemutar. Berlaku untuk video YouTube, bukan Music.";
 "About" = "Tentang";
 "About Extensions" = "Tentang Ekstensi";
 "Access your playlists and liked songs" = "Akses daftar putar dan lagu yang Anda sukai";
@@ -30,12 +28,10 @@
 "All" = "Semua";
 "All Episodes" = "Semua Episode";
 "Ambient" = "Ambient";
-"Ambient Backdrop" = "Latar Ambient";
-"Ambient backdrop style (developer)" = "Gaya latar ambient (pengembang)";
-"Ambient Color Backdrop" = "Latar Ambient Berwarna";
 "An unknown error occurred" = "Terjadi kesalahan yang tidak diketahui";
 "Analyzing playlist..." = "Menganalisis daftar putar...";
 "Analyzing..." = "Menganalisis...";
+"Animated" = "Beranimasi";
 "Apple Intelligence" = "Apple Intelligence";
 "Apple Intelligence & Siri Settings" = "Apple Intelligence & Pengaturan Siri";
 "Apple Intelligence is currently unavailable." = "Apple Intelligence saat ini tidak tersedia.";
@@ -56,6 +52,7 @@
 "Available" = "Tersedia";
 "Back 30 seconds" = "Mundur 30 detik";
 "Background Playback" = "Putar di Latar Belakang";
+"Background Style" = "Gaya Latar Belakang";
 "Bands" = "Band";
 "Bass Booster" = "Penguat Bass";
 "Bass Reducer" = "Pengurang Bass";
@@ -72,7 +69,7 @@
 "Check for Updates" = "Periksa Pembaruan";
 "Check for Updates..." = "Periksa Pembaruan...";
 "Check Now" = "Periksa Sekarang";
-"Choose the language for content and search results from YouTube Music" = "Pilih bahasa untuk konten dan hasil pencarian dari YouTube Music";
+"Choose the language for content and search results" = "Pilih bahasa untuk konten dan hasil penelusuran";
 "Choose the preferred audio quality for YouTube Music playback" = "Pilih kualitas audio yang disukai untuk pemutaran YouTube Music";
 "Choose which buttons appear in the Now Playing widget in Control Center" = "Pilih tombol yang muncul di widget Sedang Diputar di Pusat Kontrol";
 "Classical" = "Klasik";
@@ -89,6 +86,9 @@
 "Close side panel" = "Tutup panel samping";
 "Closed captions" = "Takarir";
 "Collection" = "Koleksi";
+"Color Match" = "Pencocokan Warna";
+"Colors the background of Home and other browsing pages to match what’s playing" = "Menyesuaikan warna latar Beranda dan halaman penelusuran lainnya dengan konten yang sedang diputar";
+"Colors the window, text, and controls to match the current page or what’s playing" = "Menyesuaikan warna jendela, teks, dan kontrol dengan halaman saat ini atau konten yang sedang diputar";
 "Command Bar" = "Panel Perintah";
 "Comments" = "Komentar";
 "Community playlists" = "Daftar putar komunitas";
@@ -135,7 +135,12 @@
 "Downloading" = "Mengunduh";
 "Drag to reorder" = "Seret untuk mengurutkan ulang";
 "E" = "E";
+"Gradually blurs content under the page title and behind the player" = "Memburamkan konten secara bertahap di bawah judul halaman dan di belakang pemutar";
+"Home Background" = "Latar Beranda";
+"Not supported by this version of macOS" = "Tidak didukung oleh versi macOS ini";
 "Number %lld, %@" = "Nomor %1$lld, %2$@";
+"Progressive Blur" = "Blur Bertahap";
+"Unavailable while Reduce Transparency is on in System Settings" = "Tidak tersedia saat Kurangi Transparansi aktif di Pengaturan Sistem";
 "e.g., Remove slow songs, reorder by energy..." = "mis. Hapus lagu lambat, urutkan ulang berdasarkan energi...";
 "Edit" = "Edit";
 "Electronic" = "Elektronik";
@@ -179,7 +184,6 @@
 "Gaming" = "Game";
 "General" = "Umum";
 "GitHub" = "GitHub";
-"Glow" = "Cahaya";
 "Go to Album" = "Buka Album";
 "Go to Artist" = "Buka Artis";
 "Guest Mode" = "Mode Tamu";
@@ -240,7 +244,6 @@
 "Listening History" = "Riwayat Mendengarkan";
 "LIVE" = "LIVE";
 "Live" = "Live";
-"Live (follows video)" = "Live (mengikuti video)";
 "Live stream" = "Live stream";
 "Load More" = "Muat Lainnya";
 "Loading account" = "Memuat akun";
@@ -428,7 +431,6 @@
 "Shorts" = "Shorts";
 "Shorts from your feed appear here." = "Shorts dari feed Anda akan muncul di sini.";
 "Show a notification when a new track starts playing" = "Tampilkan notifikasi saat trek baru mulai diputar";
-"Show a soft color glow, drawn from the video, behind the player" = "Tampilkan cahaya warna lembut dari video di belakang pemutar";
 "Show All" = "Tampilkan Semua";
 "Show All Controls" = "Tampilkan Semua Kontrol";
 "Show Controls on Video" = "Tampilkan Kontrol di Video";
@@ -459,7 +461,6 @@
 "Small Speakers" = "Speaker Kecil";
 "Smart" = "Cerdas";
 "Smart Shuffle" = "Acak Cerdas";
-"Soft" = "Lembut";
 "Software Update" = "Pembaruan Perangkat Lunak";
 "Song" = "Lagu";
 "Songs" = "Lagu";
@@ -468,8 +469,9 @@
 "Spoken Word" = "Kata Diucapkan";
 "Sports" = "Olahraga";
 "Start Radio" = "Mulai Radio";
+"Static" = "Statis";
+"Static keeps the background still. Animated moves it gently. Live follows video colors during playback." = "Statis membuat latar tetap diam. Beranimasi menggerakkannya perlahan. Live mengikuti warna video saat diputar.";
 "Storage" = "Penyimpanan";
-"Style" = "Gaya";
 "Subscribe" = "Berlangganan";
 "Subscribe %@" = "Berlangganan %@";
 "Subscribe to podcasts on YouTube Music to see them here." = "Berlangganan podcast di YouTube Music untuk melihatnya di sini.";

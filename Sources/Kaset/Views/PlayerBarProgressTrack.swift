@@ -9,6 +9,7 @@ struct PlayerBarProgressTrack: View {
     let isLoading: Bool
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.deepColorTheme) private var theme
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -58,11 +59,14 @@ struct PlayerBarProgressTrack: View {
 
     private var trackColor: Color {
         let opacity = self.isActive ? 0.28 : 0.18
+        if let theme {
+            return theme.accent.color.opacity(opacity)
+        }
         return self.colorScheme == .dark ? .white.opacity(opacity) : .black.opacity(opacity)
     }
 
     private var fillColor: Color {
-        guard self.isLoading else { return PackageResourceLookup.brandAccent }
+        guard self.isLoading else { return self.theme?.accent.color ?? PackageResourceLookup.brandAccent }
         return self.colorScheme == .dark ? .white.opacity(0.42) : .black.opacity(0.30)
     }
 }
@@ -112,11 +116,11 @@ struct PlayerBarSegmentTooltip: View {
             if let subtitle = self.segment.subtitle, !subtitle.isEmpty {
                 Text(subtitle)
                     .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.artworkSecondary)
             }
             Text(self.segment.detailText)
                 .font(.system(size: 10))
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.artworkTertiary)
                 .monospacedDigit()
         }
         .lineLimit(1)

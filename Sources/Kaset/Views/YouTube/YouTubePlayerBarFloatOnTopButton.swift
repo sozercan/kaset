@@ -20,7 +20,7 @@ struct YouTubePlayerBarFloatOnTopButton: View {
                 Image(systemName: isOn ? "pin.fill" : "pin")
                     .font(.system(size: 15, weight: .regular))
                     .frame(width: 14, height: 16)
-                    .foregroundStyle(isOn ? PackageResourceLookup.brandAccent : .primary)
+                    .foregroundStyle(isOn ? .artworkAccent : .artwork(.primary, else: .primary))
                     .contentTransition(.symbolEffect(.replace))
             }
         )

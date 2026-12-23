@@ -3,8 +3,6 @@
 
 "%lld songs" = "%lld أغنية";
 "%lld songs listened today" = "استمعت إلى %lld أغنية اليوم";
-"\"Live\" shifts the colors as the video plays; the others stay constant" = "يغيّر \"مباشر\" الألوان أثناء تشغيل الفيديو؛ بينما تبقى الخيارات الأخرى ثابتة";
-"A soft color glow drawn from the video plays behind the player. Applies to YouTube videos, not Music." = "يتوهج خلف المشغّل وهج لوني ناعم مستمد من الفيديو. ينطبق على فيديوهات YouTube، وليس Music.";
 "About" = "حول";
 "About Extensions" = "حول الإضافات";
 "Access your playlists and liked songs" = "الوصول إلى قوائم التشغيل والأغاني المفضلة";
@@ -30,12 +28,10 @@
 "All" = "الكل";
 "All Episodes" = "جميع الحلقات";
 "Ambient" = "محيطي";
-"Ambient Backdrop" = "خلفية محيطية";
-"Ambient backdrop style (developer)" = "نمط الخلفية المحيطية (للمطور)";
-"Ambient Color Backdrop" = "خلفية ألوان محيطة";
 "An unknown error occurred" = "حدث خطأ غير معروف";
 "Analyzing playlist..." = "تحليل قائمة التشغيل...";
 "Analyzing..." = "جاري التحليل...";
+"Animated" = "متحركة";
 "Apple Intelligence" = "ذكاء Apple";
 "Apple Intelligence & Siri Settings" = "إعدادات ذكاء Apple و Siri";
 "Apple Intelligence is currently unavailable." = "ذكاء Apple غير متاح حاليًا.";
@@ -56,6 +52,7 @@
 "Available" = "متاح";
 "Back 30 seconds" = "رجوع 30 ثانية";
 "Background Playback" = "التشغيل في الخلفية";
+"Background Style" = "نمط الخلفية";
 "Bands" = "النطاقات";
 "Bass Booster" = "معزز الجهير";
 "Bass Reducer" = "مخفض الجهير";
@@ -72,7 +69,7 @@
 "Check for Updates" = "التحقق من التحديثات";
 "Check for Updates..." = "التحقق من التحديثات...";
 "Check Now" = "تحقق الآن";
-"Choose the language for content and search results from YouTube Music" = "اختر لغة المحتوى ونتائج البحث من YouTube Music";
+"Choose the language for content and search results" = "اختر لغة المحتوى ونتائج البحث";
 "Choose the preferred audio quality for YouTube Music playback" = "اختر جودة الصوت المفضلة لتشغيل YouTube Music";
 "Choose which buttons appear in the Now Playing widget in Control Center" = "اختر الأزرار التي تظهر في أداة التشغيل الحالي في مركز التحكم";
 "Classical" = "كلاسيكي";
@@ -89,6 +86,9 @@
 "Close side panel" = "إغلاق اللوحة الجانبية";
 "Closed captions" = "الترجمة المصاحبة";
 "Collection" = "المجموعة";
+"Color Match" = "مطابقة الألوان";
+"Colors the background of Home and other browsing pages to match what’s playing" = "يضبط ألوان خلفية الصفحة الرئيسية وصفحات التصفح الأخرى لتتناسب مع ما يتم تشغيله";
+"Colors the window, text, and controls to match the current page or what’s playing" = "يضبط ألوان النافذة والنص وعناصر التحكم لتتناسب مع الصفحة الحالية أو ما يتم تشغيله";
 "Command Bar" = "شريط الأوامر";
 "Comments" = "التعليقات";
 "Community playlists" = "قوائم تشغيل المجتمع";
@@ -135,7 +135,12 @@
 "Downloading" = "جارٍ التنزيل";
 "Drag to reorder" = "اسحب لإعادة الترتيب";
 "E" = "E";
+"Gradually blurs content under the page title and behind the player" = "يموّه المحتوى تدريجيًا أسفل عنوان الصفحة وخلف المشغّل";
+"Home Background" = "خلفية الرئيسية";
+"Not supported by this version of macOS" = "غير مدعوم في هذا الإصدار من macOS";
 "Number %lld, %@" = "رقم %1$lld، %2$@";
+"Progressive Blur" = "تمويه تدريجي";
+"Unavailable while Reduce Transparency is on in System Settings" = "غير متاح أثناء تشغيل «تقليل الشفافية» في إعدادات النظام";
 "e.g., Remove slow songs, reorder by energy..." = "مثال: أزل الأغاني البطيئة، أعد الترتيب حسب الحيوية...";
 "Edit" = "تعديل";
 "Electronic" = "إلكتروني";
@@ -179,7 +184,6 @@
 "Gaming" = "الألعاب";
 "General" = "عام";
 "GitHub" = "GitHub";
-"Glow" = "توهج";
 "Go to Album" = "الانتقال إلى الألبوم";
 "Go to Artist" = "الانتقال إلى الفنان";
 "Guest Mode" = "وضع الضيف";
@@ -240,7 +244,6 @@
 "Listening History" = "سجل الاستماع";
 "LIVE" = "مباشر";
 "Live" = "مباشر";
-"Live (follows video)" = "مباشر (يتبع الفيديو)";
 "Live stream" = "بث مباشر";
 "Load More" = "تحميل المزيد";
 "Loading account" = "جارٍ تحميل الحساب";
@@ -428,7 +431,6 @@
 "Shorts" = "Shorts";
 "Shorts from your feed appear here." = "تظهر هنا Shorts من خلاصتك.";
 "Show a notification when a new track starts playing" = "إظهار إشعار عند بدء تشغيل مقطع جديد";
-"Show a soft color glow, drawn from the video, behind the player" = "إظهار توهج لوني ناعم مستمد من الفيديو خلف المشغّل";
 "Show All" = "عرض الكل";
 "Show All Controls" = "إظهار كل عناصر التحكم";
 "Show Controls on Video" = "إظهار عناصر التحكم على الفيديو";
@@ -459,7 +461,6 @@
 "Small Speakers" = "مكبرات صوت صغيرة";
 "Smart" = "ذكي";
 "Smart Shuffle" = "الخلط الذكي";
-"Soft" = "ناعم";
 "Software Update" = "تحديث البرنامج";
 "Song" = "أغنية";
 "Songs" = "أغاني";
@@ -468,8 +469,9 @@
 "Spoken Word" = "كلمة منطوقة";
 "Sports" = "الرياضة";
 "Start Radio" = "بدء الراديو";
+"Static" = "ثابتة";
+"Static keeps the background still. Animated moves it gently. Live follows video colors during playback." = "تبقى الخلفية «ثابتة» أو تتحرك برفق في وضع «متحركة». يتتبّع وضع «مباشر» ألوان الفيديو أثناء التشغيل.";
 "Storage" = "التخزين";
-"Style" = "النمط";
 "Subscribe" = "اشترك";
 "Subscribe %@" = "اشترك %@";
 "Subscribe to podcasts on YouTube Music to see them here." = "اشترك في البودكاست على YouTube Music لتراها هنا.";

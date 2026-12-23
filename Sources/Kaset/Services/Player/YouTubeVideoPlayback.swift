@@ -1,4 +1,3 @@
-import AppKit
 import Foundation
 import Observation
 
@@ -305,17 +304,6 @@ extension YouTubeVideoPlayback {
         if isPlaying {
             self.options.refreshMediaIfNeeded()
         }
-        if update.isPlaying, Self.showsLiveAmbient {
-            self.options.refreshStoryboardIfNeeded()
-        }
-    }
-
-    private static var showsLiveAmbient: Bool {
-        AmbientVideoBackdrop.effectiveStyle(
-            requestedStyle: SettingsManager.shared.resolvedAmbientStyle,
-            reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
-            lowPowerModeEnabled: ProcessInfo.processInfo.isLowPowerModeEnabled
-        ) == .live
     }
 
     private func followDrift(_ update: YouTubePlaybackUpdate) {

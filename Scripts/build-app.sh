@@ -664,6 +664,8 @@ ${APP_LOCALIZATIONS_PLIST}
     <string>${BUILD_NUMBER}</string>
     <key>LSApplicationCategoryType</key>
     <string>public.app-category.music</string>
+    <key>NSSupportsAutomaticGraphicsSwitching</key>
+    <true/>
     <key>LSMinimumSystemVersion</key>
     <string>15.4</string>
     <key>NSHumanReadableCopyright</key>
