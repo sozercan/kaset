@@ -97,13 +97,13 @@ final class CurrentTrackLibrary {
             let prior = self.confirmed[key]
             let fetched = try await client.getSong(videoId: song.videoId)
             guard principal == self.principal else { throw CancellationError() }
-            if !fetched.library.isSaved || prior?.isSaved == false {
-                guard let token = fetched.library.tokens?.add ?? prior?.tokens?.add else {
+            if fetched.library?.isSaved != true || prior?.isSaved == false {
+                guard let token = fetched.library?.tokens?.add ?? prior?.tokens?.add else {
                     throw YTMusicError.parseError(message: "Song library token is unavailable")
                 }
                 try await client.editSongLibraryStatus(feedbackTokens: [token])
             }
-            return SongLibraryState(isSaved: true, tokens: fetched.library.tokens ?? prior?.tokens)
+            return SongLibraryState(isSaved: true, tokens: fetched.library?.tokens ?? prior?.tokens)
         }
     }
 
@@ -122,8 +122,8 @@ final class CurrentTrackLibrary {
         if let likeStatus = fetched.likeStatus, ratingRevision == self.manager.ratingRevision(for: videoId, accountID: accountID) {
             self.manager.setStatus(likeStatus, for: videoId)
         }
-        if principal == self.principal, mutation == nil, self.latestMutation[key] == nil {
-            self.manager.setLibrary(fetched.library, for: videoId)
+        if let library = fetched.library, principal == self.principal, mutation == nil, self.latestMutation[key] == nil {
+            self.manager.setLibrary(library, for: videoId)
         }
         player.updateCurrentTrack { QueueSongMetadata.mergingFetched(fetched.song, into: $0) }
         self.applyVideoMetadata(from: fetched.song, videoId: videoId)
@@ -212,8 +212,8 @@ private extension CurrentTrackLibrary {
         let fetched = self.player.currentTrack?.videoId == videoId ? await self.fetchSongMetadata(videoId: videoId) : nil
         guard self.latestMutation[key]?.id == id else { return }
         self.latestMutation[key] = nil
-        if let fetched, fetched.library.isSaved == confirmedState.isSaved {
-            self.manager.setLibrary(fetched.library, for: videoId)
+        if let library = fetched?.library, library.isSaved == confirmedState.isSaved {
+            self.manager.setLibrary(library, for: videoId)
         }
     }
 

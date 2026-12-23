@@ -8,5 +8,5 @@ struct SongLibraryState: Equatable {
 struct SongDetails {
     var song: Song
     var likeStatus: LikeStatus?
-    var library = SongLibraryState()
+    var library: SongLibraryState?
 }

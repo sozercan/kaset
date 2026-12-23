@@ -15,7 +15,7 @@ enum SongMetadataParser {
             song.videoCounterpartId = type == .atv ? Self.videoCounterpartId(item) : nil
             song.videoAvailability = VideoAvailability(type.hasVideoContent || song.videoCounterpartId != nil)
         }
-        var library = SongLibraryState()
+        var library: SongLibraryState?
         for item in panel["menu", "menuRenderer", "items"].array {
             Self.applyServiceItem(item["menuServiceItemRenderer"], to: &library)
             Self.applyToggleItem(item["toggleMenuServiceItemRenderer"], to: &library)
@@ -83,30 +83,25 @@ enum SongMetadataParser {
         return inactive["status"].string == LikeStatus.dislike.rawValue ? .dislike : .like
     }
 
-    private static func applyServiceItem(_ service: JSON, to library: inout SongLibraryState) {
+    private static func applyServiceItem(_ service: JSON, to library: inout SongLibraryState?) {
         guard let icon = service["icon", "iconType"].string else { return }
         let token = service["serviceEndpoint", "feedbackEndpoint", "feedbackToken"].string
-        if Self.removeIcons.contains(icon) {
-            library.isSaved = true
-        }
-        guard let token else { return }
         if Self.addIcons.contains(icon) {
-            library.tokens = FeedbackTokens(add: token, remove: nil)
+            library = SongLibraryState(isSaved: library?.isSaved ?? false, tokens: token.map { FeedbackTokens(add: $0, remove: nil) } ?? library?.tokens)
         } else if Self.removeIcons.contains(icon) {
-            library.tokens = FeedbackTokens(add: nil, remove: token)
+            library = SongLibraryState(isSaved: true, tokens: token.map { FeedbackTokens(add: nil, remove: $0) } ?? library?.tokens)
         }
     }
 
-    private static func applyToggleItem(_ toggle: JSON, to library: inout SongLibraryState) {
+    private static func applyToggleItem(_ toggle: JSON, to library: inout SongLibraryState?) {
         let hasLikeEndpoint = toggle["defaultServiceEndpoint", "likeEndpoint"].exists || toggle["toggledServiceEndpoint", "likeEndpoint"].exists
         guard !hasLikeEndpoint, let icon = toggle["defaultIcon", "iconType"].string else { return }
         let defaultToken = toggle["defaultServiceEndpoint", "feedbackEndpoint", "feedbackToken"].string
         let toggledToken = toggle["toggledServiceEndpoint", "feedbackEndpoint", "feedbackToken"].string
         if Self.addIcons.contains(icon) {
-            library.tokens = FeedbackTokens(add: defaultToken, remove: toggledToken)
+            library = SongLibraryState(isSaved: library?.isSaved ?? false, tokens: FeedbackTokens(add: defaultToken, remove: toggledToken))
         } else if Self.removeIcons.contains(icon) {
-            library.isSaved = true
-            library.tokens = FeedbackTokens(add: toggledToken, remove: defaultToken)
+            library = SongLibraryState(isSaved: true, tokens: FeedbackTokens(add: toggledToken, remove: defaultToken))
         }
     }
 }

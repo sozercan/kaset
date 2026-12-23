@@ -172,7 +172,7 @@ struct PlaylistDetailViewModelTests {
                 throw URLError(.notConnectedToInternet)
             }
         }
-        let removals = PlaylistChanges.entries([3, 2, 2, 9, 0], in: viewModel.playlistDetail?.entries ?? [])
+        let removals = PlaylistChanges.entries([3, 2, 2, 9, 0, .min, .max], in: viewModel.playlistDetail?.entries ?? [])
         #expect(removals.map(\.setVideoId) == ["s2", "s3"])
         let outcome = await PlaylistDetailView.applyPlaylistRefinementRemovals(removals, canEdit: true, viewModel: viewModel, libraryViewModel: nil)
         #expect(outcome.failed == [self.entry("other", set: "s3").occurrence])

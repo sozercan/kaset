@@ -52,5 +52,20 @@ extension LibraryMutationSerialTests {
             #expect(self.mockClient.appliedEditSongLibraryStatusTokens == [["mock-add"], ["mock-add"]])
             #expect(playerService.currentTrackInLibrary)
         }
+
+        @Test("A response that says nothing about the library keeps a saved song saved and removable")
+        func fetchWithoutLibraryFactsKeepsState() async {
+            let playerService = self.makeLibraryPlayer()
+            let song = Song(id: "silent", title: "Silent", artists: [], videoId: "silent")
+            let saved = SongLibraryState(isSaved: true, tokens: FeedbackTokens(add: "mock-add", remove: "mock-remove"))
+            await playerService.playQueue([song], startingAt: 0)
+            self.mockClient.songLibraryStates[song.videoId] = saved
+            await playerService.library.fetchSongMetadata(videoId: song.videoId)
+
+            self.mockClient.songLibraryStates[song.videoId] = nil
+            await playerService.library.fetchSongMetadata(videoId: song.videoId)
+
+            #expect(playerService.songLikeStatusManager.library(for: song.videoId) == saved)
+        }
     }
 }

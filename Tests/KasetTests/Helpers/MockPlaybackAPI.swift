@@ -62,7 +62,7 @@ final class MockPlaybackAPI {
         return SongDetails(
             song: self.songResponses[videoId] ?? fallback,
             likeStatus: self.songLikeStatuses[videoId],
-            library: self.songLibraryStates[videoId] ?? SongLibraryState()
+            library: self.songLibraryStates[videoId]
         )
     }
 

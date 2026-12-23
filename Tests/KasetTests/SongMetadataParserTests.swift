@@ -58,9 +58,9 @@ struct SongMetadataParserTests {
         #expect(song.duration == 3723)
         #expect(song.thumbnailURL?.absoluteString == "https://example.com/large.jpg")
         #expect(song.isExplicit == true)
-        #expect(details.library.isSaved)
-        #expect(details.library.tokens?.remove == "remove-token")
-        #expect(details.library.tokens?.add == nil)
+        #expect(details.library?.isSaved == true)
+        #expect(details.library?.tokens?.remove == "remove-token")
+        #expect(details.library?.tokens?.add == nil)
         #expect(throws: YTMusicError.self) { try SongMetadataParser.parse([:], videoId: "v1") }
     }
 
@@ -73,9 +73,15 @@ struct SongMetadataParserTests {
         ]]
         let details = try SongMetadataParser.parse(Self.watchNext([Self.panel("v1", menu: [toggle, Self.toggle(default: "LIKE", toggled: "INDIFFERENT")])]), videoId: "v1")
 
-        #expect(!details.library.isSaved)
-        #expect(details.library.tokens?.add == "add-token")
-        #expect(details.library.tokens?.remove == "remove-token")
+        #expect(details.library?.isSaved == false)
+        #expect(details.library?.tokens?.add == "add-token")
+        #expect(details.library?.tokens?.remove == "remove-token")
+    }
+
+    @Test("A menu without a library item says nothing about the library")
+    func libraryUnknown() throws {
+        let menu = [Self.toggle(default: "LIKE", toggled: "INDIFFERENT")]
+        #expect(try SongMetadataParser.parse(Self.watchNext([Self.panel("v1", menu: menu)]), videoId: "v1").library == nil)
     }
 
     private static func typed(_ videoId: String, _ type: String) -> JSON {

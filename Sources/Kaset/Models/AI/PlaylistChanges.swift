@@ -18,6 +18,6 @@ struct PlaylistChanges {
     }
 
     static func entries(_ removals: [Int], in entries: [PlaylistEntry]) -> [PlaylistEntry] {
-        Set(removals).sorted().compactMap { entries[safe: $0 - 1] }
+        Set(removals).filter { $0 > 0 }.sorted().compactMap { entries[safe: $0 - 1] }
     }
 }
