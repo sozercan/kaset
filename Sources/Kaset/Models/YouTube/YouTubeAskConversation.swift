@@ -12,21 +12,17 @@ struct YouTubeAskConversation: Identifiable, Sendable, YouTubeAskRedacted {
     let revision: Int
     let messages: [YouTubeAskMessage]
     let suggestions: [YouTubeAskSuggestion]
-    let binding: YouTubeAskBinding?
-    private let commands: [UUID: YouTubeAskOpaqueCommand]
-    private let freeTextCommand: YouTubeAskOpaqueCommand?
+    let binding: YouTubeAskBinding
+    private let commands: [UUID: YouTubeAskContinuationCommand]
+    private let freeTextCommand: YouTubeAskFreeTextCommand?
     private let pending: Pending
-
-    var hasStarted: Bool {
-        self.messages.contains { $0.role == .user }
-    }
 
     var hasFreeTextCommand: Bool {
         self.freeTextCommand != nil
     }
 
     var canSubmitFreeText: Bool {
-        self.binding != nil && self.freeTextCommand != nil && self.pending == .none
+        self.freeTextCommand != nil && self.pending == .none
     }
 
     init(
@@ -34,8 +30,8 @@ struct YouTubeAskConversation: Identifiable, Sendable, YouTubeAskRedacted {
         revision: Int = 0,
         messages: [YouTubeAskMessage] = [],
         suggestions: [YouTubeAskParsedSuggestion] = [],
-        freeTextCommand: YouTubeAskOpaqueCommand? = nil,
-        binding: YouTubeAskBinding?
+        freeTextCommand: YouTubeAskFreeTextCommand? = nil,
+        binding: YouTubeAskBinding
     ) {
         let pairs = suggestions.map { (YouTubeAskSuggestion(id: UUID(), text: $0.label), $0.command) }
         self.init(
@@ -47,8 +43,8 @@ struct YouTubeAskConversation: Identifiable, Sendable, YouTubeAskRedacted {
 
     private init(
         id: UUID, revision: Int, messages: [YouTubeAskMessage], suggestions: [YouTubeAskSuggestion],
-        binding: YouTubeAskBinding?, commands: [UUID: YouTubeAskOpaqueCommand],
-        freeTextCommand: YouTubeAskOpaqueCommand?, pending: Pending
+        binding: YouTubeAskBinding, commands: [UUID: YouTubeAskContinuationCommand],
+        freeTextCommand: YouTubeAskFreeTextCommand?, pending: Pending
     ) {
         self.id = id
         self.revision = revision
@@ -71,11 +67,11 @@ struct YouTubeAskConversation: Identifiable, Sendable, YouTubeAskRedacted {
         return self.pending(.freeText(trimmed), userText: trimmed)
     }
 
-    func command(for suggestionID: UUID) -> YouTubeAskOpaqueCommand? {
+    func command(for suggestionID: UUID) -> YouTubeAskContinuationCommand? {
         self.pending == .suggestion(suggestionID) ? self.commands[suggestionID] : nil
     }
 
-    func freeTextSubmission(matching text: String) -> (command: YouTubeAskOpaqueCommand, text: String)? {
+    func freeTextSubmission(matching text: String) -> (command: YouTubeAskFreeTextCommand, text: String)? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard self.pending == .freeText(trimmed), let last = self.messages.last, last.role == .user, last.text == trimmed,
               let command = self.freeTextCommand
@@ -83,15 +79,14 @@ struct YouTubeAskConversation: Identifiable, Sendable, YouTubeAskRedacted {
         return (command, trimmed)
     }
 
-    func continued(with parsed: YouTubeAskParsedConversation) -> YouTubeAskConversation? {
-        guard let binding = self.binding else { return nil }
-        return YouTubeAskConversation(
+    func continued(with parsed: YouTubeAskParsedConversation) -> YouTubeAskConversation {
+        YouTubeAskConversation(
             id: self.id,
             revision: self.revision + 1,
             messages: self.messages + Self.assistantMessages(parsed),
             suggestions: parsed.suggestions,
             freeTextCommand: parsed.freeTextCommand ?? self.freeTextCommand,
-            binding: binding
+            binding: self.binding
         )
     }
 
@@ -110,10 +105,6 @@ struct YouTubeAskConversation: Identifiable, Sendable, YouTubeAskRedacted {
             id: self.id, revision: self.revision, messages: Self.assistantMessages(parsed), suggestions: self.suggestions,
             binding: self.binding, commands: self.commands, freeTextCommand: freeText, pending: .none
         )
-    }
-
-    func discardingOpaqueState() -> YouTubeAskConversation {
-        YouTubeAskConversation(id: self.id, revision: self.revision, messages: self.messages, binding: nil)
     }
 
     static func isValidInput(_ trimmed: String) -> Bool {

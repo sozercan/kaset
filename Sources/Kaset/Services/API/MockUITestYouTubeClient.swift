@@ -161,10 +161,10 @@ final class MockUITestYouTubeClient: YouTubeClientProtocol {
         )
     }
 
-    private static let freeTextCommand = YouTubeAskOpaqueCommand(continuation: "fixture-free-text-continuation", clickTrackingParams: "fixture-click-tracking")
+    private static let freeTextCommand = YouTubeAskFreeTextCommand(continuation: "fixture-free-text-continuation", clickTrackingParams: "fixture-click-tracking")
 
     private static func suggestions(_ labels: [String]) -> [YouTubeAskParsedSuggestion] {
-        labels.enumerated().map { YouTubeAskParsedSuggestion(label: $1, command: YouTubeAskOpaqueCommand("fixture-suggestion-\($0)")) }
+        labels.enumerated().map { YouTubeAskParsedSuggestion(label: $1, command: YouTubeAskContinuationCommand("fixture-suggestion-\($0)")) }
     }
 
     private static func binding(_ videoID: String) -> YouTubeAskBinding {

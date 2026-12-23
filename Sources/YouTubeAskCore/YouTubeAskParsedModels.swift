@@ -2,20 +2,20 @@ import Foundation
 
 package struct YouTubeAskParsedSuggestion: Sendable {
     package let label: String
-    package let command: YouTubeAskOpaqueCommand
+    package let command: YouTubeAskContinuationCommand
 
-    package init(label: String, command: YouTubeAskOpaqueCommand) {
+    package init(label: String, command: YouTubeAskContinuationCommand) {
         self.label = label
         self.command = command
     }
 }
 
 package struct YouTubeAskParsedBootstrap: Sendable {
-    package let panelCommand: YouTubeAskOpaqueCommand?
-    package let freeTextCommand: YouTubeAskOpaqueCommand?
+    package let panelCommand: YouTubeAskContinuationCommand?
+    package let freeTextCommand: YouTubeAskFreeTextCommand?
     package let suggestions: [YouTubeAskParsedSuggestion]
 
-    package init(panelCommand: YouTubeAskOpaqueCommand?, freeTextCommand: YouTubeAskOpaqueCommand?, suggestions: [YouTubeAskParsedSuggestion]) {
+    package init(panelCommand: YouTubeAskContinuationCommand?, freeTextCommand: YouTubeAskFreeTextCommand?, suggestions: [YouTubeAskParsedSuggestion]) {
         self.panelCommand = panelCommand
         self.freeTextCommand = freeTextCommand
         self.suggestions = suggestions
@@ -35,9 +35,9 @@ package struct YouTubeAskParsedMessage: Sendable {
 package struct YouTubeAskParsedConversation: Sendable {
     package let messages: [YouTubeAskParsedMessage]
     package let suggestions: [YouTubeAskParsedSuggestion]
-    package let freeTextCommand: YouTubeAskOpaqueCommand?
+    package let freeTextCommand: YouTubeAskFreeTextCommand?
 
-    package init(messages: [YouTubeAskParsedMessage], suggestions: [YouTubeAskParsedSuggestion], freeTextCommand: YouTubeAskOpaqueCommand?) {
+    package init(messages: [YouTubeAskParsedMessage], suggestions: [YouTubeAskParsedSuggestion], freeTextCommand: YouTubeAskFreeTextCommand?) {
         self.messages = messages
         self.suggestions = suggestions
         self.freeTextCommand = freeTextCommand
