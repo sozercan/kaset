@@ -27,10 +27,6 @@ struct AppIntentsLibrary: Equatable {
 
     let playlists: [Playlist]
     let albums: [Album]
-
-    var playableAlbums: [Album] {
-        self.albums.filter(\.hasNavigableId)
-    }
 }
 
 @MainActor
@@ -161,7 +157,7 @@ final class AppIntentsBridge {
     }
 
     func play(playlist: Playlist) async throws {
-        let (playerService, client) = try await self.preparePlayback(requiresSignIn: LikedMusicPlaylist.matches(id: playlist.id))
+        let (playerService, client) = try await self.preparePlayback(requiresSignIn: playlist.id == .likedMusic)
         let started = await withCheckedContinuation { continuation in
             PlaylistPlaybackActions.playPlaylist(playlist, client: client, playerService: playerService) { continuation.resume(returning: $0) }
         }
@@ -181,7 +177,7 @@ final class AppIntentsBridge {
     }
 
     var knownPlaylists: [Playlist] {
-        let library = self.library.playlists.filter { !LikedMusicPlaylist.matches(id: $0.id) }
+        let library = self.library.playlists.filter { $0.id != .likedMusic }
         return self.isSignedIn ? [LikedMusicPlaylist.playlist] + library : library
     }
 
@@ -195,8 +191,8 @@ final class AppIntentsBridge {
     }
 
     func albums(matching query: String) async throws -> [Album] {
-        let found = try await self.search(query) { try await $0.search($1, filter: .albums).albums.filter(\.hasNavigableId) }
-        let saved = self.library.playableAlbums.filter { Self.title($0.title, matches: query) || Self.title($0.artistsDisplay, matches: query) }
+        let found = try await self.search(query) { try await $0.search($1, filter: .albums).albums }
+        let saved = self.library.albums.filter { Self.title($0.title, matches: query) || Self.title($0.artistsDisplay, matches: query) }
         return Self.merge(saved, found, id: \.id)
     }
 
@@ -212,7 +208,7 @@ final class AppIntentsBridge {
         return !query.isEmpty && title.range(of: query, options: [.caseInsensitive, .diacriticInsensitive]) != nil
     }
 
-    private static func merge<Item>(_ preferred: [Item], _ others: [Item], id: (Item) -> String) -> [Item] {
+    private static func merge<Item>(_ preferred: [Item], _ others: [Item], id: (Item) -> some Hashable) -> [Item] {
         var seen = Set(preferred.map(id))
         return preferred + others.filter { seen.insert(id($0)).inserted }
     }

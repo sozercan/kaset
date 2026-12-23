@@ -374,7 +374,7 @@ extension PlayerService: PlayerServiceProtocol {
         await self.queueLoader.playWithRadio(song: song, intent: self.beginMusicPlaybackIntent())
     }
 
-    func playWithMix(playlistId: String, startVideoId: String?, intent: MusicPlaybackIntent? = nil) async {
+    func playWithMix(playlistId: PlaylistID, startVideoId: String?, intent: MusicPlaybackIntent? = nil) async {
         await self.queueLoader.playWithMix(playlistId: playlistId, startVideoId: startVideoId, intent: intent ?? self.beginMusicPlaybackIntent())
     }
 

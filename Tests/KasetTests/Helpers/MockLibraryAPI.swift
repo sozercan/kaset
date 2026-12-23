@@ -18,11 +18,11 @@ final class MockLibraryAPI {
     var shouldAutoUpdatePlaylistLibraryOnMutation = true
     var shouldAutoUpdatePodcastLibraryOnMutation = true
     var shouldAutoUpdateArtistLibraryOnMutation = true
-    var beforeSubscribeToPlaylistReturn: (@MainActor (String) async -> Void)?
+    var beforeSubscribeToPlaylistReturn: (@MainActor (PlaylistID) async -> Void)?
     var beforeSubscribeToPodcastReturn: (@MainActor (String) async -> Void)?
-    var beforeUnsubscribeFromPlaylistReturn: (@MainActor (String) async -> Void)?
-    var subscribeToPlaylistIds: [String] = []
-    var unsubscribeFromPlaylistIds: [String] = []
+    var beforeUnsubscribeFromPlaylistReturn: (@MainActor (PlaylistID) async -> Void)?
+    var subscribeToPlaylistIds: [PlaylistID] = []
+    var unsubscribeFromPlaylistIds: [PlaylistID] = []
     var subscribeToArtistIds: [String] = []
     var unsubscribeFromArtistIds: [String] = []
     var subscribeToArtistDelay: Duration?
@@ -81,19 +81,18 @@ final class MockLibraryAPI {
         self.libraryContentWaiters.removeFirst().resume()
     }
 
-    func subscribeToPlaylist(playlistId: String) async throws {
+    func subscribeToPlaylist(playlistId: PlaylistID) async throws {
         self.subscribeToPlaylistIds.append(playlistId)
         await self.beforeSubscribeToPlaylistReturn?(playlistId)
         try self.failure.check()
-        let key = LibraryContentIdentity.playlistKey(for: playlistId)
         if self.shouldAutoUpdatePlaylistLibraryOnMutation,
-           !self.libraryPlaylists.contains(where: { LibraryContentIdentity.playlistKey(for: $0.id) == key })
+           !self.libraryPlaylists.contains(where: { $0.id == playlistId })
         {
             self.libraryPlaylists.insert(TestFixtures.makePlaylist(id: playlistId), at: 0)
         }
     }
 
-    func unsubscribeFromPlaylist(playlistId: String) async throws {
+    func unsubscribeFromPlaylist(playlistId: PlaylistID) async throws {
         self.unsubscribeFromPlaylistIds.append(playlistId)
         await self.beforeUnsubscribeFromPlaylistReturn?(playlistId)
         try self.failure.check()
@@ -154,9 +153,8 @@ final class MockLibraryAPI {
         self.unsubscribeFromArtistDelay = nil
     }
 
-    func removePlaylist(_ playlistId: String) {
+    func removePlaylist(_ playlistId: PlaylistID) {
         guard self.shouldAutoUpdatePlaylistLibraryOnMutation else { return }
-        let key = LibraryContentIdentity.playlistKey(for: playlistId)
-        self.libraryPlaylists.removeAll { LibraryContentIdentity.playlistKey(for: $0.id) == key }
+        self.libraryPlaylists.removeAll { $0.id == playlistId }
     }
 }

@@ -25,7 +25,7 @@ enum PlaylistPlaybackActions {
                 return
             }
             var tracks = response.detail.tracks
-            let isRadio = playlist.isRadio
+            let isRadio = playlist.id.isRadio
             if isRadio, let allTracks = try? await client.getPlaylistAllTracks(playlistId: playlist.id),
                allTracks.count >= tracks.count, !allTracks.isEmpty
             {

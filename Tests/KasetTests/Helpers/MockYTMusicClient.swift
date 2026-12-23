@@ -132,7 +132,7 @@ final class MockYTMusicClient: YTMusicClientProtocol {
         try await self.playlists.getCollection(id)
     }
 
-    func getPlaylistAllTracks(playlistId: String) async throws -> [Song] {
+    func getPlaylistAllTracks(playlistId: PlaylistID) async throws -> [Song] {
         try self.playlists.getPlaylistAllTracks(playlistId: playlistId)
     }
 
@@ -166,15 +166,15 @@ final class MockYTMusicClient: YTMusicClientProtocol {
         try await self.rating.editSongLibraryStatus(feedbackTokens: feedbackTokens)
     }
 
-    func subscribeToPlaylist(playlistId: String) async throws {
+    func subscribeToPlaylist(playlistId: PlaylistID) async throws {
         try await self.library.subscribeToPlaylist(playlistId: playlistId)
     }
 
-    func unsubscribeFromPlaylist(playlistId: String) async throws {
+    func unsubscribeFromPlaylist(playlistId: PlaylistID) async throws {
         try await self.library.unsubscribeFromPlaylist(playlistId: playlistId)
     }
 
-    func deletePlaylist(playlistId: String) async throws {
+    func deletePlaylist(playlistId: PlaylistID) async throws {
         try await self.playlists.deletePlaylist(playlistId: playlistId)
     }
 
@@ -183,15 +183,15 @@ final class MockYTMusicClient: YTMusicClientProtocol {
         return AddToPlaylistMenu(title: nil, options: [], canCreatePlaylist: false)
     }
 
-    func addSongToPlaylist(videoId: String, playlistId: String) async throws {
+    func addSongToPlaylist(videoId: String, playlistId: PlaylistID) async throws {
         try self.playlists.addSongToPlaylist(videoId: videoId, playlistId: playlistId)
     }
 
-    func removeSongFromPlaylist(videoId: String, setVideoId: String, playlistId: String) async throws {
+    func removeSongFromPlaylist(videoId: String, setVideoId: String, playlistId: PlaylistID) async throws {
         try await self.playlists.removeSongFromPlaylist(videoId: videoId, setVideoId: setVideoId, playlistId: playlistId)
     }
 
-    func createPlaylist(title: String, description: String?, privacyStatus: PlaylistPrivacyStatus, videoIds: [String]) async throws -> String {
+    func createPlaylist(title: String, description: String?, privacyStatus: PlaylistPrivacyStatus, videoIds: [String]) async throws -> PlaylistID {
         try await self.playlists.createPlaylist(CreatePlaylistCall(title: title, description: description, privacyStatus: privacyStatus, videoIds: videoIds))
     }
 
@@ -228,7 +228,7 @@ final class MockYTMusicClient: YTMusicClientProtocol {
         try await self.playback.getRadioQueue(videoId: videoId)
     }
 
-    func getMixQueue(playlistId: String, startVideoId: String?) async throws -> RadioQueueResult {
+    func getMixQueue(playlistId: PlaylistID, startVideoId: String?) async throws -> RadioQueueResult {
         try await self.playback.getMixQueue(playlistId: playlistId, startVideoId: startVideoId)
     }
 

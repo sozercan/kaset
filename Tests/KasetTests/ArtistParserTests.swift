@@ -124,7 +124,7 @@ struct ArtistParserTests {
         let links = detail.sections.map { section -> String? in
             switch section.more {
             case let .discography(destination): destination.endpoint.browseId
-            case let .collection(collection): collection.playlist?.id
+            case let .collection(collection): collection.playlist?.id.browseID
             default: nil
             }
         }
@@ -164,7 +164,7 @@ struct ArtistParserTests {
         #expect(!result.songs.isEmpty)
         #expect(result.sections.map(\.title) == ["Albums", "Singles & EPs", "Latest episodes", "Podcasts", "Playlists by Lofi Girl", "Fans might also like"])
         let albums = Self.albums(result.sections)
-        #expect(albums.allSatisfy { $0.id.hasPrefix("MPRE") || $0.id.hasPrefix("OLAK") })
+        #expect(albums.map(\.id).count { !$0.isBrowsable } == 0)
         #expect(albums.contains { $0.kind == .single })
         let episodes = result.sections.flatMap { section -> [ArtistEpisode] in
             guard case let .episodes(episodes) = section.content else { return [] }
@@ -185,7 +185,7 @@ struct ArtistParserTests {
     func gridFixtures() throws {
         let albums = try ArtistParser.parseArtistDiscography(TestFixtures.json("artist_nirvana_discography"))
         #expect(!albums.isEmpty)
-        #expect(albums.allSatisfy { ($0.id.hasPrefix("MPRE") || $0.id.hasPrefix("OLAK")) && !$0.title.isEmpty })
+        #expect(albums.allSatisfy { $0.id.isBrowsable && !$0.title.isEmpty })
 
         let episodes = try ArtistParser.parseArtistEpisodesGrid(TestFixtures.json("artist_lofi_girl_episodes_more"))
         #expect(episodes.count >= 50)

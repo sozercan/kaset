@@ -4,12 +4,6 @@ import Testing
 
 @Suite(.tags(.model))
 struct LibraryContentIdentityTests {
-    @Test("Playlist keys collapse VL browse IDs to raw playlist IDs")
-    func playlistKeyCollapsesVLBrowseIDs() {
-        #expect(LibraryContentIdentity.playlistKey(for: "VLPL123") == "PL123")
-        #expect(LibraryContentIdentity.playlistKey(for: "PL123") == "PL123")
-    }
-
     @Test("Playlist de-duplication keeps first equivalent item")
     func deduplicatedPlaylistsKeepsFirstEquivalentItem() {
         let canonicalPlaylist = TestFixtures.makePlaylist(id: "PL123", title: "Canonical")
@@ -22,7 +16,7 @@ struct LibraryContentIdentityTests {
             otherPlaylist,
         ])
 
-        #expect(playlists.map(\.id) == ["PL123", "VLPL456"])
+        #expect(playlists.map(\.id) == ["PL123", "PL456"])
         #expect(playlists.first?.title == "Canonical")
     }
 

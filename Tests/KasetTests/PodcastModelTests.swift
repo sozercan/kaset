@@ -4,11 +4,6 @@ import Testing
 
 @Suite(.tags(.model))
 struct PodcastModelTests {
-    @Test("Only MPSPP show IDs are navigable", arguments: [("MPSPP12345", true), ("VL12345", false), ("", false)])
-    func showNavigableId(id: String, expected: Bool) {
-        #expect(Self.show(id: id).hasNavigableId == expected)
-    }
-
     @Test(
         "Episode durations format as clock time or fall back to the server text",
         arguments: [

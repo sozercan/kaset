@@ -9,14 +9,14 @@ struct UploadedSongs: Hashable {
 }
 
 enum TrackCollectionID: Hashable {
-    case playlist(String)
-    case album(String)
+    case playlist(PlaylistID)
+    case album(AlbumID)
     case uploads
 
     var browseID: String {
         switch self {
-        case let .playlist(id): id.hasPrefix("VL") ? id : "VL\(id)"
-        case let .album(id): id.hasPrefix("OLAK") ? "VL\(id)" : id
+        case let .playlist(id): id.browseID
+        case let .album(id): id.browseID
         case .uploads: UploadedSongs.browseID
         }
     }
@@ -113,7 +113,7 @@ enum TrackCollection: Hashable {
 
     var requiresPersonalAccountForContinuations: Bool {
         switch self {
-        case let .playlist(playlist): playlist.canDelete || LikedMusicPlaylist.matches(id: playlist.id)
+        case let .playlist(playlist): playlist.canDelete || playlist.id == .likedMusic
         case .album: false
         case .uploads: true
         }

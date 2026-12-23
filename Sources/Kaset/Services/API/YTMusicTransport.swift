@@ -34,7 +34,7 @@ final class YTMusicTransport {
         "FEmusic_library_corpus_track_artists", "FEmusic_library_songs", "FEmusic_recently_played", "FEmusic_offline",
         "FEmusic_library_privately_owned_landing", "FEmusic_library_privately_owned_tracks",
         "FEmusic_library_privately_owned_albums", "FEmusic_library_privately_owned_artists",
-        LikedMusicPlaylist.browseID,
+        PlaylistID.likedMusic.browseID,
     ]
 
     private static var baseHeaders: [String: String] {

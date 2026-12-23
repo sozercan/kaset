@@ -172,7 +172,7 @@ final class MusicQueueLoader {
         }
     }
 
-    func playWithMix(playlistId: String, startVideoId: String?, intent: MusicPlaybackIntent) async {
+    func playWithMix(playlistId: PlaylistID, startVideoId: String?, intent: MusicPlaybackIntent) async {
         guard self.player.acceptsMusicPlaybackIntent(intent), let client = self.player.ytMusicClient,
               let result = try? await client.getMixQueue(playlistId: playlistId, startVideoId: startVideoId),
               !result.songs.isEmpty, self.player.acceptsMusicPlaybackIntent(intent)

@@ -228,7 +228,7 @@ final class FavoritesManager {
         let url = self.fileURL(for: scopeID)
         guard FileManager.default.fileExists(atPath: url.path) else { return [] }
         do {
-            return try JSONDecoder().decode([FavoriteItem].self, from: Data(contentsOf: url))
+            return try Self.merging([], JSONDecoder().decode([FavoriteItem].self, from: Data(contentsOf: url)))
         } catch {
             DiagnosticsLogger.ui.error("Failed to load favorites: \(error.localizedDescription)")
             throw error

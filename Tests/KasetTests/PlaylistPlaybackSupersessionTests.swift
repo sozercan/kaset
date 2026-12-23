@@ -165,7 +165,7 @@ struct PlaylistPlaybackSupersessionTests {
         }
     }
 
-    func waitUntilPlaylistRequestStarts(id: String) async {
+    func waitUntilPlaylistRequestStarts(id: PlaylistID) async {
         let clock = ContinuousClock()
         let deadline = clock.now.advanced(by: .seconds(1))
         while !self.mockClient.getPlaylistIds.contains(id) {

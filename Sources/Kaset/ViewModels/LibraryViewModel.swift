@@ -10,7 +10,7 @@ final class LibraryViewModel {
     private(set) var currentAccountScope: String?
     private(set) var needsReloadOnActivation = false
     private var content: Content?
-    private var playlistOverlay = OptimisticOverlay<Playlist> { [LibraryContentIdentity.playlistKey(for: $0.id)] }
+    private var playlistOverlay = OptimisticOverlay<Playlist> { [$0.id.rawValue] }
     private var albumOverlay = OptimisticOverlay<Album>(identity: LibraryContentIdentity.albumKeys)
     private var artistOverlay = OptimisticOverlay<Artist> { [LibraryContentIdentity.artistKey(for: $0.id)] }
     private var podcastOverlay = OptimisticOverlay<PodcastShow> { [$0.id] }
@@ -57,17 +57,16 @@ final class LibraryViewModel {
         self.loadingState = .idle
     }
 
-    func isInLibrary(playlistId: String) -> Bool {
-        let keys: Set = [LibraryContentIdentity.playlistKey(for: playlistId)]
-        switch self.playlistOverlay.membership(of: keys) {
-        case .added: return true
-        case .removed: return false
-        case nil: return (self.content?.playlists ?? []).contains { LibraryContentIdentity.playlistKey(for: $0.id) == keys.first }
+    func isInLibrary(playlistId: PlaylistID) -> Bool {
+        switch self.playlistOverlay.membership(of: [playlistId.rawValue]) {
+        case .added: true
+        case .removed: false
+        case nil: (self.content?.playlists ?? []).contains { $0.id == playlistId }
         }
     }
 
-    func isInLibrary(albumId: String, targetPlaylistId: String? = nil) -> Bool {
-        let keys = Set([albumId, targetPlaylistId].compactMap(\.self))
+    func isInLibrary(albumId: AlbumID, targetPlaylistId: PlaylistID? = nil) -> Bool {
+        let keys = Set([albumId.rawValue, targetPlaylistId?.rawValue].compactMap(\.self))
         return self.albums.contains { !LibraryContentIdentity.albumKeys(for: $0).isDisjoint(with: keys) }
     }
 
@@ -84,20 +83,20 @@ final class LibraryViewModel {
         self.playlistOverlay.add(playlist)
     }
 
-    func removeFromLibrary(playlistId: String) {
-        self.playlistOverlay.remove([LibraryContentIdentity.playlistKey(for: playlistId)])
+    func removeFromLibrary(playlistId: PlaylistID) {
+        self.playlistOverlay.remove([playlistId.rawValue])
     }
 
-    func discardOptimisticPlaylist(playlistId: String) {
-        self.playlistOverlay.discard([LibraryContentIdentity.playlistKey(for: playlistId)])
+    func discardOptimisticPlaylist(playlistId: PlaylistID) {
+        self.playlistOverlay.discard([playlistId.rawValue])
     }
 
     func addToLibrary(album: Album) {
         self.albumOverlay.add(album)
     }
 
-    func removeFromLibrary(albumId: String, targetPlaylistId: String? = nil) {
-        self.albumOverlay.remove(Set([albumId, targetPlaylistId].compactMap(\.self)))
+    func removeFromLibrary(albumId: AlbumID, targetPlaylistId: PlaylistID? = nil) {
+        self.albumOverlay.remove(Set([albumId.rawValue, targetPlaylistId?.rawValue].compactMap(\.self)))
     }
 
     func addToLibrary(artist: Artist, libraryArtistId: String? = nil) {

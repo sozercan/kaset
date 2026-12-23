@@ -7,7 +7,7 @@ import Testing
 struct SidebarPinnedItemsManagerTests {
     let fileURL = FileManager.default.temporaryDirectory.appendingPathComponent("SidebarPins-\(UUID().uuidString).json")
 
-    private func playlist(_ id: String) -> SidebarPinnedItem {
+    private func playlist(_ id: PlaylistID) -> SidebarPinnedItem {
         .from(TestFixtures.makePlaylist(id: id))
     }
 
@@ -17,7 +17,7 @@ struct SidebarPinnedItemsManagerTests {
         manager.add(self.playlist("VLPL1"))
         manager.add(.from(TestFixtures.makeAlbum(id: "MPRE-a")))
         manager.add(self.playlist("PL1"))
-        #expect(manager.items.map(\.contentId) == ["VLPL1", "MPRE-a"])
+        #expect(manager.items.map(\.contentId) == ["PL1", "MPRE-a"])
         #expect(manager.isPinned(self.playlist("PL1")))
         #expect(SidebarPinnedItemsManager(fileURL: self.fileURL).items.count == 2)
 
@@ -30,9 +30,9 @@ struct SidebarPinnedItemsManagerTests {
         let manager = SidebarPinnedItemsManager(fileURL: nil)
         manager.reset(with: [self.playlist("VLPL1"), self.playlist("VLPL2"), self.playlist("VLPL3")])
         let removed = manager.removePlaylistPins(matching: "PL2")
-        #expect(manager.items.map(\.contentId) == ["VLPL1", "VLPL3"])
+        #expect(manager.items.map(\.contentId) == ["PL1", "PL3"])
         manager.restore(removed)
-        #expect(manager.items.map(\.contentId) == ["VLPL1", "VLPL2", "VLPL3"])
+        #expect(manager.items.map(\.contentId) == ["PL1", "PL2", "PL3"])
     }
 
     @Test("Pins can be reordered")

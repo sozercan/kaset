@@ -22,7 +22,7 @@ final class MockPlaybackAPI {
     var mixQueueDelay: Duration?
     var mixQueueGate: AsyncGate?
     var mixQueueContinuationGate: AsyncGate?
-    var beforeMixQueueReturn: (@Sendable (String, String?) async -> Void)?
+    var beforeMixQueueReturn: (@Sendable (PlaylistID, String?) async -> Void)?
     var beforeMixQueueContinuationReturn: (@Sendable (String) async -> Void)?
     var getMixQueueCallCount = 0
     var getMixQueueContinuationCallCount = 0
@@ -72,7 +72,7 @@ final class MockPlaybackAPI {
         return self.radioQueueSongs[videoId] ?? []
     }
 
-    func getMixQueue(playlistId: String, startVideoId: String?) async throws -> RadioQueueResult {
+    func getMixQueue(playlistId: PlaylistID, startVideoId: String?) async throws -> RadioQueueResult {
         self.getMixQueueCallCount += 1
         await self.mixQueueGate?.wait()
         await MockFailure.sleep(self.mixQueueDelay)

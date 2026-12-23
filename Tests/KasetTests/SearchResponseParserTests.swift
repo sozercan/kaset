@@ -27,7 +27,7 @@ struct SearchResponseParserTests {
             "video-official-source-video",
             "podcast-MPSPPfixture-show",
             "episode-fixture-episode-video",
-            "playlist-VLfixture-playlist",
+            "playlist-fixture-playlist",
         ])
         #expect(response.videos.first?.title == "Official Source Video")
         #expect(!response.allItems.contains { $0.videoId == "menu-only-video" })

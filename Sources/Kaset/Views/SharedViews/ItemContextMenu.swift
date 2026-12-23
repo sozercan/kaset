@@ -115,7 +115,7 @@ struct ItemContextMenu: View {
             }
             Divider()
         }
-        if let client, self.authService.hasPersonalAccount, playlist.supportsLibraryToggle {
+        if let client, self.authService.hasPersonalAccount, !playlist.id.isSystemList {
             let isInLibrary = self.libraryViewModel?.isInLibrary(playlistId: playlist.id) ?? false
             Button {
                 self.setPlaylist(playlist, inLibrary: !isInLibrary, client: client)

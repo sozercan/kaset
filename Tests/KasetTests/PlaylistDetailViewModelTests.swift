@@ -17,7 +17,7 @@ struct PlaylistDetailViewModelTests {
     }
 
     private func viewModel(
-        _ id: String = "VLPL1",
+        _ id: PlaylistID = "VLPL1",
         tracks: [Song],
         pages: [[Song]] = [],
         trackCount: Int? = nil,
@@ -96,7 +96,7 @@ struct PlaylistDetailViewModelTests {
     @Test("A repeated continuation cursor stops pagination")
     func repeatedCursor() async {
         let viewModel = self.viewModel(tracks: [self.song("a")], pages: [[self.song("b")]])
-        let token = "mock-playlist-continuation|VLPL1|0"
+        let token = "mock-playlist-continuation|PL1|0"
         self.client.forcedPlaylistContinuationResponses = [
             PlaylistContinuationResponse(tracks: [self.song("b")], continuationToken: token),
         ]

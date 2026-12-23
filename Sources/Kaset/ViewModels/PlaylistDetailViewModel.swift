@@ -51,7 +51,7 @@ final class PlaylistDetailViewModel {
     }
 
     private var isLikedMusic: Bool {
-        self.collection.playlist.map { LikedMusicPlaylist.matches(id: $0.id) } ?? false
+        self.collection.playlist.map { $0.id == .likedMusic } ?? false
     }
 
     func load() async {
@@ -227,7 +227,7 @@ final class PlaylistDetailViewModel {
     }
 
     private func radioTracks() async throws -> [Song] {
-        guard let playlist = self.collection.playlist, playlist.isRadio else { return [] }
+        guard let playlist = self.collection.playlist, playlist.id.isRadio else { return [] }
         do {
             return try await self.client.getPlaylistAllTracks(playlistId: playlist.id)
         } catch is CancellationError {

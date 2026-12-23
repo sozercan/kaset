@@ -160,7 +160,7 @@ enum UITestMusicFixtures {
         let configured = Self.environmentArray(UITestConfig.mockPlaylistsKey).compactMap { playlist -> Playlist? in
             guard let id = playlist["id"].string, let title = playlist["title"].string else { return nil }
             return Playlist(
-                id: id,
+                id: PlaylistID(id),
                 title: title,
                 description: nil,
                 thumbnailURL: nil,
@@ -191,7 +191,7 @@ enum UITestMusicFixtures {
 
     static func libraryAlbums() -> [Album] {
         (1 ... 4).map { ordinal in
-            let browseId = "MPREbMockLibraryAlbum\(ordinal)"
+            let browseId: AlbumID = "MPREbMockLibraryAlbum\(ordinal)"
             return Album(
                 id: browseId,
                 title: "Test Album \(ordinal)",
@@ -204,8 +204,8 @@ enum UITestMusicFixtures {
         }
     }
 
-    static func libraryTargetId(forAlbumId albumId: String) -> String {
-        "OLAK5uy_l\(albumId.dropFirst(4))"
+    static func libraryTargetId(forAlbumId albumId: AlbumID) -> PlaylistID {
+        "OLAK5uy_l\(albumId.rawValue.dropFirst(4))"
     }
 
     static func songs(_ kind: String, seed: String, range: Range<Int>, artists: Int = 5) -> [Song] {

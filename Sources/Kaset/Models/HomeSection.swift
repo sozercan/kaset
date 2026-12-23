@@ -170,21 +170,6 @@ enum HomeSectionItem: Identifiable, Hashable {
         }
     }
 
-    var browseId: String? {
-        switch self {
-        case .song:
-            nil
-        case let .album(album):
-            album.id
-        case let .playlist(playlist):
-            playlist.id
-        case let .artist(artist):
-            artist.id
-        case let .link(link):
-            link.endpoint.browseId
-        }
-    }
-
     var playlist: Playlist? {
         if case let .playlist(playlist) = self {
             return playlist

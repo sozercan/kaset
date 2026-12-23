@@ -105,24 +105,24 @@ enum SearchResponseParser {
         let endpoints = rawEndpoints.compactMap(Self.unwrap)
         let title = renderer.flexTitle ?? renderer["title"].firstRunText ?? "Unknown"
         let kind = Self.contentKind(renderer)
-        let browseKinds = endpoints.compactMap { endpoint -> (endpoint: JSON, kind: SearchContentKind)? in
+        let targets = endpoints.compactMap { endpoint -> (endpoint: JSON, target: BrowseTarget)? in
             let browse = endpoint["browseEndpoint"]
-            guard let id = browse["browseId"].string,
-                  let browseKind = SearchContentKind(browseId: id, pageType: browse.pageType, contentKind: kind)
-            else { return nil }
-            return (browse, browseKind)
+            return browse.browseTarget.map { (browse, $0) }
         }
-        if let target = browseKinds.first(where: { $0.kind != .podcastEpisode }), let id = target.endpoint["browseId"].string {
-            return Self.browseItem(target.kind, id: id, pageType: target.endpoint.pageType, title: title, renderer: renderer)
+        let item = targets.lazy.compactMap {
+            Self.browseItem($0.target, label: kind, pageType: $0.endpoint.pageType, title: title, renderer: renderer)
+        }.first
+        if let item {
+            return item
         }
-        let watchPlaylistId = endpoints.lazy.compactMap {
+        let watchPlaylist = endpoints.lazy.compactMap {
             $0["watchPlaylistEndpoint", "playlistId"].string ?? (kind == .playlist ? $0["watchEndpoint", "playlistId"].string : nil)
-        }.first(where: SearchContentKind.isPlaylistId)
-        if let watchPlaylistId {
-            return Self.browseItem(.playlist, id: watchPlaylistId, pageType: nil, title: title, renderer: renderer)
+        }.compactMap { BrowseTarget(browseId: $0) }.first { $0.playlist != nil }
+        if let watchPlaylist {
+            return Self.browseItem(watchPlaylist, label: kind, pageType: nil, title: title, renderer: renderer)
         }
         guard let playable = Self.playable(renderer, endpoints: endpoints) else { return nil }
-        if !browseKinds.isEmpty || kind == .podcastEpisode || playable.type == .podcastEpisode {
+        if !targets.isEmpty || kind == .podcastEpisode || playable.type == .podcastEpisode {
             return .podcastEpisode(Self.episode(renderer, title: title, videoId: playable.videoId))
         }
         let song = Self.song(renderer, title: title, videoId: playable.videoId, type: playable.type)
@@ -167,37 +167,38 @@ enum SearchResponseParser {
     }
 
     private static func browseItem(
-        _ kind: SearchContentKind,
-        id: String,
+        _ target: BrowseTarget,
+        label: SearchContentKind?,
         pageType: String?,
         title: String,
         renderer: JSON
     ) -> SearchResultItem? {
         let thumbnailURL = renderer.thumbnailURL
         let components = Self.metadataComponents(renderer)
-        switch kind {
-        case .album:
+        switch target {
+        case let .album(id):
             let artists = Self.artists(renderer, plainTextFallback: false)
             let year = components.first(where: ParsingHelpers.isYear)
             var album = Album(id: id, title: title, artists: artists, thumbnailURL: thumbnailURL, year: year, trackCount: nil)
             album.kind = Album.Kind(pageType: pageType, labels: Self.labels(renderer))
             return .album(album)
-        case .artist, .profile:
+        case let .artist(id), let .profile(id):
+            let isProfile = target == .profile(id) || (pageType == nil && label == .profile)
             let subtitle = components.isEmpty ? nil : components.joined(separator: " • ")
-            let artist = Artist(id: id, name: title, thumbnailURL: thumbnailURL, subtitle: subtitle, profileKind: kind == .profile ? .profile : .artist)
-            return kind == .profile ? .profile(artist) : .artist(artist)
-        case .playlist:
+            let artist = Artist(id: id, name: title, thumbnailURL: thumbnailURL, subtitle: subtitle, profileKind: isProfile ? .profile : .artist)
+            return isProfile ? .profile(artist) : .artist(artist)
+        case let .playlist(id):
             let author = MusicItemParser.firstNavigableArtist(Self.metadataRuns(renderer))
                 ?? Self.creator(renderer).map { Artist.inline(name: $0, namespace: "playlist-author") }
             let subtitle = renderer["flexColumns"].exists ? renderer.flexSubtitle : renderer["subtitle"].nonEmptyText
             let count = subtitle.flatMap(ParsingHelpers.extractSongCount)
             return .playlist(Playlist(id: id, title: title, description: nil, thumbnailURL: thumbnailURL, trackCount: count, author: author))
-        case .podcastShow:
+        case let .podcastShow(id):
             let description = Self.description(renderer)
             return .podcastShow(PodcastShow(
                 id: id, title: title, author: Self.creator(renderer), description: description, thumbnailURL: thumbnailURL, episodeCount: nil
             ))
-        case .song, .video, .podcastEpisode:
+        case .podcastEpisode:
             return nil
         }
     }

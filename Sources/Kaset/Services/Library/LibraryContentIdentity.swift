@@ -1,20 +1,12 @@
 import Foundation
 
 enum LibraryContentIdentity {
-    static func playlistKey(for playlistID: String) -> String {
-        playlistID.hasPrefix("VL") ? String(playlistID.dropFirst(2)) : playlistID
-    }
-
-    static func playlistKey(for playlist: Playlist) -> String {
-        self.playlistKey(for: playlist.id)
-    }
-
     static func artistKey(for artistID: String) -> String {
         Artist.publicChannelId(for: artistID) ?? artistID
     }
 
     static func albumKeys(for album: Album) -> Set<String> {
-        Set([album.id, album.libraryTargetId].compactMap(\.self))
+        Set([album.id.rawValue, album.libraryTargetId?.rawValue].compactMap(\.self))
     }
 
     static func canonicalArtist(_ artist: Artist, libraryArtistID: String? = nil) -> Artist {
@@ -45,8 +37,8 @@ enum LibraryContentIdentity {
     }
 
     static func deduplicatedPlaylists(_ playlists: [Playlist]) -> [Playlist] {
-        var seen: Set<String> = []
-        return playlists.filter { seen.insert(self.playlistKey(for: $0.id)).inserted }
+        var seen: Set<PlaylistID> = []
+        return playlists.filter { seen.insert($0.id).inserted }
     }
 
     static func mergingPartialAlbums(existing: [Album], incoming: [Album]) -> [Album] {
@@ -64,14 +56,14 @@ enum LibraryContentIdentity {
         let incomingTitle = incoming.title.trimmingCharacters(in: .whitespacesAndNewlines)
         let keepsTitle = incomingTitle.isEmpty || incomingTitle == "Unknown Album"
         return Album(
-            id: existing.id.hasPrefix("MPRE") ? existing.id : incoming.id,
+            id: existing.id.audioPlaylistID == nil ? existing.id : incoming.id,
             title: keepsTitle ? existing.title : incoming.title,
             artists: incoming.artists.isEmpty ? existing.artists : incoming.artists,
             thumbnailURL: incoming.thumbnailURL ?? existing.thumbnailURL,
             year: incoming.year ?? existing.year,
             trackCount: incoming.trackCount ?? existing.trackCount,
             libraryTargetId: incoming.libraryTargetId ?? existing.libraryTargetId
-                ?? [incoming.id, existing.id].first { $0.hasPrefix("OLAK") },
+                ?? incoming.id.audioPlaylistID ?? existing.id.audioPlaylistID,
             kind: incoming.kind ?? existing.kind
         )
     }

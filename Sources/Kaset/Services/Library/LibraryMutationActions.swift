@@ -34,8 +34,8 @@ enum LibraryMutationActions {
         self.cancelAll()
     }
 
-    static func isPlaylistMutationPending(playlistId: String) -> Bool {
-        self.keyTails[LibraryContentIdentity.playlistKey(for: playlistId)] != nil
+    static func isPlaylistMutationPending(playlistId: PlaylistID) -> Bool {
+        self.keyTails[playlistId.rawValue] != nil
     }
 
     static func withAccountBoundaryTracking<Value: Sendable>(
@@ -77,7 +77,7 @@ enum LibraryMutationActions {
     }
 
     static func setPlaylist(_ playlist: Playlist, inLibrary: Bool, client: any YTMusicClientProtocol) async throws {
-        try await self.mutate(key: LibraryContentIdentity.playlistKey(for: playlist.id)) {
+        try await self.mutate(key: playlist.id.rawValue) {
             if inLibrary {
                 try await client.subscribeToPlaylist(playlistId: playlist.id)
             } else {
@@ -93,13 +93,13 @@ enum LibraryMutationActions {
     static func setAlbum(
         _ album: Album,
         inLibrary: Bool,
-        targetPlaylistId: String,
+        targetPlaylistId: PlaylistID,
         client: any YTMusicClientProtocol
     ) async throws {
         var album = album
         album.libraryTargetId = targetPlaylistId
         let libraryAlbum = album
-        try await self.mutate(key: targetPlaylistId) {
+        try await self.mutate(key: targetPlaylistId.rawValue) {
             if inLibrary {
                 try await client.subscribeToPlaylist(playlistId: targetPlaylistId)
             } else {
@@ -159,7 +159,7 @@ enum LibraryMutationActions {
     }
 
     static func deletePlaylist(_ playlist: Playlist, client: any YTMusicClientProtocol) async throws {
-        try await self.mutate(key: LibraryContentIdentity.playlistKey(for: playlist.id)) {
+        try await self.mutate(key: playlist.id.rawValue) {
             let removedPins = SidebarPinnedItemsManager.shared.removePlaylistPins(matching: playlist.id)
             LibraryMutationBroadcaster.shared.update { $0.removeFromLibrary(playlistId: playlist.id) }
             do {

@@ -72,12 +72,11 @@ enum LibraryContentParser {
     }
 
     static func mergedLibraryPlaylists(dedicated: [Playlist], fallback: [Playlist]) -> [Playlist] {
-        var seen = Set<String>()
-        return (dedicated + fallback).filter { seen.insert(LibraryContentIdentity.playlistKey(for: $0)).inserted }
+        LibraryContentIdentity.deduplicatedPlaylists(dedicated + fallback)
     }
 
     static func mergedLibraryAlbums(dedicated: [Album], fallback: [Album]) -> [Album] {
-        var seen = Set<String>()
+        var seen = Set<AlbumID>()
         return (dedicated + fallback).filter { seen.insert($0.id).inserted }
     }
 
@@ -142,27 +141,27 @@ enum LibraryContentParser {
         let twoRow = data["musicTwoRowItemRenderer"]
         let renderer = twoRow.exists ? twoRow : data["musicResponsiveListItemRenderer"]
         let endpoint = renderer.browseEndpoint
-        guard let browseId = endpoint["browseId"].string else { return nil }
         let title = (twoRow.exists ? renderer["title"].firstRunText : renderer.flexTitle) ?? "Unknown"
         let runs = twoRow.exists ? renderer["subtitle", "runs"].array : renderer.flexRuns(1)
         let thumbnailURL = renderer.thumbnailURL
-        if browseId.hasPrefix("MPSPP") {
+        switch endpoint.browseTarget {
+        case let .podcastShow(id):
             let author = runs.compactMap { $0["text"].string }.joined().nonEmpty
-            return .podcastShow(PodcastShow(id: browseId, title: title, author: author, description: nil, thumbnailURL: thumbnailURL, episodeCount: nil))
-        }
-        if endpoint.pageType == "MUSIC_PAGE_TYPE_ALBUM" || browseId.hasPrefix("MPRE") || browseId.hasPrefix("OLAK") {
-            return .album(Self.album(id: browseId, title: title, runs: runs, renderer: renderer))
-        }
-        if browseId.hasPrefix("VL") || browseId.hasPrefix("PL") || (twoRow.exists && browseId.hasPrefix("RDCLAK")) {
+            return .podcastShow(PodcastShow(id: id, title: title, author: author, description: nil, thumbnailURL: thumbnailURL, episodeCount: nil))
+        case let .album(id):
+            return .album(Self.album(id: id, title: title, runs: runs, renderer: renderer))
+        case let .playlist(id):
             let author = MusicItemParser.playlistAuthor(runs: runs)
             let canDelete = PlaylistParser.canDelete(renderer)
-            return .playlist(Playlist(id: browseId, title: title, description: nil, thumbnailURL: thumbnailURL, trackCount: nil, author: author, canDelete: canDelete))
+            return .playlist(Playlist(id: id, title: title, description: nil, thumbnailURL: thumbnailURL, trackCount: nil, author: author, canDelete: canDelete))
+        case let .artist(id), let .profile(id):
+            return .artist(Artist(id: id, name: title, thumbnailURL: thumbnailURL, profileKind: Artist.profileKind(forPageType: endpoint.pageType)))
+        case .podcastEpisode, nil:
+            return nil
         }
-        guard Artist.isNavigableId(browseId) else { return nil }
-        return .artist(Artist(id: browseId, name: title, thumbnailURL: thumbnailURL, profileKind: Artist.profileKind(forPageType: endpoint.pageType)))
     }
 
-    private static func album(id: String, title: String, runs: [JSON], renderer: JSON) -> Album {
+    private static func album(id: AlbumID, title: String, runs: [JSON], renderer: JSON) -> Album {
         let texts = runs.compactMap(\.trimmedText).filter { !$0.isEmpty && !["•", "&", ","].contains($0) }
         var seen = Set<String>()
         let linked = runs.compactMap { run -> Artist? in

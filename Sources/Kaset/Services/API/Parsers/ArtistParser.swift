@@ -41,10 +41,7 @@ enum ArtistParser {
     static func parseArtistDiscography(_ json: JSON) -> [Album] {
         self.gridItems(json).compactMap { item in
             let renderer = item["musicTwoRowItemRenderer"]
-            guard let browseId = renderer.browseEndpoint["browseId"].string, browseId.hasPrefix("MPRE") || browseId.hasPrefix("OLAK") else {
-                return nil
-            }
-            return Self.album(renderer, browseId: browseId)
+            return renderer.browseEndpoint.browseTarget?.album.map { Self.album(renderer, id: $0) }
         }
     }
 
@@ -91,16 +88,16 @@ enum ArtistParser {
         case ("MUSIC_PAGE_TYPE_ARTIST", .episodes):
             return .artistEpisodes(seeAll)
         case ("MUSIC_PAGE_TYPE_PLAYLIST", _):
-            return .playlist(Playlist(id: browseId, title: section.title, description: nil, thumbnailURL: nil, trackCount: nil, author: artist))
+            return .playlist(Playlist(id: PlaylistID(browseId), title: section.title, description: nil, thumbnailURL: nil, trackCount: nil, author: artist))
         default:
             return nil
         }
     }
 
     private static func podcast(_ renderer: JSON) -> PodcastShow? {
-        guard let browseId = renderer.browseEndpoint["browseId"].string, browseId.hasPrefix("MPSPP") else { return nil }
+        guard case let .podcastShow(id) = renderer.browseEndpoint.browseTarget else { return nil }
         return PodcastShow(
-            id: browseId,
+            id: id,
             title: renderer["title"].firstRunText ?? "Unknown Show",
             author: renderer["subtitle"].nonEmptyText,
             description: nil,
@@ -109,10 +106,10 @@ enum ArtistParser {
         )
     }
 
-    private static func album(_ renderer: JSON, browseId: String) -> Album {
+    private static func album(_ renderer: JSON, id: AlbumID) -> Album {
         let labels = renderer["subtitle", "runs"].array.compactMap(\.trimmedText)
         return Album(
-            id: browseId,
+            id: id,
             title: renderer["title"].firstRunText ?? "Unknown Album",
             artists: [],
             thumbnailURL: renderer.thumbnailURL,
@@ -124,26 +121,26 @@ enum ArtistParser {
 
     private static func carouselItem(_ renderer: JSON) -> HomeSectionItem? {
         let endpoint = renderer.browseEndpoint
-        guard let browseId = endpoint["browseId"].string, !browseId.hasPrefix("MPSPP") else { return nil }
         let title = renderer["title"].firstRunText ?? "Unknown"
         let runs = renderer["subtitle", "runs"]
         let thumbnailURL = renderer.thumbnailURL
-        if browseId.hasPrefix("MPRE") || browseId.hasPrefix("OLAK") {
-            return .album(Self.album(renderer, browseId: browseId))
-        }
-        if endpoint.pageType == "MUSIC_PAGE_TYPE_PLAYLIST" || ["VL", "PL", "RD"].contains(where: browseId.hasPrefix) {
+        switch endpoint.browseTarget {
+        case let .album(id):
+            return .album(Self.album(renderer, id: id))
+        case let .playlist(id):
             let author = runs.exists ? MusicItemParser.playlistAuthor(runs: runs.array) : nil
-            return .playlist(Playlist(id: browseId, title: title, description: nil, thumbnailURL: thumbnailURL, trackCount: nil, author: author))
+            return .playlist(Playlist(id: id, title: title, description: nil, thumbnailURL: thumbnailURL, trackCount: nil, author: author))
+        case let .artist(id), let .profile(id):
+            return .artist(Artist(
+                id: id,
+                name: title,
+                thumbnailURL: thumbnailURL,
+                subtitle: renderer["subtitle"].text?.trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty,
+                profileKind: Artist.profileKind(forPageType: endpoint.pageType)
+            ))
+        case .podcastShow, .podcastEpisode, nil:
+            return nil
         }
-        guard JSON.artistPageTypes.contains(endpoint.pageType ?? "") || Artist.isNavigableId(browseId) else { return nil }
-        let subtitle = renderer["subtitle"].text?.trimmingCharacters(in: .whitespacesAndNewlines)
-        return .artist(Artist(
-            id: browseId,
-            name: title,
-            thumbnailURL: thumbnailURL,
-            subtitle: subtitle?.isEmpty == false ? subtitle : nil,
-            profileKind: Artist.profileKind(forPageType: endpoint.pageType)
-        ))
     }
 
     private static func episode(_ renderer: JSON) -> ArtistEpisode? {

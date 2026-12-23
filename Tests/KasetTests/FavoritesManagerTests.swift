@@ -43,6 +43,23 @@ struct FavoritesManagerTests {
         #expect(self.manager.items.count == 5)
     }
 
+    @Test("A playlist is one favorite whichever ID form it was saved with")
+    func playlistIDForms() throws {
+        self.manager.add(.from(TestFixtures.makePlaylist(id: "VLPLx")))
+        self.manager.add(.from(TestFixtures.makePlaylist(id: "PLx")))
+        #expect(self.manager.items.count == 1)
+
+        let saved = try #require(String(data: JSONEncoder().encode([
+            FavoriteItem.from(TestFixtures.makePlaylist(id: "PLold")), .from(TestFixtures.makePlaylist(id: "PLnew")),
+        ]), encoding: .utf8))
+        let legacy = saved.replacingOccurrences(of: "PLold", with: "VLPLnew")
+        try FileManager.default.createDirectory(at: self.directory, withIntermediateDirectories: true)
+        try Data(legacy.utf8).write(to: self.directory.appendingPathComponent("favorites-scope-c.json"))
+        self.manager.setActiveAccountScopeID("scope-c")
+        #expect(self.manager.items.map(\.contentId) == ["PLnew"])
+        #expect(self.manager.isPinned(contentId: "PLnew"))
+    }
+
     @Test("Items can be reordered")
     func reorder() {
         ["a", "b", "c"].map(self.song).forEach(self.manager.add)

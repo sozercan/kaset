@@ -60,7 +60,7 @@ enum UITestSearchFixtures {
         let album = json["album"].object.isEmpty
             ? json["albumId"].string.flatMap { albumId in
                 json["albumTitle"].string.map {
-                    Album(id: albumId, title: $0, artists: [albumArtist], thumbnailURL: nil, year: nil, trackCount: nil)
+                    Album(id: AlbumID(albumId), title: $0, artists: [albumArtist], thumbnailURL: nil, year: nil, trackCount: nil)
                 }
             }
             : Self.album(json["album"])
@@ -83,7 +83,7 @@ enum UITestSearchFixtures {
         guard let id = json["id"].string, let title = json["title"].string else { return nil }
         let artists = Self.artistNames(json).map { Artist.inline(name: $0, namespace: "mock-search-album") }
         return Album(
-            id: id,
+            id: AlbumID(id),
             title: title,
             artists: artists,
             thumbnailURL: Self.url(json["thumbnailURL"]),
@@ -101,7 +101,7 @@ enum UITestSearchFixtures {
     private static func playlist(_ json: JSON) -> Playlist? {
         guard let id = json["id"].string, let title = json["title"].string else { return nil }
         return Playlist(
-            id: id,
+            id: PlaylistID(id),
             title: title,
             description: json["description"].string,
             thumbnailURL: Self.url(json["thumbnailURL"]),

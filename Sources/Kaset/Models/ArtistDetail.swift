@@ -15,8 +15,8 @@ struct ArtistDetailSection: Identifiable, Hashable {
 
     var id: String {
         let (kind, firstID) = switch self.content {
-        case let .albums(albums): ("albums", albums.first?.id)
-        case let .playlists(playlists): ("playlists", playlists.first?.id)
+        case let .albums(albums): ("albums", albums.first?.id.rawValue)
+        case let .playlists(playlists): ("playlists", playlists.first?.id.rawValue)
         case let .artists(artists): ("artists", artists.first?.id)
         case let .episodes(episodes): ("episodes", episodes.first?.id)
         case let .podcasts(shows): ("podcasts", shows.first?.id)
@@ -41,7 +41,7 @@ struct ArtistDetail {
     let hasMoreSongs: Bool
     let songsBrowseId: String?
     let songsParams: String?
-    let mixPlaylistId: String?
+    let mixPlaylistId: PlaylistID?
     let mixVideoId: String?
 
     var id: String {
@@ -72,7 +72,7 @@ struct ArtistDetail {
         hasMoreSongs: Bool = false,
         songsBrowseId: String? = nil,
         songsParams: String? = nil,
-        mixPlaylistId: String? = nil,
+        mixPlaylistId: PlaylistID? = nil,
         mixVideoId: String? = nil
     ) {
         self.artist = artist

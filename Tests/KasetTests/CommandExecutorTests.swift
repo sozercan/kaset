@@ -260,7 +260,7 @@ struct CommandExecutorTests {
         .link(BrowseLink(title: title, endpoint: BrowseEndpoint(browseId: "FEmusic_moods_and_genres_category", params: params)))
     }
 
-    private static func playlist(id: String, title: String) -> Playlist {
+    private static func playlist(id: PlaylistID, title: String) -> Playlist {
         Playlist(id: id, title: title, description: nil, thumbnailURL: nil, trackCount: nil)
     }
 

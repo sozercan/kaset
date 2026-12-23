@@ -17,7 +17,7 @@ struct AlbumPlaybackActionsTests {
     func addAlbumToQueueLastFetchesAndPreparesAlbumSongs() async {
         let album = TestFixtures.makeAlbum(id: "MPRE-album", title: "Album Title", artistName: "Album, Album Artist")
         let track = Song(id: "track-1", title: "Track 1", artists: [], videoId: "track-1", isExplicit: true)
-        self.mockClient.playlistDetails[album.id] = TrackCollectionDetail(
+        self.mockClient.playlistDetails[PlaylistID(album.id.rawValue)] = TrackCollectionDetail(
             album: album,
             tracks: [track],
             duration: nil
@@ -41,7 +41,7 @@ struct AlbumPlaybackActionsTests {
     @Test("A delayed album cannot replace a newer direct queue")
     func delayedAlbumCannotReplaceNewerQueue() async {
         let album = TestFixtures.makeAlbum(id: "MPRE-delayed", title: "Delayed", artistName: "Artist")
-        self.mockClient.playlistDetails[album.id] = TrackCollectionDetail(
+        self.mockClient.playlistDetails[PlaylistID(album.id.rawValue)] = TrackCollectionDetail(
             album: album,
             tracks: [Song(id: "stale", title: "Stale", artists: [], videoId: "stale")],
             duration: nil
@@ -79,7 +79,7 @@ struct AlbumPlaybackActionsTests {
     @Test("A delayed album addition cannot target a replacement queue")
     func delayedAlbumAdditionCannotMutateReplacementQueue() async {
         let album = TestFixtures.makeAlbum(id: "MPRE-add-delayed", title: "Delayed", artistName: "Artist")
-        self.mockClient.playlistDetails[album.id] = TrackCollectionDetail(
+        self.mockClient.playlistDetails[PlaylistID(album.id.rawValue)] = TrackCollectionDetail(
             album: album,
             tracks: [Song(id: "stale", title: "Stale", artists: [], videoId: "stale")],
             duration: nil
@@ -119,7 +119,7 @@ struct AlbumPlaybackActionsTests {
     func pausePreservesPendingAlbumAddition() async {
         let album = TestFixtures.makeAlbum(id: "MPRE-add-pause", title: "Delayed", artistName: "Artist")
         let albumSong = Song(id: "album-song", title: "Album Song", artists: [], videoId: "album-song")
-        self.mockClient.playlistDetails[album.id] = TrackCollectionDetail(
+        self.mockClient.playlistDetails[PlaylistID(album.id.rawValue)] = TrackCollectionDetail(
             album: album,
             tracks: [albumSong],
             duration: nil

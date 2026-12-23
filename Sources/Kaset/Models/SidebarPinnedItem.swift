@@ -14,15 +14,8 @@ struct SidebarPinnedItem: Identifiable, Codable, Hashable {
 
     var contentId: String {
         switch self.itemType {
-        case let .album(album): album.id
-        case let .playlist(playlist): playlist.id
-        }
-    }
-
-    var identity: String {
-        switch self.itemType {
-        case let .album(album): "album:\(album.id)"
-        case let .playlist(playlist): Self.playlistIdentity(playlist.id)
+        case let .album(album): album.id.rawValue
+        case let .playlist(playlist): playlist.id.rawValue
         }
     }
 
@@ -56,10 +49,6 @@ struct SidebarPinnedItem: Identifiable, Codable, Hashable {
         case let .album(album): .album(album)
         case let .playlist(playlist): .playlist(playlist)
         }
-    }
-
-    static func playlistIdentity(_ playlistId: String) -> String {
-        "playlist:\(LibraryContentIdentity.playlistKey(for: playlistId))"
     }
 
     static func from(_ album: Album) -> SidebarPinnedItem {

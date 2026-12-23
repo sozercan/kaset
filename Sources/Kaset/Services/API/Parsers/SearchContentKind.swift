@@ -35,35 +35,4 @@ enum SearchContentKind {
         guard let kind = Self.labels.first(where: { $0.value.contains(normalized) })?.key else { return nil }
         self = kind
     }
-
-    init?(browseId: String, pageType: String?, contentKind: SearchContentKind?) {
-        let byPageType: [String: SearchContentKind] = [
-            "MUSIC_PAGE_TYPE_ALBUM": .album,
-            "MUSIC_PAGE_TYPE_AUDIOBOOK": .album,
-            "MUSIC_PAGE_TYPE_ARTIST": .artist,
-            "MUSIC_PAGE_TYPE_LIBRARY_ARTIST": .artist,
-            "MUSIC_PAGE_TYPE_USER_CHANNEL": .profile,
-            "MUSIC_PAGE_TYPE_PLAYLIST": .playlist,
-            "MUSIC_PAGE_TYPE_PODCAST_SHOW_DETAIL_PAGE": .podcastShow,
-        ]
-        if let kind = pageType.flatMap({ byPageType[$0] }) {
-            self = kind
-        } else if browseId.hasPrefix("MPSPP") {
-            self = .podcastShow
-        } else if browseId.hasPrefix("MPED") || contentKind == .podcastEpisode {
-            self = .podcastEpisode
-        } else if browseId.hasPrefix("MPRE") || browseId.hasPrefix("OLAK") {
-            self = .album
-        } else if Self.isPlaylistId(browseId) {
-            self = .playlist
-        } else if Artist.isNavigableId(browseId) {
-            self = contentKind == .profile ? .profile : .artist
-        } else {
-            return nil
-        }
-    }
-
-    static func isPlaylistId(_ id: String) -> Bool {
-        ["VL", "PL", "VM", "RD"].contains(where: id.hasPrefix)
-    }
 }

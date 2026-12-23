@@ -99,34 +99,6 @@ struct HomeSectionAccessorTests {
         #expect(item.videoId == nil)
     }
 
-    @Test("Song item has no browseId")
-    func songItemBrowseId() {
-        let song = Song(id: "1", title: "Song", artists: [], album: nil, duration: nil, thumbnailURL: nil, videoId: "1")
-        let item = HomeSectionItem.song(song)
-        #expect(item.browseId == nil)
-    }
-
-    @Test("Album item returns album ID as browseId")
-    func albumItemBrowseId() {
-        let album = Album(id: "album123", title: "Album", artists: [], thumbnailURL: nil, year: nil, trackCount: nil)
-        let item = HomeSectionItem.album(album)
-        #expect(item.browseId == "album123")
-    }
-
-    @Test("Playlist item returns playlist ID as browseId")
-    func playlistItemBrowseId() {
-        let playlist = Playlist(id: "playlist456", title: "Playlist", description: nil, thumbnailURL: nil, trackCount: nil, author: nil)
-        let item = HomeSectionItem.playlist(playlist)
-        #expect(item.browseId == "playlist456")
-    }
-
-    @Test("Artist item returns artist ID as browseId")
-    func artistItemBrowseId() {
-        let artist = Artist(id: "artist789", name: "Artist")
-        let item = HomeSectionItem.artist(artist)
-        #expect(item.browseId == "artist789")
-    }
-
     @Test("Playlist item extracts playlist")
     func playlistItemExtraction() {
         let playlist = Playlist(id: "PL1", title: "My Playlist", description: nil, thumbnailURL: nil, trackCount: 10, author: Artist.inline(name: "Me", namespace: "playlist-author"))

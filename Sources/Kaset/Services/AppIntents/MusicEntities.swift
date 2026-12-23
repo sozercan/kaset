@@ -68,8 +68,8 @@ struct PlaylistEntity: IndexedEntity {
         DisplayRepresentation(title: "\(self.title)", subtitle: self.author.map { "\($0)" }, image: self.playlist.thumbnailURL.map { .init(url: $0) })
     }
 
-    init(playlist: Playlist) {
-        self.id = playlist.id
+    init(playlist: Playlist, id: String? = nil) {
+        self.id = id ?? playlist.id.rawValue
         self.playlist = playlist
         self.title = playlist.title
         self.author = playlist.author?.name
@@ -81,18 +81,21 @@ struct PlaylistEntityQuery: EntityStringQuery {
     func entities(for identifiers: [PlaylistEntity.ID]) async throws -> [PlaylistEntity] {
         let known = AppIntentsBridge.shared.knownPlaylists
         return identifiers.map { id in
-            PlaylistEntity(playlist: known.first { $0.id == id } ?? Playlist(id: id, title: id, description: nil, thumbnailURL: nil, trackCount: nil))
+            let playlistID = PlaylistID(id)
+            let playlist = known.first { $0.id == playlistID }
+                ?? Playlist(id: playlistID, title: id, description: nil, thumbnailURL: nil, trackCount: nil)
+            return PlaylistEntity(playlist: playlist, id: id)
         }
     }
 
     @MainActor
     func entities(matching string: String) async throws -> [PlaylistEntity] {
-        try await AppIntentsBridge.shared.playlists(matching: string).map(PlaylistEntity.init(playlist:))
+        try await AppIntentsBridge.shared.playlists(matching: string).map { PlaylistEntity(playlist: $0) }
     }
 
     @MainActor
     func suggestedEntities() async throws -> [PlaylistEntity] {
-        AppIntentsBridge.shared.knownPlaylists.map(PlaylistEntity.init(playlist:))
+        AppIntentsBridge.shared.knownPlaylists.map { PlaylistEntity(playlist: $0) }
     }
 }
 
@@ -114,7 +117,7 @@ struct AlbumEntity: IndexedEntity {
     }
 
     init(album: Album) {
-        self.id = album.id
+        self.id = album.id.rawValue
         self.album = album
         self.title = album.title
         self.artist = album.artistsDisplay
@@ -124,9 +127,10 @@ struct AlbumEntity: IndexedEntity {
 struct AlbumEntityQuery: EntityStringQuery {
     @MainActor
     func entities(for identifiers: [AlbumEntity.ID]) async throws -> [AlbumEntity] {
-        let known = AppIntentsBridge.shared.library.playableAlbums
+        let known = AppIntentsBridge.shared.library.albums
         return identifiers.map { id in
-            AlbumEntity(album: known.first { $0.id == id } ?? Album(id: id, title: id, artists: [], thumbnailURL: nil, year: nil, trackCount: nil))
+            let albumID = AlbumID(id)
+            return AlbumEntity(album: known.first { $0.id == albumID } ?? Album(id: albumID, title: id, artists: [], thumbnailURL: nil, year: nil, trackCount: nil))
         }
     }
 
@@ -137,6 +141,6 @@ struct AlbumEntityQuery: EntityStringQuery {
 
     @MainActor
     func suggestedEntities() async throws -> [AlbumEntity] {
-        AppIntentsBridge.shared.library.playableAlbums.map(AlbumEntity.init(album:))
+        AppIntentsBridge.shared.library.albums.map(AlbumEntity.init(album:))
     }
 }

@@ -81,7 +81,7 @@ extension Song {
         self.id = try container.decode(String.self, forKey: .id)
         self.title = try container.decode(String.self, forKey: .title)
         self.artists = try container.decode([Artist].self, forKey: .artists)
-        self.album = try container.decodeIfPresent(Album.self, forKey: .album)
+        self.album = try container.decodeIfPresent(Album.self, forKey: .album).flatMap { $0.id.isBrowsable ? $0 : nil }
         self.duration = try container.decodeIfPresent(TimeInterval.self, forKey: .duration)
         self.thumbnailURL = try container.decodeIfPresent(URL.self, forKey: .thumbnailURL)
         self.videoId = try container.decode(String.self, forKey: .videoId)

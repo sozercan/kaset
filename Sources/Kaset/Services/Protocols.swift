@@ -33,7 +33,7 @@ protocol YTMusicClientProtocol: Sendable {
     func resetSessionStateForAccountSwitch()
     func getLibraryContent() async throws -> PlaylistParser.LibraryContent
     func getCollection(_ id: TrackCollectionID) async throws -> TrackCollectionResponse
-    func getPlaylistAllTracks(playlistId: String) async throws -> [Song]
+    func getPlaylistAllTracks(playlistId: PlaylistID) async throws -> [Song]
     func getPlaylistContinuation(token: String, requiresAuth: Bool) async throws -> PlaylistContinuationResponse
     func getArtist(id: String) async throws -> ArtistDetail
     func getArtistSongs(browseId: String, params: String?) async throws -> [Song]
@@ -41,13 +41,13 @@ protocol YTMusicClientProtocol: Sendable {
     func getArtistEpisodesList(browseId: String, params: String?) async throws -> [ArtistEpisode]
     func rateSong(videoId: String, rating: LikeStatus) async throws
     func editSongLibraryStatus(feedbackTokens: [String]) async throws
-    func subscribeToPlaylist(playlistId: String) async throws
-    func unsubscribeFromPlaylist(playlistId: String) async throws
-    func deletePlaylist(playlistId: String) async throws
+    func subscribeToPlaylist(playlistId: PlaylistID) async throws
+    func unsubscribeFromPlaylist(playlistId: PlaylistID) async throws
+    func deletePlaylist(playlistId: PlaylistID) async throws
     func getAddToPlaylistOptions(videoId: String) async throws -> AddToPlaylistMenu
-    func addSongToPlaylist(videoId: String, playlistId: String) async throws
-    func removeSongFromPlaylist(videoId: String, setVideoId: String, playlistId: String) async throws
-    func createPlaylist(title: String, description: String?, privacyStatus: PlaylistPrivacyStatus, videoIds: [String]) async throws -> String
+    func addSongToPlaylist(videoId: String, playlistId: PlaylistID) async throws
+    func removeSongFromPlaylist(videoId: String, setVideoId: String, playlistId: PlaylistID) async throws
+    func createPlaylist(title: String, description: String?, privacyStatus: PlaylistPrivacyStatus, videoIds: [String]) async throws -> PlaylistID
     func subscribeToPodcast(showId: String) async throws
     func unsubscribeFromPodcast(showId: String) async throws
     func subscribeToArtist(channelId: String) async throws
@@ -56,7 +56,7 @@ protocol YTMusicClientProtocol: Sendable {
     func getTimedLyrics(videoId: String) async throws -> LyricResult
     func getSong(videoId: String) async throws -> Song
     func getRadioQueue(videoId: String) async throws -> [Song]
-    func getMixQueue(playlistId: String, startVideoId: String?) async throws -> RadioQueueResult
+    func getMixQueue(playlistId: PlaylistID, startVideoId: String?) async throws -> RadioQueueResult
     func getMixQueueContinuation(continuationToken: String) async throws -> RadioQueueResult
     func fetchAccountsList(allowGuestMode: Bool) async throws -> AccountsListResponse
 }

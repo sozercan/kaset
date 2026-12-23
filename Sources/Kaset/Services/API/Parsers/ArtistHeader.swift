@@ -9,7 +9,7 @@ struct ArtistHeader {
     let subscribedButtonText: String?
     let unsubscribedButtonText: String?
     let monthlyAudience: String?
-    let mixPlaylistId: String?
+    let mixPlaylistId: PlaylistID?
     let mixVideoId: String?
 
     init(renderers: [JSON], json: JSON, artistId: String) {
@@ -35,7 +35,7 @@ struct ArtistHeader {
         self.subscribedButtonText = first { trimmed(subscribe($0)["subscribedButtonText"].text) }
         self.unsubscribedButtonText = first { trimmed(subscribe($0)["unsubscribedButtonText"].text) }
         self.monthlyAudience = first { trimmed($0["monthlyListenerCount"].text).flatMap { $0.isEmpty ? nil : $0 } }
-        self.mixPlaylistId = first { radio($0)["watchPlaylistEndpoint", "playlistId"].string ?? radio($0)["watchEndpoint", "playlistId"].string }
+        self.mixPlaylistId = first { radio($0)["watchPlaylistEndpoint", "playlistId"].string ?? radio($0)["watchEndpoint", "playlistId"].string }.map(PlaylistID.init)
         self.mixVideoId = first { radio($0)["watchPlaylistEndpoint"].exists ? nil : radio($0)["watchEndpoint", "videoId"].string }
     }
 

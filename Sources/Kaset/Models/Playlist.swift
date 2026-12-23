@@ -1,27 +1,13 @@
 import Foundation
 
 struct Playlist: Identifiable, Codable, Hashable {
-    let id: String
+    let id: PlaylistID
     var title: String
     var description: String?
     var thumbnailURL: URL?
     var trackCount: Int?
     var author: Artist?
     var canDelete = false
-
-    var isRadio: Bool {
-        let key = LibraryContentIdentity.playlistKey(for: self.id)
-        return key.hasPrefix("RD") && key != "RDPN"
-    }
-
-    var supportsLibraryToggle: Bool {
-        Self.supportsLibraryToggle(id: self.id)
-    }
-
-    static func supportsLibraryToggle(id: String) -> Bool {
-        let key = LibraryContentIdentity.playlistKey(for: id)
-        return ![LikedMusicPlaylist.id, "RDPN", "SE"].contains(key)
-    }
 
     var trackCountDisplay: String {
         guard let count = trackCount else { return "" }
@@ -32,7 +18,7 @@ struct Playlist: Identifiable, Codable, Hashable {
 extension Playlist {
     init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.id = try container.decode(String.self, forKey: .id)
+        self.id = try container.decode(PlaylistID.self, forKey: .id)
         self.title = try container.decode(String.self, forKey: .title)
         self.description = try container.decodeIfPresent(String.self, forKey: .description)
         self.thumbnailURL = try container.decodeIfPresent(URL.self, forKey: .thumbnailURL)
@@ -53,14 +39,14 @@ struct AddToPlaylistMenu: Codable, Hashable {
 }
 
 struct AddToPlaylistOption: Identifiable, Codable, Hashable {
-    let playlistId: String
+    let playlistId: PlaylistID
     let title: String
     let subtitle: String?
     let thumbnailURL: URL?
     let isSelected: Bool
     let privacyStatus: PlaylistPrivacyStatus?
 
-    var id: String {
+    var id: PlaylistID {
         self.playlistId
     }
 }

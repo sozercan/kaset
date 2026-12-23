@@ -122,7 +122,7 @@ enum SearchResultItem: Identifiable, Hashable {
         case let .artist(artist), let .profile(artist):
             "artist:\(artist.id)"
         case let .playlist(playlist):
-            "playlist:\(LibraryContentIdentity.playlistKey(for: playlist))"
+            "playlist:\(playlist.id)"
         case let .podcastShow(show):
             "podcast:\(show.id)"
         }

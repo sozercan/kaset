@@ -7,10 +7,10 @@ import Testing
 @Suite(.serialized, .tags(.model))
 struct PlayerBarNavigationTests {
     private static let artist = Artist(id: "UC_TEST_ARTIST", name: "Test Artist")
-    private static let albumID = "MPREb_TEST_ALBUM"
-    private static let albumPlaylistID = "OLAK5uy_TEST_ALBUM"
+    private static let albumID: AlbumID = "MPREb_TEST_ALBUM"
+    private static let albumPlaylistID: AlbumID = "OLAK5uy_TEST_ALBUM"
 
-    private static func album(id: String, libraryTargetId: String? = nil) -> Album {
+    private static func album(id: AlbumID, libraryTargetId: PlaylistID? = nil) -> Album {
         Album(id: id, title: "Test Album", artists: [], thumbnailURL: nil, year: nil, trackCount: nil, libraryTargetId: libraryTargetId)
     }
 
@@ -65,27 +65,24 @@ struct PlayerBarNavigationTests {
     @Test("Only album pages report album IDs, including the library alias and the album its tracks name")
     func albumIDsIncludeAliases() {
         let route = TrackCollection.album(Self.album(id: Self.albumID))
-        let aliasDetail = TrackCollectionDetail(album: Self.album(id: Self.albumID, libraryTargetId: Self.albumPlaylistID), tracks: [])
-        #expect(PlayerBarCurrentRoute.albumIDs(for: route, detail: nil) == [Self.albumID])
-        #expect(PlayerBarCurrentRoute.albumIDs(for: route, detail: aliasDetail) == [Self.albumID, Self.albumPlaylistID])
+        let aliasDetail = TrackCollectionDetail(album: Self.album(id: Self.albumID, libraryTargetId: Self.albumPlaylistID.audioPlaylistID), tracks: [])
+        #expect(PlayerBarCurrentRoute.albumIDs(for: route, detail: nil) == [Self.albumID.rawValue])
+        #expect(PlayerBarCurrentRoute.albumIDs(for: route, detail: aliasDetail) == [Self.albumID.rawValue, Self.albumPlaylistID.rawValue])
         #expect(PlayerBarCurrentRoute.albumIDs(for: .playlist(TestFixtures.makePlaylist(id: "PL_TEST")), detail: nil).isEmpty)
 
         let olakRoute = TrackCollection.album(Self.album(id: Self.albumPlaylistID))
         let album = Album(id: Self.albumID, title: "Test Album", artists: [], thumbnailURL: nil, year: nil, trackCount: nil)
-        let unnamedAlbum = Album(id: UUID().uuidString, title: "Test Album", artists: [], thumbnailURL: nil, year: nil, trackCount: nil)
-        let tracks = [album, unnamedAlbum].enumerated().map { index, album in
-            Song(id: "track-\(index)", title: "Track", artists: [Self.artist], album: album, videoId: "video-\(index)")
-        }
-        let trackDetail = TrackCollectionDetail(album: Self.album(id: Self.albumPlaylistID, libraryTargetId: Self.albumPlaylistID), tracks: tracks)
-        #expect(PlayerBarCurrentRoute.albumIDs(for: olakRoute, detail: trackDetail) == [Self.albumPlaylistID, Self.albumID])
+        let tracks = [Song(id: "track", title: "Track", artists: [Self.artist], album: album, videoId: "video")]
+        let trackDetail = TrackCollectionDetail(album: Self.album(id: Self.albumPlaylistID, libraryTargetId: Self.albumPlaylistID.audioPlaylistID), tracks: tracks)
+        #expect(PlayerBarCurrentRoute.albumIDs(for: olakRoute, detail: trackDetail) == [Self.albumPlaylistID.rawValue, Self.albumID.rawValue])
     }
 
     @Test("Album and artist targets match the current page through any of their IDs")
     func routeMatching() {
-        let routeIDs: Set = [Self.albumID, Self.albumPlaylistID]
+        let routeIDs: Set = [Self.albumID.rawValue, Self.albumPlaylistID.rawValue]
         #expect(PlayerBarCurrentRoute.isAlbum(Self.album(id: Self.albumID), in: routeIDs))
         #expect(PlayerBarCurrentRoute.isAlbum(Self.album(id: Self.albumPlaylistID), in: routeIDs))
-        #expect(PlayerBarCurrentRoute.isAlbum(Self.album(id: Self.albumID, libraryTargetId: Self.albumPlaylistID), in: [Self.albumPlaylistID]))
+        #expect(PlayerBarCurrentRoute.isAlbum(Self.album(id: Self.albumID, libraryTargetId: Self.albumPlaylistID.audioPlaylistID), in: [Self.albumPlaylistID.rawValue]))
         #expect(!PlayerBarCurrentRoute.isAlbum(Self.album(id: "MPREb_OTHER_ALBUM"), in: routeIDs))
         #expect(!PlayerBarCurrentRoute.isAlbum(Self.album(id: Self.albumID), in: []))
 

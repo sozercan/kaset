@@ -119,8 +119,12 @@ extension JSON {
         return text.isEmpty ? nil : text
     }
 
-    var albumLibraryTargetId: String? {
-        self.all("playlistId").lazy.compactMap(\.string).first { $0.hasPrefix("OLAK") }
+    var browseTarget: BrowseTarget? {
+        self["browseId"].string.flatMap { BrowseTarget(browseId: $0, pageType: self.pageType) }
+    }
+
+    var albumLibraryTargetId: PlaylistID? {
+        self.all("playlistId").lazy.compactMap { $0.string.flatMap { AlbumID($0).audioPlaylistID } }.first
     }
 
     var playlistSetVideoId: String? {

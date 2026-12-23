@@ -33,7 +33,7 @@ final class SidebarPinnedItemsManager {
     }
 
     func isPinned(_ item: SidebarPinnedItem) -> Bool {
-        self.items.contains { $0.identity == item.identity }
+        self.items.contains { $0.contentId == item.contentId }
     }
 
     func add(_ item: SidebarPinnedItem) {
@@ -43,7 +43,7 @@ final class SidebarPinnedItemsManager {
 
     func toggle(_ item: SidebarPinnedItem) {
         if self.isPinned(item) {
-            self.update { $0.removeAll { $0.identity == item.identity } }
+            self.update { $0.removeAll { $0.contentId == item.contentId } }
         } else {
             self.add(item)
         }
@@ -54,13 +54,12 @@ final class SidebarPinnedItemsManager {
     }
 
     @discardableResult
-    func removePlaylistPins(matching playlistId: String) -> [RemovedPin] {
-        let identity = SidebarPinnedItem.playlistIdentity(playlistId)
+    func removePlaylistPins(matching playlistId: PlaylistID) -> [RemovedPin] {
         let removed = self.items.enumerated()
-            .filter { $0.element.identity == identity }
+            .filter { $0.element.contentId == playlistId.rawValue }
             .map { RemovedPin(item: $0.element, index: $0.offset) }
         if !removed.isEmpty {
-            self.update { $0.removeAll { $0.identity == identity } }
+            self.update { $0.removeAll { $0.contentId == playlistId.rawValue } }
         }
         return removed
     }

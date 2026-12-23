@@ -105,7 +105,7 @@ struct PlaylistDetailHeader: View {
 
     private var canToggleLibrary: Bool {
         switch self.detail.collection {
-        case let .playlist(playlist): playlist.supportsLibraryToggle
+        case let .playlist(playlist): !playlist.id.isSystemList
         case .album: true
         case .uploads: false
         }

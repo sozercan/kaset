@@ -19,7 +19,7 @@ extension EnvironmentValues {
 enum PlayerBarCurrentRoute {
     static func albumIDs(for collection: TrackCollection, detail: TrackCollectionDetail?) -> Set<String> {
         guard let album = collection.album else { return [] }
-        let trackAlbumIDs = detail?.tracks.compactMap(\.album).filter(\.hasNavigableId).map(\.id) ?? []
+        let trackAlbumIDs = detail?.tracks.compactMap(\.album).map(\.id.rawValue) ?? []
         return [album, detail?.collection.album].compactMap(\.self)
             .reduce(into: Set(trackAlbumIDs)) { $0.formUnion(LibraryContentIdentity.albumKeys(for: $1)) }
     }

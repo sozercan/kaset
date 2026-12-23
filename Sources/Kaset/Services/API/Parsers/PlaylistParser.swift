@@ -37,7 +37,7 @@ enum PlaylistParser {
                 thumbnailURL: header.thumbnailURL,
                 year: nil,
                 trackCount: trackCount,
-                libraryTargetId: Self.libraryTargetId(json, albumId: id),
+                libraryTargetId: id.audioPlaylistID ?? Self.albumHeaderRenderers.lazy.compactMap { json.first($0)?.albumLibraryTargetId }.first,
                 kind: header.albumKind
             ))
         case .uploads:
@@ -150,12 +150,5 @@ enum PlaylistParser {
         default:
             false
         }
-    }
-
-    private static func libraryTargetId(_ json: JSON, albumId: String) -> String? {
-        if albumId.hasPrefix("OLAK") {
-            return albumId
-        }
-        return self.albumHeaderRenderers.lazy.compactMap { json.first($0)?.albumLibraryTargetId }.first
     }
 }

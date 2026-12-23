@@ -8,10 +8,6 @@ struct PodcastShow: Identifiable, Hashable, Codable {
     let thumbnailURL: URL?
     let episodeCount: Int?
 
-    var hasNavigableId: Bool {
-        self.id.hasPrefix("MPSPP")
-    }
-
     static func likePlaylistId(_ showId: String) throws -> String {
         guard showId.hasPrefix("MPSPP") else { return showId }
         let suffix = showId.dropFirst(5)

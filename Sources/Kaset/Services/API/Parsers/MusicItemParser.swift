@@ -20,49 +20,26 @@ enum MusicItemParser {
         )
     }
 
-    enum BrowseKind {
-        case album
-        case playlist
-        case artist
-    }
-
-    static func browseKind(_ browseId: String, pageType: String?) -> BrowseKind? {
-        switch pageType {
-        case "MUSIC_PAGE_TYPE_ALBUM": return .album
-        case "MUSIC_PAGE_TYPE_PLAYLIST": return .playlist
-        case let type? where JSON.artistPageTypes.contains(type): return .artist
-        default: break
-        }
-        if browseId.hasPrefix("MPRE") || browseId.hasPrefix("OLAK") {
-            return .album
-        }
-        if ["VL", "PL", "RD"].contains(where: browseId.hasPrefix) {
-            return .playlist
-        }
-        return Artist.isNavigableId(browseId) ? .artist : nil
-    }
-
     static func browseItem(_ endpoint: JSON, title: String, renderer: JSON, artists: [Artist]) -> HomeSectionItem? {
-        guard let browseId = endpoint["browseId"].string else { return nil }
         let thumbnailURL = renderer.thumbnailURL
-        switch Self.browseKind(browseId, pageType: endpoint.pageType) {
-        case .album:
+        switch endpoint.browseTarget {
+        case let .album(id):
             let labels = (renderer["subtitle", "runs"].array + renderer.flexRuns(1)).compactMap(\.trimmedText)
-            var album = Album(id: browseId, title: title, artists: artists, thumbnailURL: thumbnailURL, year: nil, trackCount: nil)
+            var album = Album(id: id, title: title, artists: artists, thumbnailURL: thumbnailURL, year: nil, trackCount: nil)
             album.kind = Album.Kind(pageType: endpoint.pageType, labels: labels)
             return .album(album)
-        case .playlist:
+        case let .playlist(id):
             return .playlist(Playlist(
-                id: browseId,
+                id: id,
                 title: title,
                 description: nil,
                 thumbnailURL: thumbnailURL,
                 trackCount: nil,
                 author: Self.playlistAuthor(renderer)
             ))
-        case .artist:
-            return .artist(Artist(id: browseId, name: title, thumbnailURL: thumbnailURL, profileKind: Artist.profileKind(forPageType: endpoint.pageType)))
-        case nil:
+        case let .artist(id), let .profile(id):
+            return .artist(Artist(id: id, name: title, thumbnailURL: thumbnailURL, profileKind: Artist.profileKind(forPageType: endpoint.pageType)))
+        case .podcastShow, .podcastEpisode, nil:
             return nil
         }
     }
@@ -142,8 +119,7 @@ enum MusicItemParser {
         guard columns > 1 else { return nil }
         for run in (1 ..< min(4, columns)).flatMap(renderer.flexRuns) {
             guard let title = run["text"].string, !title.isEmpty,
-                  let id = run["navigationEndpoint", "browseEndpoint", "browseId"].string,
-                  id.hasPrefix("MPRE") || id.hasPrefix("OLAK")
+                  let id = run["navigationEndpoint", "browseEndpoint"].browseTarget?.album
             else { continue }
             return Album(id: id, title: title, artists: [], thumbnailURL: nil, year: nil, trackCount: nil)
         }

@@ -77,6 +77,6 @@ struct PlaylistMenuParserTests {
         (["status": "STATUS_SUCCEEDED", "actions": [["addToToastAction": ["item": ["notificationTextRenderer": ["responseText": Make.runs("Created")]]]]]] as JSON, nil),
     ])
     func parsesCreatedPlaylistId(json: JSON, expected: String?) {
-        #expect(PlaylistMenuParser.parseCreatedPlaylistId(json) == expected)
+        #expect(PlaylistMenuParser.parseCreatedPlaylistId(json)?.rawValue == expected)
     }
 }

@@ -43,7 +43,7 @@ enum HomeResponseParser {
     private static func section(title: String, contents: [JSON]) -> HomeSection? {
         let items = contents.compactMap(Self.item)
         guard let first = items.first else { return nil }
-        let id = ParsingHelpers.stableId(title: title, components: first.browseId ?? first.videoId ?? "")
+        let id = ParsingHelpers.stableId(title: title, components: first.id)
         return HomeSection(id: id, title: title, items: items, isChart: contents.contains(where: Self.isRanked))
     }
 
