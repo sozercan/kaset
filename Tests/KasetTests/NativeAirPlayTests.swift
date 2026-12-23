@@ -311,6 +311,50 @@ extension NativeAirPlayTests {
         #expect(self.player.binding.wantsPlayback != pauses)
     }
 
+    @Test("Changing the recording while the handoff waits keeps the play request", arguments: [true, false])
+    func recordingChangeDuringHandoff(pickerOpened: Bool) async throws {
+        defer { self.harness.tearDown(removing: self.url) }
+        await self.player.play(videoId: "a")
+        try #require(await eventually(timeout: .seconds(5)) { self.player.isPlaying })
+        try self.connect()
+        self.player.currentTrack?.musicVideoType = .atv
+        self.player.currentTrack?.videoCounterpartId = "a-video"
+        self.player.showVideo = true
+        self.player.transport.syncVideoRecording()
+        #expect(self.harness.web.loads.last?.videoId == "a-video")
+        if pickerOpened {
+            self.harness.confirm(playing: false)
+        }
+        self.player.showVideo = false
+        self.player.transport.syncVideoRecording()
+        if pickerOpened {
+            #expect(self.player.nativeAudio != nil)
+        } else {
+            #expect(self.harness.web.loads.last?.videoId == "a")
+            self.harness.confirm(playing: false)
+            self.player.webSync.handle(.airPlay(isConnected: true))
+        }
+        #expect(self.player.binding.wantsPlayback)
+    }
+
+    @Test("A speaker found before the page is ready must still be connected to start playback", arguments: [true, false])
+    func speakerDuringLoad(staysConnected: Bool) async throws {
+        defer { self.harness.tearDown(removing: self.url) }
+        await self.player.play(videoId: "a")
+        try #require(await eventually(timeout: .seconds(5)) { self.player.isPlaying })
+        try self.connect()
+        self.player.transport.fallbackToWeb(.stalled)
+        self.player.webSync.handle(.airPlay(isConnected: true))
+        if !staysConnected {
+            self.player.webSync.handle(.airPlay(isConnected: false))
+        }
+        self.harness.confirm(playing: false)
+        #expect(self.player.binding.wantsPlayback == staysConnected)
+        #expect(self.harness.web.calls.contains(.play) == staysConnected)
+        self.player.webSync.handle(.airPlay(isConnected: true))
+        #expect(self.player.binding.wantsPlayback)
+    }
+
     @Test("A web page that fails to load does not confirm a disconnection")
     func disconnectDuringFailedLoad() async throws {
         defer { self.harness.tearDown(removing: self.url) }

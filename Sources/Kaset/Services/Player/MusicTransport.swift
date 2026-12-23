@@ -134,7 +134,7 @@ final class MusicTransport {
             player.binding = .deferred(resumeAt: 0)
             return
         }
-        self.reload(at: player.progress, playing: load.wantsPlayback)
+        self.reload(at: player.progress, playing: player.intendsPlayback)
     }
 
     func clearBackStack() {

@@ -83,7 +83,7 @@ final class MusicWebSync {
         let player = self.player
         let reason = player.binding.load?.webReason ?? player.requiredWebPlayback
             ?? (player.transport.nativeQuality() == nil ? .preferences : .recovery)
-        player.transport.reload(at: player.progress, playing: player.wantsPlaybackAfterRecovery, webReason: reason)
+        player.transport.reload(at: player.progress, playing: player.intendsPlayback, webReason: reason)
     }
 
     func navigationFailed() {
@@ -148,8 +148,7 @@ final class MusicWebSync {
             player.webPlayer.play()
         }
         self.applyClock(state, progress: load.startAt > 0.5 ? load.startAt : state.progress)
-        self.pendingAirPlayPicker?()
-        self.pendingAirPlayPicker = nil
+        player.webHandoffReady()
         self.syncInjection()
     }
 
