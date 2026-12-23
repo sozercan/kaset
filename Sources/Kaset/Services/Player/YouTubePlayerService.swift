@@ -19,10 +19,10 @@ final class YouTubePlayerService {
     }
 
     private(set) var surfaceLocation = SurfaceLocation.none
-    private(set) var popInRequest: YouTubeVideo?
-    private(set) var skipNavigationRequest: YouTubeVideo?
+    private(set) var popInRequest: YouTubePlayingVideo?
+    private(set) var skipNavigationRequest: YouTubePlayingVideo?
     private(set) var upNext: [YouTubeVideo] = []
-    var activeInlineVideo: YouTubeVideo?
+    var activeInlineVideo: YouTubePlayingVideo?
     var activeInlineVideoId: String? {
         self.activeInlineVideo?.videoId
     }
@@ -30,7 +30,7 @@ final class YouTubePlayerService {
     var watchRequest: WatchRequest?
 
     struct WatchRequest: Equatable {
-        let video: YouTubeVideo
+        let videoId: String
         let startAt: Double?
     }
 
@@ -60,7 +60,7 @@ final class YouTubePlayerService {
 
     @ObservationIgnored var playbackWillStart: (() -> Void)?
     @ObservationIgnored weak var playbackSession: PlaybackSessionStore?
-    @ObservationIgnored private var history: [YouTubeVideo] = []
+    @ObservationIgnored private var history: [YouTubePlayingVideo] = []
     @ObservationIgnored private(set) var usesCookieFreeDataStore = false
     @ObservationIgnored private var pauseInPlaceOnDisappear = false
     @ObservationIgnored private var lookup: PendingSkip?
@@ -90,7 +90,7 @@ final class YouTubePlayerService {
         }
     }
 
-    var currentVideo: YouTubeVideo? {
+    var currentVideo: YouTubePlayingVideo? {
         self.playback.video
     }
 
@@ -114,6 +114,10 @@ final class YouTubePlayerService {
         self.playback.isShowingAd
     }
 
+    var isLive: Bool {
+        self.playback.isLive
+    }
+
     var watchActivity: UUID? {
         self.playback.watchActivity
     }
@@ -130,7 +134,7 @@ final class YouTubePlayerService {
         self.windowFullscreenPhase.blocksWindowedControls
     }
 
-    func play(video: YouTubeVideo, usesCookieFreeDataStore: Bool = false, startAt: Double? = nil) {
+    func play(video: YouTubePlayingVideo, usesCookieFreeDataStore: Bool = false, startAt: Double? = nil) {
         self.beginIntent()
         let usesCookieFreeDataStore = usesCookieFreeDataStore || self.playbackSession?.usesCookieFreeDataStore == true
         let startAt = startAt.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil }
@@ -138,8 +142,10 @@ final class YouTubePlayerService {
             && usesCookieFreeDataStore == self.usesCookieFreeDataStore
             && (self.playback.phase == .loading || self.playback.phase == .live)
         self.logger.info("YouTubePlayer: play video")
-        self.upNext = []
         self.surfaceLocation = .inline
+        if self.currentVideo?.videoId != video.videoId {
+            self.upNext = []
+        }
         guard !reusesDocument else {
             self.playback.resume(issuedAt: YouTubeIntentClock.nowMilliseconds)
             return
@@ -341,7 +347,7 @@ extension YouTubePlayerService {
     private func performSkipForward() async {
         guard let videoId = self.currentVideo?.videoId else { return }
         if let next = self.upNext.first {
-            self.advance(to: next)
+            self.advance(to: YouTubePlayingVideo(next))
             return
         }
         await withCheckedContinuation { completion in
@@ -352,7 +358,7 @@ extension YouTubePlayerService {
                 self.lookup = nil
                 defer { completion.resume() }
                 guard let next, self.currentVideo?.videoId == videoId else { return }
-                self.advance(to: next)
+                self.advance(to: YouTubePlayingVideo(next))
             }
             self.lookup = PendingSkip(completion: completion, task: task)
         }
@@ -366,7 +372,7 @@ extension YouTubePlayerService {
         }
     }
 
-    private func advance(to video: YouTubeVideo, recordingHistory: Bool = true) {
+    private func advance(to video: YouTubePlayingVideo, recordingHistory: Bool = true) {
         self.logger.info("YouTubePlayer: advancing to another video")
         if recordingHistory, let current = self.currentVideo {
             self.remember(current)
@@ -380,7 +386,7 @@ extension YouTubePlayerService {
         }
     }
 
-    private func remember(_ video: YouTubeVideo) {
+    private func remember(_ video: YouTubePlayingVideo) {
         self.history.append(video)
         if self.history.count > 50 {
             self.history.removeFirst()

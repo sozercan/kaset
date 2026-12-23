@@ -194,7 +194,7 @@ enum ScriptAction: String, CaseIterable, Sendable {
             "position": .number(service.progress),
             "duration": .number(service.duration),
             "videoId": .string(video.videoId),
-            "title": .string(video.title),
+            "title": .string(video.title ?? ""),
             "channel": .string(video.channelName ?? ""),
         ]
     }

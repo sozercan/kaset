@@ -29,12 +29,18 @@ final class YouTubeVideoOptions {
     }
 
     func reset(videoId: String?) {
+        if videoId != self.videoId {
+            self.forgetVideo()
+        }
         self.invalidateMedia()
         self.storyboardTask?.cancel()
         self.videoId = videoId
         self.media = YouTubeMediaOptions()
         self.userPinnedQuality = nil
         self.storyboardTask = nil
+    }
+
+    private func forgetVideo() {
         self.rating = .none
         self.isInWatchLater = false
         self.chapters = []

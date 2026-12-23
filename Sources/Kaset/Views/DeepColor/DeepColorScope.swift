@@ -47,7 +47,7 @@ extension YouTubePlayerService {
     }
 }
 
-extension YouTubeVideo {
+extension YouTubePlayingVideo {
     var colorArtwork: [URL] {
         [self.thumbnailURL, URL(string: "https://i.ytimg.com/vi/\(self.videoId)/mqdefault.jpg")].compactMap(\.self)
     }
@@ -55,7 +55,7 @@ extension YouTubeVideo {
 
 extension YouTubePlaylistDetail {
     var colorArtwork: [URL] {
-        let candidates = self.videos.first?.colorArtwork ?? []
+        let candidates = self.videos.first.map { YouTubePlayingVideo($0).colorArtwork } ?? []
         guard let cover = self.playlist.thumbnailURL else { return candidates }
         return [cover] + candidates.filter { $0 != cover }
     }

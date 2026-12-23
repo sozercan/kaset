@@ -332,7 +332,7 @@ extension ScriptCommandsTests {
     private func youtubePlayer() -> YouTubePlayerService {
         let service = YouTubePlayerService(playbackController: MockYouTubeWatchPlaybackController(), shouldPopOutOnNavigateAway: { false })
         YouTubePlayerService.shared = service
-        service.play(video: MockYouTubeClient.makeVideo(videoId: "content", title: "Content"))
+        service.play(video: .init(MockYouTubeClient.makeVideo(videoId: "content", title: "Content")))
         return service
     }
 }

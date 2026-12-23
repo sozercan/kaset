@@ -29,7 +29,7 @@ enum PlaybackAdDetectionHarness {
         let controller = MockYouTubeWatchPlaybackController()
         let player = YouTubePlayerService(playbackController: controller)
         defer { player.stop() }
-        player.play(video: MockYouTubeClient.makeVideo(videoId: "content"))
+        player.play(video: .init(MockYouTubeClient.makeVideo(videoId: "content")))
         player.playback.update(.init(
             isPlaying: true,
             progress: 12,

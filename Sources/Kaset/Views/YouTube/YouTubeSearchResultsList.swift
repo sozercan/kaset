@@ -46,7 +46,7 @@ struct YouTubeSearchResultsList: View {
                 self.sectionHeader(String(localized: "Videos"))
             }
             ForEach(self.viewModel.results.videos) { video in
-                NavigationLink(value: YouTubeRoute.watch(video)) {
+                NavigationLink(value: YouTubeRoute.watch(.init(video))) {
                     VideoRowView(video: video)
                 }
                 .buttonStyle(.interactiveRow)

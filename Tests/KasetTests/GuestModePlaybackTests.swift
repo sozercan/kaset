@@ -18,7 +18,7 @@ struct GuestModePlaybackTests {
         await self.confirmProfile(primary, with: accounts)
         try #require(accounts.currentAccount == primary && accounts.verifiedAccountId == nil)
         await auth.enterGuestMode()
-        video.play(video: MockYouTubeClient.makeVideo(videoId: "v"), usesCookieFreeDataStore: true)
+        video.play(video: .init(MockYouTubeClient.makeVideo(videoId: "v")), usesCookieFreeDataStore: true)
         video.playback.update(playbackSample("v", progress: 32))
         if paused {
             video.pause()
@@ -96,7 +96,7 @@ struct GuestModePlaybackTests {
         try #require(await eventually { !accounts.isLoading && accounts.lastErrorWasFetch })
         #expect(self.harness.player.session.usesCookieFreeDataStore)
         #expect(!self.harness.web.calls.contains(.rebuild(cookieFree: false)))
-        video.play(video: MockYouTubeClient.makeVideo(), usesCookieFreeDataStore: auth.shouldUseCookieFreePlaybackDataStore)
+        video.play(video: .init(MockYouTubeClient.makeVideo()), usesCookieFreeDataStore: auth.shouldUseCookieFreePlaybackDataStore)
         #expect(controller.cookieFreeStores == [true])
         self.harness.client.shouldThrowError = nil
         await self.confirmProfile(MockUserAccountData.primaryAccount, with: accounts)
@@ -158,7 +158,7 @@ struct GuestModePlaybackTests {
         let gate = AsyncGate()
         client.beforeWatchNextReturn = { _ in await gate.wait() }
         client.watchNextData.related = result == .empty ? [] : [MockYouTubeClient.makeVideo(videoId: "b")]
-        video.play(video: MockYouTubeClient.makeVideo(videoId: "a"))
+        video.play(video: .init(MockYouTubeClient.makeVideo(videoId: "a")))
         video.playback.update(playbackSample("a"))
         if profile != .browser {
             video.popOutToWindow()
@@ -195,7 +195,7 @@ struct GuestModePlaybackTests {
         let controller = MockYouTubeWatchPlaybackController()
         let video = YouTubePlayerService(playbackController: controller)
         let (auth, accounts) = try await self.harness.verifiedPlayback(video: video)
-        video.play(video: MockYouTubeClient.makeVideo(videoId: "a"))
+        video.play(video: .init(MockYouTubeClient.makeVideo(videoId: "a")))
         video.setUpNext([MockYouTubeClient.makeVideo(videoId: "b")])
         auth.sessionExpired()
         try #require(accounts.verifiedAccountId == nil && self.harness.player.session.usesCookieFreeDataStore)
@@ -213,7 +213,7 @@ extension GuestModePlaybackTests {
         let controller = MockYouTubeWatchPlaybackController()
         let video = YouTubePlayerService(playbackController: controller)
         let (auth, accounts) = try await self.harness.verifiedPlayback(video: video)
-        video.play(video: MockYouTubeClient.makeVideo(videoId: "a"))
+        video.play(video: .init(MockYouTubeClient.makeVideo(videoId: "a")))
         video.playback.update(playbackSample("a", progress: 32))
         video.popOutToWindow()
         if paused {
@@ -281,13 +281,13 @@ extension GuestModePlaybackTests {
         defer { self.harness.tearDown() }
         let video = YouTubePlayerService(playbackController: MockYouTubeWatchPlaybackController())
         let (auth, _) = try await self.harness.verifiedPlayback(video: video)
-        video.play(video: MockYouTubeClient.makeVideo(videoId: "a"))
+        video.play(video: .init(MockYouTubeClient.makeVideo(videoId: "a")))
         video.playback.update(playbackSample("a"))
         video.popOutToWindow()
         if paused {
             video.pause()
         }
-        video.watchRequest = .init(video: MockYouTubeClient.makeVideo(videoId: "pending"), startAt: nil)
+        video.watchRequest = .init(videoId: "pending", startAt: nil)
         await auth.enterGuestMode()
         #expect(video.currentVideo == nil)
         #expect(video.surfaceLocation == .none)

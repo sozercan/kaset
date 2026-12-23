@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct YouTubeWatchView: View {
-    let video: YouTubeVideo
+    let video: YouTubePlayingVideo
 
     @Environment(AuthService.self) private var authService
     @Environment(AccountService.self) private var accountService
@@ -9,7 +9,7 @@ struct YouTubeWatchView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var viewModel: YouTubeWatchViewModel
 
-    init(video: YouTubeVideo, client: any YouTubeClientProtocol) {
+    init(video: YouTubePlayingVideo, client: any YouTubeClientProtocol) {
         self.video = video
         self._viewModel = State(
             initialValue: YouTubeWatchViewModel(video: video, client: client)
@@ -90,7 +90,7 @@ struct YouTubeWatchView: View {
             YouTubeWatchPlaybackLifecycle.synchronizeLoadedData(
                 videoId: self.video.videoId,
                 player: self.youtubePlayer,
-                data: self.viewModel.data
+                data: self.loadedData
             )
         }
         .onDisappear {
@@ -104,7 +104,6 @@ struct YouTubeWatchView: View {
     private var mainColumn: some View {
         VStack(alignment: .leading, spacing: 16) {
             YouTubeWatchMetadataSection(
-                video: self.video,
                 viewModel: self.viewModel,
                 showsSubscribe: self.authService.hasPersonalAccount
             )
@@ -134,14 +133,18 @@ struct YouTubeWatchView: View {
         }
     }
 
+    private var loadedData: WatchNextData? {
+        self.viewModel.loadingState == .loaded ? self.viewModel.data : nil
+    }
+
     private var videoDuration: TimeInterval? {
-        if let duration = self.video.lengthText.flatMap(ParsingHelpers.parseDuration) {
+        if let duration = self.video.duration {
             return duration
         }
         guard self.isCurrentVideo,
               self.youtubePlayer.duration > 0,
               !self.youtubePlayer.isShowingAd,
-              self.youtubePlayer.currentVideo?.isLive != true
+              !self.youtubePlayer.isLive
         else { return nil }
         return self.youtubePlayer.duration
     }
@@ -188,11 +191,11 @@ struct YouTubeWatchView: View {
 
     private func startOrAdoptPlayback(startAt: Double? = nil) {
         YouTubeWatchPlaybackLifecycle.presentSurface(
-            video: self.video,
+            video: self.viewModel.video,
             player: self.youtubePlayer,
             usesCookieFreeDataStore: self.authService.shouldUseCookieFreePlaybackDataStore,
             startAt: startAt,
-            data: self.viewModel.data
+            data: self.loadedData
         )
     }
 

@@ -26,7 +26,7 @@ final class YouTubeVideoWindowController {
 
     func show(youtubePlayerService: YouTubePlayerService, authService: AuthService) {
         self.youtubePlayerService = youtubePlayerService
-        let title = youtubePlayerService.currentVideo?.title ?? "YouTube"
+        let title = youtubePlayerService.currentVideo?.displayTitle ?? "YouTube"
 
         if let existingWindow = self.window {
             self.isClosing = false

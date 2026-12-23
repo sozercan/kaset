@@ -280,7 +280,7 @@ struct DeepColorServiceTests {
 
     @Test("YouTube uses the supplied thumbnail first and can color direct video links")
     func videoArtwork() throws {
-        var video = YouTubeVideo(videoId: "example", title: "Example")
+        var video = YouTubePlayingVideo(videoId: "example")
         let fallback = try #require(URL(string: "https://i.ytimg.com/vi/example/mqdefault.jpg"))
         #expect(video.colorArtwork == [fallback])
         video.thumbnailURL = Self.first

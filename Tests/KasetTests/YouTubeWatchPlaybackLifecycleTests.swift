@@ -8,7 +8,7 @@ struct YouTubeWatchPlaybackLifecycleTests {
     private let controller = MockYouTubeWatchPlaybackController()
     private let client = MockYouTubeClient()
     private let player: YouTubePlayerService
-    private let video = MockYouTubeClient.makeVideo(videoId: "video-a")
+    private let video = YouTubePlayingVideo(MockYouTubeClient.makeVideo(videoId: "video-a"))
 
     init() {
         self.player = YouTubePlayerService(
@@ -20,14 +20,14 @@ struct YouTubeWatchPlaybackLifecycleTests {
     @Test("A timestamped link starts once and the watch page adopts the load")
     func timestampedLink() {
         YouTubeWatchPlaybackLifecycle.openLink(
-            .init(video: self.video, startAt: 90), player: self.player, usesCookieFreeDataStore: true
+            .init(videoId: self.video.videoId, startAt: 90), player: self.player, usesCookieFreeDataStore: true
         )
         self.present()
         #expect(self.controller.loads.map(\.resumeAt) == [90])
         self.player.playback.update(playbackSample(self.video.videoId, progress: 90))
 
         YouTubeWatchPlaybackLifecycle.openLink(
-            .init(video: self.video, startAt: 12), player: self.player, usesCookieFreeDataStore: true
+            .init(videoId: self.video.videoId, startAt: 12), player: self.player, usesCookieFreeDataStore: true
         )
         #expect(self.controller.loads.count == 1)
         #expect(self.player.playback.resumePoint == 12)
@@ -40,7 +40,7 @@ struct YouTubeWatchPlaybackLifecycleTests {
         self.controller.clearLog()
 
         YouTubeWatchPlaybackLifecycle.openLink(
-            .init(video: self.video, startAt: startAt), player: self.player, usesCookieFreeDataStore: false
+            .init(videoId: self.video.videoId, startAt: startAt), player: self.player, usesCookieFreeDataStore: false
         )
 
         #expect(self.player.watchConclusion != nil)
@@ -56,7 +56,7 @@ struct YouTubeWatchPlaybackLifecycleTests {
         self.controller.clearLog()
 
         YouTubeWatchPlaybackLifecycle.openLink(
-            .init(video: self.video, startAt: 120), player: self.player, usesCookieFreeDataStore: false
+            .init(videoId: self.video.videoId, startAt: 120), player: self.player, usesCookieFreeDataStore: false
         )
 
         #expect(self.player.playback.phase == .deferred)
@@ -72,7 +72,7 @@ struct YouTubeWatchPlaybackLifecycleTests {
         self.controller.clearLog()
 
         YouTubeWatchPlaybackLifecycle.openLink(
-            .init(video: self.video, startAt: 30), player: self.player, usesCookieFreeDataStore: false
+            .init(videoId: self.video.videoId, startAt: 30), player: self.player, usesCookieFreeDataStore: false
         )
 
         #expect(self.controller.log == ["recoverySeek(30.0,video-a)", "play"])
@@ -85,7 +85,7 @@ struct YouTubeWatchPlaybackLifecycleTests {
         self.player.setUpNext([next])
 
         YouTubeWatchPlaybackLifecycle.openLink(
-            .init(video: self.video, startAt: 45), player: self.player, usesCookieFreeDataStore: false
+            .init(videoId: self.video.videoId, startAt: 45), player: self.player, usesCookieFreeDataStore: false
         )
 
         #expect(self.controller.loads.last?.resumeAt == 45)
@@ -300,10 +300,11 @@ extension YouTubeWatchPlaybackLifecycleTests {
 
     @Test("Floating playback stops Live sampling and leaves the watch page on its own artwork")
     func floatingColors() async {
-        let next = MockYouTubeClient.makeVideo(videoId: "video-b")
+        let card = MockYouTubeClient.makeVideo(videoId: "video-b")
+        let next = YouTubePlayingVideo(card)
         self.present()
         self.player.playback.update(playbackSample(self.video.videoId))
-        self.player.setUpNext([next])
+        self.player.setUpNext([card])
         #expect(self.player.liveColorVideoId == self.video.videoId)
 
         self.player.popOutToWindow()

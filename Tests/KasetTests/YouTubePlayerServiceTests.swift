@@ -42,7 +42,7 @@ struct YouTubePlayerServiceTests {
     }
 
     private func playLive(_ id: String) {
-        self.sut.play(video: self.video(id))
+        self.sut.play(video: .init(self.video(id)))
         self.sut.playback.update(playbackSample(id))
     }
 
@@ -50,7 +50,7 @@ struct YouTubePlayerServiceTests {
     func playLoadsInline() {
         var starts = 0
         self.sut.playbackWillStart = { starts += 1 }
-        self.sut.play(video: self.video("a"))
+        self.sut.play(video: .init(self.video("a")))
 
         #expect(self.sut.surfaceLocation == .inline)
         #expect(self.sut.isPlaybackLoading)
@@ -67,11 +67,11 @@ struct YouTubePlayerServiceTests {
     @Test("Replaying the live video reuses its document unless a start position is requested")
     func playReusesDocument() {
         self.playLive("a")
-        self.sut.play(video: self.video("a"))
+        self.sut.play(video: .init(self.video("a")))
         #expect(self.controller.loads.count == 1)
 
-        self.sut.play(video: self.video("a"), startAt: 42)
-        self.sut.play(video: self.video("a"), startAt: .infinity)
+        self.sut.play(video: .init(self.video("a")), startAt: 42)
+        self.sut.play(video: .init(self.video("a")), startAt: .infinity)
         #expect(self.controller.loads.map(\.resumeAt) == [nil, 42])
     }
 
@@ -84,7 +84,7 @@ struct YouTubePlayerServiceTests {
         var starts = 0
         self.sut.playbackWillStart = { starts += 1 }
 
-        self.sut.play(video: self.video("a"))
+        self.sut.play(video: .init(self.video("a")))
 
         #expect(starts == 1)
         #expect(self.controller.loads.count == 1)
@@ -97,7 +97,7 @@ struct YouTubePlayerServiceTests {
     @Test("Inline disappearance pops out while playing, stops while paused, and ignores other owners")
     func inlineDisappearance() {
         self.playLive("a")
-        self.sut.activeInlineVideo = self.video("a")
+        self.sut.activeInlineVideo = .init(self.video("a"))
         self.sut.inlineSurfaceWillDisappear(videoId: "other")
         #expect(self.sut.activeInlineVideoId == "a")
 
@@ -105,7 +105,7 @@ struct YouTubePlayerServiceTests {
         #expect(self.sut.surfaceLocation == .floating)
 
         self.sut.dockInline()
-        self.sut.activeInlineVideo = self.video("a")
+        self.sut.activeInlineVideo = .init(self.video("a"))
         self.popsOut.value = false
         self.sut.inlineSurfaceWillDisappear(videoId: "a")
         #expect(self.sut.currentVideo == nil)
@@ -116,7 +116,7 @@ struct YouTubePlayerServiceTests {
     @Test("A source switch pauses the docked video in place instead of popping out")
     func sourceSwitchPausesInPlace() {
         self.playLive("a")
-        self.sut.activeInlineVideo = self.video("a")
+        self.sut.activeInlineVideo = .init(self.video("a"))
         self.sut.prepareForSourceSwitch()
         self.sut.inlineSurfaceWillDisappear(videoId: "a")
 
@@ -139,7 +139,7 @@ struct YouTubePlayerServiceTests {
 
     @Test("Stopping signals watch activity only when progress accrued")
     func stopSignalsWatch() {
-        self.sut.play(video: self.video("a"))
+        self.sut.play(video: .init(self.video("a")))
         let activity = self.sut.watchActivity
         self.sut.stop()
         #expect(self.sut.watchConclusion == nil)
@@ -328,7 +328,7 @@ extension YouTubePlayerServiceTests {
         let gate = AsyncGate()
         self.client.beforeWatchNextReturn = { _ in await gate.wait() }
         self.client.watchNextData.related = [self.video("r")]
-        self.sut.play(video: self.video("a"), usesCookieFreeDataStore: true)
+        self.sut.play(video: .init(self.video("a")), usesCookieFreeDataStore: true)
         if interruption == .sourceSwitch || interruption == .musicStarted {
             self.sut.pause()
         }
@@ -365,7 +365,7 @@ extension YouTubePlayerServiceTests {
         self.playLive("a")
         self.sut.playback.update(playbackSample("a", configure: { $0.isAd = true }))
         #expect(self.sut.isShowingAd)
-        self.sut.play(video: self.video("b"))
+        self.sut.play(video: .init(self.video("b")))
         #expect(!self.sut.isShowingAd)
 
         self.sut.playback.update(playbackSample("b", configure: { $0.isAd = true }))

@@ -58,7 +58,7 @@ struct YouTubeContentView: View {
         }
     }
 
-    private func handleSkipNavigationRequest(_ request: YouTubeVideo?) {
+    private func handleSkipNavigationRequest(_ request: YouTubePlayingVideo?) {
         guard let video = request else { return }
         defer {
             self.youtubePlayer.consumeSkipNavigationRequest()
@@ -68,7 +68,7 @@ struct YouTubeContentView: View {
 
     private func handleWatchRequest(_ request: YouTubePlayerService.WatchRequest?, replacingPath: Bool) {
         guard let request, self.selection != nil else { return }
-        let video = request.video
+        let video = YouTubePlayingVideo(videoId: request.videoId)
         defer {
             self.youtubePlayer.watchRequest = nil
         }
@@ -94,7 +94,7 @@ struct YouTubeContentView: View {
         )
     }
 
-    private func handlePopInRequest(_ request: YouTubeVideo?) {
+    private func handlePopInRequest(_ request: YouTubePlayingVideo?) {
         guard let video = request else { return }
         defer {
             self.youtubePlayer.consumePopInRequest()

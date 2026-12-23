@@ -66,14 +66,14 @@ struct YouTubePlayerBarVideoDetails<CustomizationMenu: View>: View {
     private var titleIdentity: String {
         [
             self.youtubePlayer.currentVideo?.id ?? "none",
-            self.youtubePlayer.currentVideo?.title ?? "none",
+            self.title,
             self.chapterPreviewMarker?.id ?? "none",
         ].joined(separator: "|")
     }
 
     private var title: String {
         guard let chapterPreviewMarker, let title = chapterPreviewMarker.title else {
-            return self.youtubePlayer.currentVideo?.title ?? String(localized: "Not Playing")
+            return self.youtubePlayer.currentVideo?.displayTitle ?? String(localized: "Not Playing")
         }
         if let subtitle = chapterPreviewMarker.subtitle {
             return "\(subtitle) · \(title)"

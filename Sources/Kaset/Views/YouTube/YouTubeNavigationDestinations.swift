@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum YouTubeRoute: Hashable {
-    case watch(YouTubeVideo)
+    case watch(YouTubePlayingVideo)
     case channel(channelId: String)
     case playlist(playlistId: String)
 }

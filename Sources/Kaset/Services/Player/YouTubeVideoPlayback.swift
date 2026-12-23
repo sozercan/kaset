@@ -16,7 +16,7 @@ final class YouTubeVideoPlayback {
         case end
     }
 
-    private(set) var video: YouTubeVideo?
+    private(set) var video: YouTubePlayingVideo?
     private(set) var phase = Phase.idle
     private(set) var intent = YouTubePlaybackIntent.pause(explicit: true)
     private(set) var isPlaying = false
@@ -54,7 +54,7 @@ final class YouTubeVideoPlayback {
         }
     }
 
-    func start(_ video: YouTubeVideo, at startAt: Double?) {
+    func start(_ video: YouTubePlayingVideo, at startAt: Double?) {
         self.video = video
         self.intent = .play
         self.isShowingAd = false
@@ -181,7 +181,7 @@ final class YouTubeVideoPlayback {
     private func applySeek(to time: Double) {
         guard time.isFinite, let video else { return }
         let target = self.clamped(time)
-        guard video.isLive || self.isLive || self.duration <= 0 || target < self.duration - 0.5 else {
+        guard self.isLive || self.duration <= 0 || target < self.duration - 0.5 else {
             self.seekToEnd()
             return
         }
@@ -252,6 +252,10 @@ final class YouTubeVideoPlayback {
 }
 
 extension YouTubeVideoPlayback {
+    func learn(from page: WatchNextData) {
+        self.video?.learn(from: page)
+    }
+
     func update(_ update: YouTubePlaybackUpdate) {
         let isSuppressed = update.isPlaying && self.intent == .pause(explicit: true)
         defer {
@@ -295,15 +299,18 @@ extension YouTubeVideoPlayback {
         self.duration = update.duration
         self.isShowingAd = update.isAd
         if update.isReadyContent(of: update.videoId) {
-            self.isLive = update.isLive || self.video?.isLive == true
-            if self.isLive, update.videoId == self.video?.videoId {
-                self.video?.isLive = true
-            }
+            self.isLive = update.isLive
+            self.nameUntitledVideo(from: update)
         }
         guard !update.isAd else { return }
         if isPlaying {
             self.options.refreshMediaIfNeeded()
         }
+    }
+
+    private func nameUntitledVideo(from update: YouTubePlaybackUpdate) {
+        guard let title = update.title, update.videoId == self.video?.videoId, self.video?.title == nil else { return }
+        self.video?.title = title
     }
 
     private func followDrift(_ update: YouTubePlaybackUpdate) {
@@ -320,13 +327,7 @@ extension YouTubeVideoPlayback {
         let isReady = update.isReadyContent(of: videoId)
         let wasDeferred = self.phase == .deferred
         self.conclude()
-        self.video = YouTubeVideo(
-            videoId: videoId,
-            title: update.title ?? current.title,
-            channelName: current.channelName,
-            channelId: current.channelId,
-            isLive: isReady && update.isLive
-        )
+        self.video = YouTubePlayingVideo(videoId: videoId, title: update.title)
         self.resetVideoState(videoId)
         self.isLive = isReady && update.isLive
         self.contentProgress = isReady ? update.progress : 0

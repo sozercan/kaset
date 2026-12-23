@@ -27,7 +27,7 @@ extension YouTubePlaybackUpdate {
         self.hasMediaError = json["hasMediaError"].bool ?? false
         self.videoId = nonEmpty("videoId")
         self.boundVideoId = nonEmpty("boundVideoId")
-        self.title = json["title"].string
+        self.title = nonEmpty("title")
         self.isAd = json["isAd"].bool ?? false
         self.isLive = json["isLive"].bool ?? false
         self.nativePausePending = json["nativePausePending"].bool ?? false

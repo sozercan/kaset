@@ -86,7 +86,7 @@ struct YouTubePlayerBar: View {
                     YouTubePlayerBarTimelineLane(
                         markers: self.canSeek ? YouTubeChapterProgress.markers(chapters: self.youtubePlayer.options.chapters, duration: self.youtubePlayer.duration) : [],
                         segments: self.canSeek ? YouTubeChapterProgress.segments(chapters: self.youtubePlayer.options.chapters, duration: self.youtubePlayer.duration) : [],
-                        isLive: self.isLive,
+                        isLive: self.youtubePlayer.isLive,
                         canSeek: self.canSeek,
                         onMarkerPreviewChange: { self.chapterPreviewMarker = $0 }
                     )
@@ -97,7 +97,7 @@ struct YouTubePlayerBar: View {
 
             YouTubePlayerBarTransportControls(
                 hiddenControls: self.settings.hiddenYouTubePlayerBarControls,
-                isLive: self.isLive,
+                isLive: self.youtubePlayer.isLive,
                 canSeek: self.canSeek,
                 playerNamespace: self.playerNamespace,
                 showsVolumeOverlay: self.$showsVolumeOverlay
@@ -138,12 +138,8 @@ struct YouTubePlayerBar: View {
         self.youtubePlayer.currentVideo?.videoId ?? "none"
     }
 
-    private var isLive: Bool {
-        self.youtubePlayer.currentVideo?.isLive == true
-    }
-
     private var canSeek: Bool {
-        self.youtubePlayer.duration > 0 && !self.youtubePlayer.isShowingAd && !self.isLive
+        self.youtubePlayer.duration > 0 && !self.youtubePlayer.isShowingAd && !self.youtubePlayer.isLive
     }
 
     private var hasPersonalAccount: Bool {

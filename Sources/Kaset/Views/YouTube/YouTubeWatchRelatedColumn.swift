@@ -21,7 +21,7 @@ struct YouTubeWatchRelatedColumn: View {
             case .loaded, .loadingMore:
                 LazyVStack(alignment: .leading, spacing: 10) {
                     ForEach(self.related) { related in
-                        NavigationLink(value: YouTubeRoute.watch(related)) {
+                        NavigationLink(value: YouTubeRoute.watch(.init(related))) {
                             YouTubeRelatedVideoRow(video: related)
                         }
                         .buttonStyle(.interactiveRow)
