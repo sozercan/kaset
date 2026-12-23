@@ -141,7 +141,6 @@ struct AppSourceTests {
         auth.sessionExpired()
         #expect(accounts.currentAccountScopeID == nil)
         session.clearPlaybackForSignOut()
-        session.preservesSavedSessionWhileDisabled = true
         session.resumeAfterExperienceChange()
         #expect(harness.player.usesCookieFreeDataStore)
         #expect(harness.player.queue.isEmpty)
@@ -180,14 +179,12 @@ struct AppSourceTests {
         }
 
         player.session.tearDownForExperienceChange()
-        #expect(player.session.preservesSavedSessionWhileDisabled)
         #expect(player.queue.isEmpty)
 
         player.session.save()
         player.session.save()
 
         player.session.resumeAfterExperienceChange()
-        #expect(!player.session.preservesSavedSessionWhileDisabled)
         #expect(player.queue.map(\.videoId) == ["preserve-session-song"])
         #expect(player.progress == 47)
     }
@@ -219,7 +216,6 @@ struct AppSourceTests {
 
         let startupPlayer = PlayerService()
         startupPlayer.session.loadOwnerScopeWithoutRestoring()
-        #expect(startupPlayer.session.preservesSavedSessionWhileDisabled)
         #expect(startupPlayer.queue.isEmpty)
         #expect(startupPlayer.session.owner == .guest)
 

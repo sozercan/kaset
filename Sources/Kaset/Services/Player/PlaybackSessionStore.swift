@@ -16,13 +16,11 @@ final class PlaybackSessionStore {
         static let queueDisplayMode = "kaset.queue.displayMode"
     }
 
-    var preservesSavedSessionWhileDisabled = false
     var encodeInBackground: (PersistedPlaybackSession) async -> PersistedPlaybackSession.Encoded? = { await $0.encodedInBackground() }
     private(set) var owner: QueueOwner?
     private(set) var hasResolvedStartupOwnership = false
     private(set) var writeCount = 0
     private var keySuffix = ""
-    private var suppressNextEmptyPersistence = false
     private var lastSavedSignature: Data?
     private var pendingSave: Task<Void, Never>?
     private unowned let player: PlayerService
@@ -44,17 +42,25 @@ final class PlaybackSessionStore {
     }
 
     func save(owner override: QueueOwner? = nil) {
-        self.pendingSave?.cancel()
         guard let session = self.snapshot(owner: override), let encoded = session.encoded() else { return }
+        self.pendingSave?.cancel()
         self.write(session, encoded)
     }
 
     func saveSoon() {
-        self.pendingSave?.cancel()
         guard let session = self.snapshot(owner: nil) else { return }
+        self.pendingSave?.cancel()
         self.pendingSave = Task { [player = self.player, encode = self.encodeInBackground] in
             guard let encoded = await encode(session), !Task.isCancelled else { return }
             player.session.write(session, encoded)
+        }
+    }
+
+    func queueDidChange() {
+        if self.persistableQueue().0.isEmpty {
+            self.clearSaved()
+        } else {
+            self.saveSoon()
         }
     }
 
@@ -69,17 +75,8 @@ final class PlaybackSessionStore {
 
     private func snapshot(owner override: QueueOwner?) -> PersistedPlaybackSession? {
         let player = self.player
-        guard !player.playbackQueue.isEmpty || player.currentTrack != nil else {
-            self.handleEmptyQueue()
-            return nil
-        }
-        self.suppressNextEmptyPersistence = false
-        self.preservesSavedSessionWhileDisabled = false
         let (queue, currentID) = self.persistableQueue()
-        guard !queue.isEmpty else {
-            self.clearSaved()
-            return nil
-        }
+        guard !queue.isEmpty else { return nil }
         let owner = self.preservesRestoredOwnership ? self.owner ?? .signedIn : override ?? self.playbackOwner
         let duration = player.duration > 0 ? player.duration : player.currentTrack?.duration ?? 0
         self.owner = owner
@@ -115,7 +112,6 @@ final class PlaybackSessionStore {
     }
 
     func loadOwnerScopeWithoutRestoring() {
-        self.preservesSavedSessionWhileDisabled = true
         let session = self.defaults.data(forKey: self.key(Key.session))
             .flatMap { try? JSONDecoder().decode(PersistedPlaybackSession.self, from: $0) }
         self.owner = session?.queue.isEmpty == false ? session?.owner : nil
@@ -141,26 +137,17 @@ final class PlaybackSessionStore {
 
     func clearPlaybackForSignOut() {
         self.hasResolvedStartupOwnership = true
-        self.preservesSavedSessionWhileDisabled = false
-        self.suppressNextEmptyPersistence = false
-        self.owner = nil
-        self.clearForPrivacyBoundary(persistEmptyQueue: true)
+        self.clearForBoundary()
     }
 
     func tearDownForExperienceChange() {
-        if self.player.nowPlaying != nil || !self.player.playbackQueue.isEmpty {
-            self.save()
-        }
-        self.preservesSavedSessionWhileDisabled = true
-        self.clearForPrivacyBoundary(persistEmptyQueue: false)
+        self.save()
+        self.clearPlayback()
     }
 
     func resumeAfterExperienceChange() {
-        guard self.preservesSavedSessionWhileDisabled else { return }
-        self.preservesSavedSessionWhileDisabled = false
-        if self.player.playbackQueue.isEmpty, self.player.currentTrack == nil {
-            self.restore()
-        }
+        guard self.player.playbackQueue.isEmpty, self.player.nowPlaying == nil else { return }
+        self.restore()
     }
 
     private var dataStore: PlaybackDataStore {
@@ -305,15 +292,6 @@ private extension PlaybackSessionStore {
         return (player.playbackQueue.strippingSuggestions(keeping: nil), nil)
     }
 
-    func handleEmptyQueue() {
-        guard !self.preservesSavedSessionWhileDisabled else { return }
-        guard !self.suppressNextEmptyPersistence else {
-            self.suppressNextEmptyPersistence = false
-            return
-        }
-        self.clearSaved()
-    }
-
     func restoreLegacy() -> Bool {
         guard let data = self.defaults.data(forKey: self.key(Key.queue)),
               let index = self.defaults.object(forKey: self.key(Key.queueIndex)) as? Int
@@ -351,24 +329,18 @@ private extension PlaybackSessionStore {
     }
 
     func clearForBoundary() {
-        self.preservesSavedSessionWhileDisabled = false
-        self.suppressNextEmptyPersistence = false
         self.owner = nil
         self.clearSaved()
-        self.clearForPrivacyBoundary(persistEmptyQueue: true)
+        self.clearPlayback()
     }
 
-    func clearForPrivacyBoundary(persistEmptyQueue: Bool) {
+    func clearPlayback() {
         let player = self.player
         player.library.forgetAccount()
         player.transport.stop()
         player.webPlayer.tearDown()
         self.resetQueueContext()
         player.presentation.reset()
-        self.suppressNextEmptyPersistence = !persistEmptyQueue
         player.playbackQueue = PlaybackQueue()
-        if persistEmptyQueue {
-            self.save()
-        }
     }
 }

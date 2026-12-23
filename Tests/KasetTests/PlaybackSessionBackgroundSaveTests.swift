@@ -50,6 +50,27 @@ struct PlaybackSessionBackgroundSaveTests {
         #expect(restored.progress == 9)
     }
 
+    @Test("Removing the last queued song deletes the saved session, and saving with nothing to save keeps it")
+    func onlyEditingDeletes() async {
+        defer { self.harness.tearDown() }
+        let player = self.harness.player
+        self.install(PlayerHarness.songs("a"))
+        player.session.save()
+        player.transport.stop()
+        player.playbackQueue = PlaybackQueue()
+        player.session.save()
+        player.session.saveSoon()
+        let kept = self.harness.restored()
+        #expect(kept.session.restore())
+
+        self.install(PlayerHarness.songs("a"))
+        player.transport.stop()
+        player.queueEditor.removeFromQueue(entryIDs: Set(player.queueEntries.map(\.id)))
+        await player.session.waitForPendingSave()
+        let deleted = self.harness.restored()
+        #expect(!deleted.session.restore())
+    }
+
     @Test("Sign-out discards a pending background save")
     func signOutDiscardsPendingSave() async {
         defer { self.harness.tearDown() }

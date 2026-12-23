@@ -126,7 +126,6 @@ struct SessionLifecycle: ViewModifier {
             LibraryMutationActions.cancelAllPendingLibraryMutations()
             if !self.settings.appExperience.includesMusic {
                 self.player.session.clearPlaybackForSignOut()
-                self.player.session.preservesSavedSessionWhileDisabled = true
                 self.model.rebuildPages(accountId: account?.id)
             }
         }

@@ -174,7 +174,7 @@ final class MusicQueueEditor {
     func didMutate() {
         self.player.webSync.syncInjection()
         self.player.enricher.queueDidChange()
-        self.player.session.saveSoon()
+        self.player.session.queueDidChange()
     }
 
     private func push(_ snapshot: Snapshot) {
