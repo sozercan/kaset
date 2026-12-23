@@ -75,6 +75,7 @@ extension NativeAirPlayTests {
         self.harness.confirm(playing: false)
         #expect(self.player.binding.wantsPlayback == staysConnected)
         #expect(self.harness.web.calls.contains(.play) == staysConnected)
+        #expect(self.harness.web.calls.contains(.airPlayPicker) == !staysConnected)
         self.player.webSync.handle(.airPlay(isConnected: true))
         #expect(self.player.binding.wantsPlayback)
     }

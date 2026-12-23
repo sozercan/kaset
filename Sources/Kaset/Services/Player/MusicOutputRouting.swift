@@ -56,7 +56,9 @@ extension PlayerService {
     }
 
     func webHandoffReady() {
-        self.webSync.pendingAirPlayPicker?()
+        if !(self.isAirPlayConnected && self.nativeAirPlay.isConnected) {
+            self.webSync.pendingAirPlayPicker?()
+        }
         self.webSync.pendingAirPlayPicker = nil
         self.resumeOnWebRoute()
     }
