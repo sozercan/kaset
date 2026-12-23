@@ -69,6 +69,11 @@ extension PlayerService {
         }
     }
 
+    var wantsPlaybackAfterRecovery: Bool {
+        let resumes = self.nativeAirPlay.isConnected && self.nativeAirPlay.resumesOnWebRoute && self.state != .ended
+        return self.binding.wantsPlayback || resumes
+    }
+
     func observeWebOutput(isPlaying: Bool) {
         guard isPlaying, !self.isAirPlayConnected, !self.nativeAirPlay.isConfirmingDisconnect else { return }
         self.nativeAirPlay.keepsWebOutput = true

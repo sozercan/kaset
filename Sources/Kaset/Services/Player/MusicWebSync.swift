@@ -82,7 +82,7 @@ final class MusicWebSync {
         let player = self.player
         let reason = player.binding.load?.webReason ?? player.requiredWebPlayback
             ?? (player.transport.nativeQuality() == nil ? .preferences : .recovery)
-        player.transport.reload(at: player.progress, playing: player.binding.wantsPlayback, webReason: reason)
+        player.transport.reload(at: player.progress, playing: player.wantsPlaybackAfterRecovery, webReason: reason)
     }
 
     func navigationFailed() {
