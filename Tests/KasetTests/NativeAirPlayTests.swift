@@ -102,4 +102,39 @@ struct NativeAirPlayTests {
         #expect(self.harness.web.loads.first?.wantsPlayback == true)
         #expect(self.player.webSync.pendingAirPlayPicker == nil)
     }
+
+    @Test("Route detection reads single and grouped receivers", arguments: [(1, true), (4, true), (5, true), (0, false), (2, false)])
+    func detectsRoute(features: Int, connected: Bool) {
+        defer { self.harness.tearDown(removing: self.url) }
+        let device = StubOutputDevice(features: features)
+        #expect(OutputContext.hasRoute(StubSingleContext(device: device)) == connected)
+        #expect(OutputContext.hasRoute(StubGroupContext(devices: [device])) == connected)
+        #expect(!OutputContext.hasRoute(StubSingleContext(device: nil)))
+        #expect(!OutputContext.hasRoute(StubGroupContext(devices: [])))
+        #expect(!OutputContext.hasRoute(NSObject()))
+    }
+}
+
+private final class StubOutputDevice: NSObject {
+    @objc let deviceFeatures: Int
+
+    init(features: Int) {
+        self.deviceFeatures = features
+    }
+}
+
+private final class StubSingleContext: NSObject {
+    @objc let outputDevice: NSObject?
+
+    init(device: NSObject?) {
+        self.outputDevice = device
+    }
+}
+
+private final class StubGroupContext: NSObject {
+    @objc let outputDevices: [NSObject]
+
+    init(devices: [NSObject]) {
+        self.outputDevices = devices
+    }
 }

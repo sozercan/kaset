@@ -68,7 +68,7 @@ final class NativeAirPlay {
     }
 }
 
-private enum OutputContext {
+enum OutputContext {
     static let changes = [
         "AVOutputContextOutputDeviceDidChangeNotification",
         "AVOutputContextOutputDevicesDidChangeNotification",
@@ -89,8 +89,9 @@ private enum OutputContext {
     }
 
     static func hasRoute(_ context: NSObject) -> Bool {
-        let devices = self.value("outputDevices", of: context) as? [NSObject] ?? []
-        return devices.contains { device in
+        let group = self.value("outputDevices", of: context) as? [NSObject] ?? []
+        let single = self.value("outputDevice", of: context) as? NSObject
+        return (group + [single].compactMap(\.self)).contains { device in
             let features = self.value("deviceFeatures", of: device) as? Int ?? 0
             return features & self.audioAndVideo != 0
         }
