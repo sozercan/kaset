@@ -84,7 +84,6 @@ struct PlayerBarNowPlaying: View {
                 height: 13,
                 reduceMotion: self.reduceMotion
             )
-            .id([self.track?.videoId, self.track?.title])
             .overlay {
                 Button(action: self.openFullScreenPlayer) {
                     Color.clear.contentShape(.rect)

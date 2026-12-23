@@ -20,11 +20,10 @@ struct PodcastModelTests {
         #expect(Self.episode(durationSeconds: seconds, duration: fallback).formattedDuration == expected)
     }
 
-    @Test("Section items take their content's identity and compare by it")
+    @Test("Section items take their content's identity")
     func sectionItemIdentity() {
         #expect(PodcastSectionItem.show(Self.show(id: "MPSPP123")).id == "MPSPP123")
         #expect(PodcastSectionItem.episode(Self.episode(id: "ep456")).id == "ep456")
-        #expect(PodcastSectionItem.show(Self.show(id: "MPSPP123", title: "A")) == .show(Self.show(id: "MPSPP123", title: "B")))
     }
 
     @Test("Show details and episode pages have more only with a continuation token", arguments: [String?.some("next"), nil])

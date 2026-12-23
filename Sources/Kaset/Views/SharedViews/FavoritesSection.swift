@@ -69,8 +69,8 @@ struct FavoritesSection: View {
     private func handleDrop(_ droppedItems: [FavoriteItem], on target: FavoriteItem) -> Bool {
         guard self.favoritesManager.canMutate,
               let droppedItem = droppedItems.first,
-              let sourceIndex = favoritesManager.items.firstIndex(of: droppedItem),
-              let targetIndex = favoritesManager.items.firstIndex(of: target),
+              let sourceIndex = favoritesManager.items.firstIndex(where: { $0.contentId == droppedItem.contentId }),
+              let targetIndex = favoritesManager.items.firstIndex(where: { $0.contentId == target.contentId }),
               sourceIndex != targetIndex
         else {
             return false

@@ -16,14 +16,6 @@ struct Song: Identifiable, Codable, Hashable {
     var audioTrackVideoId: String?
     var videoCounterpartId: String?
 
-    static func == (lhs: Song, rhs: Song) -> Bool {
-        lhs.videoId == rhs.videoId
-    }
-
-    func hash(into hasher: inout Hasher) {
-        hasher.combine(self.videoId)
-    }
-
     static func unresolved(videoId: String) -> Song {
         Song(id: videoId, title: nil, artists: [], videoId: videoId)
     }

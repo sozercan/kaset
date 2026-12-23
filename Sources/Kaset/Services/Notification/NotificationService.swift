@@ -48,7 +48,7 @@ final class NotificationService {
             self.postTask = Task { await self.post(track) }
         }
         withObservationTracking {
-            _ = (self.playerService.currentTrack, self.playerService.state, self.playerService.progress)
+            _ = (self.playerService.currentTrack, self.playerService.state)
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in self?.observe() }
         }

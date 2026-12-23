@@ -23,7 +23,6 @@ struct NotificationServiceTests {
     private func set(_ id: String?, title: String? = "Song", state: PlayerService.PlaybackState) async {
         self.player.currentTrack = id.map { Song(id: $0, title: title, artists: [], videoId: $0) }
         self.player.state = state
-        self.player.progress += 1
         await self.settle()
     }
 

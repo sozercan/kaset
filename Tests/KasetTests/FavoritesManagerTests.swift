@@ -161,13 +161,12 @@ struct FavoritesManagerTests {
         #expect(FavoritesManager.opaqueIdentityID(for: "Abc") != FavoritesManager.opaqueIdentityID(for: "abc"))
     }
 
-    @Test("FavoriteItem exposes display metadata and compares by content ID")
+    @Test("FavoriteItem exposes display metadata")
     func favoriteItemMetadata() {
         let show = FavoriteItem.from(TestFixtures.makePodcastShow(id: "show", title: "Show", author: nil))
         #expect(show.contentId == "show")
         #expect(show.title == "Show")
         #expect(show.subtitle == "Podcast")
         #expect(show.typeLabel == "Podcast")
-        #expect(self.song("s") == self.song("s"))
     }
 }

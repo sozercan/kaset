@@ -122,23 +122,4 @@ enum HomeSectionItem: Identifiable, Hashable {
         }
         return nil
     }
-
-    func hasSameCardContent(as other: Self) -> Bool {
-        guard self == other else { return false }
-        guard case let .song(lhsSong) = self,
-              case let .song(rhsSong) = other
-        else { return true }
-
-        return lhsSong.id == rhsSong.id
-            && lhsSong.title == rhsSong.title
-            && lhsSong.artists == rhsSong.artists
-            && lhsSong.album == rhsSong.album
-            && lhsSong.duration == rhsSong.duration
-            && lhsSong.thumbnailURL == rhsSong.thumbnailURL
-            && lhsSong.isPlayable == rhsSong.isPlayable
-            && lhsSong.videoAvailability == rhsSong.videoAvailability
-            && lhsSong.musicVideoType == rhsSong.musicVideoType
-            && lhsSong.isExplicit == rhsSong.isExplicit
-            && lhsSong.audioTrackVideoId == rhsSong.audioTrackVideoId
-    }
 }

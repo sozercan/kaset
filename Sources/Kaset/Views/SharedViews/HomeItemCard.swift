@@ -73,7 +73,7 @@ struct HomeItemCard {
     }
 
     func hasSameContent(as other: Self) -> Bool {
-        self.item.hasSameCardContent(as: other.item) && self.rank == other.rank
+        self.item == other.item && self.rank == other.rank
             && self.allowsLikeActions == other.allowsLikeActions && (self.playlistPlayAction == nil) == (other.playlistPlayAction == nil)
     }
 

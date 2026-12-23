@@ -70,7 +70,7 @@ struct PodcastSection: Identifiable {
     let items: [PodcastSectionItem]
 }
 
-enum PodcastSectionItem: Identifiable {
+enum PodcastSectionItem: Identifiable, Hashable {
     case show(PodcastShow)
     case episode(PodcastEpisode)
 
@@ -81,16 +81,6 @@ enum PodcastSectionItem: Identifiable {
         case let .episode(episode):
             episode.id
         }
-    }
-}
-
-extension PodcastSectionItem: Hashable {
-    static func == (lhs: PodcastSectionItem, rhs: PodcastSectionItem) -> Bool {
-        lhs.id == rhs.id
-    }
-
-    func hash(into hasher: inout Hasher) {
-        hasher.combine(self.id)
     }
 }
 

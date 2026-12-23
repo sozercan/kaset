@@ -4,13 +4,17 @@ import Testing
 
 @Suite(.tags(.model))
 struct ModelTests {
-    @Test("Songs and artists compare by identity")
-    func identityEquality() {
-        let first = Song(id: "a", title: "One", artists: [], videoId: "v")
-        let second = Song(id: "b", title: "Two", artists: [], videoId: "v")
-        #expect(first == second)
-        #expect(Set([first, second]).count == 1)
-        #expect(Set([Artist(id: "A1", name: "Artist"), Artist(id: "A1", name: "Artist")]).count == 1)
+    @Test("Two versions of a song share a video ID but are not equal")
+    func songEquality() {
+        let loading = Song.unresolved(videoId: "v")
+        var loaded = loading
+        #expect(loaded == loading)
+        loaded.title = "Title"
+        #expect(loaded != loading)
+        #expect(HomeSectionItem.song(loaded) != .song(loading))
+        loaded = loading
+        loaded.videoCounterpartId = "video"
+        #expect(HomeSectionItem.song(loaded) != .song(loading))
     }
 
     @Test("Track counts read as songs and are empty when unknown", arguments: [(Int?.some(1), "1 song"), (25, "25 songs"), (nil, "")])

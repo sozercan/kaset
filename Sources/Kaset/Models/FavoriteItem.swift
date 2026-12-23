@@ -1,8 +1,8 @@
 import CoreTransferable
 import Foundation
 
-struct FavoriteItem: Identifiable, Codable {
-    enum ItemType: Codable {
+struct FavoriteItem: Identifiable, Codable, Hashable {
+    enum ItemType: Codable, Hashable {
         case song(Song)
         case album(Album)
         case playlist(Playlist)
@@ -88,16 +88,6 @@ struct FavoriteItem: Identifiable, Codable {
         case .artist: String(localized: "Artist")
         case .podcastShow: String(localized: "Podcast")
         }
-    }
-}
-
-extension FavoriteItem: Hashable {
-    static func == (lhs: FavoriteItem, rhs: FavoriteItem) -> Bool {
-        lhs.contentId == rhs.contentId
-    }
-
-    func hash(into hasher: inout Hasher) {
-        hasher.combine(self.contentId)
     }
 }
 
