@@ -764,3 +764,7 @@
 "High" = "عالية";
 "Single" = "أغنية منفردة";
 "EP" = "EP";
+"Unknown Song" = "أغنية غير معروفة";
+"Unknown Album" = "ألبوم غير معروف";
+"Unknown Playlist" = "قائمة تشغيل غير معروفة";
+"Featured" = "مميّز";

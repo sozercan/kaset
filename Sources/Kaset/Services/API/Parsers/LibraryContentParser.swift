@@ -141,7 +141,7 @@ enum LibraryContentParser {
         let twoRow = data["musicTwoRowItemRenderer"]
         let renderer = twoRow.exists ? twoRow : data["musicResponsiveListItemRenderer"]
         let endpoint = renderer.browseEndpoint
-        let title = (twoRow.exists ? renderer["title"].firstRunText : renderer.flexTitle) ?? "Unknown"
+        guard let title = twoRow.exists ? renderer["title"].firstRunText : renderer.flexTitle else { return nil }
         let runs = twoRow.exists ? renderer["subtitle", "runs"].array : renderer.flexRuns(1)
         let thumbnailURL = renderer.thumbnailURL
         switch endpoint.browseTarget {

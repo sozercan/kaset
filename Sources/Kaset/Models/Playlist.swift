@@ -2,12 +2,16 @@ import Foundation
 
 struct Playlist: Identifiable, Codable, Hashable {
     let id: PlaylistID
-    var title: String
+    var title: String?
     var description: String?
     var thumbnailURL: URL?
     var trackCount: Int?
     var author: Credit?
     var canDelete = false
+
+    var displayTitle: String {
+        self.title ?? String(localized: "Unknown Playlist")
+    }
 
     var trackCountDisplay: String {
         guard let count = trackCount else { return "" }
@@ -19,7 +23,7 @@ extension Playlist {
     init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.id = try container.decode(PlaylistID.self, forKey: .id)
-        self.title = try container.decode(String.self, forKey: .title)
+        self.title = try container.decodeIfPresent(String.self, forKey: .title)
         self.description = try container.decodeIfPresent(String.self, forKey: .description)
         self.thumbnailURL = try container.decodeIfPresent(URL.self, forKey: .thumbnailURL)
         self.trackCount = try container.decodeIfPresent(Int.self, forKey: .trackCount)

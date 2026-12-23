@@ -22,7 +22,7 @@ enum PlaylistDetailComposer {
 
     private static func merged(_ loaded: Playlist, original: Playlist) -> Playlist {
         var playlist = loaded
-        playlist.title = loaded.title == "Unknown Playlist" ? original.title : loaded.title
+        playlist.title = loaded.title ?? original.title
         playlist.description = loaded.description ?? original.description
         playlist.author = loaded.author ?? original.author
         playlist.canDelete = loaded.canDelete || original.canDelete
@@ -31,7 +31,7 @@ enum PlaylistDetailComposer {
 
     private static func merged(_ loaded: Album, original: Album) -> Album {
         var album = loaded
-        album.title = loaded.title == "Unknown Album" ? original.title : loaded.title
+        album.title = loaded.title ?? original.title
         album.artists = loaded.artists.isEmpty ? original.artists : loaded.artists
         album.year = loaded.year ?? original.year
         album.kind = loaded.kind ?? original.kind

@@ -119,7 +119,7 @@ final class AppIntentsBridge {
         let isPending = playerService.songLikeStatusManager.hasPendingRating(for: track.videoId)
         guard playerService.currentTrackLikeStatus != status || isPending else { return track }
         guard let rating = playerService.library.rateCurrentTrack(status), await rating.value == status else {
-            throw AppIntentsError.ratingFailed(title: track.title)
+            throw AppIntentsError.ratingFailed(title: track.displayTitle)
         }
         return track
     }
@@ -138,7 +138,7 @@ final class AppIntentsBridge {
     }
 
     func play(song: Song) async throws {
-        guard song.isPlayable else { throw AppIntentsError.playbackFailed(title: song.title) }
+        guard song.isPlayable else { throw AppIntentsError.playbackFailed(title: song.displayTitle) }
         let (playerService, _) = try await self.preparePlayback()
         await playerService.playWithRadio(song: song, intent: playerService.beginMusicPlaybackIntent())
     }
@@ -151,7 +151,7 @@ final class AppIntentsBridge {
         let reservation = playerService.reserveMusicPlaybackIntent()
         guard let song = try await Self.bestSong(in: client.search(trimmed, filter: .songs).songs) else { throw AppIntentsError.noResults(query: trimmed) }
         try self.requireMusic()
-        guard let intent = playerService.claimMusicPlaybackIntent(reservation) else { throw AppIntentsError.playbackFailed(title: song.title) }
+        guard let intent = playerService.claimMusicPlaybackIntent(reservation) else { throw AppIntentsError.playbackFailed(title: song.displayTitle) }
         await playerService.playWithRadio(song: song, intent: intent)
         return song
     }
@@ -161,7 +161,7 @@ final class AppIntentsBridge {
         let started = await withCheckedContinuation { continuation in
             PlaylistPlaybackActions.playPlaylist(playlist, client: client, playerService: playerService) { continuation.resume(returning: $0) }
         }
-        guard started else { throw AppIntentsError.playbackFailed(title: playlist.title) }
+        guard started else { throw AppIntentsError.playbackFailed(title: playlist.displayTitle) }
     }
 
     func play(album: Album) async throws {
@@ -169,7 +169,7 @@ final class AppIntentsBridge {
         let started = await withCheckedContinuation { continuation in
             AlbumPlaybackActions.playAlbum(album, client: client, playerService: playerService) { continuation.resume(returning: $0) }
         }
-        guard started else { throw AppIntentsError.playbackFailed(title: album.title) }
+        guard started else { throw AppIntentsError.playbackFailed(title: album.displayTitle) }
     }
 
     static func bestSong(in songs: [Song]) -> Song? {
@@ -187,12 +187,12 @@ final class AppIntentsBridge {
 
     func playlists(matching query: String) async throws -> [Playlist] {
         let found = try await self.search(query) { try await $0.search($1, filter: .playlists).playlists }
-        return Self.merge(self.knownPlaylists.filter { Self.title($0.title, matches: query) }, found, id: \.id)
+        return Self.merge(self.knownPlaylists.filter { Self.title($0.displayTitle, matches: query) }, found, id: \.id)
     }
 
     func albums(matching query: String) async throws -> [Album] {
         let found = try await self.search(query) { try await $0.search($1, filter: .albums).albums }
-        let saved = self.library.albums.filter { Self.title($0.title, matches: query) || Self.title($0.artistsDisplay, matches: query) }
+        let saved = self.library.albums.filter { Self.title($0.displayTitle, matches: query) || Self.title($0.artistsDisplay, matches: query) }
         return Self.merge(saved, found, id: \.id)
     }
 

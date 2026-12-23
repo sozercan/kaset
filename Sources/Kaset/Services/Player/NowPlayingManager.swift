@@ -153,7 +153,7 @@ final class NowPlayingManager {
     static func desiredClaim(for player: PlayerService, activeVideo: ActiveVideoClaim?) -> NowPlayingClaim {
         if activeVideo == nil, player.nativeAudio != nil, let track = player.currentTrack {
             let timeline = NowPlayingTimeline(duration: player.duration, elapsed: player.progress, rate: player.isPlaying ? 1 : 0)
-            return .claim(title: track.title, artist: track.artistsDisplay, playbackState: player.binding.wantsPlayback ? .playing : .paused, timeline: timeline)
+            return .claim(title: track.playerTitle, artist: track.artistsDisplay, playbackState: player.binding.wantsPlayback ? .playing : .paused, timeline: timeline)
         }
         return Self.desiredClaim(state: player.state, hasTrack: player.currentTrack != nil, activeVideo: activeVideo)
     }

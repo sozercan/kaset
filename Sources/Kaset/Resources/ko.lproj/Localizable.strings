@@ -764,3 +764,7 @@
 "High" = "높음";
 "Single" = "싱글";
 "EP" = "EP";
+"Unknown Song" = "알 수 없는 노래";
+"Unknown Album" = "알 수 없는 앨범";
+"Unknown Playlist" = "알 수 없는 플레이리스트";
+"Featured" = "추천";

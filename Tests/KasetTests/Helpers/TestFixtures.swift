@@ -53,7 +53,7 @@ enum TestFixtures {
 
     static func makeAlbum(
         id: AlbumID = "MPRE-test-album",
-        title: String = "Test Album",
+        title: String? = "Test Album",
         artistName: String = "Test Artist",
         year: String? = "2024",
         libraryTargetId: PlaylistID? = nil

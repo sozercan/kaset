@@ -133,8 +133,8 @@ enum CommandBarPrompts {
 
         return tracks[startIndex ..< endIndex].enumerated().map { offset, track in
             let actualIndex = startIndex + offset
-            let safeTitle = track.title.prefix(50)
-            let safeArtist = (track.artistsDisplay.isEmpty ? "Unknown Artist" : track.artistsDisplay).prefix(30)
+            let safeTitle = track.displayTitle.prefix(50)
+            let safeArtist = track.displayArtists.prefix(30)
             let marker = switch current {
             case actualIndex: isPlaying ? "NOW PLAYING" : "CURRENT"
             case let current? where actualIndex < current: "PLAYED"

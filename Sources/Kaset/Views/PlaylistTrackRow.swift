@@ -83,7 +83,7 @@ struct PlaylistTrackRow<Menu: View>: View {
     private var titleColumn: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 6) {
-                Text(self.track.title)
+                Text(self.track.displayTitle)
                     .font(.system(size: 14))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
@@ -122,9 +122,9 @@ struct PlaylistTrackRow<Menu: View>: View {
     private var playbackAccessibilityLabel: String {
         guard let subtitle = self.subtitle?.trimmingCharacters(in: .whitespacesAndNewlines),
               !subtitle.isEmpty
-        else { return self.track.title }
+        else { return self.track.displayTitle }
 
-        return "\(self.track.title), \(subtitle)"
+        return "\(self.track.displayTitle), \(subtitle)"
     }
 
     @ViewBuilder

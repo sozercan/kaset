@@ -19,9 +19,9 @@ enum LibraryItem: Identifiable {
 
     var title: String {
         switch self {
-        case let .playlist(playlist): playlist.title
+        case let .playlist(playlist): playlist.displayTitle
         case let .uploadedSongs(uploads): uploads.title
-        case let .album(album): album.title
+        case let .album(album): album.displayTitle
         case let .artist(artist): artist.name
         case let .podcast(show): show.title
         }

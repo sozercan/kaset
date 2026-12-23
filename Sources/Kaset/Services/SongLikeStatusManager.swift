@@ -221,7 +221,6 @@ final class SongLikeStatusManager {
     }
 
     private static func needsMetadata(_ song: Song) -> Bool {
-        song.title.isEmpty || song.title == "Loading..."
-            || song.artists.allSatisfy { $0.name.isEmpty || $0.name == "Unknown Artist" }
+        song.title == nil || song.artists.isEmpty
     }
 }

@@ -62,7 +62,7 @@ struct RefinePlaylistSheet: View {
                     if let track = self.tracks.first(where: { $0.videoId == videoId }) {
                         HStack {
                             Image(systemName: "minus.circle.fill").foregroundStyle(.red)
-                            Text(track.title).lineLimit(1)
+                            Text(track.displayTitle).lineLimit(1)
                             Spacer()
                             Text(track.artistsDisplay).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                         }

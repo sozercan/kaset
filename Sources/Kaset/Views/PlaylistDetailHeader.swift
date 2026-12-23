@@ -20,7 +20,7 @@ struct PlaylistDetailHeader: View {
         HStack(alignment: .center, spacing: 28) {
             self.artwork
             VStack(alignment: .leading, spacing: 0) {
-                Text(self.detail.collection.title)
+                Text(self.detail.collection.displayTitle)
                     .font(.largeTitle)
                     .fontWeight(.bold)
                     .lineLimit(2)

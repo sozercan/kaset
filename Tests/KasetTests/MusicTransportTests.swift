@@ -139,17 +139,17 @@ struct MusicTransportTests {
         await self.player.play(videoId: "a")
         let track = try #require(self.player.currentTrack)
         let loading = NowPlayingTimeline(duration: 0, elapsed: 0, rate: 0)
-        #expect(NowPlayingManager.desiredClaim(for: self.player, activeVideo: nil) == .claim(title: track.title, artist: track.artistsDisplay, playbackState: .playing, timeline: loading))
+        #expect(NowPlayingManager.desiredClaim(for: self.player, activeVideo: nil) == .claim(title: track.playerTitle, artist: track.artistsDisplay, playbackState: .playing, timeline: loading))
         self.player.state = .playing
         self.player.updatePlaybackState(isPlaying: false, progress: 3, duration: 10, observedVideoId: "a", isBuffering: true)
         #expect(self.player.state == .buffering)
         let stalled = NowPlayingTimeline(duration: 10, elapsed: 3, rate: 0)
-        #expect(NowPlayingManager.desiredClaim(for: self.player, activeVideo: nil) == .claim(title: track.title, artist: track.artistsDisplay, playbackState: .playing, timeline: stalled))
+        #expect(NowPlayingManager.desiredClaim(for: self.player, activeVideo: nil) == .claim(title: track.playerTitle, artist: track.artistsDisplay, playbackState: .playing, timeline: stalled))
         #expect(PlayerControl.playPause(self.player).symbol == "pause.fill")
         await self.player.playPause()
         #expect(self.player.state == .paused)
         #expect(!self.player.binding.wantsPlayback)
-        #expect(NowPlayingManager.desiredClaim(for: self.player, activeVideo: nil) == .claim(title: track.title, artist: track.artistsDisplay, playbackState: .paused, timeline: stalled))
+        #expect(NowPlayingManager.desiredClaim(for: self.player, activeVideo: nil) == .claim(title: track.playerTitle, artist: track.artistsDisplay, playbackState: .paused, timeline: stalled))
         #expect(PlayerControl.playPause(self.player).symbol == "play.fill")
     }
 

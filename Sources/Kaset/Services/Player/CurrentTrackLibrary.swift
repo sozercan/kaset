@@ -85,7 +85,7 @@ final class CurrentTrackLibrary {
         guard let track = player.currentTrack, !state.title.isEmpty, QueueSongMetadata.needsEnrichment(track) else { return }
         let artists = track.artists.isEmpty && !state.artist.isEmpty ? [.text(state.artist)] : track.artists
         player.currentTrack = track.replacingDisplayMetadata(
-            title: track.title == "Loading..." ? state.title : track.title,
+            title: track.title ?? state.title,
             artists: artists,
             thumbnailURL: track.thumbnailURL ?? state.thumbnailURL
         )

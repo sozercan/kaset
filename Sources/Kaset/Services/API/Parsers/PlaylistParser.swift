@@ -22,7 +22,7 @@ enum PlaylistParser {
         case let .playlist(id):
             .playlist(Playlist(
                 id: id,
-                title: header.title ?? "Unknown Playlist",
+                title: header.title,
                 description: header.description,
                 thumbnailURL: header.thumbnailURL,
                 trackCount: trackCount,
@@ -32,7 +32,7 @@ enum PlaylistParser {
         case let .album(id):
             .album(Album(
                 id: id,
-                title: header.title ?? "Unknown Album",
+                title: header.title,
                 artists: [header.author].compactMap(\.self),
                 thumbnailURL: header.thumbnailURL,
                 year: nil,

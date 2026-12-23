@@ -126,10 +126,10 @@ final class MockUITestYTMusicClient: YTMusicClientProtocol {
         return Fixtures.defaultSongs(count: 50)
     }
 
-    func getArtist(id: ChannelID) async throws -> ArtistDetail {
+    func getArtist(_ artist: Artist) async throws -> ArtistDetail {
         await Self.pause()
         return ArtistDetail(
-            artist: Artist(id: id, name: "Test Artist", thumbnailURL: nil),
+            artist: Artist(id: artist.id, name: "Test Artist", thumbnailURL: nil),
             description: "A mock artist for UI testing",
             songs: Fixtures.defaultSongs(count: 5),
             sections: [ArtistDetailSection(title: "Albums", content: .albums(Fixtures.defaultAlbums(count: 3)))],
@@ -200,7 +200,7 @@ final class MockUITestYTMusicClient: YTMusicClientProtocol {
         let options = self.playlists.map {
             AddToPlaylistOption(
                 playlistId: $0.id,
-                title: $0.title,
+                title: $0.displayTitle,
                 subtitle: $0.author?.name,
                 thumbnailURL: $0.thumbnailURL,
                 isSelected: false,

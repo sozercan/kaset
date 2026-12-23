@@ -14,7 +14,7 @@ struct ArtistDiscographyView: View {
                     ForEach(albums) { album in
                         NavigationLink(value: MusicDestination.album(album)) {
                             MediaCard(
-                                title: album.title,
+                                title: album.displayTitle,
                                 subtitle: album.year,
                                 thumbnailURL: album.thumbnailURL,
                                 placeholder: "square.stack",

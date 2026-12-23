@@ -25,7 +25,7 @@ struct AlbumPlaylistBrowseTests {
 
         let album = try #require(detail.collection.album)
         #expect(album.libraryTargetId == Self.albumPlaylistID.audioPlaylistID)
-        #expect(album.title == "Unknown Album")
+        #expect(album.title == nil)
         #expect(detail.tracks.map(\.videoId) == ["wqaKHHxQFZc", "cNavPZ8GA6I", "3HuXFfq79I8"])
         #expect(detail.tracks.first?.title == "Come Together (2019 Mix)")
         #expect(detail.tracks.first?.artistsDisplay == "The Beatles")

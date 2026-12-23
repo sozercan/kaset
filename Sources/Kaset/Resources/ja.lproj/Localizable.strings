@@ -762,3 +762,7 @@
 "High" = "高音質";
 "Single" = "シングル";
 "EP" = "EP";
+"Unknown Song" = "不明な曲";
+"Unknown Album" = "不明なアルバム";
+"Unknown Playlist" = "不明なプレイリスト";
+"Featured" = "注目";

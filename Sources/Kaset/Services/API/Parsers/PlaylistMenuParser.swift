@@ -26,12 +26,11 @@ enum PlaylistMenuParser {
     }
 
     private static func option(_ data: JSON) -> AddToPlaylistOption? {
-        guard let playlistId = Self.playlistId(data) else { return nil }
+        guard data.all("createPlaylistEndpoint").isEmpty, let playlistId = Self.playlistId(data) else { return nil }
         let title = Self.titleKeys.lazy.compactMap { data[$0].displayText }.first
             ?? data["flexColumns"].firstDisplayText
             ?? data["runs"].firstDisplayText
-            ?? "Unknown Playlist"
-        guard title != "Create new playlist", title != "New playlist" else { return nil }
+        guard let title else { return nil }
         let subtitle = data["subtitle"].displayText ?? data["secondaryText"].displayText
         return AddToPlaylistOption(
             playlistId: playlistId,

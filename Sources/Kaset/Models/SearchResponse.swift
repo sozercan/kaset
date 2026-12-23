@@ -131,13 +131,13 @@ enum SearchResultItem: Identifiable, Hashable {
     var title: String {
         switch self {
         case let .song(song), let .video(song):
-            song.title
+            song.displayTitle
         case let .album(album):
-            album.title
+            album.displayTitle
         case let .artist(artist), let .profile(artist):
             artist.name
         case let .playlist(playlist):
-            playlist.title
+            playlist.displayTitle
         case let .podcastShow(show):
             show.title
         case let .podcastEpisode(episode):

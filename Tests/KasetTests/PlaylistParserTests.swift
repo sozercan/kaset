@@ -38,7 +38,7 @@ struct PlaylistParserTests {
     func emptyResponseFallsBackToUnknownPlaylist() {
         let detail = self.detail([:], id: .playlist("VL789"))
         #expect(detail.collection.id == .playlist("VL789"))
-        #expect(detail.collection.title == "Unknown Playlist")
+        #expect(detail.collection.playlist != nil && detail.collection.playlist?.title == nil)
         #expect(detail.tracks.isEmpty)
     }
 
@@ -161,7 +161,7 @@ struct PlaylistParserTests {
             "secondaryContents": ["sectionListRenderer": ["contents": [shelf]]],
         ]]]
         let response = PlaylistParser.parse(json, id: .playlist("VL-big-playlist"))
-        #expect(response.detail.collection.title == "Best Video Game Music")
+        #expect(response.detail.collection.displayTitle == "Best Video Game Music")
         #expect(response.detail.collection.playlist?.author?.name == "Owner")
         #expect(response.detail.collection.playlist?.author?.linkID == "UC-owner")
         #expect(response.detail.collection.trackCount == 2429)

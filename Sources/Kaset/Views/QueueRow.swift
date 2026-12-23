@@ -16,13 +16,13 @@ struct QueueRow: View {
             SongThumbnailView(song: song, size: 40, cornerRadius: 4)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Text(song.title)
+                    Text(song.playerTitle)
                         .font(.system(size: 13, weight: self.isCurrent ? .semibold : .regular))
                     if song.isExplicit {
                         ExplicitBadge()
                     }
                 }
-                Text(song.artistsDisplay.isEmpty ? String(localized: "Unknown Artist") : song.artistsDisplay)
+                Text(song.displayArtists)
                     .font(.system(size: 11))
                     .foregroundStyle(.artworkSecondary)
             }

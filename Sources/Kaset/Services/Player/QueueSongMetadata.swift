@@ -92,14 +92,14 @@ enum QueueSongMetadata {
 
 extension QueueSongMetadata {
     static func needsEnrichment(_ song: Song) -> Bool {
-        !self.hasResolvedArtists(song) || !self.hasResolvedTitle(song) || song.thumbnailURL == nil
+        song.artists.isEmpty || song.title == nil || song.thumbnailURL == nil
     }
 
     static func merging(current: Song, response: Song, includesAccountMetadata: Bool) -> Song {
         Song(
             id: current.id,
-            title: self.hasResolvedTitle(current) ? current.title : response.title,
-            artists: self.hasResolvedArtists(current) ? current.artists : response.artists,
+            title: current.title ?? response.title,
+            artists: current.artists.isEmpty ? response.artists : current.artists,
             album: current.album ?? response.album,
             duration: current.duration ?? response.duration,
             thumbnailURL: current.thumbnailURL ?? response.thumbnailURL,
@@ -117,32 +117,18 @@ extension QueueSongMetadata {
         )
     }
 
-    private static func hasResolvedArtists(_ song: Song) -> Bool {
-        self.isResolved(song.artists)
-    }
-
-    private static func isResolved(_ credits: [Credit]) -> Bool {
-        credits.contains { !$0.name.isEmpty && $0.name != "Unknown Artist" }
-    }
-
-    private static func hasResolvedTitle(_ song: Song) -> Bool {
-        !song.title.isEmpty && song.title != "Loading..."
-    }
 }
 
 extension QueueSongMetadata {
     static func resolvedArtists(existing: [Credit], fetched: [Credit]) -> [Credit] {
         guard !fetched.isEmpty else { return existing }
-        if fetched.linked != nil {
-            return fetched
-        }
-        return self.isResolved(existing) ? existing : fetched
+        return fetched.linked != nil || existing.isEmpty ? fetched : existing
     }
 
     static func mergingFetched(_ fetched: Song, into track: Song, likeStatus: LikeStatus?, includesLibrary: Bool) -> Song {
         Song(
             id: track.id,
-            title: track.title == "Loading..." ? fetched.title : track.title,
+            title: track.title ?? fetched.title,
             artists: self.resolvedArtists(existing: track.artists, fetched: fetched.artists),
             album: fetched.album ?? track.album,
             duration: fetched.duration ?? track.duration,

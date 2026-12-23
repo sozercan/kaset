@@ -105,10 +105,10 @@ final class YTMusicClient: YTMusicClientProtocol {
         )
     }
 
-    func getArtist(id: ChannelID) async throws -> ArtistDetail {
+    func getArtist(_ artist: Artist) async throws -> ArtistDetail {
         var detail = try await ArtistParser.parseArtistDetail(
-            self.browse(["browseId": .string(id.rawValue)], ttl: APICache.TTL.artist),
-            artistId: id
+            self.browse(["browseId": .string(artist.id.rawValue)], ttl: APICache.TTL.artist),
+            artist: artist
         )
         let durations = try await self.durations(detail.songs.filter { $0.duration == nil }.map(\.videoId))
         detail.songs = detail.songs.map { song in

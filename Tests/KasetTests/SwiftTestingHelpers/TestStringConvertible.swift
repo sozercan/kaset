@@ -4,16 +4,16 @@ import Testing
 
 extension Song: CustomTestStringConvertible {
     public var testDescription: String {
-        let artistsText = artists.isEmpty ? "Unknown Artist" : artistsDisplay
+        let artistsText = displayArtists
         let durationText = durationDisplay
-        return "\"\(title)\" by \(artistsText) (\(durationText))"
+        return "\"\(displayTitle)\" by \(artistsText) (\(durationText))"
     }
 }
 
 extension Playlist: CustomTestStringConvertible {
     public var testDescription: String {
         let countText = trackCountDisplay.isEmpty ? "unknown tracks" : trackCountDisplay
-        return "\"\(title)\" (\(countText))"
+        return "\"\(displayTitle)\" (\(countText))"
     }
 }
 
@@ -21,7 +21,7 @@ extension Album: CustomTestStringConvertible {
     public var testDescription: String {
         let artistsText = artistsDisplay.isEmpty ? "Unknown Artist" : artistsDisplay
         let yearText = year.map { " (\($0))" } ?? ""
-        return "\"\(title)\" by \(artistsText)\(yearText)"
+        return "\"\(displayTitle)\" by \(artistsText)\(yearText)"
     }
 }
 
@@ -34,7 +34,7 @@ extension Artist: CustomTestStringConvertible {
 extension TrackCollectionDetail: CustomTestStringConvertible {
     public var testDescription: String {
         let trackText = self.tracks.count == 1 ? "1 track" : "\(self.tracks.count) tracks"
-        return "\"\(self.collection.title)\" (\(trackText))"
+        return "\"\(self.collection.displayTitle)\" (\(trackText))"
     }
 }
 

@@ -16,7 +16,7 @@ struct PendingPlaylistPlaybackTests {
         )
         let loadedPlaylist = TestFixtures.makePlaylist(
             id: routePlaylist.id,
-            title: routePlaylist.title,
+            title: "Owned Playlist",
             canDelete: true
         )
         let initial = Song(id: "initial", title: "Initial", artists: [], videoId: "initial")

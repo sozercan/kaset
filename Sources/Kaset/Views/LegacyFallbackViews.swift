@@ -27,7 +27,7 @@ struct SimplePlaylistDetailView: View {
         }
         .topFade(style: .themeOnly)
         .deepColorPage(artwork: [self.viewModel.playlistDetail?.collection.thumbnailURL, self.viewModel.collection.thumbnailURL].map { $0?.highQualityThumbnailURL })
-        .navigationTitle(self.viewModel.collection.title)
+        .navigationTitle(self.viewModel.collection.displayTitle)
         .playerBarSafeArea {
             if !self.viewModel.loadingState.isError {
                 PlayerBar()
@@ -66,7 +66,7 @@ struct SimplePlaylistDetailView: View {
         return HStack(alignment: .top, spacing: 20) {
             Self.artwork(detail.collection.thumbnailURL, size: 220, radius: 8)
             VStack(alignment: .leading, spacing: 8) {
-                Text(detail.collection.title).font(.largeTitle.bold())
+                Text(detail.collection.displayTitle).font(.largeTitle.bold())
                 if let author = detail.collection.artists.first?.name {
                     Text(author).foregroundStyle(.artworkSecondary)
                 }
@@ -99,7 +99,7 @@ struct SimplePlaylistDetailView: View {
                 Text("\(index + 1)").font(.callout.monospacedDigit()).foregroundStyle(.artworkSecondary).frame(width: 28, alignment: .trailing)
                 Self.artwork(track.thumbnailURL, size: 36, radius: 4)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(track.title).lineLimit(1)
+                    Text(track.displayTitle).lineLimit(1)
                     Text(track.artistsDisplay).font(.caption).foregroundStyle(.artworkSecondary).lineLimit(1)
                 }
                 Spacer()
@@ -246,7 +246,7 @@ struct SimpleLyricsView: View {
         guard let track = self.playerService.currentTrack else { return }
         if SettingsManager.shared.syncedLyricsEnabled {
             await self.syncedLyricsService.fetchLyrics(for: LyricsSearchInfo(
-                title: track.title, artist: track.artistsDisplay, album: track.album?.title, duration: track.duration, videoId: track.videoId
+                title: track.displayTitle, artist: track.artistsDisplay, album: track.album?.title, duration: track.duration, videoId: track.videoId
             ))
         } else {
             self.syncedLyricsService.currentLyrics = .unavailable

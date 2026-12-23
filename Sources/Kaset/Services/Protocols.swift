@@ -35,7 +35,7 @@ protocol YTMusicClientProtocol: Sendable {
     func getCollection(_ id: TrackCollectionID) async throws -> TrackCollectionResponse
     func getPlaylistAllTracks(playlistId: PlaylistID) async throws -> [Song]
     func getPlaylistContinuation(token: String, requiresAuth: Bool) async throws -> PlaylistContinuationResponse
-    func getArtist(id: ChannelID) async throws -> ArtistDetail
+    func getArtist(_ artist: Artist) async throws -> ArtistDetail
     func getArtistSongs(browseId: String, params: String?) async throws -> [Song]
     func getArtistDiscography(browseId: String, params: String?) async throws -> [Album]
     func getArtistEpisodesList(browseId: String, params: String?) async throws -> [ArtistEpisode]

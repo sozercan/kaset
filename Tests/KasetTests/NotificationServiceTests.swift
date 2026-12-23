@@ -20,8 +20,8 @@ struct NotificationServiceTests {
         return service.lastNotifiedTrackId == id
     }
 
-    private func set(_ id: String?, title: String = "Song", state: PlayerService.PlaybackState) async {
-        self.player.currentTrack = id.map { TestFixtures.makeSong(id: $0, title: title) }
+    private func set(_ id: String?, title: String? = "Song", state: PlayerService.PlaybackState) async {
+        self.player.currentTrack = id.map { Song(id: $0, title: title, artists: [], videoId: $0) }
         self.player.state = state
         self.player.progress += 1
         await self.settle()
@@ -57,7 +57,7 @@ struct NotificationServiceTests {
     @Test("Waits for a loading placeholder to resolve", arguments: [PlayerService.PlaybackState.loading, .playing])
     func loadingTrack(state: PlayerService.PlaybackState) async {
         let service = NotificationService(playerService: self.player)
-        await self.set("song", title: "Loading...", state: state)
+        await self.set("song", title: nil, state: state)
         #expect(service.lastNotifiedTrackId == nil)
         await self.set("song", title: "Real Song", state: .playing)
         #expect(await self.notified(service, "song"))
@@ -116,7 +116,7 @@ struct NotificationServiceTests {
         await self.set("A", title: "A", state: .playing)
         #expect(await self.notified(service, "A"))
 
-        await self.set("B", title: "Loading...", state: interveningState)
+        await self.set("B", title: nil, state: interveningState)
         await gate.open()
         await self.waitUntil { service.lastNotifiedTrackId == nil }
         #expect(service.lastNotifiedTrackId == nil)

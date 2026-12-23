@@ -763,3 +763,7 @@
 "High" = "高";
 "Single" = "單曲";
 "EP" = "EP";
+"Unknown Song" = "未知歌曲";
+"Unknown Album" = "未知專輯";
+"Unknown Playlist" = "未知播放清單";
+"Featured" = "精選";

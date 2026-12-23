@@ -46,11 +46,11 @@ enum HomeSectionItem: Identifiable, Hashable {
     var title: String {
         switch self {
         case let .song(song):
-            song.title
+            song.displayTitle
         case let .album(album):
-            album.title
+            album.displayTitle
         case let .playlist(playlist):
-            playlist.title
+            playlist.displayTitle
         case let .artist(artist):
             artist.name
         case let .link(link):

@@ -109,7 +109,7 @@ struct AddToPlaylistContextMenu: View {
         let owner = self.playerService.library.accountMutationOwner
         let isValid = { self.playerService.acceptsAccountMutationOwner(owner) }
         SongActionsHelper.presentCreatePlaylistDialog(
-            informativeText: "Create a private playlist and add \"\(self.song.title)\" to it.",
+            informativeText: "Create a private playlist and add \"\(self.song.displayTitle)\" to it.",
             request: SongActionsHelper.PlaylistCreationRequest(
                 client: self.client,
                 videoIds: [self.song.videoId],

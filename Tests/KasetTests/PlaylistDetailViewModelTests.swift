@@ -57,12 +57,12 @@ struct PlaylistDetailViewModelTests {
     func metadataFallback() async {
         let route = TestFixtures.makePlaylist(id: "VLPL-meta", title: "Route Title")
         self.client.playlistDetails[route.id] = TrackCollectionDetail(
-            playlist: Playlist(id: route.id, title: "Unknown Playlist", description: nil, thumbnailURL: nil, trackCount: nil),
+            playlist: Playlist(id: route.id, title: nil, description: nil, thumbnailURL: nil, trackCount: nil),
             tracks: [self.song("a")]
         )
         let viewModel = PlaylistDetailViewModel(collection: .playlist(route), client: self.client, likeStatusManager: self.likes)
         await viewModel.load()
-        #expect(viewModel.playlistDetail?.collection.title == "Route Title")
+        #expect(viewModel.playlistDetail?.collection.displayTitle == "Route Title")
         #expect(viewModel.playlistDetail?.collection.thumbnailURL == route.thumbnailURL)
         #expect(viewModel.playlistDetail?.collection.playlist?.author?.name == route.author?.name)
     }

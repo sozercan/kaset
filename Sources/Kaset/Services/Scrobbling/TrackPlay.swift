@@ -53,8 +53,8 @@ struct TrackPlay {
 
     func matches(_ track: Song) -> Bool {
         track.videoId == self.song.videoId
-            && track.title == self.song.title
-            && track.artistsDisplay == self.song.artistsDisplay
+            && (self.song.title == nil || track.title == self.song.title)
+            && (self.song.artists.isEmpty || track.artistsDisplay == self.song.artistsDisplay)
     }
 
     func kind(hasParser: Bool, finalizing: Bool) -> Kind {
@@ -84,7 +84,7 @@ struct TrackPlay {
             for (index, play) in plays.enumerated()
                 where thresholds.isMet(playTime: play.playTime, duration: self.videoDuration)
             {
-                result["track-\(index)@\(play.start.timeIntervalSince1970)"] = self.scrobble(at: play.start)
+                result["track-\(index)@\(play.start.timeIntervalSince1970)"] = ScrobbleTrack(song: self.song, duration: self.videoDuration, timestamp: play.start)
             }
             return result
         case let .mix(tracklist):
@@ -105,13 +105,14 @@ struct TrackPlay {
         case .provisional, .regular:
             let plays = self.history.plays(duration: self.videoDuration, thresholds: thresholds)
             let start = plays.last?.start ?? self.history.startedAt
-            return Announcement(key: "track-\(plays.count)", track: ScrobbleTrack(from: self.song, timestamp: start))
+            return ScrobbleTrack(song: self.song, duration: self.songDuration, timestamp: start)
+                .map { Announcement(key: "track-\(plays.count)", track: $0) }
         case let .mix(tracklist):
             guard let entry = tracklist.entry(at: progress),
                   let credits = self.mixCredits(tracklist, thresholds: thresholds).first(where: { $0.entry.id == entry.id })
             else { return nil }
             let start = credits.current?.start ?? Date()
-            return Announcement(key: "\(entry.id)-\(credits.replayCount)", track: self.scrobble(credits, at: start))
+            return self.scrobble(credits, at: start).map { Announcement(key: "\(entry.id)-\(credits.replayCount)", track: $0) }
         }
     }
 
@@ -126,21 +127,11 @@ struct TrackPlay {
         )
     }
 
-    private func scrobble(at start: Date) -> ScrobbleTrack {
-        ScrobbleTrack(
-            title: self.song.title,
-            artist: self.song.artistsDisplay,
-            album: self.song.album?.title,
-            duration: self.videoDuration,
-            timestamp: start,
-            videoId: self.song.videoId
-        )
-    }
-
-    private func scrobble(_ credits: MixCredits, at start: Date) -> ScrobbleTrack {
-        ScrobbleTrack(
+    private func scrobble(_ credits: MixCredits, at start: Date) -> ScrobbleTrack? {
+        guard let artist = credits.entry.artist ?? self.song.artistsDisplay.nonEmpty else { return nil }
+        return ScrobbleTrack(
             title: credits.entry.title,
-            artist: credits.entry.artist ?? self.song.artistsDisplay,
+            artist: artist,
             duration: credits.duration,
             timestamp: start,
             videoId: self.song.videoId

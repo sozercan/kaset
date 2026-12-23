@@ -78,13 +78,13 @@ struct PlayerBarNowPlaying: View {
     private var details: some View {
         VStack(alignment: .leading, spacing: 4) {
             PlayerBarMarqueeText(
-                text: self.track?.title ?? String(localized: "Not Playing"),
+                text: self.track?.playerTitle ?? String(localized: "Not Playing"),
                 font: .systemFont(ofSize: 13, weight: self.theme == nil ? .regular : .semibold),
                 color: self.theme?.accent.nsColor ?? .labelColor,
                 height: 13,
                 reduceMotion: self.reduceMotion
             )
-            .id(self.track.map { "\($0.videoId)|\($0.title)" })
+            .id([self.track?.videoId, self.track?.title])
             .overlay {
                 Button(action: self.openFullScreenPlayer) {
                     Color.clear.contentShape(.rect)
@@ -129,7 +129,7 @@ struct PlayerBarNowPlaying: View {
 
     private var artistName: String {
         guard let track = self.track else { return String(localized: "Kaset") }
-        return track.artistsDisplay.isEmpty ? String(localized: "Unknown Artist") : track.artistsDisplay
+        return track.displayArtists
     }
 
     private var isOnAlbumRoute: Bool {

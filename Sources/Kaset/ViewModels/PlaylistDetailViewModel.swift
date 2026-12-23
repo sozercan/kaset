@@ -123,7 +123,7 @@ final class PlaylistDetailViewModel {
     @discardableResult
     func removeTrack(_ song: Song) async throws -> Bool {
         guard let playlistId = self.collection.playlist?.id, let setVideoId = song.playlistSetVideoId else {
-            self.logger.error("Cannot remove '\(song.title)' from playlist: missing setVideoId")
+            self.logger.error("Cannot remove '\(song.displayTitle)' from playlist: missing setVideoId")
             HapticService.error()
             return false
         }
@@ -168,7 +168,7 @@ final class PlaylistDetailViewModel {
         self.continuationToken = nil
         self.seenTokens = []
         self.loadingState = .loading
-        self.logger.info("Loading playlist: \(self.collection.title), ID: \(self.collection.id.browseID)")
+        self.logger.info("Loading playlist: \(self.collection.displayTitle), ID: \(self.collection.id.browseID)")
         let task = Task { await self.fetchInitial() }
         self.loadTask = task
         await task.value

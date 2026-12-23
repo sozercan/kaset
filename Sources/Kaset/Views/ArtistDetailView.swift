@@ -71,7 +71,7 @@ struct ArtistDetailView: View {
         case let .albums(albums):
             self.shelf(section, items: albums) { album in
                 NavigationLink(value: MusicDestination.album(album)) {
-                    MediaCard(title: album.title, subtitle: album.year, thumbnailURL: album.thumbnailURL, placeholder: "square.stack")
+                    MediaCard(title: album.displayTitle, subtitle: album.year, thumbnailURL: album.thumbnailURL, placeholder: "square.stack")
                 }
                 .contextMenu { AlbumContextMenu(album: album, client: self.viewModel.client) }
             }
@@ -85,7 +85,7 @@ struct ArtistDetailView: View {
         case let .playlists(playlists):
             self.shelf(section, items: playlists) { playlist in
                 NavigationLink(value: MusicDestination.playlist(playlist)) {
-                    MediaCard(title: playlist.title, subtitle: Self.subtitle(for: playlist), thumbnailURL: playlist.thumbnailURL, placeholder: "music.note.list")
+                    MediaCard(title: playlist.displayTitle, subtitle: Self.subtitle(for: playlist), thumbnailURL: playlist.thumbnailURL, placeholder: "music.note.list")
                 }
                 .contextMenu { PlaylistContextMenu(playlist: playlist, client: self.viewModel.client) }
             }

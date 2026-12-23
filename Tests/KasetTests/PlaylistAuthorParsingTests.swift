@@ -76,7 +76,7 @@ struct PlaylistAuthorParsingTests {
 
     @Test("Artist carousel playlists with count-only subtitles have no author")
     func artistCarouselPlaylistsDropCountOnlyAuthors() throws {
-        let detail = ArtistParser.parseArtistDetail(Self.artistResponse, artistId: "UCartist1")
+        let detail = ArtistParser.parseArtistDetail(Self.artistResponse, artist: Artist(id: "UCartist1", name: "Sample Artist"))
         let playlist = try #require(
             detail.sections.flatMap { section -> [Playlist] in
                 if case let .playlists(playlists) = section.content {

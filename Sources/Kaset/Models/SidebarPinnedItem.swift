@@ -20,7 +20,7 @@ struct SidebarPinnedItem: Identifiable, Codable, Hashable {
     }
 
     var title: String {
-        self.collection.title
+        self.collection.displayTitle
     }
 
     var subtitle: String? {

@@ -42,9 +42,9 @@ struct FavoriteItem: Identifiable, Codable {
 
     var title: String {
         switch self.itemType {
-        case let .song(song): song.title
-        case let .album(album): album.title
-        case let .playlist(playlist): playlist.title
+        case let .song(song): song.displayTitle
+        case let .album(album): album.displayTitle
+        case let .playlist(playlist): playlist.displayTitle
         case let .artist(artist): artist.name
         case let .podcastShow(show): show.title
         }

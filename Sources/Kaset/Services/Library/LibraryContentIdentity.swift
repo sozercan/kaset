@@ -37,11 +37,9 @@ enum LibraryContentIdentity {
     }
 
     private static func merged(existing: Album, incoming: Album) -> Album {
-        let incomingTitle = incoming.title.trimmingCharacters(in: .whitespacesAndNewlines)
-        let keepsTitle = incomingTitle.isEmpty || incomingTitle == "Unknown Album"
-        return Album(
+        Album(
             id: existing.id.audioPlaylistID == nil ? existing.id : incoming.id,
-            title: keepsTitle ? existing.title : incoming.title,
+            title: incoming.title ?? existing.title,
             artists: incoming.artists.isEmpty ? existing.artists : incoming.artists,
             thumbnailURL: incoming.thumbnailURL ?? existing.thumbnailURL,
             year: incoming.year ?? existing.year,

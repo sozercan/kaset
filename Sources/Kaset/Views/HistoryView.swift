@@ -136,7 +136,7 @@ struct HistoryView: View {
                     SongThumbnailView(song: song)
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 6) {
-                            Text(song.title).font(.system(size: 14)).lineLimit(1)
+                            Text(song.displayTitle).font(.system(size: 14)).lineLimit(1)
                             if song.isExplicit {
                                 ExplicitBadge()
                             }

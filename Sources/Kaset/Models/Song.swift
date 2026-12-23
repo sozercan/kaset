@@ -3,7 +3,7 @@ import Foundation
 
 struct Song: Identifiable, Codable, Hashable {
     let id: String
-    var title: String
+    var title: String?
     var artists: [Credit]
     var album: Album?
     var duration: TimeInterval?
@@ -28,8 +28,20 @@ struct Song: Identifiable, Codable, Hashable {
         hasher.combine(self.videoId)
     }
 
-    static func placeholder(videoId: String) -> Song {
-        Song(id: videoId, title: "Loading...", artists: [], videoId: videoId)
+    static func unresolved(videoId: String) -> Song {
+        Song(id: videoId, title: nil, artists: [], videoId: videoId)
+    }
+
+    var displayTitle: String {
+        self.title ?? String(localized: "Unknown Song")
+    }
+
+    var playerTitle: String {
+        self.title ?? String(localized: "Loading...")
+    }
+
+    var displayArtists: String {
+        self.artists.isEmpty ? String(localized: "Unknown Artist") : self.artistsDisplay
     }
 
     var preferredAudioVideoId: String {
@@ -40,7 +52,7 @@ struct Song: Identifiable, Codable, Hashable {
         (self.musicVideoType?.hasVideoContent ?? (self.videoAvailability == .available)) || self.videoCounterpartId != nil
     }
 
-    func replacingDisplayMetadata(title: String, artists: [Credit], thumbnailURL: URL?) -> Song {
+    func replacingDisplayMetadata(title: String?, artists: [Credit], thumbnailURL: URL?) -> Song {
         var song = self
         song.title = title
         song.artists = artists
@@ -79,8 +91,8 @@ extension Song {
     init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.id = try container.decode(String.self, forKey: .id)
-        self.title = try container.decode(String.self, forKey: .title)
-        self.artists = try container.decode([Credit].self, forKey: .artists)
+        self.title = try container.decodeIfPresent(String.self, forKey: .title).flatMap { ["", "Loading..."].contains($0) ? nil : $0 }
+        self.artists = try container.decode([Credit].self, forKey: .artists).filter { $0 != .text("") && $0 != .text("Unknown Artist") }
         self.album = try container.decodeIfPresent(Album.self, forKey: .album).flatMap { $0.id.isBrowsable ? $0 : nil }
         self.duration = try container.decodeIfPresent(TimeInterval.self, forKey: .duration)
         self.thumbnailURL = try container.decodeIfPresent(URL.self, forKey: .thumbnailURL)

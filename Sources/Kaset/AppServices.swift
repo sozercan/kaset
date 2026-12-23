@@ -177,7 +177,7 @@ struct AppServices {
             self.youtubePlayer.watchRequest = nil
             settings.appSource = .music
             let intent = self.player.beginMusicPlaybackIntent()
-            Task { await self.player.playWithRadio(song: Song.placeholder(videoId: videoId), intent: intent) }
+            Task { await self.player.playWithRadio(song: Song.unresolved(videoId: videoId), intent: intent) }
         case let .youtubeVideo(videoId, startAt):
             settings.appSource = .video
             self.youtubePlayer.watchRequest = .init(videoId: videoId, startAt: startAt)

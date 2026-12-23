@@ -24,7 +24,7 @@ struct SongEntity: AppEntity {
     init(song: Song) {
         self.id = song.videoId
         self.song = song
-        self.title = song.title
+        self.title = song.displayTitle
         self.artist = song.artistsDisplay
         self.album = song.album?.title
     }
@@ -35,7 +35,7 @@ struct SongEntityQuery: EntityStringQuery {
     func entities(for identifiers: [SongEntity.ID]) async throws -> [SongEntity] {
         var entities: [SongEntity] = []
         for videoId in identifiers {
-            await entities.append(SongEntity(song: AppIntentsBridge.shared.song(videoId: videoId) ?? .placeholder(videoId: videoId)))
+            await entities.append(SongEntity(song: AppIntentsBridge.shared.song(videoId: videoId) ?? .unresolved(videoId: videoId)))
         }
         return entities
     }
@@ -71,7 +71,7 @@ struct PlaylistEntity: IndexedEntity {
     init(playlist: Playlist, id: String? = nil) {
         self.id = id ?? playlist.id.rawValue
         self.playlist = playlist
-        self.title = playlist.title
+        self.title = playlist.title ?? self.id
         self.author = playlist.author?.name
     }
 }
@@ -83,7 +83,7 @@ struct PlaylistEntityQuery: EntityStringQuery {
         return identifiers.map { id in
             let playlistID = PlaylistID(id)
             let playlist = known.first { $0.id == playlistID }
-                ?? Playlist(id: playlistID, title: id, description: nil, thumbnailURL: nil, trackCount: nil)
+                ?? Playlist(id: playlistID, title: nil, description: nil, thumbnailURL: nil, trackCount: nil)
             return PlaylistEntity(playlist: playlist, id: id)
         }
     }
@@ -119,7 +119,7 @@ struct AlbumEntity: IndexedEntity {
     init(album: Album) {
         self.id = album.id.rawValue
         self.album = album
-        self.title = album.title
+        self.title = album.title ?? self.id
         self.artist = album.artistsDisplay
     }
 }
@@ -130,7 +130,7 @@ struct AlbumEntityQuery: EntityStringQuery {
         let known = AppIntentsBridge.shared.library.albums
         return identifiers.map { id in
             let albumID = AlbumID(id)
-            return AlbumEntity(album: known.first { $0.id == albumID } ?? Album(id: albumID, title: id, artists: [], thumbnailURL: nil, year: nil, trackCount: nil))
+            return AlbumEntity(album: known.first { $0.id == albumID } ?? Album(id: albumID, title: nil, artists: [], thumbnailURL: nil, year: nil, trackCount: nil))
         }
     }
 

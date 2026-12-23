@@ -6,7 +6,7 @@ enum MusicItemParser {
         let creditsVideoId = renderer.trackCreditsVideoId
         return Song(
             id: videoId,
-            title: renderer.flexTitle ?? "Unknown",
+            title: renderer.flexTitle,
             artists: Self.flexArtists(renderer),
             album: Self.flexAlbum(renderer),
             duration: Self.flexDuration(renderer),
@@ -20,7 +20,8 @@ enum MusicItemParser {
         )
     }
 
-    static func browseItem(_ endpoint: JSON, title: String, renderer: JSON, artists: [Credit]) -> HomeSectionItem? {
+    static func browseItem(_ endpoint: JSON, title: String?, renderer: JSON, artists: [Credit]) -> HomeSectionItem? {
+        guard let title else { return nil }
         let thumbnailURL = renderer.thumbnailURL
         switch endpoint.browseTarget {
         case let .album(id):
@@ -53,7 +54,7 @@ enum MusicItemParser {
         guard panel.exists, let videoId = videoId ?? panel["videoId"].string else { return nil }
         return Song(
             id: videoId,
-            title: panel["title"].firstRunText ?? "Unknown",
+            title: panel["title"].firstRunText,
             artists: Self.bylineArtists(panel),
             duration: panel["lengthText"].firstRunText.flatMap(ParsingHelpers.parseDuration),
             thumbnailURL: panel["thumbnail", "thumbnails"].array.last?["url"].string

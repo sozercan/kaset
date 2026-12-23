@@ -24,6 +24,16 @@ struct ScrobbleQueueTests {
         #expect(ScrobbleQueue(directory: self.directory).isEmpty)
     }
 
+    @Test("Queued plays without an artist or title are dropped so they cannot block the rest")
+    func dropsIncompleteTracks() {
+        defer { try? FileManager.default.removeItem(at: self.directory) }
+        let queue = ScrobbleQueue(directory: self.directory)
+        queue.enqueue(ScrobbleTrack(title: "No artist", artist: ""))
+        queue.enqueue(ScrobbleTrack(title: "Loading...", artist: "Artist"))
+        queue.enqueue(ScrobbleTrack(title: "Song", artist: "Artist"))
+        #expect(ScrobbleQueue(directory: self.directory).pendingTracks.map(\.title) == ["Song"])
+    }
+
     @Test("Flush removes accepted and expired tracks and keeps rejected ones")
     func flush() async {
         defer { try? FileManager.default.removeItem(at: self.directory) }
@@ -60,11 +70,13 @@ struct ScrobbleQueueTests {
     }
 
     @Test("Builds scrobble tracks from songs")
-    func trackFromSong() {
+    func trackFromSong() throws {
         let song = TestFixtures.makeSong(id: "v", title: "Song", artistName: "Artist", duration: 200)
-        let track = ScrobbleTrack(from: song, timestamp: Date(timeIntervalSince1970: 1))
+        let track = try #require(ScrobbleTrack(song: song, duration: song.duration, timestamp: Date(timeIntervalSince1970: 1)))
         #expect([track.title, track.artist, track.videoId] == ["Song", "Artist", "v"])
         #expect(track.duration == 200)
         #expect(track.album == nil)
+        #expect(ScrobbleTrack(song: .unresolved(videoId: "v"), duration: 200, timestamp: Date()) == nil)
+        #expect(ScrobbleTrack(song: Song(id: "v", title: "Song", artists: [], videoId: "v"), duration: 200, timestamp: Date()) == nil)
     }
 }

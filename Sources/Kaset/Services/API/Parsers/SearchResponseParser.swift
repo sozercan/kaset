@@ -103,7 +103,7 @@ enum SearchResponseParser {
 
     private static func item(_ renderer: JSON, endpoints rawEndpoints: [JSON]) -> SearchResultItem? {
         let endpoints = rawEndpoints.compactMap(Self.unwrap)
-        let title = renderer.flexTitle ?? renderer["title"].firstRunText ?? "Unknown"
+        guard let title = renderer.flexTitle ?? renderer["title"].firstRunText else { return nil }
         let kind = Self.contentKind(renderer)
         let targets = endpoints.compactMap { endpoint -> (endpoint: JSON, target: BrowseTarget)? in
             let browse = endpoint["browseEndpoint"]

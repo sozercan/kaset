@@ -29,7 +29,7 @@ final class MusicTransport {
 
     func play(videoId: String) async {
         self.player.beginMusicPlaybackIntent()
-        self.start(Item(song: .placeholder(videoId: videoId), entryID: nil, episode: nil))
+        self.start(Item(song: .unresolved(videoId: videoId), entryID: nil, episode: nil))
     }
 
     func play(song: Song) async {

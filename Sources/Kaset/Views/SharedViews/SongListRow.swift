@@ -30,7 +30,7 @@ struct SongListRow: View {
                 HStack(spacing: 12) {
                     SongThumbnailView(song: self.song, size: self.density.thumbnailSize, cornerRadius: 4)
                     HStack(spacing: 6) {
-                        Text(self.song.title)
+                        Text(self.song.displayTitle)
                             .foregroundStyle(.primary)
                             .lineLimit(1)
                         if self.song.isExplicit {

@@ -32,7 +32,7 @@ struct LyricsView: View {
             .compatGlassID("lyricsPanel", in: self.lyricsNamespace)
         }
         .compatGlassTransition(.materialize)
-        .task(id: self.playerService.currentTrack?.videoId) {
+        .task(id: [self.playerService.currentTrack?.videoId, self.playerService.currentTrack?.title]) {
             self.explainer.reset()
             if let track = self.playerService.currentTrack {
                 await self.syncedLyricsService.load(track, client: self.client)

@@ -48,6 +48,12 @@ struct PlaylistMenuParserTests {
     }
 
     @Test
+    func keepsUserPlaylistsNamedLikeTheCreateButton() {
+        let create = self.option("PLNONE", "New playlist", extra: ["serviceEndpoint": ["createPlaylistEndpoint": ["playlistId": "PLNONE"]]])
+        #expect(self.menu([create, self.option("PLMINE", "New playlist")]).options.map(\.playlistId) == ["PLMINE"])
+    }
+
+    @Test
     func ignoresParentContainersWithNestedPlaylistIds() {
         let parent: JSON = ["sectionListRenderer": ["contents": [[
             "title": Make.runs("Parent wrapper should not become option"),

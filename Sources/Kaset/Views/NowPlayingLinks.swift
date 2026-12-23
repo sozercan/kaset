@@ -37,10 +37,12 @@ struct NowPlayingLinks: Equatable {
         {
             return album
         }
-        guard let response = try? await client.search("\(track.title) \(artistName)", filter: .songs) else { return nil }
+        guard let trackTitle = track.title,
+              let response = try? await client.search("\(trackTitle) \(artistName)", filter: .songs)
+        else { return nil }
         let match = response.songs.first { $0.videoId == track.videoId }
             ?? response.songs.first { song in
-                Self.matches(song.title, track.title) && song.artists.contains { Self.matches($0.name, artistName) }
+                Self.matches(song.title, trackTitle) && song.artists.contains { Self.matches($0.name, artistName) }
             }
         return match?.linkedAlbum
     }
@@ -50,8 +52,8 @@ struct NowPlayingLinks: Equatable {
         return trimmed.isEmpty ? nil : trimmed
     }
 
-    private static func matches(_ title: String, _ query: String) -> Bool {
-        title.trimmingCharacters(in: .whitespacesAndNewlines).localizedCaseInsensitiveCompare(query) == .orderedSame
+    private static func matches(_ title: String?, _ query: String) -> Bool {
+        title?.trimmingCharacters(in: .whitespacesAndNewlines).localizedCaseInsensitiveCompare(query) == .orderedSame
     }
 }
 

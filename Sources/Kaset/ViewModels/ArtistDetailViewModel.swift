@@ -33,7 +33,7 @@ final class ArtistDetailViewModel {
         guard self.loadingState != .loading else { return }
         self.loadingState = .loading
         do {
-            self.artistDetail = try await self.merged(self.client.getArtist(id: self.artist.id))
+            self.artistDetail = try await self.client.getArtist(self.artist)
             self.loadingState = .loaded
         } catch is CancellationError {
             self.loadingState = .idle
@@ -83,24 +83,5 @@ final class ArtistDetailViewModel {
         }
         self.allSongs = songs
         return songs
-    }
-
-    private func merged(_ detail: ArtistDetail) -> ArtistDetail {
-        let name = detail.name == "Unknown Artist" && self.artist.name != "Unknown Artist" ? self.artist.name : detail.artist.name
-        let thumbnailURL = detail.thumbnailURL ?? self.artist.thumbnailURL
-        let profileKind = detail.profileKind == .unknown ? self.artist.profileKind : detail.profileKind
-        guard name != detail.artist.name || thumbnailURL != detail.thumbnailURL || profileKind != detail.profileKind else {
-            return detail
-        }
-        var detail = detail
-        detail.artist = Artist(
-            id: detail.artist.id,
-            name: name,
-            thumbnailURL: thumbnailURL,
-            subtitle: detail.artist.subtitle ?? self.artist.subtitle,
-            profileKind: profileKind
-        )
-        detail.thumbnailURL = thumbnailURL
-        return detail
     }
 }

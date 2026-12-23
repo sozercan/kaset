@@ -105,6 +105,17 @@ struct ScrobblingCoordinatorTests {
         #expect(harness.service.nowPlayingTracks.map(\.title) == ["First", "Second"])
     }
 
+    @Test("A play waits for its title and artist and keeps the time already played")
+    func metadataArrives() throws {
+        let harness = try ScrobbleHarness()
+        harness.start(.unresolved(videoId: "video"), playerDuration: 200)
+        harness.play(seconds: 120)
+        #expect(harness.queuedTitles.isEmpty)
+        harness.player.currentTrack = ScrobbleHarness.song("video", title: "Resolved", duration: 200)
+        harness.play(seconds: 1)
+        #expect(harness.queuedTitles == ["Resolved"])
+    }
+
     @Test("Flushes queued scrobbles to eligible services after the flush delay")
     func flush() async throws {
         let harness = try ScrobbleHarness { $0.flushDelay = .milliseconds(10) }

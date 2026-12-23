@@ -45,10 +45,10 @@ enum TrackCollection: Hashable {
         return album
     }
 
-    var title: String {
+    var displayTitle: String {
         switch self {
-        case let .playlist(playlist): playlist.title
-        case let .album(album): album.title
+        case let .playlist(playlist): playlist.displayTitle
+        case let .album(album): album.displayTitle
         case let .uploads(uploads): uploads.title
         }
     }

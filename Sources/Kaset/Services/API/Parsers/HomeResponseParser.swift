@@ -5,22 +5,22 @@ enum HomeResponseParser {
         let key: String
         let items: String
         let title: [String]
-        let fallback: String
     }
 
     private static let shelves = [
-        Shelf(key: "musicCarouselShelfRenderer", items: "contents", title: ["header", "musicCarouselShelfBasicHeaderRenderer", "title"], fallback: "Unknown Section"),
-        Shelf(key: "musicShelfRenderer", items: "contents", title: ["title"], fallback: "Unknown Section"),
-        Shelf(key: "musicCardShelfRenderer", items: "contents", title: ["header", "musicCardShelfHeaderBasicRenderer", "title"], fallback: "Featured"),
-        Shelf(key: "musicImmersiveCarouselShelfRenderer", items: "contents", title: ["header", "musicCarouselShelfBasicHeaderRenderer", "title"], fallback: "Featured"),
-        Shelf(key: "gridRenderer", items: "items", title: ["header", "gridHeaderRenderer", "title"], fallback: "Featured"),
+        Shelf(key: "musicCarouselShelfRenderer", items: "contents", title: ["header", "musicCarouselShelfBasicHeaderRenderer", "title"]),
+        Shelf(key: "musicShelfRenderer", items: "contents", title: ["title"]),
+        Shelf(key: "musicCardShelfRenderer", items: "contents", title: ["header", "musicCardShelfHeaderBasicRenderer", "title"]),
+        Shelf(key: "musicImmersiveCarouselShelfRenderer", items: "contents", title: ["header", "musicCarouselShelfBasicHeaderRenderer", "title"]),
+        Shelf(key: "gridRenderer", items: "items", title: ["header", "gridHeaderRenderer", "title"]),
     ]
 
     static func parse(_ json: JSON) -> Page<HomeSection> {
         let browse = json["contents", "singleColumnBrowseResultsRenderer", "tabs"][0]["tabRenderer", "content", "sectionListRenderer"]
         let continuation = json["continuationContents"]
         let list = browse.exists ? browse : continuation["sectionListContinuation"]
-        let shelf = Self.section(continuation["musicShelfContinuation"], fallback: "Unknown Section")
+        let continued = continuation["musicShelfContinuation"]
+        let shelf = Self.section(title: continued["title"].firstRunText, contents: continued["contents"].array)
         return Page(items: list["contents"].array.compactMap(Self.section) + [shelf].compactMap(\.self), next: list.nextContinuation)
     }
 
@@ -28,21 +28,17 @@ enum HomeResponseParser {
         for shelf in self.shelves where data[shelf.key].exists {
             let renderer = data[shelf.key]
             return Self.section(
-                title: renderer.at(shelf.title).firstRunText ?? shelf.fallback,
+                title: renderer.at(shelf.title).firstRunText,
                 contents: renderer[shelf.items].array
             )
         }
         return data["itemSectionRenderer", "contents"].array.lazy.compactMap(self.section).first
     }
 
-    private static func section(_ renderer: JSON, fallback: String) -> HomeSection? {
-        guard renderer.exists else { return nil }
-        return self.section(title: renderer["title"].firstRunText ?? fallback, contents: renderer["contents"].array)
-    }
-
-    private static func section(title: String, contents: [JSON]) -> HomeSection? {
+    private static func section(title: String?, contents: [JSON]) -> HomeSection? {
         let items = contents.compactMap(Self.item)
         guard let first = items.first else { return nil }
+        let title = title ?? String(localized: "Featured")
         let id = ParsingHelpers.stableId(title: title, components: first.id)
         return HomeSection(id: id, title: title, items: items, isChart: contents.contains(where: Self.isRanked))
     }
@@ -61,7 +57,7 @@ enum HomeResponseParser {
             }
             return MusicItemParser.browseItem(
                 renderer.browseEndpoint,
-                title: renderer.flexTitle ?? "Unknown",
+                title: renderer.flexTitle,
                 renderer: renderer,
                 artists: MusicItemParser.flexArtists(renderer)
             )

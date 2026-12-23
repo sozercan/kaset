@@ -31,7 +31,7 @@ struct ModelTests {
         let songs = (1 ... 2).map { Song(id: "\($0)", title: "Song \($0)", artists: [], videoId: "v\($0)") }
         let detail = TrackCollectionDetail(playlist: playlist, tracks: songs, duration: "6:20")
         #expect(detail.collection.id == .playlist("PL123"))
-        #expect(detail.collection.title == "Test Playlist")
+        #expect(detail.collection.displayTitle == "Test Playlist")
         #expect(detail.collection.artists.map(\.name) == ["Test Author"])
         #expect(detail.duration == "6:20")
         #expect(detail.trackCountDisplay == "2 songs")
@@ -123,6 +123,15 @@ struct ModelTests {
         #expect(decoded.isExplicit == true)
         #expect(decoded.title == "Explicit Song")
         #expect(decoded.artists == original.artists)
+    }
+
+    @Test("Placeholder text saved by older versions decodes as unknown")
+    func decodeLegacyPlaceholders() throws {
+        let json = #"{"id": "v", "title": "Loading...", "artists": [{"id": "unknown", "name": "Unknown Artist"}], "videoId": "v"}"#
+        let song = try JSONDecoder().decode(Song.self, from: Data(json.utf8))
+        #expect(song.title == nil)
+        #expect(song.artists.isEmpty)
+        #expect(QueueSongMetadata.needsEnrichment(song))
     }
 
     @Test("Legacy playlist payloads with a string author decode to an text credit")

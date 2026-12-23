@@ -37,7 +37,7 @@ struct CommandExecutor {
             HapticService.playback()
             return await self.add(query, limit: 20, ownership: ownership) { songs, label in
                 await self.playerService.playQueue(songs, startingAt: 0, deferringSmartShuffleFill: false, intent: playbackIntent)
-                return self.isCurrent(ownership) ? .done("Playing \(label ?? "\"\(songs[0].title)\"")") : .ignored
+                return self.isCurrent(ownership) ? .done("Playing \(label ?? "\"\(songs[0].displayTitle)\"")") : .ignored
             }
         case let (.queue(query), _):
             HapticService.success()
@@ -59,7 +59,7 @@ struct CommandExecutor {
         let index = min(max(activeIndex, 0), queue.count - 1)
         let current = queue[index]
         let intro = self.playerService.isPlaying ? "Now playing" : "Currently on"
-        let summary = "\(intro) \"\(current.title)\" by \(Self.artist(of: current))."
+        let summary = "\(intro) \"\(current.displayTitle)\" by \(Self.artist(of: current))."
         let upcoming = Array(queue[(index + 1)...])
         if !upcoming.isEmpty {
             return "\(summary) Up next: \(Self.preview(upcoming))"
@@ -147,7 +147,7 @@ struct CommandExecutor {
         guard case let .playback(intent) = ownership else { return .ignored }
         await self.playerService.playQueue(songs, startingAt: 0, deferringSmartShuffleFill: false, intent: intent)
         guard self.isCurrent(ownership) else { return .ignored }
-        return .done("Playing \(label ?? "\"\(songs[0].title)\" and \(songs.count - 1) more")")
+        return .done("Playing \(label ?? "\"\(songs[0].displayTitle)\" and \(songs.count - 1) more")")
     }
 
     private func find(_ query: MusicIntent.Query, limit: Int) async throws -> Found {
@@ -171,11 +171,11 @@ struct CommandExecutor {
     }
 
     private static func artist(of song: Song) -> String {
-        song.artistsDisplay.isEmpty ? "Unknown Artist" : song.artistsDisplay
+        song.displayArtists
     }
 
     private static func preview(_ songs: [Song]) -> String {
-        let shown = songs.prefix(3).map { "\"\($0.title)\" by \(self.artist(of: $0))" }.joined(separator: ", ")
+        let shown = songs.prefix(3).map { "\"\($0.displayTitle)\" by \(self.artist(of: $0))" }.joined(separator: ", ")
         return songs.count > 3 ? "\(shown), and \(songs.count - 3) more." : "\(shown)."
     }
 }

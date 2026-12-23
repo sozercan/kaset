@@ -174,7 +174,7 @@ struct MiniPlayerWindow: View {
         let track = self.playerService.currentTrack
         let artist = track?.artistsDisplay ?? ""
         return VStack(alignment: .leading, spacing: 2) {
-            Text(track?.title ?? String(localized: "Not Playing"))
+            Text(track?.playerTitle ?? String(localized: "Not Playing"))
                 .font(.system(size: 13, weight: titleWeight))
                 .foregroundStyle(.artwork(titleRole, else: .white.opacity(0.96)))
                 .accessibilityIdentifier(AccessibilityID.MiniPlayer.trackTitle)

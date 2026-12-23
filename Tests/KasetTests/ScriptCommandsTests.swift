@@ -157,7 +157,7 @@ final class ScriptCommandsTests {
         let player = await self.player(["old"])
         self.run(PlayVideosCommand(), [" v1", "v2", "v3\n"] as NSArray, ["startingAt": 2 as NSNumber])
         #expect(await self.waitUntil { player.queue.map(\.videoId) == ["v1", "v2", "v3"] && player.currentTrack?.videoId == "v2" })
-        #expect(player.currentIndex == 1 && player.queue.allSatisfy { $0.id == $0.videoId && $0.title == "Loading..." })
+        #expect(player.currentIndex == 1 && player.queue.allSatisfy { $0.id == $0.videoId && $0.title == nil })
 
         self.run(PlayVideosCommand(), "solo" as NSString)
         #expect(await self.waitUntil { player.queue.map(\.videoId) == ["solo"] && player.currentTrack?.videoId == "solo" })
@@ -213,7 +213,7 @@ final class ScriptCommandsTests {
         self.run(AddToQueueCommand(), ["v1", "v2"] as NSArray, ["next": true as NSNumber])
         self.run(AddToQueueCommand(), ["v3"] as NSArray)
         #expect(player.queue.map(\.videoId) == ["a", "b", "v1", "v2", "c", "v3"])
-        #expect(player.currentIndex == 1 && player.currentTrack?.videoId == "b" && player.queue.last?.title == "Loading...")
+        #expect(player.currentIndex == 1 && player.currentTrack?.videoId == "b" && player.queue.last?.videoId != "b" && player.queue.last?.title == nil)
     }
 
     @Test("Add to queue on an idle queue does not start playback, and play starts it at the first video")

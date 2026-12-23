@@ -77,7 +77,7 @@ struct QueueSongMetadataTests {
 
     @Test("Metadata merges keep the playlist occurrence identifier")
     func mergesKeepPlaylistOccurrence() {
-        var track = Song(id: "v1", title: "Loading...", artists: [], videoId: "v1")
+        var track = Song(id: "v1", title: nil, artists: [], videoId: "v1")
         track.playlistSetVideoId = "playlist-occurrence-1"
         let fetched = Song(id: "v1", title: "Title", artists: [.artist(Artist(id: "UC1", name: "Artist"))], videoId: "v1")
 
@@ -86,6 +86,7 @@ struct QueueSongMetadataTests {
 
         #expect(merged.playlistSetVideoId == "playlist-occurrence-1")
         #expect(mergedFetched.playlistSetVideoId == "playlist-occurrence-1")
+        #expect([merged.title, mergedFetched.title] == ["Title", "Title"])
     }
 
     @Test("Refreshed metadata decides the explicit badge")

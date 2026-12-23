@@ -12,7 +12,7 @@ struct ArtistHeader {
     let mixPlaylistId: PlaylistID?
     let mixVideoId: String?
 
-    init(renderers: [JSON], json: JSON, artistId: ChannelID) {
+    init(renderers: [JSON], json: JSON, artist known: Artist) {
         func first<T>(_ transform: (JSON) -> T?) -> T? {
             renderers.lazy.compactMap(transform).first
         }
@@ -22,14 +22,16 @@ struct ArtistHeader {
         let pageType = json["pageType"].string ?? json.pageType
             ?? json["header", "musicImmersiveHeaderRenderer", "pageType"].string
             ?? json["header", "musicVisualHeaderRenderer", "pageType"].string
+        let profileKind = Artist.profileKind(forPageType: pageType)
         self.artist = Artist(
-            id: artistId,
-            name: first { $0["title"].firstRunText } ?? "Unknown Artist",
-            thumbnailURL: first(\.thumbnailURL),
-            profileKind: Artist.profileKind(forPageType: pageType)
+            id: known.id,
+            name: first { $0["title"].firstRunText } ?? known.name,
+            thumbnailURL: first(\.thumbnailURL) ?? known.thumbnailURL,
+            subtitle: known.subtitle,
+            profileKind: profileKind == .unknown ? known.profileKind : profileKind
         )
         self.description = first { $0["description"].text }
-        self.channelId = first { subscribe($0)["channelId"].string.map(ChannelID.init) } ?? (artistId.isChannel ? artistId : nil)
+        self.channelId = first { subscribe($0)["channelId"].string.map(ChannelID.init) } ?? (known.id.isChannel ? known.id : nil)
         self.isSubscribed = first(Self.subscribedState)?.bool ?? false
         self.subscriberCount = first { subscribe($0)["shortSubscriberCountText"].text ?? subscribe($0)["subscriberCountText"].text }
         self.subscribedButtonText = first { trimmed(subscribe($0)["subscribedButtonText"].text) }

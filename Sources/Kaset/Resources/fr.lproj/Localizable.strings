@@ -764,3 +764,7 @@
 "High" = "Élevée";
 "Single" = "Single";
 "EP" = "EP";
+"Unknown Song" = "Titre inconnu";
+"Unknown Album" = "Album inconnu";
+"Unknown Playlist" = "Playlist inconnue";
+"Featured" = "À la une";

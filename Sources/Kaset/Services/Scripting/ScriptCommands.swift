@@ -94,7 +94,7 @@ enum ScriptAction: String, CaseIterable, Sendable {
     private static func playVideo(_ videoID: String) throws(ScriptCommandError) {
         let player = try self.player()
         let intent = player.beginMusicPlaybackIntent()
-        try self.spawn { await $0.playWithRadio(song: .placeholder(videoId: videoID), intent: intent) }
+        try self.spawn { await $0.playWithRadio(song: .unresolved(videoId: videoID), intent: intent) }
     }
 
     @MainActor
@@ -117,7 +117,7 @@ enum ScriptAction: String, CaseIterable, Sendable {
         let offset = try ScriptArguments.offset(start, count: videoIDs.count, "The list contains \(videoIDs.count) videos.")
         let player = try self.player()
         guard let queue = player.queueLoader.installQueue(
-            videoIDs.map(Song.placeholder(videoId:)),
+            videoIDs.map(Song.unresolved(videoId:)),
             startingAt: offset,
             deferringSmartShuffleFill: false,
             intent: player.beginMusicPlaybackIntent()
@@ -127,7 +127,7 @@ enum ScriptAction: String, CaseIterable, Sendable {
 
     @MainActor
     private static func addToQueue(_ arguments: ScriptArguments) throws(ScriptCommandError) {
-        let songs = try arguments.videoIDs().map(Song.placeholder(videoId:))
+        let songs = try arguments.videoIDs().map(Song.unresolved(videoId:))
         let playNext = try arguments.optionalBool("next", "The next parameter must be a boolean.")
         let player = try self.player()
         if playNext {
@@ -209,7 +209,7 @@ enum ScriptAction: String, CaseIterable, Sendable {
 
     private static func trackJSON(_ track: Song, includesAudioID: Bool) -> JSON {
         var fields: [String: JSON] = [
-            "name": .string(track.title),
+            "name": .string(track.title ?? ""),
             "artist": .string(track.artistsDisplay),
             "album": .string(track.album?.title ?? ""),
             "duration": .number(track.duration ?? 0),

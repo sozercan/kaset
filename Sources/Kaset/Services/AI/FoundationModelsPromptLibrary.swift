@@ -109,7 +109,7 @@ enum FoundationModelsPromptLibrary {
 
     static func playlistTrackLines(from tracks: [Song], limit: Int) -> [String] {
         tracks.prefix(limit).enumerated().map { index, track in
-            let safeTitle = track.title.prefix(50)
+            let safeTitle = track.displayTitle.prefix(50)
             let safeArtist = track.artistsDisplay.prefix(30)
             return "\(index + 1). \(safeTitle) - \(safeArtist) (video ID: \(track.videoId))"
         }

@@ -83,7 +83,7 @@ struct ArtistParserTests {
     func syntheticArtistPage() {
         let data = Self.syntheticPage()
 
-        let detail = ArtistParser.parseArtistDetail(data, artistId: "UCchannel")
+        let detail = ArtistParser.parseArtistDetail(data, artist: Artist(id: "UCchannel", name: "Known"))
 
         #expect(detail.name == "Test Artist")
         #expect(detail.channelId == "UCchannel")
@@ -117,7 +117,7 @@ struct ArtistParserTests {
             Self.carousel("シングルと EP", [single("MPRE2")], more: Self.browse("MPADsingles", "MUSIC_PAGE_TYPE_ARTIST_DISCOGRAPHY")),
             Self.carousel("Featured on", [playlist], more: Self.browse("VLfeatured", "MUSIC_PAGE_TYPE_PLAYLIST")),
             Self.carousel("Playlists by Artist", [playlist], more: Self.browse("UCartist", "MUSIC_PAGE_TYPE_ARTIST")),
-        ]), artistId: "UCartist")
+        ]), artist: Artist(id: "UCartist", name: "Known"))
 
         #expect(detail.sections.map(\.title) == ["アルバム", "シングルと EP", "Featured on", "Playlists by Artist"])
         #expect(Self.albums(detail.sections).map(\.kind) == [nil, .single])
@@ -138,13 +138,15 @@ struct ArtistParserTests {
         }
     }
 
-    @Test("An empty page falls back to the requested artist ID")
+    @Test("An empty page falls back to the requested artist")
     func emptyPage() {
-        let detail = ArtistParser.parseArtistDetail([:], artistId: "MPLAother")
-        #expect(detail.name == "Unknown Artist")
+        let detail = ArtistParser.parseArtistDetail([:], artist: Artist(id: "MPLAother", name: "Known"))
+        #expect(detail.name == "Known")
         #expect(detail.channelId == nil)
         #expect(detail.songs.isEmpty)
-        #expect(ArtistParser.parseArtistDetail([:], artistId: "UCx").channelId == "UCx")
+        let profile = Artist(id: "UCx", name: "Known", thumbnailURL: URL(string: "https://example.com/a.jpg"), profileKind: .profile)
+        #expect(ArtistParser.parseArtistDetail([:], artist: profile).artist == profile)
+        #expect(ArtistParser.parseArtistDetail([:], artist: Artist(id: "UCx", name: "Known")).channelId == "UCx")
     }
 
     @Test("Artist songs pages read shelf rows and keep playability")
@@ -158,7 +160,7 @@ struct ArtistParserTests {
 
     @Test("Real artist page routes every shelf and captures see-all endpoints")
     func lofiGirlFixture() throws {
-        let result = try ArtistParser.parseArtistDetail(TestFixtures.json("artist_lofi_girl"), artistId: "UCSJ4gkVC6NrvII8umztf0Ow")
+        let result = try ArtistParser.parseArtistDetail(TestFixtures.json("artist_lofi_girl"), artist: Artist(id: "UCSJ4gkVC6NrvII8umztf0Ow", name: "Known"))
 
         #expect(result.name == "Lofi Girl")
         #expect(!result.songs.isEmpty)
@@ -185,7 +187,7 @@ struct ArtistParserTests {
     func gridFixtures() throws {
         let albums = try ArtistParser.parseArtistDiscography(TestFixtures.json("artist_nirvana_discography"))
         #expect(!albums.isEmpty)
-        #expect(albums.allSatisfy { $0.id.isBrowsable && !$0.title.isEmpty })
+        #expect(albums.allSatisfy { $0.id.isBrowsable && $0.title?.isEmpty == false })
 
         let episodes = try ArtistParser.parseArtistEpisodesGrid(TestFixtures.json("artist_lofi_girl_episodes_more"))
         #expect(episodes.count >= 50)

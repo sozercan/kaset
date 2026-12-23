@@ -2,7 +2,7 @@ import Foundation
 
 struct Album: Identifiable, Codable, Hashable {
     let id: AlbumID
-    var title: String
+    var title: String?
     var artists: [Credit]
     var thumbnailURL: URL?
     var year: String?
@@ -15,6 +15,10 @@ struct Album: Identifiable, Codable, Hashable {
         case single
         case ep
         case audiobook
+    }
+
+    var displayTitle: String {
+        self.title ?? String(localized: "Unknown Album")
     }
 
     var artistsDisplay: String {
@@ -43,7 +47,7 @@ extension Album {
     init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.id = try container.decode(AlbumID.self, forKey: .id)
-        self.title = try container.decode(String.self, forKey: .title)
+        self.title = try container.decodeIfPresent(String.self, forKey: .title)
         self.artists = try container.decodeIfPresent([Credit].self, forKey: .artists) ?? []
         self.thumbnailURL = try container.decodeIfPresent(URL.self, forKey: .thumbnailURL)
         self.year = try container.decodeIfPresent(String.self, forKey: .year)

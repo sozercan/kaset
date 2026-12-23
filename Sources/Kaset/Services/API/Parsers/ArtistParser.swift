@@ -1,10 +1,10 @@
 import Foundation
 
 enum ArtistParser {
-    static func parseArtistDetail(_ json: JSON, artistId: ChannelID) -> ArtistDetail {
+    static func parseArtistDetail(_ json: JSON, artist: Artist) -> ArtistDetail {
         let sections = json.sectionList
         let shelves = sections.map { $0["musicShelfRenderer"] }.filter { $0["contents"].exists }
-        let header = Self.header(json, artistId: artistId)
+        let header = Self.header(json, artist: artist)
         let carousels = sections.map { $0["musicCarouselShelfRenderer"] }.filter { $0["contents"].exists }
         let songsEndpoint = shelves.last { $0["bottomEndpoint", "browseEndpoint", "browseId"].exists }?["bottomEndpoint", "browseEndpoint"]
         return ArtistDetail(
@@ -41,7 +41,8 @@ enum ArtistParser {
     static func parseArtistDiscography(_ json: JSON) -> [Album] {
         self.gridItems(json).compactMap { item in
             let renderer = item["musicTwoRowItemRenderer"]
-            return renderer.browseEndpoint.browseTarget?.album.map { Self.album(renderer, id: $0) }
+            guard let id = renderer.browseEndpoint.browseTarget?.album, let title = renderer["title"].firstRunText else { return nil }
+            return Self.album(renderer, id: id, title: title)
         }
     }
 
@@ -95,10 +96,10 @@ enum ArtistParser {
     }
 
     private static func podcast(_ renderer: JSON) -> PodcastShow? {
-        guard case let .podcastShow(id) = renderer.browseEndpoint.browseTarget else { return nil }
+        guard case let .podcastShow(id) = renderer.browseEndpoint.browseTarget, let title = renderer["title"].firstRunText else { return nil }
         return PodcastShow(
             id: id,
-            title: renderer["title"].firstRunText ?? "Unknown Show",
+            title: title,
             author: renderer["subtitle"].nonEmptyText,
             description: nil,
             thumbnailURL: renderer.thumbnailURL,
@@ -106,11 +107,11 @@ enum ArtistParser {
         )
     }
 
-    private static func album(_ renderer: JSON, id: AlbumID) -> Album {
+    private static func album(_ renderer: JSON, id: AlbumID, title: String) -> Album {
         let labels = renderer["subtitle", "runs"].array.compactMap(\.trimmedText)
         return Album(
             id: id,
-            title: renderer["title"].firstRunText ?? "Unknown Album",
+            title: title,
             artists: [],
             thumbnailURL: renderer.thumbnailURL,
             year: labels.last,
@@ -121,12 +122,12 @@ enum ArtistParser {
 
     private static func carouselItem(_ renderer: JSON) -> HomeSectionItem? {
         let endpoint = renderer.browseEndpoint
-        let title = renderer["title"].firstRunText ?? "Unknown"
+        guard let title = renderer["title"].firstRunText else { return nil }
         let runs = renderer["subtitle", "runs"]
         let thumbnailURL = renderer.thumbnailURL
         switch endpoint.browseTarget {
         case let .album(id):
-            return .album(Self.album(renderer, id: id))
+            return .album(Self.album(renderer, id: id, title: title))
         case let .playlist(id):
             let author = runs.exists ? MusicItemParser.playlistAuthor(runs: runs.array) : nil
             return .playlist(Playlist(id: id, title: title, description: nil, thumbnailURL: thumbnailURL, trackCount: nil, author: author))
@@ -144,10 +145,10 @@ enum ArtistParser {
     }
 
     private static func episode(_ renderer: JSON) -> ArtistEpisode? {
-        guard let videoId = renderer["onTap", "watchEndpoint", "videoId"].string, !videoId.isEmpty else { return nil }
+        guard let videoId = renderer["onTap", "watchEndpoint", "videoId"].string, !videoId.isEmpty, let title = renderer["title"].firstRunText else { return nil }
         return ArtistEpisode(
             videoId: videoId,
-            title: renderer["title"].firstRunText ?? "Unknown",
+            title: title,
             subtitle: renderer["subtitle"].nonEmptyText,
             description: renderer["description"].nonEmptyText,
             thumbnailURL: renderer.thumbnailURL,
@@ -155,9 +156,9 @@ enum ArtistParser {
         )
     }
 
-    private static func header(_ json: JSON, artistId: ChannelID) -> ArtistHeader {
+    private static func header(_ json: JSON, artist: Artist) -> ArtistHeader {
         let immersive = json["header", "musicImmersiveHeaderRenderer"]
         let visual = immersive["title"].firstRunText == nil ? json["header", "musicVisualHeaderRenderer"] : .null
-        return ArtistHeader(renderers: [visual, immersive].filter(\.exists), json: json, artistId: artistId)
+        return ArtistHeader(renderers: [visual, immersive].filter(\.exists), json: json, artist: artist)
     }
 }
