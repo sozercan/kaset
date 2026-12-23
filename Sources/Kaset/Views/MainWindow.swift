@@ -32,6 +32,7 @@ struct MainWindow: View {
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
             self.content
+                .toolbarBackgroundVisibility(self.hidesToolbarBackground ? .hidden : .automatic, for: .windowToolbar)
             if self.mountsPersistentPlayer {
                 PersistentPlayerView(videoId: self.player.pendingPlayVideoId, isExpanded: false)
                     .frame(width: 1, height: 1)
@@ -92,6 +93,7 @@ struct MainWindow: View {
                     .frame(width: 20, height: 20)
             }
             .frame(minWidth: MainWindowLayout.minimumWidth, minHeight: MainWindowLayout.minimumHeight)
+            .withoutDeepColor()
         }
     }
 
@@ -168,7 +170,6 @@ struct MainWindow: View {
         .animation(.easeInOut(duration: 0.25), value: self.player.showLyrics)
         .animation(.easeInOut(duration: 0.25), value: self.player.showQueue)
         .environment(\.usesProgressiveBlur, self.usesProgressiveBlur)
-        .toolbarBackgroundVisibility(self.hidesToolbarBackground ? .hidden : .automatic, for: .windowToolbar)
         .toolbar(self.isShowingFullScreenPlayer ? .hidden : .automatic, for: .windowToolbar)
         .toolbar {
             if self.model.supportsCommandBar {
