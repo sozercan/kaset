@@ -175,7 +175,6 @@ final class PlaybackSessionStore {
     private func reloadCurrentTrack(confirmingProfile: Bool) {
         guard SettingsManager.shared.appExperience.includesMusic else { return }
         let player = self.player
-        player.library.resetAccountSession(clearsLikes: false)
         if !confirmingProfile {
             self.invalidateQueueWork()
         } else if player.transport.playNextIntent != player.currentMusicPlaybackIntent {
@@ -184,9 +183,6 @@ final class PlaybackSessionStore {
             self.resetQueueContext()
             player.queueLoader.mix = mix
         }
-        player.playbackQueue.mapSongs(QueueSongMetadata.strippingAccountMetadata)
-        player.currentTrack = player.currentTrack.map(QueueSongMetadata.strippingAccountMetadata)
-        player.library.trackDidChange(player.currentTrack)
         self.save()
         self.reloadBoundTrack()
     }
@@ -339,9 +335,6 @@ private extension PlaybackSessionStore {
         self.player.beginMusicPlaybackIntent()
         self.resetQueueContext()
         self.player.playbackQueue = queue
-        if let persisted = entry.song.likeStatus, persisted != .indifferent {
-            self.player.songLikeStatusManager.setStatus(persisted, for: entry.song.videoId)
-        }
         let item = MusicTransport.Item(song: entry.song, entryID: entry.id, episode: nil)
         self.player.transport.present(item, progress: progress, duration: duration, ended: false)
     }
@@ -369,7 +362,7 @@ private extension PlaybackSessionStore {
 
     func clearForPrivacyBoundary(persistEmptyQueue: Bool) {
         let player = self.player
-        player.library.resetAccountSession(clearsLikes: true)
+        player.library.forgetAccount()
         player.transport.stop()
         player.webPlayer.tearDown()
         self.resetQueueContext()

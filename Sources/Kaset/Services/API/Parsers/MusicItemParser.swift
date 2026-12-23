@@ -59,7 +59,6 @@ enum MusicItemParser {
             thumbnailURL: panel["thumbnail", "thumbnails"].array.last?["url"].string
                 .flatMap { URL(string: ParsingHelpers.normalizeURL($0)) },
             videoId: videoId,
-            likeStatus: SongMetadataParser.likeStatus(panel),
             isExplicit: panel.isExplicit
         )
     }
@@ -178,12 +177,8 @@ enum MusicItemParser {
     }
 
     static func song(_ song: Song, duration: TimeInterval) -> Song {
-        Song(
-            id: song.id, title: song.title, artists: song.artists, album: song.album, duration: duration,
-            thumbnailURL: song.thumbnailURL, videoId: song.videoId, isPlayable: song.isPlayable, videoAvailability: song.videoAvailability,
-            musicVideoType: song.musicVideoType, likeStatus: song.likeStatus, libraryMembership: song.libraryMembership,
-            feedbackTokens: song.feedbackTokens, isExplicit: song.isExplicit,
-            audioTrackVideoId: song.audioTrackVideoId, videoCounterpartId: song.videoCounterpartId
-        )
+        var song = song
+        song.duration = duration
+        return song
     }
 }

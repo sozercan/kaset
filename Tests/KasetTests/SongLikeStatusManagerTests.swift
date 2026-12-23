@@ -16,14 +16,23 @@ struct SongLikeStatusManagerTests {
         Song(id: id, title: title, artists: [.artist(Artist(id: "UC1", name: "Artist"))], videoId: id)
     }
 
-    @Test("Cached status wins over the song's own status")
-    func statusLookup() {
-        var song = self.song("v1")
-        song.likeStatus = .dislike
-        #expect(self.manager.status(for: "v1") == nil)
-        #expect(self.manager.isDisliked(song))
-        self.manager.setStatus(.like, for: "v1")
-        #expect(self.manager.isLiked(song))
+    @Test("Statuses read from a page fill in unknown songs and never replace a known status")
+    func pageStatusesFillGaps() {
+        self.manager.setStatus(.indifferent, for: "known")
+        self.manager.fill(["known": .like, "new": .dislike])
+        #expect(self.manager.status(for: "known") == .indifferent)
+        #expect(self.manager.isDisliked(self.song("new")))
+    }
+
+    @Test("A song saved while it was liked does not bring the old like back")
+    func savedSongCarriesNoLike() throws {
+        let saved = #"{"id": "v1", "title": "Song", "artists": [], "videoId": "v1", "likeStatus": "LIKE", "isInLibrary": true}"#
+        let song = try JSONDecoder().decode(Song.self, from: Data(saved.utf8))
+        #expect(!self.manager.isLiked(song))
+        self.manager.setStatus(.indifferent, for: "v1")
+        #expect(!self.manager.isLiked(song))
+        let encoded = try JSON(data: JSONEncoder().encode(song))
+        #expect(!encoded["likeStatus"].exists)
     }
 
     @Test("Ratings apply optimistically, publish an event, and call the API", arguments: [LikeStatus.like, .dislike, .indifferent])
@@ -85,24 +94,6 @@ struct SongLikeStatusManagerTests {
         #expect(!self.client.rateSongCalled)
 
         self.manager.setActiveAccountID("b")
-        #expect(self.manager.status(for: "v1") == nil)
-    }
-
-    @Test("Same-account session invalidation restores confirmed statuses")
-    func sessionInvalidation() async {
-        let gate = AsyncGate()
-        self.client.beforeRateSongReturn = { _, _ in await gate.wait() }
-        self.manager.setStatus(.dislike, for: "v1")
-        let task = self.manager.enqueueRating(self.song("v1"), status: .like)
-
-        self.manager.invalidateSession(clearsActiveCache: false)
-        #expect(self.manager.status(for: "v1") == .dislike)
-        #expect(!self.manager.hasPendingRating(for: "v1"))
-        await gate.open()
-        _ = await task.value
-        #expect(self.manager.status(for: "v1") == .dislike)
-
-        self.manager.clearCache()
         #expect(self.manager.status(for: "v1") == nil)
     }
 

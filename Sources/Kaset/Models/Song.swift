@@ -12,9 +12,6 @@ struct Song: Identifiable, Codable, Hashable {
     var isPlayable = true
     var videoAvailability = VideoAvailability.unresolved
     var musicVideoType: MusicVideoType?
-    var likeStatus: LikeStatus?
-    var libraryMembership = LibraryMembership.unknown
-    var feedbackTokens: FeedbackTokens?
     var isExplicit = false
     var audioTrackVideoId: String?
     var videoCounterpartId: String?
@@ -81,9 +78,7 @@ extension Song {
     enum CodingKeys: String, CodingKey {
         case id, title, artists, album, duration, thumbnailURL, videoId, isPlayable
         case videoAvailability = "hasVideo"
-        case musicVideoType, likeStatus
-        case libraryMembership = "isInLibrary"
-        case feedbackTokens, isExplicit
+        case musicVideoType, isExplicit
         case audioTrackVideoId, videoCounterpartId
     }
 
@@ -99,9 +94,6 @@ extension Song {
         self.isPlayable = try container.decodeIfPresent(Bool.self, forKey: .isPlayable) ?? true
         self.videoAvailability = try container.decodeIfPresent(VideoAvailability.self, forKey: .videoAvailability) ?? .unresolved
         self.musicVideoType = try container.decodeIfPresent(MusicVideoType.self, forKey: .musicVideoType)
-        self.likeStatus = try container.decodeIfPresent(LikeStatus.self, forKey: .likeStatus)
-        self.libraryMembership = try container.decodeIfPresent(LibraryMembership.self, forKey: .libraryMembership) ?? .unknown
-        self.feedbackTokens = try container.decodeIfPresent(FeedbackTokens.self, forKey: .feedbackTokens)
         self.isExplicit = try container.decodeIfPresent(Bool.self, forKey: .isExplicit) ?? false
         self.audioTrackVideoId = try container.decodeIfPresent(String.self, forKey: .audioTrackVideoId)
         self.videoCounterpartId = try container.decodeIfPresent(String.self, forKey: .videoCounterpartId)

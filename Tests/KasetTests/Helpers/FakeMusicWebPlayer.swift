@@ -78,12 +78,25 @@ struct PlayerHarness {
         self.defaults = UserDefaults(suiteName: self.suiteName) ?? .standard
         self.player.webPlayer = self.web
         self.player.queuePersistenceDefaults = self.defaults
+        self.player.setSongLikeStatusManager(SongLikeStatusManager())
         self.player.setYTMusicClient(self.client)
         self.player.shuffleMode = .off
         self.player.repeatMode = .off
         self.player.smartShuffleConfig = { SmartShuffle.Config(isEnabled: false, suggestEveryN: 3, burst: 1, suggestionsAhead: 1) }
         self.player.webSync.handoffTimeout = .milliseconds(20)
         self.player.webSync.injectionRetryDelay = .milliseconds(10)
+    }
+
+    func know(_ ids: String..., status: LikeStatus? = .indifferent) {
+        let state = SongLibraryState(tokens: FeedbackTokens(add: "mock-add", remove: "mock-remove"))
+        for id in ids {
+            self.player.songLikeStatusManager.setLibrary(state, for: id)
+            self.client.playback.songLibraryStates[id] = state
+            if let status {
+                self.player.songLikeStatusManager.setStatus(status, for: id)
+                self.client.playback.songLikeStatuses[id] = status
+            }
+        }
     }
 
     static func songs(_ ids: String...) -> [Song] {

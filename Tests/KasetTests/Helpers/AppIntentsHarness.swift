@@ -19,7 +19,9 @@ enum AppIntentsHarness {
         environment: Environment = Environment(),
         startupComplete: Bool = true
     ) -> AppIntentsBridge {
-        playerService.setSongLikeStatusManager(SongLikeStatusManager())
+        if playerService.songLikeStatusManager === SongLikeStatusManager.shared {
+            playerService.setSongLikeStatusManager(SongLikeStatusManager())
+        }
         let bridge = AppIntentsBridge()
         bridge.startupTimeout = .milliseconds(30)
         bridge.configure(playerService: playerService, client: client, environment: AppIntentsBridge.Environment(
@@ -45,6 +47,7 @@ enum AppIntentsHarness {
         let player = PlayerService()
         player.setAuthService(authService)
         player.setYTMusicClient(client)
+        player.setSongLikeStatusManager(SongLikeStatusManager())
         return player
     }
 

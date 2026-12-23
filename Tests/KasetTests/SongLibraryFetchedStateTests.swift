@@ -21,32 +21,31 @@ extension LibraryMutationSerialTests {
         @Test("A fetched removal outranks the confirmed save for later rollbacks")
         func fetchedRemovalOutranksConfirmedSave() async {
             let playerService = self.makeLibraryPlayer()
-            let tokens = FeedbackTokens(add: "mock-add", remove: "mock-remove")
-            let song = Song(id: "fetched-remove", title: "Fetched Remove", artists: [], videoId: "fetched-remove", feedbackTokens: tokens)
+            let song = Song(id: "fetched-remove", title: "Fetched Remove", artists: [], videoId: "fetched-remove")
             let other = TestFixtures.makeSong(id: "fetched-remove-other")
             await playerService.playQueue([song, other], startingAt: 0)
-            self.mockClient.songResponses[song.videoId] = song
+            self.mockClient.songLibraryStates[song.videoId] = SongLibraryState(tokens: FeedbackTokens(add: "mock-add", remove: "mock-remove"))
             await playerService.library.addToLibrary(song: song).value
             #expect(playerService.currentTrackInLibrary)
 
-            self.mockClient.songResponses[song.videoId] = Song(id: song.id, title: song.title, artists: [], videoId: song.videoId, libraryMembership: .notSaved)
+            self.mockClient.songLibraryStates[song.videoId] = SongLibraryState()
             await playerService.library.fetchSongMetadata(videoId: song.videoId)
             playerService.currentTrack = other
             self.mockClient.shouldThrowError = URLError(.notConnectedToInternet)
             await playerService.library.addToLibrary(song: song).value
 
-            #expect(playerService.queue.first { $0.videoId == song.videoId }?.libraryMembership == .notSaved)
+            #expect(playerService.songLikeStatusManager.library(for: song.videoId)?.isSaved == false)
         }
 
         @Test("A metadata fetch without library tokens keeps the confirmed tokens for the next save")
         func fetchWithoutLibraryMenuKeepsConfirmedTokens() async {
             let playerService = self.makeLibraryPlayer()
-            let song = Song(id: "no-menu", title: "No Menu", artists: [], videoId: "no-menu", feedbackTokens: FeedbackTokens(add: "mock-add", remove: "mock-remove"))
+            let song = Song(id: "no-menu", title: "No Menu", artists: [], videoId: "no-menu")
             await playerService.playQueue([song], startingAt: 0)
-            self.mockClient.songResponses[song.videoId] = song
+            self.mockClient.songLibraryStates[song.videoId] = SongLibraryState(tokens: FeedbackTokens(add: "mock-add", remove: "mock-remove"))
             await playerService.library.addToLibrary(song: song).value
 
-            self.mockClient.songResponses[song.videoId] = Song(id: song.id, title: song.title, artists: [], videoId: song.videoId, libraryMembership: .notSaved)
+            self.mockClient.songLibraryStates[song.videoId] = SongLibraryState()
             await playerService.library.fetchSongMetadata(videoId: song.videoId)
             await playerService.library.addToLibrary(song: song).value
 

@@ -5,6 +5,8 @@ import Foundation
 final class MockPlaybackAPI {
     let failure: MockFailure
     var songResponses: [String: Song] = [:]
+    var songLikeStatuses: [String: LikeStatus] = [:]
+    var songLibraryStates: [String: SongLibraryState] = [:]
     var getSongDelay: Duration?
     var getSongErrors: [any Error] = []
     var getSongErrorsByCallCount: [Int: any Error] = [:]
@@ -44,7 +46,7 @@ final class MockPlaybackAPI {
         self.failure = failure
     }
 
-    func getSong(videoId: String) async throws -> Song {
+    func getSong(videoId: String) async throws -> SongDetails {
         self.getSongVideoIds.append(videoId)
         let callCount = self.getSongVideoIds.count
         await MockFailure.sleep(self.getSongDelay)
@@ -57,7 +59,11 @@ final class MockPlaybackAPI {
         }
         try self.failure.check()
         let fallback = Song(id: videoId, title: "Mock Song", artists: [.text("Mock Artist")], videoId: videoId)
-        return self.songResponses[videoId] ?? fallback
+        return SongDetails(
+            song: self.songResponses[videoId] ?? fallback,
+            likeStatus: self.songLikeStatuses[videoId],
+            library: self.songLibraryStates[videoId] ?? SongLibraryState()
+        )
     }
 
     func getRadioQueue(videoId: String) async throws -> [Song] {

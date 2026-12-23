@@ -61,13 +61,16 @@ enum PlaylistPlaybackActions {
             var track = queueTrack
             track.audioTrackVideoId = track.audioTrackVideoId ?? audioIDs[track.videoId]
             guard let isPlayable = playability[track.videoId], isPlayable != track.isPlayable else { return track }
-            return self.copy(track, thumbnailURL: track.thumbnailURL, isPlayable: isPlayable)
+            track.isPlayable = isPlayable
+            return track
         }
     }
 
     static func playableSongsWithPlaylistArtwork(_ songs: [Song], playlist: Playlist) -> [Song] {
         songs.filter(\.isPlayable).map { song in
-            self.copy(song, thumbnailURL: song.thumbnailURL ?? playlist.thumbnailURL, isPlayable: true)
+            var song = song
+            song.thumbnailURL = song.thumbnailURL ?? playlist.thumbnailURL
+            return song
         }
     }
 
@@ -83,16 +86,5 @@ enum PlaylistPlaybackActions {
             )
             token = response.continuationToken
         }
-    }
-
-    private static func copy(_ song: Song, thumbnailURL: URL?, isPlayable: Bool) -> Song {
-        Song(
-            id: song.id, title: song.title, artists: song.artists, album: song.album, duration: song.duration,
-            thumbnailURL: thumbnailURL, videoId: song.videoId, isPlayable: isPlayable, videoAvailability: song.videoAvailability,
-            musicVideoType: song.musicVideoType, likeStatus: song.likeStatus, libraryMembership: song.libraryMembership,
-            feedbackTokens: song.feedbackTokens, isExplicit: song.isExplicit,
-            audioTrackVideoId: song.audioTrackVideoId,
-            videoCounterpartId: song.videoCounterpartId
-        )
     }
 }

@@ -220,7 +220,7 @@ final class MockYTMusicClient: YTMusicClientProtocol {
         return .unavailable
     }
 
-    func getSong(videoId: String) async throws -> Song {
+    func getSong(videoId: String) async throws -> SongDetails {
         try await self.playback.getSong(videoId: videoId)
     }
 

@@ -218,7 +218,7 @@ final class AppIntentsBridge {
         if let queued = self.playerService?.queue.first(where: { $0.videoId == videoId }) {
             return queued
         }
-        let song = try? await self.client?.getSong(videoId: videoId)
+        let song = try? await self.client?.getSong(videoId: videoId).song
         return self.environment.isMusicEnabled() ? song : nil
     }
 }

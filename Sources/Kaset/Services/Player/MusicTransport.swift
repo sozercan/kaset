@@ -293,7 +293,6 @@ extension MusicTransport {
         player.webSync.pendingAirPlayPicker = nil
         player.webSync.resetLoad()
         player.lyricsTimeline.resetPlayback()
-        player.library.trackDidChange(nil)
         player.nowPlayingTracklistProvider?.update(track: nil, duration: 0)
     }
 }
@@ -376,7 +375,6 @@ private extension MusicTransport {
         player.currentLyricsDisplayTimeMs = nil
         player.lyricsTimeline.resetPlayback()
         player.updateVideoAvailability(hasVideo: item.song.hasVideoContent)
-        player.library.trackDidChange(item.song)
         player.presentation.trackDidChange()
         player.nowPlayingTracklistProvider?.update(track: item.song, duration: 0)
     }

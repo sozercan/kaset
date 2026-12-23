@@ -23,8 +23,6 @@ struct QueueSongMetadataTests {
             isPlayable: false,
             videoAvailability: .available,
             musicVideoType: .omv,
-            likeStatus: .like,
-            libraryMembership: .saved,
             isExplicit: true,
             audioTrackVideoId: "audio-1"
         )
@@ -40,8 +38,6 @@ struct QueueSongMetadataTests {
         #expect(preparedSong?.isPlayable == false)
         #expect(preparedSong?.videoAvailability == .available)
         #expect(preparedSong?.musicVideoType == .omv)
-        #expect(preparedSong?.likeStatus == .like)
-        #expect(preparedSong?.libraryMembership == .saved)
         #expect(preparedSong?.isExplicit == true)
         #expect(preparedSong?.audioTrackVideoId == "audio-1")
     }
@@ -73,13 +69,13 @@ struct QueueSongMetadataTests {
         #expect(song?.artists.map(\.name) == album.artists.map(\.name))
     }
 
-    @Test("Metadata merges keep the playlist occurrence identifier")
-    func mergesKeepPlaylistOccurrence() {
-        var track = Song(id: "v1", title: nil, artists: [], videoId: "v1")
+    @Test("Metadata merges fill a title that was unknown")
+    func mergesFillUnknownTitle() {
+        let track = Song(id: "v1", title: nil, artists: [], videoId: "v1")
         let fetched = Song(id: "v1", title: "Title", artists: [.artist(Artist(id: "UC1", name: "Artist"))], videoId: "v1")
 
-        let merged = QueueSongMetadata.merging(current: track, response: fetched, includesAccountMetadata: true)
-        let mergedFetched = QueueSongMetadata.mergingFetched(fetched, into: track, likeStatus: nil, includesLibrary: true)
+        let merged = QueueSongMetadata.merging(current: track, response: fetched)
+        let mergedFetched = QueueSongMetadata.mergingFetched(fetched, into: track)
 
         #expect([merged.title, mergedFetched.title] == ["Title", "Title"])
     }
@@ -90,8 +86,8 @@ struct QueueSongMetadataTests {
         let clean = Song(id: "v1", title: "Title", artists: [], videoId: "v1")
         let explicit = Song(id: "v1", title: "Title", artists: [], videoId: "v1", isExplicit: true)
 
-        #expect(!QueueSongMetadata.mergingFetched(clean, into: track, likeStatus: nil, includesLibrary: true).isExplicit)
-        #expect(QueueSongMetadata.mergingFetched(explicit, into: clean, likeStatus: nil, includesLibrary: true).isExplicit)
+        #expect(!QueueSongMetadata.mergingFetched(clean, into: track).isExplicit)
+        #expect(QueueSongMetadata.mergingFetched(explicit, into: clean).isExplicit)
     }
 
     @Test("Album playback songs preserve album year and use loaded track count")

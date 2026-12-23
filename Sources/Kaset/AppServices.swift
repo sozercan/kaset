@@ -33,6 +33,7 @@ struct AppServices {
             mixTracklistParser: mixParser
         )
         let accounts = self.accounts
+        realClient.didReadLikes = { SongLikeStatusManager.shared.fill($0) }
         self.player.transport.resolveAudio = { videoID, low in try await realClient.audioStream(videoID: videoID, low: low) }
         self.player.transport.reportPlay = { [weak accounts, auth = self.auth] videoID in
             let principal = auth.principal

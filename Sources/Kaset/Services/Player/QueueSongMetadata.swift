@@ -67,25 +67,11 @@ enum QueueSongMetadata {
         album: Album?,
         thumbnailURL: URL?
     ) -> Song {
-        let carried = song.feedbackTokens
-        return Song(
-            id: song.id,
-            title: song.title,
-            artists: artists,
-            album: album,
-            duration: song.duration,
-            thumbnailURL: thumbnailURL,
-            videoId: song.videoId,
-            isPlayable: song.isPlayable,
-            videoAvailability: song.videoAvailability,
-            musicVideoType: song.musicVideoType,
-            likeStatus: song.likeStatus,
-            libraryMembership: song.libraryMembership,
-            feedbackTokens: carried,
-            isExplicit: song.isExplicit,
-            audioTrackVideoId: song.audioTrackVideoId,
-            videoCounterpartId: song.videoCounterpartId
-        )
+        var song = song
+        song.artists = artists
+        song.album = album
+        song.thumbnailURL = thumbnailURL
+        return song
     }
 }
 
@@ -94,25 +80,19 @@ extension QueueSongMetadata {
         song.artists.isEmpty || song.title == nil || song.thumbnailURL == nil
     }
 
-    static func merging(current: Song, response: Song, includesAccountMetadata: Bool) -> Song {
-        Song(
-            id: current.id,
-            title: current.title ?? response.title,
-            artists: current.artists.isEmpty ? response.artists : current.artists,
-            album: current.album ?? response.album,
-            duration: current.duration ?? response.duration,
-            thumbnailURL: current.thumbnailURL ?? response.thumbnailURL,
-            videoId: current.videoId,
-            isPlayable: includesAccountMetadata ? response.isPlayable : current.isPlayable,
-            videoAvailability: current.videoAvailability.resolved(or: response.videoAvailability),
-            musicVideoType: current.musicVideoType ?? response.musicVideoType,
-            likeStatus: includesAccountMetadata ? current.likeStatus ?? response.likeStatus : current.likeStatus,
-            libraryMembership: includesAccountMetadata ? current.libraryMembership.resolved(or: response.libraryMembership) : current.libraryMembership,
-            feedbackTokens: includesAccountMetadata ? current.feedbackTokens ?? response.feedbackTokens : current.feedbackTokens,
-            isExplicit: current.isExplicit || response.isExplicit,
-            audioTrackVideoId: current.audioTrackVideoId ?? response.audioTrackVideoId,
-            videoCounterpartId: current.videoCounterpartId ?? response.videoCounterpartId
-        )
+    static func merging(current: Song, response: Song) -> Song {
+        var song = current
+        song.title = current.title ?? response.title
+        song.artists = current.artists.isEmpty ? response.artists : current.artists
+        song.album = current.album ?? response.album
+        song.duration = current.duration ?? response.duration
+        song.thumbnailURL = current.thumbnailURL ?? response.thumbnailURL
+        song.videoAvailability = current.videoAvailability.resolved(or: response.videoAvailability)
+        song.musicVideoType = current.musicVideoType ?? response.musicVideoType
+        song.isExplicit = current.isExplicit || response.isExplicit
+        song.audioTrackVideoId = current.audioTrackVideoId ?? response.audioTrackVideoId
+        song.videoCounterpartId = current.videoCounterpartId ?? response.videoCounterpartId
+        return song
     }
 }
 
@@ -122,32 +102,17 @@ extension QueueSongMetadata {
         return fetched.linked != nil || existing.isEmpty ? fetched : existing
     }
 
-    static func mergingFetched(_ fetched: Song, into track: Song, likeStatus: LikeStatus?, includesLibrary: Bool) -> Song {
-        Song(
-            id: track.id,
-            title: track.title ?? fetched.title,
-            artists: self.resolvedArtists(existing: track.artists, fetched: fetched.artists),
-            album: fetched.album ?? track.album,
-            duration: fetched.duration ?? track.duration,
-            thumbnailURL: fetched.thumbnailURL ?? track.thumbnailURL,
-            videoId: track.videoId,
-            isPlayable: fetched.isPlayable,
-            videoAvailability: fetched.videoAvailability.resolved(or: track.videoAvailability),
-            musicVideoType: fetched.musicVideoType ?? track.musicVideoType,
-            likeStatus: likeStatus,
-            libraryMembership: includesLibrary ? fetched.libraryMembership : track.libraryMembership,
-            feedbackTokens: includesLibrary ? fetched.feedbackTokens : track.feedbackTokens,
-            isExplicit: fetched.isExplicit,
-            audioTrackVideoId: fetched.audioTrackVideoId ?? track.audioTrackVideoId,
-            videoCounterpartId: fetched.videoCounterpartId ?? track.videoCounterpartId
-        )
-    }
-
-    static func strippingAccountMetadata(_ song: Song) -> Song {
-        var stripped = song
-        stripped.likeStatus = nil
-        stripped.libraryMembership = .unknown
-        stripped.feedbackTokens = nil
-        return stripped
+    static func mergingFetched(_ fetched: Song, into track: Song) -> Song {
+        var song = fetched
+        song.title = track.title ?? fetched.title
+        song.artists = self.resolvedArtists(existing: track.artists, fetched: fetched.artists)
+        song.album = fetched.album ?? track.album
+        song.duration = fetched.duration ?? track.duration
+        song.thumbnailURL = fetched.thumbnailURL ?? track.thumbnailURL
+        song.videoAvailability = fetched.videoAvailability.resolved(or: track.videoAvailability)
+        song.musicVideoType = fetched.musicVideoType ?? track.musicVideoType
+        song.audioTrackVideoId = fetched.audioTrackVideoId ?? track.audioTrackVideoId
+        song.videoCounterpartId = fetched.videoCounterpartId ?? track.videoCounterpartId
+        return song
     }
 }

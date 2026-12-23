@@ -54,7 +54,7 @@ protocol YTMusicClientProtocol: Sendable {
     func unsubscribeFromArtist(channelId: ChannelID) async throws
     func getLyrics(videoId: String) async throws -> Lyrics
     func getTimedLyrics(videoId: String) async throws -> LyricResult
-    func getSong(videoId: String) async throws -> Song
+    func getSong(videoId: String) async throws -> SongDetails
     func getRadioQueue(videoId: String) async throws -> [Song]
     func getMixQueue(playlistId: PlaylistID, startVideoId: String?) async throws -> RadioQueueResult
     func getMixQueueContinuation(continuationToken: String) async throws -> RadioQueueResult

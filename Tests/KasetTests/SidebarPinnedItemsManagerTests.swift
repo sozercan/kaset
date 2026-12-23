@@ -63,7 +63,7 @@ struct SidebarPinnedItemsManagerTests {
         }
         manager.add(self.playlist("VLPL2"))
         manager.activate(.channel("first"), adoptsUnowned: false)
-        #expect(manager.items.map(\.contentId) == ["VLPL1"])
+        #expect(manager.items.map(\.contentId) == ["PL1"])
     }
 
     @Test("Pins cannot be edited while their owner is unknown")
@@ -81,7 +81,7 @@ struct SidebarPinnedItemsManagerTests {
         manager.activate(.unknown, adoptsUnowned: false)
         manager.restore(removed)
         #expect(manager.items.isEmpty)
-        #expect(self.manager(.channel("first")).items.map(\.contentId) == ["VLPL1"])
+        #expect(self.manager(.channel("first")).items.map(\.contentId) == ["PL1"])
     }
 
     @Test("Pins saved by an older version go to one owner, once, and keep their order")
@@ -94,10 +94,10 @@ struct SidebarPinnedItemsManagerTests {
         #expect(FileManager.default.fileExists(atPath: older.path))
 
         let first = self.manager(.channel("first"), adoptsUnowned: true)
-        #expect(first.items.map(\.contentId) == ["VLPL1", "VLPL2"])
-        first.remove(contentId: "VLPL1")
+        #expect(first.items.map(\.contentId) == ["PL1", "PL2"])
+        first.remove(contentId: "PL1")
         #expect(self.manager(.channel("second"), adoptsUnowned: true).items.isEmpty)
-        #expect(self.manager(.channel("first"), adoptsUnowned: true).items.map(\.contentId) == ["VLPL2"])
+        #expect(self.manager(.channel("first"), adoptsUnowned: true).items.map(\.contentId) == ["PL2"])
     }
 
     @Test("Unreadable pins are kept on disk instead of being overwritten")

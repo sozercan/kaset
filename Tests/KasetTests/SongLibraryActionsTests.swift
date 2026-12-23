@@ -30,15 +30,20 @@ extension LibraryMutationSerialTests {
             return playerService
         }
 
+        private func know(_ song: Song, in player: PlayerService, saved: Bool, add: String?, remove: String?) {
+            let state = SongLibraryState(isSaved: saved, tokens: FeedbackTokens(add: add, remove: remove))
+            player.songLikeStatusManager.setLibrary(state, for: song.videoId)
+            self.mockClient.songLibraryStates[song.videoId] = state
+        }
+
         @Test("Saving current and upcoming songs preserves paused playback and queue ownership", arguments: [0, 1])
         func addToLibraryPreservesPlayback(targetIndex: Int) async {
             let playerService = self.makeLibraryPlayer()
             let songs = ["playing", "upcoming"].map { id in
-                Song(
-                    id: id, title: id, artists: [], videoId: id,
-                    libraryMembership: .notSaved,
-                    feedbackTokens: FeedbackTokens(add: "mock-add", remove: "mock-remove")
-                )
+                Song(id: id, title: id, artists: [], videoId: id)
+            }
+            for song in songs {
+                self.know(song, in: playerService, saved: false, add: "mock-add", remove: "mock-remove")
             }
             await playerService.playQueue(songs, startingAt: 0)
             playerService.state = .paused
@@ -57,17 +62,14 @@ extension LibraryMutationSerialTests {
             #expect(playerService.queueEntries.map(\.id) == entryIDs)
             #expect(playerService.currentIndex == 0)
             #expect(playerService.acceptsMusicPlaybackReservation(playbackOwnership))
-            #expect(playerService.queue[targetIndex].libraryMembership == .saved)
+            #expect(playerService.songLikeStatusManager.library(for: target.videoId)?.isSaved == true)
         }
 
         @Test("Saving a song is cancelled if the account changes while metadata loads")
         func addToLibraryCannotCrossAccountBoundary() async {
             let playerService = self.makeLibraryPlayer()
-            let song = Song(
-                id: "account-save", title: "Account Save", artists: [], videoId: "account-save",
-                libraryMembership: .notSaved,
-                feedbackTokens: FeedbackTokens(add: "mock-add", remove: "mock-remove")
-            )
+            let song = Song(id: "account-save", title: "Account Save", artists: [], videoId: "account-save")
+            self.know(song, in: playerService, saved: false, add: "mock-add", remove: "mock-remove")
             self.mockClient.songResponses[song.videoId] = song
             let metadataStarted = AsyncGate()
             let releaseMetadata = AsyncGate()
@@ -91,11 +93,8 @@ extension LibraryMutationSerialTests {
         @Test("A later library removal stays ordered after a context-menu save")
         func addToLibrarySerializesWithPlayerBarToggle() async {
             let playerService = self.makeLibraryPlayer()
-            let song = Song(
-                id: "ordered-save", title: "Ordered Save", artists: [], videoId: "ordered-save",
-                libraryMembership: .notSaved,
-                feedbackTokens: FeedbackTokens(add: "mock-add", remove: "mock-remove")
-            )
+            let song = Song(id: "ordered-save", title: "Ordered Save", artists: [], videoId: "ordered-save")
+            self.know(song, in: playerService, saved: false, add: "mock-add", remove: "mock-remove")
             await playerService.playQueue([song], startingAt: 0)
             self.mockClient.songResponses[song.videoId] = song
             let metadataStarted = AsyncGate()
@@ -118,17 +117,14 @@ extension LibraryMutationSerialTests {
             #expect(completed)
             #expect(self.mockClient.appliedEditSongLibraryStatusTokens == [["mock-add"], ["mock-remove"]])
             #expect(!playerService.currentTrackInLibrary)
-            #expect(playerService.queue.first?.libraryMembership == .notSaved)
+            #expect(playerService.songLikeStatusManager.library(for: song.videoId)?.isSaved == false)
         }
 
         @Test("A failed save restores library state without starting playback")
         func addToLibraryFailurePreservesPlayback() async {
             let playerService = self.makeLibraryPlayer()
-            let song = Song(
-                id: "failed-save", title: "Failed Save", artists: [], videoId: "failed-save",
-                libraryMembership: .notSaved,
-                feedbackTokens: FeedbackTokens(add: "mock-add", remove: "mock-remove")
-            )
+            let song = Song(id: "failed-save", title: "Failed Save", artists: [], videoId: "failed-save")
+            self.know(song, in: playerService, saved: false, add: "mock-add", remove: "mock-remove")
             await playerService.playQueue([song], startingAt: 0)
             playerService.state = .paused
             self.mockClient.songResponses[song.videoId] = song
@@ -138,18 +134,15 @@ extension LibraryMutationSerialTests {
 
             #expect(self.mockClient.editSongLibraryStatusCalled)
             #expect(!playerService.currentTrackInLibrary)
-            #expect(playerService.queue.first?.libraryMembership == .notSaved)
+            #expect(playerService.songLikeStatusManager.library(for: song.videoId)?.isSaved == false)
             #expect(playerService.state == .paused)
         }
 
         @Test("A save after removal uses confirmed state when metadata still reports saved")
         func addToLibraryAfterRemovalIgnoresStaleMetadata() async {
             let playerService = self.makeLibraryPlayer()
-            let song = Song(
-                id: "remove-then-save", title: "Remove then Save", artists: [], videoId: "remove-then-save",
-                libraryMembership: .saved,
-                feedbackTokens: FeedbackTokens(add: "mock-add", remove: "mock-remove")
-            )
+            let song = Song(id: "remove-then-save", title: "Remove then Save", artists: [], videoId: "remove-then-save")
+            self.know(song, in: playerService, saved: true, add: "mock-add", remove: "mock-remove")
             await playerService.playQueue([song], startingAt: 0)
             self.mockClient.songResponses[song.videoId] = song
             let removalStarted = AsyncGate()
@@ -177,14 +170,10 @@ extension LibraryMutationSerialTests {
             let saved = TestFixtures.makeSong(id: "saved-other")
             let currentTokens = FeedbackTokens(add: "current-add", remove: "current-remove")
             playerService.currentTrack = current
-            self.mockClient.songResponses[current.videoId] = Song(
-                id: current.id, title: current.title, artists: [], videoId: current.videoId,
-                libraryMembership: .saved, feedbackTokens: currentTokens
-            )
-            self.mockClient.songResponses[saved.videoId] = Song(
-                id: saved.id, title: saved.title, artists: [], videoId: saved.videoId,
-                libraryMembership: .notSaved, feedbackTokens: FeedbackTokens(add: "other-add", remove: "other-remove")
-            )
+            self.mockClient.songLibraryStates = [
+                current.videoId: SongLibraryState(isSaved: true, tokens: currentTokens),
+                saved.videoId: SongLibraryState(tokens: FeedbackTokens(add: "other-add", remove: "other-remove")),
+            ]
             let metadataStarted = AsyncGate()
             let releaseMetadata = AsyncGate()
             self.mockClient.beforeGetSongReturn = { videoID in
@@ -201,18 +190,15 @@ extension LibraryMutationSerialTests {
 
             #expect(playerService.currentTrack?.videoId == current.videoId)
             #expect(playerService.currentTrackInLibrary)
-            #expect(playerService.currentTrackFeedbackTokens == currentTokens)
+            #expect(playerService.songLikeStatusManager.library(for: current.videoId)?.tokens == currentTokens)
             #expect(self.mockClient.appliedEditSongLibraryStatusTokens == [["other-add"]])
         }
 
         @Test("A save after completed removal does not trust the stale metadata cache")
         func addToLibraryAfterCompletedRemoval() async {
             let playerService = self.makeLibraryPlayer()
-            let song = Song(
-                id: "completed-remove", title: "Completed Remove", artists: [], videoId: "completed-remove",
-                libraryMembership: .saved,
-                feedbackTokens: FeedbackTokens(add: "mock-add", remove: "mock-remove")
-            )
+            let song = Song(id: "completed-remove", title: "Completed Remove", artists: [], videoId: "completed-remove")
+            self.know(song, in: playerService, saved: true, add: "mock-add", remove: "mock-remove")
             await playerService.playQueue([song], startingAt: 0)
             self.mockClient.songResponses[song.videoId] = song
             playerService.library.toggleLibraryStatus()
@@ -232,16 +218,10 @@ extension LibraryMutationSerialTests {
         @Test("Failed saves preserve known upcoming queue metadata when the clicked row lacks it")
         func addToLibraryFailurePreservesKnownQueueState() async {
             let playerService = self.makeLibraryPlayer()
-            let current = Song(
-                id: "queue-current", title: "Current", artists: [], videoId: "queue-current",
-                libraryMembership: .notSaved,
-                feedbackTokens: FeedbackTokens(add: "current-add", remove: "current-remove")
-            )
-            let saved = Song(
-                id: "queue-saved", title: "Saved", artists: [], videoId: "queue-saved",
-                libraryMembership: .saved,
-                feedbackTokens: FeedbackTokens(add: "saved-add", remove: "saved-remove")
-            )
+            let current = Song(id: "queue-current", title: "Current", artists: [], videoId: "queue-current")
+            self.know(current, in: playerService, saved: false, add: "current-add", remove: "current-remove")
+            let saved = Song(id: "queue-saved", title: "Saved", artists: [], videoId: "queue-saved")
+            self.know(saved, in: playerService, saved: true, add: "saved-add", remove: "saved-remove")
             await playerService.playQueue([current, saved], startingAt: 0)
             let row = Song(id: saved.id, title: saved.title, artists: [], videoId: saved.videoId)
             self.mockClient.shouldThrowError = URLError(.notConnectedToInternet)
@@ -249,19 +229,15 @@ extension LibraryMutationSerialTests {
             await playerService.library.addToLibrary(song: row).value
 
             #expect(!self.mockClient.editSongLibraryStatusCalled)
-            #expect(playerService.queue[1].libraryMembership == .saved)
-            #expect(playerService.queue[1].feedbackTokens == saved.feedbackTokens)
+            #expect(playerService.songLikeStatusManager.library(for: saved.videoId) == self.mockClient.songLibraryStates[saved.videoId])
             #expect(playerService.currentTrack?.videoId == current.videoId)
         }
 
         @Test("A previous successful save does not suppress saving after an external removal")
         func addToLibraryRespectsExternallyRemovedState() async {
             let playerService = self.makeLibraryPlayer()
-            let song = Song(
-                id: "external-remove", title: "External Remove", artists: [], videoId: "external-remove",
-                libraryMembership: .notSaved,
-                feedbackTokens: FeedbackTokens(add: "mock-add", remove: "mock-remove")
-            )
+            let song = Song(id: "external-remove", title: "External Remove", artists: [], videoId: "external-remove")
+            self.know(song, in: playerService, saved: false, add: "mock-add", remove: "mock-remove")
             self.mockClient.songResponses[song.videoId] = song
 
             await playerService.library.addToLibrary(song: song).value

@@ -33,9 +33,6 @@ final class PlayerService {
     var shuffleMode: ShuffleMode = .off
     var repeatMode: RepeatMode = .off
     var binding: MusicWebBinding = .idle
-    var currentTrackLikeStatus: LikeStatus = .indifferent
-    var currentTrackInLibrary = false
-    var currentTrackFeedbackTokens: FeedbackTokens?
     var isMiniPlayerVisible = false
     var isMiniPlayerMiniaturized = false
     var miniPlayerMode: MiniPlayerMode = .auxiliary
@@ -85,8 +82,15 @@ final class PlayerService {
 
     init() {
         self.session.loadPreferences()
-        self.library.observeLikeCache()
         self.loadMockStateIfNeeded()
+    }
+
+    var currentTrackLikeStatus: LikeStatus {
+        self.currentTrack.flatMap(self.songLikeStatusManager.status(for:)) ?? .indifferent
+    }
+
+    var currentTrackInLibrary: Bool {
+        self.currentTrack.flatMap { self.songLikeStatusManager.library(for: $0.videoId) }?.isSaved ?? false
     }
 
     var isPlaying: Bool {

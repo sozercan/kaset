@@ -192,20 +192,15 @@ final class MusicQueueEditor {
 
     private func snapshot() -> Snapshot {
         let player = self.player
-        var queue = player.playbackQueue
-        queue.mapSongs(QueueSongMetadata.strippingAccountMetadata)
         let owner: Snapshot.Owner = if let id = player.queueEntryIDOwningCurrentPlayback {
             .entry(id, progress: player.progress, duration: player.duration)
         } else if let track = player.currentTrack {
-            .detached(
-                QueueSongMetadata.strippingAccountMetadata(track), episode: player.currentEpisode,
-                progress: player.progress, duration: player.duration
-            )
+            .detached(track, episode: player.currentEpisode, progress: player.progress, duration: player.duration)
         } else {
             .none
         }
         return Snapshot(
-            queue: queue, shuffleMode: player.shuffleMode, mix: player.queueLoader.mix, owner: owner,
+            queue: player.playbackQueue, shuffleMode: player.shuffleMode, mix: player.queueLoader.mix, owner: owner,
             resumes: player.binding.wantsPlayback, ended: player.state == .ended
         )
     }

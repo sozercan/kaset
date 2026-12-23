@@ -11,7 +11,7 @@ struct HomeItemShelfViewTests {
         let authService = AuthService(webKitManager: MockWebKitManager())
         authService.signIn(sapisid: "mock-token")
         let id = UUID().uuidString
-        var song = Song(id: id, title: "Track", artists: [], videoId: id, likeStatus: .indifferent)
+        let song = Song(id: id, title: "Track", artists: [], videoId: id)
         let shelf = HomeItemShelfView(contentInset: 20)
         defer { shelf.removeObservers() }
         shelf.apply(Self.configuration(items: [.song(song)], authService: authService))
@@ -19,7 +19,7 @@ struct HomeItemShelfViewTests {
         #expect(cell.likeButtonFrame == nil)
 
         for status in [LikeStatus.like, .indifferent] {
-            song.likeStatus = status
+            SongLikeStatusManager.shared.setStatus(status, for: id)
             shelf.apply(Self.configuration(items: [.song(song)], authService: authService))
             #expect(shelf.cells.first === cell)
             #expect((cell.likeButtonFrame != nil) == (status == .like))

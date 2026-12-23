@@ -224,9 +224,9 @@ final class MockUITestYTMusicClient: YTMusicClientProtocol {
         return .unavailable
     }
 
-    func getSong(videoId: String) async throws -> Song {
+    func getSong(videoId: String) async throws -> SongDetails {
         await Self.pause()
-        return Song(id: videoId, title: "Mock Song", artists: [.text("Mock Artist")], videoId: videoId)
+        return SongDetails(song: Song(id: videoId, title: "Mock Song", artists: [.text("Mock Artist")], videoId: videoId))
     }
 
     func getRadioQueue(videoId: String) async throws -> [Song] {

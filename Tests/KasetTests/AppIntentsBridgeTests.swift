@@ -77,7 +77,7 @@ struct AppIntentsBridgeTests {
         let client = MockYTMusicClient()
         let player = AppIntentsHarness.signedInPlayer(client: client)
         player.currentTrack = TestFixtures.makeSong(id: "liked-track")
-        player.currentTrackLikeStatus = .like
+        player.songLikeStatusManager.setStatus(.like, for: "liked-track")
         let bridge = AppIntentsHarness.makeBridge(playerService: player, client: client)
 
         let song = try await bridge.rateCurrentSong(.like)
@@ -92,7 +92,7 @@ struct AppIntentsBridgeTests {
         let client = MockYTMusicClient()
         let player = AppIntentsHarness.signedInPlayer(client: client)
         player.currentTrack = TestFixtures.makeSong(id: "rated-track")
-        player.currentTrackLikeStatus = .indifferent
+        player.songLikeStatusManager.setStatus(.indifferent, for: "rated-track")
         let bridge = AppIntentsHarness.makeBridge(playerService: player, client: client)
 
         try await bridge.rateCurrentSong(.like)
@@ -109,7 +109,7 @@ struct AppIntentsBridgeTests {
         client.rateSongErrors = [URLError(.notConnectedToInternet)]
         let player = AppIntentsHarness.signedInPlayer(client: client)
         player.currentTrack = TestFixtures.makeSong(id: "rejected-track", title: "Rejected")
-        player.currentTrackLikeStatus = .indifferent
+        player.songLikeStatusManager.setStatus(.indifferent, for: "rejected-track")
         let bridge = AppIntentsHarness.makeBridge(playerService: player, client: client)
 
         await #expect(throws: AppIntentsError.ratingFailed(title: "Rejected")) {
@@ -125,7 +125,7 @@ struct AppIntentsBridgeTests {
         client.rateSongErrors = [URLError(.notConnectedToInternet), URLError(.notConnectedToInternet)]
         let player = AppIntentsHarness.signedInPlayer(client: client)
         player.currentTrack = TestFixtures.makeSong(id: "pending-track", title: "Pending")
-        player.currentTrackLikeStatus = .indifferent
+        player.songLikeStatusManager.setStatus(.indifferent, for: "pending-track")
         let bridge = AppIntentsHarness.makeBridge(playerService: player, client: client)
 
         player.likeCurrentTrack()

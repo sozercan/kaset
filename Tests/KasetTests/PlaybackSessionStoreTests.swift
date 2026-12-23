@@ -178,25 +178,6 @@ extension PlaybackSessionStoreTests {
         #expect(restored.queue.map(\.videoId) == ["a"])
     }
 
-    @Test("Guest sessions drop account metadata")
-    func guestSessionsStripAccountMetadata() {
-        defer { self.harness.tearDown() }
-        var song = TestFixtures.makeSong(id: "a")
-        song.libraryMembership = .saved
-        song.feedbackTokens = FeedbackTokens(add: "mock-add", remove: "mock-remove")
-        let player = self.harness.player
-        player.playbackQueue = PlaybackQueue(songs: [song])
-        player.currentTrack = song
-        player.playingEntryID = player.queueEntries[0].id
-        player.session.save(owner: .guest)
-
-        let restored = self.harness.restored()
-        restored.session.restore()
-        #expect(restored.session.owner == .guest)
-        #expect(restored.queue.first?.feedbackTokens == nil)
-        #expect(restored.queue.first?.libraryMembership == .unknown)
-    }
-
     @Test("A legacy queue restores and a corrupt session falls back to it")
     func legacyRestore() throws {
         defer { self.harness.tearDown() }
@@ -342,15 +323,13 @@ extension PlaybackSessionStoreTests {
         #expect(!next.session.restore())
     }
 
-    @Test("Replaying a queue entry does not write its stale like status into the shared cache")
+    @Test("Replaying a queue entry keeps the current like status")
     func replayKeepsLikeCache() async {
         defer { self.harness.tearDown() }
-        let likes = SongLikeStatusManager()
         let player = self.harness.player
-        player.setSongLikeStatusManager(likes)
-        var song = TestFixtures.makeSong(id: "a")
-        song.likeStatus = .like
-        await player.playQueue([song] + PlayerHarness.songs("b"), startingAt: 0)
+        let likes = player.songLikeStatusManager
+        likes.setStatus(.like, for: "a")
+        await player.playQueue(PlayerHarness.songs("a", "b"), startingAt: 0)
         likes.setStatus(.indifferent, for: "a")
 
         await player.playFromQueue(at: 0)
@@ -359,13 +338,11 @@ extension PlaybackSessionStoreTests {
         #expect(player.currentTrackLikeStatus == .indifferent)
     }
 
-    @Test("Switching accounts reloads the playing track without account metadata")
+    @Test("Switching accounts reloads the playing track")
     func identitySwitchReloads() async {
         defer { self.harness.tearDown() }
-        var song = TestFixtures.makeSong(id: "a")
-        song.feedbackTokens = FeedbackTokens(add: "mock-add", remove: "mock-remove")
         let player = self.harness.player
-        await player.playQueue([song], startingAt: 0)
+        await player.playQueue(PlayerHarness.songs("a"), startingAt: 0)
         self.harness.confirm(progress: 12)
         let token = self.harness.load?.token
         let intent = player.currentMusicPlaybackIntent
@@ -373,7 +350,6 @@ extension PlaybackSessionStoreTests {
         player.session.enterBrowserSession()
 
         #expect(!player.acceptsMusicPlaybackIntent(intent))
-        #expect(player.currentTrack?.feedbackTokens == nil)
         #expect(self.harness.load?.token != token)
         #expect(self.harness.load?.startAt == 12)
     }

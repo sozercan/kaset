@@ -28,10 +28,8 @@ struct PersistedPlaybackSession: Codable, Hashable {
         owner: QueueOwner,
         shuffleMode: MusicShuffleMode
     ) {
-        let strip = owner == .guest
-        let songs: ([QueueEntry]) -> [Song] = { entries in entries.map { strip ? QueueSongMetadata.strippingAccountMetadata($0.song) : $0.song } }
         let index = currentID.flatMap(queue.index(of:)) ?? queue.currentIndex
-        self.queue = songs(queue.entries)
+        self.queue = queue.entries.map(\.song)
         self.entrySources = queue.entries.map(\.source)
         self.currentIndex = index
         self.currentVideoId = currentVideoId ?? queue.entries[safe: index]?.song.videoId
@@ -40,7 +38,7 @@ struct PersistedPlaybackSession: Codable, Hashable {
         self.owner = owner
         self.shuffleMode = shuffleMode
         guard case let .shuffled(original) = queue.order else { return }
-        self.preShuffleQueue = songs(original)
+        self.preShuffleQueue = original.map(\.song)
         self.preShuffleEntrySources = original.map(\.source)
         self.preShuffleActiveIndex = currentID.flatMap { id in original.firstIndex { $0.id == id } }
         let indices = Dictionary(queue.entries.enumerated().map { ($1.id, $0) }) { first, _ in first }
@@ -64,7 +62,7 @@ struct PersistedPlaybackSession: Codable, Hashable {
     }
 
     func restoredQueue() -> PlaybackQueue? {
-        let songs = self.owner == .guest ? self.queue.map(QueueSongMetadata.strippingAccountMetadata) : self.queue
+        let songs = self.queue
         guard !songs.isEmpty else { return nil }
         let sources = self.entrySources.count == songs.count ? self.entrySources : []
         let entries = songs.enumerated().map { QueueEntry(song: $1, source: sources[safe: $0] ?? .queued) }

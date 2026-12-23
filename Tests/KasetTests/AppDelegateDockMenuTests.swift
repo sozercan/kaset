@@ -12,14 +12,16 @@ struct AppDelegateDockMenuTests {
 
     private func delegate(signedIn: Bool = true, status: LikeStatus? = nil) -> (AppDelegate, PlayerService) {
         let player = PlayerService()
+        player.setYTMusicClient(MockYTMusicClient())
         if signedIn {
             let auth = AuthService(webKitManager: MockWebKitManager())
             auth.signIn(sapisid: "test-sapisid")
             player.setAuthService(auth)
         }
         if let status {
+            player.setSongLikeStatusManager(SongLikeStatusManager())
             player.currentTrack = TestFixtures.makeSong(id: "v1")
-            player.currentTrackLikeStatus = status
+            player.songLikeStatusManager.setStatus(status, for: "v1")
         }
         let delegate = AppDelegate()
         delegate.playerService = player

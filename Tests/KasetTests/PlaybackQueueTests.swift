@@ -119,10 +119,10 @@ struct PlaybackQueueTests {
         queue.shuffle(rememberingOrder: true)
         queue.mapSongs { song in
             var updated = song
-            updated.libraryMembership = .saved
+            updated.isExplicit = true
             return updated
         }
-        #expect(queue.songs.allSatisfy { $0.libraryMembership == .saved })
-        #expect(queue.naturalOrder.allSatisfy { $0.song.libraryMembership == .saved })
+        #expect(queue.songs.map(\.isExplicit) == [true, true])
+        #expect(queue.naturalOrder.map(\.song.isExplicit) == [true, true])
     }
 }

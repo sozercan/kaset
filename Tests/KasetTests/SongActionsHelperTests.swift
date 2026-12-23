@@ -25,11 +25,9 @@ struct SongActionsHelperTests {
             id: "already-saved",
             title: "Already Saved",
             artists: [],
-            videoId: "already-saved",
-            libraryMembership: .saved,
-            feedbackTokens: FeedbackTokens(add: nil, remove: "mock-token")
+            videoId: "already-saved"
         )
-        self.mockClient.songResponses[song.videoId] = song
+        self.mockClient.songLibraryStates[song.videoId] = SongLibraryState(isSaved: true, tokens: FeedbackTokens(add: nil, remove: "mock-token"))
 
         await playerService.library.addToLibrary(song: song).value
         try? await Task.sleep(for: .milliseconds(25))

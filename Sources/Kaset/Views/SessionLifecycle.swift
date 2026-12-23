@@ -131,7 +131,6 @@ struct SessionLifecycle: ViewModifier {
             }
         }
         self.model.pages.library.activateAccountScope(new)
-        self.player.library.resetTrackStatus()
         self.model.pages.search.clear()
         self.model.activatePodcasts(for: account?.id)
         if isInitialResolution {
@@ -245,12 +244,6 @@ private struct LibrarySync: ViewModifier {
                 try? await Task.sleep(for: .milliseconds(200))
                 guard !Task.isCancelled else { return }
                 await self.services.podcasts.probe(for: self.accounts.currentAccount?.id, using: self.services.client)
-            }
-            .onChange(of: self.likes.lastLikeEventBatch) { _, batch in
-                guard let batch, batch.accountID == self.likes.activeAccountID, let videoId = self.player.currentTrack?.videoId,
-                      let event = batch.events.last(where: { $0.videoId == videoId })
-                else { return }
-                self.player.currentTrackLikeStatus = event.status
             }
             .onChange(of: self.appIntentsLibrary, initial: true) { _, library in
                 library.map(AppIntentsBridge.shared.updateLibrary)

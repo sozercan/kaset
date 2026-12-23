@@ -7,16 +7,18 @@ import Testing
 struct NativePlaybackMetadataTests {
     private let harness = PlayerHarness()
 
+    init() {
+        self.harness.know("a", "b", "atv", "omv", "untyped", "rated")
+    }
+
     private var player: PlayerService {
         self.harness.player
     }
 
-    private static func song(_ id: String, type: MusicVideoType?, hasVideo: Bool = false, likeStatus: LikeStatus? = .indifferent) -> Song {
+    private static func song(_ id: String, type: MusicVideoType?, hasVideo: Bool = false) -> Song {
         var song = TestFixtures.makeSong(id: id, duration: 200)
         song.musicVideoType = type
         song.videoAvailability = VideoAvailability(hasVideo)
-        song.likeStatus = likeStatus
-        song.feedbackTokens = FeedbackTokens(add: "add-\(id)", remove: "remove-\(id)")
         return song
     }
 
@@ -50,7 +52,7 @@ struct NativePlaybackMetadataTests {
     @Test("Page state updates do not change like status or video availability")
     func stateUpdatesIgnoreScrapedMetadata() async {
         defer { self.harness.tearDown() }
-        await self.player.playQueue([Self.song("a", type: .atv, likeStatus: .indifferent)], startingAt: 0)
+        await self.player.playQueue([Self.song("a", type: .atv)], startingAt: 0)
         self.harness.send([
             "type": "STATE_UPDATE", "videoId": "a", "isPlaying": true, "progress": 1, "duration": 200,
             "hasReadyMedia": true, "likeStatus": "LIKE", "hasVideo": true,
@@ -95,8 +97,10 @@ struct NativePlaybackMetadataTests {
     @Test("A track with feedback tokens but no known like status fetches it once")
     func missingLikeStatusIsFetched() async {
         defer { self.harness.tearDown() }
-        self.harness.client.playback.songResponses["unrated"] = Self.song("unrated", type: .atv, likeStatus: .like)
-        await self.player.playQueue([Self.song("unrated", type: .atv, likeStatus: nil), Self.song("rated", type: .atv)], startingAt: 0)
+        self.harness.know("unrated", status: nil)
+        self.harness.client.playback.songResponses["unrated"] = Self.song("unrated", type: .atv)
+        self.harness.client.playback.songLikeStatuses["unrated"] = .like
+        await self.player.playQueue([Self.song("unrated", type: .atv), Self.song("rated", type: .atv)], startingAt: 0)
         #expect(await eventually { self.player.currentTrackLikeStatus == .like })
 
         await self.player.next()
@@ -286,22 +290,19 @@ struct NativePlaybackMetadataTests {
     @Test("A gapless handoff to a track without account metadata fetches its like and video state")
     func handoffFetchesMissingMetadata() async {
         defer { self.harness.tearDown() }
-        var fetched = Self.song("b", type: .omv, likeStatus: .like)
-        fetched.title = "Fetched"
-        self.harness.client.playback.songResponses["b"] = fetched
-        var next = TestFixtures.makeSong(id: "b", duration: 200)
+        self.harness.client.playback.songLikeStatuses["c"] = .like
+        self.harness.client.playback.songResponses["c"] = Self.song("c", type: .omv)
+        var next = TestFixtures.makeSong(id: "c", duration: 200)
         next.musicVideoType = nil
         await self.player.playQueue([Self.song("a", type: .atv), next], startingAt: 0)
         self.harness.confirm()
-        self.harness.send([
-            "type": "QUEUE_INJECTION_RESULT", "videoId": "b", "success": true, "reason": "queue-readback-confirmed",
-        ])
+        self.harness.send(["type": "QUEUE_INJECTION_RESULT", "videoId": "c", "success": true, "reason": "queue-readback-confirmed"])
 
         self.harness.end()
-        self.harness.confirm("b", progress: 1)
+        self.harness.confirm("c", progress: 1)
 
-        #expect(self.player.currentTrack?.videoId == "b")
+        #expect(self.player.currentTrack?.videoId == "c")
         #expect(await eventually { self.player.currentTrackLikeStatus == .like && self.player.currentTrackHasVideo })
-        #expect(self.harness.client.playback.getSongVideoIds.contains("b"))
+        #expect(self.harness.client.playback.getSongVideoIds.contains("c"))
     }
 }
