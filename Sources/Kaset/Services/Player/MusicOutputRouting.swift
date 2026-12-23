@@ -54,7 +54,9 @@ extension PlayerService {
         self.isAirPlayConnected = isConnected
         if isConnected, self.nativeAirPlay.resumesOnWebRoute {
             self.nativeAirPlay.resumesOnWebRoute = false
-            self.transport.resume()
+            if self.state != .ended {
+                self.transport.resume()
+            }
         }
     }
 

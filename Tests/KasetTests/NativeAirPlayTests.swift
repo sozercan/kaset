@@ -185,11 +185,15 @@ struct NativeAirPlayTests {
         #expect((self.player.webSync.pendingAirPlayPicker == nil) == playsLocally)
     }
 
-    @Test("Pausing while the web picker is open keeps the song paused")
-    func pauseDuringPicker() async throws {
+    @Test("Pausing or reaching the end while the web picker is open does not resume", arguments: [true, false])
+    func stopDuringPicker(ends: Bool) async throws {
         defer { self.harness.tearDown(removing: self.url) }
         try await self.fallBackFromSpeaker()
-        await self.player.pause()
+        if ends {
+            self.player.transport.markEnded()
+        } else {
+            await self.player.pause()
+        }
         self.player.webSync.handle(.airPlay(isConnected: true))
         #expect(!self.player.binding.wantsPlayback)
         #expect(!self.harness.web.calls.contains(.play))
