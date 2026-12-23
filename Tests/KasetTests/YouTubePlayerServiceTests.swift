@@ -294,7 +294,7 @@ extension YouTubePlayerServiceTests {
         let gate = AsyncGate()
         self.client.beforeWatchNextReturn = { _ in await gate.wait() }
         self.client.watchNextData.related = [self.video("r")]
-        self.sut.play(video: .init(self.video("a")), usesCookieFreeDataStore: true)
+        self.sut.play(video: .init(self.video("a")))
         if interruption == .sourceSwitch || interruption == .musicStarted {
             self.sut.pause()
         }
@@ -309,13 +309,13 @@ extension YouTubePlayerServiceTests {
         case .pageChange: self.sut.playback.update(playbackSample("b"))
         case .returnBeforeConfirmation, .returnAfterConfirmation:
             if interruption == .returnAfterConfirmation {
-                self.sut.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: false, preservingIntent: true)
+                self.sut.reloadForBrowserSession(preservingIntent: true)
             }
             self.sut.playback.update(playbackSample("b"))
             self.sut.playback.update(playbackSample("a"))
         }
         if interruption != .returnAfterConfirmation {
-            self.sut.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: false, preservingIntent: true)
+            self.sut.reloadForBrowserSession(preservingIntent: true)
         }
         await gate.open()
         await skip.value

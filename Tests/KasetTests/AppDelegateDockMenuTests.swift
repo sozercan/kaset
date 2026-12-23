@@ -7,14 +7,14 @@ import Testing
 struct AppDelegateDockMenuTests {
     init() {
         SongLikeStatusManager.shared.clearCache()
-        SongLikeStatusManager.shared.setActiveAccountID(nil)
+        SongLikeStatusManager.shared.setActiveAccountID(Principal.nobody.scopeID)
     }
 
     private func delegate(signedIn: Bool = true, status: LikeStatus? = nil) -> (AppDelegate, PlayerService) {
         let player = PlayerService()
         if signedIn {
             let auth = AuthService(webKitManager: MockWebKitManager())
-            auth.completeLogin(sapisid: "test-sapisid")
+            auth.signIn(sapisid: "test-sapisid")
             player.setAuthService(auth)
         }
         if let status {

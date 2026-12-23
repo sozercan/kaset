@@ -6,21 +6,6 @@ final class YouTubeClient: YouTubeClientProtocol {
     private let searchHistory: YouTubeSearchHistoryClient
     let ask: YouTubeAskClient
 
-    var brandIdProvider: (() -> String?)? {
-        get { self.api.brandIdProvider }
-        set { self.api.brandIdProvider = newValue }
-    }
-
-    var accountCacheIdentityProvider: (() -> String?)? {
-        get { self.api.accountCacheIdentityProvider }
-        set { self.api.accountCacheIdentityProvider = newValue }
-    }
-
-    var askAccountBindingProvider: (() -> YouTubeAskAccountBinding?)? {
-        get { self.ask.accountBindingProvider }
-        set { self.ask.accountBindingProvider = newValue }
-    }
-
     init(
         authService: AuthService,
         webKitManager: WebKitManager = .shared,
@@ -178,7 +163,7 @@ final class YouTubeClient: YouTubeClientProtocol {
         }
     }
 
-    func getSearchHistory() async throws -> [String] {
+    func getSearchHistory() async throws -> [YouTubeSearchQuery] {
         try await self.searchHistory.history()
     }
 

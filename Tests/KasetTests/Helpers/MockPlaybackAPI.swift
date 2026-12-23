@@ -27,7 +27,7 @@ final class MockPlaybackAPI {
     var getMixQueueCallCount = 0
     var getMixQueueContinuationCallCount = 0
     var lyricsResponses: [String: Lyrics] = [:]
-    var accountsListResponse = AccountsListResponse(googleEmail: "test@gmail.com", accounts: [])
+    var accountsListResponse = AccountsListResponse(googleEmail: "test@gmail.com", accounts: [], selectedAccountID: nil)
     var accountsListStartedGate: AsyncGate?
     var accountsListReleaseGate: AsyncGate?
     var fetchAccountsListCallCount = 0

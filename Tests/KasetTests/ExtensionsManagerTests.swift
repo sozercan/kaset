@@ -21,9 +21,9 @@ final class ExtensionsManagerTests {
         let ext = try #require(manager.installed(id: id))
         #expect(ext.name == "Test Extension")
         #expect(!ext.isEnabled)
-        #expect(ext.approvedPermissions == nil)
+        #expect(ext.approval == .needsReview)
         #expect(manager.resolvedURLs().isEmpty)
-        #expect(self.fixture.exists(self.fixture.folder(ext.relativePath).appending(path: "popup/index.html")))
+        #expect(self.fixture.exists(self.fixture.folder(ext.folders[0]).appending(path: "popup/index.html")))
         #expect(self.fixture.manager().extensions == manager.extensions)
     }
 
@@ -71,6 +71,45 @@ final class ExtensionsManagerTests {
         #expect(try JSONDecoder().decode([ManagedExtension].self, from: Data(contentsOf: self.fixture.listURL)).map(\.isEnabled) == [false])
     }
 
+    @Test("A list saved by an earlier version keeps every source, version, pending update, and approval")
+    func earlierListFormat() throws {
+        let permissions = #"{"permissions":["storage"],"websitePatterns":["https://www.youtube.com/*"]}"#
+        let source = #"{"appBundleID":"app.ajay.sponsor.macos","extensionBundleID":"app.ajay.sponsor.macos.extension"}"#
+        let saved = """
+        [{"id":"folder","name":"Folder","isEnabled":true,"relativePath":"folder","approvedPermissions":\(permissions)},
+        {"id":"off","name":"Off","isEnabled":false,"relativePath":"off","approvedPermissions":\(permissions)},
+        {"id":"github","name":"uBlock Origin Lite","isEnabled":true,"relativePath":"github","approvedPermissions":\(permissions),
+        "catalogID":"ublock-origin-lite","version":"1.0","pendingUpdate":{"version":"2.0","relativePath":"pending"}},
+        {"id":"store","name":"SponsorBlock","isEnabled":false,"relativePath":"","catalogID":"sponsorblock","version":"6.1.6","appStoreSource":\(source)}]
+        """
+        for folder in ["folder", "off", "github", "pending"] {
+            try FileManager.default.createDirectory(at: self.fixture.folder(folder), withIntermediateDirectories: true)
+        }
+        try Data(saved.utf8).write(to: self.fixture.listURL)
+        let granted = try JSONDecoder().decode(ExtensionPermissions.self, from: Data(permissions.utf8))
+        let expected = [
+            ManagedExtension(id: "folder", name: "Folder", source: .folder(relativePath: "folder"), approval: .approved(granted, enabled: true)),
+            ManagedExtension(id: "off", name: "Off", source: .folder(relativePath: "off"), approval: .approved(granted, enabled: false)),
+            ManagedExtension(
+                id: "github", name: "uBlock Origin Lite",
+                source: .gitHub(catalogID: "ublock-origin-lite", installed: .init(version: "1.0", relativePath: "github"), pending: .init(version: "2.0", relativePath: "pending")),
+                approval: .approved(granted, enabled: true)
+            ),
+            ManagedExtension(id: "store", name: "SponsorBlock", source: .appStore(self.fixture.entry.appStore, catalogID: "sponsorblock", version: "6.1.6")),
+        ]
+
+        let manager = self.fixture.manager()
+        #expect(manager.extensions == expected)
+        #expect(manager.resolvedURLs().map(\.id) == ["folder", "github"])
+        #expect(self.fixture.managedFolders() == ["folder", "off", "github", "pending"])
+
+        manager.disableExtension(id: "folder")
+        let written = try JSON(data: Data(contentsOf: self.fixture.listURL)).array
+        let original = try JSON(data: Data(saved.utf8)).array
+        #expect(written.count == 4 && written.dropFirst().elementsEqual(original.dropFirst()))
+        #expect(written[0]["isEnabled"].bool == false && written[0]["approvedPermissions"] == original[0]["approvedPermissions"])
+    }
+
     @Test("Approval persists and loads, disabling and missing files stop loading, and unsaved approval leaves it off")
     func approvalLifecycle() async throws {
         let manager = self.fixture.manager()
@@ -79,7 +118,7 @@ final class ExtensionsManagerTests {
 
         try self.fixture.breakSaving()
         await #expect(throws: (any Error).self) { try await manager.approveExtension(review) }
-        #expect(manager.installed(id: id)?.approvedPermissions == nil)
+        #expect(manager.installed(id: id)?.approval == .needsReview)
         try self.fixture.restoreSaving()
 
         try await manager.approveExtension(review)
@@ -158,10 +197,10 @@ final class ExtensionsManagerTests {
         await webKit.loadExtensions(using: relaunched)
         #expect(webKit.loadedExtensionCount == 0)
         #expect(relaunched.installed(id: id)?.isEnabled == false)
-        #expect(relaunched.installed(id: id)?.approvedPermissions == nil)
+        #expect(relaunched.installed(id: id)?.approval == .needsReview)
 
         await #expect(throws: ExtensionError.accessChanged) { try await manager.approveExtension(review) }
-        #expect(manager.installed(id: id)?.approvedPermissions == nil)
+        #expect(manager.installed(id: id)?.approval == .needsReview)
         try await manager.approveExtension(changed)
         #expect(manager.allowsLoading(changed.permissions, id: id))
     }

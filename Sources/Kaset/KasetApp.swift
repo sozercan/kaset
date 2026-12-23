@@ -56,7 +56,7 @@ struct KasetApp: App {
                 self.spaceKeyMonitor.start(isPlaybackCommandEnabled: { self.services.canPlayPause }, onPlayPause: self.services.playPause)
                 AppIntentsBridge.shared.setShowMainWindowHandler { self.showMainWindow() }
             }
-            .task(id: self.services.auth.startupState) { await self.completeStartup() }
+            .task(id: self.services.auth.startupPhase) { await self.completeStartup() }
             .onChange(of: self.settings.contentLanguage) { self.model.rebuildForLanguageChange() }
             .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
             .modifier(PlaybackWindows(
@@ -68,13 +68,11 @@ struct KasetApp: App {
 
     private func completeStartup() async {
         let auth = self.services.auth
-        guard let state = auth.startupState else { return }
-        let didSignOut = auth.didSignOut
-        guard await auth.checkLoginStatusForStartup(expectedState: state), !Task.isCancelled,
-              auth.startupState == state, auth.didSignOut == didSignOut
+        guard let phase = auth.startupPhase, await auth.confirmStartup(from: phase), !Task.isCancelled,
+              auth.startupPhase == phase
         else { return }
         if !self.model.isStartupComplete {
-            self.clearStartupPlayback()
+            self.clearStartupPlayback(for: phase)
             self.model.isStartupComplete = true
             AppIntentsBridge.shared.markStartupComplete()
             self.appDelegate.urlHandler = self.open
@@ -87,17 +85,18 @@ struct KasetApp: App {
         }
     }
 
-    private func clearStartupPlayback() {
+    private func clearStartupPlayback(for phase: AuthPhase) {
         let session = self.services.player.session
-        if self.services.auth.didSignOut {
-            session.clearPlaybackForSignOut()
-            self.services.youtubePlayer.stop()
-        } else if self.services.auth.state.isLoggedIn {
+        switch phase {
+        case .signedIn:
             session.clearGuestPlaybackForAuthenticatedStartup()
-        } else {
+            return
+        case .signedOut(.byUser), .cleanupRequired(.byUser):
+            session.clearPlaybackForSignOut()
+        case .initializing, .restoreUnavailable, .cleanupRequired, .signedOut, .signingIn:
             session.clearPlaybackForGuestStartup()
-            self.services.youtubePlayer.stop()
         }
+        self.services.youtubePlayer.stop()
     }
 
     private func open(_ url: URL) {

@@ -59,8 +59,8 @@ struct YouTubePlayerBar: View {
                 YouTubePlayerBarVideoDetails(
                     usesCompactDetails: usesCompactDetails,
                     chapterPreviewMarker: self.chapterPreviewMarker,
-                    showsLike: self.hasPersonalAccount && self.isVisible(.like),
-                    showsDislike: self.hasPersonalAccount && self.isVisible(.dislike)
+                    showsLike: self.canWrite && self.isVisible(.like),
+                    showsDislike: self.canWrite && self.isVisible(.dislike)
                 ) {
                     self.customizationMenu
                 }
@@ -115,7 +115,7 @@ struct YouTubePlayerBar: View {
     private var optionsSection: some View {
         if self.visibleOptionCount > 0 {
             YouTubePlayerBarOptionButtons(
-                showsWatchLater: self.hasPersonalAccount && self.isVisible(.watchLater),
+                showsWatchLater: self.canWrite && self.isVisible(.watchLater),
                 showsFloatOnTop: self.showsFloatOnTopControl
             )
             .contextMenu {
@@ -147,8 +147,8 @@ struct YouTubePlayerBar: View {
         self.youtubePlayer.isShowingAd || self.youtubePlayer.isLive ? nil : self.youtubePlayer.duration
     }
 
-    private var hasPersonalAccount: Bool {
-        self.authService.hasPersonalAccount
+    private var canWrite: Bool {
+        self.authService.canWrite
     }
 
     private func isVisible(_ control: YouTubePlayerBarControl) -> Bool {
@@ -159,7 +159,7 @@ struct YouTubePlayerBar: View {
         Self.visibleOptionCount(
             hiddenControls: self.settings.hiddenYouTubePlayerBarControls,
             showsFloatOnTopControl: self.showsFloatOnTopControl,
-            showsWatchLaterControl: self.hasPersonalAccount
+            showsWatchLaterControl: self.canWrite
         )
     }
 

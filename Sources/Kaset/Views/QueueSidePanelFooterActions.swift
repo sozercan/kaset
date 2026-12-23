@@ -67,7 +67,7 @@ struct QueueFooterActions: View {
                 ? String(localized: "Saving queue as playlist…")
                 : String(localized: "Save the current queue as a new private playlist."),
             accessibilityLabel: String(localized: "Save to Playlist"),
-            isEnabled: self.authService.hasPersonalAccount && !self.playerService.queue.isEmpty
+            isEnabled: self.authService.canWrite && !self.playerService.queue.isEmpty
                 && !self.isSavingPlaylist && self.playerService.ytMusicClient != nil,
             action: self.promptForPlaylistTitle
         )
@@ -100,7 +100,7 @@ struct QueueFooterActions: View {
 
     private func promptForPlaylistTitle() {
         let songs = self.playerService.queue
-        let owner = self.playerService.library.accountMutationOwner
+        let owner = self.playerService.library.principal
         let alert = Self.alert("Save Queue to Playlist", "Create a private playlist with all \(songs.count) songs from your queue.", buttons: ["Save", "Cancel"])
         let titleField = NSTextField(frame: NSRect(x: 0, y: 0, width: 280, height: 24))
         titleField.placeholderString = "Playlist name"
@@ -121,8 +121,8 @@ struct QueueFooterActions: View {
         }
     }
 
-    private func save(title: String, songs: [Song], owner: MusicAccountMutationOwner) async {
-        guard self.authService.hasPersonalAccount, self.playerService.acceptsAccountMutationOwner(owner), !self.isSavingPlaylist else { return }
+    private func save(title: String, songs: [Song], owner: Principal) async {
+        guard self.authService.canWrite, self.playerService.library.principal == owner, !self.isSavingPlaylist else { return }
         self.isSavingPlaylist = true
         defer { self.isSavingPlaylist = false }
         do {

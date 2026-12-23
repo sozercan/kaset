@@ -9,7 +9,7 @@ final class YouTubeWatchWebView {
     private(set) var coordinator: YouTubeWatchCoordinator?
     private weak var webKitManager: WebKitManager?
     private weak var container: NSView?
-    private var isCookieFree = false
+    private var dataStore = PlaybackDataStore.shared
     private let logger = DiagnosticsLogger.player
 
     static func makeTestInstance(webView: WKWebView? = nil) -> YouTubeWatchWebView {
@@ -22,18 +22,16 @@ final class YouTubeWatchWebView {
     func getWebView(
         webKitManager: WebKitManager,
         playerService: YouTubePlayerService,
-        usesCookieFreeDataStore: Bool = false
+        dataStore: PlaybackDataStore = .shared
     ) -> WKWebView {
-        if let webView, self.coordinator != nil, self.isCookieFree == usesCookieFreeDataStore {
+        if let webView, self.coordinator != nil, self.dataStore == dataStore {
             return webView
         }
         let previousContainer = self.container
         self.tearDown()
         self.logger.info("Creating YouTube watch WebView")
         let coordinator = YouTubeWatchCoordinator(playerService: playerService, webKitManager: webKitManager)
-        let configuration = webKitManager.createWebViewConfiguration(
-            websiteDataStore: usesCookieFreeDataStore ? .nonPersistent() : nil
-        )
+        let configuration = webKitManager.createWebViewConfiguration(websiteDataStore: dataStore.website)
         configuration.userContentController.add(coordinator, name: "youtubePlayer")
         let webView = ScrollForwardingWebView(frame: .zero, configuration: configuration)
         coordinator.installScripts(on: webView)
@@ -44,7 +42,7 @@ final class YouTubeWatchWebView {
             webView.isInspectable = true
         #endif
         webKitManager.registerExtensionHostWebView(webView, role: .youtubeWatch)
-        self.isCookieFree = usesCookieFreeDataStore
+        self.dataStore = dataStore
         self.webKitManager = webKitManager
         self.coordinator = coordinator
         self.webView = webView
@@ -82,8 +80,8 @@ final class YouTubeWatchWebView {
 }
 
 extension YouTubeWatchWebView: YouTubeWatchPlaybackControlling {
-    func prepare(webKitManager: WebKitManager, playerService: YouTubePlayerService, usesCookieFreeDataStore: Bool) {
-        self.getWebView(webKitManager: webKitManager, playerService: playerService, usesCookieFreeDataStore: usesCookieFreeDataStore)
+    func prepare(webKitManager: WebKitManager, playerService: YouTubePlayerService, dataStore: PlaybackDataStore) {
+        self.getWebView(webKitManager: webKitManager, playerService: playerService, dataStore: dataStore)
     }
 
     func load(videoId: String, resumeAt seconds: Double?) {

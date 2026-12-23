@@ -57,8 +57,8 @@ final class FakeMusicWebPlayer: MusicWebPlaying {
         self.calls.append(.tearDown)
     }
 
-    func rebuildForAuthDataStoreChange(usesCookieFreeDataStore: Bool) {
-        self.calls.append(.rebuild(cookieFree: usesCookieFreeDataStore))
+    func rebuild(for dataStore: PlaybackDataStore) {
+        self.calls.append(.rebuild(cookieFree: dataStore == .cookieFree))
     }
 
     func showAirPlayPicker(at _: CGPoint?) {
@@ -103,11 +103,11 @@ struct PlayerHarness {
         case .browser: account = MockUserAccountData.primaryAccount
         case .brand: account = brand
         case .primaryFallback:
-            account = UserAccount.from(name: "Primary", handle: nil, brandId: nil, thumbnailURL: nil, isSelected: false, signinURL: URL(string: "https://example.com/primary"))
+            account = UserAccount.from(name: "Primary", handle: nil, brandId: nil, thumbnailURL: nil, signinURL: URL(string: "https://example.com/primary"))
             UserDefaults.standard.set(brand.id, forKey: "selectedBrandId")
             webKit.switchErrors = [SessionSwitchError.timedOut]
         }
-        self.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: profile == .primaryFallback ? [account, brand] : [account])
+        self.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: profile == .primaryFallback ? [account, brand] : [account], selectedAccountID: profile == .browser ? account.id : nil)
         await accounts.fetchAccounts()
         await accounts.waitForSessionPin()
         #expect(accounts.currentAccount == account)
@@ -122,7 +122,7 @@ struct PlayerHarness {
         let auth = AuthService(webKitManager: webKit)
         await auth.checkLoginStatus()
         let brand = MockUserAccountData.brandAccountWithSigninURL
-        self.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [brand])
+        self.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [brand], selectedAccountID: nil)
         let accounts = AccountService(ytMusicClient: self.client, authService: auth, webKitManager: webKit)
         await accounts.fetchAccounts()
         await accounts.waitForSessionPin()

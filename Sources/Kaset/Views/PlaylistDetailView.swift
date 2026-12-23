@@ -148,7 +148,7 @@ struct PlaylistDetailView: View {
                     subtitle: names.isEmpty ? nil : names.joined(separator: ", "),
                     artists: artists,
                     showsArtists: !(isAlbum && TrackArtistSubtitle.isRedundant(trackArtists: names, albumArtists: albumArtists)),
-                    allowsLikeActions: self.authService.hasPersonalAccount,
+                    allowsLikeActions: self.authService.canWrite,
                     onPlay: play
                 ) {
                     self.trackContextMenu(entry, detail: detail, canRemove: canRemove, play: play)

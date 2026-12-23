@@ -88,16 +88,12 @@ struct FavoritesManagerTests {
         #expect(reloaded.items.map(\.contentId) == ["a-only"])
     }
 
-    @Test("Guest mode defers scope changes and restores the last account scope")
+    @Test("Guest mode has its own empty scope and keeps the account favorites")
     func guestMode() {
         self.manager.add(self.song("a"))
         self.manager.enterGuestMode()
         #expect(self.manager.items.isEmpty)
-        self.manager.setActiveAccountScopeID("scope-b")
         #expect(self.manager.activeScopeID == "guest")
-
-        self.manager.exitGuestMode()
-        #expect(self.manager.activeScopeID == "scope-b")
         self.manager.setActiveAccountScopeID("scope-a")
         #expect(self.manager.items.map(\.contentId) == ["a"])
     }

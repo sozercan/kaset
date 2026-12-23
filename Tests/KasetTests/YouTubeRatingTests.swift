@@ -64,7 +64,7 @@ struct YouTubeRatingTests {
         self.load(.like)
         await self.player.options.toggleWatchLater()
         #expect(self.player.options.watchLater == .saved)
-        self.player.reloadCurrentVideoForIdentitySwitch()
+        self.player.reloadForBrowserSession()
         #expect(self.player.options.rating == nil)
         #expect(self.player.options.watchLater == nil)
         self.load(.neutral)
@@ -74,7 +74,7 @@ struct YouTubeRatingTests {
     @Test("Reloading the same account's page keeps its rating")
     func restorationKeepsState() {
         self.load(.like)
-        self.player.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: false, preservingIntent: true)
+        self.player.reloadForBrowserSession(preservingIntent: true)
         self.player.playback.recoverAfterProcessTermination()
         #expect(self.player.options.rating == .like)
     }

@@ -14,7 +14,6 @@ final class CurrentTrackLibrary {
     }
 
     private unowned let player: PlayerService
-    private var accountSession = UUID()
     private var tails: [String: Task<Bool, Never>] = [:]
     private var latestMutation: [String: PendingMutation] = [:]
     private var confirmed: [String: LibraryState] = [:]
@@ -31,12 +30,12 @@ final class CurrentTrackLibrary {
         track.feedbackTokens == nil || self.manager.status(for: track) == nil || (track.videoAvailability == .unresolved && track.musicVideoType?.hasVideoContent != true)
     }
 
-    var canPerformAccountMutation: Bool {
-        self.player.authService?.hasPersonalAccount ?? false
+    var principal: Principal {
+        self.player.authService?.principal ?? .nobody
     }
 
-    var accountMutationOwner: MusicAccountMutationOwner {
-        MusicAccountMutationOwner(accountID: self.manager.activeAccountID, session: self.accountSession)
+    var canPerformAccountMutation: Bool {
+        self.principal.channel != nil
     }
 
     var hasPendingMutations: Bool {
@@ -71,12 +70,11 @@ final class CurrentTrackLibrary {
         self.player.currentTrackFeedbackTokens = nil
     }
 
-    func resetAccountSession(invalidatesLikeSession: Bool, clearsActiveCache: Bool) {
-        self.accountSession = UUID()
+    func resetAccountSession(clearsLikes: Bool) {
         self.latestMutation.removeAll()
         self.confirmed.removeAll()
-        if invalidatesLikeSession {
-            self.manager.invalidateSession(clearsActiveCache: clearsActiveCache)
+        if clearsLikes {
+            self.manager.clearCache()
         }
     }
 
@@ -139,11 +137,11 @@ final class CurrentTrackLibrary {
         let player = self.player
         guard self.canPerformAccountMutation, player.ytMusicClient != nil else { return nil }
         let key = self.key(song.videoId)
-        let session = self.accountSession
+        let principal = self.principal
         return self.mutate(song.videoId, to: true, baseline: self.knownState(of: song)) { client in
             let prior = self.confirmed[key]
             let fetched = try await client.getSong(videoId: song.videoId)
-            guard session == self.accountSession, self.canPerformAccountMutation else { throw CancellationError() }
+            guard principal == self.principal else { throw CancellationError() }
             if fetched.libraryMembership != .saved || prior?.inLibrary == false {
                 guard let token = fetched.feedbackTokens?.add ?? prior?.tokens?.add else {
                     throw YTMusicError.parseError(message: "Song library token is unavailable")
@@ -177,13 +175,13 @@ final class CurrentTrackLibrary {
         guard let client = player.ytMusicClient else { return nil }
         let accountID = self.manager.activeAccountID
         let ratingRevision = self.manager.ratingRevision(for: videoId, accountID: accountID)
-        let session = self.accountSession
+        let principal = self.principal
         let key = self.key(videoId)
         let mutation = self.latestMutation[key]
         guard let fetched = try? await client.getSong(videoId: videoId),
               self.manager.activeAccountID == accountID, var track = player.currentTrack, track.videoId == videoId
         else { return nil }
-        let libraryIsCurrent = session == self.accountSession && mutation == nil && self.latestMutation[key] == nil
+        let libraryIsCurrent = principal == self.principal && mutation == nil && self.latestMutation[key] == nil
         let likeStatus = self.resolvedLikeStatus(fetched.likeStatus, videoId: videoId, ratingIsCurrent: ratingRevision == self.manager.ratingRevision(for: videoId, accountID: accountID))
         track = QueueSongMetadata.mergingFetched(fetched, into: track, likeStatus: likeStatus, includesLibrary: libraryIsCurrent)
         player.currentTrack = track
@@ -212,11 +210,11 @@ final class CurrentTrackLibrary {
         return fetched
     }
 
-    func saveQueueAsPlaylist(title: String, songs: [Song], owner: MusicAccountMutationOwner) async throws -> Playlist {
+    func saveQueueAsPlaylist(title: String, songs: [Song], owner: Principal) async throws -> Playlist {
         guard let client = self.player.ytMusicClient else { throw YTMusicError.parseError(message: "YouTube Music client is unavailable") }
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { throw YTMusicError.parseError(message: "Playlist name is required") }
-        let isValid = { !Task.isCancelled && self.accountMutationOwner == owner }
+        let isValid = { !Task.isCancelled && self.principal == owner }
         guard isValid() else { throw CancellationError() }
         return try await LibraryMutationActions.withAccountBoundaryTracking {
             let id = try await client.createPlaylist(title: trimmed, description: nil, privacyStatus: .private, videoIds: songs.map(\.videoId))
@@ -239,7 +237,7 @@ final class CurrentTrackLibrary {
 
 private extension CurrentTrackLibrary {
     func key(_ videoId: String) -> String {
-        self.manager.activeAccountID + "\u{0}" + videoId
+        self.principal.scopeID + "\u{0}" + videoId
     }
 
     func resolvedLikeStatus(_ fetched: LikeStatus?, videoId: String, ratingIsCurrent: Bool) -> LikeStatus? {
@@ -257,15 +255,15 @@ private extension CurrentTrackLibrary {
     ) -> Task<Bool, Never> {
         let key = self.key(videoId)
         let id = UUID()
-        let session = self.accountSession
+        let principal = self.principal
         let predecessor = self.tails[key]
         self.latestMutation[key] = PendingMutation(id: id, revert: self.latestMutation[key]?.revert ?? baseline)
         self.applyLibraryState(videoId: videoId, inLibrary: inLibrary, tokens: baseline.tokens)
         let task = Task { [player = self.player] () -> Bool in
             _ = await predecessor?.value
-            guard let client = player.ytMusicClient, session == self.accountSession else { return false }
+            guard let client = player.ytMusicClient, principal == self.principal else { return false }
             let state = try? await request(client)
-            if let state, session == self.accountSession {
+            if let state, principal == self.principal {
                 self.confirmed[key] = state
                 self.latestMutation[key]?.revert = state
             }

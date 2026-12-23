@@ -12,16 +12,24 @@ struct LoginSheet: View {
     @State private var isRecovering = false
     @State private var signOutFailurePresented = false
 
-    private var showsRecovery: Bool {
-        self.authService.isCookieRestoreUnavailable || self.authService.loginCleanupRequired
+    private enum Recovery {
+        case unreadable, cleanup
+    }
+
+    private var recovery: Recovery? {
+        switch self.authService.settled {
+        case .restoreUnavailable: .unreadable
+        case .cleanupRequired: .cleanup
+        case .initializing, .signedOut, .signingIn, .signedIn: nil
+        }
     }
 
     var body: some View {
         VStack(spacing: 0) {
             self.headerView
             Divider()
-            if self.showsRecovery {
-                self.loginRecoveryView
+            if let recovery = self.recovery {
+                self.loginRecoveryView(recovery)
             } else if let attempt = self.preparedAttempt, attempt == self.authService.loginAttemptID {
                 LoginWebView(onNavigationToYouTubeMusic: { self.checkLogin() })
             } else {
@@ -42,21 +50,22 @@ struct LoginSheet: View {
         }
         .onChange(of: self.webKitManager.cookiesDidChange) { _, _ in self.checkLogin() }
         .onChange(of: self.authService.loginAttemptID) { _, attempt in
-            if attempt == nil, self.lastAttempt != nil, !self.showsRecovery, !self.isRecovering {
+            if attempt == nil, self.lastAttempt != nil, self.recovery == nil, !self.isRecovering {
                 self.dismiss()
             }
         }
         .onAppear {
-            if self.authService.needsReauth, !self.authService.loginCleanupRequired {
-                self.authService.startLogin()
+            switch self.authService.phase {
+            case .restoreUnavailable, .signedOut(.sessionLost): self.authService.startLogin()
+            case .initializing, .cleanupRequired, .signedOut, .signingIn, .signedIn: break
             }
         }
         .task(id: self.authService.loginAttemptID) { await self.runLogin() }
         .onDisappear { self.authService.cancelLoginIfNeeded(attempt: self.lastAttempt) }
     }
 
-    private var loginRecoveryView: some View {
-        let isUnavailable = self.authService.isCookieRestoreUnavailable
+    private func loginRecoveryView(_ recovery: Recovery) -> some View {
+        let isUnavailable = recovery == .unreadable
         return VStack(spacing: 16) {
             Image(systemName: "exclamationmark.triangle.fill")
                 .font(.system(size: 32))
@@ -117,7 +126,7 @@ struct LoginSheet: View {
     private func runLogin() async {
         guard let attempt = self.authService.loginAttemptID else { return }
         self.lastAttempt = attempt
-        if self.authService.needsReauth {
+        if self.authService.isSessionInterrupted {
             await self.accountService.prepareForReauthentication()
         }
         guard !Task.isCancelled, await self.authService.prepareLogin(), !Task.isCancelled else { return }
@@ -145,9 +154,9 @@ struct LoginSheet: View {
         Task {
             defer { self.isRecovering = false }
             await self.authService.retryRecovery()
-            if self.authService.state.isLoggedIn {
+            if self.authService.isSignedIn {
                 self.dismiss()
-            } else if !self.showsRecovery {
+            } else if self.recovery == nil {
                 self.authService.startLogin()
             }
         }

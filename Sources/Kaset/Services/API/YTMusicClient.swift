@@ -10,16 +10,6 @@ final class YTMusicClient: YTMusicClientProtocol {
 
     let transport: YTMusicTransport
 
-    var brandIdProvider: (() -> String?)? {
-        get { self.transport.brandIdProvider }
-        set { self.transport.brandIdProvider = newValue }
-    }
-
-    var accountScopeProvider: (() -> String?)? {
-        get { self.transport.accountScopeProvider }
-        set { self.transport.accountScopeProvider = newValue }
-    }
-
     private let cache: APICache
 
     init(

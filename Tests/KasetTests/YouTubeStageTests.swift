@@ -195,13 +195,13 @@ struct YouTubeStageTests {
     func links() {
         self.watch("a")
         self.player.popOutToWindow()
-        YouTubeWatchPlaybackLifecycle.openLink(.init(videoId: "a", startAt: nil), player: self.player, usesCookieFreeDataStore: false)
+        YouTubeWatchPlaybackLifecycle.openLink(.init(videoId: "a", startAt: nil), player: self.player)
         #expect(self.player.surface == .docked(.watchPage(videoId: "a")))
-        YouTubeWatchPlaybackLifecycle.openLink(.init(videoId: "b", startAt: nil), player: self.player, usesCookieFreeDataStore: false)
+        YouTubeWatchPlaybackLifecycle.openLink(.init(videoId: "b", startAt: nil), player: self.player)
         #expect(self.showPage() == ["a", "b"])
 
         self.openShorts("s1")
-        YouTubeWatchPlaybackLifecycle.openLink(.init(videoId: "s1", startAt: 5), player: self.player, usesCookieFreeDataStore: false)
+        YouTubeWatchPlaybackLifecycle.openLink(.init(videoId: "s1", startAt: 5), player: self.player)
         #expect(self.player.surface == .docked(.shorts(videoId: "s1")))
     }
 }

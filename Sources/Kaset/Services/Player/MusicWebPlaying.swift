@@ -13,6 +13,6 @@ protocol MusicWebPlaying: MusicOutput {
     func load(_ load: MusicWebLoad)
     func injectNext(videoId: String, after sourceVideoId: String)
     func tearDown()
-    func rebuildForAuthDataStoreChange(usesCookieFreeDataStore: Bool)
+    func rebuild(for dataStore: PlaybackDataStore)
     func showAirPlayPicker(at screenPoint: CGPoint?)
 }

@@ -110,7 +110,7 @@ struct PlayerBarNowPlaying: View {
     private var ratingButtons: some View {
         let showsLike = !self.settings.hiddenPlayerBarControls.contains(.like)
         let showsDislike = !self.settings.hiddenPlayerBarControls.contains(.dislike)
-        if self.authService.hasPersonalAccount, showsLike || showsDislike {
+        if self.authService.canWrite, showsLike || showsDislike {
             HStack(spacing: 6) {
                 if showsLike {
                     PlayerControlButton(control: .like(self.playerService))

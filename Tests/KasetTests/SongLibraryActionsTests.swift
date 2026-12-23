@@ -23,7 +23,7 @@ extension LibraryMutationSerialTests {
         private func makeLibraryPlayer() -> PlayerService {
             let playerService = PlayerService()
             let authService = AuthService(webKitManager: MockWebKitManager())
-            authService.completeLogin(sapisid: "REDACTED")
+            authService.signIn(sapisid: "REDACTED")
             playerService.setAuthService(authService)
             playerService.setSongLikeStatusManager(SongLikeStatusManager())
             playerService.setYTMusicClient(self.mockClient)
@@ -78,6 +78,7 @@ extension LibraryMutationSerialTests {
 
             let task = playerService.library.addToLibrary(song: song)
             await metadataStarted.wait()
+            playerService.authService?.sessionExpired()
             playerService.session.clearPlaybackForSignOut()
             await releaseMetadata.open()
             await task.value

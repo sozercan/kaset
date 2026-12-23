@@ -142,7 +142,7 @@ final class MockUITestYouTubeClient: YouTubeClientProtocol {
         try Task.checkCancellation()
     }
 
-    func getSearchHistory() async throws -> [String] {
+    func getSearchHistory() async throws -> [YouTubeSearchQuery] {
         []
     }
 
@@ -168,7 +168,7 @@ final class MockUITestYouTubeClient: YouTubeClientProtocol {
     }
 
     private static func binding(_ videoID: String) -> YouTubeAskBinding {
-        YouTubeAskBinding(videoID: videoID, authenticationGeneration: 0, account: YouTubeAskAccountBinding(scopeID: "fixture-scope"), session: UUID())
+        YouTubeAskBinding(videoID: videoID, authenticationGeneration: 0, principal: .nobody, session: UUID())
     }
 
     private static let videos = [

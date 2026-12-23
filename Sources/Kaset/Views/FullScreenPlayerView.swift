@@ -129,7 +129,7 @@ struct FullScreenPlayerView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
 
             if track != nil {
-                if self.authService.hasPersonalAccount {
+                if self.authService.canWrite {
                     PlayerControlButton(control: .like(self.playerService), size: 12)
                 }
                 PlayerMoreMenu(client: self.playerService.ytMusicClient, showsGoToArtist: true) {

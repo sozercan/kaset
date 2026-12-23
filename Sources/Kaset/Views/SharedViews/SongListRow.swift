@@ -40,7 +40,7 @@ struct SongListRow: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     Self.column(self.song.artistsDisplay, width: 150)
                     Self.column(self.song.album?.title ?? "", width: self.density.albumWidth)
-                    LikeButton(song: self.song, isRowHovered: isHovered, allowsActions: self.authService.hasPersonalAccount)
+                    LikeButton(song: self.song, isRowHovered: isHovered, allowsActions: self.authService.canWrite)
                     Text(self.song.durationDisplay)
                         .font(.system(size: 12))
                         .foregroundStyle(.artworkSecondary)

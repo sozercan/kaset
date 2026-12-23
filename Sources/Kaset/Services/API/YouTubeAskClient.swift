@@ -16,7 +16,6 @@ final class YouTubeAskClient {
     private var session = UUID()
     private var consumed: Set<Step> = []
     private var lastMessageMilliseconds: Int64 = 0
-    var accountBindingProvider: (() -> YouTubeAskAccountBinding?)?
 
     init(api: YouTubeAPISession, isEnabled: Bool, now: @escaping () -> Int64 = { Int64(Date().timeIntervalSince1970 * 1000) }) {
         self.api = api
@@ -106,10 +105,10 @@ final class YouTubeAskClient {
     }
 
     func binding(videoID: String) -> YouTubeAskBinding? {
-        guard self.isEnabled, self.api.authService.hasPersonalAccount, let account = self.accountBindingProvider?() else { return nil }
+        guard self.isEnabled, let principal = self.api.authService.verifiedPrincipal, principal.channel?.isPrimary == true else { return nil }
         return YouTubeAskBinding(
             videoID: videoID, authenticationGeneration: self.api.authService.accountIdentityGeneration,
-            account: account, session: self.session
+            principal: principal, session: self.session
         )
     }
 

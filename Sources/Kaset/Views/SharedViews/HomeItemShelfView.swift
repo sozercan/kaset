@@ -169,7 +169,7 @@ final class HomeItemShelfView: NSView {
 
     private func configureCells() {
         let configuration = self.configuration
-        let allowsLikeActions = configuration.environment[AuthService.self]?.hasPersonalAccount == true
+        let allowsLikeActions = configuration.environment[AuthService.self]?.canWrite == true
         for (index, item) in configuration.items.enumerated() {
             let cell = self.cells[index]
             cell.configure(HomeItemCard(

@@ -166,8 +166,8 @@ final class MockYouTubeClient: YouTubeClientProtocol {
         try await self.record("feedback", token, returning: ())
     }
 
-    func getSearchHistory() async throws -> [String] {
-        try await self.record("searchHistory", returning: self.accountSearchHistory)
+    func getSearchHistory() async throws -> [YouTubeSearchQuery] {
+        try await self.record("searchHistory", returning: self.accountSearchHistory.compactMap(YouTubeSearchQuery.init))
     }
 
     func removeSearchHistoryEntry(query: String) async throws {

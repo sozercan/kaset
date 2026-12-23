@@ -77,6 +77,7 @@ struct Sidebar: View {
                 SidebarHeaderIcon(systemImage: "plus")
             }
             .buttonStyle(SidebarPressStyle())
+            .disabled(!self.authService.canWrite)
             .accessibilityLabel(String(localized: "Create Playlist"))
             .help(String(localized: "Create Playlist"))
         }
@@ -84,13 +85,13 @@ struct Sidebar: View {
 
     private func createPlaylist() {
         guard !self.isCreatingPlaylist else { return }
-        let owner = self.playerService.library.accountMutationOwner
+        let owner = self.playerService.library.principal
         SongActionsHelper.presentCreatePlaylistDialog(
             informativeText: "Create a new playlist.",
             request: SongActionsHelper.PlaylistCreationRequest(
                 client: self.model.services.client,
                 videoIds: [],
-                whileValid: { self.playerService.acceptsAccountMutationOwner(owner) }
+                whileValid: { self.playerService.library.principal == owner }
             ),
             onWillCreate: {
                 guard !self.isCreatingPlaylist else { return false }
@@ -99,7 +100,7 @@ struct Sidebar: View {
             },
             completion: { result in
                 self.isCreatingPlaylist = false
-                guard self.playerService.acceptsAccountMutationOwner(owner) else { return }
+                guard self.playerService.library.principal == owner else { return }
                 switch result {
                 case let .success(playlist):
                     let item = SidebarPinnedItem.from(playlist)

@@ -64,7 +64,7 @@ struct ArtistHeaderView: View {
                 }
                 .artworkButton()
             }
-            if self.detail.channelId != nil, self.authService.hasPersonalAccount {
+            if self.detail.channelId != nil, self.authService.canWrite {
                 self.subscribeButton
                     .disabled(self.viewModel.isSubscribing)
             }

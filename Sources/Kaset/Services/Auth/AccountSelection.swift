@@ -9,12 +9,16 @@ struct AccountSelection {
     }
 
     private static let savedAccountKey = "selectedBrandId"
+    private static let lastAccountKey = "localData.lastAccountID"
 
     private var snapshot = Snapshot.unresolved
     private var scopes: AccountScopes
+    private var reportedAccountID: String?
+    var browserIdentity = BrowserIdentity.unconfirmed
 
     init(defaults: UserDefaults?) {
-        self.scopes = AccountScopes(defaults: defaults)
+        let standard: UserDefaults? = UITestConfig.isUITestMode || UITestConfig.isRunningUnitTests ? nil : .standard
+        self.scopes = AccountScopes(defaults: defaults ?? standard)
     }
 
     var accounts: [UserAccount] {
@@ -35,10 +39,6 @@ struct AccountSelection {
 
     var hasBrandAccounts: Bool {
         self.accounts.count > 1
-    }
-
-    var currentBrandId: String? {
-        self.currentAccount?.brandId
     }
 
     var loadedIdentity: UInt64? {
@@ -65,8 +65,67 @@ struct AccountSelection {
         self.scopes.favoritesScopeID(for: self.currentAccount?.id)
     }
 
+    var ownerID: String? {
+        self.scopes.provenOwnerID
+    }
+
+    func publish(to auth: AuthService) {
+        auth.publish(self.published)
+        let principal = auth.principal
+        SongLikeStatusManager.shared.setActiveAccountID(principal.scopeID)
+        if auth.settled.isGuestModeEnabled {
+            FavoritesManager.shared.enterGuestMode()
+        } else {
+            let channelID = principal.channel?.id
+            FavoritesManager.shared.setActiveAccountScopeID(channelID == nil ? nil : self.currentFavoritesScopeID, legacyAccountID: channelID)
+        }
+        self.activateLocalData(for: auth)
+    }
+
+    private func activateLocalData(for auth: AuthService) {
+        let owner = self.localDataOwner(for: auth)
+        let unowned = self.scopes.unownedLocalData
+        let adopts = switch owner {
+        case .unknown: false
+        case .guest: unowned.belongsToGuest && auth.sapisid == nil
+        case .channel: auth.principal.channel?.ownerID.map(unowned.belongsToUser) ?? false
+        }
+        SidebarPinnedItemsManager.shared.activate(owner, adoptsUnowned: adopts && owner != .guest)
+        YouTubeSearchHistoryStore.shared.activate(owner, adoptsUnowned: adopts)
+        if let accountID = auth.principal.channel?.id {
+            UserDefaults.standard.set(accountID, forKey: Self.lastAccountKey)
+        }
+    }
+
+    private func localDataOwner(for auth: AuthService) -> LocalDataOwner {
+        switch auth.settled {
+        case .initializing, .signingIn, .restoreUnavailable, .cleanupRequired(.sessionLost), .signedOut(.sessionLost):
+            return .unknown
+        case .cleanupRequired, .signedOut, .signedIn(_, guest: true):
+            return .guest
+        case let .signedIn(sapisid, _):
+            let accountID = self.currentAccount?.id ?? UserDefaults.standard.string(forKey: Self.lastAccountKey)
+            let ownerID = self.currentAccount == nil ? self.ownerID(signedInWith: sapisid) : self.ownerID
+            guard let accountID, let ownerID else { return .unknown }
+            return .channel(FavoritesManager.accountScopeID(ownerID: ownerID, accountID: accountID))
+        }
+    }
+
+    private var published: ChannelSelection {
+        guard let account = self.currentAccount, let scopeID = self.currentAccountScopeID else {
+            return self.accountResolutionFailed ? .failed : .unresolved
+        }
+        let channel = Channel(id: account.id, brandID: account.brandId, scopeID: scopeID, ownerID: self.ownerID)
+        return .selected(channel, self.browserIdentity)
+    }
+
+    func ownerID(signedInWith sapisid: String?) -> String? {
+        self.scopes.ownerID(signedInWith: sapisid)
+    }
+
     static func forgetSavedAccount() {
         UserDefaults.standard.removeObject(forKey: self.savedAccountKey)
+        UserDefaults.standard.removeObject(forKey: self.lastAccountKey)
     }
 
     func preferredAccount(in response: AccountsListResponse, verifiedID: String? = nil) -> UserAccount? {
@@ -77,16 +136,27 @@ struct AccountSelection {
             ?? response.accounts.first
     }
 
+    func fallbackAccount(in response: AccountsListResponse) -> UserAccount? {
+        let preferred = self.preferredAccount(in: response)
+        return preferred != nil && preferred?.id == response.selectedAccountID ? preferred : response.accounts.first(where: \.isPrimary) ?? preferred
+    }
+
     func requiresBoundary(for response: AccountsListResponse, sapisid: String?, next: UserAccount?) -> Bool {
         self.scopes.requiresBoundary(response: response, sapisid: sapisid, currentAccountID: self.currentAccount?.id, nextAccountID: next?.id)
     }
 
-    @discardableResult
-    mutating func load(_ response: AccountsListResponse, identity: UInt64, sapisid: String?) -> Bool {
-        let previousOwner = self.scopes.lastEmailAliasID
+    mutating func load(_ response: AccountsListResponse, identity: UInt64, sapisid: String?, selecting account: UserAccount?) {
         self.scopes.update(from: response, sapisid: sapisid)
-        self.snapshot = .loaded(identity: identity, accounts: response.accounts, current: nil)
-        return previousOwner != nil && previousOwner != self.scopes.lastEmailAliasID
+        self.record(response)
+        self.snapshot = .loaded(identity: identity, accounts: response.accounts, current: account)
+    }
+
+    mutating func record(_ response: AccountsListResponse) {
+        self.reportedAccountID = response.selectedAccountID
+    }
+
+    func isReported(_ account: UserAccount?) -> Bool {
+        account != nil && account?.id == self.reportedAccountID
     }
 
     mutating func markFailed() {
@@ -95,15 +165,9 @@ struct AccountSelection {
         }
     }
 
-    mutating func select(_ account: UserAccount?, isGuest: Bool, persists: Bool) {
+    mutating func select(_ account: UserAccount?, persists: Bool) {
         if case let .loaded(identity, accounts, _) = self.snapshot {
             self.snapshot = .loaded(identity: identity, accounts: accounts, current: account)
-        }
-        SongLikeStatusManager.shared.setActiveAccountID(isGuest ? SongLikeStatusManager.guestAccountID : account?.id)
-        if isGuest {
-            FavoritesManager.shared.setDeferredAccountScopeID(self.currentFavoritesScopeID, legacyAccountID: account?.id)
-        } else {
-            FavoritesManager.shared.setActiveAccountScopeID(self.currentFavoritesScopeID, legacyAccountID: account?.id)
         }
         if persists, let account {
             UserDefaults.standard.set(account.id, forKey: Self.savedAccountKey)
@@ -112,9 +176,8 @@ struct AccountSelection {
 
     mutating func reset() {
         self.snapshot = .unresolved
+        self.reportedAccountID = nil
+        self.browserIdentity = .unconfirmed
         self.scopes.reset()
-        SongLikeStatusManager.shared.clearCache()
-        SongLikeStatusManager.shared.setActiveAccountID(nil)
-        FavoritesManager.shared.setActiveAccountScopeID(nil)
     }
 }

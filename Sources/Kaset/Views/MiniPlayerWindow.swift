@@ -219,8 +219,10 @@ struct MiniPlayerWindow: View {
     private var trackActions: some View {
         if self.authService.hasPersonalAccount {
             HStack(spacing: 6) {
-                PlayerControlButton(control: .like(self.playerService), size: 12)
-                    .accessibilityIdentifier(AccessibilityID.MiniPlayer.likeButton)
+                if self.authService.canWrite {
+                    PlayerControlButton(control: .like(self.playerService), size: 12)
+                        .accessibilityIdentifier(AccessibilityID.MiniPlayer.likeButton)
+                }
                 PlayerMoreMenu(client: self.client)
             }
             .environment(\.playerControlStyle, .flatFilled)

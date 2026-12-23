@@ -188,11 +188,11 @@ extension PlaybackSessionStoreTests {
         player.playbackQueue = PlaybackQueue(songs: [song])
         player.currentTrack = song
         player.playingEntryID = player.queueEntries[0].id
-        player.session.save(ownerScope: PersistedPlaybackSession.guestScope)
+        player.session.save(owner: .guest)
 
         let restored = self.harness.restored()
         restored.session.restore()
-        #expect(restored.session.restoredOwnerScope == PersistedPlaybackSession.guestScope)
+        #expect(restored.session.owner == .guest)
         #expect(restored.queue.first?.feedbackTokens == nil)
         #expect(restored.queue.first?.libraryMembership == .unknown)
     }
@@ -229,8 +229,7 @@ extension PlaybackSessionStoreTests {
         video.play(video: .init(MockYouTubeClient.makeVideo()))
         video.watchRequest = .init(videoId: "pending", startAt: nil)
         auth.sessionExpired()
-        try #require(player.session.usesCookieFreeDataStore && self.harness.load?.token != initial?.token)
-        try self.harness.confirm(progress: #require(self.harness.load?.startAt))
+        try #require(player.usesCookieFreeDataStore && self.harness.load?.token == initial?.token)
         #expect(player.progress == 24)
         webKit.invalidateResult = false
         #expect(await auth.signOut() == false)
@@ -244,7 +243,7 @@ extension PlaybackSessionStoreTests {
         webKit.invalidateResult = true
         webKit.clearAllDataResult = false
         #expect(await auth.signOut() == false)
-        #expect(auth.loginCleanupRequired)
+        #expect(auth.phase == .cleanupRequired(.byUser))
         #expect(video.currentVideo == nil)
         #expect(video.watchRequest == nil)
         #expect(player.queue.isEmpty)
@@ -277,7 +276,7 @@ extension PlaybackSessionStoreTests {
         #expect(player.currentTrack?.videoId == "a")
     }
 
-    @Test("Login and failed cleanup change playback stores without a window", arguments: [false, true])
+    @Test("Login moves playback to the shared store, and a failed cleanup leaves it cookie-free", arguments: [false, true])
     func playbackDataStore(cleanupFails: Bool) async throws {
         defer { self.harness.tearDown() }
         let webKit = MockWebKitManager()
@@ -292,7 +291,7 @@ extension PlaybackSessionStoreTests {
         AppServices.bindPlayback(auth: auth, accounts: accounts, player: self.harness.player, youtubePlayer: video)
         await self.harness.player.playQueue(PlayerHarness.songs("a"), startingAt: 0)
         self.harness.confirm()
-        video.play(video: .init(MockYouTubeClient.makeVideo(videoId: "v")), usesCookieFreeDataStore: auth.shouldUseCookieFreePlaybackDataStore)
+        video.play(video: .init(MockYouTubeClient.makeVideo(videoId: "v")))
         video.playback.update(playbackSample("v"))
         video.pause()
         auth.startLogin()
@@ -301,17 +300,17 @@ extension PlaybackSessionStoreTests {
             webKit.cancelLoginResult = false
             webKit.clearAllDataResult = false
             auth.cancelLoginIfNeeded()
-            try #require(await eventually { auth.loginCleanupRequired })
+            try #require(await eventually { auth.phase == .cleanupRequired(.sessionLost) })
         } else {
-            self.harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [MockUserAccountData.primaryAccount])
+            self.harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [MockUserAccountData.primaryAccount], selectedAccountID: "primary")
             await auth.completeLoginIfReady()
-            try #require(await eventually { accounts.currentAccount != nil && !video.usesCookieFreeDataStore })
+            try #require(await eventually { accounts.currentAccount != nil && auth.playbackDataStore == .shared })
         }
-        #expect(self.harness.web.calls.contains(.rebuild(cookieFree: cleanupFails)))
-        #expect(video.playback.phase == .deferred)
-        #expect(controller.cookieFreeStores == [!cleanupFails, cleanupFails])
+        #expect(self.harness.web.calls.contains(.rebuild(cookieFree: false)) == !cleanupFails)
+        #expect(controller.cookieFreeStores == (cleanupFails ? [true] : [true, false]))
+        #expect((video.playback.phase == .deferred) == !cleanupFails)
         video.resume()
-        #expect(controller.loads.last?.resumeAt == 10)
+        #expect(controller.loads.last?.resumeAt == (cleanupFails ? nil : 10))
     }
 
     @Test("Startup clears a restored session owned by the other account boundary", arguments: [false, true])
@@ -319,7 +318,7 @@ extension PlaybackSessionStoreTests {
         defer { self.harness.tearDown() }
         let player = self.harness.player
         await player.playQueue(PlayerHarness.songs("a", "b"), startingAt: 0)
-        player.session.save(ownerScope: guestOwned ? PersistedPlaybackSession.guestScope : PersistedPlaybackSession.authenticatedScope)
+        player.session.save(owner: guestOwned ? .guest : .signedIn)
 
         let kept = self.harness.restored()
         #expect(kept.session.restore())
@@ -371,7 +370,7 @@ extension PlaybackSessionStoreTests {
         let token = self.harness.load?.token
         let intent = player.currentMusicPlaybackIntent
 
-        player.session.reloadCurrentTrackForIdentitySwitch()
+        player.session.enterBrowserSession()
 
         #expect(!player.acceptsMusicPlaybackIntent(intent))
         #expect(player.currentTrack?.feedbackTokens == nil)

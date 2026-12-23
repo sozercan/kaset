@@ -22,8 +22,8 @@ final class ExtensionCatalogUpdaterTests {
         let ext = try #require(manager.extensions.first)
         #expect(manager.extensions.count == 1)
         #expect([ext.name, ext.catalogID, ext.version] == ["SponsorBlock", ExtensionCatalog.sponsorBlockID, "6.1.7"])
-        #expect(!ext.isEnabled && ext.approvedPermissions == nil)
-        #expect(self.fixture.exists(self.fixture.folder(ext.relativePath).appending(path: "manifest.json")))
+        #expect(ext.approval == .needsReview)
+        #expect(self.fixture.exists(self.fixture.folder(ext.folders[0]).appending(path: "manifest.json")))
         #expect(await self.fixture.releases.downloadCount == 1)
     }
 
@@ -120,9 +120,29 @@ final class ExtensionCatalogUpdaterTests {
 
         try await app.updater.checkForUpdates()
         let ext = try #require(app.manager.extensions.first)
-        #expect(ext.version == "6.1.7" && ext.pendingUpdate == nil && ext.approvedPermissions != nil)
+        #expect(ext.version == "6.1.7" && ext.pendingUpdate == nil && ext.approval != .needsReview)
         #expect(app.manager.updatedThisSession == [app.id])
         #expect(await self.fixture.releases.downloadCount == 0)
+    }
+
+    @Test("An App Store update that changes access asks for a review instead of only turning off")
+    func appStoreAccessChangeNeedsReview() async throws {
+        let app = try await self.fixture.installAppStoreCopy()
+        let resources = try #require(app.resources)
+        #expect(app.manager.installed(id: app.id)?.approval.title == "Enabled")
+        app.manager.disableExtension(id: app.id)
+        #expect(app.manager.installed(id: app.id)?.approval.title == "Disabled")
+        try await app.manager.approveExtension(app.manager.permissionReview(id: app.id))
+        try self.fixture.editManifest(in: resources) { $0["permissions"] = ["storage", "cookies"] }
+
+        let relaunched = self.fixture.manager()
+        let changed = try await relaunched.permissionReview(id: app.id)
+        #expect(!relaunched.allowsLoading(changed.permissions, id: app.id))
+        #expect(relaunched.installed(id: app.id)?.approval.title == "Review Required")
+        #expect(self.fixture.manager().installed(id: app.id)?.approval == .needsReview)
+
+        try await relaunched.approveExtension(changed)
+        #expect(relaunched.installed(id: app.id)?.approval == .approved(changed.permissions, enabled: true))
     }
 
     @Test("A deleted App Store app is reported and not loaded, and the entry is kept")
@@ -139,15 +159,15 @@ final class ExtensionCatalogUpdaterTests {
     @Test("An update with unchanged access applies, keeps approval, and removes the old copy on the next launch")
     func compatibleUpdateApplies() async throws {
         let app = try await self.fixture.installApproved()
-        let oldPath = try #require(app.manager.extensions.first?.relativePath)
+        let oldPath = try #require(app.manager.extensions.first?.folders.first)
         try await self.fixture.publish("1.1")
         #expect(try await app.updater.checkForUpdates())
 
         let ext = try #require(app.manager.extensions.first)
-        #expect(ext.version == "1.1" && ext.relativePath != oldPath && ext.isEnabled && ext.approvedPermissions != nil && ext.pendingUpdate == nil)
+        #expect(ext.version == "1.1" && ext.folders[0] != oldPath && ext.isEnabled && ext.approval != .needsReview && ext.pendingUpdate == nil)
         #expect(app.manager.updatedThisSession == [app.id])
         #expect(self.fixture.exists(self.fixture.folder(oldPath)))
-        #expect(self.fixture.manager().resolvedURLs().map(\.url.lastPathComponent) == [ext.relativePath])
+        #expect(self.fixture.manager().resolvedURLs().map(\.url.lastPathComponent) == [ext.folders[0]])
         #expect(!self.fixture.exists(self.fixture.folder(oldPath)))
     }
 
@@ -174,8 +194,8 @@ final class ExtensionCatalogUpdaterTests {
         try await app.updater.checkForUpdates()
 
         let waiting = try #require(app.manager.extensions.first)
-        #expect(waiting.relativePath == before.relativePath && waiting.version == "1.0" && waiting.isEnabled)
-        #expect(waiting.approvedPermissions == before.approvedPermissions)
+        #expect(waiting.folders[0] == before.folders[0] && waiting.version == "1.0" && waiting.isEnabled)
+        #expect(waiting.approval == before.approval)
         let pendingPath = try #require(waiting.pendingUpdate?.relativePath)
         #expect(self.fixture.manager().extensions.first?.pendingUpdate?.relativePath == pendingPath)
         #expect(self.fixture.exists(self.fixture.folder(pendingPath)))
@@ -184,7 +204,7 @@ final class ExtensionCatalogUpdaterTests {
         #expect(review.updateVersion == "2.0" && review.permissions.permissions.contains("cookies"))
         try await app.manager.approveExtension(review)
         let updated = try #require(app.manager.extensions.first)
-        #expect(updated.version == "2.0" && updated.relativePath == pendingPath && updated.pendingUpdate == nil)
+        #expect(updated.version == "2.0" && updated.folders[0] == pendingPath && updated.pendingUpdate == nil)
         #expect(app.manager.allowsLoading(review.permissions, id: app.id))
     }
 
@@ -200,13 +220,13 @@ final class ExtensionCatalogUpdaterTests {
 
         await #expect(throws: ExtensionError.unavailable) { try await app.manager.approveExtension(staleReview) }
         let pending = try #require(app.manager.extensions.first?.pendingUpdate)
-        #expect(app.manager.extensions.first?.relativePath == before.relativePath && pending.version == "3.0")
+        #expect(app.manager.extensions.first?.folders.first == before.folders[0] && pending.version == "3.0")
 
         try await self.fixture.publish("4.0", permissions: ["storage", "cookies"])
         try self.fixture.breakSaving()
         await #expect(throws: (any Error).self) { try await app.updater.checkForUpdates() }
         #expect(app.manager.extensions.first?.pendingUpdate == pending)
-        #expect(self.fixture.managedFolders() == [before.relativePath, pending.relativePath])
+        #expect(self.fixture.managedFolders() == [before.folders[0], pending.relativePath])
     }
 
     @Test("Approving an update whose files changed after review is refused and discards the update")
@@ -248,13 +268,12 @@ final class ExtensionCatalogUpdaterTests {
         let review = try await app.manager.updatePermissionReview(id: app.id)
         try await app.manager.approveExtension(review)
         #expect(app.manager.extensions.first?.version == "2.0")
-        #expect(app.manager.extensions.first?.approvedPermissions == review.permissions)
-        #expect(app.manager.extensions.first?.isEnabled == false)
+        #expect(app.manager.extensions.first?.approval == .approved(review.permissions, enabled: false))
 
         try await self.fixture.publish("3.0", permissions: ["storage", "cookies", "tabs"])
         try await app.updater.checkForUpdates()
         let ext = try #require(app.manager.extensions.first)
-        #expect(ext.version == "3.0" && ext.pendingUpdate == nil && ext.approvedPermissions == nil)
+        #expect(ext.version == "3.0" && ext.pendingUpdate == nil && ext.approval == .needsReview)
         #expect(app.manager.updatedThisSession.isEmpty)
     }
 
@@ -263,7 +282,7 @@ final class ExtensionCatalogUpdaterTests {
         let app = try await self.fixture.installApproved()
         try await self.fixture.publish("2.0", permissions: ["cookies"])
         try await app.updater.checkForUpdates()
-        let path = try #require(app.manager.extensions.first?.relativePath)
+        let path = try #require(app.manager.extensions.first?.folders.first)
         try Data("not json".utf8).write(to: self.fixture.listURL)
         #expect(self.fixture.manager().extensions.isEmpty)
         #expect(self.fixture.managedFolders().count == 2)

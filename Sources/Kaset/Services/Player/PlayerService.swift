@@ -206,10 +206,6 @@ final class PlayerService {
         self.queueContext = UUID()
     }
 
-    func acceptsAccountMutationOwner(_ owner: MusicAccountMutationOwner) -> Bool {
-        self.library.accountMutationOwner == owner
-    }
-
     func setYTMusicClient(_ client: any YTMusicClientProtocol) {
         self.ytMusicClient = client
         self.enricher.schedule()

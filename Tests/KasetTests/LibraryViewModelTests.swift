@@ -142,7 +142,7 @@ struct LibraryViewModelTests {
 
     @Test("Changing account scope clears content and optimistic state")
     func accountScopeChangeClears() async {
-        self.viewModel.activateAccountScope("primary", isPrimary: true)
+        self.viewModel.activateAccountScope("primary")
         self.respond(playlists: [TestFixtures.makePlaylist(id: "VLPL1")], scope: "primary")
         await self.viewModel.load()
         self.viewModel.addToLibrary(podcast: TestFixtures.makePodcastShow(id: "show-1"))

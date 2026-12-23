@@ -1,8 +1,11 @@
 import Foundation
 
 struct PersistedPlaybackSession: Codable, Hashable {
-    static let guestScope = "guest"
-    static let authenticatedScope = "authenticated"
+    private enum CodingKeys: String, CodingKey {
+        case queue, entrySources, currentIndex, currentVideoId, progress, duration, shuffleMode
+        case owner = "ownerScope"
+        case preShuffleQueue, preShuffleEntrySources, preShuffleActiveIndex, preShuffleEntryIndices
+    }
 
     var queue: [Song]
     var entrySources: [QueueEntry.Source] = []
@@ -10,7 +13,7 @@ struct PersistedPlaybackSession: Codable, Hashable {
     var currentVideoId: String?
     var progress: TimeInterval
     var duration: TimeInterval
-    let ownerScope: String?
+    let owner: QueueOwner?
     var shuffleMode: MusicShuffleMode?
     var preShuffleQueue: [Song] = []
     var preShuffleEntrySources: [QueueEntry.Source] = []
@@ -22,10 +25,10 @@ struct PersistedPlaybackSession: Codable, Hashable {
         currentID: UUID?,
         clock: (progress: TimeInterval, duration: TimeInterval),
         currentVideoId: String?,
-        ownerScope: String,
+        owner: QueueOwner,
         shuffleMode: MusicShuffleMode
     ) {
-        let strip = ownerScope == Self.guestScope
+        let strip = owner == .guest
         let songs: ([QueueEntry]) -> [Song] = { entries in entries.map { strip ? QueueSongMetadata.strippingAccountMetadata($0.song) : $0.song } }
         let index = currentID.flatMap(queue.index(of:)) ?? queue.currentIndex
         self.queue = songs(queue.entries)
@@ -34,7 +37,7 @@ struct PersistedPlaybackSession: Codable, Hashable {
         self.currentVideoId = currentVideoId ?? queue.entries[safe: index]?.song.videoId
         self.duration = clock.duration
         self.progress = clock.duration > 0 ? min(max(clock.progress, 0), clock.duration) : max(clock.progress, 0)
-        self.ownerScope = ownerScope
+        self.owner = owner
         self.shuffleMode = shuffleMode
         guard case let .shuffled(original) = queue.order else { return }
         self.preShuffleQueue = songs(original)
@@ -52,7 +55,7 @@ struct PersistedPlaybackSession: Codable, Hashable {
         self.currentVideoId = try container.decodeIfPresent(String.self, forKey: .currentVideoId)
         self.progress = try container.decode(TimeInterval.self, forKey: .progress)
         self.duration = try container.decode(TimeInterval.self, forKey: .duration)
-        self.ownerScope = try container.decodeIfPresent(String.self, forKey: .ownerScope)
+        self.owner = try container.decodeIfPresent(QueueOwner.self, forKey: .owner)
         self.shuffleMode = try container.decodeIfPresent(MusicShuffleMode.self, forKey: .shuffleMode)
         self.preShuffleQueue = try container.decodeIfPresent([Song].self, forKey: .preShuffleQueue) ?? []
         self.preShuffleEntrySources = try container.decodeIfPresent([QueueEntry.Source].self, forKey: .preShuffleEntrySources) ?? []
@@ -61,7 +64,7 @@ struct PersistedPlaybackSession: Codable, Hashable {
     }
 
     func restoredQueue() -> PlaybackQueue? {
-        let songs = self.ownerScope == Self.guestScope ? self.queue.map(QueueSongMetadata.strippingAccountMetadata) : self.queue
+        let songs = self.owner == .guest ? self.queue.map(QueueSongMetadata.strippingAccountMetadata) : self.queue
         guard !songs.isEmpty else { return nil }
         let sources = self.entrySources.count == songs.count ? self.entrySources : []
         let entries = songs.enumerated().map { QueueEntry(song: $1, source: sources[safe: $0] ?? .queued) }

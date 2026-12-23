@@ -200,6 +200,6 @@ final class AccountScopesTests {
     }
 
     private static func response(email: String = "owner@example.test") -> AccountsListResponse {
-        AccountsListResponse(googleEmail: email, accounts: [MockUserAccountData.primaryAccount])
+        AccountsListResponse(googleEmail: email, accounts: [MockUserAccountData.primaryAccount], selectedAccountID: "primary")
     }
 }

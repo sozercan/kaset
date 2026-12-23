@@ -105,13 +105,17 @@ final class WebKitManager: WebKitManagerProtocol {
 
 **File**: `Sources/Kaset/Services/Auth/AuthService.swift`
 
-Manages authentication state. One `AuthPhase` enum (`initializing`, `restoreUnavailable`, `cleanupRequired`, `signedOut`, `signingIn`, `signedIn`) is the source of truth; `state` projects it for views:
+Manages authentication state. One `AuthPhase` enum (`initializing`, `restoreUnavailable`, `cleanupRequired`, `signedOut`, `signingIn`, `signedIn`) is the source of truth, and views switch on it:
 
-| State | Description |
+| Phase | Description |
 |-------|-------------|
-| `.loggedOut` | No valid session |
-| `.loggingIn` | Login sheet presented |
-| `.loggedIn` | Valid `__Secure-3PAPISID` cookie found |
+| `.initializing` | Saved cookies not checked yet |
+| `.restoreUnavailable` | Saved sign-in data could not be read |
+| `.cleanupRequired(reason)`, `.signedOut(reason)` | No session. The reason is `noSession`, `byUser`, or `sessionLost` |
+| `.signingIn` | Login sheet presented |
+| `.signedIn` | Valid `__Secure-3PAPISID` cookie found, with or without Guest Mode |
+
+`principal` says who requests act as: nobody, an unresolved or failed login, or one channel. Reads fail open; writes require a channel. `playbackDataStore` says which cookies playback may use. See [ADR-0062](adr/0062-acting-principal.md).
 
 **Key Methods**:
 - `checkLoginStatus()` — Checks cookies for valid session
@@ -604,7 +608,7 @@ App Launch
     ▼                                                  ▼
 ┌─────────────────┐                          ┌─────────────────┐
 │ Show LoginSheet │                          │ AuthService     │
-│ (WKWebView)     │                          │ .loggedIn       │
+│ (WKWebView)     │                          │ .signedIn       │
 └─────────────────┘                          └─────────────────┘
     │
     │ User signs in → cookies set
@@ -748,6 +752,7 @@ Unified error type for the app:
 |-------|-------------|
 | `.authExpired` | Session invalid (401/403) |
 | `.notAuthenticated` | No valid session |
+| `.accountUnresolved` | A write was refused because the acting channel is not known |
 | `.networkError` | Connection failed |
 | `.parseError` | JSON decoding failed |
 | `.apiError` | API returned error with code |
@@ -757,10 +762,9 @@ Unified error type for the app:
 ### Error Flow
 
 1. API returns 401/403 → `YTMusicClient` throws `.authExpired`
-2. `AuthService.sessionExpired()` called → state becomes `.loggedOut`
-3. `AuthService.needsReauth` set to `true`
-4. `MainWindow` observes and presents `LoginSheet`
-5. User re-authenticates → sheet dismissed, view reloads
+2. `AuthService.sessionExpired()` called → phase becomes `.signedOut(.sessionLost)`
+3. `SessionLifecycle` observes and presents `LoginSheet`
+4. User re-authenticates → sheet dismissed, view reloads
 
 ## Logging
 

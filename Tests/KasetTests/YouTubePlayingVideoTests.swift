@@ -36,7 +36,7 @@ struct YouTubePlayingVideoTests {
         self.player.play(video: YouTubePlayingVideo(videoId: "a"))
         self.player.setUpNext([MockYouTubeClient.makeVideo(videoId: "b")])
         self.player.options.setChapters([YouTubeChapter(videoId: "a", title: "Intro", startTime: 0)])
-        YouTubeWatchPlaybackLifecycle.openLink(.init(videoId: "a", startAt: 30), player: self.player, usesCookieFreeDataStore: false)
+        YouTubeWatchPlaybackLifecycle.openLink(.init(videoId: "a", startAt: 30), player: self.player)
 
         #expect(self.controller.loads.map(\.resumeAt) == [nil, 30])
         #expect(self.player.upNext.map(\.videoId) == ["b"])

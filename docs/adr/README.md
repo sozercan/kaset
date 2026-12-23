@@ -96,4 +96,5 @@ What becomes easier or more difficult because of this change?
 | [0059](0059-deep-color-match.md) | Deep Color Match | Accepted |
 | [0060](0060-progressive-blur.md) | Progressive blur with a private filter | Accepted |
 | [0061](0061-sidebar-style.md) | Sidebar style and collapsible sections | Accepted |
+| [0062](0062-acting-principal.md) | Act as one resolved principal | Accepted |
 | [0063](0063-youtube-surface-and-playback-identity.md) | YouTube surface host and playback identity | Accepted |

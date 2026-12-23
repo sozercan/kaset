@@ -62,7 +62,7 @@ final class AppIntentsBridge {
     func configureForLaunch(playerService: PlayerService, client: any YTMusicClientProtocol, authService: AuthService) {
         let spotlightIndexer = UITestConfig.isUITestMode || UITestConfig.isRunningUnitTests ? nil : SpotlightLibraryIndexer()
         self.configure(playerService: playerService, client: client, environment: Environment(
-            isAuthInitializing: { authService.state.isInitializing },
+            isAuthInitializing: { authService.phase == .initializing },
             hasPersonalAccount: { authService.hasPersonalAccount },
             isMusicEnabled: { SettingsManager.shared.appExperience.includesMusic },
             transport: { NowPlayingManager.shared.handleAppIntentCommand($0) },
@@ -115,7 +115,7 @@ final class AppIntentsBridge {
     @discardableResult
     func rateCurrentSong(_ status: LikeStatus) async throws -> Song {
         guard self.isReady, let playerService, let track = playerService.currentTrack else { throw AppIntentsError.nothingPlaying }
-        guard playerService.library.canPerformAccountMutation else { throw AppIntentsError.signInRequired }
+        guard playerService.library.canPerformAccountMutation else { throw self.isSignedIn ? AppIntentsError.notReady : .signInRequired }
         let isPending = playerService.songLikeStatusManager.hasPendingRating(for: track.videoId)
         guard playerService.currentTrackLikeStatus != status || isPending else { return track }
         guard let rating = playerService.library.rateCurrentTrack(status), await rating.value == status else {

@@ -33,9 +33,8 @@ final class SongLikeStatusManager {
     }
 
     static let shared = SongLikeStatusManager()
-    static let guestAccountID = "guest"
 
-    private(set) var activeAccountID = "primary"
+    private(set) var activeAccountID = Principal.nobody.scopeID
     private(set) var statuses: [String: LikeStatus] = [:]
     private(set) var lastLikeEvent: LikeStatusEvent?
     private(set) var lastLikeEventBatch: LikeStatusEventBatch?
@@ -52,11 +51,10 @@ final class SongLikeStatusManager {
         self.client = client
     }
 
-    func setActiveAccountID(_ accountID: String?) {
-        let resolved = accountID ?? "primary"
-        guard resolved != self.activeAccountID else { return }
+    func setActiveAccountID(_ accountID: String) {
+        guard accountID != self.activeAccountID else { return }
         self.clearCache()
-        self.activeAccountID = resolved
+        self.activeAccountID = accountID
     }
 
     func status(for videoId: String) -> LikeStatus? {

@@ -69,11 +69,7 @@ struct YouTubeContentView: View {
         if replacingPath {
             self.store.navigationPath = [.watch(.init(videoId: request.videoId))]
         }
-        YouTubeWatchPlaybackLifecycle.openLink(
-            request,
-            player: self.youtubePlayer,
-            usesCookieFreeDataStore: self.authService.shouldUseCookieFreePlaybackDataStore
-        )
+        YouTubeWatchPlaybackLifecycle.openLink(request, player: self.youtubePlayer)
     }
 
     @ViewBuilder

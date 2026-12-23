@@ -23,8 +23,8 @@ final class MockYouTubeWatchPlaybackController: YouTubeWatchPlaybackControlling 
         self.log.removeAll()
     }
 
-    func prepare(webKitManager _: WebKitManager, playerService _: YouTubePlayerService, usesCookieFreeDataStore: Bool) {
-        self.cookieFreeStores.append(usesCookieFreeDataStore)
+    func prepare(webKitManager _: WebKitManager, playerService _: YouTubePlayerService, dataStore: PlaybackDataStore) {
+        self.cookieFreeStores.append(dataStore == .cookieFree)
         self.log.append("prepare")
     }
 
