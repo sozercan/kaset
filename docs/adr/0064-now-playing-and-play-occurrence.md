@@ -29,8 +29,8 @@ restored it becomes queued again.
 
 Next from a standalone item plays the queue's current entry if it has not been started, and the entry after it
 otherwise. The queue remembers which, so a song queued while something else plays, or left behind when the
-playing entry is removed, is not skipped. With no queue, Next starts a radio from a song and is disabled for an
-episode. Previous is disabled for a live stream.
+playing entry is removed, is not skipped. Play Next during a standalone item puts a song ahead of an entry that is
+still waiting. With no queue, Next starts a radio from a song and is disabled for an episode. Previous is disabled for a live stream.
 
 ### The item says what it is
 

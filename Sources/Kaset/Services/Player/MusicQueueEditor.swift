@@ -45,7 +45,7 @@ final class MusicQueueEditor {
 
     func insertNextInQueue(_ songs: [Song]) {
         guard !songs.isEmpty else { return }
-        self.commit { $0.insertNext(songs.map { QueueEntry(song: $0) }) }
+        self.commit { $0.insertNext(songs.map { QueueEntry(song: $0) }, whilePlaying: self.player.nowPlaying) }
     }
 
     func removeFromQueue(entryIDs: Set<UUID>) {

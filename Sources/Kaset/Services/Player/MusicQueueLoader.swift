@@ -56,6 +56,7 @@ final class MusicQueueLoader {
         if self.player.shuffleEnabled {
             queue.shuffle(rememberingOrder: true)
         }
+        queue.current.map { queue.start($0.id) }
         self.beginContext(queue)
         self.isQueueLoading = deferringSmartShuffleFill
         return InstalledQueue(intent: intent, context: self.player.queueContext, isDeferred: deferringSmartShuffleFill)

@@ -55,8 +55,8 @@ struct FavoriteItem: Identifiable, Codable, Hashable {
         case let .song(song): song.artistsDisplay
         case let .album(album): album.artistsDisplay
         case let .playlist(playlist): playlist.author?.name ?? playlist.trackCountDisplay
-        case .artist: "Artist"
-        case let .podcastShow(show): show.author ?? "Podcast"
+        case .artist: String(localized: "Artist")
+        case let .podcastShow(show): show.author ?? String(localized: "Podcast")
         }
     }
 

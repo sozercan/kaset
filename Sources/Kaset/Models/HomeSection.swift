@@ -67,7 +67,7 @@ enum HomeSectionItem: Identifiable, Hashable {
         case let .playlist(playlist):
             playlist.author?.name
         case .artist:
-            "Artist"
+            String(localized: "Artist")
         case .link:
             nil
         }

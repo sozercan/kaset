@@ -44,6 +44,29 @@ struct NowPlayingTests {
         #expect(self.player.currentTrack?.videoId == "b")
     }
 
+    @Test("Play Next goes ahead of songs that are still waiting")
+    func playNextBeforeWaitingSongs() async {
+        defer { self.harness.tearDown() }
+        await self.player.play(song: podcastEpisode)
+        self.player.queueEditor.appendToQueue(PlayerHarness.songs("a", "b"))
+        self.player.queueEditor.insertNextInQueue(PlayerHarness.songs("n"))
+        #expect(self.player.queue.map(\.videoId) == ["n", "a", "b"])
+        await self.player.next()
+        #expect(self.player.currentTrack?.videoId == "n")
+        await self.player.next()
+        #expect(self.player.currentTrack?.videoId == "a")
+    }
+
+    @Test("Play Next stays behind a song that joined the queue while playing")
+    func playNextAfterKeptSong() async {
+        defer { self.harness.tearDown() }
+        await self.player.play(song: TestFixtures.makeSong(id: "x"))
+        self.player.clearQueue()
+        self.player.queueEditor.insertNextInQueue(PlayerHarness.songs("n"))
+        #expect(self.player.queue.map(\.videoId) == ["x", "n"])
+        #expect(self.player.activePlaybackQueueIndex == 0)
+    }
+
     @Test("Next after removing the playing entry plays the one that followed it", arguments: [("a", "b"), ("b", "c"), ("c", nil)])
     func nextAfterRemovingPlayingEntry(removed: String, expected: String?) async throws {
         defer { self.harness.tearDown() }

@@ -97,7 +97,11 @@ struct PlaybackQueue: Equatable {
         self.replaceEntries(self.entries + newEntries)
     }
 
-    mutating func insertNext(_ newEntries: [QueueEntry]) {
+    mutating func insertNext(_ newEntries: [QueueEntry], whilePlaying playing: NowPlaying? = nil) {
+        if let playing, playing.queuedID == nil, !self.hasStartedCurrent {
+            self.entries.insert(contentsOf: newEntries, at: self.currentIndex)
+            return
+        }
         var updated = self.entries
         updated.insert(contentsOf: newEntries, at: min(self.currentIndex + 1, updated.count))
         self.replaceEntries(updated)

@@ -28,6 +28,9 @@ final class PlayerService {
     var playbackQueue = PlaybackQueue() {
         didSet {
             self.nowPlaying = self.nowPlaying?.following(self.playbackQueue, from: oldValue)
+            if let id = self.nowPlaying?.queuedID, id == self.playbackQueue.current?.id, !self.playbackQueue.hasStartedCurrent {
+                self.playbackQueue.start(id)
+            }
         }
     }
 
