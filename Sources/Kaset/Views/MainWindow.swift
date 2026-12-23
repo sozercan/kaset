@@ -92,7 +92,7 @@ struct MainWindow: View {
                     .controlSize(.regular)
                     .frame(width: 20, height: 20)
             }
-            .frame(minWidth: MainWindowLayout.minimumWidth, minHeight: MainWindowLayout.minimumHeight)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .withoutDeepColor()
         }
     }
