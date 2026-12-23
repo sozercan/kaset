@@ -24,7 +24,7 @@ final class ScrobbleQueue {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .secondsSince1970
         let tracks = (try? decoder.decode([ScrobbleTrack].self, from: data)) ?? []
-        self.pendingTracks = tracks.filter { !$0.artist.isEmpty && !["", "Loading..."].contains($0.title) }
+        self.pendingTracks = tracks.filter { !$0.artist.isEmpty && !$0.title.isEmpty }
     }
 
     func enqueue(_ track: ScrobbleTrack) {

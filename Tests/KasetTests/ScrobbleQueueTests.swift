@@ -29,9 +29,11 @@ struct ScrobbleQueueTests {
         defer { try? FileManager.default.removeItem(at: self.directory) }
         let queue = ScrobbleQueue(directory: self.directory)
         queue.enqueue(ScrobbleTrack(title: "No artist", artist: ""))
+        queue.enqueue(ScrobbleTrack(title: "", artist: "Artist"))
+        queue.enqueue(ScrobbleTrack(title: "Loading...", artist: ""))
         queue.enqueue(ScrobbleTrack(title: "Loading...", artist: "Artist"))
-        queue.enqueue(ScrobbleTrack(title: "Song", artist: "Artist"))
-        #expect(ScrobbleQueue(directory: self.directory).pendingTracks.map(\.title) == ["Song"])
+        #expect(ScrobbleQueue(directory: self.directory).pendingTracks.map(\.artist) == ["Artist"])
+        #expect(ScrobbleQueue(directory: self.directory).pendingTracks.map(\.title) == ["Loading..."])
     }
 
     @Test("Flush removes accepted and expired tracks and keeps rejected ones")
