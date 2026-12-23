@@ -14,6 +14,7 @@ final class NativeAirPlay {
     @ObservationIgnored private var disconnecting: Task<Void, Never>?
     @ObservationIgnored var disconnectGrace: Duration = .seconds(5)
     @ObservationIgnored var keepsWebOutput = false
+    @ObservationIgnored var resumesOnWebRoute = false
     @ObservationIgnored private weak var anchor: NSView?
 
     isolated deinit {
@@ -71,9 +72,16 @@ final class NativeAirPlay {
         self.disconnecting?.cancel()
         self.disconnecting = Task { [weak self, disconnectGrace] in
             try? await Task.sleep(for: disconnectGrace)
-            guard !Task.isCancelled, isConfirmed() else { return }
-            self?.forget()
+            guard !Task.isCancelled else { return }
+            self?.disconnecting = nil
+            if isConfirmed() {
+                self?.forget()
+            }
         }
+    }
+
+    var isConfirmingDisconnect: Bool {
+        self.disconnecting != nil
     }
 
     func keepRoute() {

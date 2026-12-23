@@ -103,6 +103,15 @@ struct NativeAirPlayTests {
         self.harness.confirm(playing: false)
         self.harness.confirm(playing: false)
         #expect(self.harness.web.calls.filter { $0 == .airPlayPicker }.count == 1)
+        #expect(!self.harness.web.calls.contains(.play))
+        self.player.webSync.handle(.airPlay(isConnected: true))
+        #expect(self.player.binding.wantsPlayback == playing)
+        #expect(self.harness.web.calls.contains(.play) == playing)
+        self.player.transport.pause()
+        self.player.webSync.handle(.airPlay(isConnected: false))
+        self.player.webSync.handle(.airPlay(isConnected: true))
+        #expect(!self.player.binding.wantsPlayback)
+        self.player.webSync.handle(.airPlay(isConnected: false))
         await self.player.next()
         #expect(self.player.nativeAudio != nil)
         #expect(self.player.isAirPlaying)
@@ -170,6 +179,23 @@ struct NativeAirPlayTests {
         self.player.transport.reload(at: 0, playing: true, webReason: .podcast)
         #expect(self.harness.web.loads.last?.wantsPlayback == playsLocally)
         #expect((self.player.webSync.pendingAirPlayPicker == nil) == playsLocally)
+    }
+
+    @Test("Losing a web speaker does not count as choosing the Mac")
+    func webSpeakerLost() async throws {
+        defer { self.harness.tearDown(removing: self.url) }
+        await self.player.play(videoId: "a")
+        try #require(await eventually(timeout: .seconds(5)) { self.player.isPlaying })
+        try self.connect()
+        self.player.transport.fallbackToWeb(.stalled)
+        self.harness.confirm(playing: false)
+        self.player.webSync.handle(.airPlay(isConnected: true))
+        self.harness.confirm(playing: true)
+        self.player.webSync.handle(.airPlay(isConnected: false))
+        self.harness.confirm(playing: true)
+        self.player.transport.reload(at: 0, playing: true, webReason: .podcast)
+        #expect(self.harness.web.loads.last?.wantsPlayback == false)
+        #expect(self.player.webSync.pendingAirPlayPicker != nil)
     }
 
     @Test("Connecting during a crossfade ends it and restores the volume")
