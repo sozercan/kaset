@@ -96,15 +96,9 @@ enum LibraryMutationActions {
         targetPlaylistId: String,
         client: any YTMusicClientProtocol
     ) async throws {
-        let libraryAlbum = Album(
-            id: album.id,
-            title: album.title,
-            artists: album.artists,
-            thumbnailURL: album.thumbnailURL,
-            year: album.year,
-            trackCount: album.trackCount,
-            libraryTargetId: targetPlaylistId
-        )
+        var album = album
+        album.libraryTargetId = targetPlaylistId
+        let libraryAlbum = album
         try await self.mutate(key: targetPlaylistId) {
             if inLibrary {
                 try await client.subscribeToPlaylist(playlistId: targetPlaylistId)

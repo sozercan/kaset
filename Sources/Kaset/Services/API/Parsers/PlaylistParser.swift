@@ -37,7 +37,8 @@ enum PlaylistParser {
                 thumbnailURL: header.thumbnailURL,
                 year: nil,
                 trackCount: trackCount,
-                libraryTargetId: Self.libraryTargetId(json, albumId: id)
+                libraryTargetId: Self.libraryTargetId(json, albumId: id),
+                kind: header.albumKind
             ))
         case .uploads:
             .uploads(UploadedSongs(

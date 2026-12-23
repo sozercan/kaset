@@ -121,7 +121,7 @@ struct SearchView: View {
             Task { await self.playerService.playWithRadio(song: song) }
         case let .artist(artist), let .profile(artist):
             navigate(.artist(artist))
-        case let .album(album), let .audiobook(album):
+        case let .album(album):
             navigate(.album(album))
         case let .playlist(playlist):
             navigate(.playlist(playlist))

@@ -12,6 +12,13 @@ struct HomeSection: Identifiable, Hashable {
         self.items = items
         self.isChart = isChart
     }
+
+    var isPageDirectory: Bool {
+        self.items.allSatisfy { item in
+            guard case let .link(link) = item else { return false }
+            return link.endpoint.params == nil
+        }
+    }
 }
 
 enum HomeSectionItem: Identifiable, Hashable {
@@ -188,6 +195,13 @@ enum HomeSectionItem: Identifiable, Hashable {
     var album: Album? {
         if case let .album(album) = self {
             return album
+        }
+        return nil
+    }
+
+    var artist: Artist? {
+        if case let .artist(artist) = self {
+            return artist
         }
         return nil
     }

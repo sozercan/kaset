@@ -43,9 +43,11 @@ struct ArtistParserTests {
         return ["musicResponsiveListItemRenderer": .object(renderer)]
     }
 
-    private static func carousel(_ title: String, _ items: [JSON]) -> JSON {
-        ["musicCarouselShelfRenderer": [
-            "header": ["musicCarouselShelfBasicHeaderRenderer": ["title": self.text(title)]],
+    private static func carousel(_ title: String, _ items: [JSON], more: JSON? = nil) -> JSON {
+        var header: [String: JSON] = ["title": self.text(title)]
+        header["moreContentButton"] = more.map { ["buttonRenderer": ["navigationEndpoint": $0]] }
+        return ["musicCarouselShelfRenderer": [
+            "header": ["musicCarouselShelfBasicHeaderRenderer": .object(header)],
             "contents": .array(items),
         ]]
     }
@@ -94,14 +96,46 @@ struct ArtistParserTests {
         #expect(detail.songs.map(\.isPlayable) == [true, false])
         #expect(detail.songsBrowseId == "VLsongs")
         #expect(detail.songsParams == "songs-params")
-        #expect(detail.orderedSections.map(\.title) == ["Albums", "Featured on", "Fans might also like"])
-        #expect(detail.albums.map(\.id) == ["MPRE1", "OLAK1"])
-        guard case let .artists(artists) = detail.orderedSections.last?.content else {
+        #expect(detail.sections.map(\.title) == ["Albums", "Featured on", "Fans might also like"])
+        #expect(Self.albums(detail.sections).map(\.id) == ["MPRE1", "OLAK1"])
+        guard case let .artists(artists) = detail.sections.last?.content else {
             Issue.record("Expected artist section")
             return
         }
         #expect(artists.first?.subtitle == "24.9M monthly audience")
         #expect(artists.map(\.profileKind) == [.artist, .profile])
+    }
+
+    @Test("Each shelf keeps its own See all link, whatever the language of its title")
+    func shelvesOwnTheirLinks() {
+        let single = { (id: String) in
+            Self.twoRow(id, title: "Song", subtitle: "シングル", pageType: "MUSIC_PAGE_TYPE_ALBUM")
+        }
+        let playlist = Self.twoRow("VLPL1", title: "Mix", subtitle: "プレイリスト", pageType: "MUSIC_PAGE_TYPE_PLAYLIST")
+        let detail = ArtistParser.parseArtistDetail(Self.page(header: ["title": Self.text("Artist")], sections: [
+            Self.carousel("アルバム", [Self.twoRow("MPRE1", title: "Album", subtitle: "2026年", pageType: "MUSIC_PAGE_TYPE_ALBUM")], more: Self.browse("MPADalbums", "MUSIC_PAGE_TYPE_ARTIST_DISCOGRAPHY")),
+            Self.carousel("シングルと EP", [single("MPRE2")], more: Self.browse("MPADsingles", "MUSIC_PAGE_TYPE_ARTIST_DISCOGRAPHY")),
+            Self.carousel("Featured on", [playlist], more: Self.browse("VLfeatured", "MUSIC_PAGE_TYPE_PLAYLIST")),
+            Self.carousel("Playlists by Artist", [playlist], more: Self.browse("UCartist", "MUSIC_PAGE_TYPE_ARTIST")),
+        ]), artistId: "UCartist")
+
+        #expect(detail.sections.map(\.title) == ["アルバム", "シングルと EP", "Featured on", "Playlists by Artist"])
+        #expect(Self.albums(detail.sections).map(\.kind) == [nil, .single])
+        let links = detail.sections.map { section -> String? in
+            switch section.more {
+            case let .discography(destination): destination.endpoint.browseId
+            case let .collection(collection): collection.playlist?.id
+            default: nil
+            }
+        }
+        #expect(links == ["MPADalbums", "MPADsingles", "VLfeatured", nil])
+    }
+
+    private static func albums(_ sections: [ArtistDetailSection]) -> [Album] {
+        sections.flatMap { section -> [Album] in
+            guard case let .albums(albums) = section.content else { return [] }
+            return albums
+        }
     }
 
     @Test("An empty page falls back to the requested artist ID")
@@ -128,21 +162,23 @@ struct ArtistParserTests {
 
         #expect(result.name == "Lofi Girl")
         #expect(!result.songs.isEmpty)
-        #expect(!result.albums.isEmpty)
-        #expect(!result.singles.isEmpty)
-        #expect((result.albums + result.singles).allSatisfy { $0.id.hasPrefix("MPRE") || $0.id.hasPrefix("OLAK") })
-        #expect(!result.episodes.filter(\.isLive).isEmpty)
-        #expect(result.episodes.allSatisfy { !$0.videoId.isEmpty && !$0.title.isEmpty })
-        #expect(!result.playlistsByArtist.isEmpty)
-        #expect(result.playlistsByArtist.allSatisfy { $0.id.hasPrefix("VL") || $0.id.hasPrefix("PL") })
-        #expect(!result.relatedArtists.isEmpty)
-        #expect(result.relatedArtists.allSatisfy { $0.id.hasPrefix("UC") })
-        #expect(!result.podcasts.isEmpty)
-        #expect(result.podcasts.allSatisfy { $0.id.hasPrefix("MPSPP") })
-        let episodesMore = try #require(result.moreEndpoints[.episodes])
-        #expect(episodesMore.pageType == .artist)
-        #expect(episodesMore.browseId.hasPrefix("UC"))
-        #expect(episodesMore.params != nil)
+        #expect(result.sections.map(\.title) == ["Albums", "Singles & EPs", "Latest episodes", "Podcasts", "Playlists by Lofi Girl", "Fans might also like"])
+        let albums = Self.albums(result.sections)
+        #expect(albums.allSatisfy { $0.id.hasPrefix("MPRE") || $0.id.hasPrefix("OLAK") })
+        #expect(albums.contains { $0.kind == .single })
+        let episodes = result.sections.flatMap { section -> [ArtistEpisode] in
+            guard case let .episodes(episodes) = section.content else { return [] }
+            return episodes
+        }
+        #expect(!episodes.filter(\.isLive).isEmpty)
+        #expect(episodes.allSatisfy { !$0.videoId.isEmpty && !$0.title.isEmpty })
+        #expect(result.sections.filter { $0.more != nil }.map(\.title) == ["Latest episodes"])
+        guard case let .artistEpisodes(more) = result.sections.first(where: { $0.more != nil })?.more else {
+            Issue.record("Expected an episode list")
+            return
+        }
+        #expect(more.endpoint.browseId.hasPrefix("UC"))
+        #expect(more.endpoint.params != nil)
     }
 
     @Test("Discography and episode grids parse from real payloads")

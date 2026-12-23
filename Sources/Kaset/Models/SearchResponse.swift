@@ -29,13 +29,6 @@ struct SearchResponse {
         }
     }
 
-    var audiobooks: [Album] {
-        self.items.compactMap { item in
-            guard case let .audiobook(audiobook) = item else { return nil }
-            return audiobook
-        }
-    }
-
     var artists: [Artist] {
         self.items.compactMap { item in
             guard case let .artist(artist) = item else { return nil }
@@ -91,7 +84,6 @@ enum SearchResultItem: Identifiable, Hashable {
     case song(Song)
     case video(Song)
     case album(Album)
-    case audiobook(Album)
     case artist(Artist)
     case profile(Artist)
     case playlist(Playlist)
@@ -106,8 +98,6 @@ enum SearchResultItem: Identifiable, Hashable {
             "video-\(video.id)"
         case let .album(album):
             "album-\(album.id)"
-        case let .audiobook(audiobook):
-            "audiobook-\(audiobook.id)"
         case let .artist(artist):
             "artist-\(artist.id)"
         case let .profile(profile):
@@ -127,7 +117,7 @@ enum SearchResultItem: Identifiable, Hashable {
             "video:\(song.videoId)"
         case let .podcastEpisode(episode):
             "video:\(episode.id)"
-        case let .album(album), let .audiobook(album):
+        case let .album(album):
             "album:\(album.id)"
         case let .artist(artist), let .profile(artist):
             "artist:\(artist.id)"
@@ -142,7 +132,7 @@ enum SearchResultItem: Identifiable, Hashable {
         switch self {
         case let .song(song), let .video(song):
             song.title
-        case let .album(album), let .audiobook(album):
+        case let .album(album):
             album.title
         case let .artist(artist), let .profile(artist):
             artist.name
@@ -160,7 +150,7 @@ enum SearchResultItem: Identifiable, Hashable {
         case let .song(song), let .video(song):
             let display = song.artistsDisplay
             return display.isEmpty ? nil : display
-        case let .album(album), let .audiobook(album):
+        case let .album(album):
             let display = album.artistsDisplay
             return display.isEmpty ? nil : display
         case let .artist(artist), let .profile(artist):
@@ -185,7 +175,7 @@ enum SearchResultItem: Identifiable, Hashable {
         switch self {
         case let .song(song), let .video(song):
             song.thumbnailURL
-        case let .album(album), let .audiobook(album):
+        case let .album(album):
             album.thumbnailURL
         case let .artist(artist), let .profile(artist):
             artist.thumbnailURL
@@ -204,10 +194,8 @@ enum SearchResultItem: Identifiable, Hashable {
             String(localized: "Song")
         case .video:
             String(localized: "Video")
-        case .album:
-            String(localized: "Album")
-        case .audiobook:
-            String(localized: "Audiobook")
+        case let .album(album):
+            album.kindLabel
         case .artist:
             String(localized: "Artist")
         case .profile:

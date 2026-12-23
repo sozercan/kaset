@@ -134,7 +134,7 @@ enum TestFixtures {
             artist: a,
             description: "A test artist description",
             songs: self.makeSongs(count: songCount),
-            orderedSections: [
+            sections: [
                 albums.isEmpty ? nil : ArtistDetailSection(
                     title: "Albums",
                     content: .albums(albums)

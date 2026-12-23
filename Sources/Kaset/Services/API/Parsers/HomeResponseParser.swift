@@ -13,7 +13,7 @@ enum HomeResponseParser {
         Shelf(key: "musicShelfRenderer", items: "contents", title: ["title"], fallback: "Unknown Section"),
         Shelf(key: "musicCardShelfRenderer", items: "contents", title: ["header", "musicCardShelfHeaderBasicRenderer", "title"], fallback: "Featured"),
         Shelf(key: "musicImmersiveCarouselShelfRenderer", items: "contents", title: ["header", "musicCarouselShelfBasicHeaderRenderer", "title"], fallback: "Featured"),
-        Shelf(key: "gridRenderer", items: "items", title: ["header", "gridHeaderRenderer", "title"], fallback: "Charts"),
+        Shelf(key: "gridRenderer", items: "items", title: ["header", "gridHeaderRenderer", "title"], fallback: "Featured"),
     ]
 
     static func parse(_ json: JSON) -> Page<HomeSection> {
@@ -29,7 +29,7 @@ enum HomeResponseParser {
             let renderer = data[shelf.key]
             return Self.section(
                 title: renderer.at(shelf.title).firstRunText ?? shelf.fallback,
-                items: renderer[shelf.items].array.compactMap(Self.item)
+                contents: renderer[shelf.items].array
             )
         }
         return data["itemSectionRenderer", "contents"].array.lazy.compactMap(self.section).first
@@ -37,13 +37,18 @@ enum HomeResponseParser {
 
     private static func section(_ renderer: JSON, fallback: String) -> HomeSection? {
         guard renderer.exists else { return nil }
-        return self.section(title: renderer["title"].firstRunText ?? fallback, items: renderer["contents"].array.compactMap(self.item))
+        return self.section(title: renderer["title"].firstRunText ?? fallback, contents: renderer["contents"].array)
     }
 
-    private static func section(title: String, items: [HomeSectionItem]) -> HomeSection? {
+    private static func section(title: String, contents: [JSON]) -> HomeSection? {
+        let items = contents.compactMap(Self.item)
         guard let first = items.first else { return nil }
         let id = ParsingHelpers.stableId(title: title, components: first.browseId ?? first.videoId ?? "")
-        return HomeSection(id: id, title: title, items: items, isChart: ParsingHelpers.isChartSection(title))
+        return HomeSection(id: id, title: title, items: items, isChart: contents.contains(where: Self.isRanked))
+    }
+
+    private static func isRanked(_ item: JSON) -> Bool {
+        item["musicResponsiveListItemRenderer", "customIndexColumn", "musicCustomIndexColumnRenderer"].exists
     }
 
     static func item(_ data: JSON) -> HomeSectionItem? {

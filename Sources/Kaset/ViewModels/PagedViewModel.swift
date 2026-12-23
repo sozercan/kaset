@@ -114,7 +114,7 @@ extension PagedViewModel where Item == HomeSection {
         self.init(client: client, title: title) { continuation, refresh in
             var page = try await client.sections(feed, continuation: continuation, forceRefresh: refresh && feed == .home)
             if feed == .explore {
-                page.items.removeAll { $0.title.lowercased() == "charts" }
+                page.items.removeAll(where: \.isPageDirectory)
             }
             return page
         }
@@ -141,7 +141,7 @@ extension PagedViewModel where Item == Song {
 
 extension PagedViewModel where Item == Album {
     convenience init(discography destination: ArtistSeeAllDestination, client: any YTMusicClientProtocol) {
-        self.init(client: client, title: destination.sectionTitle) { _, _ in
+        self.init(client: client, title: destination.title) { _, _ in
             try await Page(items: client.getArtistDiscography(browseId: destination.endpoint.browseId, params: destination.endpoint.params))
         }
     }
@@ -149,7 +149,7 @@ extension PagedViewModel where Item == Album {
 
 extension PagedViewModel where Item == ArtistEpisode {
     convenience init(episodes destination: ArtistSeeAllDestination, client: any YTMusicClientProtocol) {
-        self.init(client: client, title: destination.sectionTitle) { _, _ in
+        self.init(client: client, title: destination.title) { _, _ in
             try await Page(items: client.getArtistEpisodesList(browseId: destination.endpoint.browseId, params: destination.endpoint.params))
         }
     }

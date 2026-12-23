@@ -107,8 +107,6 @@ extension SearchResultItem: CustomTestStringConvertible {
             "SearchResult[Video]: \(video.testDescription)"
         case let .album(album):
             "SearchResult[Album]: \(album.testDescription)"
-        case let .audiobook(audiobook):
-            "SearchResult[Audiobook]: \(audiobook.testDescription)"
         case let .artist(artist):
             "SearchResult[Artist]: \(artist.testDescription)"
         case let .profile(profile):

@@ -60,7 +60,8 @@ enum UITestMusicFixtures {
         artists: [Artist.inline(name: "Audiobook Author", namespace: "mock-search-audiobook")],
         thumbnailURL: nil,
         year: "2026",
-        trackCount: 18
+        trackCount: 18,
+        kind: .audiobook
     )
 
     static func defaultSearchResults() -> SearchResponse {
@@ -79,7 +80,7 @@ enum UITestMusicFixtures {
         items.append(contentsOf: songs.dropFirst().map(SearchResultItem.song))
         items.append(.video(Self.searchVideo))
         items.append(contentsOf: albums.dropFirst().map(SearchResultItem.album))
-        items.append(.audiobook(Self.searchAudiobook))
+        items.append(.album(Self.searchAudiobook))
         items.append(.artist(Artist(id: "artist-2", name: "Search Artist 2", thumbnailURL: nil)))
         items.append(.profile(Artist(
             id: "UCMockSearchProfile",

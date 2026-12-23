@@ -80,8 +80,7 @@ struct SearchResultRow: View {
         switch self.item {
         case .song: "music.note"
         case .video: "play.rectangle"
-        case .album: "square.stack"
-        case .audiobook: "books.vertical"
+        case let .album(album): album.systemImage
         case .artist: "person"
         case .profile: "person.crop.circle"
         case .playlist: "music.note.list"

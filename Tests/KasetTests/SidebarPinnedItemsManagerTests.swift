@@ -49,8 +49,13 @@ struct SidebarPinnedItemsManagerTests {
 
     @Test("One-track albums are labelled as singles")
     func singles() {
-        let single = Album(id: "MPRE-s", title: "Single", artists: [], thumbnailURL: nil, year: nil, trackCount: 1)
-        #expect(SidebarPinnedItem.from(single).typeLabel == "Single")
+        let single = Album(id: "MPRE-s", title: "One track, unknown kind", artists: [], thumbnailURL: nil, year: nil, trackCount: 1)
+        #expect(SidebarPinnedItem.from(single).typeLabel == "Album")
+        for (kind, label) in [(Album.Kind.album, "Album"), (.single, "Single"), (.ep, "EP"), (.audiobook, "Audiobook")] {
+            let release = Album(id: "MPRE-r", title: "Release", artists: [], thumbnailURL: nil, year: nil, trackCount: 5, kind: kind)
+            #expect(SidebarPinnedItem.from(release).typeLabel == String(localized: String.LocalizationValue(label)))
+            #expect(FavoriteItem.from(release).typeLabel == SidebarPinnedItem.from(release).typeLabel)
+        }
         #expect(SidebarPinnedItem.from(TestFixtures.makeAlbum()).typeLabel == "Album")
     }
 }

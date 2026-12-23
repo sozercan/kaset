@@ -37,7 +37,7 @@ struct ItemContextMenu: View {
         switch self.item {
         case let .song(song):
             SongContextMenu(song: song, client: self.client, play: self.play, navigate: self.navigate)
-        case let .album(album), let .audiobook(album):
+        case let .album(album):
             self.albumItems(album)
         case let .playlist(playlist):
             self.playlistItems(playlist)
@@ -75,15 +75,10 @@ struct ItemContextMenu: View {
 
     @ViewBuilder
     private func albumItems(_ album: Album) -> some View {
-        let isAudiobook = if case .audiobook = self.item {
-            true
-        } else {
-            false
-        }
         ContextMenuNavigationButton(
             value: .album(album),
-            title: isAudiobook ? String(localized: "View Audiobook") : String(localized: "View Album"),
-            systemImage: isAudiobook ? "books.vertical" : "square.stack",
+            title: album.kind == .audiobook ? String(localized: "View Audiobook") : String(localized: "View Album"),
+            systemImage: album.kind == .audiobook ? "books.vertical" : "square.stack",
             navigate: self.navigate
         )
         Divider()
@@ -181,8 +176,8 @@ struct ItemContextMenu: View {
 }
 
 extension ItemContextMenu {
-    init(album: Album, client: any YTMusicClientProtocol, isAudiobook: Bool = false, navigate: ContextMenuNavigate? = nil) {
-        self.init(item: isAudiobook ? ContextMenuItem.audiobook(album) : ContextMenuItem.album(album), client: client, navigate: navigate)
+    init(album: Album, client: any YTMusicClientProtocol, navigate: ContextMenuNavigate? = nil) {
+        self.init(item: ContextMenuItem.album(album), client: client, navigate: navigate)
     }
 
     init(playlist: Playlist, client: any YTMusicClientProtocol, navigate: ContextMenuNavigate? = nil) {

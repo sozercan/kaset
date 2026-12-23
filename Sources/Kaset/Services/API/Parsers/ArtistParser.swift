@@ -1,38 +1,18 @@
 import Foundation
 
 enum ArtistParser {
-    private struct Carousel {
-        let renderer: JSON
-        let title: String?
-        let items: [ArtistShelfItem]
-    }
-
     static func parseArtistDetail(_ json: JSON, artistId: String) -> ArtistDetail {
         let sections = json.sectionList
         let shelves = sections.map { $0["musicShelfRenderer"] }.filter { $0["contents"].exists }
-        let carousels: [Carousel] = sections.map { $0["musicCarouselShelfRenderer"] }.filter { $0["contents"].exists }.map { renderer in
-            let title = renderer["header", "musicCarouselShelfBasicHeaderRenderer", "title"].firstRunText
-            return Carousel(renderer: renderer, title: title, items: renderer["contents"].array.compactMap { Self.shelfItem($0, shelfTitle: title) })
-        }
-        let items = carousels.flatMap(\.items)
-        let moreEndpoints = carousels.compactMap { carousel in
-            carousel.items.first.flatMap { item in Self.moreEndpoint(carousel.renderer).map { (item.kind, $0) } }
-        }
-        let songsEndpoint = shelves.last { $0["bottomEndpoint", "browseEndpoint", "browseId"].exists }?["bottomEndpoint", "browseEndpoint"]
         let header = Self.header(json, artistId: artistId)
+        let carousels = sections.map { $0["musicCarouselShelfRenderer"] }.filter { $0["contents"].exists }
+        let songsEndpoint = shelves.last { $0["bottomEndpoint", "browseEndpoint", "browseId"].exists }?["bottomEndpoint", "browseEndpoint"]
         return ArtistDetail(
             artist: header.artist,
             description: header.description,
             songs: shelves.flatMap { Self.songs($0["contents"].array) },
             songsSectionTitle: shelves.lazy.compactMap { $0["title"].firstRunText }.first,
-            orderedSections: carousels.flatMap(Self.sections),
-            albums: items.compactMap(\.album),
-            singles: items.compactMap(\.single),
-            episodes: items.compactMap(\.episode),
-            playlistsByArtist: items.compactMap(\.playlist),
-            relatedArtists: items.compactMap(\.artist),
-            podcasts: items.compactMap(\.podcast),
-            moreEndpoints: Dictionary(moreEndpoints) { _, last in last },
+            sections: carousels.flatMap { Self.sections($0, artist: header.artist) },
             thumbnailURL: header.artist.thumbnailURL,
             channelId: header.channelId,
             isSubscribed: header.isSubscribed,
@@ -64,9 +44,7 @@ enum ArtistParser {
             guard let browseId = renderer.browseEndpoint["browseId"].string, browseId.hasPrefix("MPRE") || browseId.hasPrefix("OLAK") else {
                 return nil
             }
-            let title = renderer["title"].firstRunText ?? "Unknown Album"
-            let year = renderer["subtitle", "runs"].array.last?["text"].string
-            return Album(id: browseId, title: title, artists: [], thumbnailURL: renderer.thumbnailURL, year: year, trackCount: nil)
+            return Self.album(renderer, browseId: browseId)
         }
     }
 
@@ -78,68 +56,80 @@ enum ArtistParser {
         items.compactMap { MusicItemParser.song(responsive: $0["musicResponsiveListItemRenderer"]) }
     }
 
-    private static func sections(_ carousel: Carousel) -> [ArtistDetailSection] {
-        let title = carousel.title
-        let items = carousel.items
+    private static func sections(_ carousel: JSON, artist: Artist) -> [ArtistDetailSection] {
+        let title = carousel["header", "musicCarouselShelfBasicHeaderRenderer", "title"].firstRunText
+        let items = carousel["contents"].array
+        let twoRows = items.map { $0["musicTwoRowItemRenderer"] }.filter { $0["navigationEndpoint"].exists }
+        let shows = twoRows.compactMap(Self.podcast)
+        let browseItems = twoRows.compactMap(Self.carouselItem)
+        let episodes = items.compactMap { Self.episode($0["musicMultiRowListItemRenderer"]) }
+        let albums = browseItems.compactMap(\.album)
+        let playlists = browseItems.compactMap(\.playlist)
+        let artists = browseItems.compactMap(\.artist)
         let sections = [
-            ArtistDetailSection(title: title ?? "Albums", content: .albums(items.compactMap(\.album))),
-            ArtistDetailSection(title: title ?? "Singles & EPs", content: .albums(items.compactMap(\.single))),
-            ArtistDetailSection(title: title ?? "Playlists", content: .playlists(items.compactMap(\.playlist))),
-            ArtistDetailSection(title: title ?? "Artists", content: .artists(items.compactMap(\.artist))),
-        ]
-        return sections.filter {
-            switch $0.content {
-            case let .albums(albums): !albums.isEmpty
-            case let .playlists(playlists): !playlists.isEmpty
-            case let .artists(artists): !artists.isEmpty
-            }
+            episodes.isEmpty ? nil : ArtistDetailSection(title: title ?? "Latest episodes", content: .episodes(episodes)),
+            albums.isEmpty ? nil : ArtistDetailSection(title: title ?? "Albums", content: .albums(albums)),
+            playlists.isEmpty ? nil : ArtistDetailSection(title: title ?? "Playlists", content: .playlists(playlists)),
+            artists.isEmpty ? nil : ArtistDetailSection(title: title ?? "Artists", content: .artists(artists)),
+            shows.isEmpty ? nil : ArtistDetailSection(title: title ?? "Podcasts", content: .podcasts(shows)),
+        ].compactMap(\.self)
+        return sections.map { section in
+            var section = section
+            section.more = Self.more(carousel, section: section, artist: artist)
+            return section
         }
     }
 
-    private static func moreEndpoint(_ carousel: JSON) -> ShelfMoreEndpoint? {
+    private static func more(_ carousel: JSON, section: ArtistDetailSection, artist: Artist) -> MusicDestination? {
         let button = carousel["header", "musicCarouselShelfBasicHeaderRenderer", "moreContentButton", "buttonRenderer"]
         let endpoint = (button["command"].object.isEmpty ? button["navigationEndpoint"] : button["command"])["browseEndpoint"]
-        guard let browseId = endpoint["browseId"].string, let pageType = endpoint.pageType.flatMap(ShelfMoreEndpoint.PageType.init) else {
+        guard let browseId = endpoint["browseId"].string else { return nil }
+        let seeAll = ArtistSeeAllDestination(title: section.title, endpoint: BrowseEndpoint(browseId: browseId, params: endpoint["params"].string))
+        switch (endpoint.pageType, section.content) {
+        case ("MUSIC_PAGE_TYPE_ARTIST_DISCOGRAPHY", .albums):
+            return .discography(seeAll)
+        case ("MUSIC_PAGE_TYPE_ARTIST", .episodes):
+            return .artistEpisodes(seeAll)
+        case ("MUSIC_PAGE_TYPE_PLAYLIST", _):
+            return .playlist(Playlist(id: browseId, title: section.title, description: nil, thumbnailURL: nil, trackCount: nil, author: artist))
+        default:
             return nil
         }
-        return ShelfMoreEndpoint(browseId: browseId, params: endpoint["params"].string, pageType: pageType)
     }
 
-    private static func shelfItem(_ data: JSON, shelfTitle: String?) -> ArtistShelfItem? {
-        if let episode = episode(data["musicMultiRowListItemRenderer"]) {
-            return .episode(episode)
-        }
-        let renderer = data["musicTwoRowItemRenderer"]
-        guard renderer["navigationEndpoint"].exists else { return nil }
-        let endpoint = renderer.browseEndpoint
-        if let browseId = endpoint["browseId"].string, browseId.hasPrefix("MPSPP") {
-            let title = renderer["title"].firstRunText ?? "Unknown Show"
-            let author = renderer["subtitle"].nonEmptyText
-            return .podcast(PodcastShow(id: browseId, title: title, author: author, description: nil, thumbnailURL: renderer.thumbnailURL, episodeCount: nil))
-        }
-        switch Self.carouselItem(renderer) {
-        case let .album(album)?:
-            let lowercased = shelfTitle?.lowercased() ?? ""
-            let isSingles = lowercased.contains("single") || lowercased.contains(" ep") || lowercased.hasPrefix("ep")
-            return isSingles ? .single(album) : .album(album)
-        case let .playlist(playlist)?:
-            return .playlist(playlist)
-        case let .artist(artist)?:
-            return .artist(artist)
-        case .song?, .link?, nil:
-            return nil
-        }
+    private static func podcast(_ renderer: JSON) -> PodcastShow? {
+        guard let browseId = renderer.browseEndpoint["browseId"].string, browseId.hasPrefix("MPSPP") else { return nil }
+        return PodcastShow(
+            id: browseId,
+            title: renderer["title"].firstRunText ?? "Unknown Show",
+            author: renderer["subtitle"].nonEmptyText,
+            description: nil,
+            thumbnailURL: renderer.thumbnailURL,
+            episodeCount: nil
+        )
+    }
+
+    private static func album(_ renderer: JSON, browseId: String) -> Album {
+        let labels = renderer["subtitle", "runs"].array.compactMap(\.trimmedText)
+        return Album(
+            id: browseId,
+            title: renderer["title"].firstRunText ?? "Unknown Album",
+            artists: [],
+            thumbnailURL: renderer.thumbnailURL,
+            year: labels.last,
+            trackCount: nil,
+            kind: Album.Kind(pageType: renderer.browseEndpoint.pageType, labels: labels)
+        )
     }
 
     private static func carouselItem(_ renderer: JSON) -> HomeSectionItem? {
         let endpoint = renderer.browseEndpoint
-        guard let browseId = endpoint["browseId"].string else { return nil }
+        guard let browseId = endpoint["browseId"].string, !browseId.hasPrefix("MPSPP") else { return nil }
         let title = renderer["title"].firstRunText ?? "Unknown"
         let runs = renderer["subtitle", "runs"]
         let thumbnailURL = renderer.thumbnailURL
         if browseId.hasPrefix("MPRE") || browseId.hasPrefix("OLAK") {
-            let year = runs.array.last?["text"].string
-            return .album(Album(id: browseId, title: title, artists: [], thumbnailURL: thumbnailURL, year: year, trackCount: nil))
+            return .album(Self.album(renderer, browseId: browseId))
         }
         if endpoint.pageType == "MUSIC_PAGE_TYPE_PLAYLIST" || ["VL", "PL", "RD"].contains(where: browseId.hasPrefix) {
             let author = runs.exists ? MusicItemParser.playlistAuthor(runs: runs.array) : nil

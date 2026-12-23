@@ -34,7 +34,7 @@ enum UITestSearchFixtures {
         case "songs": self.song(json).map(SearchResultItem.song)
         case "videos": self.song(json, defaultType: .omv).map(SearchResultItem.video)
         case "albums": self.album(json).map(SearchResultItem.album)
-        case "audiobooks": self.album(json).map(SearchResultItem.audiobook)
+        case "audiobooks": self.album(json, kind: .audiobook).map(SearchResultItem.album)
         case "artists": self.artist(json, kind: .artist).map(SearchResultItem.artist)
         case "profiles": self.artist(json, kind: .profile).map(SearchResultItem.profile)
         case "playlists": self.playlist(json).map(SearchResultItem.playlist)
@@ -79,7 +79,7 @@ enum UITestSearchFixtures {
         )
     }
 
-    private static func album(_ json: JSON) -> Album? {
+    private static func album(_ json: JSON, kind: Album.Kind? = nil) -> Album? {
         guard let id = json["id"].string, let title = json["title"].string else { return nil }
         let artists = Self.artistNames(json).map { Artist.inline(name: $0, namespace: "mock-search-album") }
         return Album(
@@ -88,7 +88,8 @@ enum UITestSearchFixtures {
             artists: artists,
             thumbnailURL: Self.url(json["thumbnailURL"]),
             year: json["year"].string,
-            trackCount: json["trackCount"].int
+            trackCount: json["trackCount"].int,
+            kind: kind ?? json["kind"].string.flatMap(Album.Kind.init(rawValue:))
         )
     }
 

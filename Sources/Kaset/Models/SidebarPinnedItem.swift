@@ -39,14 +39,14 @@ struct SidebarPinnedItem: Identifiable, Codable, Hashable {
 
     var typeLabel: String {
         switch self.itemType {
-        case let .album(album): album.trackCount == 1 ? "Single" : "Album"
-        case .playlist: "Playlist"
+        case let .album(album): album.kindLabel
+        case .playlist: String(localized: "Playlist")
         }
     }
 
     var systemImage: String {
         switch self.itemType {
-        case let .album(album): album.trackCount == 1 ? "music.note" : "square.stack"
+        case let .album(album): album.systemImage
         case .playlist: "music.note.list"
         }
     }

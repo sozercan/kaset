@@ -53,7 +53,6 @@ enum LibraryContentParser {
         }
     }
 
-    private static let albumTypeLabels: Set = ["album", "single", "ep"]
     private static let continuationContainers = [
         ("gridContinuation", "items"), ("musicShelfContinuation", "contents"), ("appendContinuationItemsAction", "continuationItems"),
     ]
@@ -174,7 +173,7 @@ enum LibraryContentParser {
             return Artist(id: artistId, name: name, profileKind: Artist.profileKind(forPageType: endpoint.pageType))
         }
         let year = texts.first(where: ParsingHelpers.isYear)
-        let fallback = texts.last { $0 != year && !Self.albumTypeLabels.contains($0.lowercased()) }
+        let fallback = texts.last { $0 != year && Album.Kind(label: $0) == nil }
         return Album(
             id: id,
             title: title,
@@ -182,7 +181,8 @@ enum LibraryContentParser {
             thumbnailURL: renderer.thumbnailURL,
             year: year,
             trackCount: nil,
-            libraryTargetId: renderer.albumLibraryTargetId
+            libraryTargetId: renderer.albumLibraryTargetId,
+            kind: Album.Kind(pageType: renderer.browseEndpoint.pageType, labels: texts)
         )
     }
 }

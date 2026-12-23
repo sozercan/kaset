@@ -116,26 +116,12 @@ enum QueueSongMetadata {
         artists: [Artist],
         purpose: AlbumSongPurpose
     ) -> Album {
-        switch purpose {
-        case .queue:
-            Album(
-                id: album.id,
-                title: album.title,
-                artists: artists,
-                thumbnailURL: album.thumbnailURL,
-                year: nil,
-                trackCount: album.trackCount
-            )
-        case let .playback(trackCount):
-            Album(
-                id: album.id,
-                title: album.title,
-                artists: artists,
-                thumbnailURL: album.thumbnailURL,
-                year: album.year,
-                trackCount: trackCount
-            )
+        var album = album
+        album.artists = artists
+        if case let .playback(trackCount) = purpose {
+            album.trackCount = trackCount
         }
+        return album
     }
 
     private static func copy(

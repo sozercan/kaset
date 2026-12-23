@@ -71,7 +71,8 @@ enum LibraryContentIdentity {
             year: incoming.year ?? existing.year,
             trackCount: incoming.trackCount ?? existing.trackCount,
             libraryTargetId: incoming.libraryTargetId ?? existing.libraryTargetId
-                ?? [incoming.id, existing.id].first { $0.hasPrefix("OLAK") }
+                ?? [incoming.id, existing.id].first { $0.hasPrefix("OLAK") },
+            kind: incoming.kind ?? existing.kind
         )
     }
 }

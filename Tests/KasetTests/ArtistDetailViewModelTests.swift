@@ -56,7 +56,7 @@ extension LibraryMutationSerialTests {
             #expect(self.viewModel.loadingState == .loaded)
             #expect(self.viewModel.artistDetail != nil)
             #expect(self.viewModel.artistDetail?.songs.count == 10)
-            #expect(self.viewModel.artistDetail?.orderedSections.map(\.title) == ["Albums", "Featured on", "Playlists", "Similar artists"])
+            #expect(self.viewModel.artistDetail?.sections.map(\.title) == ["Albums", "Featured on", "Playlists", "Similar artists"])
         }
 
         @Test("Load error sets error state")
@@ -109,7 +109,7 @@ extension LibraryMutationSerialTests {
             #expect(viewModel.artistDetail?.name == "Test Artist")
             #expect(viewModel.artistDetail?.profileKind == .profile)
             #expect(viewModel.artistDetail?.monthlyAudience == "2.59M")
-            #expect(viewModel.artistDetail?.orderedSections.map(\.title) == ["Singles & EPs", "Featured on", "Playlists on repeat", "Artists on repeat"])
+            #expect(viewModel.artistDetail?.sections.map(\.title) == ["Singles & EPs", "Featured on", "Playlists on repeat", "Artists on repeat"])
         }
 
         @Test("Refresh clears detail and reloads")
@@ -261,7 +261,7 @@ extension LibraryMutationSerialTests {
                 artist: unknownArtist,
                 description: nil,
                 songs: TestFixtures.makeSongs(count: 3),
-                orderedSections: [
+                sections: [
                     ArtistDetailSection(
                         title: "Singles & EPs",
                         content: .albums([TestFixtures.makeAlbum(id: "MPRE-single", title: "Single")])

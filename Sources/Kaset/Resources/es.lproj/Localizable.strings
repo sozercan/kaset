@@ -762,3 +762,5 @@
 "Low" = "Baja";
 "Normal" = "Normal";
 "High" = "Alta";
+"Single" = "Sencillo";
+"EP" = "EP";

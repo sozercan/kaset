@@ -29,8 +29,6 @@ struct ParsingHelpersTests {
         #expect(!ParsingHelpers.isYear("12345"))
         #expect(ParsingHelpers.normalizeURL("//example.com/a.jpg") == "https://example.com/a.jpg")
         #expect(ParsingHelpers.normalizeURL("https://example.com/a.jpg") == "https://example.com/a.jpg")
-        #expect(ParsingHelpers.isChartSection("Top 100 Songs"))
-        #expect(!ParsingHelpers.isChartSection("Quick picks"))
         #expect(ParsingHelpers.stableId(title: "a", components: "b") == ParsingHelpers.stableId(title: "a", components: "b"))
         #expect(ParsingHelpers.stableId(title: "a", components: "b") != ParsingHelpers.stableId(title: "a", components: "c"))
     }

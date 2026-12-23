@@ -61,6 +61,34 @@ struct HomeResponseParserTests {
         #expect(HomeResponseParser.parse([:]).items.isEmpty)
     }
 
+    @Test("Ranked rows make a chart whatever its title says", arguments: ["Top-Alben", "Top albums"])
+    func rankedShelves(title: String) {
+        let row = { (ranked: Bool) -> JSON in
+            var renderer: [String: JSON] = [
+                "playlistItemData": ["videoId": "v1"],
+                "flexColumns": [["musicResponsiveListItemFlexColumnRenderer": ["text": Self.text("Song")]]],
+            ]
+            renderer["customIndexColumn"] = ranked ? ["musicCustomIndexColumnRenderer": ["text": Self.text("1")]] : nil
+            return ["musicResponsiveListItemRenderer": .object(renderer)]
+        }
+        #expect(HomeResponseParser.section(Self.carousel(title, [row(true)]))?.isChart == true)
+        #expect(HomeResponseParser.section(Self.carousel("Video charts", [row(false)]))?.isChart == false)
+    }
+
+    @Test("Albums keep the release label from their subtitle", arguments: [
+        ("Single", Album.Kind.single), ("シングル", .single), ("EP", .ep), ("Álbum", .album), ("單曲", .single),
+    ])
+    func releaseKind(label: String, kind: Album.Kind) {
+        let item: JSON = ["musicTwoRowItemRenderer": [
+            "title": Self.text("Release"),
+            "subtitle": ["runs": [["text": .string(label)], ["text": " • "], ["text": "Nina"]]],
+            "navigationEndpoint": ["browseEndpoint": ["browseId": "MPREb_release"]],
+        ]]
+        let album = HomeResponseParser.item(item)?.album
+        #expect(album?.kind == kind)
+        #expect(album?.artists.map(\.name) == ["Nina"])
+    }
+
     @Test("Two-row watch items keep explicit badges, video type and subtitle artists")
     func twoRowSongs() {
         let item: JSON = ["musicTwoRowItemRenderer": [

@@ -82,11 +82,11 @@ struct FavoriteItem: Identifiable, Codable {
 
     var typeLabel: String {
         switch self.itemType {
-        case .song: "Song"
-        case .album: "Album"
-        case .playlist: "Playlist"
-        case .artist: "Artist"
-        case .podcastShow: "Podcast"
+        case .song: String(localized: "Song")
+        case let .album(album): album.kindLabel
+        case .playlist: String(localized: "Playlist")
+        case .artist: String(localized: "Artist")
+        case .podcastShow: String(localized: "Podcast")
         }
     }
 }

@@ -34,6 +34,7 @@ enum PlaylistDetailComposer {
         album.title = loaded.title == "Unknown Album" ? original.title : loaded.title
         album.artists = loaded.artists.isEmpty ? original.artists : loaded.artists
         album.year = loaded.year ?? original.year
+        album.kind = loaded.kind ?? original.kind
         album.libraryTargetId = loaded.libraryTargetId ?? original.libraryTargetId
         return album
     }

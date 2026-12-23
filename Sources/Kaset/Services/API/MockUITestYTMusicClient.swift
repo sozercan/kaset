@@ -133,7 +133,7 @@ final class MockUITestYTMusicClient: YTMusicClientProtocol {
             artist: Artist(id: id, name: "Test Artist", thumbnailURL: nil),
             description: "A mock artist for UI testing",
             songs: Fixtures.defaultSongs(count: 5),
-            orderedSections: [ArtistDetailSection(title: "Albums", content: .albums(Fixtures.defaultAlbums(count: 3)))],
+            sections: [ArtistDetailSection(title: "Albums", content: .albums(Fixtures.defaultAlbums(count: 3)))],
             thumbnailURL: nil
         )
     }

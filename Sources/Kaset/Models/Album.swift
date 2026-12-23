@@ -8,9 +8,34 @@ struct Album: Identifiable, Codable, Hashable {
     var year: String?
     var trackCount: Int?
     var libraryTargetId: String?
+    var kind: Kind?
+
+    enum Kind: String, Codable, Hashable {
+        case album
+        case single
+        case ep
+        case audiobook
+    }
 
     var artistsDisplay: String {
         self.artists.map(\.name).joined(separator: ", ")
+    }
+
+    var kindLabel: String {
+        switch self.kind {
+        case .album, nil: String(localized: "Album")
+        case .single: String(localized: "Single")
+        case .ep: String(localized: "EP")
+        case .audiobook: String(localized: "Audiobook")
+        }
+    }
+
+    var systemImage: String {
+        switch self.kind {
+        case .album, .ep, nil: "square.stack"
+        case .single: "music.note"
+        case .audiobook: "books.vertical"
+        }
     }
 
     var hasNavigableId: Bool {
@@ -28,5 +53,6 @@ extension Album {
         self.year = try container.decodeIfPresent(String.self, forKey: .year)
         self.trackCount = try container.decodeIfPresent(Int.self, forKey: .trackCount)
         self.libraryTargetId = try container.decodeIfPresent(String.self, forKey: .libraryTargetId)
+        self.kind = try container.decodeIfPresent(String.self, forKey: .kind).flatMap(Kind.init(rawValue:))
     }
 }

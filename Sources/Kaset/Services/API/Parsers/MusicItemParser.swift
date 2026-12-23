@@ -47,7 +47,10 @@ enum MusicItemParser {
         let thumbnailURL = renderer.thumbnailURL
         switch Self.browseKind(browseId, pageType: endpoint.pageType) {
         case .album:
-            return .album(Album(id: browseId, title: title, artists: artists, thumbnailURL: thumbnailURL, year: nil, trackCount: nil))
+            let labels = (renderer["subtitle", "runs"].array + renderer.flexRuns(1)).compactMap(\.trimmedText)
+            var album = Album(id: browseId, title: title, artists: artists, thumbnailURL: thumbnailURL, year: nil, trackCount: nil)
+            album.kind = Album.Kind(pageType: endpoint.pageType, labels: labels)
+            return .album(album)
         case .playlist:
             return .playlist(Playlist(
                 id: browseId,

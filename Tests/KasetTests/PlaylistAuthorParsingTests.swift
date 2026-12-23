@@ -79,7 +79,7 @@ struct PlaylistAuthorParsingTests {
     func artistCarouselPlaylistsDropCountOnlyAuthors() throws {
         let detail = ArtistParser.parseArtistDetail(Self.artistResponse, artistId: "UCartist1")
         let playlist = try #require(
-            detail.orderedSections.flatMap { section -> [Playlist] in
+            detail.sections.flatMap { section -> [Playlist] in
                 if case let .playlists(playlists) = section.content {
                     return playlists
                 }

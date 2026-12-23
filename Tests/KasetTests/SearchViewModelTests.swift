@@ -126,7 +126,7 @@ struct SearchViewModelTests {
         #expect(self.viewModel.loadingState == .loaded)
     }
 
-    @Test("Albums filter preserves audiobook semantics")
+    @Test("Albums filter includes audiobooks")
     func albumsFilterIncludesAudiobooks() async {
         let album = Album(
             id: "MPREalbum",
@@ -142,11 +142,12 @@ struct SearchViewModelTests {
             artists: [],
             thumbnailURL: nil,
             year: nil,
-            trackCount: nil
+            trackCount: nil,
+            kind: .audiobook
         )
         self.mockClient.searchResponses[.albums] = SearchResponse(items: [
             .album(album),
-            .audiobook(audiobook),
+            .album(audiobook),
         ])
 
         self.viewModel.query = "spoken word"
@@ -159,7 +160,7 @@ struct SearchViewModelTests {
 
         #expect(self.viewModel.filteredItems.map(\.id) == [
             "album-MPREalbum",
-            "audiobook-MPREb_audiobook",
+            "album-MPREb_audiobook",
         ])
     }
 

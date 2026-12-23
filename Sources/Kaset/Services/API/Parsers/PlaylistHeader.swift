@@ -1,7 +1,7 @@
 import Foundation
 
 struct PlaylistHeader {
-    private static let contentKinds: Set = ["album", "single", "ep", "playlist", "song", "uploads"]
+    private static let contentKinds: Set = ["playlist", "song", "uploads"]
     private static let engagementFragments = [" views", " plays", " subscribers", "monthly audience", "episodes"]
     private static let durationUnits: Set = ["hour", "hours", "minute", "minutes", "second", "seconds"]
 
@@ -11,6 +11,7 @@ struct PlaylistHeader {
     let author: Artist?
     let trackCount: Int?
     let duration: String?
+    let albumKind: Album.Kind?
 
     init(_ json: JSON, sections: [JSON]) {
         let detail = json["header", "musicDetailHeaderRenderer"]
@@ -32,6 +33,7 @@ struct PlaylistHeader {
             ?? Self.author(responsive["straplineTextOne"])
             ?? trailing.lazy.compactMap(Self.author).first
         self.trackCount = metadata.lazy.compactMap { $0.lazy.compactMap(ParsingHelpers.extractSongCount).first }.first
+        self.albumKind = Album.Kind(pageType: nil, labels: metadata.flatMap(\.self))
         self.duration = metadata.lazy.compactMap { $0.last(where: Self.isDuration) }.first
     }
 
@@ -46,7 +48,7 @@ struct PlaylistHeader {
     }
 
     private static func isContentKind(_ text: String) -> Bool {
-        self.contentKinds.contains(text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
+        Album.Kind(label: text) != nil || self.contentKinds.contains(text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
     }
 
     private static func isAuthorCandidate(_ text: String) -> Bool {

@@ -105,16 +105,20 @@ struct PagedViewModelTests {
         #expect(self.client.sectionsCalls.map(\.forceRefresh) == [true, false])
     }
 
-    @Test("Explore hides the Charts shelf on every page")
-    func exploreDropsCharts() async {
-        self.client.sectionResponses[.explore] = Page(items: [self.section("Charts"), self.section("New")], next: "c1")
-        self.client.sectionContinuations["c1"] = Page(items: [self.section("charts"), self.section("Moods")])
+    @Test("Explore hides the page shortcuts the sidebar already has, on every page")
+    func exploreDropsPageShortcuts() async {
+        let shortcuts = HomeSection(id: "shortcuts", title: "Featured", items: [.link(BrowseLink(title: "Charts", endpoint: BrowseEndpoint(browseId: "FEmusic_charts")))])
+        let moods = HomeSection(id: "moods", title: "Moods", items: [
+            .link(BrowseLink(title: "Chill", endpoint: BrowseEndpoint(browseId: "FEmusic_moods_and_genres_category", params: "chill"))),
+        ])
+        self.client.sectionResponses[.explore] = Page(items: [shortcuts, self.section("Charts")], next: "c1")
+        self.client.sectionContinuations["c1"] = Page(items: [shortcuts, moods])
         let viewModel = PagedViewModel(feed: .explore, client: self.client)
 
         await viewModel.load()
         await viewModel.loadMore()
 
-        #expect(viewModel.items.map(\.title) == ["New", "Moods"])
+        #expect(viewModel.items.map(\.title) == ["Charts", "Moods"])
     }
 
     @Test("A browse link loads its endpoint under its title")

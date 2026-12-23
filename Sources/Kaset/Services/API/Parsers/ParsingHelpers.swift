@@ -7,11 +7,6 @@ enum ParsingHelpers {
         return SHA256.hash(data: Data(combined.utf8)).prefix(16).map { String(format: "%02x", $0) }.joined()
     }
 
-    static func isChartSection(_ title: String) -> Bool {
-        let lowercased = title.lowercased()
-        return ["chart", "top 100", "top 50", "trending", "daily top", "weekly top"].contains { lowercased.contains($0) }
-    }
-
     static func normalizeURL(_ urlString: String) -> String {
         urlString.hasPrefix("//") ? "https:" + urlString : urlString
     }
@@ -146,13 +141,9 @@ enum ParsingHelpers {
         "プレイリスト", "再生リスト", "播放列表", "播放清單", "歌单", "歌單", "재생목록",
     ]
 
-    static let contentTypeLabels: Set<String> = [
-        "album", "single", "ep", "ألبوم", "أغنية منفردة", "álbum", "sencillo", "singel", "singolo", "싱글",
-        "singiel", "сингл", "tekli", "앨범", "альбом", "albüm",
+    static let contentTypeLabels = Album.Kind.allLabels.union([
         "artist", "فنان", "interpret", "artista", "artiste", "artis", "아티스트", "artiest", "artysta",
         "исполнитель", "sanatçı", "виконавець",
-        "audiobook", "كتاب صوتي", "hörbuch", "audiolibro", "livre audio", "buku audio", "오디오북",
-        "luisterboek", "аудиокнига", "ljudbok", "sesli kitap", "аудіокнига",
         "episode", "podcast episode", "حلقة", "folge", "episodio", "épisode", "에피소드", "aflevering",
         "odcinek", "episódio", "выпуск", "avsnitt", "bölüm", "епізод",
         "playlist", "قائمة تشغيل", "lista de reproducción", "daftar putar", "재생목록", "afspeellijst",
@@ -162,7 +153,7 @@ enum ParsingHelpers {
         "song", "أغنية", "titel", "canción", "morceau", "lagu", "brano", "노래", "nummer", "utwór",
         "música", "трек", "låt", "şarkı", "пісня",
         "video", "فيديو", "vídeo", "vidéo", "동영상", "wideo", "видео", "відео",
-    ]
+    ])
 
     private static let countUnits: Set = [
         "subscriber", "subscribers", "view", "views", "play", "plays", "episode", "episodes", "song", "songs",
