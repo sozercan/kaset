@@ -79,7 +79,7 @@ struct YouTubeAskRequestBuilderTests {
         #expect(composer["playerOffsetMs"]?.stringValue == "234000")
         #expect(composer["userInputText"]?.stringValue == "What is this video about?")
 
-        let contextData = try YouTubeAskRequestBuilder.makeFreeTextClickTrackingContext(
+        let contextData = YouTubeAskRequestBuilder.makeFreeTextClickTrackingContext(
             command: command
         )
         let context = try YouTubeAskTestFixture.value(from: contextData)

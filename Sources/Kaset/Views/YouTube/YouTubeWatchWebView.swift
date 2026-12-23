@@ -54,15 +54,12 @@ final class YouTubeWatchWebView {
         return webView
     }
 
-    func ensureInHierarchy(container: NSView, expectedVideoId: String? = nil, selectedVideoId: String? = nil) {
-        guard let webView,
-              YouTubeWatchSurfaceAttachment.claim(
-                  surface: webView,
-                  in: container,
-                  expectedVideoId: expectedVideoId,
-                  currentVideoId: selectedVideoId
-              )
-        else { return }
+    func ensureInHierarchy(container: NSView) {
+        guard let webView else { return }
+        if webView.superview !== container {
+            webView.removeFromSuperview()
+            container.addSubview(webView)
+        }
         self.container = container
         self.webKitManager?.extensionHostWebViewDidBecomeActive(webView)
         webView.translatesAutoresizingMaskIntoConstraints = true
@@ -149,8 +146,8 @@ extension YouTubeWatchWebView: YouTubeWatchPlaybackControlling {
         return YouTubeMediaOptions(json: json)
     }
 
-    func setCaptionTrack(languageCode: String?) {
-        self.evaluate(YouTubeWatchCommandScripts.captionTrack(languageCode))
+    func setCaptionTrack(_ track: YouTubeCaptionTrack?) {
+        self.evaluate(YouTubeWatchCommandScripts.captionTrack(track))
     }
 
     func setQualityLevel(_ level: String) {

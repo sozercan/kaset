@@ -167,7 +167,7 @@ struct MixTracklistTests {
             publishedText: nil,
             channel: nil,
             related: [],
-            chapters: spans.enumerated().map { index, span in
+            chapters: YouTubeChapter.timeline(spans.enumerated().map { index, span in
                 YouTubeChapter(
                     videoId: "mix",
                     title: "Artist \(index) - Track \(index)",
@@ -176,7 +176,7 @@ struct MixTracklistTests {
                     timeText: nil,
                     thumbnailURL: nil
                 )
-            }
+            })
         )
     }
 }

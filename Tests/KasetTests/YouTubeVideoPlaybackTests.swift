@@ -21,13 +21,13 @@ struct YouTubeVideoPlaybackTests {
     }
 
     private func start(_ id: String = "a", progress: Double = 10, playing: Bool = true) {
-        self.sut.play(video: MockYouTubeClient.makeVideo(videoId: id))
+        self.sut.play(video: .init(MockYouTubeClient.makeVideo(videoId: id)))
         self.playback.update(playbackSample(id, playing: playing, progress: progress))
     }
 
     @Test("Pausing an in-flight load defers it and resume reloads at the requested start")
     func pauseDuringLoadDefers() {
-        self.sut.play(video: MockYouTubeClient.makeVideo(videoId: "a"), startAt: 30)
+        self.sut.play(video: .init(MockYouTubeClient.makeVideo(videoId: "a")), startAt: 30)
         self.controller.cancelsLoad = true
         self.sut.pause()
         #expect(self.playback.phase == .deferred)
@@ -327,7 +327,7 @@ extension YouTubeVideoPlaybackTests {
 
     @Test("A load that never becomes ready is cancelled and deferred after the timeout")
     func loadingTimeoutDefers() async throws {
-        self.sut.play(video: MockYouTubeClient.makeVideo(videoId: "a"))
+        self.sut.play(video: .init(MockYouTubeClient.makeVideo(videoId: "a")))
         try await waitUntil { self.playback.phase == .deferred }
         #expect(self.controller.count("cancelLoad") == 1)
         self.playback.update(playbackSample("a", playing: false))
@@ -336,7 +336,7 @@ extension YouTubeVideoPlaybackTests {
 
     @Test("Media options wait for content while a preroll ad plays first")
     func mediaOptionsWaitForPrerollAd() async throws {
-        self.sut.play(video: MockYouTubeClient.makeVideo(videoId: "a"))
+        self.sut.play(video: .init(MockYouTubeClient.makeVideo(videoId: "a")))
         self.playback.update(playbackSample("a", configure: { $0.isAd = true }))
         self.playback.update(playbackSample("a", progress: 12, configure: { $0.isAd = true }))
         await Task.yield()
@@ -365,9 +365,9 @@ extension YouTubeVideoPlaybackTests {
             $0.isLive = true
             $0.boundVideoId = "old"
         }))
-        #expect(self.sut.currentVideo?.isLive == false)
+        #expect(!self.sut.isLive)
         self.playback.update(playbackSample("a", configure: { $0.isLive = true }))
-        #expect(self.sut.currentVideo?.isLive == true)
+        #expect(self.sut.isLive)
     }
 }
 

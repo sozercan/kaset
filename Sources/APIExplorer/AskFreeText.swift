@@ -58,7 +58,7 @@ struct AskFreeText {
         print("Opaque command and conversation values were not displayed or saved")
     }
 
-    private func command(videoID: String) async throws -> (YouTubeAskOpaqueCommand, String) {
+    private func command(videoID: String) async throws -> (YouTubeAskFreeTextCommand, String) {
         let next = try await self.exchange(Self.next, "next", ["videoId": .string(videoID)], verifySession: false)
         let bootstrap = try Self.parse { try YouTubeAskParser.parseBootstrap(from: next) }
         if let command = bootstrap.freeTextCommand {
@@ -86,7 +86,7 @@ struct AskFreeText {
         }
     }
 
-    private func send(_ prompt: String, command: YouTubeAskOpaqueCommand) async throws -> WireResponse {
+    private func send(_ prompt: String, command: YouTubeAskFreeTextCommand) async throws -> WireResponse {
         let body: JSON
         let tracking: JSON
         do {

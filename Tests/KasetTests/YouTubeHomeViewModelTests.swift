@@ -31,7 +31,6 @@ struct YouTubeHomeViewModelTests {
         )
         self.client.feeds[.history] = Page(items: [
             Self.video("half", watched: 50), Self.video("done", watched: 100), Self.video("new"),
-            MockYouTubeClient.makeVideo(videoId: "short", isShort: true, watchedPercent: 30),
         ])
         self.client.topicPages = ["tok-0": Page(items: [Self.video("t0")]), "tok-1": Page(items: [])]
         let viewModel = self.makeViewModel()

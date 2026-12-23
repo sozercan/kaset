@@ -3,11 +3,9 @@ import SwiftUI
 struct YouTubeCommentRow: View {
     let comment: YouTubeComment
     let videoDuration: TimeInterval?
-    let isLiked: Bool
-    let isDisliked: Bool
+    let rating: YouTubeRating?
     let isReplying: Bool
-    let onLike: () -> Void
-    let onDislike: () -> Void
+    let onRate: (YouTubeRating) -> Void
     let onReply: (() -> Void)?
     let allowsActions: Bool
     let allowsReply: Bool
@@ -52,16 +50,17 @@ struct YouTubeCommentRow: View {
     }
 
     private var likeButton: some View {
-        Button(action: self.onLike) {
+        let isLiked = self.rating == .like
+        return Button { self.onRate(.like) } label: {
             HStack(spacing: 4) {
-                Image(systemName: self.isLiked ? "hand.thumbsup.fill" : "hand.thumbsup")
+                Image(systemName: isLiked ? "hand.thumbsup.fill" : "hand.thumbsup")
                     .font(.system(size: 11))
                 if let likeCountText = self.comment.likeCountText, !likeCountText.isEmpty {
                     Text(likeCountText)
                         .font(.system(size: 11))
                 }
             }
-            .foregroundStyle(self.isLiked ? AnyShapeStyle(.red) : AnyShapeStyle(.artworkTertiary))
+            .foregroundStyle(isLiked ? AnyShapeStyle(.red) : AnyShapeStyle(.artworkTertiary))
         }
         .buttonStyle(.plain)
         .disabled(!self.allowsActions || self.comment.actions.like == nil)
@@ -69,10 +68,11 @@ struct YouTubeCommentRow: View {
     }
 
     private var dislikeButton: some View {
-        Button(action: self.onDislike) {
-            Image(systemName: self.isDisliked ? "hand.thumbsdown.fill" : "hand.thumbsdown")
+        let isDisliked = self.rating == .dislike
+        return Button { self.onRate(.dislike) } label: {
+            Image(systemName: isDisliked ? "hand.thumbsdown.fill" : "hand.thumbsdown")
                 .font(.system(size: 11))
-                .foregroundStyle(self.isDisliked ? AnyShapeStyle(.red) : AnyShapeStyle(.artworkTertiary))
+                .foregroundStyle(isDisliked ? AnyShapeStyle(.red) : AnyShapeStyle(.artworkTertiary))
         }
         .buttonStyle(.plain)
         .disabled(!self.allowsActions || self.comment.actions.dislike == nil)

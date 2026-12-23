@@ -54,31 +54,6 @@ struct VideoSupportTests {
 }
 
 @Suite(.tags(.service))
-struct YouTubeVideoWindowFullscreenIntentStateTests {
-    @Test("Failed fullscreen entry clears return-inline intent")
-    func failureClearsReturnInlineIntent() {
-        var state = YouTubeVideoWindowFullscreenIntentState()
-        state.requestReturnInlineOnExit()
-
-        state.cancelReturnInlineOnExit()
-
-        let shouldReturn = state.consumeReturnInlineOnExit()
-        #expect(!shouldReturn)
-    }
-
-    @Test("Return-inline intent is consumed once on fullscreen exit")
-    func returnInlineIntentIsOneShot() {
-        var state = YouTubeVideoWindowFullscreenIntentState()
-        state.requestReturnInlineOnExit()
-
-        let firstExit = state.consumeReturnInlineOnExit()
-        let secondExit = state.consumeReturnInlineOnExit()
-        #expect(firstExit)
-        #expect(!secondExit)
-    }
-}
-
-@Suite(.tags(.service))
 struct YouTubeVideoWindowFrameAutosaveStateTests {
     private let autosaveName = "KasetYouTubeVideoWindow"
 

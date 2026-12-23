@@ -66,10 +66,10 @@ enum YouTubeAskFixtures {
     static let binding = YouTubeAskBinding(
         videoID: "fixture-video", authenticationGeneration: 0, account: YouTubeAskAccountBinding(scopeID: "fixture-scope"), session: UUID()
     )
-    static let freeTextCommand = YouTubeAskOpaqueCommand(continuation: "fixture-free-text", clickTrackingParams: "fixture-click-tracking")
+    static let freeTextCommand = YouTubeAskFreeTextCommand(continuation: "fixture-free-text", clickTrackingParams: "fixture-click-tracking")
 
     static func suggestions(_ labels: [String]) -> [YouTubeAskParsedSuggestion] {
-        labels.enumerated().map { YouTubeAskParsedSuggestion(label: $1, command: YouTubeAskOpaqueCommand("fixture-suggestion-\($0)")) }
+        labels.enumerated().map { YouTubeAskParsedSuggestion(label: $1, command: YouTubeAskContinuationCommand("fixture-suggestion-\($0)")) }
     }
 
     static func bootstrap(_ labels: [String], freeText: Bool = false) -> YouTubeAskBootstrap {

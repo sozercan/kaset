@@ -192,9 +192,9 @@ enum ScriptAction: String, CaseIterable, Sendable {
             "isPlaying": .bool(service.isPlaying),
             "isAd": .bool(service.isShowingAd),
             "position": .number(service.progress),
-            "duration": .number(service.duration),
+            "duration": .number(service.duration ?? 0),
             "videoId": .string(video.videoId),
-            "title": .string(video.title),
+            "title": .string(video.title ?? ""),
             "channel": .string(video.channelName ?? ""),
         ]
     }

@@ -75,8 +75,8 @@ final class MockYouTubeWatchPlaybackController: YouTubeWatchPlaybackControlling 
         return self.replies.isEmpty ? self.options : self.replies.removeFirst()
     }
 
-    func setCaptionTrack(languageCode: String?) {
-        self.selections.append("caption:\(languageCode ?? "off")")
+    func setCaptionTrack(_ track: YouTubeCaptionTrack?) {
+        self.selections.append("caption:\(track?.id ?? "off")")
     }
 
     func setQualityLevel(_ level: String) {

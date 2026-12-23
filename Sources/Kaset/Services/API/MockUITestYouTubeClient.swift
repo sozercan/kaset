@@ -36,10 +36,10 @@ final class MockUITestYouTubeClient: YouTubeClientProtocol {
         Page(items: [])
     }
 
-    func getShorts() async throws -> [YouTubeVideo] {
+    func getShorts() async throws -> [YouTubeShort] {
         [
-            YouTubeVideo(videoId: "mock-short-1", title: "Mock Short One", viewCountText: "1M views", isShort: true),
-            YouTubeVideo(videoId: "mock-short-2", title: "Mock Short Two", viewCountText: "2M views", isShort: true),
+            YouTubeShort(videoId: "mock-short-1", title: "Mock Short One", viewCountText: "1M views"),
+            YouTubeShort(videoId: "mock-short-2", title: "Mock Short Two", viewCountText: "2M views"),
         ]
     }
 
@@ -113,8 +113,8 @@ final class MockUITestYouTubeClient: YouTubeClientProtocol {
         return YouTubeChannelDetail(channel: channel, videos: Self.videos)
     }
 
-    func getPlaylist(playlistId: String) async throws -> YouTubePlaylistDetail {
-        let playlist = YouTubePlaylist(playlistId: playlistId, title: "Mock Playlist", channelName: Self.channel.name, videoCountText: "3 videos")
+    func getPlaylist(_ reference: YouTubePlaylistReference) async throws -> YouTubePlaylistDetail {
+        let playlist = YouTubePlaylist(source: .playlist(reference), title: "Mock Playlist", channelName: Self.channel.name, videoCountText: "3 videos")
         return YouTubePlaylistDetail(playlist: playlist, videos: Self.videos)
     }
 
@@ -161,10 +161,10 @@ final class MockUITestYouTubeClient: YouTubeClientProtocol {
         )
     }
 
-    private static let freeTextCommand = YouTubeAskOpaqueCommand(continuation: "fixture-free-text-continuation", clickTrackingParams: "fixture-click-tracking")
+    private static let freeTextCommand = YouTubeAskFreeTextCommand(continuation: "fixture-free-text-continuation", clickTrackingParams: "fixture-click-tracking")
 
     private static func suggestions(_ labels: [String]) -> [YouTubeAskParsedSuggestion] {
-        labels.enumerated().map { YouTubeAskParsedSuggestion(label: $1, command: YouTubeAskOpaqueCommand("fixture-suggestion-\($0)")) }
+        labels.enumerated().map { YouTubeAskParsedSuggestion(label: $1, command: YouTubeAskContinuationCommand("fixture-suggestion-\($0)")) }
     }
 
     private static func binding(_ videoID: String) -> YouTubeAskBinding {
@@ -174,30 +174,30 @@ final class MockUITestYouTubeClient: YouTubeClientProtocol {
     private static let videos = [
         YouTubeVideo(
             videoId: "mock-video-1", title: "Mock Video One", channelName: "Mock Channel", channelId: "UCmockchannel",
-            lengthText: "10:00", viewCountText: "1K views", publishedText: "1 day ago"
+            duration: 600, viewCountText: "1K views", publishedText: "1 day ago"
         ),
         YouTubeVideo(
             videoId: "mock-video-2", title: "Mock Video Two", channelName: "Mock Channel", channelId: "UCmockchannel",
-            lengthText: "5:30", viewCountText: "2K views", publishedText: "2 days ago"
+            duration: 330, viewCountText: "2K views", publishedText: "2 days ago"
         ),
         YouTubeVideo(
             videoId: "mock-video-3", title: "Mock Video Three", channelName: "Another Channel", channelId: "UCanotherchannel",
-            lengthText: "1:02:03", viewCountText: "3K views", publishedText: "3 days ago"
+            duration: 3723, viewCountText: "3K views", publishedText: "3 days ago"
         ),
     ]
 
     private static let history = [
         YouTubeVideo(
             videoId: "mock-history-1", title: "Mock History One", channelName: "Mock Channel", channelId: "UCmockchannel",
-            lengthText: "12:00", viewCountText: "5K views", publishedText: "1 day ago", watchedPercent: 35
+            duration: 720, viewCountText: "5K views", publishedText: "1 day ago", watchedPercent: 35
         ),
         YouTubeVideo(
             videoId: "mock-history-2", title: "Mock History Two", channelName: "Another Channel", channelId: "UCanotherchannel",
-            lengthText: "8:20", viewCountText: "9K views", publishedText: "2 days ago", watchedPercent: 80
+            duration: 500, viewCountText: "9K views", publishedText: "2 days ago", watchedPercent: 80
         ),
         YouTubeVideo(
             videoId: "mock-history-3", title: "Mock History Three", channelName: "Mock Channel", channelId: "UCmockchannel",
-            lengthText: "4:10", viewCountText: "1K views", publishedText: "3 days ago", watchedPercent: 100
+            duration: 250, viewCountText: "1K views", publishedText: "3 days ago", watchedPercent: 100
         ),
     ]
 
@@ -206,6 +206,6 @@ final class MockUITestYouTubeClient: YouTubeClientProtocol {
     )
 
     private static let playlist = YouTubePlaylist(
-        playlistId: "PLmockplaylist", title: "Mock Playlist", channelName: "Mock Channel", videoCountText: "3 videos", firstVideoId: "mock-video-1"
+        source: .playlist(.list(id: "PLmockplaylist")), title: "Mock Playlist", channelName: "Mock Channel", videoCountText: "3 videos"
     )
 }

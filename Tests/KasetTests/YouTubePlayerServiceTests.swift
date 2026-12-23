@@ -7,7 +7,7 @@ func playbackSample(
     _ videoId: String?,
     playing: Bool = true,
     progress: Double = 10,
-    duration: Double = 100,
+    duration: Double? = 100,
     ready: Bool = true,
     configure: ((inout YouTubePlaybackUpdate) -> Void)? = nil
 ) -> YouTubePlaybackUpdate {
@@ -37,12 +37,12 @@ struct YouTubePlayerServiceTests {
         self.sut.youtubeClient = self.client
     }
 
-    private func video(_ id: String, isShort: Bool = false) -> YouTubeVideo {
-        MockYouTubeClient.makeVideo(videoId: id, isShort: isShort)
+    private func video(_ id: String) -> YouTubeVideo {
+        MockYouTubeClient.makeVideo(videoId: id)
     }
 
     private func playLive(_ id: String) {
-        self.sut.play(video: self.video(id))
+        self.sut.play(video: .init(self.video(id)))
         self.sut.playback.update(playbackSample(id))
     }
 
@@ -50,9 +50,9 @@ struct YouTubePlayerServiceTests {
     func playLoadsInline() {
         var starts = 0
         self.sut.playbackWillStart = { starts += 1 }
-        self.sut.play(video: self.video("a"))
+        self.sut.play(video: .init(self.video("a")))
 
-        #expect(self.sut.surfaceLocation == .inline)
+        #expect(self.sut.surface == .docked(.watchPage(videoId: "a")))
         #expect(self.sut.isPlaybackLoading)
         #expect(self.controller.loads.map(\.videoId) == ["a"])
         #expect(starts == 1)
@@ -67,11 +67,11 @@ struct YouTubePlayerServiceTests {
     @Test("Replaying the live video reuses its document unless a start position is requested")
     func playReusesDocument() {
         self.playLive("a")
-        self.sut.play(video: self.video("a"))
+        self.sut.play(video: .init(self.video("a")))
         #expect(self.controller.loads.count == 1)
 
-        self.sut.play(video: self.video("a"), startAt: 42)
-        self.sut.play(video: self.video("a"), startAt: .infinity)
+        self.sut.play(video: .init(self.video("a")), startAt: 42)
+        self.sut.play(video: .init(self.video("a")), startAt: .infinity)
         #expect(self.controller.loads.map(\.resumeAt) == [nil, 42])
     }
 
@@ -84,7 +84,7 @@ struct YouTubePlayerServiceTests {
         var starts = 0
         self.sut.playbackWillStart = { starts += 1 }
 
-        self.sut.play(video: self.video("a"))
+        self.sut.play(video: .init(self.video("a")))
 
         #expect(starts == 1)
         #expect(self.controller.loads.count == 1)
@@ -94,52 +94,9 @@ struct YouTubePlayerServiceTests {
         #expect(self.sut.playback.resumePoint == 30)
     }
 
-    @Test("Inline disappearance pops out while playing, stops while paused, and ignores other owners")
-    func inlineDisappearance() {
-        self.playLive("a")
-        self.sut.activeInlineVideo = self.video("a")
-        self.sut.inlineSurfaceWillDisappear(videoId: "other")
-        #expect(self.sut.activeInlineVideoId == "a")
-
-        self.sut.inlineSurfaceWillDisappear(videoId: "a")
-        #expect(self.sut.surfaceLocation == .floating)
-
-        self.sut.dockInline()
-        self.sut.activeInlineVideo = self.video("a")
-        self.popsOut.value = false
-        self.sut.inlineSurfaceWillDisappear(videoId: "a")
-        #expect(self.sut.currentVideo == nil)
-        #expect(self.sut.surfaceLocation == YouTubePlayerService.SurfaceLocation.none)
-        #expect(self.controller.count("tearDown") == 1)
-    }
-
-    @Test("A source switch pauses the docked video in place instead of popping out")
-    func sourceSwitchPausesInPlace() {
-        self.playLive("a")
-        self.sut.activeInlineVideo = self.video("a")
-        self.sut.prepareForSourceSwitch()
-        self.sut.inlineSurfaceWillDisappear(videoId: "a")
-
-        #expect(self.sut.surfaceLocation == .inline)
-        #expect(self.sut.currentVideo?.videoId == "a")
-        #expect(self.controller.count("pause") == 1)
-    }
-
-    @Test("Pop-in requests only come from the floating window")
-    func popInRequest() {
-        self.playLive("a")
-        self.sut.requestPopIn()
-        #expect(self.sut.popInRequest == nil)
-        self.sut.popOutToWindow()
-        self.sut.requestPopIn()
-        #expect(self.sut.popInRequest?.videoId == "a")
-        self.sut.consumePopInRequest()
-        #expect(self.sut.popInRequest == nil)
-    }
-
     @Test("Stopping signals watch activity only when progress accrued")
     func stopSignalsWatch() {
-        self.sut.play(video: self.video("a"))
+        self.sut.play(video: .init(self.video("a")))
         let activity = self.sut.watchActivity
         self.sut.stop()
         #expect(self.sut.watchConclusion == nil)
@@ -154,12 +111,12 @@ struct YouTubePlayerServiceTests {
     @Test("Skip forward plays up next, records history, and skip backward returns to it")
     func skipThroughQueue() async {
         self.playLive("a")
-        self.sut.setUpNext([self.video("a"), self.video("short", isShort: true), self.video("b")])
+        self.sut.setUpNext([self.video("a"), self.video("b")])
         #expect(self.sut.upNext.map(\.videoId) == ["b"])
 
         await self.sut.skipForward()
         #expect(self.sut.currentVideo?.videoId == "b")
-        #expect(self.sut.skipNavigationRequest?.videoId == "b")
+        #expect(self.sut.surface == .docked(.watchPage(videoId: "b")))
         #expect(self.sut.watchConclusion != nil)
 
         self.sut.skipBackward()
@@ -170,14 +127,13 @@ struct YouTubePlayerServiceTests {
 
     @Test("Skip forward fetches related videos lazily and keeps a floating surface")
     func skipFetchesRelated() async {
-        self.client.watchNextData.related = [self.video("s", isShort: true), self.video("r")]
+        self.client.watchNextData.related = [self.video("r")]
         self.playLive("a")
         self.sut.popOutToWindow()
         await self.sut.skipForward()
 
         #expect(self.sut.currentVideo?.videoId == "r")
-        #expect(self.sut.surfaceLocation == .floating)
-        #expect(self.sut.skipNavigationRequest == nil)
+        #expect(self.sut.surface == .floating)
     }
 
     @Test("A newer intent cancels a pending related-video lookup")
@@ -226,26 +182,26 @@ struct YouTubePlayerServiceTests {
     @Test("Ratings and Watch Later go through the client, roll back on failure, and reset per video")
     func ratingsAndWatchLater() async {
         self.playLive("a")
-        await self.sut.options.toggleLike()
+        await self.sut.options.toggleRating(.like)
         await self.sut.options.toggleWatchLater()
         #expect(self.sut.options.rating == .like)
-        #expect(self.sut.options.isInWatchLater)
+        #expect(self.sut.options.watchLater == .saved)
         #expect(self.client.calls == ["rate(a,like)", "watchLater(true,a)"])
 
         self.client.error = URLError(.notConnectedToInternet)
-        await self.sut.options.toggleDislike()
+        await self.sut.options.toggleRating(.dislike)
         #expect(self.sut.options.rating == .like)
 
         self.playLive("b")
-        #expect(self.sut.options.rating == .none)
-        #expect(!self.sut.options.isInWatchLater)
+        #expect(self.sut.options.rating == nil)
+        #expect(self.sut.options.watchLater == nil)
     }
 
     @Test("Chapters keep only the current video's markers")
     func chaptersFilter() {
         self.playLive("a")
         self.sut.options.setChapters([
-            YouTubeChapter(videoId: nil, title: "Intro", startTime: 0),
+            YouTubeChapter(videoId: "a", title: "Intro", startTime: 0),
             YouTubeChapter(videoId: "b", title: "Other", startTime: 5),
         ])
         #expect(self.sut.options.chapters.map(\.title) == ["Intro"])
@@ -257,7 +213,7 @@ struct YouTubePlayerServiceTests {
         self.controller.replies = [
             YouTubeMediaOptions(qualityLevels: ["hd720"]),
             YouTubeMediaOptions(
-                captionTracks: [YouTubeCaptionTrack(languageCode: "en", displayName: "English")],
+                captions: .tracks([YouTubeCaptionTrack(vssId: ".en", languageCode: "en", displayName: "English")]),
                 qualityLevels: ["hd720", "auto"],
                 audioTracks: [track],
                 activeAudioTrackID: "en"
@@ -273,10 +229,20 @@ struct YouTubePlayerServiceTests {
         #expect(self.controller.count("mediaOptions") == 2)
     }
 
+    @Test("A video without captions is complete after one read")
+    func mediaOptionsWithoutCaptions() async throws {
+        let track = YouTubeAudioTrack(id: "en", displayName: "English", isOriginal: true, isAutoDubbed: false)
+        self.controller.options = YouTubeMediaOptions(captions: .tracks([]), audioTracks: [track], activeAudioTrackID: "en")
+        self.playLive("a")
+        try await waitUntil { self.sut.options.media.audioTracks == [track] }
+        try await Task.sleep(for: .milliseconds(1800))
+        #expect(self.controller.count("mediaOptions") == 1)
+    }
+
     @Test("Option selections forward and audio changes are ignored during ads")
     func optionSelections() async throws {
         self.controller.options = YouTubeMediaOptions(
-            captionTracks: [YouTubeCaptionTrack(languageCode: "en", displayName: "English")],
+            captions: .tracks([YouTubeCaptionTrack(vssId: ".en", languageCode: "en", displayName: "English")]),
             audioTracks: [
                 YouTubeAudioTrack(id: "en", displayName: "English", isOriginal: true, isAutoDubbed: false),
                 YouTubeAudioTrack(id: "ru", displayName: "Russian", isOriginal: false, isAutoDubbed: true),
@@ -285,7 +251,7 @@ struct YouTubePlayerServiceTests {
         )
         self.playLive("a")
         try await waitUntil { self.sut.options.media.activeAudioTrackID == "en" }
-        self.sut.options.selectCaptionTrack(languageCode: nil)
+        self.sut.options.selectCaptionTrack(nil)
         self.sut.options.selectQuality("auto")
         self.sut.options.selectQuality("hd1080")
         self.sut.playback.update(playbackSample("a", configure: { $0.isAd = true }))
@@ -328,7 +294,7 @@ extension YouTubePlayerServiceTests {
         let gate = AsyncGate()
         self.client.beforeWatchNextReturn = { _ in await gate.wait() }
         self.client.watchNextData.related = [self.video("r")]
-        self.sut.play(video: self.video("a"), usesCookieFreeDataStore: true)
+        self.sut.play(video: .init(self.video("a")), usesCookieFreeDataStore: true)
         if interruption == .sourceSwitch || interruption == .musicStarted {
             self.sut.pause()
         }
@@ -338,7 +304,7 @@ extension YouTubePlayerServiceTests {
         let skip = Task { await self.sut.handleRemoteSkipForward(issuedAtMilliseconds: YouTubeIntentClock.nowMilliseconds + 100) }
         try #require(await eventually { self.client.getWatchNextCallCount == 1 })
         switch interruption {
-        case .sourceSwitch: self.sut.prepareForSourceSwitch()
+        case .sourceSwitch: self.sut.parkForMusic()
         case .musicStarted: arbiter.musicDidStartPlaying()
         case .pageChange: self.sut.playback.update(playbackSample("b"))
         case .returnBeforeConfirmation, .returnAfterConfirmation:
@@ -356,7 +322,6 @@ extension YouTubePlayerServiceTests {
 
         #expect(self.client.requestedWatchNextVideoIds == ["a"])
         #expect(self.sut.currentVideo?.videoId == (interruption == .pageChange ? "b" : "a"))
-        #expect(self.sut.skipNavigationRequest == nil)
         #expect(arbiter.routesMediaKeysToVideo == (interruption != .musicStarted))
     }
 
@@ -365,7 +330,7 @@ extension YouTubePlayerServiceTests {
         self.playLive("a")
         self.sut.playback.update(playbackSample("a", configure: { $0.isAd = true }))
         #expect(self.sut.isShowingAd)
-        self.sut.play(video: self.video("b"))
+        self.sut.play(video: .init(self.video("b")))
         #expect(!self.sut.isShowingAd)
 
         self.sut.playback.update(playbackSample("b", configure: { $0.isAd = true }))
@@ -377,7 +342,7 @@ extension YouTubePlayerServiceTests {
     @Test("Playback updates turn non-finite clocks into zero", arguments: [Double.nan, .infinity, -.infinity])
     func nonFiniteClocks(value: Double) {
         let update = YouTubePlaybackUpdate(json: ["progress": .number(value), "duration": .number(value)])
-        #expect(update.progress == 0 && update.duration == 0)
+        #expect(update.progress == 0 && update.duration == nil)
         #expect(YouTubePlaybackUpdate(json: ["progress": .number(12.5)]).progress == 12.5)
     }
 }

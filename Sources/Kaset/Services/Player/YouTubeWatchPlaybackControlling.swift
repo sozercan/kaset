@@ -14,7 +14,7 @@ protocol YouTubeWatchPlaybackControlling: AnyObject {
     func setPlaybackRate(_ rate: Double)
     func showAirPlayPicker(at screenPoint: CGPoint?)
     func mediaOptions() async -> YouTubeMediaOptions
-    func setCaptionTrack(languageCode: String?)
+    func setCaptionTrack(_ track: YouTubeCaptionTrack?)
     func setQualityLevel(_ level: String)
     func setAudioTrack(id: String)
     func storyboardSpec(expectedVideoId: String?) async -> String?

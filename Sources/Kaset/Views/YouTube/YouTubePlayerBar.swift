@@ -83,10 +83,11 @@ struct YouTubePlayerBar: View {
                 if self.youtubePlayer.isShowingAd {
                     PlayerBarAdIndicator()
                 } else {
+                    let chapters = self.youtubePlayer.options.chapters
                     YouTubePlayerBarTimelineLane(
-                        markers: self.canSeek ? YouTubeChapterProgress.markers(chapters: self.youtubePlayer.options.chapters, duration: self.youtubePlayer.duration) : [],
-                        segments: self.canSeek ? YouTubeChapterProgress.segments(chapters: self.youtubePlayer.options.chapters, duration: self.youtubePlayer.duration) : [],
-                        isLive: self.isLive,
+                        markers: self.seekableDuration.map { YouTubeChapterProgress.markers(chapters: chapters, duration: $0) } ?? [],
+                        segments: self.seekableDuration.map { YouTubeChapterProgress.segments(chapters: chapters, duration: $0) } ?? [],
+                        isLive: self.youtubePlayer.isLive,
                         canSeek: self.canSeek,
                         onMarkerPreviewChange: { self.chapterPreviewMarker = $0 }
                     )
@@ -97,7 +98,7 @@ struct YouTubePlayerBar: View {
 
             YouTubePlayerBarTransportControls(
                 hiddenControls: self.settings.hiddenYouTubePlayerBarControls,
-                isLive: self.isLive,
+                isLive: self.youtubePlayer.isLive,
                 canSeek: self.canSeek,
                 playerNamespace: self.playerNamespace,
                 showsVolumeOverlay: self.$showsVolumeOverlay
@@ -138,12 +139,12 @@ struct YouTubePlayerBar: View {
         self.youtubePlayer.currentVideo?.videoId ?? "none"
     }
 
-    private var isLive: Bool {
-        self.youtubePlayer.currentVideo?.isLive == true
+    private var canSeek: Bool {
+        self.seekableDuration != nil
     }
 
-    private var canSeek: Bool {
-        self.youtubePlayer.duration > 0 && !self.youtubePlayer.isShowingAd && !self.isLive
+    private var seekableDuration: Double? {
+        self.youtubePlayer.isShowingAd || self.youtubePlayer.isLive ? nil : self.youtubePlayer.duration
     }
 
     private var hasPersonalAccount: Bool {
@@ -163,11 +164,7 @@ struct YouTubePlayerBar: View {
     }
 
     private var showsFloatOnTopControl: Bool {
-        Self.shouldShowFloatOnTopControl(
-            isDetachedWindow: self.isDetachedWindow,
-            surfaceLocation: self.youtubePlayer.surfaceLocation,
-            isFullscreenOrTransitioning: self.youtubePlayer.isWindowFullscreen
-        )
+        self.isDetachedWindow && self.youtubePlayer.canFloatOnTop
     }
 
     private var hiddenVideoDetailsBreakpoint: CGFloat {
@@ -176,17 +173,6 @@ struct YouTubePlayerBar: View {
 }
 
 extension YouTubePlayerBar {
-    static func shouldShowFloatOnTopControl(
-        isDetachedWindow: Bool,
-        surfaceLocation: YouTubePlayerService.SurfaceLocation,
-        isFullscreenOrTransitioning: Bool
-    ) -> Bool {
-        isDetachedWindow && YouTubeVideoWindowLevelPolicy.canToggleFloatOnTop(
-            isFloating: surfaceLocation == .floating,
-            isFullscreenOrTransitioning: isFullscreenOrTransitioning
-        )
-    }
-
     static func hiddenVideoDetailsBreakpoint(showsFloatOnTopControl: Bool) -> CGFloat {
         self.baseHiddenVideoDetailsBreakpoint
             + (showsFloatOnTopControl ? self.optionButtonSlotWidth : 0)

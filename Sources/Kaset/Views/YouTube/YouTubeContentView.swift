@@ -29,21 +29,19 @@ struct YouTubeContentView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .environment(self.store)
         .onAppear {
+            self.showSurfacePage(replacingPath: true)
             self.handleWatchRequest(self.youtubePlayer.watchRequest, replacingPath: true)
             guard self.selection == .home, self.store.navigationPath.isEmpty else { return }
             self.store.home.refreshContinueWatching(for: self.youtubePlayer.watchActivity)
         }
-        .onChange(of: self.youtubePlayer.popInRequest) { _, request in
-            self.handlePopInRequest(request)
-        }
-        .onChange(of: self.youtubePlayer.skipNavigationRequest) { _, request in
-            self.handleSkipNavigationRequest(request)
+        .onChange(of: self.youtubePlayer.surface) {
+            self.showSurfacePage(replacingPath: false)
         }
         .onChange(of: self.youtubePlayer.watchRequest) { _, request in
             self.handleWatchRequest(request, replacingPath: false)
         }
         .onChange(of: self.selection) { _, newSelection in
-            self.store.navigationPath = NavigationPath()
+            self.store.navigationPath = []
             if newSelection == .home {
                 self.store.home.refreshContinueWatching(for: self.youtubePlayer.watchActivity)
             }
@@ -58,53 +56,24 @@ struct YouTubeContentView: View {
         }
     }
 
-    private func handleSkipNavigationRequest(_ request: YouTubeVideo?) {
-        guard let video = request else { return }
-        defer {
-            self.youtubePlayer.consumeSkipNavigationRequest()
-        }
-        self.store.navigationPath.append(YouTubeRoute.watch(video))
+    private func showSurfacePage(replacingPath: Bool) {
+        guard self.selection != nil else { return }
+        self.store.showPage(hosting: self.youtubePlayer.surface, playing: self.youtubePlayer.currentVideo, replacingPath: replacingPath)
     }
 
     private func handleWatchRequest(_ request: YouTubePlayerService.WatchRequest?, replacingPath: Bool) {
         guard let request, self.selection != nil else { return }
-        let video = request.video
         defer {
             self.youtubePlayer.watchRequest = nil
         }
-
-        if let current = self.youtubePlayer.currentVideo, current.isShort, current.videoId == video.videoId {
-            self.youtubePlayer.stop()
-        }
-
         if replacingPath {
-            self.store.navigationPath = NavigationPath([YouTubeRoute.watch(video)])
-        } else if self.youtubePlayer.activeInlineVideoId != video.videoId
-            || self.youtubePlayer.currentVideo?.videoId != video.videoId
-        {
-            self.store.navigationPath.append(YouTubeRoute.watch(video))
-        } else if self.youtubePlayer.surfaceLocation == .floating {
-            self.youtubePlayer.dockInline()
+            self.store.navigationPath = [.watch(.init(videoId: request.videoId))]
         }
-
         YouTubeWatchPlaybackLifecycle.openLink(
             request,
             player: self.youtubePlayer,
             usesCookieFreeDataStore: self.authService.shouldUseCookieFreePlaybackDataStore
         )
-    }
-
-    private func handlePopInRequest(_ request: YouTubeVideo?) {
-        guard let video = request else { return }
-        defer {
-            self.youtubePlayer.consumePopInRequest()
-        }
-
-        if self.youtubePlayer.activeInlineVideoId == video.videoId {
-            self.youtubePlayer.dockInline()
-        } else {
-            self.store.navigationPath.append(YouTubeRoute.watch(video))
-        }
     }
 
     @ViewBuilder
@@ -137,9 +106,9 @@ struct YouTubeContentView: View {
         case .subscriptions:
             YouTubeSubscriptionsView(loader: self.store.subscriptions)
         case .likedVideos:
-            YouTubePlaylistDetailView(playlistId: "LL", client: self.store.client)
+            YouTubePlaylistDetailView(reference: .liked, client: self.store.client)
         case .watchLater:
-            YouTubePlaylistDetailView(playlistId: "WL", client: self.store.client)
+            YouTubePlaylistDetailView(reference: .watchLater, client: self.store.client)
         case .playlists:
             YouTubePlaylistsView(loader: self.store.playlists)
         case .history:

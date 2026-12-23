@@ -43,7 +43,7 @@ struct SessionNavigatorTests {
         try #require(await eventually { !sharedLoads.isEmpty })
         #expect(sharedLoads == [false])
         harness.confirm(progress: 12)
-        video.play(video: MockYouTubeClient.makeVideo())
+        video.play(video: .init(MockYouTubeClient.makeVideo()))
         #expect(controller.cookieFreeStores == [true])
         try await Self.retryColdStart(harness, accounts: accounts, webKit: webKit, profiles: brandAvailable ? [primary, Self.brand] : [primary])
         #expect(accounts.verifiedAccountId == (brandAvailable ? Self.brand.id : nil))

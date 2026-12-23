@@ -170,7 +170,7 @@ Makes authenticated requests to regular YouTube's internal InnerTube API. It del
 - `getWatchPage(videoId:)` → The same watch data plus an optional strictly parsed Ask bootstrap from one `next` request
 - `loadAskConversation(from:)`, `continueAskConversation(_:selecting:)` → Initial Ask panel and exact server-issued chip continuations through `get_panel`
 - `getComments(continuation:)`, `postComment(...)`, `performCommentAction(...)` → Watch-page comments
-- `getChannel(channelId:)`, `getPlaylist(playlistId:)`, `getDestinationFeed(_:)`, `getShorts()` → Browse surfaces
+- `getChannel(channelId:)`, `getPlaylist(_:)`, `getDestinationFeed(_:)`, `getShorts()` → Browse surfaces
 - `getSubscriptionsFeed()`, `getSubscribedChannels()`, `getHistory(forceRefresh:)`, `getUserPlaylists()` → Signed-in YouTube surfaces
 - `rateVideo(...)`, `setSubscribed(...)`, `addToWatchLater(...)`, `removeFromWatchLater(...)` → Mutations
 
@@ -283,12 +283,14 @@ protocol MusicWebPlaying: AnyObject {
 
 Control regular YouTube video playback through a separate singleton watch WebView. The WebView loads `www.youtube.com/watch?v={videoId}`, extracts the video surface for inline/floating presentation, and reports playback state, captions, quality, ad state, and timing back to Swift.
 
-`YouTubePlayerService.surfaceLocation` tracks where the extracted video currently lives:
+`YouTubePlayerService.surface` tracks where the extracted video currently lives ([ADR-0063](adr/0063-youtube-surface-and-playback-identity.md)):
 
 | Surface | Description |
 |---------|-------------|
-| `.inline` | Docked in `YouTubeWatchView` |
-| `.floating` | Hosted by `YouTubeVideoWindowController` |
+| `.docked(host)` | On a watch page or in the Shorts pager |
+| `.parked(host)` | On a watch page while Music is on screen |
+| `.floating` | In the `YouTubeVideoWindowController` window |
+| `.fullView` | In that window, full screen from a page |
 | `.none` | No active YouTube playback surface |
 
 ### PlaybackArbiter

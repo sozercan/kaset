@@ -4,7 +4,7 @@ struct YouTubePlayerBarCaptionsMenu: View {
     @Environment(YouTubePlayerService.self) private var youtubePlayer
 
     var body: some View {
-        let isActive = self.youtubePlayer.options.media.activeCaptionLanguageCode != nil
+        let isActive = self.youtubePlayer.options.media.activeCaptionTrack != nil
 
         PlayerBarIconMenu(
             isSelected: isActive,
@@ -13,10 +13,10 @@ struct YouTubePlayerBarCaptionsMenu: View {
         ) {
             Picker(String(localized: "Closed captions"), selection: self.selection) {
                 Text("Off", comment: "Captions off menu item")
-                    .tag(String?.none)
+                    .tag(YouTubeCaptionTrack?.none)
                 ForEach(self.youtubePlayer.options.media.captionTracks) { track in
                     Text(track.displayName)
-                        .tag(String?.some(track.languageCode))
+                        .tag(YouTubeCaptionTrack?.some(track))
                 }
             }
             .pickerStyle(.inline)
@@ -30,10 +30,10 @@ struct YouTubePlayerBarCaptionsMenu: View {
         .disabled(self.youtubePlayer.currentVideo == nil)
     }
 
-    private var selection: Binding<String?> {
+    private var selection: Binding<YouTubeCaptionTrack?> {
         Binding(
-            get: { self.youtubePlayer.options.media.activeCaptionLanguageCode },
-            set: { self.youtubePlayer.options.selectCaptionTrack(languageCode: $0) }
+            get: { self.youtubePlayer.options.media.activeCaptionTrack },
+            set: { self.youtubePlayer.options.selectCaptionTrack($0) }
         )
     }
 }

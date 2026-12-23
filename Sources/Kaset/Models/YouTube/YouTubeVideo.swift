@@ -5,12 +5,11 @@ struct YouTubeVideo: Identifiable, Hashable {
     var title: String
     var channelName: String?
     var channelId: String?
-    var lengthText: String?
+    var duration: TimeInterval?
     var viewCountText: String?
     var publishedText: String?
     var thumbnailURL: URL?
     var isLive = false
-    var isShort = false
     var watchedPercent: Int?
     var feedbackActions: [YouTubeFeedbackAction] = []
 

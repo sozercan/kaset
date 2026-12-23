@@ -58,10 +58,7 @@ enum YouTubeWatchCommandScripts {
         """
     }
 
-    static let mediaOptions = """
-    (function() {
-        const player = document.getElementById('movie_player');
-        if (!player) { return '{}'; }
+    private static let captionTracks = """
         function attempt(read, fallback) { try { return read(); } catch (e) { return fallback; } }
         function text(value) {
             if (!value) { return ''; }
@@ -69,6 +66,28 @@ enum YouTubeWatchCommandScripts {
             if (value.simpleText) { return value.simpleText; }
             return Array.isArray(value.runs) ? value.runs.map(function(run) { return run.text || ''; }).join('') : '';
         }
+        function captionTracks(player) {
+            const loaded = attempt(function() { return player.getOption('captions', 'tracklist', { includeAsr: true }); }) || [];
+            if (loaded.length) { return loaded; }
+            const response = attempt(function() { return player.getPlayerResponse(); }) || window.ytInitialPlayerResponse;
+            if (!response) { return null; }
+            const renderer = response.captions && response.captions.playerCaptionsTracklistRenderer;
+            return ((renderer && renderer.captionTracks) || []).map(function(track) {
+                return { vss_id: track.vssId, languageCode: track.languageCode, languageName: text(track.name), displayName: text(track.name) };
+            });
+        }
+        function caption(track) {
+            const languageCode = track.languageCode || '';
+            const name = track.displayName || track.languageName || languageCode;
+            return { id: track.vss_id || languageCode, vssId: track.vss_id || '', languageCode: languageCode, name: name };
+        }
+    """
+
+    static let mediaOptions = """
+    (function() {
+        const player = document.getElementById('movie_player');
+        if (!player) { return '{}'; }
+        \(captionTracks)
         function unique(items, key) {
             const seen = new Set();
             return items.filter(function(item) {
@@ -78,19 +97,12 @@ enum YouTubeWatchCommandScripts {
             });
         }
         attempt(function() { player.loadModule('captions'); });
-        const response = attempt(function() { return player.getPlayerResponse(); }) || window.ytInitialPlayerResponse;
-        const renderer = response && response.captions && response.captions.playerCaptionsTracklistRenderer;
-        let captions = attempt(function() { return player.getOption('captions', 'tracklist'); }) || [];
-        if (!captions.length) { captions = (renderer && renderer.captionTracks) || []; }
-        const caption = attempt(function() { return player.getOption('captions', 'track'); });
+        const captions = captionTracks(player);
         function audioInfo(track) { return attempt(function() { return track.getLanguageInfo(); }) || {}; }
         const audio = attempt(function() { return player.getAvailableAudioTracks(); }) || [];
         return JSON.stringify({
-            captions: unique(captions.map(function(track) {
-                const code = track.vssId || track.languageCode || '';
-                return { code: code, name: text(track.displayName) || text(track.name) || track.languageName || code };
-            }), 'code'),
-            caption: (caption && (caption.vssId || caption.languageCode)) || '',
+            captions: captions && unique(captions.map(caption), 'id'),
+            caption: caption(attempt(function() { return player.getOption('captions', 'track'); }) || {}),
             qualities: attempt(function() { return player.getAvailableQualityLevels(); }) || [],
             quality: attempt(function() { return player.getPlaybackQuality(); }) || '',
             audioTracks: unique(audio.map(function(track) {
@@ -102,8 +114,8 @@ enum YouTubeWatchCommandScripts {
     })();
     """
 
-    static func captionTrack(_ languageCode: String?) -> String {
-        guard let languageCode else {
+    static func captionTrack(_ track: YouTubeCaptionTrack?) -> String {
+        guard let track else {
             return """
             (function() {
                 const player = document.getElementById('movie_player');
@@ -117,23 +129,15 @@ enum YouTubeWatchCommandScripts {
         (function() {
             const player = document.getElementById('movie_player');
             if (!player) { return; }
-            const requested = \(Self.literal(languageCode));
-            let tracks = [];
-            try { tracks = player.getOption('captions', 'tracklist') || []; } catch (e) {}
-            if (!tracks.length) {
-                let response = null;
-                try { response = player.getPlayerResponse(); } catch (e) {}
-                response = response || window.ytInitialPlayerResponse;
-                const renderer = response && response.captions && response.captions.playerCaptionsTracklistRenderer;
-                tracks = (renderer && renderer.captionTracks) || [];
-            }
-            const selected = tracks.find(function(track) {
-                return track && (track.vssId === requested || track.languageCode === requested);
-            }) || (requested.indexOf('.') !== -1 ? { vssId: requested } : { languageCode: requested });
-            try { player.loadModule('captions'); } catch (e) {}
-            try { player.setOption('captions', 'track', selected); } catch (e) {
-                try { player.setOption('captions', 'track', { languageCode: requested }); } catch (e2) {}
-            }
+            \(self.captionTracks)
+            const vssId = \(self.literal(track.vssId));
+            const languageCode = \(self.literal(track.languageCode));
+            const tracks = captionTracks(player) || [];
+            const selected = tracks.find(function(track) { return vssId && track.vss_id === vssId; })
+                || tracks.find(function(track) { return track.languageCode === languageCode; })
+                || { languageCode: languageCode };
+            attempt(function() { player.loadModule('captions'); });
+            attempt(function() { player.setOption('captions', 'track', selected); });
         })();
         """
     }

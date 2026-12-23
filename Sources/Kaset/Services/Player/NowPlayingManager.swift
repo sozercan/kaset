@@ -147,7 +147,7 @@ final class NowPlayingManager {
     private var activeVideoClaim: ActiveVideoClaim? {
         guard self.routesToVideo, let youtube = self.youtubePlayerService, let video = youtube.currentVideo else { return nil }
         let state: NativeClaimPlaybackState = youtube.isPlaying || youtube.isPlaybackLoading ? .playing : .paused
-        return ActiveVideoClaim(title: video.title, artist: video.channelName ?? "", playbackState: state)
+        return ActiveVideoClaim(title: video.displayTitle, artist: video.channelName ?? "", playbackState: state)
     }
 
     static func desiredClaim(for player: PlayerService, activeVideo: ActiveVideoClaim?) -> NowPlayingClaim {

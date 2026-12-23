@@ -12,6 +12,14 @@ Kaset's YouTube Music surface: songs, albums, artists, playlists, podcasts, lyri
 
 Kaset's regular YouTube surface: recommendations, search, subscriptions, Shorts, channels, playlists, Watch Later, history, comments, and video playback through `YouTubeWatchWebView`. Data fetching belongs to `YouTubeClient` and YouTube-specific parsers under `Services/API/Parsers/YouTube/`.
 
+## Playing Video
+
+The regular YouTube video the player has loaded: a video ID, plus whatever title, channel and artwork are known so far from the card, the player page or the watch page. It is not a feed card. Whether it is live is what the player reports now, not a badge seen in a listing.
+
+## Surface Host
+
+The page that holds the one extracted YouTube video: a watch page or the Shorts pager. The surface is docked on a host, parked on a watch page while Music is on screen, floating in its own window, or in full view. A video popped back in docks on the page on screen that can show it, or on a new watch page.
+
 ## Playback Arbiter
 
 The coordinator that keeps YouTube Music and regular YouTube from playing over each other. It pauses music when a YouTube video starts, pauses YouTube video when music starts, and lets media-key handling follow whichever source played most recently.

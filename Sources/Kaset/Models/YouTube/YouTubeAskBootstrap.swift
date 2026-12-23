@@ -3,7 +3,7 @@ import YouTubeAskCore
 
 struct YouTubeAskBootstrap: Sendable, YouTubeAskRedacted {
     let conversation: YouTubeAskConversation
-    let panelCommand: YouTubeAskOpaqueCommand?
+    let panelCommand: YouTubeAskContinuationCommand?
 
     var requiresPanelMaterialization: Bool {
         self.panelCommand != nil && (self.conversation.suggestions.isEmpty || !self.conversation.hasFreeTextCommand)
