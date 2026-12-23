@@ -175,7 +175,7 @@ struct PlaylistParserTests {
         let items = self.rows(3) + (hasNext ? [Make.continuationItem("next")] : [])
         let json: JSON = ["onResponseReceivedActions": [["appendContinuationItemsAction": ["continuationItems": .array(items)]]]]
         let response = PlaylistParser.parsePlaylistContinuation(json)
-        #expect(response.tracks.map(\.videoId) == ["video0", "video1", "video2"])
+        #expect(response.entries.map(\.song.videoId) == ["video0", "video1", "video2"])
         #expect(response.continuationToken == (hasNext ? "next" : nil))
     }
 }

@@ -3,10 +3,9 @@ import SwiftUI
 @available(macOS 26.0, *)
 struct PlaylistDetailView: View {
     struct RefinementRemovalOutcome: Equatable {
-        let remainingRemovals: [String]
-        let removedAny: Bool
-        let cancelled: Bool
-        let errorMessage: String?
+        var failed: Set<PlaylistEntry.Occurrence> = []
+        var cancelled = false
+        var errorMessage: String?
     }
 
     @State private var viewModel: PlaylistDetailViewModel
@@ -66,10 +65,10 @@ struct PlaylistDetailView: View {
         }
         .sheet(isPresented: self.$showRefineSheet) {
             if let detail = self.viewModel.playlistDetail {
-                RefinePlaylistSheet(tracks: detail.tracks, canApplyRemovals: detail.collection.canDelete) { removals in
+                RefinePlaylistSheet(entries: detail.entries, canApplyRemovals: detail.collection.canDelete) { removals in
                     await Self.applyPlaylistRefinementRemovals(
                         removals,
-                        detail: detail,
+                        canEdit: detail.collection.canDelete,
                         viewModel: self.viewModel,
                         libraryViewModel: self.libraryViewModel
                     )
@@ -80,40 +79,29 @@ struct PlaylistDetailView: View {
     }
 
     static func applyPlaylistRefinementRemovals(
-        _ removalVideoIDs: [String],
-        detail: TrackCollectionDetail,
+        _ removals: [PlaylistEntry],
+        canEdit: Bool,
         viewModel: PlaylistDetailViewModel,
         libraryViewModel: LibraryViewModel?
     ) async -> RefinementRemovalOutcome {
-        var counts = removalVideoIDs.reduce(into: [:]) { $0[$1, default: 0] += 1 }
-        let removable = detail.tracks.filter { track in
-            guard track.playlistSetVideoId != nil, let count = counts[track.videoId], count > 0 else { return false }
-            counts[track.videoId] = count - 1
-            return true
+        guard canEdit else {
+            return RefinementRemovalOutcome(failed: Set(removals.map(\.occurrence)), errorMessage: String(localized: "This playlist cannot be edited."))
         }
-        let failure = { (message: String) in
-            RefinementRemovalOutcome(remainingRemovals: removalVideoIDs, removedAny: false, cancelled: false, errorMessage: message)
-        }
-        guard detail.collection.canDelete else { return failure(String(localized: "This playlist cannot be edited.")) }
-        guard !removable.isEmpty else { return failure(String(localized: "Selected tracks cannot be removed from this playlist.")) }
-        var failed: [String] = []
-        for track in removable {
+        var failed: Set<PlaylistEntry.Occurrence> = []
+        for entry in removals {
             do {
-                if try await !viewModel.removeTrack(track) {
-                    failed.append(track.videoId)
+                if try await !viewModel.remove(entry) {
+                    failed.insert(entry.occurrence)
                 }
             } catch {
-                return RefinementRemovalOutcome(remainingRemovals: [], removedAny: false, cancelled: true, errorMessage: nil)
+                return RefinementRemovalOutcome(cancelled: true)
             }
         }
-        let removedAny = failed.count < removable.count
-        if removedAny {
+        if failed.count < removals.count {
             libraryViewModel?.markNeedsReloadOnActivation()
         }
         return RefinementRemovalOutcome(
-            remainingRemovals: failed,
-            removedAny: removedAny,
-            cancelled: false,
+            failed: failed,
             errorMessage: failed.isEmpty ? nil : String(localized: "Could not remove all suggested tracks from the playlist.")
         )
     }
@@ -126,7 +114,7 @@ struct PlaylistDetailView: View {
                     client: self.viewModel.client,
                     playableTracks: QueueSongMetadata.playableSongs(detail.tracks, in: detail.collection),
                     onPlay: {
-                        self.playAndLoadFullPlaylist(detail.tracks, startingAt: detail.tracks.firstIndex(where: \.isPlayable) ?? 0, detail: detail)
+                        self.playAndLoadFullPlaylist(detail, startingAt: detail.entries.firstIndex(where: \.song.isPlayable) ?? 0)
                     },
                     onRefine: { self.showRefineSheet = true }
                 )
@@ -147,10 +135,11 @@ struct PlaylistDetailView: View {
         let author = detail.collection.artists.first
         let albumArtists = isAlbum && author?.linkID != nil ? [author?.name].compactMap(\.self) : []
         let canRemove = !self.viewModel.isRemovingTrack && detail.collection.canDelete
-        ForEach(Array(detail.tracks.enumerated()), id: \.offset) { index, track in
+        ForEach(Array(detail.entries.enumerated()), id: \.offset) { index, entry in
+            let track = entry.song
             let artists = track.artists.isEmpty ? [author].compactMap(\.self) : track.artists.unique
             let names = artists.map(\.name)
-            let play = { self.playAndLoadFullPlaylist(detail.tracks, startingAt: index, detail: detail) }
+            let play = { self.playAndLoadFullPlaylist(detail, startingAt: index) }
             VStack(spacing: 0) {
                 PlaylistTrackRow(
                     track: track,
@@ -162,14 +151,14 @@ struct PlaylistDetailView: View {
                     allowsLikeActions: self.authService.hasPersonalAccount,
                     onPlay: play
                 ) {
-                    self.trackContextMenu(track, detail: detail, canRemove: canRemove, play: play)
+                    self.trackContextMenu(entry, detail: detail, canRemove: canRemove, play: play)
                 }
                 .staggeredAppearance(index: min(index, 10))
-                if index < detail.tracks.count - 1 {
+                if index < detail.entries.count - 1 {
                     ArtworkDivider().padding(.leading, isAlbum ? 40 : 96)
                 }
             }
-            .onAppear { self.viewModel.loadMoreIfNeeded(appearingAt: index, of: detail.tracks.count) }
+            .onAppear { self.viewModel.loadMoreIfNeeded(appearingAt: index, of: detail.entries.count) }
         }
         if self.viewModel.loadingState == .loadingMore {
             ProgressView().controlSize(.small).padding().frame(maxWidth: .infinity)
@@ -177,30 +166,30 @@ struct PlaylistDetailView: View {
     }
 
     @ViewBuilder
-    private func trackContextMenu(_ track: Song, detail: TrackCollectionDetail, canRemove: Bool, play: @escaping () -> Void) -> some View {
+    private func trackContextMenu(_ entry: PlaylistEntry, detail: TrackCollectionDetail, canRemove: Bool, play: @escaping () -> Void) -> some View {
+        let track = entry.song
         if track.isPlayable {
             SongContextMenu(song: track, client: self.viewModel.client, play: play, showsGoToAlbum: detail.collection.album == nil)
         }
-        if canRemove, track.playlistSetVideoId != nil {
+        if canRemove, entry.setVideoId != nil {
             if track.isPlayable {
                 Divider()
             }
             Button(role: .destructive) {
-                Task { try? await self.viewModel.removeTrack(track) }
+                Task { try? await self.viewModel.remove(entry) }
             } label: {
                 Label(String(localized: "Remove from Playlist"), systemImage: "minus.circle")
             }
         }
     }
 
-    private func playAndLoadFullPlaylist(_ tracks: [Song], startingAt index: Int, detail: TrackCollectionDetail) {
-        guard tracks.indices.contains(index), tracks[index].isPlayable else { return }
-        let initial = QueueSongMetadata.playableSongs(tracks, in: detail.collection)
-        let startIndex = tracks[...index].filter(\.isPlayable).count - 1
+    private func playAndLoadFullPlaylist(_ detail: TrackCollectionDetail, startingAt index: Int) {
+        guard detail.entries.indices.contains(index), detail.entries[index].song.isPlayable else { return }
+        let startIndex = detail.entries[...index].filter(\.song.isPlayable).count - 1
         let intent = self.playerService.beginMusicPlaybackIntent()
         Task {
             guard let loadGeneration = await self.playerService.playQueue(
-                initial,
+                QueueSongMetadata.playableSongs(detail.tracks, in: detail.collection),
                 startingAt: startIndex,
                 deferringSmartShuffleFill: self.viewModel.hasMore,
                 intent: intent
@@ -208,8 +197,8 @@ struct PlaylistDetailView: View {
             await self.viewModel.loadAllRemaining()
             await self.viewModel.waitForTrackRemovalToFinish()
             guard self.playerService.queueLoader.isCurrentQueueLoad(loadGeneration) else { return }
-            let fullTracks = QueueSongMetadata.playableSongs(self.viewModel.playlistDetail?.tracks ?? [], in: detail.collection)
-            self.playerService.queueLoader.appendOriginalTracks(PlaylistPlaybackActions.remainingTracks(after: initial, in: fullTracks))
+            let remaining = (self.viewModel.playlistDetail?.entries ?? []).remaining(after: detail.entries)
+            self.playerService.queueLoader.appendOriginalTracks(QueueSongMetadata.playableSongs(remaining.map(\.song), in: detail.collection))
             await self.playerService.queueLoader.endQueueLoading(loadGeneration)
         }
     }

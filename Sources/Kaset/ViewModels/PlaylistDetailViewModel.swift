@@ -42,11 +42,11 @@ final class PlaylistDetailViewModel {
     var playlistDetail: TrackCollectionDetail? {
         guard var detail = self.loaded else { return nil }
         let hidden = self.removedSetVideoIDs.union([self.pendingRemoval].compactMap(\.self))
-        let source = self.isLikedMusic ? self.likeStatusManager.likedMusicTracks(from: detail.tracks) : detail.tracks
-        let tracks = source.filter { track in track.playlistSetVideoId.map { !hidden.contains($0) } ?? true }
-        let delta = tracks.count - detail.tracks.count
-        detail.collection.trackCount = detail.collection.trackCount.map { max(tracks.count, $0 + delta) }
-        detail.tracks = tracks
+        let source = self.isLikedMusic ? self.likeStatusManager.likedMusicTracks(from: detail.tracks).map { PlaylistEntry($0) } : detail.entries
+        let entries = source.filter { entry in entry.setVideoId.map { !hidden.contains($0) } ?? true }
+        let delta = entries.count - detail.entries.count
+        detail.collection.trackCount = detail.collection.trackCount.map { max(entries.count, $0 + delta) }
+        detail.entries = entries
         return detail
     }
 
@@ -103,9 +103,9 @@ final class PlaylistDetailViewModel {
         let task = self.fullLoadTask ?? Task {
             var stalls = 0
             while self.hasMore, stalls < 8, !Task.isCancelled {
-                let before = self.loaded?.tracks.count ?? 0
+                let before = self.loaded?.entries.count ?? 0
                 await self.loadMore()
-                if (self.loaded?.tracks.count ?? 0) > before {
+                if (self.loaded?.entries.count ?? 0) > before {
                     stalls = 0
                 } else {
                     stalls += 1
@@ -121,9 +121,9 @@ final class PlaylistDetailViewModel {
     }
 
     @discardableResult
-    func removeTrack(_ song: Song) async throws -> Bool {
-        guard let playlistId = self.collection.playlist?.id, let setVideoId = song.playlistSetVideoId else {
-            self.logger.error("Cannot remove '\(song.displayTitle)' from playlist: missing setVideoId")
+    func remove(_ entry: PlaylistEntry) async throws -> Bool {
+        guard let playlistId = self.collection.playlist?.id, let setVideoId = entry.setVideoId else {
+            self.logger.error("Cannot remove '\(entry.song.displayTitle)' from playlist: missing setVideoId")
             HapticService.error()
             return false
         }
@@ -133,7 +133,7 @@ final class PlaylistDetailViewModel {
         let client = self.client
         do {
             try await LibraryMutationActions.withAccountBoundaryTracking {
-                try await client.removeSongFromPlaylist(videoId: song.videoId, setVideoId: setVideoId, playlistId: playlistId)
+                try await client.removeSongFromPlaylist(videoId: entry.song.videoId, setVideoId: setVideoId, playlistId: playlistId)
                 try Task.checkCancellation()
             }
         } catch is CancellationError {
@@ -183,14 +183,14 @@ final class PlaylistDetailViewModel {
             var detail = response.detail
             var token = response.continuationToken
             let allTracks = try await self.radioTracks()
-            if allTracks.count > detail.tracks.count {
+            if allTracks.count > detail.entries.count {
                 detail = PlaylistDetailComposer.replacingRadioTracks(in: detail, with: allTracks)
                 token = nil
             }
             try Task.checkCancellation()
             detail = PlaylistDetailComposer.mergingOriginalMetadata(into: detail, original: self.collection)
             if self.isLikedMusic {
-                detail.tracks = PlaylistDetailComposer.uniqueByVideoId(detail.tracks)
+                detail.entries = PlaylistDetailComposer.uniqueByVideoId(detail.entries)
                 self.likeStatusManager.recordLikedTracks(detail.tracks)
             }
             self.loaded = detail
@@ -213,12 +213,11 @@ final class PlaylistDetailViewModel {
             let response = try await self.client.getPlaylistContinuation(token: token, requiresAuth: requiresAuth)
             guard self.continuationToken == token, var current = self.loaded else { return }
             self.seenTokens.insert(token)
-            let known = Set(current.tracks.map(\.videoId))
-            let newTracks = response.tracks.filter { !known.contains($0.videoId) }
+            current.entries = current.entries.adding(response.entries)
             if self.isLikedMusic {
-                self.likeStatusManager.recordLikedTracks(newTracks)
+                current.entries = PlaylistDetailComposer.uniqueByVideoId(current.entries)
+                self.likeStatusManager.recordLikedTracks(response.entries.map(\.song))
             }
-            current.tracks += newTracks
             self.loaded = current
             self.continuationToken = response.continuationToken
         } catch {

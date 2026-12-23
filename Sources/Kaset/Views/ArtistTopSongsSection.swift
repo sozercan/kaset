@@ -16,7 +16,7 @@ struct ArtistTopSongsSection: View {
             VStack(spacing: 0) {
                 ForEach(Array(songs.enumerated()), id: \.offset) { index, song in
                     SongListRow(song: song, density: .compact, client: self.viewModel.client) {
-                        self.play(song, displayedIndex: index, displayed: songs)
+                        self.play(song)
                     }
                     if index < songs.count - 1 {
                         ArtworkDivider().padding(.leading, 44)
@@ -49,17 +49,12 @@ struct ArtistTopSongsSection: View {
         }
     }
 
-    private func play(_ song: Song, displayedIndex: Int, displayed: [Song]) {
+    private func play(_ song: Song) {
         let intent = self.playerService.beginMusicPlaybackIntent()
-        let preceding = displayed.prefix(displayedIndex)
-        let exactOrdinal = preceding.count { $0.id == song.id && $0.videoId == song.videoId }
-        let videoOrdinal = preceding.count { $0.videoId == song.videoId }
         Task {
             let all = await self.viewModel.getAllSongs()
             guard self.playerService.acceptsMusicPlaybackIntent(intent) else { return }
-            let exact = all.indices.filter { all[$0].id == song.id && all[$0].videoId == song.videoId }
-            let byVideo = all.indices.filter { all[$0].videoId == song.videoId }
-            let start = exact[safe: exactOrdinal] ?? byVideo[safe: videoOrdinal] ?? (all.indices.contains(displayedIndex) ? displayedIndex : 0)
+            let start = all.firstIndex { $0.videoId == song.videoId } ?? 0
             await self.playerService.playQueue(all, startingAt: start, deferringSmartShuffleFill: false, intent: intent)
         }
     }

@@ -16,7 +16,6 @@ struct Song: Identifiable, Codable, Hashable {
     var libraryMembership = LibraryMembership.unknown
     var feedbackTokens: FeedbackTokens?
     var isExplicit = false
-    var playlistSetVideoId: String?
     var audioTrackVideoId: String?
     var videoCounterpartId: String?
 
@@ -85,7 +84,7 @@ extension Song {
         case musicVideoType, likeStatus
         case libraryMembership = "isInLibrary"
         case feedbackTokens, isExplicit
-        case playlistSetVideoId, audioTrackVideoId, videoCounterpartId
+        case audioTrackVideoId, videoCounterpartId
     }
 
     init(from decoder: any Decoder) throws {
@@ -104,7 +103,6 @@ extension Song {
         self.libraryMembership = try container.decodeIfPresent(LibraryMembership.self, forKey: .libraryMembership) ?? .unknown
         self.feedbackTokens = try container.decodeIfPresent(FeedbackTokens.self, forKey: .feedbackTokens)
         self.isExplicit = try container.decodeIfPresent(Bool.self, forKey: .isExplicit) ?? false
-        self.playlistSetVideoId = try container.decodeIfPresent(String.self, forKey: .playlistSetVideoId)
         self.audioTrackVideoId = try container.decodeIfPresent(String.self, forKey: .audioTrackVideoId)
         self.videoCounterpartId = try container.decodeIfPresent(String.self, forKey: .videoCounterpartId)
         if self.musicVideoType == .atv, self.videoCounterpartId == nil, self.videoAvailability == .unavailable {

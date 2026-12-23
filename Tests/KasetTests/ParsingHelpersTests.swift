@@ -55,7 +55,7 @@ struct ParsingHelpersTests {
         #expect(song.duration == 295)
         #expect(song.isExplicit == true)
         #expect(song.isPlayable == false)
-        #expect(song.playlistSetVideoId == "set-direct")
+        #expect(row.playlistSetVideoId == "set-direct")
         #expect(MusicItemParser.song(responsive: Self.row([[["text": "No video"]]])) == nil)
     }
 

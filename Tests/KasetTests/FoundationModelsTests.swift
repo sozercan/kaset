@@ -59,17 +59,14 @@ struct FoundationModelsTests {
         #expect(line == ["1. \(String(repeating: "T", count: 50)) - A (video ID: v1)"])
     }
 
-    @Test("Playlist changes drop empty or unchanged reordering")
+    @Test("Playlist changes ignore an empty or unchanged order")
     func playlistChanges() {
         guard #available(macOS 26.0, *) else { return }
-        let original = ["v1", "v2", "v3"]
-        let changes = { (order: [String]) in
-            PlaylistChanges(removals: [], reorderedIds: order, reasoning: "").normalized(forOriginalTrackIds: original).reorderedIds
-        }
+        let reorders = { (rows: [Int]) in PlaylistChanges(removals: [], reorderedRows: rows, reasoning: "").reorders }
 
-        #expect(changes([]).isEmpty)
-        #expect(changes(original).isEmpty)
-        #expect(changes(["v3", "v1", "v2"]) == ["v3", "v1", "v2"])
+        #expect(!reorders([]))
+        #expect(!reorders([1, 2, 3]))
+        #expect(reorders([3, 1, 2]))
     }
 
     @Test("Partial queue analysis prefers the summary and otherwise builds from fields")

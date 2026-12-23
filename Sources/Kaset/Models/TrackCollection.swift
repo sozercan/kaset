@@ -122,25 +122,21 @@ enum TrackCollection: Hashable {
 
 struct TrackCollectionDetail {
     var collection: TrackCollection
-    var tracks: [Song]
+    var entries: [PlaylistEntry]
     var duration: String?
 
-    init(collection: TrackCollection, tracks: [Song], duration: String? = nil) {
+    init(collection: TrackCollection, entries: [PlaylistEntry], duration: String? = nil) {
         self.collection = collection
-        self.tracks = tracks
+        self.entries = entries
         self.duration = duration
     }
 
-    init(playlist: Playlist, tracks: [Song], duration: String? = nil) {
-        self.init(collection: .playlist(playlist), tracks: tracks, duration: duration)
-    }
-
-    init(album: Album, tracks: [Song], duration: String? = nil) {
-        self.init(collection: .album(album), tracks: tracks, duration: duration)
+    var tracks: [Song] {
+        self.entries.map(\.song)
     }
 
     var trackCountDisplay: String {
-        let count = self.collection.trackCount ?? self.tracks.count
+        let count = self.collection.trackCount ?? self.entries.count
         return count == 1 ? "1 song" : "\(count.formatted()) songs"
     }
 }
@@ -151,6 +147,6 @@ struct TrackCollectionResponse {
 }
 
 struct PlaylistContinuationResponse {
-    let tracks: [Song]
+    let entries: [PlaylistEntry]
     let continuationToken: String?
 }

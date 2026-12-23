@@ -83,7 +83,6 @@ enum QueueSongMetadata {
             libraryMembership: song.libraryMembership,
             feedbackTokens: carried,
             isExplicit: song.isExplicit,
-            playlistSetVideoId: song.playlistSetVideoId,
             audioTrackVideoId: song.audioTrackVideoId,
             videoCounterpartId: song.videoCounterpartId
         )
@@ -111,12 +110,10 @@ extension QueueSongMetadata {
             libraryMembership: includesAccountMetadata ? current.libraryMembership.resolved(or: response.libraryMembership) : current.libraryMembership,
             feedbackTokens: includesAccountMetadata ? current.feedbackTokens ?? response.feedbackTokens : current.feedbackTokens,
             isExplicit: current.isExplicit || response.isExplicit,
-            playlistSetVideoId: current.playlistSetVideoId ?? response.playlistSetVideoId,
             audioTrackVideoId: current.audioTrackVideoId ?? response.audioTrackVideoId,
             videoCounterpartId: current.videoCounterpartId ?? response.videoCounterpartId
         )
     }
-
 }
 
 extension QueueSongMetadata {
@@ -141,7 +138,6 @@ extension QueueSongMetadata {
             libraryMembership: includesLibrary ? fetched.libraryMembership : track.libraryMembership,
             feedbackTokens: includesLibrary ? fetched.feedbackTokens : track.feedbackTokens,
             isExplicit: fetched.isExplicit,
-            playlistSetVideoId: track.playlistSetVideoId ?? fetched.playlistSetVideoId,
             audioTrackVideoId: fetched.audioTrackVideoId ?? track.audioTrackVideoId,
             videoCounterpartId: fetched.videoCounterpartId ?? track.videoCounterpartId
         )

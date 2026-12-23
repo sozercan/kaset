@@ -129,7 +129,7 @@ final class MockPlaylistAPI {
         try self.failure.check()
         guard self.library.shouldAutoUpdatePlaylistLibraryOnMutation, let song = self.playback.songResponses[videoId] else { return }
         self.updateDetails(of: playlistId) { detail in
-            detail.tracks.contains { $0.videoId == videoId } ? nil : (detail.tracks + [song], 1)
+            detail.entries.contains { $0.song.videoId == videoId } ? nil : (detail.entries + [PlaylistEntry(song)], 1)
         }
     }
 
@@ -145,7 +145,7 @@ final class MockPlaylistAPI {
         try self.failure.check()
         guard self.library.shouldAutoUpdatePlaylistLibraryOnMutation else { return }
         self.updateDetails(of: playlistId) { detail in
-            (detail.tracks.filter { $0.playlistSetVideoId != setVideoId }, -1)
+            (detail.entries.filter { $0.setVideoId != setVideoId }, -1)
         }
     }
 
@@ -193,9 +193,9 @@ final class MockPlaylistAPI {
         "mock-playlist-continuation|\(playlistId)|\(index)"
     }
 
-    private func updateDetails(of playlistId: PlaylistID, _ change: (TrackCollectionDetail) -> ([Song], Int)?) {
-        guard var detail = self.playlistDetails[playlistId], let (tracks, delta) = change(detail) else { return }
-        detail.tracks = tracks
+    private func updateDetails(of playlistId: PlaylistID, _ change: (TrackCollectionDetail) -> ([PlaylistEntry], Int)?) {
+        guard var detail = self.playlistDetails[playlistId], let (entries, delta) = change(detail) else { return }
+        detail.entries = entries
         detail.collection.trackCount = detail.collection.trackCount.map { max(0, $0 + delta) }
         self.playlistDetails[playlistId] = detail
     }

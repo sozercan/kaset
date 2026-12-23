@@ -71,25 +71,15 @@ enum PlaylistPlaybackActions {
         }
     }
 
-    static func remainingTracks(after initialTracks: [Song], in fullTracks: [Song]) -> [Song] {
-        var unmatched = Dictionary(initialTracks.map { (self.occurrenceIdentity($0), 1) }, uniquingKeysWith: +)
-        return fullTracks.filter { track in
-            let identity = self.occurrenceIdentity(track)
-            guard let count = unmatched[identity], count > 0 else { return true }
-            unmatched[identity] = count - 1
-            return false
-        }
-    }
-
     static func appendContinuations(_ context: ContinuationContext) async {
         var token = context.continuationToken
         while let current = token, !Task.isCancelled {
             guard let response = try? await context.client.getPlaylistContinuation(token: current, requiresAuth: context.requiresAuth),
-                  !response.tracks.isEmpty,
+                  !response.entries.isEmpty,
                   context.playerService.queueLoader.isCurrentQueueLoad(context.loadToken)
             else { return }
             context.playerService.queueLoader.appendOriginalTracks(
-                self.playableSongsWithPlaylistArtwork(response.tracks, playlist: context.playlist)
+                self.playableSongsWithPlaylistArtwork(response.entries.map(\.song), playlist: context.playlist)
             )
             token = response.continuationToken
         }
@@ -101,15 +91,8 @@ enum PlaylistPlaybackActions {
             thumbnailURL: thumbnailURL, videoId: song.videoId, isPlayable: isPlayable, videoAvailability: song.videoAvailability,
             musicVideoType: song.musicVideoType, likeStatus: song.likeStatus, libraryMembership: song.libraryMembership,
             feedbackTokens: song.feedbackTokens, isExplicit: song.isExplicit,
-            playlistSetVideoId: song.playlistSetVideoId, audioTrackVideoId: song.audioTrackVideoId,
+            audioTrackVideoId: song.audioTrackVideoId,
             videoCounterpartId: song.videoCounterpartId
         )
-    }
-
-    private static func occurrenceIdentity(_ song: Song) -> String {
-        if let setVideoId = song.playlistSetVideoId, !setVideoId.isEmpty {
-            return "set:\(setVideoId)"
-        }
-        return "video:\(song.videoId)"
     }
 }

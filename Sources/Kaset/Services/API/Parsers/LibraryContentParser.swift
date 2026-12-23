@@ -109,7 +109,7 @@ enum LibraryContentParser {
     static func parseUploadedSongs(_ json: JSON) -> UploadedSongs? {
         let detail = PlaylistParser.parse(json, id: .uploads).detail
         guard case var .uploads(uploads) = detail.collection, uploads.trackCount != 0 else { return nil }
-        uploads.thumbnailURL = uploads.thumbnailURL ?? detail.tracks.first?.thumbnailURL
+        uploads.thumbnailURL = uploads.thumbnailURL ?? detail.entries.first?.song.thumbnailURL
         return uploads
     }
 

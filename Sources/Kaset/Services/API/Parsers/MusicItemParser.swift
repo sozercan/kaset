@@ -15,7 +15,6 @@ enum MusicItemParser {
             isPlayable: renderer.isPlayable,
             musicVideoType: renderer.itemMusicVideoType,
             isExplicit: renderer.isExplicit,
-            playlistSetVideoId: renderer.playlistSetVideoId,
             audioTrackVideoId: creditsVideoId == videoId ? nil : creditsVideoId
         )
     }
@@ -183,7 +182,7 @@ enum MusicItemParser {
             id: song.id, title: song.title, artists: song.artists, album: song.album, duration: duration,
             thumbnailURL: song.thumbnailURL, videoId: song.videoId, isPlayable: song.isPlayable, videoAvailability: song.videoAvailability,
             musicVideoType: song.musicVideoType, likeStatus: song.likeStatus, libraryMembership: song.libraryMembership,
-            feedbackTokens: song.feedbackTokens, isExplicit: song.isExplicit, playlistSetVideoId: song.playlistSetVideoId,
+            feedbackTokens: song.feedbackTokens, isExplicit: song.isExplicit,
             audioTrackVideoId: song.audioTrackVideoId, videoCounterpartId: song.videoCounterpartId
         )
     }

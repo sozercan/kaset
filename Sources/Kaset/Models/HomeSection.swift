@@ -142,7 +142,6 @@ enum HomeSectionItem: Identifiable, Hashable {
             && lhsSong.libraryMembership == rhsSong.libraryMembership
             && lhsSong.feedbackTokens == rhsSong.feedbackTokens
             && lhsSong.isExplicit == rhsSong.isExplicit
-            && lhsSong.playlistSetVideoId == rhsSong.playlistSetVideoId
             && lhsSong.audioTrackVideoId == rhsSong.audioTrackVideoId
     }
 }

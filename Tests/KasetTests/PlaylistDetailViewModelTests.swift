@@ -12,24 +12,32 @@ struct PlaylistDetailViewModelTests {
         self.likes.setClient(self.client)
     }
 
-    private func song(_ id: String, set: String? = nil) -> Song {
-        Song(id: id, title: id, artists: [.artist(Artist(id: "UC1", name: "Artist"))], videoId: id, playlistSetVideoId: set)
+    private func song(_ id: String) -> Song {
+        Song(id: id, title: id, artists: [.artist(Artist(id: "UC1", name: "Artist"))], videoId: id)
+    }
+
+    private func entry(_ id: String, set: String) -> PlaylistEntry {
+        PlaylistEntry(self.song(id), setVideoId: set)
+    }
+
+    private func editable(_ entries: [PlaylistEntry]) -> PlaylistDetailViewModel {
+        let playlist = Playlist(id: "VLPL1", title: "Playlist", description: nil, thumbnailURL: nil, trackCount: entries.count, canDelete: true)
+        self.client.playlistDetails[playlist.id] = TrackCollectionDetail(collection: .playlist(playlist), entries: entries)
+        return PlaylistDetailViewModel(collection: .playlist(playlist), client: self.client, likeStatusManager: self.likes)
     }
 
     private func viewModel(
         _ id: PlaylistID = "VLPL1",
         tracks: [Song],
         pages: [[Song]] = [],
-        trackCount: Int? = nil,
-        canDelete: Bool = false
+        trackCount: Int? = nil
     ) -> PlaylistDetailViewModel {
         let playlist = Playlist(
             id: id,
             title: "Playlist",
             description: nil,
             thumbnailURL: nil,
-            trackCount: trackCount,
-            canDelete: canDelete
+            trackCount: trackCount
         )
         self.client.playlistDetails[id] = TrackCollectionDetail(playlist: playlist, tracks: tracks)
         self.client.playlistContinuationTracks[id] = pages
@@ -76,7 +84,7 @@ struct PlaylistDetailViewModelTests {
         #expect(!viewModel.hasMore)
     }
 
-    @Test("Pagination appends new tracks, skips duplicates, and loads the rest on demand")
+    @Test("Pagination keeps a song the playlist holds twice and loads the rest on demand")
     func pagination() async {
         let viewModel = self.viewModel(tracks: [self.song("a")], pages: [[self.song("a"), self.song("b")], [self.song("c")]])
         await viewModel.load()
@@ -85,12 +93,24 @@ struct PlaylistDetailViewModelTests {
 
         viewModel.loadMoreIfNeeded(appearingAt: 0, of: viewModel.playlistDetail?.tracks.count ?? 0)
         await viewModel.loadMore()
-        #expect(viewModel.playlistDetail?.tracks.map(\.videoId) == ["a", "b"])
+        #expect(viewModel.playlistDetail?.tracks.map(\.videoId) == ["a", "a", "b"])
 
         await viewModel.loadAllRemaining()
-        #expect(viewModel.playlistDetail?.tracks.map(\.videoId) == ["a", "b", "c"])
+        #expect(viewModel.playlistDetail?.tracks.map(\.videoId) == ["a", "a", "b", "c"])
         #expect(!viewModel.hasMore)
         #expect(self.client.getPlaylistContinuationCallCount == 2)
+    }
+
+    @Test("A page adds a second copy of a song but not a row that is already loaded")
+    func pagesByRow() async {
+        let viewModel = self.editable([self.entry("a", set: "s1")])
+        self.client.playlistContinuationTracks["VLPL1"] = [[self.song("placeholder")]]
+        self.client.forcedPlaylistContinuationResponses = [
+            PlaylistContinuationResponse(entries: [self.entry("a", set: "s1"), self.entry("a", set: "s2")], continuationToken: nil),
+        ]
+        await viewModel.load()
+        await viewModel.loadAllRemaining()
+        #expect(viewModel.playlistDetail?.entries.map(\.setVideoId) == ["s1", "s2"])
     }
 
     @Test("A repeated continuation cursor stops pagination")
@@ -118,7 +138,7 @@ struct PlaylistDetailViewModelTests {
 
     @Test("Removing a track hides it immediately and restores it if the request fails", arguments: [false, true])
     func removeTrack(shouldFail: Bool) async throws {
-        let viewModel = self.viewModel(tracks: [self.song("a", set: "s1"), self.song("b", set: "s2")], trackCount: 2, canDelete: true)
+        let viewModel = self.editable([self.entry("a", set: "s1"), self.entry("b", set: "s2")])
         await viewModel.load()
         let gate = AsyncGate()
         self.client.removeSongFromPlaylistHandler = { _, _, _ in
@@ -127,7 +147,7 @@ struct PlaylistDetailViewModelTests {
                 throw URLError(.notConnectedToInternet)
             }
         }
-        let task = Task { try await viewModel.removeTrack(self.song("a", set: "s1")) }
+        let task = Task { try await viewModel.remove(self.entry("a", set: "s1")) }
         try await Task.sleep(for: .milliseconds(20))
         #expect(viewModel.isRemovingTrack)
         #expect(viewModel.playlistDetail?.tracks.map(\.videoId) == ["b"])
@@ -142,31 +162,22 @@ struct PlaylistDetailViewModelTests {
         #expect(self.client.removeSongFromPlaylistCalls.map(\.setVideoId) == ["s1"])
     }
 
-    @Test("Refinement removals report partial failures")
+    @Test("Refinement removes the suggested copy and reports partial failures")
     @available(macOS 26.0, *)
     func refinementRemovals() async {
-        let tracks = [self.song("dup", set: "s1"), self.song("dup", set: "s2"), self.song("other", set: "s3")]
-        let viewModel = self.viewModel(tracks: tracks, canDelete: true)
+        let viewModel = self.editable([self.entry("dup", set: "s1"), self.entry("dup", set: "s2"), self.entry("other", set: "s3")])
         await viewModel.load()
         self.client.removeSongFromPlaylistHandler = { _, setVideoId, _ in
             if setVideoId == "s3" {
                 throw URLError(.notConnectedToInternet)
             }
         }
-        guard let detail = viewModel.playlistDetail else {
-            Issue.record("Expected loaded detail")
-            return
-        }
-        let outcome = await PlaylistDetailView.applyPlaylistRefinementRemovals(
-            ["dup", "other"],
-            detail: detail,
-            viewModel: viewModel,
-            libraryViewModel: nil
-        )
-        #expect(outcome.removedAny)
-        #expect(outcome.remainingRemovals == ["other"])
+        let removals = PlaylistChanges.entries([3, 2, 2, 9, 0], in: viewModel.playlistDetail?.entries ?? [])
+        #expect(removals.map(\.setVideoId) == ["s2", "s3"])
+        let outcome = await PlaylistDetailView.applyPlaylistRefinementRemovals(removals, canEdit: true, viewModel: viewModel, libraryViewModel: nil)
+        #expect(outcome.failed == [self.entry("other", set: "s3").occurrence])
         #expect(outcome.errorMessage != nil)
-        #expect(viewModel.playlistDetail?.tracks.compactMap(\.playlistSetVideoId) == ["s2", "s3"])
+        #expect(viewModel.playlistDetail?.entries.map(\.setVideoId) == ["s1", "s3"])
     }
 
     @Test("Liked Music applies local likes and unlikes to the loaded tracks")

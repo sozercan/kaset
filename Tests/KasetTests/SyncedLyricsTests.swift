@@ -44,7 +44,7 @@ struct SyncedLyricsServiceTests {
         let client = MockYTMusicClient()
 
         await service.load(.unresolved(videoId: "video"), client: client)
-        #expect(provider.calls.count == 0)
+        #expect(provider.calls.isEmpty)
 
         await service.load(TestFixtures.makeSong(id: "video"), client: client)
         #expect(provider.calls.count == 1)

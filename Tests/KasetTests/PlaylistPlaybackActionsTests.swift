@@ -99,60 +99,30 @@ struct PlaylistPlaybackActionsTests {
 
     @Test("Remaining playlist tracks tolerate removal from the initially queued prefix")
     func remainingTracksTolerateInitialRemoval() {
-        let initial = [
-            TestFixtures.makeSong(id: "a"),
-            TestFixtures.makeSong(id: "b"),
-        ]
-        let full = [
-            TestFixtures.makeSong(id: "b"),
-            TestFixtures.makeSong(id: "c"),
-            TestFixtures.makeSong(id: "d"),
-        ]
+        let initial = ["a", "b"].map { PlaylistEntry(TestFixtures.makeSong(id: $0)) }
+        let full = ["b", "c", "d"].map { PlaylistEntry(TestFixtures.makeSong(id: $0)) }
 
-        let remaining = PlaylistPlaybackActions.remainingTracks(after: initial, in: full)
-
-        #expect(remaining.map(\.videoId) == ["c", "d"])
+        #expect(full.remaining(after: initial).map(\.song.videoId) == ["c", "d"])
     }
 
     @Test("Remaining playlist tracks preserve authored duplicates")
     func remainingTracksPreserveDuplicates() {
-        let initial = [TestFixtures.makeSong(id: "duplicate")]
+        let initial = [PlaylistEntry(TestFixtures.makeSong(id: "duplicate"))]
         let full = [
-            TestFixtures.makeSong(id: "duplicate"),
-            TestFixtures.makeSong(id: "duplicate"),
-            TestFixtures.makeSong(id: "tail"),
+            PlaylistEntry(TestFixtures.makeSong(id: "duplicate")),
+            PlaylistEntry(TestFixtures.makeSong(id: "duplicate")),
+            PlaylistEntry(TestFixtures.makeSong(id: "tail")),
         ]
 
-        let remaining = PlaylistPlaybackActions.remainingTracks(after: initial, in: full)
-
-        #expect(remaining.map(\.videoId) == ["duplicate", "tail"])
+        #expect(full.remaining(after: initial).map(\.song.videoId) == ["duplicate", "tail"])
     }
 
-    @Test("Remaining playlist tracks distinguish duplicate occurrences")
-    func remainingTracksUsePlaylistOccurrenceIdentity() {
-        let initial = [
-            Song(
-                id: "duplicate",
-                title: "Duplicate",
-                artists: [],
-                videoId: "duplicate",
-                playlistSetVideoId: "set-1"
-            ),
-        ]
-        let full = [
-            Song(
-                id: "duplicate",
-                title: "Duplicate",
-                artists: [],
-                videoId: "duplicate",
-                playlistSetVideoId: "set-2"
-            ),
-            TestFixtures.makeSong(id: "tail"),
-        ]
+    @Test("Remaining playlist entries distinguish two copies of a song")
+    func remainingEntriesByRow() {
+        let song = TestFixtures.makeSong(id: "duplicate")
+        let initial = [PlaylistEntry(song, setVideoId: "set-1")]
+        let full = [PlaylistEntry(song, setVideoId: "set-2"), PlaylistEntry(TestFixtures.makeSong(id: "tail"))]
 
-        let remaining = PlaylistPlaybackActions.remainingTracks(after: initial, in: full)
-
-        #expect(remaining.map(\.playlistSetVideoId) == ["set-2", nil])
-        #expect(remaining.map(\.videoId) == ["duplicate", "tail"])
+        #expect(full.remaining(after: initial).map(\.setVideoId) == ["set-2", nil])
     }
 }

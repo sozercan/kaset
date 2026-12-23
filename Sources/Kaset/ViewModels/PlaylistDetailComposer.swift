@@ -5,7 +5,7 @@ enum PlaylistDetailComposer {
     static func replacingRadioTracks(in detail: TrackCollectionDetail, with allTracks: [Song]) -> TrackCollectionDetail {
         var detail = detail
         detail.collection.trackCount = allTracks.count
-        detail.tracks = PlaylistPlaybackActions.tracksForPlaylistPlayback(browseTracks: detail.tracks, queueTracks: allTracks)
+        detail.entries = PlaylistPlaybackActions.tracksForPlaylistPlayback(browseTracks: detail.tracks, queueTracks: allTracks).map { PlaylistEntry($0) }
         return detail
     }
 
@@ -16,7 +16,7 @@ enum PlaylistDetailComposer {
         case let (.album(loaded), .album(original)): .album(Self.merged(loaded, original: original))
         case let (loaded, _): loaded
         }
-        detail.collection.thumbnailURL = detail.collection.thumbnailURL ?? original.thumbnailURL ?? detail.tracks.first?.thumbnailURL
+        detail.collection.thumbnailURL = detail.collection.thumbnailURL ?? original.thumbnailURL ?? detail.entries.first?.song.thumbnailURL
         return detail
     }
 
@@ -39,8 +39,8 @@ enum PlaylistDetailComposer {
         return album
     }
 
-    static func uniqueByVideoId(_ tracks: [Song]) -> [Song] {
+    static func uniqueByVideoId(_ entries: [PlaylistEntry]) -> [PlaylistEntry] {
         var seen = Set<String>()
-        return tracks.filter { seen.insert($0.videoId).inserted }
+        return entries.filter { seen.insert($0.song.videoId).inserted }
     }
 }

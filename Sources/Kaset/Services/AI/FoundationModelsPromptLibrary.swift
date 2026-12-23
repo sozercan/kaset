@@ -90,6 +90,7 @@ enum FoundationModelsPromptLibrary {
             - "Last Christmas" by Wham! and "Last Christmas" by Jimmy Eat World are DIFFERENT songs.
             - Only suggest removing tracks that truly don't fit the user's criteria.
             - When in doubt, keep the song.
+            - Refer to songs by their row number in the track list.
             """
 
         case .optimized26_4AndLater:
@@ -102,6 +103,7 @@ enum FoundationModelsPromptLibrary {
             - Only remove tracks that clearly miss the requested vibe or criteria.
             - Prefer keeping songs when uncertain.
             - Reorder only when it meaningfully improves the requested flow.
+            - Refer to tracks by their row number in the track list.
             - Always include a brief reasoning string, even when no changes are needed.
             """
         }

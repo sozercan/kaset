@@ -10,10 +10,10 @@ enum PlaylistParser {
     static func parse(_ json: JSON, id: TrackCollectionID) -> TrackCollectionResponse {
         let groups = Self.sectionGroups(json)
         let header = PlaylistHeader(json, sections: groups.flatMap(\.self))
-        let tracks = groups.lazy.map { Self.tracks(sections: $0, fallbackThumbnailURL: header.thumbnailURL) }.first { !$0.isEmpty }
-            ?? Self.searchTracks(json["contents"], depth: -1, fallbackThumbnailURL: header.thumbnailURL)
-        let collection = Self.collection(json, id: id, header: header, trackCount: max(header.trackCount ?? 0, tracks.count))
-        let detail = TrackCollectionDetail(collection: collection, tracks: tracks, duration: header.duration)
+        let entries = groups.lazy.map { Self.entries(sections: $0, fallbackThumbnailURL: header.thumbnailURL) }.first { !$0.isEmpty }
+            ?? Self.searchEntries(json["contents"], depth: -1, fallbackThumbnailURL: header.thumbnailURL)
+        let collection = Self.collection(json, id: id, header: header, trackCount: max(header.trackCount ?? 0, entries.count))
+        let detail = TrackCollectionDetail(collection: collection, entries: entries, duration: header.duration)
         return TrackCollectionResponse(detail: detail, continuationToken: Self.initialToken(json))
     }
 
@@ -52,11 +52,11 @@ enum PlaylistParser {
     static func parsePlaylistContinuation(_ json: JSON) -> PlaylistContinuationResponse {
         let contents = json["continuationContents"]
         let shelf = [contents["musicShelfContinuation"], contents["musicPlaylistShelfContinuation"]].first { $0["contents"].exists }
-        let result = shelf.map { PlaylistContinuationResponse(tracks: Self.tracks($0["contents"].array), continuationToken: Self.shelfToken($0)) }
+        let result = shelf.map { PlaylistContinuationResponse(entries: Self.entries($0["contents"].array), continuationToken: Self.shelfToken($0)) }
             ?? Self.sectionListContinuation(contents["sectionListContinuation"])
-        guard result.tracks.isEmpty else { return result }
+        guard result.entries.isEmpty else { return result }
         let items = json["onResponseReceivedActions"][0]["appendContinuationItemsAction", "continuationItems"].array
-        return PlaylistContinuationResponse(tracks: Self.tracks(items), continuationToken: items.last?.continuationItemToken)
+        return PlaylistContinuationResponse(entries: Self.entries(items), continuationToken: items.last?.continuationItemToken)
     }
 
     private static func sectionGroups(_ json: JSON) -> [[JSON]] {
@@ -68,24 +68,28 @@ enum PlaylistParser {
         renderer["tabs"][0]["tabRenderer", "content", "sectionListRenderer", "contents"].array
     }
 
-    private static func tracks(_ items: [JSON], fallbackThumbnailURL: URL? = nil) -> [Song] {
-        items.compactMap { MusicItemParser.song(responsive: $0["musicResponsiveListItemRenderer"], fallbackThumbnailURL: fallbackThumbnailURL) }
+    private static func entries(_ items: [JSON], fallbackThumbnailURL: URL? = nil) -> [PlaylistEntry] {
+        items.compactMap { item in
+            let renderer = item["musicResponsiveListItemRenderer"]
+            return MusicItemParser.song(responsive: renderer, fallbackThumbnailURL: fallbackThumbnailURL)
+                .map { PlaylistEntry($0, setVideoId: renderer.playlistSetVideoId) }
+        }
     }
 
-    private static func tracks(sections: [JSON], fallbackThumbnailURL: URL?) -> [Song] {
+    private static func entries(sections: [JSON], fallbackThumbnailURL: URL?) -> [PlaylistEntry] {
         let shelves = Self.playlistShelves(sections)
-        let playlistTracks = shelves.flatMap { Self.tracks($0["contents"].array, fallbackThumbnailURL: fallbackThumbnailURL) }
-        guard playlistTracks.isEmpty else { return playlistTracks }
-        return Self.musicShelves(sections).flatMap { Self.tracks($0["contents"].array, fallbackThumbnailURL: fallbackThumbnailURL) }
+        let playlistEntries = shelves.flatMap { Self.entries($0["contents"].array, fallbackThumbnailURL: fallbackThumbnailURL) }
+        guard playlistEntries.isEmpty else { return playlistEntries }
+        return Self.musicShelves(sections).flatMap { Self.entries($0["contents"].array, fallbackThumbnailURL: fallbackThumbnailURL) }
     }
 
-    private static func searchTracks(_ node: JSON, depth: Int, fallbackThumbnailURL: URL?) -> [Song] {
+    private static func searchEntries(_ node: JSON, depth: Int, fallbackThumbnailURL: URL?) -> [PlaylistEntry] {
         guard depth < 10 else { return [] }
-        let direct = Self.tracks(node["contents"].array, fallbackThumbnailURL: fallbackThumbnailURL)
+        let direct = Self.entries(node["contents"].array, fallbackThumbnailURL: fallbackThumbnailURL)
         guard direct.isEmpty else { return direct }
         return node.object.values.lazy.map { value in
             let children = value.array.isEmpty ? [value] : value.array
-            return children.flatMap { Self.searchTracks($0, depth: depth + 1, fallbackThumbnailURL: fallbackThumbnailURL) }
+            return children.flatMap { Self.searchEntries($0, depth: depth + 1, fallbackThumbnailURL: fallbackThumbnailURL) }
         }.first { !$0.isEmpty } ?? []
     }
 
@@ -114,11 +118,11 @@ enum PlaylistParser {
     private static func sectionListContinuation(_ list: JSON) -> PlaylistContinuationResponse {
         let sections = list["contents"].array
         let playlistShelves = Self.playlistShelves(sections)
-        let playlistTracks = playlistShelves.flatMap { Self.tracks($0["contents"].array) }
-        let shelves = playlistTracks.isEmpty ? playlistShelves + Self.musicShelves(sections) : playlistShelves
-        let tracks = playlistTracks.isEmpty ? Self.musicShelves(sections).flatMap { Self.tracks($0["contents"].array) } : playlistTracks
+        let playlistEntries = playlistShelves.flatMap { Self.entries($0["contents"].array) }
+        let shelves = playlistEntries.isEmpty ? playlistShelves + Self.musicShelves(sections) : playlistShelves
+        let entries = playlistEntries.isEmpty ? Self.musicShelves(sections).flatMap { Self.entries($0["contents"].array) } : playlistEntries
         let token = shelves.lazy.compactMap(Self.shelfToken).first ?? (Self.containsPlaylistShelf(sections) ? nil : list.nextContinuation)
-        return PlaylistContinuationResponse(tracks: tracks, continuationToken: token)
+        return PlaylistContinuationResponse(entries: entries, continuationToken: token)
     }
 
     private static func initialToken(_ json: JSON) -> String? {

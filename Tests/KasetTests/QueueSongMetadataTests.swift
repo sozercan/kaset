@@ -26,7 +26,6 @@ struct QueueSongMetadataTests {
             likeStatus: .like,
             libraryMembership: .saved,
             isExplicit: true,
-            playlistSetVideoId: "playlist-occurrence-1",
             audioTrackVideoId: "audio-1"
         )
 
@@ -44,7 +43,6 @@ struct QueueSongMetadataTests {
         #expect(preparedSong?.likeStatus == .like)
         #expect(preparedSong?.libraryMembership == .saved)
         #expect(preparedSong?.isExplicit == true)
-        #expect(preparedSong?.playlistSetVideoId == "playlist-occurrence-1")
         #expect(preparedSong?.audioTrackVideoId == "audio-1")
     }
 
@@ -78,14 +76,11 @@ struct QueueSongMetadataTests {
     @Test("Metadata merges keep the playlist occurrence identifier")
     func mergesKeepPlaylistOccurrence() {
         var track = Song(id: "v1", title: nil, artists: [], videoId: "v1")
-        track.playlistSetVideoId = "playlist-occurrence-1"
         let fetched = Song(id: "v1", title: "Title", artists: [.artist(Artist(id: "UC1", name: "Artist"))], videoId: "v1")
 
         let merged = QueueSongMetadata.merging(current: track, response: fetched, includesAccountMetadata: true)
         let mergedFetched = QueueSongMetadata.mergingFetched(fetched, into: track, likeStatus: nil, includesLibrary: true)
 
-        #expect(merged.playlistSetVideoId == "playlist-occurrence-1")
-        #expect(mergedFetched.playlistSetVideoId == "playlist-occurrence-1")
         #expect([merged.title, mergedFetched.title] == ["Title", "Title"])
     }
 
