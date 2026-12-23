@@ -213,7 +213,7 @@ struct YouTubePlayerServiceTests {
         self.controller.replies = [
             YouTubeMediaOptions(qualityLevels: ["hd720"]),
             YouTubeMediaOptions(
-                captionTracks: [YouTubeCaptionTrack(languageCode: "en", displayName: "English")],
+                captionTracks: [YouTubeCaptionTrack(vssId: ".en", languageCode: "en", displayName: "English")],
                 qualityLevels: ["hd720", "auto"],
                 audioTracks: [track],
                 activeAudioTrackID: "en"
@@ -232,7 +232,7 @@ struct YouTubePlayerServiceTests {
     @Test("Option selections forward and audio changes are ignored during ads")
     func optionSelections() async throws {
         self.controller.options = YouTubeMediaOptions(
-            captionTracks: [YouTubeCaptionTrack(languageCode: "en", displayName: "English")],
+            captionTracks: [YouTubeCaptionTrack(vssId: ".en", languageCode: "en", displayName: "English")],
             audioTracks: [
                 YouTubeAudioTrack(id: "en", displayName: "English", isOriginal: true, isAutoDubbed: false),
                 YouTubeAudioTrack(id: "ru", displayName: "Russian", isOriginal: false, isAutoDubbed: true),
@@ -241,7 +241,7 @@ struct YouTubePlayerServiceTests {
         )
         self.playLive("a")
         try await waitUntil { self.sut.options.media.activeAudioTrackID == "en" }
-        self.sut.options.selectCaptionTrack(languageCode: nil)
+        self.sut.options.selectCaptionTrack(nil)
         self.sut.options.selectQuality("auto")
         self.sut.options.selectQuality("hd1080")
         self.sut.playback.update(playbackSample("a", configure: { $0.isAd = true }))

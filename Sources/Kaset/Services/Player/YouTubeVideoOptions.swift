@@ -104,9 +104,9 @@ final class YouTubeVideoOptions {
         return await task.value
     }
 
-    func selectCaptionTrack(languageCode: String?) {
-        self.media.activeCaptionLanguageCode = languageCode
-        self.controller.setCaptionTrack(languageCode: languageCode)
+    func selectCaptionTrack(_ track: YouTubeCaptionTrack?) {
+        self.media.activeCaptionTrack = track
+        self.controller.setCaptionTrack(track)
         HapticService.toggle()
     }
 

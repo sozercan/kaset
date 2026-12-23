@@ -225,7 +225,11 @@ account actions. The user scripts are:
 
 Captions and quality are driven through the `movie_player` API
 (`getOption('captions','tracklist')`, `setPlaybackQualityRange`), fetched
-with retries once playback starts; the caption overlay is whitelisted in
+with retries once playback starts. A caption track is identified by its
+`vss_id` (`.en`, `a.en`), because one language can have several tracks. The
+player picks the first track in the language unless it is given its own list
+entry back, so selecting a track passes that entry. Checked in the player's
+`captions.js` on 2026-12-23. The caption overlay is whitelisted in
 the extraction CSS and pinned to the bottom. Audio is force-unmuted
 whenever Kaset's volume target is audible (YouTube persists its own mute
 state). A document-start blackout stylesheet keeps loads black until the

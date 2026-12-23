@@ -146,8 +146,8 @@ extension YouTubeWatchWebView: YouTubeWatchPlaybackControlling {
         return YouTubeMediaOptions(json: json)
     }
 
-    func setCaptionTrack(languageCode: String?) {
-        self.evaluate(YouTubeWatchCommandScripts.captionTrack(languageCode))
+    func setCaptionTrack(_ track: YouTubeCaptionTrack?) {
+        self.evaluate(YouTubeWatchCommandScripts.captionTrack(track))
     }
 
     func setQualityLevel(_ level: String) {
