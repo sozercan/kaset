@@ -36,10 +36,10 @@ final class MockUITestYouTubeClient: YouTubeClientProtocol {
         Page(items: [])
     }
 
-    func getShorts() async throws -> [YouTubeVideo] {
+    func getShorts() async throws -> [YouTubeShort] {
         [
-            YouTubeVideo(videoId: "mock-short-1", title: "Mock Short One", viewCountText: "1M views", isShort: true),
-            YouTubeVideo(videoId: "mock-short-2", title: "Mock Short Two", viewCountText: "2M views", isShort: true),
+            YouTubeShort(videoId: "mock-short-1", title: "Mock Short One", viewCountText: "1M views"),
+            YouTubeShort(videoId: "mock-short-2", title: "Mock Short Two", viewCountText: "2M views"),
         ]
     }
 
@@ -113,8 +113,8 @@ final class MockUITestYouTubeClient: YouTubeClientProtocol {
         return YouTubeChannelDetail(channel: channel, videos: Self.videos)
     }
 
-    func getPlaylist(playlistId: String) async throws -> YouTubePlaylistDetail {
-        let playlist = YouTubePlaylist(playlistId: playlistId, title: "Mock Playlist", channelName: Self.channel.name, videoCountText: "3 videos")
+    func getPlaylist(_ reference: YouTubePlaylistReference) async throws -> YouTubePlaylistDetail {
+        let playlist = YouTubePlaylist(source: .playlist(reference), title: "Mock Playlist", channelName: Self.channel.name, videoCountText: "3 videos")
         return YouTubePlaylistDetail(playlist: playlist, videos: Self.videos)
     }
 
@@ -206,6 +206,6 @@ final class MockUITestYouTubeClient: YouTubeClientProtocol {
     )
 
     private static let playlist = YouTubePlaylist(
-        playlistId: "PLmockplaylist", title: "Mock Playlist", channelName: "Mock Channel", videoCountText: "3 videos", firstVideoId: "mock-video-1"
+        source: .playlist(.list(id: "PLmockplaylist")), title: "Mock Playlist", channelName: "Mock Channel", videoCountText: "3 videos"
     )
 }

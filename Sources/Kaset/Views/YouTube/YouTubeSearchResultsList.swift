@@ -9,6 +9,7 @@ struct YouTubeSearchResultsList: View {
             LazyVStack(alignment: .leading, spacing: 12) {
                 self.channels
                 self.videos
+                self.shorts
                 self.playlists
 
                 if self.viewModel.results.next != nil {
@@ -54,13 +55,26 @@ struct YouTubeSearchResultsList: View {
         }
     }
 
+    @ViewBuilder private var shorts: some View {
+        let shorts = self.viewModel.results.shorts
+        if !shorts.isEmpty {
+            self.sectionHeader(String(localized: "Shorts"))
+            ForEach(shorts) { short in
+                NavigationLink(value: YouTubeRoute.shorts(shorts, startingAt: short.videoId)) {
+                    ShortRowView(short: short)
+                }
+                .buttonStyle(.interactiveRow)
+            }
+        }
+    }
+
     @ViewBuilder private var playlists: some View {
         if !self.viewModel.results.playlists.isEmpty {
             if self.viewModel.selectedFilter == .all {
                 self.sectionHeader(String(localized: "Playlists"))
             }
             ForEach(self.viewModel.results.playlists) { playlist in
-                NavigationLink(value: YouTubeRoute.playlist(playlistId: playlist.playlistId)) {
+                NavigationLink(value: YouTubeRoute(playlist)) {
                     YouTubePlaylistRowView(playlist: playlist)
                 }
                 .buttonStyle(.interactiveRow)

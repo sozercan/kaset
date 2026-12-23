@@ -170,7 +170,7 @@ Makes authenticated requests to regular YouTube's internal InnerTube API. It del
 - `getWatchPage(videoId:)` → The same watch data plus an optional strictly parsed Ask bootstrap from one `next` request
 - `loadAskConversation(from:)`, `continueAskConversation(_:selecting:)` → Initial Ask panel and exact server-issued chip continuations through `get_panel`
 - `getComments(continuation:)`, `postComment(...)`, `performCommentAction(...)` → Watch-page comments
-- `getChannel(channelId:)`, `getPlaylist(playlistId:)`, `getDestinationFeed(_:)`, `getShorts()` → Browse surfaces
+- `getChannel(channelId:)`, `getPlaylist(_:)`, `getDestinationFeed(_:)`, `getShorts()` → Browse surfaces
 - `getSubscriptionsFeed()`, `getSubscribedChannels()`, `getHistory(forceRefresh:)`, `getUserPlaylists()` → Signed-in YouTube surfaces
 - `rateVideo(...)`, `setSubscribed(...)`, `addToWatchLater(...)`, `removeFromWatchLater(...)` → Mutations
 

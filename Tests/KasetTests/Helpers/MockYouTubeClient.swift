@@ -12,7 +12,7 @@ final class MockYouTubeClient: YouTubeClientProtocol {
     var topicPages: [String: Page<YouTubeVideo>] = [:]
     var feeds: [YouTubeBrowseFeed: Page<YouTubeVideo>] = [:]
     var continuations: [String: Page<YouTubeVideo>] = [:]
-    var shorts: [YouTubeVideo] = []
+    var shorts: [YouTubeShort] = []
     var searchResponse = YouTubeSearchResponse.empty
     var searchContinuations: [String: YouTubeSearchResponse] = [:]
     var watchNextData = WatchNextData.empty
@@ -66,7 +66,7 @@ final class MockYouTubeClient: YouTubeClientProtocol {
         try await self.record("continuation", continuation, returning: self.continuations[continuation] ?? Page(items: []))
     }
 
-    func getShorts() async throws -> [YouTubeVideo] {
+    func getShorts() async throws -> [YouTubeShort] {
         try await self.record("shorts", returning: self.shorts)
     }
 
@@ -135,10 +135,10 @@ final class MockYouTubeClient: YouTubeClientProtocol {
         )
     }
 
-    func getPlaylist(playlistId: String) async throws -> YouTubePlaylistDetail {
+    func getPlaylist(_ reference: YouTubePlaylistReference) async throws -> YouTubePlaylistDetail {
         try await self.record(
-            "playlist", playlistId,
-            returning: self.playlistDetail ?? YouTubePlaylistDetail(playlist: YouTubePlaylist(playlistId: playlistId, title: "Playlist"), videos: [])
+            "playlist", reference.playlistId,
+            returning: self.playlistDetail ?? YouTubePlaylistDetail(playlist: YouTubePlaylist(source: .playlist(reference), title: "Playlist"), videos: [])
         )
     }
 
@@ -180,13 +180,12 @@ final class MockYouTubeClient: YouTubeClientProtocol {
         channelName: String = "Test Channel",
         channelId: String = "UCtest",
         isLive: Bool = false,
-        isShort: Bool = false,
         watchedPercent: Int? = nil
     ) -> YouTubeVideo {
         YouTubeVideo(
             videoId: videoId, title: title, channelName: channelName, channelId: channelId,
             lengthText: isLive ? nil : "10:00", viewCountText: "1K views", publishedText: "1 day ago",
-            isLive: isLive, isShort: isShort, watchedPercent: watchedPercent
+            isLive: isLive, watchedPercent: watchedPercent
         )
     }
 

@@ -16,7 +16,7 @@ struct YouTubePlaylistsView: View {
             ScrollView {
                 LazyVGrid(columns: YouTubeVideoGrid.columns, spacing: 20) {
                     ForEach(playlists) { playlist in
-                        NavigationLink(value: YouTubeRoute.playlist(playlistId: playlist.playlistId)) {
+                        NavigationLink(value: YouTubeRoute(playlist)) {
                             YouTubePlaylistCard(playlist: playlist)
                         }
                         .buttonStyle(.interactiveCard)

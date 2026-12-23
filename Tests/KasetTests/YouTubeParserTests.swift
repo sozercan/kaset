@@ -26,8 +26,7 @@ struct YouTubeParserTests {
         #expect(channel.subscriberCountText == "20.8M subscribers")
 
         let playlist = try #require(YouTubeFeedParser.search(Self.fixture("youtube_search_playlists")).playlists.first)
-        #expect(playlist.playlistId == "PLXIclLvfETS0GFbNbRpwCgh1CGwO6hLrv")
-        #expect(playlist.firstVideoId == "zW5wpJY1rgQ")
+        #expect(playlist.source == .playlist(.list(id: "PLXIclLvfETS0GFbNbRpwCgh1CGwO6hLrv")))
     }
 
     @Test("Feed fixtures collect grid and card videos; a signed-out home has none")
@@ -178,10 +177,9 @@ struct YouTubeParserTests {
         #expect(channel.channel.descriptionSnippet?.isEmpty == false)
         #expect(!channel.videos.isEmpty)
 
-        let playlist = try YouTubeFeedParser.playlist(Self.fixture("youtube_playlist"), playlistId: "PLsyeobzWxl7poL9JTVyndKe62ieoN-MZ3")
+        let playlist = try YouTubeFeedParser.playlist(Self.fixture("youtube_playlist"), reference: .list(id: "PLsyeobzWxl7poL9JTVyndKe62ieoN-MZ3"))
         #expect(playlist.playlist.title == "Python for Beginners (Full Course) | Programming Tutorial")
         #expect(!playlist.videos.isEmpty)
-        #expect(playlist.playlist.firstVideoId == playlist.videos.first?.videoId)
     }
 
     @Test("Comments parse entity payloads, toolbar actions, and replies")

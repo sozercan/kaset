@@ -106,9 +106,9 @@ struct YouTubeContentView: View {
         case .subscriptions:
             YouTubeSubscriptionsView(loader: self.store.subscriptions)
         case .likedVideos:
-            YouTubePlaylistDetailView(playlistId: "LL", client: self.store.client)
+            YouTubePlaylistDetailView(reference: .liked, client: self.store.client)
         case .watchLater:
-            YouTubePlaylistDetailView(playlistId: "WL", client: self.store.client)
+            YouTubePlaylistDetailView(reference: .watchLater, client: self.store.client)
         case .playlists:
             YouTubePlaylistsView(loader: self.store.playlists)
         case .history:

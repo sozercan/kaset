@@ -37,8 +37,8 @@ struct YouTubePlayerServiceTests {
         self.sut.youtubeClient = self.client
     }
 
-    private func video(_ id: String, isShort: Bool = false) -> YouTubeVideo {
-        MockYouTubeClient.makeVideo(videoId: id, isShort: isShort)
+    private func video(_ id: String) -> YouTubeVideo {
+        MockYouTubeClient.makeVideo(videoId: id)
     }
 
     private func playLive(_ id: String) {
@@ -111,7 +111,7 @@ struct YouTubePlayerServiceTests {
     @Test("Skip forward plays up next, records history, and skip backward returns to it")
     func skipThroughQueue() async {
         self.playLive("a")
-        self.sut.setUpNext([self.video("a"), self.video("short", isShort: true), self.video("b")])
+        self.sut.setUpNext([self.video("a"), self.video("b")])
         #expect(self.sut.upNext.map(\.videoId) == ["b"])
 
         await self.sut.skipForward()
@@ -127,7 +127,7 @@ struct YouTubePlayerServiceTests {
 
     @Test("Skip forward fetches related videos lazily and keeps a floating surface")
     func skipFetchesRelated() async {
-        self.client.watchNextData.related = [self.video("s", isShort: true), self.video("r")]
+        self.client.watchNextData.related = [self.video("r")]
         self.playLive("a")
         self.sut.popOutToWindow()
         await self.sut.skipForward()

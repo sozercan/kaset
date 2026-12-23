@@ -10,7 +10,7 @@ final class YouTubeViewModelStore {
     private(set) var home: YouTubeHomeViewModel
     private(set) var search: YouTubeSearchViewModel
     private(set) var explore: YouTubeLoader<[YouTubeVideo]>
-    private(set) var shorts: YouTubeLoader<[YouTubeVideo]>
+    private(set) var shorts: YouTubeLoader<[YouTubeShort]>
     private(set) var subscriptions: YouTubeLoader<YouTubeSubscriptions>
     private(set) var history: YouTubeLoader<[YouTubeVideo]>
     private(set) var playlists: YouTubeLoader<[YouTubePlaylist]>
@@ -59,7 +59,8 @@ final class YouTubeViewModelStore {
     func resetForAccountChange() {
         self.home.cancelLoad()
         self.search.cancelSearch()
-        [self.explore, self.shorts, self.history].forEach { $0.reset() }
+        [self.explore, self.history].forEach { $0.reset() }
+        self.shorts.reset()
         self.subscriptions.reset()
         self.playlists.reset()
         let fresh = YouTubeViewModelStore(client: self.client)

@@ -10,7 +10,6 @@ struct YouTubeVideo: Identifiable, Hashable {
     var publishedText: String?
     var thumbnailURL: URL?
     var isLive = false
-    var isShort = false
     var watchedPercent: Int?
     var feedbackActions: [YouTubeFeedbackAction] = []
 

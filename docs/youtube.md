@@ -319,9 +319,17 @@ the pager moves to the next short when the playing one ends (the
 between the pager's shorts. A short popped out before leaving Shorts pops
 back in to a watch page. Leaving Shorts stops a short docked there.
 A transparent overlay forwards scroll events past the WKWebView (which
-would otherwise swallow them). Shorts are detected in feeds (reel
-endpoints, `/shorts/` URLs, portrait lockups, shorts shelves), stripped
-from the regular grids, and routed to this surface.
+would otherwise swallow them). Parsers return a feed item that is either a
+`YouTubeVideo` or a `YouTubeShort` (reel endpoints, `/shorts/` URLs, portrait
+lockups, shorts shelves), so Shorts never reach the regular grids. Search
+lists its Shorts in their own section, and choosing one opens the pager on
+that short.
+
+### Playlists and Mixes
+
+`YouTubePlaylistReference` names a playlist that has a page: Liked, Watch
+Later, or any other list. A mix has no page (`browse` answers "This playlist
+type is unviewable"), so choosing a mix opens its first video.
 
 ### Watch Page
 

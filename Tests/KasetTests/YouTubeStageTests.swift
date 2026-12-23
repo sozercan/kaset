@@ -90,6 +90,20 @@ struct YouTubeStageTests {
         #expect(self.client.requestedWatchNextVideoIds.isEmpty)
     }
 
+    @Test("A Short opened from a search result plays in the pager, not on a watch page")
+    func openShortFromSearch() throws {
+        let response = YouTubeFeedParser.search(YouTubeFeedItemTests.search([
+            YouTubeFeedItemTests.short("s1"), YouTubeFeedItemTests.video("v1"), YouTubeFeedItemTests.short("s2"),
+        ]))
+        #expect(response.videos.map(\.videoId) == ["v1"])
+        let page = YouTubeSurfacePage.shorts(response.shorts.map { YouTubePlayingVideo($0) })
+
+        self.player.pageDidAppear(page)
+        try self.player.play(video: YouTubePlayingVideo(#require(response.shorts.last)))
+        #expect(self.player.surface == .docked(.shorts(videoId: "s2")))
+        #expect(self.showPage().isEmpty)
+    }
+
     @Test("A Short popped back in while its pager is still open returns to the pager")
     func popInToPager() {
         self.openShorts("s1")

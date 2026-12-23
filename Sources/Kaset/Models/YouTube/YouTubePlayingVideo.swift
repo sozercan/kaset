@@ -33,6 +33,17 @@ extension YouTubePlayingVideo {
         )
     }
 
+    init(_ short: YouTubeShort) {
+        self.init(
+            videoId: short.videoId,
+            title: short.title,
+            channelName: short.channelName,
+            channelId: short.channelId,
+            thumbnailURL: short.thumbnailURL,
+            viewCountText: short.viewCountText
+        )
+    }
+
     mutating func learn(from page: WatchNextData) {
         self.title = page.videoTitle ?? self.title
         self.channelName = page.channel?.name ?? self.channelName

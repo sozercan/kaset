@@ -67,10 +67,10 @@ final class YouTubeClient: YouTubeClientProtocol {
         try await YouTubeFeedParser.continuation(self.api.json("browse", body: ["continuation": .string(continuation)])).page
     }
 
-    func getShorts() async throws -> [YouTubeVideo] {
+    func getShorts() async throws -> [YouTubeShort] {
         let home = try await self.getHomeBundle(forceRefresh: false)
         guard home.shorts.isEmpty else { return home.shorts }
-        var shorts: [YouTubeVideo] = []
+        var shorts: [YouTubeShort] = []
         for destination in [YouTubeDestination.news, .sports, .gaming, .learning, .live] where shorts.count < 30 {
             let body: JSON = ["browseId": .string(destination.browseId)]
             guard let json = try? await self.api.json("browse", body: body, ttl: APICache.TTL.home) else { continue }
@@ -141,10 +141,9 @@ final class YouTubeClient: YouTubeClientProtocol {
         return detail
     }
 
-    func getPlaylist(playlistId: String) async throws -> YouTubePlaylistDetail {
-        let id = playlistId.hasPrefix("VL") ? String(playlistId.dropFirst(2)) : playlistId
-        let json = try await self.api.json("browse", body: ["browseId": .string("VL\(id)")], ttl: APICache.TTL.playlist)
-        return YouTubeFeedParser.playlist(json, playlistId: id)
+    func getPlaylist(_ reference: YouTubePlaylistReference) async throws -> YouTubePlaylistDetail {
+        let json = try await self.api.json("browse", body: ["browseId": .string(reference.browseId)], ttl: APICache.TTL.playlist)
+        return YouTubeFeedParser.playlist(json, reference: reference)
     }
 
     func getSubscribedChannels() async throws -> [YouTubeChannel] {
@@ -168,7 +167,7 @@ final class YouTubeClient: YouTubeClientProtocol {
         let action: JSON = saved
             ? ["addedVideoId": .string(videoId), "action": "ACTION_ADD_VIDEO"]
             : ["removedVideoId": .string(videoId), "action": "ACTION_REMOVE_VIDEO_BY_VIDEO_ID"]
-        _ = try await self.api.mutate("browse/edit_playlist", body: ["playlistId": "WL", "actions": [action]])
+        _ = try await self.api.mutate("browse/edit_playlist", body: ["playlistId": .string(YouTubePlaylistReference.watchLater.playlistId), "actions": [action]])
     }
 
     func sendFeedback(token: String) async throws {

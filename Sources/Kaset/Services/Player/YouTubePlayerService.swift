@@ -240,7 +240,7 @@ final class YouTubePlayerService {
     }
 
     func setUpNext(_ videos: [YouTubeVideo]) {
-        self.upNext = videos.filter { $0.videoId != self.currentVideo?.videoId && !$0.isShort }
+        self.upNext = videos.filter { $0.videoId != self.currentVideo?.videoId }
     }
 
     func popOutToWindow() {
@@ -350,7 +350,7 @@ extension YouTubePlayerService {
         await withCheckedContinuation { completion in
             let task = Task {
                 guard !Task.isCancelled else { return }
-                let next = try? await self.youtubeClient?.getWatchNext(videoId: videoId).related.first { !$0.isShort }
+                let next = try? await self.youtubeClient?.getWatchNext(videoId: videoId).related.first
                 guard !Task.isCancelled else { return }
                 self.lookup = nil
                 defer { completion.resume() }

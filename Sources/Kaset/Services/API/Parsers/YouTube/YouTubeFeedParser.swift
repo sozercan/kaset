@@ -3,7 +3,7 @@ import Foundation
 enum YouTubeFeedParser {
     struct Collected {
         var videos: [YouTubeVideo] = []
-        var shorts: [YouTubeVideo] = []
+        var shorts: [YouTubeShort] = []
         var next: String?
 
         var page: Page<YouTubeVideo> {
@@ -74,19 +74,18 @@ enum YouTubeFeedParser {
         return YouTubeChannelDetail(channel: channel, videos: self.collect(json["contents"]).page.items)
     }
 
-    static func playlist(_ json: JSON, playlistId: String) -> YouTubePlaylistDetail {
+    static func playlist(_ json: JSON, reference: YouTubePlaylistReference) -> YouTubePlaylistDetail {
         let videos = self.collect(json["contents"]).page.items
         let header = json["header"]
         let title = json["microformat"]["microformatDataRenderer"]["title"].string
             ?? header.all("dynamicTextViewModel").lazy.compactMap { $0["text"]["content"].string }.first
         let playlist = YouTubePlaylist(
-            playlistId: playlistId,
-            title: title ?? playlistId,
+            source: .playlist(reference),
+            title: title ?? reference.playlistId,
             videoCountText: YouTubeItemParser.firstString(in: header, keys: ["content", "simpleText"]) {
                 $0.localizedCaseInsensitiveContains("video")
             },
-            thumbnailURL: videos.first?.thumbnailURL,
-            firstVideoId: videos.first?.videoId
+            thumbnailURL: videos.first?.thumbnailURL
         )
         return YouTubePlaylistDetail(playlist: playlist, videos: videos)
     }
@@ -105,26 +104,23 @@ enum YouTubeFeedParser {
 
     static func playlists(_ json: JSON) -> [YouTubePlaylist] {
         var seen = Set<String>()
-        return self.lockups(json).compactMap(YouTubeItemParser.playlist).filter { seen.insert($0.playlistId).inserted }
+        return self.lockups(json).compactMap(YouTubeItemParser.playlist).filter { seen.insert($0.id).inserted }
     }
 
     static func token(_ continuationItem: JSON) -> String? {
         continuationItem["continuationEndpoint"]["continuationCommand"]["token"].string
     }
 
-    static func unique(_ videos: [YouTubeVideo]) -> [YouTubeVideo] {
-        var seen = Set<String>()
-        return videos.filter { seen.insert($0.videoId).inserted }
+    static func unique<Item: Identifiable>(_ items: [Item]) -> [Item] {
+        var seen = Set<Item.ID>()
+        return items.filter { seen.insert($0.id).inserted }
     }
 
     private static func collect(_ json: JSON, into collected: inout Collected) {
-        if json["shortsLockupViewModel"].exists {
-            YouTubeItemParser.short(json["shortsLockupViewModel"]).map { collected.shorts.append($0) }
-        } else if let video = YouTubeItemParser.video(json) {
-            if video.isShort {
-                collected.shorts.append(video)
-            } else {
-                collected.videos.append(video)
+        if let item = YouTubeItemParser.feedItem(json) {
+            switch item {
+            case let .video(video): collected.videos.append(video)
+            case let .short(short): collected.shorts.append(short)
             }
         } else if collected.next == nil, json["continuationItemRenderer"].exists {
             collected.next = self.token(json["continuationItemRenderer"])
@@ -167,8 +163,11 @@ enum YouTubeFeedParser {
     }
 
     private static func appendSearchItem(_ item: JSON, to response: inout YouTubeSearchResponse) {
-        if let video = YouTubeItemParser.video(item) {
-            response.videos.append(video)
+        if let item = YouTubeItemParser.feedItem(item) {
+            switch item {
+            case let .video(video): response.videos.append(video)
+            case let .short(short): response.shorts.append(short)
+            }
         } else if let channel = YouTubeItemParser.channel(item["channelRenderer"]) {
             response.channels.append(channel)
         } else if let playlist = YouTubeItemParser.playlist(item["lockupViewModel"]) {
