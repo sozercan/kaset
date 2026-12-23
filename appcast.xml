@@ -7,16 +7,16 @@
         <language>en</language>
 
         <item>
-            <title>Version 0.15.0</title>
-            <sparkle:releaseNotesLink>https://github.com/sozercan/kaset/releases/tag/v0.15.0</sparkle:releaseNotesLink>
-            <pubDate>Sun, 29 Nov 2026 18:42:57 +0000</pubDate>
+            <title>Version 0.16.0</title>
+            <sparkle:releaseNotesLink>https://github.com/sozercan/kaset/releases/tag/v0.16.0</sparkle:releaseNotesLink>
+            <pubDate>Wed, 23 Dec 2026 08:45:53 +0000</pubDate>
             <enclosure
-                url="https://github.com/sozercan/kaset/releases/download/v0.15.0/kaset-v0.15.0.dmg"
-                sparkle:version="28"
-                sparkle:shortVersionString="0.15.0"
-                length="20129071"
+                url="https://github.com/sozercan/kaset/releases/download/v0.16.0/kaset-v0.16.0.dmg"
+                sparkle:version="29"
+                sparkle:shortVersionString="0.16.0"
+                length="17501104"
                 type="application/octet-stream"
-                sparkle:edSignature="8YMXZ0tEmLhiMJydNLn+qwivMt/pAEQQwf0XTNzNnwvHH3CVGVmqWFy91nu93NpWT37Rsf+qlUTb76ce1WtJAA=="/>
+                sparkle:edSignature="eMUytrUpx98S9qqRUr+ZgvZWkQRFktiYL9v09h9TQO+BTI6dlwFBV8P5DPA41FaKkpws89NzR7phKyVmpujhCg=="/>
             <sparkle:minimumSystemVersion>15.4</sparkle:minimumSystemVersion>
         </item>
 
