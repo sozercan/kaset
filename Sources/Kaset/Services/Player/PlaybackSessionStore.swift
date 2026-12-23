@@ -218,7 +218,7 @@ final class PlaybackSessionStore {
             player.transport.adopt(entry, playing ? .resume(at: position) : .paused(at: position))
             return
         }
-        let position = player.state == .ended ? 0 : player.progress
+        let position = player.resumePosition
         if playing {
             player.transport.reload(at: position, playing: true)
         } else {

@@ -57,7 +57,7 @@ final class NowPlayingManager {
         switch state {
         case .playing: return .stateOnly(.playing)
         case .buffering, .loading: return .handsOff
-        case .idle, .paused, .ended, .error: return hasTrack ? .stateOnly(.paused) : .release
+        case .idle, .paused, .ended: return hasTrack ? .stateOnly(.paused) : .release
         }
     }
 

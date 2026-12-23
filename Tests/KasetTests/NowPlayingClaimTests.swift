@@ -14,7 +14,7 @@ struct NowPlayingClaimTests {
         for state in [PlayerService.PlaybackState.loading, .buffering] {
             #expect(NowPlayingManager.desiredClaim(state: state, hasTrack: true, activeVideo: nil) == .handsOff)
         }
-        for state in [PlayerService.PlaybackState.paused, .ended, .idle, .error("boom")] {
+        for state in [PlayerService.PlaybackState.paused, .ended, .idle] {
             #expect(NowPlayingManager.desiredClaim(state: state, hasTrack: true, activeVideo: nil) == .stateOnly(.paused))
         }
         for state in [PlayerService.PlaybackState.idle, .paused] {

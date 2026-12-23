@@ -87,7 +87,7 @@ struct NowPlayingTests {
         self.player.transport.resolveAudio = { _, _ in throw URLError(.cancelled) }
         await self.player.play(song: item)
         #expect(self.player.nativeAudio == nil)
-        #expect(self.harness.load?.webReason == (item.isLive ? .live : .podcast))
+        #expect(self.harness.load?.route == .web(item.isLive ? .live : .podcast))
         #expect(self.harness.web.loads.map(\.videoId) == [item.videoId])
     }
 

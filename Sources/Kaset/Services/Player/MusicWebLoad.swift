@@ -1,17 +1,36 @@
 import Foundation
 
+enum MusicPlaybackRoute: Equatable {
+    case native(low: Bool)
+    case web(WebPlaybackReason)
+
+    var isNative: Bool {
+        guard case .native = self else { return false }
+        return true
+    }
+
+    func usesSameEngine(as other: MusicPlaybackRoute) -> Bool {
+        switch (self, other) {
+        case (.web, .web): true
+        case let (.native(low), .native(otherLow)): low == otherLow
+        default: false
+        }
+    }
+}
+
 struct MusicWebLoad: Equatable {
     let videoId: String
     let token: String
     var startAt: TimeInterval
     var wantsPlayback: Bool
-    var webReason: WebPlaybackReason?
+    let route: MusicPlaybackRoute
 
-    init(videoId: String, startAt: TimeInterval, wantsPlayback: Bool, token: String = UUID().uuidString) {
+    init(videoId: String, startAt: TimeInterval, wantsPlayback: Bool, route: MusicPlaybackRoute, token: String = UUID().uuidString) {
         self.videoId = videoId
         self.token = token
         self.startAt = startAt
         self.wantsPlayback = wantsPlayback
+        self.route = route
     }
 }
 

@@ -255,7 +255,7 @@ final class PlayerService {
         }
         if let isPlaying = UITestConfig.environmentValue(for: UITestConfig.mockIsPlayingKey), let videoId = self.currentTrack?.videoId {
             self.state = isPlaying == "true" ? .playing : .paused
-            self.binding = .loaded(MusicWebLoad(videoId: videoId, startAt: 0, wantsPlayback: self.isPlaying))
+            self.binding = .loaded(MusicWebLoad(videoId: videoId, startAt: 0, wantsPlayback: self.isPlaying, route: self.route(for: self.currentTrack)))
         }
     }
 }

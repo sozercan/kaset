@@ -120,7 +120,7 @@ struct MusicTransportTests {
         #expect(self.player.state == .loading)
 
         self.harness.confirm(progress: 12)
-        #expect(self.player.binding == .loaded(load ?? MusicWebLoad(videoId: "", startAt: 0, wantsPlayback: false)))
+        #expect(self.player.binding == .loaded(load ?? MusicWebLoad(videoId: "", startAt: 0, wantsPlayback: false, route: .web(.preferences))))
         #expect(self.player.state == .playing)
         #expect(self.player.progress == 12)
     }

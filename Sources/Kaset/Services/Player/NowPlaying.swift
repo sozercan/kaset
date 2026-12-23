@@ -39,6 +39,10 @@ enum NowPlaying: Equatable {
 }
 
 extension PlayerService {
+    var resumePosition: TimeInterval {
+        self.state == .ended ? 0 : self.progress
+    }
+
     var playingEntry: QueueEntry? {
         switch self.nowPlaying {
         case let .queued(id): self.playbackQueue.entry(id: id)
