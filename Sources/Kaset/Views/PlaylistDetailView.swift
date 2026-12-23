@@ -20,23 +20,8 @@ struct PlaylistDetailView: View {
 
     var body: some View {
         let detail = self.viewModel.playlistDetail
-        Group {
-            switch self.viewModel.loadingState {
-            case .idle, .loading:
-                LoadingView(String(localized: "Loading playlist..."))
-            case .loaded, .loadingMore:
-                if let detail {
-                    self.contentView(detail)
-                } else {
-                    ErrorView(title: String(localized: "Unable to load playlist"), message: String(localized: "Playlist not found")) {
-                        Task { await self.viewModel.load() }
-                    }
-                }
-            case let .error(error):
-                ErrorView(error: error) {
-                    Task { await self.viewModel.load() }
-                }
-            }
+        LoadableView(self.viewModel.detail, loading: String(localized: "Loading playlist..."), retry: self.viewModel.load) { detail in
+            self.contentView(detail)
         }
         .accentBackground(
             from: detail?.collection.thumbnailURL?.highQualityThumbnailURL,

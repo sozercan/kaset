@@ -6,10 +6,9 @@ import Observation
 final class LibraryViewModel {
     typealias Content = LibraryContentParser.LibraryContent
 
-    private(set) var loadingState: LoadingState = .idle
     private(set) var currentAccountScope: String?
     private(set) var needsReloadOnActivation = false
-    private var content: Content?
+    private var library = Loadable<Content>.idle
     private var playlistOverlay = OptimisticOverlay<Playlist> { [$0.id.rawValue] }
     private var albumOverlay = OptimisticOverlay<Album>(identity: LibraryContentIdentity.albumKeys)
     private var artistOverlay = OptimisticOverlay<Artist> { [$0.id.rawValue] }
@@ -23,6 +22,14 @@ final class LibraryViewModel {
         if registerForLibraryMutations {
             LibraryMutationBroadcaster.shared.register(self)
         }
+    }
+
+    var loadingState: LoadingState {
+        self.library.state
+    }
+
+    private var content: Content? {
+        self.library.value
     }
 
     var playlists: [Playlist] {
@@ -50,8 +57,8 @@ final class LibraryViewModel {
         self.currentAccountScope = accountScope
         self.loadTask?.cancel()
         self.loadTask = nil
-        self.resetContent()
-        self.loadingState = .idle
+        self.library = .idle
+        self.discardChanges()
     }
 
     func isInLibrary(playlistId: PlaylistID) -> Bool {
@@ -139,7 +146,7 @@ final class LibraryViewModel {
     }
 
     private func startLoad() async {
-        self.loadingState = self.content == nil ? .loading : .loadingMore
+        self.library = self.content.map(Loadable.loadingMore) ?? .loading
         let task = Task { await self.fetch() }
         self.loadTask = task
         await task.value
@@ -153,23 +160,23 @@ final class LibraryViewModel {
             let incoming = try await self.client.getLibraryContent()
             try Task.checkCancellation()
             self.apply(incoming)
-            self.loadingState = .loaded
         } catch {
             guard !Task.isCancelled else { return }
             DiagnosticsLogger.api.error("Failed to load library: \(error.localizedDescription)")
-            self.loadingState = self.content == nil ? .error(LoadingError(from: error)) : .loaded
+            self.library = self.content.map(Loadable.loaded) ?? .failed(LoadingError(from: error))
         }
     }
 
     private func apply(_ incoming: Content) {
-        if let scope = self.content?.accountScope, let incomingScope = incoming.accountScope, scope != incomingScope {
-            self.resetContent()
+        var previous = self.content
+        if let scope = previous?.accountScope, let incomingScope = incoming.accountScope, scope != incomingScope {
+            previous = nil
+            self.discardChanges()
         }
-        let previous = self.content
         let artists = LibraryContentIdentity.deduplicatedArtists(incoming.artists)
         let keepsArtists = incoming.artistsSource == .landingFallback && !(previous?.artists.isEmpty ?? true)
         let albums = Self.resolvedAlbums(incoming, previous: previous)
-        self.content = Content(
+        self.library = .loaded(Content(
             playlists: LibraryContentIdentity.deduplicatedPlaylists(incoming.playlists),
             albums: albums.albums,
             artists: keepsArtists ? previous?.artists ?? [] : artists,
@@ -178,7 +185,7 @@ final class LibraryViewModel {
             albumsSource: albums.source,
             artistsSource: incoming.artistsSource,
             accountScope: incoming.accountScope
-        )
+        ))
         self.playlistOverlay.confirm(against: incoming.playlists)
         self.podcastOverlay.confirm(against: incoming.podcastShows)
         if incoming.albumsSource == .dedicated {
@@ -207,8 +214,7 @@ final class LibraryViewModel {
         }
     }
 
-    private func resetContent() {
-        self.content = nil
+    private func discardChanges() {
         self.playlistOverlay.discardAll()
         self.albumOverlay.discardAll()
         self.artistOverlay.discardAll()

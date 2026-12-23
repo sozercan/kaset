@@ -44,3 +44,30 @@ struct FeedStateView<Loading: View, Content: View>: View {
         }
     }
 }
+
+struct LoadableView<Value, Content: View>: View {
+    private let value: Loadable<Value>
+    private let loading: String
+    private let retry: @MainActor () async -> Void
+    private let content: (Value) -> Content
+
+    init(
+        _ value: Loadable<Value>,
+        loading: String,
+        retry: @escaping @MainActor () async -> Void,
+        @ViewBuilder content: @escaping (Value) -> Content
+    ) {
+        self.value = value
+        self.loading = loading
+        self.retry = retry
+        self.content = content
+    }
+
+    var body: some View {
+        switch self.value {
+        case .idle, .loading: LoadingView(self.loading)
+        case let .loaded(value), let .loadingMore(value): self.content(value)
+        case let .failed(error): ErrorView(error: error) { Task { await self.retry() } }
+        }
+    }
+}

@@ -11,14 +11,8 @@ struct ArtistDetailView: View {
     }
 
     var body: some View {
-        FeedStateView(state: self.viewModel.loadingState, requiresConnection: false, retry: self.reload) {
-            LoadingView(String(localized: "Loading artist..."))
-        } content: {
-            if let detail = self.viewModel.artistDetail {
-                self.content(detail)
-            } else {
-                ErrorView(title: String(localized: "Unable to load artist"), message: String(localized: "Artist not found"), retryAction: self.reload)
-            }
+        LoadableView(self.viewModel.detail, loading: String(localized: "Loading artist..."), retry: self.viewModel.load) { detail in
+            self.content(detail)
         }
         .accentBackground(
             from: self.viewModel.artistDetail?.thumbnailURL?.highQualityThumbnailURL,
@@ -36,10 +30,6 @@ struct ArtistDetailView: View {
         .refreshable {
             await self.viewModel.refresh()
         }
-    }
-
-    private func reload() {
-        Task { await self.viewModel.load() }
     }
 
     private func content(_ detail: ArtistDetail) -> some View {

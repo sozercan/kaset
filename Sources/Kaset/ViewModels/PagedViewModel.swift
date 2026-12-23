@@ -6,17 +6,9 @@ import Observation
 final class PagedViewModel<Item: Sendable> {
     typealias Fetch = @MainActor (_ continuation: String?, _ refresh: Bool) async throws -> Page<Item>
 
-    private enum Phase {
-        case idle
-        case loading
-        case loaded(Page<Item>)
-        case failed(LoadingError)
-    }
-
     let client: any YTMusicClientProtocol
     let title: String
-    private var phase = Phase.idle
-    private var isLoadingMore = false
+    private var pages = Loadable<Page<Item>>.idle
     private let seed: [Item]
     @ObservationIgnored private let fetch: Fetch
     @ObservationIgnored private var task: Task<Page<Item>, any Error>?
@@ -29,25 +21,15 @@ final class PagedViewModel<Item: Sendable> {
     }
 
     var items: [Item] {
-        self.page?.items ?? self.seed
+        self.pages.value?.items ?? self.seed
     }
 
     var hasMore: Bool {
-        self.page?.next != nil
+        self.pages.value?.next != nil
     }
 
     var loadingState: LoadingState {
-        switch self.phase {
-        case .idle: .idle
-        case .loading: .loading
-        case .loaded: self.isLoadingMore ? .loadingMore : .loaded
-        case let .failed(error): .error(error)
-        }
-    }
-
-    private var page: Page<Item>? {
-        guard case let .loaded(page) = self.phase else { return nil }
-        return page
+        self.pages.state
     }
 
     func load() async {
@@ -64,47 +46,39 @@ final class PagedViewModel<Item: Sendable> {
     }
 
     func loadMore() async {
-        guard self.task == nil, let next = self.page?.next else { return }
+        guard self.task == nil, let next = self.pages.value?.next else { return }
         await self.run(continuation: next, refresh: false)
     }
 
     func reset() {
         self.task?.cancel()
         self.task = nil
-        self.isLoadingMore = false
-        self.phase = .idle
+        self.pages = .idle
     }
 
     func replace(with page: Page<Item>) {
         self.task?.cancel()
         self.task = nil
-        self.isLoadingMore = false
-        self.phase = .loaded(page)
+        self.pages = .loaded(page)
     }
 
     private func run(continuation: String?, refresh: Bool) async {
-        let base = continuation == nil ? nil : self.page
-        if base == nil {
-            self.phase = .loading
-        }
-        self.isLoadingMore = base != nil
+        let base = continuation == nil ? nil : self.pages.value
+        self.pages = base.map(Loadable.loadingMore) ?? .loading
         let task = Task { [fetch] in try await fetch(continuation, refresh) }
         self.task = task
         let result = await task.result
         guard self.task == task else { return }
         self.task = nil
-        self.isLoadingMore = false
         switch (result, base) {
         case let (.success(page), nil):
-            self.phase = .loaded(page)
+            self.pages = .loaded(page)
         case let (.success(more), base?):
-            self.phase = .loaded(Page(items: base.items + more.items, next: more.next))
-        case (.failure(is CancellationError), nil):
-            self.phase = .idle
+            self.pages = .loaded(Page(items: base.items + more.items, next: more.next))
         case let (.failure(error), nil):
-            self.phase = .failed(LoadingError(from: error))
-        case (.failure, _?):
-            break
+            self.pages = Loadable(failure: error)
+        case let (.failure, base?):
+            self.pages = .loaded(base)
         }
     }
 }

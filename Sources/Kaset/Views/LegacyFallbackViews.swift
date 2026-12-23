@@ -9,21 +9,8 @@ struct SimplePlaylistDetailView: View {
     }
 
     var body: some View {
-        Group {
-            switch self.viewModel.loadingState {
-            case .idle, .loading:
-                LoadingView(String(localized: "Loading playlist..."))
-            case .loaded, .loadingMore:
-                if let detail = viewModel.playlistDetail {
-                    self.content(detail)
-                } else {
-                    ErrorView(title: String(localized: "Unable to load playlist"), message: String(localized: "Playlist not found")) {
-                        Task { await self.viewModel.load() }
-                    }
-                }
-            case let .error(error):
-                ErrorView(error: error) { Task { await self.viewModel.load() } }
-            }
+        LoadableView(self.viewModel.detail, loading: String(localized: "Loading playlist..."), retry: self.viewModel.load) { detail in
+            self.content(detail)
         }
         .topFade(style: .themeOnly)
         .deepColorPage(artwork: [self.viewModel.playlistDetail?.collection.thumbnailURL, self.viewModel.collection.thumbnailURL].map { $0?.highQualityThumbnailURL })
