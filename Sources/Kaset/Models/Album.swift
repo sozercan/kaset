@@ -1,4 +1,5 @@
 import Foundation
+import MusicCatalog
 
 struct Album: Identifiable, Codable, Hashable {
     let id: AlbumID
@@ -10,12 +11,7 @@ struct Album: Identifiable, Codable, Hashable {
     var libraryTargetId: PlaylistID?
     var kind: Kind?
 
-    enum Kind: String, Codable, Hashable {
-        case album
-        case single
-        case ep
-        case audiobook
-    }
+    typealias Kind = MusicReleaseKind
 
     var displayTitle: String {
         self.title ?? String(localized: "Unknown Album")

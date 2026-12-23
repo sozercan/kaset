@@ -25,6 +25,7 @@ Sources/
       ├── Utilities/    → Helpers (DiagnosticsLogger, extensions)
       └── Views/        → SwiftUI views (MainWindow, Sidebar, PlayerBar, YouTube views, etc.)
   ├── APIExplorer/      → API explorer CLI tool
+  ├── MusicCatalog/     → Which kind of music item a label, link or video type names, shared by the app and the explorer
   └── YouTubeAskCore/   → Foundation-only Ask wire decoding, strict parsing, sanitization, and request construction
 Tests/                  → Unit tests (`KasetTests/` and isolated `YouTubeAskCoreTests/`)
 docs/                   → Documentation

@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import MusicCatalog
 
 enum ParsingHelpers {
     static func stableId(title: String, components: String...) -> String {
@@ -52,7 +53,7 @@ enum ParsingHelpers {
 
     static func isMetadataText(_ text: String) -> Bool {
         let lowercased = text.lowercased()
-        return Self.contentTypeLabels.contains(lowercased.trimmingCharacters(in: .whitespacesAndNewlines))
+        return MusicItemKind(label: text) != nil
             || Self.isEnglishEngagementCount(lowercased)
             || (text.contains(":") && Self.parseDuration(text) != nil)
             || Self.isNaturalLanguageDuration(lowercased)
@@ -140,20 +141,6 @@ enum ParsingHelpers {
         "playlist", "album", "single", "ep", "song", "uploads", "radio", "mix",
         "プレイリスト", "再生リスト", "播放列表", "播放清單", "歌单", "歌單", "재생목록",
     ]
-
-    static let contentTypeLabels = Album.Kind.allLabels.union([
-        "artist", "فنان", "interpret", "artista", "artiste", "artis", "아티스트", "artiest", "artysta",
-        "исполнитель", "sanatçı", "виконавець",
-        "episode", "podcast episode", "حلقة", "folge", "episodio", "épisode", "에피소드", "aflevering",
-        "odcinek", "episódio", "выпуск", "avsnitt", "bölüm", "епізод",
-        "playlist", "قائمة تشغيل", "lista de reproducción", "daftar putar", "재생목록", "afspeellijst",
-        "playlista", "lista de reprodução", "плейлист", "spellista", "çalma listesi",
-        "podcast", "بودكاست", "팟캐스트", "подкаст", "podd",
-        "profile", "الملف الشخصي", "profil", "perfil", "profilo", "프로필", "profiel", "профиль", "профіль",
-        "song", "أغنية", "titel", "canción", "morceau", "lagu", "brano", "노래", "nummer", "utwór",
-        "música", "трек", "låt", "şarkı", "пісня",
-        "video", "فيديو", "vídeo", "vidéo", "동영상", "wideo", "видео", "відео",
-    ])
 
     private static let countUnits: Set = [
         "subscriber", "subscribers", "view", "views", "play", "plays", "episode", "episodes", "song", "songs",

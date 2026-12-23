@@ -1,4 +1,5 @@
 import Foundation
+import MusicCatalog
 
 enum SearchResponseParser {
     private typealias Parsed = (items: [SearchResultItem], tokens: [String])
@@ -122,11 +123,11 @@ enum SearchResponseParser {
             return Self.browseItem(watchPlaylist, label: kind, pageType: nil, title: title, renderer: renderer)
         }
         guard let playable = Self.playable(renderer, endpoints: endpoints) else { return nil }
-        if !targets.isEmpty || kind == .podcastEpisode || playable.type == .podcastEpisode {
-            return .podcastEpisode(Self.episode(renderer, title: title, videoId: playable.videoId))
+        switch MusicItemKind(playableLabeled: kind, videoType: playable.type?.rawValue, linksToEpisode: !targets.isEmpty) {
+        case .podcastEpisode: return .podcastEpisode(Self.episode(renderer, title: title, videoId: playable.videoId))
+        case .video: return .video(Self.song(renderer, title: title, videoId: playable.videoId, type: playable.type))
+        default: return .song(Self.song(renderer, title: title, videoId: playable.videoId, type: playable.type))
         }
-        let song = Self.song(renderer, title: title, videoId: playable.videoId, type: playable.type)
-        return kind == .video || playable.type?.hasVideoContent == true ? .video(song) : .song(song)
     }
 
     private static func playable(_ renderer: JSON, endpoints: [JSON]) -> (videoId: String, type: MusicVideoType?)? {
@@ -150,12 +151,12 @@ enum SearchResponseParser {
         self.metadataRuns(renderer).compactMap { $0["text"].string }.flatMap(SearchMetadata.components)
     }
 
-    private static func contentKind(_ renderer: JSON) -> SearchContentKind? {
-        self.labels(renderer).lazy.compactMap(SearchContentKind.init(label:)).first
+    private static func contentKind(_ renderer: JSON) -> MusicItemKind? {
+        self.labels(renderer).lazy.compactMap(MusicItemKind.init(label:)).first
     }
 
     private static func metadataComponents(_ renderer: JSON) -> [String] {
-        self.labels(renderer).filter { SearchContentKind(label: $0) == nil }
+        self.labels(renderer).filter { MusicItemKind(label: $0) == nil }
     }
 
     private static func creator(_ renderer: JSON) -> String? {
@@ -168,7 +169,7 @@ enum SearchResponseParser {
 
     private static func browseItem(
         _ target: BrowseTarget,
-        label: SearchContentKind?,
+        label: MusicItemKind?,
         pageType: String?,
         title: String,
         renderer: JSON
@@ -221,7 +222,7 @@ enum SearchResponseParser {
 
     private static func artists(_ renderer: JSON, plainTextFallback: Bool) -> [Credit] {
         let flexArtists = renderer["flexColumns"].exists ? MusicItemParser.flexArtists(renderer).filter {
-            $0.linkID != nil || SearchContentKind(label: $0.name) == nil
+            $0.linkID != nil || MusicItemKind(label: $0.name) == nil
         } : []
         guard flexArtists.isEmpty else { return flexArtists }
         let linked = Self.metadataRuns(renderer).compactMap { run -> Credit? in
