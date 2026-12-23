@@ -15,7 +15,8 @@
   and WebKit need them.
 - **27, a posted comment:** the response to `create_comment` was not captured, because that needs a write to a real
   account.
-- **29:** Shorts shelves in YouTube search are still not shown.
+- **29:** Shorts shelves in YouTube search are still not shown. A YouTube Mix plays its first video but not the rest of
+  its lineup. YouTube refuses to show a Mix as a playlist page, which is where Kaset used to send it.
 
 ## Corrections
 

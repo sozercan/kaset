@@ -325,9 +325,7 @@ private extension MusicTransport {
     }
 
     func nextEntry() -> QueueEntry? {
-        let queue = self.player.playbackQueue
-        guard let playing = self.player.nowPlaying else { return queue.current }
-        return queue.entry(after: playing.queuedID ?? queue.current?.id, wrapping: self.player.repeatMode == .all)
+        self.player.playbackQueue.entry(following: self.player.nowPlaying, wrapping: self.player.repeatMode == .all)
     }
 
     func restartInPlace(playing: Bool) {
@@ -370,10 +368,10 @@ private extension MusicTransport {
     func begin(_ item: NowPlaying) {
         let player = self.player
         player.webSync.pendingAirPlayPicker = nil
-        player.beginPlay(of: item)
-        if let id = item.queuedID, let index = player.playbackQueue.index(of: id) {
-            player.playbackQueue.select(index)
+        if let id = item.queuedID ?? player.nowPlaying?.queuedID {
+            player.playbackQueue.start(id)
         }
+        player.beginPlay(of: item)
         player.progress = 0
         player.duration = player.currentTrack?.duration ?? 0
         player.isShowingAd = false

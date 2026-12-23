@@ -27,8 +27,10 @@ current song is read from the queue entry, so there is one copy. Every item has 
 is removed from the queue it becomes standalone under the same ID, and if a queue that contains the ID is
 restored it becomes queued again.
 
-Next from a standalone item plays the entry after the queue's current one. With no queue it starts a radio from a
-song and is disabled for an episode. Previous is disabled for a live stream.
+Next from a standalone item plays the queue's current entry if it has not been started, and the entry after it
+otherwise. The queue remembers which, so a song queued while something else plays, or left behind when the
+playing entry is removed, is not skipped. With no queue, Next starts a radio from a song and is disabled for an
+episode. Previous is disabled for a live stream.
 
 ### The item says what it is
 

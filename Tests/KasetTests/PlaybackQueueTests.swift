@@ -76,7 +76,7 @@ struct PlaybackQueueTests {
         queue.shuffle(rememberingOrder: true)
         let added = Self.entry("new")
         queue.insertNext([added])
-        queue.select(1)
+        queue.start(queue.entries[1].id)
         queue.unshuffle()
         #expect(queue.current == added)
         #expect(queue.songs.count == 4)

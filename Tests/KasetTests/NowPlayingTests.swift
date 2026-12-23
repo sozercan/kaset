@@ -31,6 +31,33 @@ struct NowPlayingTests {
         #expect(self.player.activePlaybackQueueIndex == 1)
     }
 
+    @Test("Next plays a song that was queued while something outside the queue was playing")
+    func nextPlaysWaitingSong() async {
+        defer { self.harness.tearDown() }
+        await self.player.play(song: podcastEpisode)
+        self.player.queueEditor.appendToQueue(PlayerHarness.songs("a", "b"))
+        await self.player.next()
+        #expect(self.player.currentTrack?.videoId == "a")
+
+        await self.player.play(song: podcastEpisode)
+        await self.player.next()
+        #expect(self.player.currentTrack?.videoId == "b")
+    }
+
+    @Test("Next after removing the playing entry plays the one that followed it", arguments: [("a", "b"), ("b", "c"), ("c", nil)])
+    func nextAfterRemovingPlayingEntry(removed: String, expected: String?) async throws {
+        defer { self.harness.tearDown() }
+        let index = try #require(["a", "b", "c"].firstIndex(of: removed))
+        await self.player.playQueue(PlayerHarness.songs("a", "b", "c"), startingAt: index)
+        let playing = try #require(self.player.queueEntryIDOwningCurrentPlayback)
+        self.player.queueEditor.removeFromQueue(entryIDs: [playing])
+
+        await self.player.next()
+
+        #expect(self.player.currentTrack?.videoId == expected ?? removed)
+        #expect((self.player.state == .ended) == (expected == nil))
+    }
+
     @Test("An episode with no queue has nowhere to skip to, and a live stream cannot restart")
     func skipAvailability() async {
         defer { self.harness.tearDown() }
