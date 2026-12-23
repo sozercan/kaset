@@ -7,8 +7,9 @@ playback to see the selected bitrate or why Kaset switched to WebKit.
 
 ## WebKit playback
 
-Kaset uses WebKit for video, podcasts, AirPlay, the equalizer and tracks that
-cannot play natively. A single WebView keeps the YouTube Music app shell alive.
+Kaset uses WebKit for video, podcasts, the equalizer and tracks that cannot
+play natively. AirPlay works with both players
+([ADR-0062](adr/0062-native-airplay.md)). A single WebView keeps the YouTube Music app shell alive.
 When possible, Kaset uses the in-page router and **Up Next** queue to avoid
 full page reloads between tracks. The sections below describe this WebKit path.
 

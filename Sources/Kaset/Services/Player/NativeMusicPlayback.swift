@@ -35,6 +35,7 @@ final class NativeMusicPlayback: MusicOutput {
         self.resolve = resolve
         self.low = low
         self.engine.actionAtItemEnd = .pause
+        player.nativeAirPlay.route(self.engine)
     }
 
     isolated deinit {
@@ -188,7 +189,7 @@ extension NativeMusicPlayback {
             return
         }
         let target = player.webSync.expectedNextEntry().map {
-            NativeNextTrack.Target(entryID: $0.id, videoID: $0.song.videoId, transition: player.transport.nativeTransition())
+            NativeNextTrack.Target(entryID: $0.id, videoID: $0.song.videoId, transition: player.nativeTransition)
         }
         guard self.requested != target else { return }
         if let prepared, prepared.item === current || prepared.isFading,
@@ -204,7 +205,20 @@ extension NativeMusicPlayback {
             guard !Task.isCancelled, let self, self.isCurrent(load), self.engine.currentItem === current,
                   self.player?.webSync.expectedNextEntry()?.id == target.entryID else { return }
             self.prepared = stream.flatMap { NativeNextTrack(target: target, stream: $0, engine: self.engine) }
+            self.routeNext()
             self.prefetch = nil
+        }
+    }
+
+    func routeChanged() {
+        self.player?.nativeAirPlay.route(self.engine)
+        self.routeNext()
+        self.prepareNext()
+    }
+
+    private func routeNext() {
+        if let incoming = self.prepared?.incoming {
+            self.player?.nativeAirPlay.route(incoming)
         }
     }
 

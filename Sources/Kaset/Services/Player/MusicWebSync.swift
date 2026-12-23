@@ -23,6 +23,7 @@ final class MusicWebSync {
     var injectionRetryDelay: Duration = .seconds(2)
 
     let startRecovery: MusicStartRecovery
+    let nativeAirPlay = NativeAirPlay()
     var pendingAirPlayPicker: (() -> Void)?
     private unowned let player: PlayerService
     private(set) var injection: Injection = .none
@@ -34,6 +35,7 @@ final class MusicWebSync {
     init(player: PlayerService) {
         self.player = player
         self.startRecovery = MusicStartRecovery(player: player)
+        self.nativeAirPlay.onChange = { [weak player] in player?.nativeAudio?.routeChanged() }
     }
 
     var isHandingOff: Bool {

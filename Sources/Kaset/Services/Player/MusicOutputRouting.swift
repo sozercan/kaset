@@ -1,4 +1,4 @@
-import CoreGraphics
+import AppKit
 import Foundation
 import MusicStream
 
@@ -27,6 +27,26 @@ extension PlayerService {
             return nativeAudio
         }
         return self.webPlayer
+    }
+
+    var isAirPlaying: Bool {
+        self.nativeAudio == nil ? self.isAirPlayConnected : self.nativeAirPlay.isConnected
+    }
+
+    var nativeTransition: NativeTrackTransition {
+        self.nativeAirPlay.isConnected ? .gapless : self.transport.nativeTransition()
+    }
+
+    var nativeAirPlay: NativeAirPlay {
+        self.webSync.nativeAirPlay
+    }
+
+    func showAirPlayPicker(from view: NSView?) {
+        let startsNative = self.binding.load == nil && self.preferredNativeQuality != nil
+        if let view, self.nativeAudio != nil || startsNative, self.nativeAirPlay.showPicker(in: view) {
+            return
+        }
+        self.showAirPlayPicker(at: view.flatMap(\.screenCenter))
     }
 
     func showAirPlayPicker(at screenPoint: CGPoint? = nil) {
@@ -68,6 +88,7 @@ extension PlayerService {
 
     func route(_ load: MusicWebLoad) {
         guard load.webReason == nil, let quality = self.transport.nativeQuality() else {
+            let load = self.leavingNativeAirPlay(load)
             self.transport.stopNativeAudio()
             self.webPlayer.load(load)
             return
@@ -79,6 +100,18 @@ extension PlayerService {
             self.nativeAudio = NativeMusicPlayback(player: self, low: low, resolve: self.transport.resolveAudio)
         }
         self.nativeAudio?.load(load)
+    }
+
+    private func leavingNativeAirPlay(_ load: MusicWebLoad) -> MusicWebLoad {
+        guard self.nativeAudio != nil, self.nativeAirPlay.isConnected, load.wantsPlayback else { return load }
+        var load = load
+        load.wantsPlayback = false
+        self.binding = .loading(load)
+        self.state = .paused
+        self.webSync.pendingAirPlayPicker = { [webPlayer, nativeAirPlay] in
+            webPlayer.showAirPlayPicker(at: nativeAirPlay.screenPoint)
+        }
+        return load
     }
 
     func audioPreferenceChanged() {

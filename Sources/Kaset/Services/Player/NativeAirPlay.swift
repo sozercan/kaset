@@ -1,0 +1,102 @@
+import AVKit
+import Observation
+
+@MainActor
+@Observable
+final class NativeAirPlay {
+    private(set) var isConnected = false
+    @ObservationIgnored var onChange: (() -> Void)?
+    @ObservationIgnored var hasRoute: (NSObject) -> Bool = OutputContext.hasRoute
+    @ObservationIgnored private lazy var source = AVPlayer()
+    @ObservationIgnored private var picker: AVRoutePickerView?
+    @ObservationIgnored private var context: NSObject?
+    @ObservationIgnored private var observers: [Task<Void, Never>] = []
+    @ObservationIgnored private weak var anchor: NSView?
+
+    isolated deinit {
+        self.observers.forEach { $0.cancel() }
+    }
+
+    var screenPoint: CGPoint? {
+        self.anchor?.screenCenter
+    }
+
+    func showPicker(in view: NSView) -> Bool {
+        guard self.prepareContext(), let picker,
+              let button = picker.subviews.lazy.compactMap({ $0 as? NSButton }).first else { return false }
+        self.anchor = view
+        picker.frame = view.bounds
+        view.addSubview(picker)
+        button.performClick(nil)
+        return true
+    }
+
+    @discardableResult
+    func prepareContext() -> Bool {
+        guard self.context == nil else { return true }
+        let picker = AVRoutePickerView()
+        picker.player = self.source
+        guard let context = OutputContext.of(self.source) else { return false }
+        picker.alphaValue = 0
+        picker.autoresizingMask = [.width, .height]
+        picker.setAccessibilityElement(false)
+        self.picker = picker
+        self.context = context
+        self.observers = OutputContext.changes.map { name in
+            let changes = NotificationCenter.default.notifications(named: name)
+            return Task { [weak self] in
+                for await _ in changes {
+                    self?.refresh()
+                }
+            }
+        }
+        self.refresh()
+        self.onChange?()
+        return true
+    }
+
+    func route(_ player: AVPlayer) {
+        guard let context, OutputContext.of(player) != context else { return }
+        OutputContext.set(context, on: player)
+    }
+
+    func refresh() {
+        let connected = self.context.map(self.hasRoute) ?? false
+        guard connected != self.isConnected else { return }
+        self.isConnected = connected
+        self.onChange?()
+    }
+}
+
+private enum OutputContext {
+    static let changes = [
+        "AVOutputContextOutputDeviceDidChangeNotification",
+        "AVOutputContextOutputDevicesDidChangeNotification",
+    ].map { Notification.Name($0) }
+
+    private static let getter = NSSelectorFromString("outputContext")
+    private static let setter = NSSelectorFromString("setOutputContext:")
+    private static let audioAndVideo = 1 | 4
+
+    static func of(_ player: AVPlayer) -> NSObject? {
+        guard player.responds(to: self.getter), player.responds(to: self.setter) else { return nil }
+        return player.perform(self.getter)?.takeUnretainedValue() as? NSObject
+    }
+
+    static func set(_ context: NSObject, on player: AVPlayer) {
+        guard player.responds(to: self.setter) else { return }
+        player.perform(self.setter, with: context)
+    }
+
+    static func hasRoute(_ context: NSObject) -> Bool {
+        let devices = self.value("outputDevices", of: context) as? [NSObject] ?? []
+        return devices.contains { device in
+            let features = self.value("deviceFeatures", of: device) as? Int ?? 0
+            return features & self.audioAndVideo != 0
+        }
+    }
+
+    private static func value(_ key: String, of object: NSObject) -> Any? {
+        object.responds(to: NSSelectorFromString(key)) ? object.value(forKey: key) : nil
+    }
+}
