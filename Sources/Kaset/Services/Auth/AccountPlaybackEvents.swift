@@ -4,16 +4,19 @@ final class AccountPlaybackEvents {
         case continues, interrupted
     }
 
-    var onBrowserIdentityChange: (@MainActor (BrowserIdentity, Continuity) -> Void)?
+    var onBrowserIdentityChange: (@MainActor (_ change: BrowserIdentityChange, Continuity) -> Void)?
     var onOwnerIdentified: (@MainActor (String?) -> Void)?
     var onLoginEnded: (@MainActor () -> Void)?
     private var playingAs: Principal?
+    private var identity = BrowserIdentity.unconfirmed
 
     func browserIdentityChanged(to identity: BrowserIdentity, for principal: Principal, changesChannel: Bool) {
         let interrupts = changesChannel || self.playingAs.map(principal.continues) == false
         if identity != .unconfirmed || interrupts {
             self.playingAs = principal
         }
-        self.onBrowserIdentityChange?(identity, interrupts ? .interrupted : .continues)
+        let change = BrowserIdentityChange(from: self.identity, to: identity)
+        self.identity = identity
+        self.onBrowserIdentityChange?(change, interrupts ? .interrupted : .continues)
     }
 }

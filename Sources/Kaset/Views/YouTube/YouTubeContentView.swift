@@ -87,11 +87,7 @@ struct YouTubeContentView: View {
             self.youtubePlayer.dockInline()
         }
 
-        YouTubeWatchPlaybackLifecycle.openLink(
-            request,
-            player: self.youtubePlayer,
-            usesCookieFreeDataStore: self.authService.shouldUseCookieFreePlaybackDataStore
-        )
+        YouTubeWatchPlaybackLifecycle.openLink(request, player: self.youtubePlayer)
     }
 
     private func handlePopInRequest(_ request: YouTubeVideo?) {

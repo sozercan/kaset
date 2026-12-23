@@ -94,15 +94,6 @@ indirect enum AuthPhase: Equatable {
         }
     }
 
-    var shouldUseCookieFreePlaybackDataStore: Bool {
-        switch self.settled {
-        case .initializing, .restoreUnavailable, .cleanupRequired: true
-        case let .signedOut(reauth): !reauth
-        case let .signedIn(_, guest): guest
-        case .signingIn: false
-        }
-    }
-
     var shouldPersistGuestPlaybackState: Bool {
         switch self.settled {
         case let .cleanupRequired(reauth), let .signedOut(reauth): !reauth

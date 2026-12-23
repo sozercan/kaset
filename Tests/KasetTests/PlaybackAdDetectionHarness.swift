@@ -55,7 +55,7 @@ enum PlaybackAdDetectionHarness {
         player.seek(to: 20)
         let adSeeks = controller.log.filter { $0.hasPrefix("seek(") || $0.hasPrefix("recoverySeek(") }
         #expect(adSeeks.isEmpty)
-        player.reloadCurrentVideoForIdentitySwitch()
+        player.reloadForBrowserSession()
         let recoveryPositions = controller.loads.dropFirst().map(\.resumeAt)
         #expect(recoveryPositions == [12])
     }

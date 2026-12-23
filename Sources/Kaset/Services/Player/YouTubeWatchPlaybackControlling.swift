@@ -2,7 +2,7 @@ import AppKit
 
 @MainActor
 protocol YouTubeWatchPlaybackControlling: AnyObject {
-    func prepare(webKitManager: WebKitManager, playerService: YouTubePlayerService, usesCookieFreeDataStore: Bool)
+    func prepare(webKitManager: WebKitManager, playerService: YouTubePlayerService, dataStore: PlaybackDataStore)
     func load(videoId: String, resumeAt seconds: Double?)
     func cancelPendingLoad() -> Bool
     func play()

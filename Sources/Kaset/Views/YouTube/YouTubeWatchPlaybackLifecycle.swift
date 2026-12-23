@@ -2,19 +2,18 @@
 enum YouTubeWatchPlaybackLifecycle {
     static func openLink(
         _ request: YouTubePlayerService.WatchRequest,
-        player: YouTubePlayerService,
-        usesCookieFreeDataStore: Bool
+        player: YouTubePlayerService
     ) {
         guard let current = player.currentVideo, current.videoId == request.video.videoId else {
             if let startAt = request.startAt {
-                player.play(video: request.video, usesCookieFreeDataStore: usesCookieFreeDataStore, startAt: startAt)
+                player.play(video: request.video, startAt: startAt)
             }
             return
         }
         if let startAt = request.startAt {
             if player.isShowingAd || player.isPlaybackLoading {
                 let data = WatchNextData(related: player.upNext, chapters: player.options.chapters)
-                player.play(video: current, usesCookieFreeDataStore: usesCookieFreeDataStore, startAt: startAt)
+                player.play(video: current, startAt: startAt)
                 self.synchronizeLoadedData(videoId: current.videoId, player: player, data: data)
                 return
             }
@@ -29,7 +28,6 @@ enum YouTubeWatchPlaybackLifecycle {
     static func presentSurface(
         video: YouTubeVideo,
         player: YouTubePlayerService,
-        usesCookieFreeDataStore: Bool,
         startAt: Double? = nil,
         data: WatchNextData
     ) {
@@ -38,11 +36,7 @@ enum YouTubeWatchPlaybackLifecycle {
                 player.dockInline()
             }
         } else {
-            player.play(
-                video: video,
-                usesCookieFreeDataStore: usesCookieFreeDataStore,
-                startAt: startAt
-            )
+            player.play(video: video, startAt: startAt)
         }
         player.setUpNext(data.related)
         player.options.setChapters(data.chapters)

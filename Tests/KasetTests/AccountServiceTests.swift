@@ -112,7 +112,7 @@ final class AccountServiceTests {
         let services = await Self.makeServices(accounts: [Self.primary, Self.brand])
         await services.fetchAndPin()
         var restoredAt: Int?
-        services.account.playbackEvents.onBrowserIdentityChange = { [client = services.client] identity, _ in restoredAt = identity == .reported ? restoredAt ?? client.fetchAccountsListCallCount : restoredAt }
+        services.account.playbackEvents.onBrowserIdentityChange = { [client = services.client] change, _ in restoredAt = change.to == .reported ? restoredAt ?? client.fetchAccountsListCallCount : restoredAt }
         services.webKit.switchErrors = [SessionSwitchError.timedOut]
         await #expect(throws: SessionSwitchError.self) { try await services.account.switchAccount(to: Self.brand) }
 
@@ -183,7 +183,7 @@ final class AccountServiceTests {
         let older = Task { try await services.account.switchAccount(to: Self.brand) }
         #expect(await eventually { services.webKit.switchedBrandIds.contains(Self.brand.brandId) })
         var losses = 0
-        services.account.playbackEvents.onBrowserIdentityChange = { identity, _ in losses += identity == .unconfirmed ? 1 : 0 }
+        services.account.playbackEvents.onBrowserIdentityChange = { change, _ in losses += change.to == .unconfirmed ? 1 : 0 }
         let releaseNewer = AsyncGate()
         services.webKit.switchGate = { await releaseNewer.wait() }
         let newer = Task { try await services.account.switchAccount(to: Self.secondBrand) }
@@ -271,7 +271,7 @@ extension AccountServiceTests {
         await services.fetchAndPin()
         try #require(services.account.verifiedAccountId == Self.brand.id)
         var losses = 0
-        services.account.playbackEvents.onBrowserIdentityChange = { identity, _ in losses += identity == .unconfirmed ? 1 : 0 }
+        services.account.playbackEvents.onBrowserIdentityChange = { change, _ in losses += change.to == .unconfirmed ? 1 : 0 }
         await services.account.fetchAccounts()
         #expect(losses == 0)
         services.client.accountsListResponse = otherProfileSelected
@@ -290,7 +290,7 @@ extension AccountServiceTests {
             let switching = Task { try await services.account.switchAccount(to: Self.secondBrand) }
             #expect(await eventually { services.webKit.switchedBrandIds.contains(Self.secondBrand.brandId) })
             #expect(services.account.verifiedAccountId == nil)
-            #expect(player.session.usesCookieFreeDataStore)
+            #expect(player.usesCookieFreeDataStore)
             #expect(audio.engine.items().isEmpty)
             #expect(incoming?.items().isEmpty != false)
             #expect(audio.prepared == nil)
@@ -301,7 +301,7 @@ extension AccountServiceTests {
             }
             await release.open()
             try await switching.value
-            #expect(!player.session.usesCookieFreeDataStore)
+            #expect(!player.usesCookieFreeDataStore)
             #expect(player.currentTrack?.videoId == "a")
             if paused {
                 #expect(player.binding == .deferred(resumeAt: 3))

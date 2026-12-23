@@ -184,7 +184,6 @@ struct YouTubeWatchView: View {
         YouTubeWatchPlaybackLifecycle.presentSurface(
             video: self.video,
             player: self.youtubePlayer,
-            usesCookieFreeDataStore: self.authService.shouldUseCookieFreePlaybackDataStore,
             startAt: startAt,
             data: self.viewModel.data
         )

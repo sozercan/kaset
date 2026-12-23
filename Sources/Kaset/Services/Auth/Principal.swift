@@ -74,3 +74,12 @@ enum BrowserIdentity: Hashable, Sendable {
     case reported
     case verified
 }
+
+struct BrowserIdentityChange {
+    let from: BrowserIdentity
+    let to: BrowserIdentity
+
+    var replacesDataStore: Bool {
+        (self.from == .unconfirmed) != (self.to == .unconfirmed)
+    }
+}

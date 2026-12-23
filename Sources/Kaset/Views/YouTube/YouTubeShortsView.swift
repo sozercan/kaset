@@ -2,7 +2,6 @@ import SwiftUI
 
 struct YouTubeShortsView: View {
     let loader: YouTubeLoader<[YouTubeVideo]>
-    @Environment(AuthService.self) private var authService
     @Environment(YouTubePlayerService.self) private var youtubePlayer
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var currentShortId: String?
@@ -73,7 +72,7 @@ struct YouTubeShortsView: View {
 
     private func play(shortId: String) {
         guard let short = self.shorts.first(where: { $0.videoId == shortId }), self.youtubePlayer.currentVideo?.videoId != short.videoId else { return }
-        self.youtubePlayer.play(video: short, usesCookieFreeDataStore: self.authService.shouldUseCookieFreePlaybackDataStore)
+        self.youtubePlayer.play(video: short)
         self.youtubePlayer.activeInlineVideo = short
     }
 

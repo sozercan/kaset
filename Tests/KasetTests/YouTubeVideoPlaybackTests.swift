@@ -52,7 +52,7 @@ struct YouTubeVideoPlaybackTests {
     @Test("An identity switch reloads a playing video at its content position")
     func identitySwitchWhilePlaying() {
         self.start(progress: 42)
-        self.sut.reloadCurrentVideoForIdentitySwitch()
+        self.sut.reloadForBrowserSession()
         #expect(self.controller.loads.last?.resumeAt == 42)
         #expect(self.sut.isPlaybackLoading)
     }
@@ -103,7 +103,7 @@ struct YouTubeVideoPlaybackTests {
     func identitySwitchWhilePaused() {
         self.start(progress: 42)
         self.sut.pause()
-        self.sut.reloadCurrentVideoForIdentitySwitch()
+        self.sut.reloadForBrowserSession()
         #expect(self.playback.phase == .deferred)
         #expect(self.controller.loads.count == 1)
 
@@ -113,7 +113,7 @@ struct YouTubeVideoPlaybackTests {
 
         self.playback.update(playbackSample("a"))
         self.playback.update(playbackSample("a", playing: false, progress: 60))
-        self.sut.reloadCurrentVideoForIdentitySwitch()
+        self.sut.reloadForBrowserSession()
         #expect(self.playback.phase == .deferred)
         self.playback.update(playbackSample("a"))
         #expect(self.controller.loads.last?.resumeAt == 60)
@@ -199,9 +199,13 @@ struct YouTubeVideoPlaybackTests {
 extension YouTubeVideoPlaybackTests {
     @Test("A deferred seek survives late samples until the new document loads", arguments: [35.0, 100.0], [false, true])
     func seekAfterStoreChange(target: Double, changeStore: Bool) {
+        let auth = AuthService(webKitManager: MockWebKitManager())
+        auth.signIn()
+        self.sut.authService = auth
         self.start(progress: 42)
         self.sut.pause()
-        self.sut.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: changeStore)
+        auth.publish(.selected(.primary, changeStore ? .unconfirmed : .reported))
+        self.sut.reloadForBrowserSession()
         #expect(self.controller.cookieFreeStores == [false, changeStore])
         #expect(self.controller.loads.count == 1)
         self.controller.clearLog()
@@ -274,7 +278,7 @@ extension YouTubeVideoPlaybackTests {
 
         self.playback.update(playbackSample("b", playing: false))
         self.sut.pause()
-        self.sut.reloadCurrentVideoForIdentitySwitch()
+        self.sut.reloadForBrowserSession()
         self.playback.update(playbackSample("c", playing: false))
         #expect(self.sut.currentVideo?.videoId == "c")
         #expect(self.playback.phase == .deferred)
@@ -297,7 +301,7 @@ extension YouTubeVideoPlaybackTests {
         if pauseAfterEnd {
             self.sut.pause()
         }
-        self.sut.reloadCurrentVideoForIdentitySwitch()
+        self.sut.reloadForBrowserSession()
         self.playback.update(playbackSample("b", playing: false, progress: 24))
         #expect(self.sut.currentVideo?.videoId == "b")
         #expect(self.playback.phase == .deferred)

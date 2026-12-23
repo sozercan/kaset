@@ -77,7 +77,7 @@ struct NativeTrackTransitionTests {
         let position = self.player.progress
         let entries = self.player.queueEntries
         let current = try #require(audio.engine.currentItem)
-        self.player.session.discardAccountAudio()
+        self.player.session.leaveBrowserSession(replacesDataStore: true)
         #expect(self.player.queueEntries == entries)
         #expect(self.player.state == .paused)
         #expect(self.player.progress == position)
@@ -266,7 +266,7 @@ extension NativeTrackTransitionTests {
         self.player.transport.resolveAudio = { _, _ in NativeAudioStream(url: url, bitrate: 256_000, requiresAccount: true) }
         let gate = await self.harness.playMixWithDelayedContinuation()
         try #require(await eventually(timeout: .seconds(5)) { self.harness.client.getMixQueueContinuationCallCount == 1 })
-        self.player.session.discardAccountAudio()
+        self.player.session.leaveBrowserSession(replacesDataStore: true)
         self.configure(.gapless, url: url)
         await self.player.seek(to: 0)
         self.player.transport.resume()

@@ -97,12 +97,12 @@ struct DeferredRestorationHomePreloadTests {
             accounts.clearError()
             #expect(accounts.lastError == nil && accounts.accountResolutionFailed)
             #expect(accounts.verifiedAccountId == nil)
-            #expect(harness.player.session.usesCookieFreeDataStore)
+            #expect(harness.player.usesCookieFreeDataStore)
             harness.client.shouldThrowError = nil
             await accounts.fetchAccounts()
         } else {
             auth.completeLogin(sapisid: "mock-new-session")
-            #expect(harness.player.session.usesCookieFreeDataStore)
+            #expect(harness.player.usesCookieFreeDataStore)
         }
         try #require(await eventually { accounts.currentAccount?.isPrimary == true })
         await accounts.waitForSessionPin()
@@ -126,7 +126,7 @@ struct DeferredRestorationHomePreloadTests {
         await accounts.waitForSessionPin()
         #expect(auth.hasPersonalAccount && accounts.currentAccount == primary)
         #expect(accounts.verifiedAccountId == nil)
-        #expect(!harness.player.session.usesCookieFreeDataStore)
+        #expect(!harness.player.usesCookieFreeDataStore)
         #expect(harness.load?.startAt == 15 && harness.load?.wantsPlayback == true)
 
         let brand = MockUserAccountData.brandAccountWithSigninURL
@@ -137,7 +137,7 @@ struct DeferredRestorationHomePreloadTests {
         await accounts.waitForSessionPin()
         #expect(harness.load?.token == original)
         webKit.switchGate = { @MainActor in
-            #expect(harness.player.session.usesCookieFreeDataStore)
+            #expect(harness.player.usesCookieFreeDataStore)
             #expect(harness.load?.token != original)
             #expect(harness.load?.startAt == 15)
         }
@@ -149,7 +149,7 @@ struct DeferredRestorationHomePreloadTests {
             try await accounts.switchAccount(to: brand)
         }
         #expect(accounts.verifiedAccountId == brand.id)
-        #expect(!harness.player.session.usesCookieFreeDataStore)
+        #expect(!harness.player.usesCookieFreeDataStore)
         #expect(harness.load?.startAt == 15)
     }
 
@@ -172,7 +172,7 @@ struct DeferredRestorationHomePreloadTests {
         webKit.switchErrors = [SessionSwitchError.timedOut]
         var recoveryToken: String?
         webKit.switchGate = { @MainActor in
-            #expect(harness.player.session.usesCookieFreeDataStore)
+            #expect(harness.player.usesCookieFreeDataStore)
             recoveryToken = harness.load?.token
             if !stillSelected {
                 harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [MockUserAccountData.selectedBrandAccount])
@@ -186,7 +186,7 @@ struct DeferredRestorationHomePreloadTests {
         await accounts.waitForSessionPin()
         #expect(accounts.lastError != nil)
         #expect(accounts.verifiedAccountId == nil)
-        #expect(harness.player.session.usesCookieFreeDataStore == !stillSelected)
+        #expect(harness.player.usesCookieFreeDataStore == !stillSelected)
         #expect((harness.load?.token != recoveryToken) == stillSelected)
         #expect(harness.load?.startAt == 15)
         #expect(harness.load?.wantsPlayback == true)
@@ -265,7 +265,7 @@ extension DeferredRestorationHomePreloadTests {
         await accounts.fetchAccounts()
         await accounts.waitForSessionPin()
         #expect(accounts.verifiedAccountId == brand.id)
-        #expect(!harness.player.session.usesCookieFreeDataStore)
+        #expect(!harness.player.usesCookieFreeDataStore)
     }
 
     @Test("Failed login cleanup keeps expired music isolated until the next profile is confirmed")
@@ -285,17 +285,17 @@ extension DeferredRestorationHomePreloadTests {
         try #require(await eventually { auth.loginCleanupRequired })
         webKit.clearAllDataResult = true
         await auth.retryRecovery()
-        #expect(harness.player.session.usesCookieFreeDataStore)
+        #expect(harness.player.usesCookieFreeDataStore)
         let release = AsyncGate()
         harness.client.accountsListReleaseGate = release
         auth.startLogin()
         try #require(await auth.prepareLogin())
         await auth.completeLoginIfReady()
         #expect(auth.hasPersonalAccount)
-        #expect(harness.player.session.usesCookieFreeDataStore)
+        #expect(harness.player.usesCookieFreeDataStore)
         await release.open()
         try #require(await eventually { accounts.verifiedAccountId != nil })
-        #expect(!harness.player.session.usesCookieFreeDataStore)
+        #expect(!harness.player.usesCookieFreeDataStore)
         #expect(harness.load?.startAt == 15)
     }
 
@@ -360,8 +360,8 @@ extension DeferredRestorationHomePreloadTests {
         let guest = try #require(singleton.webView)
         #expect(guest.configuration.websiteDataStore !== webKitManager.dataStore)
 
-        auth.completeLogin(sapisid: "mock-sapisid")
-        playerService.session.reloadCurrentTrackForAuthDataStoreChange()
+        auth.signIn(sapisid: "mock-sapisid", identity: .reported)
+        playerService.session.enterBrowserSession()
         let webView = try #require(singleton.webView)
 
         #expect(webView.superview === container)

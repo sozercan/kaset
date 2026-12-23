@@ -14,3 +14,9 @@ extension AuthService {
         self.publish(.selected(channel, identity))
     }
 }
+
+extension PlayerService {
+    var usesCookieFreeDataStore: Bool {
+        self.authService?.playbackDataStore == .cookieFree
+    }
+}

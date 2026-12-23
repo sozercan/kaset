@@ -194,7 +194,7 @@ struct AuthServiceTests {
         #expect(await auth.signOut() == false)
 
         #expect(auth.loginCleanupRequired)
-        #expect(auth.shouldUseCookieFreePlaybackDataStore)
+        #expect(auth.playbackDataStore == .cookieFree)
     }
 
     @Test func sessionExpiredOnlyForMatchingIdentity() async {
@@ -216,7 +216,7 @@ struct AuthServiceTests {
         await auth.enterGuestMode()
         #expect(auth.isGuestModeEnabled)
         #expect(!auth.hasPersonalAccount)
-        #expect(auth.shouldUseCookieFreePlaybackDataStore)
+        #expect(auth.playbackDataStore == .cookieFree)
 
         await auth.exitGuestMode()
         #expect(auth.hasPersonalAccount)

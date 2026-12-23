@@ -18,7 +18,7 @@ struct GuestModePlaybackTests {
         await self.confirmProfile(primary, with: accounts)
         try #require(accounts.currentAccount == primary && accounts.verifiedAccountId == nil)
         await auth.enterGuestMode()
-        video.play(video: MockYouTubeClient.makeVideo(videoId: "v"), usesCookieFreeDataStore: true)
+        video.play(video: MockYouTubeClient.makeVideo(videoId: "v"))
         video.playback.update(playbackSample("v", progress: 32))
         if paused {
             video.pause()
@@ -88,19 +88,19 @@ struct GuestModePlaybackTests {
         self.harness.confirm(progress: 15)
         self.harness.web.reset()
         await auth.retryRecovery()
-        #expect(self.harness.player.session.usesCookieFreeDataStore)
+        #expect(self.harness.player.usesCookieFreeDataStore)
         self.harness.client.shouldThrowError = URLError(.timedOut)
         auth.startLogin()
         try #require(await auth.prepareLogin())
         await auth.completeLoginIfReady()
         try #require(await eventually { !accounts.isLoading && accounts.lastErrorWasFetch })
-        #expect(self.harness.player.session.usesCookieFreeDataStore)
+        #expect(self.harness.player.usesCookieFreeDataStore)
         #expect(!self.harness.web.calls.contains(.rebuild(cookieFree: false)))
-        video.play(video: MockYouTubeClient.makeVideo(), usesCookieFreeDataStore: auth.shouldUseCookieFreePlaybackDataStore)
+        video.play(video: MockYouTubeClient.makeVideo())
         #expect(controller.cookieFreeStores == [true])
         self.harness.client.shouldThrowError = nil
         await self.confirmProfile(MockUserAccountData.primaryAccount, with: accounts)
-        #expect(!self.harness.player.session.usesCookieFreeDataStore)
+        #expect(!self.harness.player.usesCookieFreeDataStore)
         #expect(controller.cookieFreeStores == [true, false])
         #expect(self.harness.load?.startAt == 15)
     }
@@ -122,7 +122,7 @@ struct GuestModePlaybackTests {
         auth.startLogin()
         try #require(await auth.prepareLogin())
         await auth.completeLoginIfReady()
-        try #require(await eventually { accounts.currentAccount != nil && !player.session.usesCookieFreeDataStore })
+        try #require(await eventually { accounts.currentAccount != nil && !player.usesCookieFreeDataStore })
         #expect(player.binding == .deferred(resumeAt: 15))
         if saveOnQuit {
             player.session.save()
@@ -198,7 +198,7 @@ struct GuestModePlaybackTests {
         video.play(video: MockYouTubeClient.makeVideo(videoId: "a"))
         video.setUpNext([MockYouTubeClient.makeVideo(videoId: "b")])
         auth.sessionExpired()
-        try #require(accounts.verifiedAccountId == nil && self.harness.player.session.usesCookieFreeDataStore)
+        try #require(accounts.verifiedAccountId == nil && self.harness.player.usesCookieFreeDataStore)
         await video.skipForward()
         #expect(video.currentVideo?.videoId == "b" && controller.cookieFreeStores.last == true)
         video.skipBackward()
@@ -266,13 +266,13 @@ extension GuestModePlaybackTests {
         }
         try #require(await eventually { !accounts.isLoading && (accounts.lastErrorWasFetch || accounts.currentAccount?.isSelected == false) })
         await accounts.waitForSessionPin()
-        #expect(auth.hasPersonalAccount && player.session.usesCookieFreeDataStore)
+        #expect(auth.hasPersonalAccount && player.usesCookieFreeDataStore)
         #expect(!self.harness.web.calls.contains(.rebuild(cookieFree: false)))
         self.harness.client.shouldThrowError = nil
         self.harness.client.accountsListResponse = confirmed
         await accounts.fetchAccounts()
         await accounts.waitForSessionPin()
-        #expect(!player.session.usesCookieFreeDataStore && accounts.verifiedAccountId == nil)
+        #expect(!player.usesCookieFreeDataStore && accounts.verifiedAccountId == nil)
         #expect(self.harness.load?.startAt == 15)
     }
 

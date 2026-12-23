@@ -57,8 +57,8 @@ final class FakeMusicWebPlayer: MusicWebPlaying {
         self.calls.append(.tearDown)
     }
 
-    func rebuildForAuthDataStoreChange(usesCookieFreeDataStore: Bool) {
-        self.calls.append(.rebuild(cookieFree: usesCookieFreeDataStore))
+    func rebuild(for dataStore: PlaybackDataStore) {
+        self.calls.append(.rebuild(cookieFree: dataStore == .cookieFree))
     }
 
     func showAirPlayPicker(at _: CGPoint?) {

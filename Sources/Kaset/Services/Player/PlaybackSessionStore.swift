@@ -23,7 +23,6 @@ final class PlaybackSessionStore {
     private(set) var writeCount = 0
     private var keySuffix = ""
     private var suppressNextEmptyPersistence = false
-    private var recoveringAsGuest = false
     private var lastSavedSignature: Data?
     private var pendingSave: Task<Void, Never>?
     private unowned let player: PlayerService
@@ -164,22 +163,12 @@ final class PlaybackSessionStore {
         }
     }
 
-    var usesCookieFreeDataStore: Bool {
-        self.recoveringAsGuest || self.player.authService?.shouldUseCookieFreePlaybackDataStore == true
+    private var dataStore: PlaybackDataStore {
+        self.player.authService?.playbackDataStore ?? .shared
     }
 
-    func reloadCurrentTrackForAuthDataStoreChange(confirmingProfile: Bool = false) {
-        self.recoveringAsGuest = self.player.authService?.loginCleanupRequired == true
-        self.player.webPlayer.rebuildForAuthDataStoreChange(usesCookieFreeDataStore: self.usesCookieFreeDataStore)
-        guard self.player.currentTrack != nil else { return }
-        self.reloadCurrentTrack(confirmingProfile: confirmingProfile)
-    }
-
-    func reloadCurrentTrackForIdentitySwitch(confirmingProfile: Bool = false) {
-        if self.recoveringAsGuest {
-            self.recoveringAsGuest = false
-            self.player.webPlayer.rebuildForAuthDataStoreChange(usesCookieFreeDataStore: self.usesCookieFreeDataStore)
-        }
+    func enterBrowserSession(confirmingProfile: Bool = false) {
+        self.player.webPlayer.rebuild(for: self.dataStore)
         self.reloadCurrentTrack(confirmingProfile: confirmingProfile)
     }
 
@@ -207,13 +196,9 @@ final class PlaybackSessionStore {
         self.resetQueueContext()
     }
 
-    func discardAccountAudio() {
+    func leaveBrowserSession(replacesDataStore: Bool) {
         let auth = self.player.authService
         let allowPlayback = auth?.hasPersonalAccount == true || auth?.needsReauth == true
-        if allowPlayback, self.recoveringAsGuest, self.player.nativeAudio == nil {
-            return
-        }
-        self.recoveringAsGuest = allowPlayback
         if let audio = self.player.nativeAudio {
             guard !audio.low else { return }
             if audio.canKeepGuestStream {
@@ -221,8 +206,8 @@ final class PlaybackSessionStore {
                 return
             }
         } else {
-            guard allowPlayback else { return }
-            self.player.webPlayer.rebuildForAuthDataStoreChange(usesCookieFreeDataStore: true)
+            guard allowPlayback, replacesDataStore else { return }
+            self.player.webPlayer.rebuild(for: self.dataStore)
         }
         self.reloadBoundTrack(allowPlayback: allowPlayback)
     }

@@ -78,61 +78,38 @@ struct AppServices {
 
     static func bindPlayback(auth: AuthService, accounts: AccountService, player: PlayerService, youtubePlayer: YouTubePlayerService) {
         player.setAuthService(auth)
-        youtubePlayer.playbackSession = player.session
+        youtubePlayer.authService = auth
         accounts.playbackEvents.onLoginEnded = { [weak player] in player?.session.loginEnded() }
         accounts.playbackEvents.onOwnerIdentified = { [weak player, weak youtubePlayer] ownerID in
             guard player?.session.claim(for: ownerID) == false else { return }
             youtubePlayer?.watchRequest = nil
             youtubePlayer?.stop()
         }
-        accounts.playbackEvents.onBrowserIdentityChange = { [weak player, weak youtubePlayer] identity, continuity in
+        accounts.playbackEvents.onBrowserIdentityChange = { [weak player, weak youtubePlayer] change, continuity in
             guard let player else { return }
-            switch identity {
-            case .unconfirmed: Self.leaveAccount(player: player, youtubePlayer: youtubePlayer, continuity: continuity)
-            case .reported, .verified: Self.enterAccount(identity, player: player, youtubePlayer: youtubePlayer, continuity: continuity)
+            let leaves = change.to == .unconfirmed
+            if leaves {
+                player.session.leaveBrowserSession(replacesDataStore: change.replacesDataStore)
+                if continuity == .interrupted {
+                    player.session.invalidateQueueWork()
+                    youtubePlayer?.beginIntent()
+                }
             }
+            guard change.replacesDataStore || change.to == .verified else { return }
+            if !leaves {
+                player.session.enterBrowserSession(confirmingProfile: continuity == .continues)
+            }
+            guard SettingsManager.shared.appExperience.includesVideo, player.authService?.isGuestModeEnabled == false else { return }
+            youtubePlayer?.reloadForBrowserSession(preservingIntent: leaves || continuity == .continues)
         }
         auth.onSessionChange = { [weak player, weak youtubePlayer] change in
             switch change {
             case .signedOut: player?.session.clearPlaybackForSignOut()
             case .enteredGuestMode: player?.session.clearPlaybackForGuestStartup()
-            case .needsLoginCleanup:
-                player?.session.reloadCurrentTrackForAuthDataStoreChange()
-                if SettingsManager.shared.appExperience.includesVideo {
-                    youtubePlayer?.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: true)
-                }
-                return
             }
             youtubePlayer?.watchRequest = nil
             youtubePlayer?.stop()
         }
-    }
-
-    private static func leaveAccount(player: PlayerService, youtubePlayer: YouTubePlayerService?, continuity: AccountPlaybackEvents.Continuity) {
-        player.session.discardAccountAudio()
-        if continuity == .interrupted {
-            player.session.invalidateQueueWork()
-            youtubePlayer?.beginIntent()
-        }
-        if SettingsManager.shared.appExperience.includesVideo, let youtubePlayer, !youtubePlayer.usesCookieFreeDataStore,
-           player.session.usesCookieFreeDataStore, player.authService?.isGuestModeEnabled == false
-        {
-            youtubePlayer.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: true, preservingIntent: true)
-        }
-    }
-
-    private static func enterAccount(
-        _ identity: BrowserIdentity, player: PlayerService, youtubePlayer: YouTubePlayerService?, continuity: AccountPlaybackEvents.Continuity
-    ) {
-        if identity == .verified {
-            player.session.reloadCurrentTrackForIdentitySwitch(confirmingProfile: continuity == .continues)
-        } else {
-            guard player.session.usesCookieFreeDataStore else { return }
-            player.session.reloadCurrentTrackForAuthDataStoreChange(confirmingProfile: continuity == .continues)
-            guard youtubePlayer?.usesCookieFreeDataStore == true else { return }
-        }
-        guard SettingsManager.shared.appExperience.includesVideo, let youtubePlayer, youtubePlayer.currentVideo != nil else { return }
-        youtubePlayer.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: false, preservingIntent: continuity == .continues)
     }
 
     var routesToVideo: Bool {

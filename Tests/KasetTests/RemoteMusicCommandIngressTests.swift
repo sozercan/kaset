@@ -46,14 +46,14 @@ struct RemoteMusicCommandIngressTests {
         await auth.checkLoginStatus()
         await player.playQueue(Self.songs, startingAt: 0)
         harness.confirm(progress: 27)
-        try #require(player.session.usesCookieFreeDataStore)
+        try #require(player.usesCookieFreeDataStore)
         let capturedAt = player.musicPlaybackIntentIssuedAt.nextUp
         await newer.apply(to: player, after: capturedAt)
         try #require(player.binding.wantsPlayback == (newer != .pause))
         let previous = player.currentMusicPlaybackIntent
         let reservation = player.reserveMusicPlaybackIntent()
         await harness.confirmProfile(profile, accounts: accounts, webKit: webKit)
-        try #require(!player.session.usesCookieFreeDataStore)
+        try #require(!player.usesCookieFreeDataStore)
         #expect(!player.acceptsMusicPlaybackIntent(previous))
         #expect(!player.acceptsMusicPlaybackReservation(reservation))
 
@@ -119,7 +119,7 @@ struct RemoteMusicCommandIngressTests {
         harness.client.accountsListResponse = AccountsListResponse(googleEmail: "second@example.test", accounts: [selected])
         webKit.switchGate = { @MainActor in #expect(harness.player.queue.isEmpty) }
         try await accounts.switchAccount(to: primary)
-        try #require(!harness.player.session.usesCookieFreeDataStore)
+        try #require(!harness.player.usesCookieFreeDataStore)
         #expect(harness.player.queue.isEmpty && harness.player.currentTrack == nil)
         let relaunched = harness.restored()
         #expect(!relaunched.session.restore())
@@ -163,7 +163,7 @@ struct RemoteMusicCommandIngressTests {
         }
         await next?.value
         #expect(harness.client.getMixQueueContinuationCallCount == (queued && !sameOwner ? 0 : 1))
-        #expect(harness.player.session.usesCookieFreeDataStore == !sameOwner)
+        #expect(harness.player.usesCookieFreeDataStore == !sameOwner)
         #expect(harness.player.currentTrack?.videoId == (sameOwner ? "b" : nil))
         #expect(harness.player.queue.map(\.videoId) == (sameOwner ? ["a", "b"] : []))
     }

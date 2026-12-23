@@ -8,7 +8,7 @@ final class AuthService {
     typealias State = AuthState
 
     enum SessionChange {
-        case signedOut, enteredGuestMode, needsLoginCleanup
+        case signedOut, enteredGuestMode
     }
 
     private(set) var phase: AuthPhase {
@@ -16,8 +16,6 @@ final class AuthService {
             self.onPhaseChange?(oldValue)
             if self.phase.isGuestModeEnabled, oldValue.hasPersonalAccount {
                 self.onSessionChange?(.enteredGuestMode)
-            } else if self.phase.loginCleanupRequired, !oldValue.loginCleanupRequired {
-                self.onSessionChange?(.needsLoginCleanup)
             }
         }
     }
@@ -58,6 +56,10 @@ final class AuthService {
 
     var verifiedPrincipal: Principal? {
         self.principal.channel != nil && self.channelSelection.browserIdentity == .verified ? self.principal : nil
+    }
+
+    var playbackDataStore: PlaybackDataStore {
+        self.hasPersonalAccount && self.channelSelection.browserIdentity != .unconfirmed ? .shared : .cookieFree
     }
 
     var canWrite: Bool {

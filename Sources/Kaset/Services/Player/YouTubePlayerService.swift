@@ -59,9 +59,8 @@ final class YouTubePlayerService {
     }
 
     @ObservationIgnored var playbackWillStart: (() -> Void)?
-    @ObservationIgnored weak var playbackSession: PlaybackSessionStore?
+    @ObservationIgnored weak var authService: AuthService?
     @ObservationIgnored private var history: [YouTubeVideo] = []
-    @ObservationIgnored private(set) var usesCookieFreeDataStore = false
     @ObservationIgnored private var pauseInPlaceOnDisappear = false
     @ObservationIgnored private var lookup: PendingSkip?
     @ObservationIgnored private let controller: any YouTubeWatchPlaybackControlling
@@ -83,10 +82,7 @@ final class YouTubePlayerService {
         self.playback.onVideoChange = { [weak self] in self?.cancelLookup() }
         self.playback.prepare = { [weak self, weak webKitManager] in
             guard let self, let webKitManager else { return }
-            if self.playbackSession?.usesCookieFreeDataStore == true {
-                self.usesCookieFreeDataStore = true
-            }
-            controller.prepare(webKitManager: webKitManager, playerService: self, usesCookieFreeDataStore: self.usesCookieFreeDataStore)
+            controller.prepare(webKitManager: webKitManager, playerService: self, dataStore: self.authService?.playbackDataStore ?? .shared)
         }
     }
 
@@ -130,12 +126,10 @@ final class YouTubePlayerService {
         self.windowFullscreenPhase.blocksWindowedControls
     }
 
-    func play(video: YouTubeVideo, usesCookieFreeDataStore: Bool = false, startAt: Double? = nil) {
+    func play(video: YouTubeVideo, startAt: Double? = nil) {
         self.beginIntent()
-        let usesCookieFreeDataStore = usesCookieFreeDataStore || self.playbackSession?.usesCookieFreeDataStore == true
         let startAt = startAt.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil }
         let reusesDocument = startAt == nil && self.currentVideo?.videoId == video.videoId
-            && usesCookieFreeDataStore == self.usesCookieFreeDataStore
             && (self.playback.phase == .loading || self.playback.phase == .live)
         self.logger.info("YouTubePlayer: play video")
         self.upNext = []
@@ -144,7 +138,6 @@ final class YouTubePlayerService {
             self.playback.resume(issuedAt: YouTubeIntentClock.nowMilliseconds)
             return
         }
-        self.usesCookieFreeDataStore = usesCookieFreeDataStore
         self.playbackWillStart?()
         if let current = self.currentVideo, current.videoId != video.videoId {
             self.remember(current)
@@ -152,17 +145,12 @@ final class YouTubePlayerService {
         self.playback.start(video, at: startAt)
     }
 
-    func reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: Bool, preservingIntent: Bool = false) {
-        self.usesCookieFreeDataStore = usesCookieFreeDataStore
+    func reloadForBrowserSession(preservingIntent: Bool = false) {
         guard self.currentVideo != nil else { return }
         if !preservingIntent {
             self.beginIntent()
         }
         self.playback.switchIdentity()
-    }
-
-    func reloadCurrentVideoForIdentitySwitch() {
-        self.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: self.usesCookieFreeDataStore)
     }
 
     func playPause() {

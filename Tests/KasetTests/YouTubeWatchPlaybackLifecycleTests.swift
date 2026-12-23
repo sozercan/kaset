@@ -20,14 +20,14 @@ struct YouTubeWatchPlaybackLifecycleTests {
     @Test("A timestamped link starts once and the watch page adopts the load")
     func timestampedLink() {
         YouTubeWatchPlaybackLifecycle.openLink(
-            .init(video: self.video, startAt: 90), player: self.player, usesCookieFreeDataStore: true
+            .init(video: self.video, startAt: 90), player: self.player
         )
         self.present()
         #expect(self.controller.loads.map(\.resumeAt) == [90])
         self.player.playback.update(playbackSample(self.video.videoId, progress: 90))
 
         YouTubeWatchPlaybackLifecycle.openLink(
-            .init(video: self.video, startAt: 12), player: self.player, usesCookieFreeDataStore: true
+            .init(video: self.video, startAt: 12), player: self.player
         )
         #expect(self.controller.loads.count == 1)
         #expect(self.player.playback.resumePoint == 12)
@@ -40,7 +40,7 @@ struct YouTubeWatchPlaybackLifecycleTests {
         self.controller.clearLog()
 
         YouTubeWatchPlaybackLifecycle.openLink(
-            .init(video: self.video, startAt: startAt), player: self.player, usesCookieFreeDataStore: false
+            .init(video: self.video, startAt: startAt), player: self.player
         )
 
         #expect(self.player.watchConclusion != nil)
@@ -52,11 +52,11 @@ struct YouTubeWatchPlaybackLifecycleTests {
         self.player.play(video: self.video)
         self.player.playback.update(playbackSample(self.video.videoId, progress: 90))
         self.player.pause()
-        self.player.reloadCurrentVideoForIdentitySwitch()
+        self.player.reloadForBrowserSession()
         self.controller.clearLog()
 
         YouTubeWatchPlaybackLifecycle.openLink(
-            .init(video: self.video, startAt: 120), player: self.player, usesCookieFreeDataStore: false
+            .init(video: self.video, startAt: 120), player: self.player
         )
 
         #expect(self.player.playback.phase == .deferred)
@@ -72,7 +72,7 @@ struct YouTubeWatchPlaybackLifecycleTests {
         self.controller.clearLog()
 
         YouTubeWatchPlaybackLifecycle.openLink(
-            .init(video: self.video, startAt: 30), player: self.player, usesCookieFreeDataStore: false
+            .init(video: self.video, startAt: 30), player: self.player
         )
 
         #expect(self.controller.log == ["recoverySeek(30.0,video-a)", "play"])
@@ -85,7 +85,7 @@ struct YouTubeWatchPlaybackLifecycleTests {
         self.player.setUpNext([next])
 
         YouTubeWatchPlaybackLifecycle.openLink(
-            .init(video: self.video, startAt: 45), player: self.player, usesCookieFreeDataStore: false
+            .init(video: self.video, startAt: 45), player: self.player
         )
 
         #expect(self.controller.loads.last?.resumeAt == 45)
@@ -108,12 +108,12 @@ struct YouTubeWatchPlaybackLifecycleTests {
         #expect(!self.player.isPlaying && !arbiter.routesMediaKeysToVideo)
     }
 
-    private func pendingSkip(cookieFree: Bool = false) async throws -> (AsyncGate, Task<Void, Never>) {
+    private func pendingSkip() async throws -> (AsyncGate, Task<Void, Never>) {
         let gate = AsyncGate()
         self.client.beforeWatchNextReturn = { _ in await gate.wait() }
         self.client.watchNextData.related = [MockYouTubeClient.makeVideo(videoId: "video-b")]
         self.player.youtubeClient = self.client
-        self.player.play(video: self.video, usesCookieFreeDataStore: cookieFree)
+        self.player.play(video: self.video)
         self.player.playback.update(playbackSample(self.video.videoId))
         self.player.popOutToWindow()
         let skip = Task { await self.player.skipForward() }
@@ -184,7 +184,7 @@ struct YouTubeWatchPlaybackLifecycleTests {
         await accounts.fetchAccounts()
         await accounts.waitForSessionPin()
         #expect(accounts.currentAccount == (reason == .missingPrimary ? brand : accounts.accounts.first(where: \.isPrimary)))
-        #expect(harness.player.session.usesCookieFreeDataStore == (reason == .unconfirmed || reason == .missingPrimary))
+        #expect(harness.player.usesCookieFreeDataStore == (reason == .unconfirmed || reason == .missingPrimary))
         #expect((accounts.currentFavoritesScopeID == nil) == (reason == .changedOwner))
         await gate.open()
         await skip.value
@@ -196,7 +196,7 @@ struct YouTubeWatchPlaybackLifecycleTests {
         case owner, profile, guest
     }
 
-    @Test("An account change cancels the pending skip even when the video is already cookie-free", arguments: AccountChange.allCases)
+    @Test("An account change cancels the pending skip, including from Guest Mode", arguments: AccountChange.allCases)
     func cookieFreeAccountChange(change: AccountChange) async throws {
         let harness = PlayerHarness()
         let saved = UserDefaults.standard.string(forKey: "selectedBrandId")
@@ -215,7 +215,7 @@ struct YouTubeWatchPlaybackLifecycleTests {
         if change == .guest {
             await auth.enterGuestMode()
         }
-        let (gate, skip) = try await self.pendingSkip(cookieFree: true)
+        let (gate, skip) = try await self.pendingSkip()
         webKit.switchGate = {
             await gate.open()
             await skip.value
@@ -230,7 +230,7 @@ struct YouTubeWatchPlaybackLifecycleTests {
         await gate.open()
         await skip.value
         #expect(self.player.currentVideo == (change == .owner ? nil : self.video))
-        #expect(self.controller.cookieFreeStores == (change == .owner ? [true] : [true, false]))
+        #expect(self.controller.cookieFreeStores == (change == .owner ? [false] : change == .guest ? [true, false] : [false, true, false]))
     }
 
     enum PrimaryVerification: CaseIterable {
@@ -271,7 +271,7 @@ struct YouTubeWatchPlaybackLifecycleTests {
         #expect((accounts.currentAccountScopeID == scope) == sameOwner)
         #expect(self.player.currentVideo?.videoId == (sameOwner ? "video-b" : nil))
         #expect(self.client.requestedWatchNextVideoIds == [self.video.videoId])
-        #expect(!harness.player.session.usesCookieFreeDataStore)
+        #expect(!harness.player.usesCookieFreeDataStore)
     }
 }
 
@@ -368,7 +368,6 @@ extension YouTubeWatchPlaybackLifecycleTests {
         YouTubeWatchPlaybackLifecycle.presentSurface(
             video: self.video,
             player: self.player,
-            usesCookieFreeDataStore: false,
             data: .empty
         )
     }

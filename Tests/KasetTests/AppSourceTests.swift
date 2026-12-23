@@ -117,15 +117,15 @@ struct AppSourceTests {
         if !switchFirst {
             auth.completeLogin(sapisid: "mock-rotated")
         }
-        #expect(player.session.usesCookieFreeDataStore)
+        #expect(player.usesCookieFreeDataStore)
         try #require(await eventually { accounts.verifiedAccountId == MockUserAccountData.brandAccountWithSigninURL.id })
-        #expect(!player.session.usesCookieFreeDataStore)
+        #expect(!player.usesCookieFreeDataStore)
         #expect(harness.web.loads.isEmpty)
         #expect(player.queue.isEmpty)
 
         settings.appExperience = .both
         player.session.resumeAfterExperienceChange()
-        #expect(!player.session.usesCookieFreeDataStore)
+        #expect(!player.usesCookieFreeDataStore)
         #expect(player.currentTrack?.videoId == "a")
         #expect(player.progress == 47)
     }
@@ -143,12 +143,12 @@ struct AppSourceTests {
         session.clearPlaybackForSignOut()
         session.preservesSavedSessionWhileDisabled = true
         session.resumeAfterExperienceChange()
-        #expect(session.usesCookieFreeDataStore)
+        #expect(harness.player.usesCookieFreeDataStore)
         #expect(harness.player.queue.isEmpty)
 
         auth.completeLogin(sapisid: "mock-restored")
         try #require(await eventually { accounts.verifiedAccountId != nil })
-        #expect(!session.usesCookieFreeDataStore)
+        #expect(!harness.player.usesCookieFreeDataStore)
     }
 
     @Test("Session expiry during Guest Mode keeps WebKit cookie-free until a profile is confirmed")
@@ -158,14 +158,14 @@ struct AppSourceTests {
         let (auth, accounts) = try await harness.verifiedPlayback()
         let session = harness.player.session
         await auth.enterGuestMode()
-        #expect(session.usesCookieFreeDataStore)
+        #expect(harness.player.usesCookieFreeDataStore)
         auth.sessionExpired()
         #expect(auth.needsReauth)
-        #expect(session.usesCookieFreeDataStore)
+        #expect(harness.player.usesCookieFreeDataStore)
 
         auth.completeLogin(sapisid: "mock-restored")
         try #require(await eventually { accounts.verifiedAccountId != nil })
-        #expect(!session.usesCookieFreeDataStore)
+        #expect(!harness.player.usesCookieFreeDataStore)
     }
 
     @Test("Tearing down for experience change preserves saved queue and latest progress across repeated empty saves")
