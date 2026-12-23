@@ -149,8 +149,7 @@ final class MusicTransport {
         case let .deferred(resumeAt):
             self.reload(at: player.state == .ended ? 0 : resumeAt, playing: true)
         case .loading:
-            player.binding = player.binding.settingPlayback(true)
-            player.state = .loading
+            player.requestPlaybackWhileLoading()
         case .loaded:
             if player.state == .ended {
                 player.output.seek(to: 0)

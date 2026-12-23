@@ -6,9 +6,9 @@ import WebKit
 @Suite("Native AirPlay", .serialized, .tags(.service))
 @MainActor
 struct NativeAirPlayTests {
-    private let harness = PlayerHarness()
-    private let url: URL
-    private var player: PlayerService {
+    let harness = PlayerHarness()
+    let url: URL
+    var player: PlayerService {
         self.harness.player
     }
 
@@ -26,12 +26,12 @@ struct NativeAirPlayTests {
         self.player.nativeAirPlay.refresh()
     }
 
-    private func context(of player: AVPlayer?) -> NSObject? {
+    func context(of player: AVPlayer?) -> NSObject? {
         player?.value(forKey: "outputContext") as? NSObject
     }
 
     @discardableResult
-    private func fallBackFromSpeaker() async throws -> NSObject {
+    func fallBackFromSpeaker() async throws -> NSObject {
         await self.player.playQueue(PlayerHarness.songs("a", "b"), startingAt: 0)
         try #require(await eventually(timeout: .seconds(5)) { self.player.isPlaying })
         try self.connect()
@@ -41,7 +41,13 @@ struct NativeAirPlayTests {
         return route
     }
 
-    private func connect() throws {
+    func playOnSpeaker() async throws {
+        await self.player.play(videoId: "a")
+        try #require(await eventually(timeout: .seconds(5)) { self.player.isPlaying })
+        try self.connect()
+    }
+
+    func connect() throws {
         try #require(self.player.nativeAirPlay.prepareContext())
         self.setConnected(true)
     }
@@ -251,18 +257,6 @@ struct NativeAirPlayTests {
         #expect(self.harness.web.loads.isEmpty)
     }
 
-    @Test("Without a speaker, a web fallback keeps playing")
-    func fallbackWithoutSpeaker() async throws {
-        defer { self.harness.tearDown(removing: self.url) }
-        await self.player.play(videoId: "a")
-        try #require(await eventually(timeout: .seconds(5)) { self.player.isPlaying })
-        try #require(self.player.nativeAirPlay.prepareContext())
-        #expect(!self.player.isAirPlaying)
-        self.player.transport.fallbackToWeb(.stalled)
-        #expect(self.harness.web.loads.first?.wantsPlayback == true)
-        #expect(self.player.webSync.pendingAirPlayPicker == nil)
-    }
-
     @Test("Route detection reads single and grouped receivers", arguments: [(1, true), (4, true), (5, true), (0, false), (2, false)])
     func detectsRoute(features: Int, connected: Bool) {
         defer { self.harness.tearDown(removing: self.url) }
@@ -272,100 +266,6 @@ struct NativeAirPlayTests {
         #expect(!OutputContext.hasRoute(StubSingleContext(device: nil)))
         #expect(!OutputContext.hasRoute(StubGroupContext(devices: [])))
         #expect(!OutputContext.hasRoute(NSObject()))
-    }
-}
-
-extension NativeAirPlayTests {
-    @Test("A web crash on a speaker waits for the picker before playing again")
-    func webCrashOnSpeaker() async throws {
-        defer { self.harness.tearDown(removing: self.url) }
-        try await self.fallBackFromSpeaker()
-        self.player.webSync.handle(.airPlay(isConnected: true))
-        self.harness.confirm(playing: true)
-        #expect(self.player.binding.wantsPlayback)
-        self.player.webSync.contentProcessTerminated()
-        #expect(self.harness.web.loads.last?.wantsPlayback == false)
-        #expect(self.player.webSync.pendingAirPlayPicker != nil)
-        self.harness.confirm(playing: false)
-        self.player.webSync.handle(.airPlay(isConnected: true))
-        #expect(self.player.binding.wantsPlayback)
-    }
-
-    @Test("Retrying the picker after a failed page load still resumes on the speaker", arguments: [true, false])
-    func retryPickerAfterFailedLoad(pauses: Bool) async throws {
-        defer { self.harness.tearDown(removing: self.url) }
-        await self.player.play(videoId: "a")
-        try #require(await eventually(timeout: .seconds(5)) { self.player.isPlaying })
-        try self.connect()
-        self.player.transport.fallbackToWeb(.stalled)
-        self.player.webSync.navigationFailed()
-        if pauses {
-            self.player.transport.pause()
-        }
-        self.player.showAirPlayPicker(from: NSView())
-        #expect(self.harness.web.loads.count == 2)
-        #expect(self.harness.web.loads.last?.wantsPlayback == false)
-        self.harness.confirm(playing: false)
-        #expect(self.harness.web.calls.contains(.airPlayPicker))
-        self.player.webSync.handle(.airPlay(isConnected: true))
-        #expect(self.player.binding.wantsPlayback != pauses)
-    }
-
-    @Test("Changing the recording while the handoff waits keeps the play request", arguments: [true, false])
-    func recordingChangeDuringHandoff(pickerOpened: Bool) async throws {
-        defer { self.harness.tearDown(removing: self.url) }
-        await self.player.play(videoId: "a")
-        try #require(await eventually(timeout: .seconds(5)) { self.player.isPlaying })
-        try self.connect()
-        self.player.currentTrack?.musicVideoType = .atv
-        self.player.currentTrack?.videoCounterpartId = "a-video"
-        self.player.showVideo = true
-        self.player.transport.syncVideoRecording()
-        #expect(self.harness.web.loads.last?.videoId == "a-video")
-        if pickerOpened {
-            self.harness.confirm(playing: false)
-        }
-        self.player.showVideo = false
-        self.player.transport.syncVideoRecording()
-        if pickerOpened {
-            #expect(self.player.nativeAudio != nil)
-        } else {
-            #expect(self.harness.web.loads.last?.videoId == "a")
-            self.harness.confirm(playing: false)
-            self.player.webSync.handle(.airPlay(isConnected: true))
-        }
-        #expect(self.player.binding.wantsPlayback)
-    }
-
-    @Test("A speaker found before the page is ready must still be connected to start playback", arguments: [true, false])
-    func speakerDuringLoad(staysConnected: Bool) async throws {
-        defer { self.harness.tearDown(removing: self.url) }
-        await self.player.play(videoId: "a")
-        try #require(await eventually(timeout: .seconds(5)) { self.player.isPlaying })
-        try self.connect()
-        self.player.transport.fallbackToWeb(.stalled)
-        self.player.webSync.handle(.airPlay(isConnected: true))
-        if !staysConnected {
-            self.player.webSync.handle(.airPlay(isConnected: false))
-        }
-        self.harness.confirm(playing: false)
-        #expect(self.player.binding.wantsPlayback == staysConnected)
-        #expect(self.harness.web.calls.contains(.play) == staysConnected)
-        self.player.webSync.handle(.airPlay(isConnected: true))
-        #expect(self.player.binding.wantsPlayback)
-    }
-
-    @Test("A web page that fails to load does not confirm a disconnection")
-    func disconnectDuringFailedLoad() async throws {
-        defer { self.harness.tearDown(removing: self.url) }
-        try await self.fallBackFromSpeaker()
-        self.player.nativeAirPlay.disconnectGrace = .milliseconds(50)
-        self.player.webSync.handle(.airPlay(isConnected: true))
-        self.player.webSync.handle(.airPlay(isConnected: false))
-        self.player.webSync.navigationFailed()
-        try await Task.sleep(for: .milliseconds(200))
-        #expect(self.player.nativeAirPlay.isConnected)
-        #expect(self.player.nativeAirPlay.isConfirmingDisconnect)
     }
 }
 

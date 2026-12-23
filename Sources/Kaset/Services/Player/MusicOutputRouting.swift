@@ -61,6 +61,20 @@ extension PlayerService {
         self.resumeOnWebRoute()
     }
 
+    private var holdsForPicker: Bool {
+        let awaitsPicker = !self.isAirPlayConnected || self.webSync.pendingAirPlayPicker != nil
+        return self.nativeAirPlay.isConnected && !self.nativeAirPlay.keepsWebOutput && awaitsPicker
+    }
+
+    func requestPlaybackWhileLoading() {
+        if self.nativeAudio == nil, self.holdsForPicker {
+            self.nativeAirPlay.resumesOnWebRoute = true
+        } else {
+            self.binding = self.binding.settingPlayback(true)
+            self.state = .loading
+        }
+    }
+
     private func resumeOnWebRoute() {
         guard case .loaded = self.binding, self.isAirPlayConnected, self.nativeAirPlay.resumesOnWebRoute else { return }
         self.nativeAirPlay.resumesOnWebRoute = false
@@ -157,7 +171,7 @@ extension PlayerService {
     }
 
     private func leavingNativeAirPlay(_ load: MusicWebLoad) -> MusicWebLoad {
-        guard self.nativeAirPlay.isConnected, !self.isAirPlayConnected, !self.nativeAirPlay.keepsWebOutput else { return load }
+        guard self.holdsForPicker else { return load }
         self.nativeAirPlay.resumesOnWebRoute = load.wantsPlayback
         var load = load
         load.wantsPlayback = false
