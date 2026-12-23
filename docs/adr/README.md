@@ -95,3 +95,4 @@ What becomes easier or more difficult because of this change?
 | [0058](0058-experimental-native-audio.md) | Native music playback by default | Accepted |
 | [0059](0059-deep-color-match.md) | Deep Color Match | Accepted |
 | [0060](0060-progressive-blur.md) | Progressive blur with a private filter | Accepted |
+| [0061](0061-sidebar-style.md) | Sidebar style and collapsible sections | Accepted |

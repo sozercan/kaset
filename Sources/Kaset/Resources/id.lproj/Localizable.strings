@@ -85,6 +85,7 @@
 "Close" = "Tutup";
 "Close side panel" = "Tutup panel samping";
 "Closed captions" = "Takarir";
+"Collapsed" = "Diciutkan";
 "Collection" = "Koleksi";
 "Color Match" = "Pencocokan Warna";
 "Colors the background of Home and other browsing pages to match what’s playing" = "Menyesuaikan warna latar Beranda dan halaman penelusuran lainnya dengan konten yang sedang diputar";
@@ -135,6 +136,7 @@
 "Downloading" = "Mengunduh";
 "Drag to reorder" = "Seret untuk mengurutkan ulang";
 "E" = "E";
+"Expanded" = "Diperluas";
 "Gradually blurs content under the page title and behind the player" = "Memburamkan konten secara bertahap di bawah judul halaman dan di belakang pemutar";
 "Home Background" = "Latar Beranda";
 "Not supported by this version of macOS" = "Tidak didukung oleh versi macOS ini";

@@ -91,6 +91,7 @@
 "Close side panel" = "サイドパネルを閉じる";
 "Closed captions" = "クローズドキャプション";
 "Collapse Ask Gemini" = "「Gemini に質問」を折りたたむ";
+"Collapsed" = "折りたたまれています";
 "Collection" = "コレクション";
 "Color Match" = "カラーマッチ";
 "Colors the background of Home and other browsing pages to match what’s playing" = "ホームやその他の閲覧ページの背景色を再生中のコンテンツに合わせます";
@@ -158,6 +159,7 @@
 "Exit Guest Mode" = "ゲストモードを終了";
 "Exit full view" = "フルビューを終了";
 "Expand Ask Gemini" = "「Gemini に質問」を展開";
+"Expanded" = "展開されています";
 "Explain lyrics with AI" = "AI で歌詞を説明";
 "Explicit" = "不適切な表現を含む";
 "Explore" = "探索";

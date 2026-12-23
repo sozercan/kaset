@@ -85,6 +85,7 @@
 "Close" = "Закрити";
 "Close side panel" = "Закрити бічну панель";
 "Closed captions" = "Субтитри";
+"Collapsed" = "Згорнуто";
 "Collection" = "Колекція";
 "Color Match" = "Добір кольору";
 "Colors the background of Home and other browsing pages to match what’s playing" = "Добирає колір тла головної та інших сторінок перегляду відповідно до вмісту, що відтворюється";
@@ -135,6 +136,7 @@
 "Downloading" = "Завантаження";
 "Drag to reorder" = "Перетягніть, щоб змінити порядок";
 "E" = "E";
+"Expanded" = "Розгорнуто";
 "Gradually blurs content under the page title and behind the player" = "Плавно розмиває вміст під заголовком сторінки та за плеєром";
 "Home Background" = "Фон головної сторінки";
 "Not supported by this version of macOS" = "Не підтримується цією версією macOS";

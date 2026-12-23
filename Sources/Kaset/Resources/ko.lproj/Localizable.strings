@@ -85,6 +85,7 @@
 "Close" = "닫기";
 "Close side panel" = "사이드 패널 닫기";
 "Closed captions" = "자막";
+"Collapsed" = "접힘";
 "Collection" = "컬렉션";
 "Color Match" = "색상 맞춤";
 "Colors the background of Home and other browsing pages to match what’s playing" = "홈과 다른 탐색 페이지의 배경색을 재생 중인 콘텐츠에 맞춥니다";
@@ -135,6 +136,7 @@
 "Downloading" = "다운로드 중";
 "Drag to reorder" = "드래그하여 순서 변경";
 "E" = "E";
+"Expanded" = "펼쳐짐";
 "Gradually blurs content under the page title and behind the player" = "페이지 제목 아래와 플레이어 뒤의 콘텐츠를 점차 흐리게 합니다";
 "Home Background" = "홈 배경";
 "Not supported by this version of macOS" = "이 macOS 버전에서는 지원되지 않습니다";

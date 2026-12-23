@@ -7,32 +7,29 @@ struct KasetSidebarRow: View {
     let action: () -> Void
 
     @Environment(\.appearsActive) private var appearsActive
+    @Environment(\.sidebarRowSize) private var rowSize
 
     var body: some View {
+        let metrics = SidebarMetrics(self.rowSize)
         Button(action: self.action) {
-            Label {
-                Text(self.title)
-                    .lineLimit(1)
-                    .fontWeight(self.isSelected ? .semibold : .regular)
-                    .foregroundStyle(.artworkPrimary)
-            } icon: {
+            HStack(spacing: SidebarMetrics.gap) {
                 Image(systemName: self.systemImage)
-                    .foregroundStyle(self.appearsActive ? AnyShapeStyle(.artworkAccent) : AnyShapeStyle(.secondary))
+                    .font(.system(size: metrics.iconSize))
+                    .foregroundStyle(self.appearsActive ? AnyShapeStyle(.artworkAccent) : AnyShapeStyle(.artworkSecondary))
+                    .frame(width: metrics.iconWidth)
+                    .accessibilityHidden(true)
+                Text(self.title)
+                    .font(.system(size: metrics.textSize))
+                    .foregroundStyle(.artworkPrimary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.vertical, 5)
-            .contentShape(Rectangle())
+            .padding(.horizontal, SidebarMetrics.gap)
+            .frame(maxWidth: .infinity, minHeight: metrics.rowHeight, alignment: .leading)
+            .sidebarChrome(isSelected: self.isSelected)
         }
-        .buttonStyle(.plain)
-        .listRowInsets(EdgeInsets(top: 1, leading: 10, bottom: 1, trailing: 10))
-        .listRowBackground(self.selectionBackground)
+        .buttonStyle(SidebarPressStyle())
+        .sidebarListRow()
         .accessibilityAddTraits(self.isSelected ? .isSelected : [])
-    }
-
-    @ViewBuilder
-    private var selectionBackground: some View {
-        if self.isSelected {
-            RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.artwork(.surface, else: .secondary.opacity(0.22))).padding(.horizontal, 8).padding(.vertical, 2)
-        }
     }
 }

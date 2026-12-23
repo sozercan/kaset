@@ -85,6 +85,7 @@
 "Close" = "Закрыть";
 "Close side panel" = "Закрыть боковую панель";
 "Closed captions" = "Субтитры";
+"Collapsed" = "Свёрнуто";
 "Collection" = "Коллекция";
 "Color Match" = "Подбор цвета";
 "Colors the background of Home and other browsing pages to match what’s playing" = "Подбирает цвет фона главной и других страниц просмотра под воспроизводимый контент";
@@ -135,6 +136,7 @@
 "Downloading" = "Загрузка";
 "Drag to reorder" = "Перетащите, чтобы изменить порядок";
 "E" = "E";
+"Expanded" = "Развёрнуто";
 "Gradually blurs content under the page title and behind the player" = "Плавно размывает содержимое под заголовком страницы и за плеером";
 "Home Background" = "Фон главной страницы";
 "Not supported by this version of macOS" = "Не поддерживается этой версией macOS";

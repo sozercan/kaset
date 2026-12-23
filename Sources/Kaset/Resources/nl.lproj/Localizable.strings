@@ -85,6 +85,7 @@
 "Close" = "Sluit";
 "Close side panel" = "Sluit zijpaneel";
 "Closed captions" = "Ondertiteling";
+"Collapsed" = "Samengevouwen";
 "Collection" = "Verzameling";
 "Color Match" = "Kleuren afstemmen";
 "Colors the background of Home and other browsing pages to match what’s playing" = "Past de achtergrondkleur van Start en andere overzichtspagina’s aan de huidige weergave aan";
@@ -135,6 +136,7 @@
 "Downloading" = "Downloaden";
 "Drag to reorder" = "Sleep om opnieuw te ordenen";
 "E" = "E";
+"Expanded" = "Uitgevouwen";
 "Gradually blurs content under the page title and behind the player" = "Vervaagt inhoud geleidelijk onder de paginatitel en achter de speler";
 "Home Background" = "Achtergrond van Home";
 "Not supported by this version of macOS" = "Niet ondersteund door deze versie van macOS";

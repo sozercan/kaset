@@ -16,8 +16,8 @@ struct SidebarProfileView: View {
                 self.loggedOutContent
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+        .padding(.bottom, SidebarMetrics.gap)
+        .sidebarListRow()
     }
 
     @ViewBuilder
@@ -26,38 +26,19 @@ struct SidebarProfileView: View {
             Button {
                 self.showingAccountSwitcher = true
             } label: {
-                HStack(spacing: 10) {
-                    self.avatarView(for: account)
-
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(account.name)
-                            .font(.system(size: 13, weight: .medium))
-                            .lineLimit(1)
-                            .foregroundStyle(.primary)
-
-                        if let handle = account.handle {
-                            Text(handle)
-                                .font(.system(size: 11))
-                                .lineLimit(1)
-                                .foregroundStyle(.artworkSecondary)
-                        }
-                    }
-
-                    Spacer()
-
-                    if self.accountService.hasBrandAccounts || self.authService.state.isLoggedIn {
-                        Image(systemName: "chevron.up.chevron.down")
-                            .font(.system(size: 10, weight: .medium))
-                            .foregroundStyle(.artworkTertiary)
-                    }
+                SidebarProfileLabel(
+                    title: account.name,
+                    subtitle: account.handle,
+                    showsSwitcher: self.accountService.hasBrandAccounts || self.authService.state.isLoggedIn
+                ) { size in
+                    self.avatarView(for: account, size: size)
                 }
-                .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(SidebarPressStyle())
             .accessibilityIdentifier(AccessibilityID.SidebarProfile.profileButton)
             .accessibilityLabel(self.profileAccessibilityLabel(for: account))
             .accessibilityHint(String(localized: "Double-tap to switch accounts or guest mode"))
-            .popover(isPresented: self.$showingAccountSwitcher, arrowEdge: .top) {
+            .popover(isPresented: self.$showingAccountSwitcher, arrowEdge: .bottom) {
                 AccountSwitcherPopover()
                     .environment(self.authService)
                     .environment(self.accountService)
@@ -83,52 +64,33 @@ struct SidebarProfileView: View {
                 self.guestModeLabel(subtitle: String(localized: "Loading account…"))
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SidebarPressStyle())
         .accessibilityIdentifier(failed ? AccessibilityID.SidebarProfile.errorState : AccessibilityID.SidebarProfile.loadingState)
         .accessibilityLabel(failed ? String(localized: "Failed to load accounts") : String(localized: "Loading account"))
         .accessibilityHint(String(localized: "Double-tap to retry loading accounts"))
     }
 
     private var loadingStateView: some View {
-        HStack(spacing: 10) {
-            Circle()
-                .fill(.quaternary)
-                .frame(width: 32, height: 32)
-
-            VStack(alignment: .leading, spacing: 2) {
-                RoundedRectangle(cornerRadius: 2)
-                    .fill(.quaternary)
-                    .frame(width: 80, height: 12)
-
-                RoundedRectangle(cornerRadius: 2)
-                    .fill(.quaternary)
-                    .frame(width: 60, height: 10)
-            }
-
-            Spacer()
+        SidebarProfileLabel(title: "Account name", subtitle: "@handle") { _ in
+            Circle().fill(.quaternary)
         }
+        .redacted(reason: .placeholder)
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(String(localized: "Loading account"))
         .accessibilityIdentifier(AccessibilityID.SidebarProfile.loadingState)
     }
 
     private var errorStateView: some View {
-        HStack(spacing: 10) {
+        SidebarProfileLabel(
+            title: String(localized: "Failed to load"),
+            subtitle: String(localized: "Tap to retry"),
+            wrapsSubtitle: true
+        ) { size in
             Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: 20))
+                .font(.system(size: size * 0.7))
                 .foregroundStyle(.orange)
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(String(localized: "Failed to load"))
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(.primary)
-
-                Text(String(localized: "Tap to retry"))
-                    .font(.system(size: 11))
-                    .foregroundStyle(.artworkSecondary)
-            }
-
-            Spacer()
         }
-        .contentShape(Rectangle())
     }
 
     private var loggedInGuestContent: some View {
@@ -137,10 +99,10 @@ struct SidebarProfileView: View {
         } label: {
             self.guestModeLabel(subtitle: String(localized: "Switch back to your account"))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SidebarPressStyle())
         .accessibilityIdentifier(AccessibilityID.SidebarProfile.profileButton)
         .accessibilityLabel(String(localized: "Guest mode. Switch back to your account."))
-        .popover(isPresented: self.$showingAccountSwitcher, arrowEdge: .top) {
+        .popover(isPresented: self.$showingAccountSwitcher, arrowEdge: .bottom) {
             AccountSwitcherPopover()
                 .environment(self.authService)
                 .environment(self.accountService)
@@ -153,56 +115,43 @@ struct SidebarProfileView: View {
         } label: {
             self.guestModeLabel(subtitle: String(localized: "Sign in for your library"))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SidebarPressStyle())
         .accessibilityIdentifier(AccessibilityID.SidebarProfile.loggedOutState)
         .accessibilityLabel(String(localized: "Guest mode. Sign in for your library."))
     }
 
     private func guestModeLabel(subtitle: String) -> some View {
-        HStack(spacing: 10) {
+        SidebarProfileLabel(title: String(localized: "Guest Mode"), subtitle: subtitle, wrapsSubtitle: true) { _ in
             Image(systemName: "person.crop.circle")
-                .font(.system(size: 24))
-                .foregroundStyle(.artworkTertiary)
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(String(localized: "Guest Mode"))
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(.primary)
-
-                Text(subtitle)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.artworkSecondary)
-            }
-
-            Spacer()
+                .resizable()
+                .scaledToFit()
+                .fontWeight(.light)
+                .foregroundStyle(.artworkSecondary)
         }
-        .contentShape(Rectangle())
     }
 
     @ViewBuilder
-    private func avatarView(for account: UserAccount) -> some View {
+    private func avatarView(for account: UserAccount, size: CGFloat) -> some View {
         if let thumbnailURL = account.thumbnailURL {
-            CachedAsyncImage(url: thumbnailURL, targetSize: CGSize(width: 32, height: 32)) { image in
+            CachedAsyncImage(url: thumbnailURL, targetSize: CGSize(width: size, height: size)) { image in
                 image
                     .resizable()
                     .scaledToFill()
             } placeholder: {
-                self.avatarPlaceholder
+                self.avatarPlaceholder(size: size)
             }
-            .frame(width: 32, height: 32)
             .clipShape(.circle)
         } else {
-            self.avatarPlaceholder
+            self.avatarPlaceholder(size: size)
         }
     }
 
-    private var avatarPlaceholder: some View {
+    private func avatarPlaceholder(size: CGFloat) -> some View {
         Circle()
             .fill(.quaternary)
-            .frame(width: 32, height: 32)
             .overlay {
                 Image(systemName: "person.fill")
-                    .font(.system(size: 14))
+                    .font(.system(size: size / 2))
                     .foregroundStyle(.artworkTertiary)
             }
     }
@@ -216,6 +165,50 @@ struct SidebarProfileView: View {
             label += ". Multiple accounts available."
         }
         return label
+    }
+}
+
+private struct SidebarProfileLabel<Avatar: View>: View {
+    let title: String
+    let subtitle: String?
+    var showsSwitcher = false
+    var wrapsSubtitle = false
+    @ViewBuilder let avatar: (CGFloat) -> Avatar
+
+    @Environment(\.sidebarRowSize) private var rowSize
+    @State private var isHovering = false
+
+    var body: some View {
+        let metrics = SidebarMetrics(self.rowSize)
+        let subtitleSize = max(metrics.textSize - 2, 10)
+        let avatarSize = metrics.textSize + subtitleSize + 7
+        HStack(spacing: 10) {
+            self.avatar(avatarSize)
+                .frame(width: avatarSize, height: avatarSize)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(self.title)
+                    .font(.system(size: metrics.textSize, weight: .medium))
+                    .foregroundStyle(.artworkPrimary)
+                if let subtitle {
+                    Text(subtitle)
+                        .font(.system(size: subtitleSize))
+                        .foregroundStyle(.sidebarCaption)
+                        .lineLimit(self.wrapsSubtitle ? 2 : 1)
+                }
+            }
+            .lineLimit(1)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if self.showsSwitcher {
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(self.isHovering ? .artworkPrimary : .artworkTertiary)
+                    .accessibilityHidden(true)
+            }
+        }
+        .padding(.horizontal, SidebarMetrics.gap + 2)
+        .contentShape(Rectangle())
+        .onHover { self.isHovering = $0 }
     }
 }
 

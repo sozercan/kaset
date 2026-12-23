@@ -1287,10 +1287,12 @@ Clean, minimal sidebar with only functional navigation:
 - Only show items that have implemented functionality
 - Remove placeholder items (Artists, Albums, Songs, Liked Songs, etc.)
 - Use standard SwiftUI `List` with `.listStyle(.sidebar)` as the column root
-- Apply `compatTranslucentSidebar()`: on macOS 26 it hides the list's opaque
+- Apply `sidebarSurface()`, which calls `compatTranslucentSidebar()`: on macOS 26 it hides the list's opaque
   background so the floating Liquid Glass shows through and detail content
   slides under it; on legacy macOS 15 it falls back to an `.ultraThinMaterial`
   frosted panel (ADR-0021)
+- Build rows with `KasetSidebarRow` and sections with `CollapsibleSidebarSection`,
+  which keep the list semantics and share the style between both sources (ADR-0061)
 
 ### Persistent UI Elements
 

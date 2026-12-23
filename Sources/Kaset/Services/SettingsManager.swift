@@ -16,6 +16,7 @@ final class SettingsManager {
         case showYouTubeControlsOnVideo, swipeToGoBackEnabled, hiddenPlayerBarControls, hiddenYouTubePlayerBarControls
         case deepColorMatchEnabled, matchesHomeBackground, animatesBackground, backgroundStyle, progressiveBlurEnabled
         case useLegacyMacOS15UI, transitionStyle, crossfadeSeconds
+        case collapsedSidebarSections
 
         var name: String {
             self == .useLegacyMacOS15UI ? "settings.debug.\(rawValue)" : "settings.\(rawValue)"
@@ -94,6 +95,10 @@ final class SettingsManager {
 
     var hiddenYouTubePlayerBarControls: Set<YouTubePlayerBarControl> {
         didSet { self.save(self.hiddenYouTubePlayerBarControls.map(\.rawValue).sorted(), .hiddenYouTubePlayerBarControls) }
+    }
+
+    var collapsedSidebarSections: Set<SidebarSection> {
+        didSet { self.save(self.collapsedSidebarSections.map(\.rawValue).sorted(), .collapsedSidebarSections) }
     }
 
     private var enabledServices: [String: Bool] {
@@ -233,6 +238,7 @@ final class SettingsManager {
         self.swipeToGoBackEnabled = load.value(.swipeToGoBackEnabled, true)
         self.hiddenPlayerBarControls = load.set(.hiddenPlayerBarControls)
         self.hiddenYouTubePlayerBarControls = load.set(.hiddenYouTubePlayerBarControls)
+        self.collapsedSidebarSections = load.set(.collapsedSidebarSections)
         self.enabledServices = load.enabledServices()
         self.backgroundStyle = load.backgroundStyle()
         self.deepColorMatchEnabled = load.value(.deepColorMatchEnabled, false)

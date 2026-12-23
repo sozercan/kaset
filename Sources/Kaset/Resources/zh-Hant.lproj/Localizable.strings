@@ -92,6 +92,7 @@
 "Close side panel" = "關閉側邊面板";
 "Closed captions" = "字幕";
 "Collapse Ask Gemini" = "收合詢問 Gemini";
+"Collapsed" = "已收合";
 "Collection" = "我的內容";
 "Color Match" = "顏色配對";
 "Colors the background of Home and other browsing pages to match what’s playing" = "依照播放中的內容調整首頁和其他瀏覽頁面的背景顏色";
@@ -159,6 +160,7 @@
 "Exit Guest Mode" = "結束訪客模式";
 "Exit full view" = "結束全螢幕檢視";
 "Expand Ask Gemini" = "展開詢問 Gemini";
+"Expanded" = "已展開";
 "Explain lyrics with AI" = "用 AI 解讀歌詞";
 "Explicit" = "限制級";
 "Explore" = "探索";
