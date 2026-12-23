@@ -123,7 +123,7 @@ struct SimplePlaylistDetailView: View {
                 )
             }
         }
-        .onAppear { self.viewModel.loadMoreIfNeeded(appearingAt: index) }
+        .onAppear { self.viewModel.loadMoreIfNeeded(appearingAt: index, of: tracks.count) }
     }
 
     private func play(_ index: Int, in tracks: [Song]) {
