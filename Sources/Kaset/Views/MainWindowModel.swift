@@ -27,6 +27,9 @@ final class MainWindowModel {
         didSet {
             if oldValue != self.musicRoute {
                 self.musicPath = NavigationPath()
+                if case let .item(item) = self.musicRoute {
+                    SettingsManager.shared.lastUsedPage = item
+                }
             }
         }
     }
