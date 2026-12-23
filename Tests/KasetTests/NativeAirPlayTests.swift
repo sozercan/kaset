@@ -302,7 +302,7 @@ extension NativeAirPlayTests {
         if pauses {
             self.player.transport.pause()
         }
-        self.player.showAirPlayPicker(at: nil)
+        self.player.showAirPlayPicker(from: NSView())
         #expect(self.harness.web.loads.count == 2)
         #expect(self.harness.web.loads.last?.wantsPlayback == false)
         self.harness.confirm(playing: false)
