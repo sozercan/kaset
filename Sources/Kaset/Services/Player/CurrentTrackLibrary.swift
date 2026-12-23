@@ -97,13 +97,14 @@ final class CurrentTrackLibrary {
             let prior = self.confirmed[key]
             let fetched = try await client.getSong(videoId: song.videoId)
             guard principal == self.principal else { throw CancellationError() }
-            if fetched.library?.isSaved != true || prior?.isSaved == false {
-                guard let token = fetched.library?.tokens?.add ?? prior?.tokens?.add else {
+            let known = fetched.library ?? self.latestMutation[key]?.revert
+            if known?.isSaved != true || prior?.isSaved == false {
+                guard let token = known?.tokens?.add ?? prior?.tokens?.add else {
                     throw YTMusicError.parseError(message: "Song library token is unavailable")
                 }
                 try await client.editSongLibraryStatus(feedbackTokens: [token])
             }
-            return SongLibraryState(isSaved: true, tokens: fetched.library?.tokens ?? prior?.tokens)
+            return SongLibraryState(isSaved: true, tokens: known?.tokens ?? prior?.tokens)
         }
     }
 
