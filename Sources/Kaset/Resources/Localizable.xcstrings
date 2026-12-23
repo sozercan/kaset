@@ -80664,7 +80664,9 @@
     "Open Kaset": {},
     "Quit Kaset": {},
     "Show Menu Bar Player": {},
-    "Show playback controls in the macOS menu bar": {}
+    "Show playback controls in the macOS menu bar": {},
+    "Previous video": {},
+    "Next video": {}
   },
   "version": "1.1"
 }
