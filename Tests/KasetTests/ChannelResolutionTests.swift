@@ -6,18 +6,19 @@ import Testing
 @MainActor
 struct ChannelResolutionTests {
     @MainActor
-    private struct Services {
+    struct Services {
         let harness = PlayerHarness()
         let auth: AuthService
         let accounts: AccountService
         let video: YouTubePlayerService
 
-        init(retry: RetrySchedule) async {
+        init(retry: RetrySchedule, sapisid: String = "mock-first", defaults: UserDefaults? = nil) async {
             let webKit = MockWebKitManager()
-            webKit.sapisidValue = "mock-first"
+            webKit.sapisidValue = sapisid
             self.auth = AuthService(webKitManager: webKit)
             self.accounts = AccountService(
-                ytMusicClient: self.harness.client, authService: self.auth, webKitManager: webKit, retry: retry
+                ytMusicClient: self.harness.client, authService: self.auth, webKitManager: webKit,
+                favoritesOwnerDefaults: defaults, retry: retry
             )
             self.video = YouTubePlayerService(playbackController: MockYouTubeWatchPlaybackController())
             AppServices.bindPlayback(auth: self.auth, accounts: self.accounts, player: self.harness.player, youtubePlayer: self.video)
@@ -34,7 +35,7 @@ struct ChannelResolutionTests {
         }
     }
 
-    private static func withServices(retry: RetrySchedule? = nil, perform: (Services) async throws -> Void) async throws {
+    static func withServices(retry: RetrySchedule? = nil, perform: (Services) async throws -> Void) async throws {
         let saved = UserDefaults.standard.string(forKey: "selectedBrandId")
         UserDefaults.standard.removeObject(forKey: "selectedBrandId")
         let services = await Services(retry: retry ?? RetrySchedule(initialDelay: .seconds(600), maximumDelay: .seconds(600)))

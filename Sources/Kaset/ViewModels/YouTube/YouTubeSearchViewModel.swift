@@ -17,7 +17,6 @@ final class YouTubeSearchViewModel {
 
     private(set) var loadingState: LoadingState = .idle
     private(set) var results: YouTubeSearchResponse = .empty
-    private(set) var recentSearches: [String]
     private(set) var accountSearchHistory: [String] = []
     private(set) var isLoadingAccountSearchHistory = false
     private(set) var searchHistoryFailure: UUID?
@@ -44,10 +43,13 @@ final class YouTubeSearchViewModel {
     let client: any YouTubeClientProtocol
     private let historyStore: YouTubeSearchHistoryStore
 
-    init(client: any YouTubeClientProtocol, historyStore: YouTubeSearchHistoryStore = YouTubeSearchHistoryStore()) {
+    init(client: any YouTubeClientProtocol, historyStore: YouTubeSearchHistoryStore = .shared) {
         self.client = client
         self.historyStore = historyStore
-        self.recentSearches = historyStore.entries
+    }
+
+    var recentSearches: [String] {
+        self.historyStore.entries
     }
 
     var visibleRecentSearches: [String] {
@@ -71,7 +73,6 @@ final class YouTubeSearchViewModel {
             return
         }
         self.historyStore.record(context.query)
-        self.recentSearches = self.historyStore.entries
         self.historyLoadedAt = nil
         await self.start(context).value
     }
@@ -110,12 +111,10 @@ final class YouTubeSearchViewModel {
 
     func removeRecentSearch(_ entry: String) {
         self.historyStore.remove(entry)
-        self.recentSearches = self.historyStore.entries
     }
 
     func clearRecentSearches() {
         self.historyStore.clear()
-        self.recentSearches = []
     }
 
     @discardableResult

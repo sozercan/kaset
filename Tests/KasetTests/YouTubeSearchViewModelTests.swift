@@ -10,7 +10,9 @@ struct YouTubeSearchViewModelTests {
 
     init() throws {
         let defaults = try #require(UserDefaults(suiteName: "youtube-search-\(UUID().uuidString)"))
-        self.viewModel = YouTubeSearchViewModel(client: self.client, historyStore: YouTubeSearchHistoryStore(defaults: defaults))
+        let store = YouTubeSearchHistoryStore(defaults: defaults)
+        store.activate(.guest, adoptsUnowned: false)
+        self.viewModel = YouTubeSearchViewModel(client: self.client, historyStore: store)
     }
 
     @Test("Search records the query, loads results, and pages without duplicate videos")

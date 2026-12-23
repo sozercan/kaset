@@ -75,6 +75,7 @@ struct AccountScopes {
     private var ownerID: String?
     private var verifiedOwnerID: String?
     private(set) var provenOwnerID: String?
+    private(set) var unownedLocalData = UnownedLocalData()
     private var ownerIDByAlias: [String: String] = [:]
     private var accountIDsByOwner: [String: Set<String>] = [:]
     private var emailAliasIDs: Set<String> = []
@@ -98,6 +99,9 @@ struct AccountScopes {
             defaults.set(data, forKey: Self.defaultsKey)
             break
         }
+        self.unownedLocalData = .recorded(
+            in: defaults, ownerIDs: Set(self.ownerIDByAlias.values.filter(self.hasEmailAlias)), hadLogin: !self.ownerIDByAlias.isEmpty
+        )
         self.resumePendingFinalizations()
     }
 

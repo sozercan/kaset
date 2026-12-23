@@ -9,6 +9,7 @@ struct AccountSelection {
     }
 
     private static let savedAccountKey = "selectedBrandId"
+    private static let lastAccountKey = "localData.lastAccountID"
 
     private var snapshot = Snapshot.unresolved
     private var scopes: AccountScopes
@@ -76,6 +77,36 @@ struct AccountSelection {
             let channelID = principal.channel?.id
             FavoritesManager.shared.setActiveAccountScopeID(channelID == nil ? nil : self.currentFavoritesScopeID, legacyAccountID: channelID)
         }
+        self.activateLocalData(for: auth)
+    }
+
+    private func activateLocalData(for auth: AuthService) {
+        let owner = self.localDataOwner(for: auth)
+        let unowned = self.scopes.unownedLocalData
+        let adopts = switch owner {
+        case .unknown: false
+        case .guest: unowned.belongsToGuest && auth.sapisid == nil
+        case .channel: auth.principal.channel?.ownerID.map(unowned.belongsToUser) ?? false
+        }
+        SidebarPinnedItemsManager.shared.activate(owner, adoptsUnowned: adopts && owner != .guest)
+        YouTubeSearchHistoryStore.shared.activate(owner, adoptsUnowned: adopts)
+        if let accountID = auth.principal.channel?.id {
+            UserDefaults.standard.set(accountID, forKey: Self.lastAccountKey)
+        }
+    }
+
+    private func localDataOwner(for auth: AuthService) -> LocalDataOwner {
+        switch auth.settled {
+        case .initializing, .signingIn, .restoreUnavailable, .cleanupRequired(reauth: true), .signedOut(reauth: true):
+            return .unknown
+        case .cleanupRequired, .signedOut, .signedIn(_, guest: true):
+            return .guest
+        case let .signedIn(sapisid, _):
+            let accountID = self.currentAccount?.id ?? UserDefaults.standard.string(forKey: Self.lastAccountKey)
+            let ownerID = self.currentAccount == nil ? self.ownerID(signedInWith: sapisid) : self.ownerID
+            guard let accountID, let ownerID else { return .unknown }
+            return .channel(FavoritesManager.accountScopeID(ownerID: ownerID, accountID: accountID))
+        }
     }
 
     private var published: ChannelSelection {
@@ -92,6 +123,7 @@ struct AccountSelection {
 
     static func forgetSavedAccount() {
         UserDefaults.standard.removeObject(forKey: self.savedAccountKey)
+        UserDefaults.standard.removeObject(forKey: self.lastAccountKey)
     }
 
     func preferredAccount(in response: AccountsListResponse, verifiedID: String? = nil) -> UserAccount? {
