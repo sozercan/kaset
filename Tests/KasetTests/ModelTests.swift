@@ -13,19 +13,12 @@ struct ModelTests {
         #expect(Set([Artist(id: "A1", name: "Artist"), Artist(id: "A1", name: "Artist")]).count == 1)
     }
 
-    @Test("Album and playlist IDs are detected from their prefixes", arguments: [("OLAK5uy_abc", true), ("MPREb_xyz123", true), ("PLtest123", false)])
-    func playlistIsAlbum(id: String, expected: Bool) {
-        let playlist = Playlist(id: id, title: "Title", description: nil, thumbnailURL: nil, trackCount: 10)
-        #expect(playlist.isAlbum == expected)
-        #expect(PlaylistDetail(playlist: playlist, tracks: []).isAlbum == expected)
-    }
-
     @Test("Track counts read as songs and are empty when unknown", arguments: [(Int?.some(1), "1 song"), (25, "25 songs"), (nil, "")])
     func playlistTrackCountDisplay(count: Int?, expected: String) {
         #expect(Playlist(id: "PL1", title: "Playlist", description: nil, thumbnailURL: nil, trackCount: count).trackCountDisplay == expected)
     }
 
-    @Test("PlaylistDetail exposes its playlist and falls back to the loaded track count")
+    @Test("A collection detail exposes its playlist and falls back to the loaded track count")
     func playlistDetail() {
         let playlist = Playlist(
             id: "PL123",
@@ -36,14 +29,11 @@ struct ModelTests {
             author: Artist.inline(name: "Test Author", namespace: "playlist-author")
         )
         let songs = (1 ... 2).map { Song(id: "\($0)", title: "Song \($0)", artists: [], videoId: "v\($0)") }
-        let detail = PlaylistDetail(playlist: playlist, tracks: songs, duration: "6:20", libraryTargetId: "VLPL123")
-        #expect(detail.id == "PL123")
-        #expect(detail.title == "Test Playlist")
-        #expect(detail.description == "A description")
-        #expect(detail.author?.name == "Test Author")
+        let detail = TrackCollectionDetail(playlist: playlist, tracks: songs, duration: "6:20")
+        #expect(detail.collection.id == .playlist("PL123"))
+        #expect(detail.collection.title == "Test Playlist")
+        #expect(detail.collection.artists.map(\.name) == ["Test Author"])
         #expect(detail.duration == "6:20")
-        #expect(detail.libraryTargetId == "VLPL123")
-        #expect(detail.resolvedTrackCount == 2)
         #expect(detail.trackCountDisplay == "2 songs")
     }
 

@@ -2,7 +2,7 @@ import SwiftUI
 
 enum HomeSectionsKind {
     case feed(MusicFeedRoot)
-    case moodCategory(title: String)
+    case link(title: String)
 
     struct EmptyState {
         let title: LocalizedStringKey
@@ -17,7 +17,7 @@ enum HomeSectionsKind {
         case .feed(.charts): String(localized: "Loading charts...")
         case .feed(.moodsAndGenres): String(localized: "Loading moods & genres...")
         case .feed(.newReleases): String(localized: "Loading new releases...")
-        case let .moodCategory(title): String(localized: "Loading \(title)...")
+        case let .link(title): String(localized: "Loading \(title)...")
         }
     }
 
@@ -25,7 +25,7 @@ enum HomeSectionsKind {
         switch self {
         case .feed(.moodsAndGenres):
             EmptyState(title: "No Moods & Genres Available", systemImage: "guitars", description: String(localized: "Content may not be available in your region."))
-        case .moodCategory:
+        case .link:
             EmptyState(title: "No Content Available", systemImage: "music.note", description: String(localized: "No songs or playlists found in this category."))
         case .feed:
             nil
@@ -48,18 +48,10 @@ enum HomeSectionsKind {
         }
     }
 
-    var hasContextMenu: Bool {
-        if case .feed(.moodsAndGenres) = self {
-            false
-        } else {
-            true
-        }
-    }
-
     var scrollViewIdentifier: String {
         switch self {
         case let .feed(root): root.scrollViewIdentifier
-        case .moodCategory: "moodCategoryView.scrollView"
+        case .link: "moodCategoryView.scrollView"
         }
     }
 }
@@ -113,7 +105,7 @@ struct HomeSectionsPage: View {
 
     @ViewBuilder
     private var footer: some View {
-        if self.kind.isRoot, self.viewModel.hasMore || self.viewModel.loadingState == .loadingMore {
+        if self.viewModel.hasMore || self.viewModel.loadingState == .loadingMore {
             LoadMoreFooter(
                 isLoading: self.viewModel.loadingState == .loadingMore,
                 title: "Load More",
@@ -141,12 +133,12 @@ struct HomeSectionsPage: View {
         return HomeItemShelfActions(
             activate: self.activate,
             playPlaylist: { item in
-                guard case let .playlist(playlist) = item, SongActionsHelper.canQuickPlayPlaylist(playlist) else { return nil }
+                guard case let .playlist(playlist) = item else { return nil }
                 return { SongActionsHelper.playPlaylist(playlist, client: client, playerService: playerService) }
             },
-            contextMenu: self.kind.hasContextMenu ? { item in
-                AnyView(HomeSectionItemContextMenu(item: item, client: client, play: { self.activate(item) }, navigate: self.navigate))
-            } : nil
+            contextMenu: { item in
+                ContextMenuItem(item).map { AnyView(ItemContextMenu(item: $0, client: client, play: { self.activate(item) }, navigate: self.navigate)) }
+            }
         )
     }
 
@@ -155,11 +147,13 @@ struct HomeSectionsPage: View {
         case let .song(song):
             Task { await self.playerService.playWithRadio(song: song) }
         case let .playlist(playlist):
-            self.navigate(playlist)
+            self.navigate(.playlist(playlist))
         case let .album(album):
-            self.navigate(album.detailPlaylist())
+            self.navigate(.album(album))
         case let .artist(artist):
-            self.navigate(artist)
+            self.navigate(.artist(artist))
+        case let .link(link):
+            self.navigate(.link(link))
         }
     }
 

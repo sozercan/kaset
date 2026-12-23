@@ -78,13 +78,13 @@ struct ExtensionAndLoginReadinessTests {
         let dup1 = Song(id: "s1", title: "Dup", artists: [], videoId: "vid-dup", playlistSetVideoId: "set-1")
         let dup2 = Song(id: "s2", title: "Dup", artists: [], videoId: "vid-dup", playlistSetVideoId: "set-2")
         let other = Song(id: "s3", title: "Other", artists: [], videoId: "vid-other", playlistSetVideoId: "set-3")
-        client.playlistDetails[playlist.id] = PlaylistDetail(
+        client.playlistDetails[playlist.id] = TrackCollectionDetail(
             playlist: playlist,
             tracks: [dup1, dup2, other],
             duration: nil
         )
 
-        let viewModel = PlaylistDetailViewModel(playlist: playlist, client: client)
+        let viewModel = PlaylistDetailViewModel(collection: .playlist(playlist), client: client)
         await viewModel.load()
         return viewModel
     }

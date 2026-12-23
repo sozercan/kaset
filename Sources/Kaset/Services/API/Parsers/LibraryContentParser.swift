@@ -27,7 +27,7 @@ enum LibraryContentParser {
         let albums: [Album]
         let artists: [Artist]
         let podcastShows: [PodcastShow]
-        let uploadedSongsPlaylist: Playlist?
+        let uploadedSongs: UploadedSongs?
         let albumsSource: LibraryAlbumsSource
         let artistsSource: LibraryArtistsSource
         let accountScope: String?
@@ -37,7 +37,7 @@ enum LibraryContentParser {
             albums: [Album] = [],
             artists: [Artist],
             podcastShows: [PodcastShow],
-            uploadedSongsPlaylist: Playlist? = nil,
+            uploadedSongs: UploadedSongs? = nil,
             albumsSource: LibraryAlbumsSource = .dedicated,
             artistsSource: LibraryArtistsSource = .dedicated,
             accountScope: String? = nil
@@ -46,7 +46,7 @@ enum LibraryContentParser {
             self.albums = albums
             self.artists = artists
             self.podcastShows = podcastShows
-            self.uploadedSongsPlaylist = uploadedSongsPlaylist
+            self.uploadedSongs = uploadedSongs
             self.albumsSource = albumsSource
             self.artistsSource = artistsSource
             self.accountScope = accountScope
@@ -108,17 +108,11 @@ enum LibraryContentParser {
         return match.flatMap { Self.albumPage($0.0, itemsKey: $0.1) } ?? LibraryAlbumsPage(albums: [], nextPages: [], isRecognized: false)
     }
 
-    static func parseUploadedSongsPlaylist(_ json: JSON) -> Playlist? {
-        let detail = PlaylistParser.parsePlaylistWithContinuation(json, playlistId: Playlist.uploadedSongsBrowseID).detail
-        guard !detail.tracks.isEmpty || (detail.trackCount ?? 0) > 0 else { return nil }
-        return Playlist(
-            id: Playlist.uploadedSongsBrowseID,
-            title: detail.title == "Unknown Playlist" ? "Uploaded Songs" : detail.title,
-            description: nil,
-            thumbnailURL: detail.thumbnailURL ?? detail.tracks.first?.thumbnailURL,
-            trackCount: max(detail.trackCount ?? 0, detail.tracks.count),
-            author: Artist.inline(name: "Uploads", namespace: "library-upload")
-        )
+    static func parseUploadedSongs(_ json: JSON) -> UploadedSongs? {
+        let detail = PlaylistParser.parse(json, id: .uploads).detail
+        guard case var .uploads(uploads) = detail.collection, uploads.trackCount != 0 else { return nil }
+        uploads.thumbnailURL = uploads.thumbnailURL ?? detail.tracks.first?.thumbnailURL
+        return uploads
     }
 
     private static func albumPage(_ container: JSON, itemsKey: String) -> LibraryAlbumsPage? {

@@ -6,8 +6,8 @@ import Testing
 struct PlaylistParserTests {
     private typealias Make = InnerTubeFixtures
 
-    private func detail(_ json: JSON, id: String = "VL123") -> PlaylistDetail {
-        PlaylistParser.parsePlaylistWithContinuation(json, playlistId: id).detail
+    private func detail(_ json: JSON, id: TrackCollectionID = .playlist("VL123")) -> TrackCollectionDetail {
+        PlaylistParser.parse(json, id: id).detail
     }
 
     private func page(title: String = "Title", subtitle: String? = nil, rows: [JSON], extra: [String: JSON] = [:]) -> JSON {
@@ -25,39 +25,40 @@ struct PlaylistParserTests {
     @Test
     func parsesFixtureHeaderAndTracks() throws {
         let detail = try self.detail(TestFixtures.json("playlist_detail"))
-        #expect(detail.id == "VL123")
-        #expect(detail.title == "Test Playlist")
-        #expect(detail.description == "A great playlist for testing")
-        #expect(detail.author?.name == "Test User")
+        let playlist = try #require(detail.collection.playlist)
+        #expect(playlist.id == "VL123")
+        #expect(playlist.title == "Test Playlist")
+        #expect(playlist.description == "A great playlist for testing")
+        #expect(playlist.author?.name == "Test User")
         #expect(detail.tracks.first?.videoId == "playlist-track-1")
         #expect(detail.tracks.first?.title == "Playlist Track 1")
     }
 
     @Test
     func emptyResponseFallsBackToUnknownPlaylist() {
-        let detail = self.detail([:], id: "VL789")
-        #expect(detail.id == "VL789")
-        #expect(detail.title == "Unknown Playlist")
+        let detail = self.detail([:], id: .playlist("VL789"))
+        #expect(detail.collection.id == .playlist("VL789"))
+        #expect(detail.collection.title == "Unknown Playlist")
         #expect(detail.tracks.isEmpty)
     }
 
-    @Test(arguments: [("MPRE12345", true), ("VL12345", false), ("OLAK12345", true), ("RDCLAK", false)])
-    func albumDetectionUsesIdPrefix(id: String, isAlbum: Bool) {
-        #expect(self.detail(self.page(rows: self.rows(1)), id: id).isAlbum == isAlbum)
+    @Test(arguments: [TrackCollectionID.album("MPRE12345"), .album("OLAK12345"), .playlist("VL12345"), .playlist("RDCLAK"), .uploads])
+    func pageKeepsTheRequestedCollectionKind(id: TrackCollectionID) {
+        #expect(self.detail(self.page(rows: self.rows(1)), id: id).collection.id == id)
     }
 
     @Test
-    func albumUsesSecondSubtitleArtist() {
+    func albumUsesSecondSubtitleArtist() throws {
         let header: JSON = ["musicDetailHeaderRenderer": [
             "title": Make.runs("Album Title"),
             "subtitle": Make.runs("Album"),
             "secondSubtitle": ["runs": [Make.browseRun("Album Artist", id: "UCALBUMARTIST"), ["text": " • "], ["text": "1 song"]]],
         ]]
-        let detail = self.detail(Make.browsePage(header: header, sections: [Make.shelf(self.rows(1))]), id: "MPRE-album")
-        #expect(detail.isAlbum)
-        #expect(detail.author?.name == "Album Artist")
-        #expect(detail.author?.id == "UCALBUMARTIST")
-        #expect(detail.trackCount == 1)
+        let detail = self.detail(Make.browsePage(header: header, sections: [Make.shelf(self.rows(1))]), id: .album("MPRE-album"))
+        let album = try #require(detail.collection.album)
+        #expect(album.artists.map(\.name) == ["Album Artist"])
+        #expect(album.artists.map(\.id) == ["UCALBUMARTIST"])
+        #expect(album.trackCount == 1)
     }
 
     @Test
@@ -65,12 +66,12 @@ struct PlaylistParserTests {
         let button: JSON = ["musicPlayButtonRenderer": ["playNavigationEndpoint": ["watchPlaylistEndpoint": ["playlistId": "OLAK-library-target"]]]]
         let related: [String: JSON] = ["relatedAlbum": ["playlistId": "OLAK-unrelated-target"]]
         let withHeader = self.page(rows: self.rows(1), extra: related.merging(["albumHeader": ["musicResponsiveHeaderRenderer": ["buttons": [button]]]]) { $1 })
-        #expect(self.detail(withHeader, id: "MPRE-album").libraryTargetId == "OLAK-library-target")
-        #expect(self.detail(self.page(rows: self.rows(1), extra: related), id: "MPRE-album").libraryTargetId == nil)
+        #expect(self.detail(withHeader, id: .album("MPRE-album")).collection.album?.libraryTargetId == "OLAK-library-target")
+        #expect(self.detail(self.page(rows: self.rows(1), extra: related), id: .album("MPRE-album")).collection.album?.libraryTargetId == nil)
     }
 
     @Test
-    func responsiveAlbumUsesStraplineArtistAndDuration() {
+    func responsiveAlbumUsesStraplineArtistAndDuration() throws {
         let header: JSON = ["musicResponsiveHeaderRenderer": [
             "title": Make.runs("2AM"),
             "subtitle": Make.runs("Album", " • ", "2026"),
@@ -82,10 +83,10 @@ struct PlaylistParserTests {
             "tabs": Make.sectionList([header])["tabs"],
             "secondaryContents": ["sectionListRenderer": ["contents": [Make.shelf([row], key: "musicPlaylistShelfRenderer")]]],
         ]]]
-        let detail = self.detail(json, id: "MPRE-test-album")
-        #expect(detail.isAlbum)
-        #expect(detail.author?.name == "Test Artist")
-        #expect(detail.author?.id == "UCTESTARTIST")
+        let detail = self.detail(json, id: .album("MPRE-test-album"))
+        let album = try #require(detail.collection.album)
+        #expect(album.artists.map(\.name) == ["Test Artist"])
+        #expect(album.artists.map(\.id) == ["UCTESTARTIST"])
         #expect(detail.duration == "2 minutes, 42 seconds")
         #expect(detail.tracks.first?.artists.isEmpty == true)
     }
@@ -94,8 +95,8 @@ struct PlaylistParserTests {
     func deleteEligibilityRequiresDeleteAction() {
         let item: JSON = ["menuNavigationItemRenderer": ["navigationEndpoint": ["urlEndpoint": ["url": "https://music.youtube.com/playlist/delete?list=VL-owned"]]]]
         let owned = self.page(rows: self.rows(1), extra: ["actions": ["menuRenderer": ["items": [item]]]])
-        #expect(self.detail(owned, id: "VL-owned").canDelete)
-        #expect(!self.detail(self.page(rows: self.rows(1)), id: "VL-saved").canDelete)
+        #expect(self.detail(owned, id: .playlist("VL-owned")).collection.canDelete)
+        #expect(!self.detail(self.page(rows: self.rows(1)), id: .playlist("VL-saved")).collection.canDelete)
     }
 
     @Test
@@ -105,7 +106,7 @@ struct PlaylistParserTests {
     }
 
     @Test
-    func uploadedSongsBecomeVirtualPlaylist() {
+    func uploadedSongsAreTheirOwnCollection() {
         let row = { (id: String, title: String, artist: String) in
             Make.row(id, title, columns: [Make.runs(artist, " • ", "Uploaded Album")])
         }
@@ -114,11 +115,10 @@ struct PlaylistParserTests {
             row("upload-video-2", "Uploaded Track 2", "Another Uploaded Artist"),
             Make.continuationItem("uploaded-next-page"),
         ])])
-        let playlist = LibraryContentParser.parseUploadedSongsPlaylist(json)
-        let response = PlaylistParser.parsePlaylistWithContinuation(json, playlistId: Playlist.uploadedSongsBrowseID)
-        #expect(playlist?.id == Playlist.uploadedSongsBrowseID)
-        #expect(playlist?.title == "Uploaded Songs")
-        #expect(playlist?.trackCount == 2)
+        let uploads = LibraryContentParser.parseUploadedSongs(json)
+        let response = PlaylistParser.parse(json, id: .uploads)
+        #expect(uploads?.trackCount == 2)
+        #expect(response.detail.collection.id == .uploads)
         #expect(response.detail.tracks.map(\.artistsDisplay) == ["Uploaded Artist", "Another Uploaded Artist"])
         #expect(response.continuationToken == "uploaded-next-page")
     }
@@ -131,7 +131,7 @@ struct PlaylistParserTests {
         ])
         let detail = self.detail(json)
         #expect(detail.tracks.map(\.videoId) == ["actual-video"])
-        #expect(detail.trackCount == 1)
+        #expect(detail.collection.trackCount == 1)
     }
 
     @Test
@@ -160,15 +160,14 @@ struct PlaylistParserTests {
             "tabs": Make.sectionList([header])["tabs"],
             "secondaryContents": ["sectionListRenderer": ["contents": [shelf]]],
         ]]]
-        let response = PlaylistParser.parsePlaylistWithContinuation(json, playlistId: "VL-big-playlist")
-        #expect(response.detail.title == "Best Video Game Music")
-        #expect(response.detail.author?.name == "Owner")
-        #expect(response.detail.author?.id == "UC-owner")
-        #expect(response.detail.trackCount == 2429)
+        let response = PlaylistParser.parse(json, id: .playlist("VL-big-playlist"))
+        #expect(response.detail.collection.title == "Best Video Game Music")
+        #expect(response.detail.collection.playlist?.author?.name == "Owner")
+        #expect(response.detail.collection.playlist?.author?.id == "UC-owner")
+        #expect(response.detail.collection.trackCount == 2429)
         #expect(response.detail.duration == "135+ hours")
         #expect(response.detail.tracks.count == 100)
         #expect(response.continuationToken == "next_page_token_123")
-        #expect(response.hasMore)
     }
 
     @Test(arguments: [true, false])
@@ -177,7 +176,6 @@ struct PlaylistParserTests {
         let json: JSON = ["onResponseReceivedActions": [["appendContinuationItemsAction": ["continuationItems": .array(items)]]]]
         let response = PlaylistParser.parsePlaylistContinuation(json)
         #expect(response.tracks.map(\.videoId) == ["video0", "video1", "video2"])
-        #expect(response.hasMore == hasNext)
         #expect(response.continuationToken == (hasNext ? "next" : nil))
     }
 }

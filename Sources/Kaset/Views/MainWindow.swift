@@ -60,7 +60,6 @@ struct MainWindow: View {
         }
         .frame(minWidth: MainWindowLayout.minimumWidth, minHeight: MainWindowLayout.minimumHeight)
         .deepColorScope(.window(self.settings.appSource))
-        .environment(\.sidebarNavigationReselectGenerations, self.$model.reselectGenerations)
         .task(id: self.accountResolutionGate) {
             self.failOpenIdentity = nil
             guard let identity = self.accountResolutionGate else { return }
@@ -231,9 +230,7 @@ struct MainWindow: View {
                     client: self.model.services.client,
                     playerService: self.player,
                     isPresented: self.$model.isCommandBarPresented,
-                    navigationSelection: self.$model.selectedItem,
-                    searchFocusTrigger: self.$model.searchFocusTrigger,
-                    sidebarNavigationReselectGenerations: self.$model.reselectGenerations,
+                    openSearch: self.model.activateSearch,
                     searchViewModel: self.model.pages.search
                 )
                 .transition(.opacity.combined(with: .scale(scale: 0.95)))

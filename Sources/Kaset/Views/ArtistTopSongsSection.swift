@@ -33,14 +33,14 @@ struct ArtistTopSongsSection: View {
                 .fontWeight(.bold)
             Spacer()
             if self.viewModel.hasMoreSongs {
-                NavigationLink(value: TopSongsDestination(
+                NavigationLink(value: MusicDestination.topSongs(TopSongsDestination(
                     artistId: self.detail.id,
                     artistName: self.detail.name,
                     title: self.title,
                     songs: self.detail.songs,
                     songsBrowseId: self.detail.songsBrowseId,
                     songsParams: self.detail.songsParams
-                )) {
+                ))) {
                     Text(String(localized: "See all")).font(.subheadline)
                 }
                 .buttonStyle(.plain)

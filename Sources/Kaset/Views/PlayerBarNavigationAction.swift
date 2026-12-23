@@ -1,16 +1,12 @@
 import SwiftUI
 
 struct PlayerBarNavigationAction: Sendable {
-    var openArtist: (@MainActor (Artist) -> Void)?
-    var openAlbum: (@MainActor (Playlist) -> Void)?
+    var open: (@MainActor (MusicDestination) -> Void)?
 
     static let disabled = PlayerBarNavigationAction()
 
     @MainActor static func appending(to path: Binding<NavigationPath>) -> PlayerBarNavigationAction {
-        PlayerBarNavigationAction(
-            openArtist: { path.wrappedValue.append($0) },
-            openAlbum: { path.wrappedValue.append($0) }
-        )
+        PlayerBarNavigationAction { path.wrappedValue.append($0) }
     }
 }
 
@@ -21,14 +17,15 @@ extension EnvironmentValues {
 }
 
 enum PlayerBarCurrentRoute {
-    static func albumIDs(for playlist: Playlist, detail: PlaylistDetail?) -> Set<String> {
-        guard playlist.isAlbum else { return [] }
+    static func albumIDs(for collection: TrackCollection, detail: TrackCollectionDetail?) -> Set<String> {
+        guard let album = collection.album else { return [] }
         let trackAlbumIDs = detail?.tracks.compactMap(\.album).filter(\.hasNavigableId).map(\.id) ?? []
-        return Set([playlist.id, playlist.libraryTargetId, detail?.libraryTargetId].compactMap(\.self) + trackAlbumIDs)
+        return [album, detail?.collection.album].compactMap(\.self)
+            .reduce(into: Set(trackAlbumIDs)) { $0.formUnion(LibraryContentIdentity.albumKeys(for: $1)) }
     }
 
-    static func isAlbum(_ album: Playlist, in routeAlbumIDs: Set<String>) -> Bool {
-        !routeAlbumIDs.isDisjoint(with: [album.id, album.libraryTargetId].compactMap(\.self))
+    static func isAlbum(_ album: Album, in routeAlbumIDs: Set<String>) -> Bool {
+        !routeAlbumIDs.isDisjoint(with: LibraryContentIdentity.albumKeys(for: album))
     }
 
     static func isArtist(_ artist: Artist, routeArtistID: String?) -> Bool {
@@ -52,27 +49,8 @@ extension View {
     }
 }
 
-private struct SidebarReselectNavigationModifier: ViewModifier {
-    @Binding var navigationPath: NavigationPath
-    let navigationItem: NavigationItem
-    @Environment(\.sidebarNavigationReselectGenerations) private var reselectGenerations
-
-    func body(content: Content) -> some View {
-        content.onChange(of: self.reselectGenerations.wrappedValue[self.navigationItem, default: 0]) { _, _ in
-            guard !self.navigationPath.isEmpty else { return }
-            self.navigationPath = NavigationPath()
-        }
-    }
-}
-
 extension View {
-    func popsNavigationStackOnSidebarReselect(
-        path: Binding<NavigationPath>,
-        for navigationItem: NavigationItem
-    ) -> some View {
-        self.modifier(SidebarReselectNavigationModifier(
-            navigationPath: path,
-            navigationItem: navigationItem
-        ))
+    func musicDestinations(client: any YTMusicClientProtocol) -> some View {
+        self.swipeBackNavigationDestination(for: MusicDestination.self) { MusicDestinationView(destination: $0, client: client) }
     }
 }

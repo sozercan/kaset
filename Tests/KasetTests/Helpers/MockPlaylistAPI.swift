@@ -24,7 +24,7 @@ final class MockPlaylistAPI {
     let failure: MockFailure
     let playback: MockPlaybackAPI
     let library: MockLibraryAPI
-    var playlistDetails: [String: PlaylistDetail] = [:]
+    var playlistDetails: [String: TrackCollectionDetail] = [:]
     var playlistAllTracks: [String: [Song]] = [:]
     var playlistContinuationTracks: [String: [[Song]]] = [:]
     var forcedPlaylistContinuationResponses: [PlaylistContinuationResponse] = []
@@ -71,7 +71,8 @@ final class MockPlaylistAPI {
         self.library = library
     }
 
-    func getPlaylist(id: String) async throws -> PlaylistTracksResponse {
+    func getCollection(_ collectionID: TrackCollectionID) async throws -> TrackCollectionResponse {
+        let id = Self.key(collectionID)
         self.getPlaylistIds.append(id)
         await self.getPlaylistGate?.wait()
         await MockFailure.sleep(self.getPlaylistDelay)
@@ -84,7 +85,7 @@ final class MockPlaylistAPI {
             throw YTMusicError.parseError(message: "Playlist not found: \(id)")
         }
         let hasContinuation = self.playlistContinuationTracks[id]?.isEmpty == false
-        return PlaylistTracksResponse(detail: detail, continuationToken: hasContinuation ? Self.token(id, 0) : nil)
+        return TrackCollectionResponse(detail: detail, continuationToken: hasContinuation ? Self.token(id, 0) : nil)
     }
 
     func getPlaylistContinuation(token: String, requiresAuth: Bool) async throws -> PlaylistContinuationResponse {
@@ -158,7 +159,7 @@ final class MockPlaylistAPI {
         self.library.removePlaylist(playlistId)
         let key = LibraryContentIdentity.playlistKey(for: playlistId)
         self.playlistDetails = self.playlistDetails.filter { entry in
-            LibraryContentIdentity.playlistKey(for: entry.key) != key && LibraryContentIdentity.playlistKey(for: entry.value.id) != key
+            LibraryContentIdentity.playlistKey(for: entry.key) != key
         }
     }
 
@@ -183,25 +184,27 @@ final class MockPlaylistAPI {
         self.deletePlaylistIds = []
     }
 
+    private static func key(_ id: TrackCollectionID) -> String {
+        switch id {
+        case let .playlist(id), let .album(id): id
+        case .uploads: id.browseID
+        }
+    }
+
     private static func token(_ playlistId: String, _ index: Int) -> String {
         "mock-playlist-continuation|\(playlistId)|\(index)"
     }
 
-    private func updateDetails(of playlistId: String, _ change: (PlaylistDetail) -> ([Song], Int)?) {
+    private func updateDetails(of playlistId: String, _ change: (TrackCollectionDetail) -> ([Song], Int)?) {
         let key = LibraryContentIdentity.playlistKey(for: playlistId)
         for (id, detail) in self.playlistDetails
-            where LibraryContentIdentity.playlistKey(for: id) == key || LibraryContentIdentity.playlistKey(for: detail.id) == key
+            where LibraryContentIdentity.playlistKey(for: id) == key
         {
             guard let (tracks, delta) = change(detail) else { continue }
-            let playlist = Playlist(
-                id: detail.id,
-                title: detail.title,
-                description: detail.description,
-                thumbnailURL: detail.thumbnailURL,
-                trackCount: detail.trackCount.map { max(0, $0 + delta) },
-                author: detail.author
-            )
-            self.playlistDetails[id] = PlaylistDetail(playlist: playlist, tracks: tracks, duration: detail.duration)
+            var updated = detail
+            updated.tracks = tracks
+            updated.collection.trackCount = detail.collection.trackCount.map { max(0, $0 + delta) }
+            self.playlistDetails[id] = updated
         }
     }
 }

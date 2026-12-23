@@ -85,13 +85,13 @@ struct SpotlightLibraryIndexerTests {
         #expect(await index.replacements.count == 1)
     }
 
-    @Test("Uploads and albums without a playable ID are not indexed")
+    @Test("Albums without a playable ID are not indexed")
     func indexesOnlyPlayableItems() async {
         let index = RecordingIndex()
         let indexer = SpotlightLibraryIndexer(index: index, debounce: .milliseconds(10))
 
         indexer.update(self.makeLibrary(
-            playlistIDs: [Playlist.uploadedSongsBrowseID, "PL-kept"],
+            playlistIDs: ["PL-kept"],
             albumIDs: ["MPREb_kept", UUID().uuidString]
         ))
         await indexer.waitForPendingUpdate()

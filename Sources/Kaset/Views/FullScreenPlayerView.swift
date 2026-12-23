@@ -133,7 +133,7 @@ struct FullScreenPlayerView: View {
                     PlayerControlButton(control: .like(self.playerService), size: 12)
                 }
                 PlayerMoreMenu(client: self.playerService.ytMusicClient, showsGoToArtist: true) {
-                    if $0 is Artist {
+                    if case .artist = $0 {
                         self.openArtist()
                     }
                 }

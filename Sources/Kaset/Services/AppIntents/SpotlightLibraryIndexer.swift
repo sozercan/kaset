@@ -37,7 +37,7 @@ final class SpotlightLibraryIndexer {
     func update(_ library: AppIntentsLibrary) {
         guard library != self.indexedLibrary else { return }
         self.indexedLibrary = library
-        let playlists = library.playablePlaylists.map(PlaylistEntity.init(playlist:))
+        let playlists = library.playlists.map(PlaylistEntity.init(playlist:))
         let albums = library.playableAlbums.map(AlbumEntity.init(album:))
         let previous = self.pendingTask
         previous?.cancel()

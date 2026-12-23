@@ -299,11 +299,12 @@ final class HomeItemArtworkLayers {
         case .album: "square.stack"
         case .playlist: "music.note.list"
         case .artist: "person.fill"
+        case .link: "music.note.list"
         }
     }
 
     private static func placeholderColors(for item: HomeSectionItem) -> [NSColor] {
-        if case let .playlist(playlist) = item, let hex = playlist.description, hex.hasPrefix("#"), let color = Color(hex: hex) {
+        if case let .link(link) = item, let hex = link.stripeColor, let color = Color(hex: hex) {
             let base = NSColor(color)
             return [base, base.withAlphaComponent(0.7)]
         }

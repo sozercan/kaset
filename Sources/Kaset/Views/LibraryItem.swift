@@ -3,7 +3,7 @@ import Foundation
 enum LibraryItem: Identifiable {
     case playlist(Playlist)
     case album(Album)
-    case uploadedSongs(Playlist)
+    case uploadedSongs(UploadedSongs)
     case artist(Artist)
     case podcast(PodcastShow)
 
@@ -11,7 +11,7 @@ enum LibraryItem: Identifiable {
         switch self {
         case let .playlist(playlist): "playlist-\(playlist.id)"
         case let .album(album): "album-\(album.id)"
-        case let .uploadedSongs(playlist): "uploads-\(playlist.id)"
+        case .uploadedSongs: "uploads"
         case let .artist(artist): "artist-\(artist.id)"
         case let .podcast(show): "podcast-\(show.id)"
         }
@@ -19,7 +19,8 @@ enum LibraryItem: Identifiable {
 
     var title: String {
         switch self {
-        case let .playlist(playlist), let .uploadedSongs(playlist): playlist.title
+        case let .playlist(playlist): playlist.title
+        case let .uploadedSongs(uploads): uploads.title
         case let .album(album): album.title
         case let .artist(artist): artist.name
         case let .podcast(show): show.title
@@ -30,8 +31,8 @@ enum LibraryItem: Identifiable {
         switch self {
         case let .playlist(playlist):
             playlist.trackCount.map { String(localized: "\($0) songs", comment: "Playlist track count") }
-        case let .uploadedSongs(playlist):
-            playlist.trackCount.map { String(localized: "\($0) songs", comment: "Uploaded songs count") }
+        case let .uploadedSongs(uploads):
+            uploads.trackCount.map { String(localized: "\($0) songs", comment: "Uploaded songs count") }
                 ?? String(localized: "Uploads")
         case let .album(album):
             Self.albumSubtitle(album)
@@ -44,7 +45,8 @@ enum LibraryItem: Identifiable {
 
     var thumbnailURL: URL? {
         switch self {
-        case let .playlist(playlist), let .uploadedSongs(playlist): playlist.thumbnailURL?.highQualityThumbnailURL
+        case let .playlist(playlist): playlist.thumbnailURL?.highQualityThumbnailURL
+        case let .uploadedSongs(uploads): uploads.thumbnailURL?.highQualityThumbnailURL
         case let .album(album): album.thumbnailURL?.highQualityThumbnailURL
         case let .artist(artist): artist.thumbnailURL?.highQualityThumbnailURL
         case let .podcast(show): show.thumbnailURL
@@ -61,12 +63,13 @@ enum LibraryItem: Identifiable {
         }
     }
 
-    var navigationValue: any Hashable {
+    var destination: MusicDestination {
         switch self {
-        case let .playlist(playlist), let .uploadedSongs(playlist): playlist
-        case let .album(album): album.detailPlaylist()
-        case let .artist(artist): artist
-        case let .podcast(show): show
+        case let .playlist(playlist): .playlist(playlist)
+        case let .uploadedSongs(uploads): .collection(.uploads(uploads))
+        case let .album(album): .album(album)
+        case let .artist(artist): .artist(artist)
+        case let .podcast(show): .podcast(show)
         }
     }
 

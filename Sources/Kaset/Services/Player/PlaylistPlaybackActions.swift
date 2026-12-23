@@ -20,12 +20,12 @@ enum PlaylistPlaybackActions {
     ) -> Task<Void, Never> {
         let intent = playerService.beginMusicPlaybackIntent()
         return Task {
-            guard let response = try? await client.getPlaylist(id: playlist.id), playerService.acceptsMusicPlaybackIntent(intent) else {
+            guard let response = try? await client.getCollection(.playlist(playlist.id)), playerService.acceptsMusicPlaybackIntent(intent) else {
                 onStart?(false)
                 return
             }
             var tracks = response.detail.tracks
-            let isRadio = self.isRadioPlaylist(playlist.id)
+            let isRadio = playlist.isRadio
             if isRadio, let allTracks = try? await client.getPlaylistAllTracks(playlistId: playlist.id),
                allTracks.count >= tracks.count, !allTracks.isEmpty
             {
@@ -44,15 +44,11 @@ enum PlaylistPlaybackActions {
             guard let continuation, let token else { return }
             await self.appendContinuations(ContinuationContext(
                 continuationToken: continuation, loadToken: token, playlist: playlist,
-                requiresAuth: response.detail.requiresPersonalAccountForContinuations,
+                requiresAuth: response.detail.collection.requiresPersonalAccountForContinuations,
                 client: client, playerService: playerService
             ))
             await playerService.queueLoader.endQueueLoading(token)
         }
-    }
-
-    static func isRadioPlaylist(_ playlistId: String) -> Bool {
-        playlistId.contains("RDCLAK") || playlistId.hasPrefix("RD")
     }
 
     static func tracksForPlaylistPlayback(browseTracks: [Song], queueTracks: [Song]) -> [Song] {

@@ -134,7 +134,7 @@ struct PlaylistTrackRow<Menu: View>: View {
             ForEach(Array(artists.enumerated()), id: \.offset) { index, artist in
                 if artist.hasNavigableId {
                     HoverUnderlineNavigationLink(
-                        value: artist,
+                        value: .artist(artist),
                         title: artist.name,
                         font: .system(size: 12)
                     )

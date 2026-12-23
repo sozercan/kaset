@@ -7,22 +7,45 @@ enum PlaylistParser {
         "musicResponsiveHeaderRenderer", "musicDetailHeaderRenderer", "musicImmersiveHeaderRenderer", "musicVisualHeaderRenderer",
     ]
 
-    static func parsePlaylistWithContinuation(_ json: JSON, playlistId: String) -> PlaylistTracksResponse {
+    static func parse(_ json: JSON, id: TrackCollectionID) -> TrackCollectionResponse {
         let groups = Self.sectionGroups(json)
         let header = PlaylistHeader(json, sections: groups.flatMap(\.self))
         let tracks = groups.lazy.map { Self.tracks(sections: $0, fallbackThumbnailURL: header.thumbnailURL) }.first { !$0.isEmpty }
             ?? Self.searchTracks(json["contents"], depth: -1, fallbackThumbnailURL: header.thumbnailURL)
-        let playlist = Playlist(
-            id: playlistId,
-            title: header.title,
-            description: header.description,
-            thumbnailURL: header.thumbnailURL,
-            trackCount: max(header.trackCount ?? 0, tracks.count),
-            author: header.author,
-            canDelete: Self.canDelete(json)
-        )
-        let detail = PlaylistDetail(playlist: playlist, tracks: tracks, duration: header.duration, libraryTargetId: Self.libraryTargetId(json, albumId: playlistId))
-        return PlaylistTracksResponse(detail: detail, continuationToken: Self.initialToken(json))
+        let collection = Self.collection(json, id: id, header: header, trackCount: max(header.trackCount ?? 0, tracks.count))
+        let detail = TrackCollectionDetail(collection: collection, tracks: tracks, duration: header.duration)
+        return TrackCollectionResponse(detail: detail, continuationToken: Self.initialToken(json))
+    }
+
+    private static func collection(_ json: JSON, id: TrackCollectionID, header: PlaylistHeader, trackCount: Int) -> TrackCollection {
+        switch id {
+        case let .playlist(id):
+            .playlist(Playlist(
+                id: id,
+                title: header.title ?? "Unknown Playlist",
+                description: header.description,
+                thumbnailURL: header.thumbnailURL,
+                trackCount: trackCount,
+                author: header.author,
+                canDelete: Self.canDelete(json)
+            ))
+        case let .album(id):
+            .album(Album(
+                id: id,
+                title: header.title ?? "Unknown Album",
+                artists: [header.author].compactMap(\.self),
+                thumbnailURL: header.thumbnailURL,
+                year: nil,
+                trackCount: trackCount,
+                libraryTargetId: Self.libraryTargetId(json, albumId: id)
+            ))
+        case .uploads:
+            .uploads(UploadedSongs(
+                title: header.title ?? String(localized: "Uploads"),
+                thumbnailURL: header.thumbnailURL,
+                trackCount: trackCount
+            ))
+        }
     }
 
     static func parsePlaylistContinuation(_ json: JSON) -> PlaylistContinuationResponse {
@@ -132,7 +155,6 @@ enum PlaylistParser {
         if albumId.hasPrefix("OLAK") {
             return albumId
         }
-        guard albumId.hasPrefix("MPRE") else { return nil }
         return self.albumHeaderRenderers.lazy.compactMap { json.first($0)?.albumLibraryTargetId }.first
     }
 }

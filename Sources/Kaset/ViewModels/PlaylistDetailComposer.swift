@@ -2,43 +2,40 @@ import Foundation
 
 @MainActor
 enum PlaylistDetailComposer {
-    static func replacingRadioTracks(in detail: PlaylistDetail, with allTracks: [Song], original: Playlist) -> PlaylistDetail {
-        let playlist = Playlist(
-            id: detail.id,
-            title: detail.title,
-            description: detail.description,
-            thumbnailURL: detail.thumbnailURL,
-            trackCount: allTracks.count,
-            author: detail.author,
-            canDelete: detail.canDelete || original.canDelete
-        )
-        return PlaylistDetail(
-            playlist: playlist,
-            tracks: PlaylistPlaybackActions.tracksForPlaylistPlayback(browseTracks: detail.tracks, queueTracks: allTracks),
-            duration: detail.duration,
-            libraryTargetId: detail.libraryTargetId ?? original.libraryTargetId
-        )
+    static func replacingRadioTracks(in detail: TrackCollectionDetail, with allTracks: [Song]) -> TrackCollectionDetail {
+        var detail = detail
+        detail.collection.trackCount = allTracks.count
+        detail.tracks = PlaylistPlaybackActions.tracksForPlaylistPlayback(browseTracks: detail.tracks, queueTracks: allTracks)
+        return detail
     }
 
-    static func mergingOriginalMetadata(into detail: PlaylistDetail, original: Playlist) -> PlaylistDetail {
-        let thumbnailURL = detail.thumbnailURL ?? original.thumbnailURL ?? detail.tracks.first?.thumbnailURL
-        let needsTitle = detail.title == "Unknown Playlist" && original.title != "Unknown Playlist"
-        guard needsTitle || (detail.thumbnailURL == nil && thumbnailURL != nil) else { return detail }
-        let playlist = Playlist(
-            id: original.id,
-            title: needsTitle ? original.title : detail.title,
-            description: detail.description ?? original.description,
-            thumbnailURL: thumbnailURL,
-            trackCount: max(detail.tracks.count, detail.trackCount ?? 0, original.trackCount ?? 0),
-            author: detail.author ?? Self.fallbackAuthor(original.author),
-            canDelete: detail.canDelete || original.canDelete
-        )
-        return PlaylistDetail(
-            playlist: playlist,
-            tracks: detail.tracks,
-            duration: detail.duration,
-            libraryTargetId: detail.libraryTargetId ?? original.libraryTargetId
-        )
+    static func mergingOriginalMetadata(into detail: TrackCollectionDetail, original: TrackCollection) -> TrackCollectionDetail {
+        var detail = detail
+        detail.collection = switch (detail.collection, original) {
+        case let (.playlist(loaded), .playlist(original)): .playlist(Self.merged(loaded, original: original))
+        case let (.album(loaded), .album(original)): .album(Self.merged(loaded, original: original))
+        case let (loaded, _): loaded
+        }
+        detail.collection.thumbnailURL = detail.collection.thumbnailURL ?? original.thumbnailURL ?? detail.tracks.first?.thumbnailURL
+        return detail
+    }
+
+    private static func merged(_ loaded: Playlist, original: Playlist) -> Playlist {
+        var playlist = loaded
+        playlist.title = loaded.title == "Unknown Playlist" ? original.title : loaded.title
+        playlist.description = loaded.description ?? original.description
+        playlist.author = loaded.author ?? Self.fallbackAuthor(original.author)
+        playlist.canDelete = loaded.canDelete || original.canDelete
+        return playlist
+    }
+
+    private static func merged(_ loaded: Album, original: Album) -> Album {
+        var album = loaded
+        album.title = loaded.title == "Unknown Album" ? original.title : loaded.title
+        album.artists = loaded.artists.isEmpty ? original.artists : loaded.artists
+        album.year = loaded.year ?? original.year
+        album.libraryTargetId = loaded.libraryTargetId ?? original.libraryTargetId
+        return album
     }
 
     private static func fallbackAuthor(_ author: Artist?) -> Artist? {
@@ -60,23 +57,5 @@ enum PlaylistDetailComposer {
     static func uniqueByVideoId(_ tracks: [Song]) -> [Song] {
         var seen = Set<String>()
         return tracks.filter { seen.insert($0.videoId).inserted }
-    }
-
-    static func detail(_ detail: PlaylistDetail, tracks: [Song], trackCount: Int?) -> PlaylistDetail {
-        let playlist = Playlist(
-            id: detail.id,
-            title: detail.title,
-            description: detail.description,
-            thumbnailURL: detail.thumbnailURL,
-            trackCount: trackCount,
-            author: detail.author,
-            canDelete: detail.canDelete
-        )
-        return PlaylistDetail(
-            playlist: playlist,
-            tracks: tracks,
-            duration: detail.duration,
-            libraryTargetId: detail.libraryTargetId
-        )
     }
 }

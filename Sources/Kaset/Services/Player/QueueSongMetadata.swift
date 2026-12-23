@@ -26,6 +26,16 @@ enum QueueSongMetadata {
         )
     }
 
+    static func playableSongs(_ songs: [Song], in collection: TrackCollection) -> [Song] {
+        let playable = songs.filter(\.isPlayable)
+        if let album = collection.album {
+            return self.songsForQueue(playable, fallbackArtist: album.artists.first?.name, fallbackAlbum: album)
+        }
+        return self.songsForQueue(playable).map { song in
+            song.thumbnailURL == nil ? self.copy(song, artists: song.artists, album: song.album, thumbnailURL: collection.thumbnailURL) : song
+        }
+    }
+
     static func songsForQueue(
         _ songs: [Song],
         fallbackArtist: String? = nil,

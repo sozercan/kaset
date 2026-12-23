@@ -41,8 +41,8 @@ final class LibraryViewModel {
         self.podcastOverlay.apply(to: self.content?.podcastShows ?? [])
     }
 
-    var uploadedSongsPlaylist: Playlist? {
-        self.content?.uploadedSongsPlaylist
+    var uploadedSongs: UploadedSongs? {
+        self.content?.uploadedSongs
     }
 
     func activateAccountScope(_ accountScope: String?, isPrimary: Bool = false) {
@@ -179,7 +179,7 @@ final class LibraryViewModel {
             albums: albums.albums,
             artists: keepsArtists ? previous?.artists ?? [] : artists,
             podcastShows: incoming.podcastShows,
-            uploadedSongsPlaylist: incoming.uploadedSongsPlaylist,
+            uploadedSongs: incoming.uploadedSongs,
             albumsSource: albums.source,
             artistsSource: incoming.artistsSource,
             accountScope: incoming.accountScope

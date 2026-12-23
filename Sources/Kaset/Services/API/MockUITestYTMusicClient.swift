@@ -30,7 +30,7 @@ final class MockUITestYTMusicClient: YTMusicClientProtocol {
         switch feed {
         case .home, .explore:
             return Page(items: self.homeSections)
-        case .moodCategory:
+        case .page:
             let items = Fixtures.songs("Mood", seed: "category", range: 0 ..< 10, artists: 3).map(HomeSectionItem.song)
             return Page(items: [HomeSection(id: "mood-section", title: "Top Songs", items: items)])
         default:
@@ -86,36 +86,36 @@ final class MockUITestYTMusicClient: YTMusicClientProtocol {
         )
     }
 
-    func getPlaylist(id: String) async throws -> PlaylistTracksResponse {
+    func getCollection(_ id: TrackCollectionID) async throws -> TrackCollectionResponse {
         await Self.pause()
-        let album = Fixtures.libraryAlbums().first { $0.id == id }
-        let playlist = album.map {
-            Playlist(
-                id: $0.id,
-                title: $0.title,
-                description: "A mock saved album",
-                thumbnailURL: $0.thumbnailURL,
-                trackCount: $0.trackCount,
-                author: $0.artistsDisplay.isEmpty ? nil : Artist.inline(name: $0.artistsDisplay, namespace: "mock-library-album-artist")
-            )
-        } ?? (self.activeAccountPlaylists + self.playlists).first { $0.id == id }
-            ?? Playlist(
+        let detail = TrackCollectionDetail(collection: self.collection(id), tracks: Fixtures.defaultSongs(count: 10), duration: "30 minutes")
+        return TrackCollectionResponse(detail: detail, continuationToken: nil)
+    }
+
+    private func collection(_ id: TrackCollectionID) -> TrackCollection {
+        switch id {
+        case let .playlist(id):
+            .playlist((self.activeAccountPlaylists + self.playlists).first { $0.id == id } ?? Playlist(
                 id: id,
                 title: "Test Playlist",
                 description: "A test playlist",
                 thumbnailURL: nil,
                 trackCount: 10,
                 author: Artist.inline(name: "Test User", namespace: "playlist-author")
-            )
-        let targetId = album?.libraryTargetId ?? (id.hasPrefix("OLAK") ? id : nil)
-            ?? (id.hasPrefix("MPRE") ? Fixtures.libraryTargetId(forAlbumId: id) : nil)
-        let detail = PlaylistDetail(
-            playlist: playlist,
-            tracks: Fixtures.defaultSongs(count: 10),
-            duration: "30 minutes",
-            libraryTargetId: targetId
-        )
-        return PlaylistTracksResponse(detail: detail, continuationToken: nil)
+            ))
+        case let .album(id):
+            .album(Fixtures.libraryAlbums().first { $0.id == id } ?? Album(
+                id: id,
+                title: "Test Album",
+                artists: [],
+                thumbnailURL: nil,
+                year: nil,
+                trackCount: 10,
+                libraryTargetId: id.hasPrefix("OLAK") ? id : Fixtures.libraryTargetId(forAlbumId: id)
+            ))
+        case .uploads:
+            .uploads(UploadedSongs(trackCount: 10))
+        }
     }
 
     func getPlaylistContinuation(token _: String, requiresAuth _: Bool) async throws -> PlaylistContinuationResponse {

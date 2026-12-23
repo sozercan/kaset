@@ -32,10 +32,6 @@ enum SongActionsHelper {
         )
     }
 
-    static func canQuickPlayPlaylist(_ playlist: Playlist) -> Bool {
-        playlist.resolvedMoodCategoryEndpoint == nil
-    }
-
     static func playPlaylist(_ playlist: Playlist, client: any YTMusicClientProtocol, playerService: PlayerService) {
         PlaylistPlaybackActions.playPlaylist(playlist, client: client, playerService: playerService)
     }

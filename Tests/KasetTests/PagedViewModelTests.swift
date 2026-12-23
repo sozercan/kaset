@@ -117,11 +117,11 @@ struct PagedViewModelTests {
         #expect(viewModel.items.map(\.title) == ["New", "Moods"])
     }
 
-    @Test("Mood category loads the category browse endpoint under its title")
-    func moodCategory() async {
+    @Test("A browse link loads its endpoint under its title")
+    func browseLink() async {
         self.client.moodCategoryResponses["chill"] = HomeResponse(sections: [self.section("Chill mix")])
-        let category = MoodCategory(browseId: "FEmusic_moods_and_genres_category", params: "chill", title: "Chill")
-        let viewModel = PagedViewModel(category: category, client: self.client)
+        let link = BrowseLink(title: "Chill", endpoint: BrowseEndpoint(browseId: "FEmusic_moods_and_genres_category", params: "chill"))
+        let viewModel = PagedViewModel(link: link, client: self.client)
 
         await viewModel.load()
 

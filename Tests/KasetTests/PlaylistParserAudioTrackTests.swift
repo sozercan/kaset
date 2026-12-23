@@ -21,7 +21,7 @@ struct PlaylistParserAudioTrackTests {
     }
 
     private func tracks(_ rows: [JSON]) -> [Song] {
-        PlaylistParser.parsePlaylistWithContinuation(Make.browsePage(sections: [Make.shelf(rows)]), playlistId: "MPREb_album").detail.tracks
+        PlaylistParser.parse(Make.browsePage(sections: [Make.shelf(rows)]), id: .album("MPREb_album")).detail.tracks
     }
 
     @Test

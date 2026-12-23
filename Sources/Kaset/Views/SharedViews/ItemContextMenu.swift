@@ -5,22 +5,7 @@ typealias PlaylistContextMenu = ItemContextMenu
 typealias ArtistContextMenu = ItemContextMenu
 typealias PodcastShowContextMenu = ItemContextMenu
 typealias EpisodeContextMenu = ItemContextMenu
-typealias HomeSectionItemContextMenu = ItemContextMenu
 typealias SearchResultItemContextMenu = ItemContextMenu
-
-extension Album {
-    func detailPlaylist(fallbackThumbnailURL: URL? = nil) -> Playlist {
-        Playlist(
-            id: self.id,
-            title: self.title,
-            description: nil,
-            thumbnailURL: self.thumbnailURL ?? fallbackThumbnailURL,
-            trackCount: self.trackCount,
-            author: self.artistsDisplay.isEmpty ? nil : Artist.inline(name: self.artistsDisplay, namespace: "album-artist"),
-            libraryTargetId: self.libraryTargetId
-        )
-    }
-}
 
 struct ItemContextMenu: View {
     let item: ContextMenuItem
@@ -54,26 +39,24 @@ struct ItemContextMenu: View {
             SongContextMenu(song: song, client: self.client, play: self.play, navigate: self.navigate)
         case let .album(album), let .audiobook(album):
             self.albumItems(album)
-        case let .playlist(playlist) where playlist.resolvedMoodCategoryEndpoint == nil:
+        case let .playlist(playlist):
             self.playlistItems(playlist)
-        case .playlist:
-            EmptyView()
         case let .artist(artist):
             let isProfile = artist.profileKind == .profile
             self.browseItems(
-                artist,
+                .artist(artist),
                 title: isProfile ? String(localized: "View Profile") : String(localized: "View Artist"),
                 systemImage: isProfile ? "person.crop.circle" : "person"
             )
         case let .podcastShow(show):
-            self.browseItems(show, title: String(localized: "View Podcast"), systemImage: "mic.fill")
+            self.browseItems(.podcast(show), title: String(localized: "View Podcast"), systemImage: "mic.fill")
         case let .episode(episode):
             self.episodeItems(episode)
         }
     }
 
     @ViewBuilder
-    private func browseItems(_ value: some Hashable, title: String, systemImage: String) -> some View {
+    private func browseItems(_ value: MusicDestination, title: String, systemImage: String) -> some View {
         ContextMenuNavigationButton(value: value, title: title, systemImage: systemImage, navigate: self.navigate)
         Divider()
         FavoritesContextMenu(item: self.item)
@@ -98,7 +81,7 @@ struct ItemContextMenu: View {
             false
         }
         ContextMenuNavigationButton(
-            value: album.detailPlaylist(),
+            value: .album(album),
             title: isAudiobook ? String(localized: "View Audiobook") : String(localized: "View Album"),
             systemImage: isAudiobook ? "books.vertical" : "square.stack",
             navigate: self.navigate
@@ -123,13 +106,13 @@ struct ItemContextMenu: View {
     @ViewBuilder
     private func playlistItems(_ playlist: Playlist) -> some View {
         ContextMenuNavigationButton(
-            value: playlist,
+            value: .playlist(playlist),
             title: String(localized: "View Playlist"),
             systemImage: "music.note.list",
             navigate: self.navigate
         )
         Divider()
-        if let client, SongActionsHelper.canQuickPlayPlaylist(playlist) {
+        if let client {
             Button {
                 SongActionsHelper.playPlaylist(playlist, client: client, playerService: self.playerService)
             } label: {
@@ -162,14 +145,14 @@ struct ItemContextMenu: View {
         if self.showsViewPodcast, let showBrowseId = episode.showBrowseId, let showTitle = episode.showTitle {
             Divider()
             ContextMenuNavigationButton(
-                value: PodcastShow(
+                value: .podcast(PodcastShow(
                     id: showBrowseId,
                     title: showTitle,
                     author: nil,
                     description: nil,
                     thumbnailURL: episode.thumbnailURL,
                     episodeCount: nil
-                ),
+                )),
                 title: String(localized: "View Podcast"),
                 systemImage: "mic.fill",
                 navigate: self.navigate
@@ -221,15 +204,6 @@ extension ItemContextMenu {
         navigate: ContextMenuNavigate? = nil
     ) {
         self.init(item: ContextMenuItem.episode(episode), play: play, showsViewPodcast: showsViewPodcast, navigate: navigate)
-    }
-
-    init(
-        item: HomeSectionItem,
-        client: any YTMusicClientProtocol,
-        play: (() -> Void)? = nil,
-        navigate: ContextMenuNavigate? = nil
-    ) {
-        self.init(item: ContextMenuItem(item), client: client, play: play, navigate: navigate)
     }
 
     init(

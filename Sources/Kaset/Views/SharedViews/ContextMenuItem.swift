@@ -9,12 +9,13 @@ enum ContextMenuItem {
     case podcastShow(PodcastShow)
     case episode(PodcastEpisode)
 
-    init(_ item: HomeSectionItem) {
+    init?(_ item: HomeSectionItem) {
         switch item {
         case let .song(song): self = .song(song)
         case let .album(album): self = .album(album)
         case let .playlist(playlist): self = .playlist(playlist)
         case let .artist(artist): self = .artist(artist)
+        case .link: return nil
         }
     }
 

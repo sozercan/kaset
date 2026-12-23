@@ -65,6 +65,33 @@ struct QueueSongMetadataTests {
         #expect(preparedSong?.audioTrackVideoId == "audio-1")
     }
 
+    @Test("A playlist never becomes the album or artist of its tracks")
+    func playlistIsNotTrackMetadata() {
+        let playlist = TestFixtures.makePlaylist(id: "VLPL-mix", title: "Road Trip")
+        let tracks = [
+            Song(id: "bare", title: "Bare", artists: [], videoId: "bare"),
+            Song(id: "blocked", title: "Blocked", artists: [], videoId: "blocked", isPlayable: false),
+        ]
+
+        let songs = QueueSongMetadata.playableSongs(tracks, in: .playlist(playlist))
+
+        #expect(songs.map(\.videoId) == ["bare"])
+        #expect(songs.first?.album == nil)
+        #expect(songs.first?.artists.isEmpty == true)
+        #expect(songs.first?.thumbnailURL == playlist.thumbnailURL)
+    }
+
+    @Test("An album supplies the album and artist its tracks leave out")
+    func albumFillsTrackMetadata() {
+        let album = TestFixtures.makeAlbum()
+        let track = Song(id: "bare", title: "Bare", artists: [], videoId: "bare")
+
+        let song = QueueSongMetadata.playableSongs([track], in: .album(album)).first
+
+        #expect(song?.album == album)
+        #expect(song?.artists.map(\.name) == album.artists.map(\.name))
+    }
+
     @Test("Metadata merges keep the playlist occurrence identifier")
     func mergesKeepPlaylistOccurrence() {
         var track = Song(id: "v1", title: "Loading...", artists: [], videoId: "v1")

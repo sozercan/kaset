@@ -5,7 +5,7 @@ struct PlaylistHeader {
     private static let engagementFragments = [" views", " plays", " subscribers", "monthly audience", "episodes"]
     private static let durationUnits: Set = ["hour", "hours", "minute", "minutes", "second", "seconds"]
 
-    let title: String
+    let title: String?
     let description: String?
     let thumbnailURL: URL?
     let author: Artist?
@@ -22,7 +22,7 @@ struct PlaylistHeader {
         let trailing = [responsive["subtitle"], responsive["secondSubtitle"]]
         let facepileName = responsive["facepile", "avatarStackViewModel", "text", "content"].string?.nonEmpty
         let metadata = (leading + trailing).map { $0["runs"].array.compactMap(\.trimmedText).filter { !$0.isEmpty && $0 != "•" } }
-        self.title = renderers.lazy.compactMap { $0["title"].firstRunText }.first ?? "Unknown Playlist"
+        self.title = renderers.lazy.compactMap { $0["title"].firstRunText }.first
         self.thumbnailURL = renderers.lazy.compactMap(\.thumbnailURL).first
         self.description = [detail["description"], immersive["description"], responsive["description", "musicDescriptionShelfRenderer", "description"]]
             .lazy.compactMap(\.text).first

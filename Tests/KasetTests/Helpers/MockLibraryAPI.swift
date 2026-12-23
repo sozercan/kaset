@@ -9,7 +9,7 @@ final class MockLibraryAPI {
     var libraryAlbums: [Album] = []
     var libraryArtists: [Artist] = []
     var libraryPodcastShows: [PodcastShow] = []
-    var uploadedSongsPlaylist: Playlist?
+    var uploadedSongs: UploadedSongs?
     var libraryContentResponses: [PlaylistParser.LibraryContent] = []
     var libraryContentResponseDelays: [Duration] = []
     var shouldWaitForLibraryContentResponse = false
@@ -72,7 +72,7 @@ final class MockLibraryAPI {
             albums: self.libraryAlbums,
             artists: self.libraryArtists,
             podcastShows: self.libraryPodcastShows,
-            uploadedSongsPlaylist: self.uploadedSongsPlaylist
+            uploadedSongs: self.uploadedSongs
         )
     }
 

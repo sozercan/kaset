@@ -2,11 +2,11 @@ import Foundation
 
 struct Album: Identifiable, Codable, Hashable {
     let id: String
-    let title: String
-    let artists: [Artist]
-    let thumbnailURL: URL?
-    let year: String?
-    let trackCount: Int?
+    var title: String
+    var artists: [Artist]
+    var thumbnailURL: URL?
+    var year: String?
+    var trackCount: Int?
     var libraryTargetId: String?
 
     var artistsDisplay: String {

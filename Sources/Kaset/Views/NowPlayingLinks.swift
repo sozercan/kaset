@@ -8,12 +8,12 @@ struct NowPlayingLinks: Equatable {
 
     let videoId: String
     var artist: Artist?
-    var album: Playlist?
+    var album: Album?
 
     init(track: Song?) {
         self.videoId = track?.videoId ?? ""
         self.artist = track?.artists.first(where: \.hasNavigableId)
-        self.album = track?.album.flatMap { $0.hasNavigableId ? Self.playlist(from: $0, track: track) : nil }
+        self.album = track?.linkedAlbum
     }
 
     static func primaryArtistName(of track: Song) -> String? {
@@ -27,7 +27,7 @@ struct NowPlayingLinks: Equatable {
         return response.artists.first { $0.hasNavigableId && Self.matches($0.name, name) }
     }
 
-    static func resolveAlbum(for track: Song, client: any YTMusicClientProtocol) async -> Playlist? {
+    static func resolveAlbum(for track: Song, client: any YTMusicClientProtocol) async -> Album? {
         guard let artistName = primaryArtistName(of: track) else { return nil }
         if let title = track.album?.title,
            let response = try? await client.search("\(title) \(artistName)", filter: .albums),
@@ -35,27 +35,14 @@ struct NowPlayingLinks: Equatable {
                album.hasNavigableId && Self.matches(album.title, title) && album.artists.contains { Self.matches($0.name, artistName) }
            })
         {
-            return Self.playlist(from: album, track: track)
+            return album
         }
         guard let response = try? await client.search("\(track.title) \(artistName)", filter: .songs) else { return nil }
         let match = response.songs.first { $0.videoId == track.videoId }
             ?? response.songs.first { song in
                 Self.matches(song.title, track.title) && song.artists.contains { Self.matches($0.name, artistName) }
             }
-        guard let match, let album = match.album, album.hasNavigableId else { return nil }
-        return Self.playlist(from: album, track: match)
-    }
-
-    private static func playlist(from album: Album, track: Song?) -> Playlist {
-        Playlist(
-            id: album.id,
-            title: album.title,
-            description: nil,
-            thumbnailURL: album.thumbnailURL ?? track?.thumbnailURL,
-            trackCount: album.trackCount,
-            author: Artist.inline(name: album.artistsDisplay, namespace: "album-artist"),
-            libraryTargetId: album.libraryTargetId
-        )
+        return match?.linkedAlbum
     }
 
     private static func trimmed(_ value: String) -> String? {
@@ -65,5 +52,13 @@ struct NowPlayingLinks: Equatable {
 
     private static func matches(_ title: String, _ query: String) -> Bool {
         title.trimmingCharacters(in: .whitespacesAndNewlines).localizedCaseInsensitiveCompare(query) == .orderedSame
+    }
+}
+
+extension Song {
+    var linkedAlbum: Album? {
+        guard var album, album.hasNavigableId else { return nil }
+        album.thumbnailURL = album.thumbnailURL ?? self.thumbnailURL
+        return album
     }
 }

@@ -38,15 +38,6 @@ struct SongActionsHelperTests {
         #expect(!self.mockClient.editSongLibraryStatusCalled)
     }
 
-    @Test("canQuickPlayPlaylist rejects mood category browse IDs")
-    func canQuickPlayPlaylistRejectsMoodCategories() {
-        let playlist = TestFixtures.makePlaylist(id: "VL-test-playlist")
-        let moodCategory = TestFixtures.makePlaylist(id: "FEmusic_moods_and_genres_category_test")
-
-        #expect(SongActionsHelper.canQuickPlayPlaylist(playlist))
-        #expect(!SongActionsHelper.canQuickPlayPlaylist(moodCategory))
-    }
-
     @Test("playPlaylist filters unavailable initial and continuation tracks before queueing")
     func playPlaylistFiltersUnavailableTracks() async {
         let playlist = TestFixtures.makePlaylist(id: "VL-test-playlist", title: "Test Playlist")
@@ -55,7 +46,7 @@ struct SongActionsHelperTests {
         }
         let playable = song("playable", true)
         let playableContinuation = song("playable-continuation", true)
-        self.mockClient.playlistDetails[playlist.id] = PlaylistDetail(
+        self.mockClient.playlistDetails[playlist.id] = TrackCollectionDetail(
             playlist: playlist,
             tracks: [song("unavailable-first", false), playable],
             duration: nil
@@ -98,7 +89,7 @@ struct SongActionsHelperTests {
             artists: [],
             videoId: "continuation"
         )
-        self.mockClient.playlistDetails[playlist.id] = PlaylistDetail(
+        self.mockClient.playlistDetails[playlist.id] = TrackCollectionDetail(
             playlist: playlist,
             tracks: [initial],
             duration: nil
@@ -142,7 +133,7 @@ struct SongActionsHelperTests {
             artists: [],
             videoId: "replacement"
         )
-        self.mockClient.playlistDetails[playlist.id] = PlaylistDetail(
+        self.mockClient.playlistDetails[playlist.id] = TrackCollectionDetail(
             playlist: playlist,
             tracks: [initial],
             duration: nil

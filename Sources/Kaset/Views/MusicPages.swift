@@ -21,7 +21,7 @@ final class MusicPages {
         self.newReleases = PagedViewModel(feed: .newReleases, client: client)
         self.search = SearchViewModel(client: client)
         self.podcasts = PodcastsViewModel(client: client)
-        self.likedMusic = PlaylistDetailViewModel(playlist: LikedMusicPlaylist.playlist, client: client)
+        self.likedMusic = PlaylistDetailViewModel(collection: .playlist(LikedMusicPlaylist.playlist), client: client)
         self.library = LibraryViewModel(client: client)
         self.history = HistoryViewModel(client: client)
     }

@@ -40,12 +40,6 @@ final class YTMusicClient: YTMusicClientProtocol {
         )
     }
 
-    nonisolated static func playlistBrowseId(for id: String) -> String {
-        let loadsAsIs = id == Playlist.uploadedSongsBrowseID
-            || ["VL", "RD", "MPRE", "UC"].contains { id.hasPrefix($0) }
-        return loadsAsIs ? id : "VL\(id)"
-    }
-
     func sections(_ feed: MusicFeed, continuation: String?, forceRefresh: Bool) async throws -> Page<HomeSection> {
         let json = if let continuation {
             try await self.browse(["continuation": .string(continuation)], requiresAuth: feed == .history)
@@ -95,9 +89,9 @@ final class YTMusicClient: YTMusicClientProtocol {
         try await LibraryContentLoader(transport: self.transport).load()
     }
 
-    func getPlaylist(id: String) async throws -> PlaylistTracksResponse {
-        let json = try await self.browse(["browseId": .string(Self.playlistBrowseId(for: id))], ttl: APICache.TTL.playlist)
-        return PlaylistParser.parsePlaylistWithContinuation(json, playlistId: id)
+    func getCollection(_ id: TrackCollectionID) async throws -> TrackCollectionResponse {
+        let json = try await self.browse(["browseId": .string(id.browseID)], ttl: APICache.TTL.playlist)
+        return PlaylistParser.parse(json, id: id)
     }
 
     func getPlaylistAllTracks(playlistId: String) async throws -> [Song] {

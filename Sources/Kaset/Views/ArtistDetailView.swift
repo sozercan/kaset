@@ -61,7 +61,7 @@ struct ArtistDetailView: View {
                 }
                 if !detail.podcasts.isEmpty {
                     self.shelf(detail, title: "Podcasts", kind: .podcasts, items: detail.podcasts) { show in
-                        NavigationLink(value: show) {
+                        NavigationLink(value: MusicDestination.podcast(show)) {
                             MediaCard(title: show.title, thumbnailURL: show.thumbnailURL, placeholder: "mic")
                         }
                         .contextMenu { PodcastShowContextMenu(show: show) }
@@ -97,21 +97,21 @@ struct ArtistDetailView: View {
         switch section.content {
         case let .albums(albums):
             self.shelf(detail, title: section.title, kind: Self.albumShelfKind(for: section.title), items: albums) { album in
-                NavigationLink(value: album.detailPlaylist()) {
+                NavigationLink(value: MusicDestination.album(album)) {
                     MediaCard(title: album.title, subtitle: album.year, thumbnailURL: album.thumbnailURL, placeholder: "square.stack")
                 }
                 .contextMenu { AlbumContextMenu(album: album, client: self.viewModel.client) }
             }
         case let .artists(artists):
             self.shelf(detail, title: section.title, kind: .relatedArtists, items: artists) { artist in
-                NavigationLink(value: artist) {
+                NavigationLink(value: MusicDestination.artist(artist)) {
                     MediaCard(title: artist.name, subtitle: artist.subtitle, thumbnailURL: artist.thumbnailURL, placeholder: "person.fill", isCircular: true)
                 }
                 .contextMenu { ArtistContextMenu(artist: artist) }
             }
         case let .playlists(playlists):
             self.shelf(detail, title: section.title, kind: .playlistsByArtist, items: playlists) { playlist in
-                NavigationLink(value: playlist) {
+                NavigationLink(value: MusicDestination.playlist(playlist)) {
                     MediaCard(title: playlist.title, subtitle: Self.subtitle(for: playlist), thumbnailURL: playlist.thumbnailURL, placeholder: "music.note.list")
                 }
                 .contextMenu { PlaylistContextMenu(playlist: playlist, client: self.viewModel.client) }

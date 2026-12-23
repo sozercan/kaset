@@ -101,15 +101,13 @@ enum TestFixtures {
 
     static func makePlaylistDetail(
         playlist: Playlist? = nil,
-        trackCount: Int = 10,
-        libraryTargetId: String? = nil
-    ) -> PlaylistDetail {
+        trackCount: Int = 10
+    ) -> TrackCollectionDetail {
         let pl = playlist ?? self.makePlaylist()
-        return PlaylistDetail(
+        return TrackCollectionDetail(
             playlist: pl,
             tracks: self.makeSongs(count: trackCount),
-            duration: "\(trackCount * 3) minutes",
-            libraryTargetId: libraryTargetId
+            duration: "\(trackCount * 3) minutes"
         )
     }
 

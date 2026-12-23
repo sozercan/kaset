@@ -22,7 +22,7 @@ struct PlaylistPlaybackSupersessionTests {
             artists: [],
             videoId: "continuation"
         )
-        self.mockClient.playlistDetails[playlist.id] = PlaylistDetail(
+        self.mockClient.playlistDetails[playlist.id] = TrackCollectionDetail(
             playlist: playlist,
             tracks: [initial],
             duration: nil
@@ -53,7 +53,7 @@ struct PlaylistPlaybackSupersessionTests {
         let playlist = TestFixtures.makePlaylist(id: "VL-latest", title: "Latest Playlist")
         self.mockClient.mixQueueGate = mixGate
         self.mockClient.mixQueueResult = RadioQueueResult(songs: [mixSong], continuationToken: nil)
-        self.mockClient.playlistDetails[playlist.id] = PlaylistDetail(
+        self.mockClient.playlistDetails[playlist.id] = TrackCollectionDetail(
             playlist: playlist,
             tracks: [playlistSong],
             duration: nil
@@ -88,7 +88,7 @@ struct PlaylistPlaybackSupersessionTests {
         let requestedSong = TestFixtures.makeSong(id: "requested-song")
         let currentQueue = TestFixtures.makeSongs(count: 3)
         self.mockClient.getPlaylistGate = gate
-        self.mockClient.playlistDetails[playlist.id] = PlaylistDetail(
+        self.mockClient.playlistDetails[playlist.id] = TrackCollectionDetail(
             playlist: playlist,
             tracks: [requestedSong],
             duration: nil
@@ -119,7 +119,7 @@ struct PlaylistPlaybackSupersessionTests {
         let requestedSong = TestFixtures.makeSong(id: "requested-song")
         let currentQueue = TestFixtures.makeSongs(count: 3)
         self.mockClient.getPlaylistGate = gate
-        self.mockClient.playlistDetails[playlist.id] = PlaylistDetail(
+        self.mockClient.playlistDetails[playlist.id] = TrackCollectionDetail(
             playlist: playlist,
             tracks: [requestedSong],
             duration: nil

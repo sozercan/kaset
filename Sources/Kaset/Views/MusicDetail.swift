@@ -29,7 +29,7 @@ struct MusicDetail: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onChange(of: self.pinnedItems.items.map(\.contentId)) { _, contentIds in
             if case let .pinned(item) = self.model.musicRoute, !contentIds.contains(item.contentId) {
-                self.model.pinnedPath = NavigationPath()
+                self.model.musicPath = NavigationPath()
             }
         }
     }
@@ -43,41 +43,37 @@ struct MusicDetail: View {
             )
         } else {
             switch item {
-            case .home: MusicFeedView(.home, viewModel: self.pages.home)
-            case .explore: MusicFeedView(.explore, viewModel: self.pages.explore)
-            case .search: SearchView(viewModel: self.pages.search, focusTrigger: self.$model.searchFocusTrigger)
-            case .charts: MusicFeedView(.charts, viewModel: self.pages.charts)
-            case .moodsAndGenres: MusicFeedView(.moodsAndGenres, viewModel: self.pages.moodsAndGenres)
-            case .newReleases: MusicFeedView(.newReleases, viewModel: self.pages.newReleases)
-            case .podcasts: PodcastsView(viewModel: self.pages.podcasts)
+            case .home: MusicFeedView(.home, viewModel: self.pages.home, path: self.$model.musicPath)
+            case .explore: MusicFeedView(.explore, viewModel: self.pages.explore, path: self.$model.musicPath)
+            case .search: SearchView(viewModel: self.pages.search, focusTrigger: self.$model.searchFocusTrigger, path: self.$model.musicPath)
+            case .charts: MusicFeedView(.charts, viewModel: self.pages.charts, path: self.$model.musicPath)
+            case .moodsAndGenres: MusicFeedView(.moodsAndGenres, viewModel: self.pages.moodsAndGenres, path: self.$model.musicPath)
+            case .newReleases: MusicFeedView(.newReleases, viewModel: self.pages.newReleases, path: self.$model.musicPath)
+            case .podcasts: PodcastsView(viewModel: self.pages.podcasts, path: self.$model.musicPath)
             case .likedMusic: self.likedMusic
-            case .library: LibraryView(viewModel: self.pages.library)
-            case .history: HistoryView(viewModel: self.pages.history)
+            case .library: LibraryView(viewModel: self.pages.library, path: self.$model.musicPath)
+            case .history: HistoryView(viewModel: self.pages.history, path: self.$model.musicPath)
             }
         }
     }
 
     private var likedMusic: some View {
         NavigationStack(path: self.$model.likedMusicPath) {
-            PlaylistDetailScreen(playlist: LikedMusicPlaylist.playlist, viewModel: self.pages.likedMusic)
-                .navigationDestinations(client: self.client)
+            PlaylistDetailScreen(viewModel: self.pages.likedMusic)
+                .musicDestinations(client: self.client)
         }
         .playerBarMusicNavigation(path: self.$model.likedMusicPath)
-        .popsNavigationStackOnSidebarReselect(path: self.$model.likedMusicPath, for: .likedMusic)
         .navigationSwipeBack(path: self.$model.likedMusicPath)
     }
 
     private func pinned(_ item: SidebarPinnedItem) -> some View {
-        NavigationStack(path: self.$model.pinnedPath) {
-            PlaylistDetailScreen(
-                playlist: item.playlistRoute,
-                viewModel: PlaylistDetailViewModel(playlist: item.playlistRoute, client: self.client)
-            )
-            .id(item.contentId)
-            .navigationDestinations(client: self.client)
+        NavigationStack(path: self.$model.musicPath) {
+            PlaylistDetailScreen(viewModel: PlaylistDetailViewModel(collection: item.collection, client: self.client))
+                .id(item.contentId)
+                .musicDestinations(client: self.client)
         }
-        .playerBarMusicNavigation(path: self.$model.pinnedPath)
-        .navigationSwipeBack(path: self.$model.pinnedPath)
+        .playerBarMusicNavigation(path: self.$model.musicPath)
+        .navigationSwipeBack(path: self.$model.musicPath)
         .environment(\.onPlaylistDeleted) { self.model.musicRoute = .item(.home) }
     }
 }

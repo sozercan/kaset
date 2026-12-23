@@ -31,9 +31,9 @@ struct PlaylistDetailViewModelTests {
             trackCount: trackCount,
             canDelete: canDelete
         )
-        self.client.playlistDetails[id] = PlaylistDetail(playlist: playlist, tracks: tracks)
+        self.client.playlistDetails[id] = TrackCollectionDetail(playlist: playlist, tracks: tracks)
         self.client.playlistContinuationTracks[id] = pages
-        return PlaylistDetailViewModel(playlist: playlist, client: self.client, likeStatusManager: self.likes)
+        return PlaylistDetailViewModel(collection: .playlist(playlist), client: self.client, likeStatusManager: self.likes)
     }
 
     @Test("Load publishes the playlist or an error")
@@ -45,7 +45,7 @@ struct PlaylistDetailViewModelTests {
         #expect(viewModel.playlistDetail?.tracks.map(\.videoId) == ["a"])
         #expect(!viewModel.hasMore)
 
-        let missing = PlaylistDetailViewModel(playlist: TestFixtures.makePlaylist(id: "VL-missing"), client: self.client)
+        let missing = PlaylistDetailViewModel(collection: .playlist(TestFixtures.makePlaylist(id: "VL-missing")), client: self.client)
         await missing.load()
         guard case .error = missing.loadingState else {
             Issue.record("Expected error state")
@@ -56,15 +56,15 @@ struct PlaylistDetailViewModelTests {
     @Test("Unknown titles and missing artwork fall back to the navigated playlist")
     func metadataFallback() async {
         let route = TestFixtures.makePlaylist(id: "VLPL-meta", title: "Route Title")
-        self.client.playlistDetails[route.id] = PlaylistDetail(
+        self.client.playlistDetails[route.id] = TrackCollectionDetail(
             playlist: Playlist(id: route.id, title: "Unknown Playlist", description: nil, thumbnailURL: nil, trackCount: nil),
             tracks: [self.song("a")]
         )
-        let viewModel = PlaylistDetailViewModel(playlist: route, client: self.client, likeStatusManager: self.likes)
+        let viewModel = PlaylistDetailViewModel(collection: .playlist(route), client: self.client, likeStatusManager: self.likes)
         await viewModel.load()
-        #expect(viewModel.playlistDetail?.title == "Route Title")
-        #expect(viewModel.playlistDetail?.thumbnailURL == route.thumbnailURL)
-        #expect(viewModel.playlistDetail?.author?.name == route.author?.name)
+        #expect(viewModel.playlistDetail?.collection.title == "Route Title")
+        #expect(viewModel.playlistDetail?.collection.thumbnailURL == route.thumbnailURL)
+        #expect(viewModel.playlistDetail?.collection.playlist?.author?.name == route.author?.name)
     }
 
     @Test("Radio playlists load every track from the queue API")
@@ -111,7 +111,7 @@ struct PlaylistDetailViewModelTests {
     func refresh() async {
         let viewModel = self.viewModel(tracks: [self.song("a")])
         await viewModel.load()
-        self.client.playlistDetails["VLPL1"] = PlaylistDetail(playlist: TestFixtures.makePlaylist(id: "VLPL1"), tracks: [self.song("b")])
+        self.client.playlistDetails["VLPL1"] = TrackCollectionDetail(playlist: TestFixtures.makePlaylist(id: "VLPL1"), tracks: [self.song("b")])
         #expect(await viewModel.refresh())
         #expect(viewModel.playlistDetail?.tracks.map(\.videoId) == ["b"])
     }
@@ -131,7 +131,7 @@ struct PlaylistDetailViewModelTests {
         try await Task.sleep(for: .milliseconds(20))
         #expect(viewModel.isRemovingTrack)
         #expect(viewModel.playlistDetail?.tracks.map(\.videoId) == ["b"])
-        #expect(viewModel.playlistDetail?.trackCount == 1)
+        #expect(viewModel.playlistDetail?.collection.trackCount == 1)
         #expect(await !viewModel.refresh())
 
         await gate.open()
@@ -178,6 +178,6 @@ struct PlaylistDetailViewModelTests {
         _ = await self.likes.enqueueRating(self.song("new"), status: .like).value
         _ = await self.likes.enqueueRating(self.song("a"), status: .indifferent).value
         #expect(viewModel.playlistDetail?.tracks.map(\.videoId) == ["new", "b"])
-        #expect(viewModel.playlistDetail?.trackCount == 2)
+        #expect(viewModel.playlistDetail?.collection.trackCount == 2)
     }
 }

@@ -19,6 +19,7 @@ enum HomeSectionItem: Identifiable, Hashable {
     case album(Album)
     case playlist(Playlist)
     case artist(Artist)
+    case link(BrowseLink)
 
     var id: String {
         switch self {
@@ -30,6 +31,8 @@ enum HomeSectionItem: Identifiable, Hashable {
             "playlist-\(playlist.id)"
         case let .artist(artist):
             "artist-\(artist.id)"
+        case let .link(link):
+            "link-\(link.endpoint.browseId)-\(link.endpoint.params ?? "")"
         }
     }
 
@@ -43,6 +46,8 @@ enum HomeSectionItem: Identifiable, Hashable {
             playlist.title
         case let .artist(artist):
             artist.name
+        case let .link(link):
+            link.title
         }
     }
 
@@ -56,6 +61,8 @@ enum HomeSectionItem: Identifiable, Hashable {
             playlist.author?.name
         case .artist:
             "Artist"
+        case .link:
+            nil
         }
     }
 
@@ -133,6 +140,8 @@ enum HomeSectionItem: Identifiable, Hashable {
             playlist.thumbnailURL
         case let .artist(artist):
             artist.thumbnailURL
+        case let .link(link):
+            link.thumbnailURL
         }
     }
 
@@ -164,6 +173,8 @@ enum HomeSectionItem: Identifiable, Hashable {
             playlist.id
         case let .artist(artist):
             artist.id
+        case let .link(link):
+            link.endpoint.browseId
         }
     }
 

@@ -2,8 +2,7 @@ import SwiftUI
 
 @available(macOS 26.0, *)
 struct PlaylistDetailHeader: View {
-    let playlist: Playlist
-    let detail: PlaylistDetail
+    let detail: TrackCollectionDetail
     let client: any YTMusicClientProtocol
     let playableTracks: [Song]
     let onPlay: () -> Void
@@ -21,7 +20,7 @@ struct PlaylistDetailHeader: View {
         HStack(alignment: .center, spacing: 28) {
             self.artwork
             VStack(alignment: .leading, spacing: 0) {
-                Text(self.detail.title)
+                Text(self.detail.collection.title)
                     .font(.largeTitle)
                     .fontWeight(.bold)
                     .lineLimit(2)
@@ -45,7 +44,7 @@ struct PlaylistDetailHeader: View {
     }
 
     private var artwork: some View {
-        CachedAsyncImage(url: self.detail.thumbnailURL?.highQualityThumbnailURL, targetSize: CGSize(width: 232, height: 232)) { image in
+        CachedAsyncImage(url: self.detail.collection.thumbnailURL?.highQualityThumbnailURL, targetSize: CGSize(width: 232, height: 232)) { image in
             image.resizable().scaledToFill()
         } placeholder: {
             Rectangle()
@@ -63,15 +62,16 @@ struct PlaylistDetailHeader: View {
 
     @ViewBuilder
     private var authorView: some View {
-        let artists = TrackArtistSubtitle.cleaned(self.detail.author).map { [$0] }
+        let isAlbum = self.detail.collection.album != nil
+        let artists = TrackArtistSubtitle.cleaned(self.detail.collection.artists.first).map { [$0] }
             ?? TrackArtistSubtitle.unique(self.detail.tracks.flatMap(\.artists))
-        let separatorStyle = self.detail.isAlbum ? AnyShapeStyle(.artworkAccent) : AnyShapeStyle(.artworkSecondary)
+        let separatorStyle = isAlbum ? AnyShapeStyle(.artworkAccent) : AnyShapeStyle(.artworkSecondary)
         if !artists.isEmpty {
             HStack(spacing: 0) {
                 ForEach(Array(artists.enumerated()), id: \.offset) { index, artist in
                     if artist.hasNavigableId {
-                        NavigationLink(value: artist) {
-                            HeaderArtistLinkLabel(name: artist.name, usesAccent: self.detail.isAlbum)
+                        NavigationLink(value: MusicDestination.artist(artist)) {
+                            HeaderArtistLinkLabel(name: artist.name, usesAccent: isAlbum)
                         }
                         .buttonStyle(.plain)
                     } else {
@@ -87,15 +87,28 @@ struct PlaylistDetailHeader: View {
     }
 
     private var metadataText: String {
-        let kind = self.detail.isUploadedSongs
-            ? String(localized: "Uploads")
-            : self.detail.isAlbum ? String(localized: "Album") : String(localized: "Playlist")
+        let kind = switch self.detail.collection {
+        case .playlist: String(localized: "Playlist")
+        case .album: String(localized: "Album")
+        case .uploads: String(localized: "Uploads")
+        }
         return ([kind, self.detail.trackCountDisplay] + [self.detail.duration].compactMap(\.self)).joined(separator: " • ")
     }
 
     private var isInLibrary: Bool {
-        guard self.detail.isAlbum else { return self.libraryViewModel?.isInLibrary(playlistId: self.playlist.id) ?? false }
-        return self.libraryViewModel?.isInLibrary(albumId: self.playlist.id, targetPlaylistId: self.detail.libraryTargetId) ?? false
+        switch self.detail.collection {
+        case let .playlist(playlist): self.libraryViewModel?.isInLibrary(playlistId: playlist.id) ?? false
+        case let .album(album): self.libraryViewModel?.isInLibrary(albumId: album.id, targetPlaylistId: album.libraryTargetId) ?? false
+        case .uploads: false
+        }
+    }
+
+    private var canToggleLibrary: Bool {
+        switch self.detail.collection {
+        case let .playlist(playlist): playlist.supportsLibraryToggle
+        case .album: true
+        case .uploads: false
+        }
     }
 
     private func actions(showsPlayTitle: Bool, showsTitles: Bool) -> some View {
@@ -104,11 +117,11 @@ struct PlaylistDetailHeader: View {
             if self.authService.hasPersonalAccount {
                 self.accountActions(showsTitles: showsTitles)
             }
-            if !self.detail.isAlbum, !self.detail.isUploadedSongs {
+            if let playlist = self.detail.collection.playlist {
                 self.button(String(localized: "Refine"), "sparkles", showsTitle: showsTitles, action: self.onRefine)
                     .requiresIntelligence()
-                if self.detail.canDelete {
-                    self.button(String(localized: "Delete Playlist"), "trash", showsTitle: showsTitles, action: self.confirmDelete)
+                if playlist.canDelete {
+                    self.button(String(localized: "Delete Playlist"), "trash", showsTitle: showsTitles) { self.confirmDelete(playlist) }
                         .tint(.red)
                 }
             }
@@ -132,7 +145,7 @@ struct PlaylistDetailHeader: View {
 
     @ViewBuilder
     private func accountActions(showsTitles: Bool) -> some View {
-        if let item = SidebarPinnedItem.from(self.detail) {
+        if let item = SidebarPinnedItem.from(self.detail.collection) {
             let isPinned = self.sidebarPinnedItemsManager?.isPinned(item) ?? false
             self.button(
                 isPinned ? String(localized: "In Sidebar") : String(localized: "Add to Sidebar"),
@@ -141,14 +154,14 @@ struct PlaylistDetailHeader: View {
             ) { self.sidebarPinnedItemsManager?.toggle(item) }
                 .help(isPinned ? String(localized: "Remove from Sidebar") : String(localized: "Add to Sidebar"))
         }
-        if self.detail.supportsLibraryToggle {
+        if self.canToggleLibrary {
             let isInLibrary = self.isInLibrary
             self.button(
                 isInLibrary ? String(localized: "Added to Library") : String(localized: "Add to Library"),
                 isInLibrary ? "checkmark.circle.fill" : "plus.circle",
                 showsTitle: showsTitles
             ) { self.toggleLibrary(isInLibrary: isInLibrary) }
-                .disabled(self.isUpdatingLibrary || (self.detail.isAlbum && self.detail.libraryTargetId == nil))
+                .disabled(self.isUpdatingLibrary || self.detail.collection.album?.libraryTargetId == .some(nil))
         }
     }
 
@@ -177,17 +190,19 @@ struct PlaylistDetailHeader: View {
     private func toggleLibrary(isInLibrary: Bool) {
         guard !self.isUpdatingLibrary else { return }
         self.isUpdatingLibrary = true
-        let detail = self.detail
-        let playlist = self.playlist
+        let collection = self.detail.collection
         let client = self.client
         Task {
             defer { self.isUpdatingLibrary = false }
             do {
-                if detail.isAlbum, let target = detail.libraryTargetId {
-                    let album = PlaylistDetailView.fallbackAlbum(detail)
-                    try await LibraryMutationActions.setAlbum(album, inLibrary: !isInLibrary, targetPlaylistId: target, client: client)
-                } else if !detail.isAlbum {
+                switch collection {
+                case let .playlist(playlist):
                     try await LibraryMutationActions.setPlaylist(playlist, inLibrary: !isInLibrary, client: client)
+                case let .album(album):
+                    guard let target = album.libraryTargetId else { return }
+                    try await LibraryMutationActions.setAlbum(album, inLibrary: !isInLibrary, targetPlaylistId: target, client: client)
+                case .uploads:
+                    return
                 }
                 HapticService.success()
             } catch is CancellationError {
@@ -199,16 +214,7 @@ struct PlaylistDetailHeader: View {
         }
     }
 
-    private func confirmDelete() {
-        let playlist = Playlist(
-            id: self.detail.id,
-            title: self.detail.title,
-            description: self.detail.description,
-            thumbnailURL: self.detail.thumbnailURL,
-            trackCount: self.detail.trackCount,
-            author: self.detail.author,
-            canDelete: self.detail.canDelete
-        )
+    private func confirmDelete(_ playlist: Playlist) {
         SongActionsHelper.confirmDeletePlaylist(playlist, client: self.client, playerService: self.playerService) {
             if let onPlaylistDeleted = self.onPlaylistDeleted {
                 onPlaylistDeleted()

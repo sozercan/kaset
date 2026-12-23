@@ -191,10 +191,10 @@ struct CommandExecutorTests {
     func nestedCategories() async {
         let client = MockYTMusicClient()
         let playlist = Self.playlist(id: "VLRDCLAK5uy_chilled", title: "Chilled")
-        let outer = Self.playlist(id: "outer", title: "Chill", endpoint: MoodCategoryEndpoint(browseId: "FEmusic_moods_and_genres_category", params: "outer"))
-        client.moodsAndGenresResponse = Self.landing(.playlist(outer))
-        client.moodCategoryResponses["outer"] = Self.landing(.playlist(outer), .playlist(playlist))
-        client.playlistDetails[playlist.id] = PlaylistDetail(playlist: playlist, tracks: [Self.song("Soft Focus", "soft-focus")])
+        let outer = Self.category("Chill", params: "outer")
+        client.moodsAndGenresResponse = Self.landing(outer)
+        client.moodCategoryResponses["outer"] = Self.landing(outer, .playlist(playlist))
+        client.playlistDetails[playlist.id] = TrackCollectionDetail(playlist: playlist, tracks: [Self.song("Soft Focus", "soft-focus")])
 
         let songs = await CuratedSongFinder(client: client).moodsAndGenres(matching: ["chill"])
 
@@ -257,11 +257,11 @@ struct CommandExecutorTests {
     }
 
     private static func category(_ title: String, params: String) -> HomeSectionItem {
-        .playlist(self.playlist(id: "FEmusic_moods_and_genres_category_\(params)", title: title))
+        .link(BrowseLink(title: title, endpoint: BrowseEndpoint(browseId: "FEmusic_moods_and_genres_category", params: params)))
     }
 
-    private static func playlist(id: String, title: String, endpoint: MoodCategoryEndpoint? = nil) -> Playlist {
-        Playlist(id: id, title: title, description: nil, thumbnailURL: nil, trackCount: nil, moodCategoryEndpoint: endpoint)
+    private static func playlist(id: String, title: String) -> Playlist {
+        Playlist(id: id, title: title, description: nil, thumbnailURL: nil, trackCount: nil)
     }
 
     private static func song(_ title: String, _ videoId: String, artist: String = "Artist") -> Song {

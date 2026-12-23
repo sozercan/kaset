@@ -9,15 +9,13 @@ struct PlaylistDetailView: View {
         let errorMessage: String?
     }
 
-    let playlist: Playlist
     @State private var viewModel: PlaylistDetailViewModel
     @State private var showRefineSheet = false
     @Environment(PlayerService.self) private var playerService
     @Environment(AuthService.self) private var authService
     @Environment(\.libraryViewModel) private var libraryViewModel: LibraryViewModel?
 
-    init(playlist: Playlist, viewModel: PlaylistDetailViewModel) {
-        self.playlist = playlist
+    init(viewModel: PlaylistDetailViewModel) {
         _viewModel = State(initialValue: viewModel)
     }
 
@@ -42,10 +40,10 @@ struct PlaylistDetailView: View {
             }
         }
         .accentBackground(
-            from: detail?.thumbnailURL?.highQualityThumbnailURL,
-            preview: self.playlist.thumbnailURL?.highQualityThumbnailURL
+            from: detail?.collection.thumbnailURL?.highQualityThumbnailURL,
+            preview: self.viewModel.collection.thumbnailURL?.highQualityThumbnailURL
         )
-        .navigationTitle(self.playlist.title)
+        .navigationTitle(self.viewModel.collection.title)
         .toolbarBackgroundVisibility(.hidden, for: .automatic)
         .playerBarSafeArea {
             switch self.viewModel.loadingState {
@@ -55,7 +53,7 @@ struct PlaylistDetailView: View {
                 PlayerBar()
                     .environment(
                         \.playerBarCurrentAlbumIDs,
-                        PlayerBarCurrentRoute.albumIDs(for: self.playlist, detail: detail)
+                        PlayerBarCurrentRoute.albumIDs(for: self.viewModel.collection, detail: detail)
                     )
             }
         }
@@ -68,7 +66,7 @@ struct PlaylistDetailView: View {
         }
         .sheet(isPresented: self.$showRefineSheet) {
             if let detail = self.viewModel.playlistDetail {
-                RefinePlaylistSheet(tracks: detail.tracks, canApplyRemovals: detail.canDelete) { removals in
+                RefinePlaylistSheet(tracks: detail.tracks, canApplyRemovals: detail.collection.canDelete) { removals in
                     await Self.applyPlaylistRefinementRemovals(
                         removals,
                         detail: detail,
@@ -83,7 +81,7 @@ struct PlaylistDetailView: View {
 
     static func applyPlaylistRefinementRemovals(
         _ removalVideoIDs: [String],
-        detail: PlaylistDetail,
+        detail: TrackCollectionDetail,
         viewModel: PlaylistDetailViewModel,
         libraryViewModel: LibraryViewModel?
     ) async -> RefinementRemovalOutcome {
@@ -96,7 +94,7 @@ struct PlaylistDetailView: View {
         let failure = { (message: String) in
             RefinementRemovalOutcome(remainingRemovals: removalVideoIDs, removedAny: false, cancelled: false, errorMessage: message)
         }
-        guard detail.canDelete else { return failure(String(localized: "This playlist cannot be edited.")) }
+        guard detail.collection.canDelete else { return failure(String(localized: "This playlist cannot be edited.")) }
         guard !removable.isEmpty else { return failure(String(localized: "Selected tracks cannot be removed from this playlist.")) }
         var failed: [String] = []
         for track in removable {
@@ -120,26 +118,13 @@ struct PlaylistDetailView: View {
         )
     }
 
-    static func fallbackAlbum(_ detail: PlaylistDetail) -> Album {
-        Album(
-            id: detail.id,
-            title: detail.title,
-            artists: detail.author.map { [$0] } ?? [],
-            thumbnailURL: detail.thumbnailURL,
-            year: nil,
-            trackCount: detail.trackCount ?? detail.tracks.count,
-            libraryTargetId: detail.libraryTargetId
-        )
-    }
-
-    private func contentView(_ detail: PlaylistDetail) -> some View {
+    private func contentView(_ detail: TrackCollectionDetail) -> some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 PlaylistDetailHeader(
-                    playlist: self.playlist,
                     detail: detail,
                     client: self.viewModel.client,
-                    playableTracks: self.playableTracks(detail.tracks, detail: detail),
+                    playableTracks: QueueSongMetadata.playableSongs(detail.tracks, in: detail.collection),
                     onPlay: {
                         self.playAndLoadFullPlaylist(detail.tracks, startingAt: detail.tracks.firstIndex(where: \.isPlayable) ?? 0, detail: detail)
                     },
@@ -157,13 +142,14 @@ struct PlaylistDetailView: View {
     }
 
     @ViewBuilder
-    private func trackRows(_ detail: PlaylistDetail) -> some View {
-        let albumArtists = TrackArtistSubtitle.cleaned(detail.author).flatMap { detail.isAlbum && $0.hasNavigableId ? [$0.name] : nil } ?? []
-        let author = TrackArtistSubtitle.cleaned(detail.author)
-        let canRemove = !self.viewModel.isRemovingTrack && detail.canDelete && !detail.isAlbum && !detail.isUploadedSongs
+    private func trackRows(_ detail: TrackCollectionDetail) -> some View {
+        let isAlbum = detail.collection.album != nil
+        let author = TrackArtistSubtitle.cleaned(detail.collection.artists.first)
+        let albumArtists = author.flatMap { isAlbum && $0.hasNavigableId ? [$0.name] : nil } ?? []
+        let canRemove = !self.viewModel.isRemovingTrack && detail.collection.canDelete
         ForEach(Array(detail.tracks.enumerated()), id: \.offset) { index, track in
             let artists = TrackArtistSubtitle.unique(track.artists)
-            let fallbackName = TrackArtistSubtitle.cleanedName(detail.author?.name)
+            let fallbackName = author?.name
             let names = artists.isEmpty ? [fallbackName].compactMap(\.self) : artists.map(\.name)
             let linkedAuthor = author.flatMap { $0.hasNavigableId && $0.name == fallbackName ? [$0] : nil }
             let play = { self.playAndLoadFullPlaylist(detail.tracks, startingAt: index, detail: detail) }
@@ -171,10 +157,10 @@ struct PlaylistDetailView: View {
                 PlaylistTrackRow(
                     track: track,
                     index: index,
-                    isAlbum: detail.isAlbum,
+                    isAlbum: isAlbum,
                     subtitle: names.isEmpty ? nil : names.joined(separator: ", "),
                     artists: artists.isEmpty ? linkedAuthor ?? [] : artists,
-                    showsArtists: !(detail.isAlbum && TrackArtistSubtitle.isRedundant(trackArtists: names, albumArtists: albumArtists)),
+                    showsArtists: !(isAlbum && TrackArtistSubtitle.isRedundant(trackArtists: names, albumArtists: albumArtists)),
                     allowsLikeActions: self.authService.hasPersonalAccount,
                     onPlay: play
                 ) {
@@ -182,7 +168,7 @@ struct PlaylistDetailView: View {
                 }
                 .staggeredAppearance(index: min(index, 10))
                 if index < detail.tracks.count - 1 {
-                    ArtworkDivider().padding(.leading, detail.isAlbum ? 40 : 96)
+                    ArtworkDivider().padding(.leading, isAlbum ? 40 : 96)
                 }
             }
             .onAppear { self.viewModel.loadMoreIfNeeded(appearingAt: index, of: detail.tracks.count) }
@@ -193,9 +179,9 @@ struct PlaylistDetailView: View {
     }
 
     @ViewBuilder
-    private func trackContextMenu(_ track: Song, detail: PlaylistDetail, canRemove: Bool, play: @escaping () -> Void) -> some View {
+    private func trackContextMenu(_ track: Song, detail: TrackCollectionDetail, canRemove: Bool, play: @escaping () -> Void) -> some View {
         if track.isPlayable {
-            SongContextMenu(song: track, client: self.viewModel.client, play: play, showsGoToAlbum: !detail.isAlbum)
+            SongContextMenu(song: track, client: self.viewModel.client, play: play, showsGoToAlbum: detail.collection.album == nil)
         }
         if canRemove, track.playlistSetVideoId != nil {
             if track.isPlayable {
@@ -209,17 +195,9 @@ struct PlaylistDetailView: View {
         }
     }
 
-    func playableTracks(_ tracks: [Song], fallbackArtist: String?, fallbackAlbum: Album? = nil) -> [Song] {
-        QueueSongMetadata.songsForQueue(tracks.filter(\.isPlayable), fallbackArtist: fallbackArtist, fallbackAlbum: fallbackAlbum)
-    }
-
-    private func playableTracks(_ tracks: [Song], detail: PlaylistDetail) -> [Song] {
-        self.playableTracks(tracks, fallbackArtist: detail.author?.name, fallbackAlbum: Self.fallbackAlbum(detail))
-    }
-
-    private func playAndLoadFullPlaylist(_ tracks: [Song], startingAt index: Int, detail: PlaylistDetail) {
+    private func playAndLoadFullPlaylist(_ tracks: [Song], startingAt index: Int, detail: TrackCollectionDetail) {
         guard tracks.indices.contains(index), tracks[index].isPlayable else { return }
-        let initial = self.playableTracks(tracks, detail: detail)
+        let initial = QueueSongMetadata.playableSongs(tracks, in: detail.collection)
         let startIndex = tracks[...index].filter(\.isPlayable).count - 1
         let intent = self.playerService.beginMusicPlaybackIntent()
         Task {
@@ -232,7 +210,7 @@ struct PlaylistDetailView: View {
             await self.viewModel.loadAllRemaining()
             await self.viewModel.waitForTrackRemovalToFinish()
             guard self.playerService.queueLoader.isCurrentQueueLoad(loadGeneration) else { return }
-            let fullTracks = self.playableTracks(self.viewModel.playlistDetail?.tracks ?? [], detail: detail)
+            let fullTracks = QueueSongMetadata.playableSongs(self.viewModel.playlistDetail?.tracks ?? [], in: detail.collection)
             self.playerService.queueLoader.appendOriginalTracks(PlaylistPlaybackActions.remainingTracks(after: initial, in: fullTracks))
             await self.playerService.queueLoader.endQueueLoading(loadGeneration)
         }

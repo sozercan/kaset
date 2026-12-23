@@ -1,15 +1,17 @@
 import SwiftUI
 
 struct HistoryView: View {
+    @Binding var path: NavigationPath
     @State private var viewModel: HistoryViewModel
     @Environment(PlayerService.self) private var playerService
 
-    init(viewModel: HistoryViewModel) {
+    init(viewModel: HistoryViewModel, path: Binding<NavigationPath>) {
+        self._path = path
         self._viewModel = State(initialValue: viewModel)
     }
 
     var body: some View {
-        MusicRootStack(item: .history, title: "Listening History", client: self.viewModel.client) { _ in
+        MusicRootStack(title: "Listening History", client: self.viewModel.client, path: self.$path) { _ in
             FeedStateView(state: self.viewModel.loadingState, retry: self.refresh) {
                 LoadingView()
             } content: {

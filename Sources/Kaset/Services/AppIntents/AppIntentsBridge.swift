@@ -28,10 +28,6 @@ struct AppIntentsLibrary: Equatable {
     let playlists: [Playlist]
     let albums: [Album]
 
-    var playablePlaylists: [Playlist] {
-        self.playlists.filter { !$0.isUploadedSongs }
-    }
-
     var playableAlbums: [Album] {
         self.albums.filter(\.hasNavigableId)
     }
@@ -185,7 +181,7 @@ final class AppIntentsBridge {
     }
 
     var knownPlaylists: [Playlist] {
-        let library = self.library.playablePlaylists.filter { !LikedMusicPlaylist.matches(id: $0.id) }
+        let library = self.library.playlists.filter { !LikedMusicPlaylist.matches(id: $0.id) }
         return self.isSignedIn ? [LikedMusicPlaylist.playlist] + library : library
     }
 

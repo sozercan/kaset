@@ -88,16 +88,13 @@ enum HomeResponseParser {
     private static func navigationButton(_ renderer: JSON) -> HomeSectionItem? {
         let endpoint = renderer["clickCommand", "browseEndpoint"]
         guard let title = renderer["buttonText"].firstRunText, let browseId = endpoint["browseId"].string else { return nil }
-        let params = endpoint["params"].string
         let color = renderer["solid", "leftStripeColor"].int.map { String(format: "#%06X", $0 & 0x00FF_FFFF) }
-        return .playlist(Playlist(
-            id: params.map { "\(browseId)_\($0)" } ?? browseId,
+        return .link(BrowseLink(
             title: title,
-            description: color,
+            endpoint: BrowseEndpoint(browseId: browseId, params: endpoint["params"].string),
+            stripeColor: color,
             thumbnailURL: renderer["iconImage", "thumbnails"].array.last?["url"].string
-                .flatMap { URL(string: ParsingHelpers.normalizeURL($0)) },
-            trackCount: nil,
-            moodCategoryEndpoint: MoodCategory.isMoodCategory(browseId) ? MoodCategoryEndpoint(browseId: browseId, params: params) : nil
+                .flatMap { URL(string: ParsingHelpers.normalizeURL($0)) }
         ))
     }
 }

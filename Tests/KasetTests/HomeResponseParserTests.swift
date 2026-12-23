@@ -83,7 +83,7 @@ struct HomeResponseParserTests {
         #expect(song.artists.map(\.name) == ["Artist Name"])
     }
 
-    @Test("Navigation buttons become mood-category playlists with optional params")
+    @Test("Navigation buttons become browse links with optional params")
     func navigationButtons() throws {
         let grid: JSON = ["gridRenderer": [
             "header": ["gridHeaderRenderer": ["title": Self.text("Moods")]],
@@ -94,17 +94,37 @@ struct HomeResponseParserTests {
         ]]
 
         let section = try #require(HomeResponseParser.section(grid))
-        let playlists = section.items.compactMap { item -> Playlist? in
-            guard case let .playlist(playlist) = item else { return nil }
-            return playlist
-        }
+        let links = Self.links(section)
 
         #expect(section.title == "Moods")
         #expect(!section.isChart)
-        #expect(playlists.map(\.id) == ["FEmusic_moods_and_genres_category_chill-params", "FEmusic_moods_focus"])
-        #expect(playlists[0].moodCategoryEndpoint == MoodCategoryEndpoint(browseId: "FEmusic_moods_and_genres_category", params: "chill-params"))
-        #expect(playlists[0].description == "#FF0000")
-        #expect(playlists[1].moodCategoryEndpoint == nil)
+        #expect(links.map(\.endpoint) == [
+            BrowseEndpoint(browseId: "FEmusic_moods_and_genres_category", params: "chill-params"),
+            BrowseEndpoint(browseId: "FEmusic_moods_focus"),
+        ])
+        #expect(links.first?.stripeColor == "#FF0000")
+    }
+
+    @Test("Explore's page buttons open the page they name")
+    func explorePageButtons() throws {
+        let grid: JSON = ["gridRenderer": ["items": [
+            Self.button("New releases", browseId: "FEmusic_new_releases"),
+            Self.button("Charts", browseId: "FEmusic_charts"),
+            Self.button("Podcasts", browseId: "FEmusic_non_music_audio"),
+        ]]]
+
+        let links = try Self.links(#require(HomeResponseParser.section(grid)))
+
+        #expect(links.map(\.title) == ["New releases", "Charts", "Podcasts"])
+        #expect(links.map(\.endpoint.browseId) == ["FEmusic_new_releases", "FEmusic_charts", "FEmusic_non_music_audio"])
+        #expect(links.map(\.endpoint.page) == [.sections, .sections, .podcasts])
+    }
+
+    private static func links(_ section: HomeSection) -> [BrowseLink] {
+        section.items.compactMap { item in
+            guard case let .link(link) = item else { return nil }
+            return link
+        }
     }
 
     @Test("Responsive browse rows map library artist pages to artists")

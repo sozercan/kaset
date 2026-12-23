@@ -1,28 +1,26 @@
 import SwiftUI
 
 struct MusicRootStack<Content: View>: View {
-    let item: NavigationItem
     let title: String
     let client: any YTMusicClientProtocol
+    @Binding var path: NavigationPath
     @ViewBuilder let content: (_ navigate: @escaping ContextMenuNavigate) -> Content
-    @State private var navigationPath = NavigationPath()
 
     var body: some View {
-        NavigationStack(path: self.$navigationPath) {
-            self.content { self.navigationPath.append($0) }
+        NavigationStack(path: self.$path) {
+            self.content { self.path.append($0) }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .deepColorText()
                 .localizedNavigationTitle(self.title)
-                .navigationDestinations(client: self.client)
-                .playerBarMusicNavigation(path: self.$navigationPath)
+                .musicDestinations(client: self.client)
+                .playerBarMusicNavigation(path: self.$path)
         }
-        .playerBarMusicNavigation(path: self.$navigationPath)
+        .playerBarMusicNavigation(path: self.$path)
         .playerBarSafeArea {
             PlayerBar()
-                .playerBarMusicNavigation(path: self.$navigationPath)
+                .playerBarMusicNavigation(path: self.$path)
         }
-        .popsNavigationStackOnSidebarReselect(path: self.$navigationPath, for: self.item)
-        .navigationSwipeBack(path: self.$navigationPath)
+        .navigationSwipeBack(path: self.$path)
     }
 }
 

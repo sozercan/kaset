@@ -13,8 +13,7 @@ extension Song: CustomTestStringConvertible {
 extension Playlist: CustomTestStringConvertible {
     public var testDescription: String {
         let countText = trackCountDisplay.isEmpty ? "unknown tracks" : trackCountDisplay
-        let typeText = isAlbum ? "album" : "playlist"
-        return "\"\(title)\" [\(typeText)] (\(countText))"
+        return "\"\(title)\" (\(countText))"
     }
 }
 
@@ -32,11 +31,10 @@ extension Artist: CustomTestStringConvertible {
     }
 }
 
-extension PlaylistDetail: CustomTestStringConvertible {
+extension TrackCollectionDetail: CustomTestStringConvertible {
     public var testDescription: String {
-        let typeText = self.isAlbum ? "album" : "playlist"
         let trackText = self.tracks.count == 1 ? "1 track" : "\(self.tracks.count) tracks"
-        return "\"\(self.title)\" [\(typeText)] (\(trackText))"
+        return "\"\(self.collection.title)\" (\(trackText))"
     }
 }
 
@@ -51,6 +49,8 @@ extension HomeSectionItem: CustomTestStringConvertible {
             "Playlist: \(playlist.testDescription)"
         case let .artist(artist):
             artist.testDescription
+        case let .link(link):
+            "Link: \"\(link.title)\""
         }
     }
 }

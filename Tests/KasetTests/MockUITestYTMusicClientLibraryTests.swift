@@ -31,12 +31,12 @@ struct MockUITestYTMusicClientLibraryTests {
         let albums = content.albums
 
         for album in albums {
-            let response = try await client.getPlaylist(id: album.id)
+            let response = try await client.getCollection(.album(album.id))
 
-            #expect(response.detail.id == album.id)
-            #expect(response.detail.title == album.title)
-            #expect(response.detail.isAlbum)
-            #expect(response.detail.libraryTargetId == album.libraryTargetId)
+            let loaded = try #require(response.detail.collection.album)
+            #expect(loaded.id == album.id)
+            #expect(loaded.title == album.title)
+            #expect(loaded.libraryTargetId == album.libraryTargetId)
             #expect(!response.detail.tracks.isEmpty)
         }
     }

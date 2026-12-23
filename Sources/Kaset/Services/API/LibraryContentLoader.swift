@@ -29,7 +29,7 @@ struct LibraryContentLoader {
             albums: albums,
             artists: artists,
             podcastShows: landing.podcastShows,
-            uploadedSongsPlaylist: uploads,
+            uploadedSongs: uploads,
             albumsSource: albumsSource,
             artistsSource: artistsSource,
             accountScope: accountScope
@@ -44,8 +44,8 @@ struct LibraryContentLoader {
         try? await self.browse(body)
     }
 
-    private func fetchUploads() async -> Playlist? {
-        try? await Parser.parseUploadedSongsPlaylist(self.browse(["browseId": .string(Playlist.uploadedSongsBrowseID)]))
+    private func fetchUploads() async -> UploadedSongs? {
+        try? await Parser.parseUploadedSongs(self.browse(["browseId": .string(UploadedSongs.browseID)]))
     }
 
     private static func resolvePlaylists(_ json: JSON?, fallback: [Playlist]) -> [Playlist] {

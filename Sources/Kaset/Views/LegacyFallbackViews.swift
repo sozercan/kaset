@@ -1,12 +1,10 @@
 import SwiftUI
 
 struct SimplePlaylistDetailView: View {
-    let playlist: Playlist
     @State private var viewModel: PlaylistDetailViewModel
     @Environment(PlayerService.self) private var playerService
 
-    init(playlist: Playlist, viewModel: PlaylistDetailViewModel) {
-        self.playlist = playlist
+    init(viewModel: PlaylistDetailViewModel) {
         self._viewModel = State(initialValue: viewModel)
     }
 
@@ -28,12 +26,12 @@ struct SimplePlaylistDetailView: View {
             }
         }
         .topFade(style: .themeOnly)
-        .deepColorPage(artwork: [self.viewModel.playlistDetail?.thumbnailURL, self.playlist.thumbnailURL].map { $0?.highQualityThumbnailURL })
-        .navigationTitle(self.playlist.title)
+        .deepColorPage(artwork: [self.viewModel.playlistDetail?.collection.thumbnailURL, self.viewModel.collection.thumbnailURL].map { $0?.highQualityThumbnailURL })
+        .navigationTitle(self.viewModel.collection.title)
         .playerBarSafeArea {
             if !self.viewModel.loadingState.isError {
                 PlayerBar()
-                    .environment(\.playerBarCurrentAlbumIDs, PlayerBarCurrentRoute.albumIDs(for: self.playlist, detail: self.viewModel.playlistDetail))
+                    .environment(\.playerBarCurrentAlbumIDs, PlayerBarCurrentRoute.albumIDs(for: self.viewModel.collection, detail: self.viewModel.playlistDetail))
             }
         }
         .task(id: self.viewModel.loadingState == .idle) {
@@ -43,7 +41,7 @@ struct SimplePlaylistDetailView: View {
         .refreshable { await self.viewModel.refresh() }
     }
 
-    private func content(_ detail: PlaylistDetail) -> some View {
+    private func content(_ detail: TrackCollectionDetail) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 self.header(detail)
@@ -63,13 +61,13 @@ struct SimplePlaylistDetailView: View {
         }
     }
 
-    private func header(_ detail: PlaylistDetail) -> some View {
+    private func header(_ detail: TrackCollectionDetail) -> some View {
         let playable = detail.tracks.filter(\.isPlayable)
         return HStack(alignment: .top, spacing: 20) {
-            Self.artwork(detail.thumbnailURL, size: 220, radius: 8)
+            Self.artwork(detail.collection.thumbnailURL, size: 220, radius: 8)
             VStack(alignment: .leading, spacing: 8) {
-                Text(detail.title).font(.largeTitle.bold())
-                if let author = detail.author?.name {
+                Text(detail.collection.title).font(.largeTitle.bold())
+                if let author = detail.collection.artists.first?.name {
                     Text(author).foregroundStyle(.artworkSecondary)
                 }
                 Text(detail.trackCountDisplay).font(.subheadline).foregroundStyle(.artworkSecondary)
@@ -122,7 +120,7 @@ struct SimplePlaylistDetailView: View {
                     song: track,
                     client: self.viewModel.client,
                     play: { self.play(index, in: tracks) },
-                    showsGoToAlbum: self.viewModel.playlistDetail?.isAlbum != true
+                    showsGoToAlbum: self.viewModel.collection.album == nil
                 )
             }
         }

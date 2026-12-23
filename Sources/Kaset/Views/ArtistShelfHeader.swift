@@ -24,16 +24,16 @@ struct ArtistShelfHeader: View {
         let label = Text(String(localized: "See all")).font(.subheadline)
         switch more.pageType {
         case .playlist:
-            NavigationLink(value: Playlist(
+            NavigationLink(value: MusicDestination.playlist(Playlist(
                 id: more.browseId,
                 title: self.title,
                 description: nil,
                 thumbnailURL: nil,
                 trackCount: nil,
                 author: Artist.inline(name: self.artistName, namespace: "playlist-author")
-            )) { label }
+            ))) { label }
         case .artist, .discography:
-            NavigationLink(value: ArtistSeeAllDestination(artistName: self.artistName, sectionTitle: self.title, endpoint: more)) { label }
+            NavigationLink(value: MusicDestination.seeAll(ArtistSeeAllDestination(artistName: self.artistName, sectionTitle: self.title, endpoint: more))) { label }
         }
     }
 }

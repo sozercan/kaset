@@ -120,8 +120,8 @@ extension PagedViewModel where Item == HomeSection {
         }
     }
 
-    convenience init(category: MoodCategory, client: any YTMusicClientProtocol) {
-        self.init(feed: .moodCategory(browseId: category.browseId, params: category.params), client: client, title: category.title)
+    convenience init(link: BrowseLink, client: any YTMusicClientProtocol) {
+        self.init(feed: .page(link.endpoint), client: client, title: link.title)
     }
 }
 

@@ -145,13 +145,13 @@ struct PlayerBarNowPlaying: View {
     }
 
     private func canOpen(_ kind: NowPlayingLinks.Kind) -> Bool {
-        guard let track = self.track, self.isNavigable(kind), !self.isOnRoute(kind) else { return false }
+        guard let track = self.track, self.isNavigable, !self.isOnRoute(kind) else { return false }
         let known = kind == .artist ? self.links.artist != nil : self.links.album != nil
         return known || (NowPlayingLinks.primaryArtistName(of: track) != nil && self.playerService.ytMusicClient != nil)
     }
 
-    private func isNavigable(_ kind: NowPlayingLinks.Kind) -> Bool {
-        kind == .artist ? self.navigation.openArtist != nil : self.navigation.openAlbum != nil
+    private var isNavigable: Bool {
+        self.navigation.open != nil
     }
 
     private func open(_ kind: NowPlayingLinks.Kind) {
@@ -174,8 +174,8 @@ struct PlayerBarNowPlaying: View {
         self.links.album = self.links.album ?? resolved.album
         guard !self.isOnRoute(kind) else { return }
         switch kind {
-        case .artist: self.links.artist.map { self.navigation.openArtist?($0) }
-        case .album: self.links.album.map { self.navigation.openAlbum?($0) }
+        case .artist: self.links.artist.map { self.navigation.open?(.artist($0)) }
+        case .album: self.links.album.map { self.navigation.open?(.album($0)) }
         }
     }
 
@@ -185,10 +185,10 @@ struct PlayerBarNowPlaying: View {
         guard let track = self.track, let client = self.playerService.ytMusicClient,
               NowPlayingLinks.primaryArtistName(of: track) != nil
         else { return }
-        if links.artist == nil, self.isNavigable(.artist) {
+        if links.artist == nil, self.isNavigable {
             links.artist = await NowPlayingLinks.resolveArtist(for: track, client: client)
         }
-        if links.album == nil, self.isNavigable(.album) {
+        if links.album == nil, self.isNavigable {
             links.album = await NowPlayingLinks.resolveAlbum(for: track, client: client)
         }
         guard !Task.isCancelled else { return }
@@ -203,17 +203,13 @@ struct PlayerBarNowPlaying: View {
                 isInLibrary: self.playerService.currentTrackInLibrary,
                 toggle: { self.playerService.library.toggleLibraryStatus() }
             ),
-            showsGoToArtist: self.navigation.openArtist != nil
+            showsGoToArtist: self.isNavigable
                 && !(track.artists.first(where: \.hasNavigableId).map { PlayerBarCurrentRoute.isArtist($0, routeArtistID: self.routeArtistID) } ?? false),
-            showsGoToAlbum: self.navigation.openAlbum != nil
-                && !(track.album.map { PlayerBarCurrentRoute.isAlbum($0.detailPlaylist(), in: self.routeAlbumIDs) } ?? false),
+            showsGoToAlbum: self.isNavigable
+                && !(track.album.map { PlayerBarCurrentRoute.isAlbum($0, in: self.routeAlbumIDs) } ?? false),
             navigate: { destination in
                 HapticService.toggle()
-                if let artist = destination as? Artist {
-                    self.navigation.openArtist?(artist)
-                } else if let album = destination as? Playlist {
-                    self.navigation.openAlbum?(album)
-                }
+                self.navigation.open?(destination)
             }
         )
     }

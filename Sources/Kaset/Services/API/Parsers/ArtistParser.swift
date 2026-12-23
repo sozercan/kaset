@@ -126,7 +126,7 @@ enum ArtistParser {
             return .playlist(playlist)
         case let .artist(artist)?:
             return .artist(artist)
-        case .song?, nil:
+        case .song?, .link?, nil:
             return nil
         }
     }

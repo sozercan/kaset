@@ -305,7 +305,7 @@ private struct CaptionThemeShelf: View {
         HomeItemShelfSection(
             section: HomeSection(id: "shelf", title: "Shelf", items: self.items),
             contentInset: 20,
-            actions: HomeItemShelfActions(activate: { _ = $0 }, playPlaylist: { _ in nil }, contextMenu: nil)
+            actions: HomeItemShelfActions(activate: { _ = $0 }, playPlaylist: { _ in nil }, contextMenu: { _ in nil })
         )
         .environment(\.deepColorTheme, self.model.theme)
     }

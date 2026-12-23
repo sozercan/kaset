@@ -1,9 +1,9 @@
 import SwiftUI
 
-typealias ContextMenuNavigate = (any Hashable) -> Void
+typealias ContextMenuNavigate = (MusicDestination) -> Void
 
-struct ContextMenuNavigationButton<Value: Hashable>: View {
-    let value: Value
+struct ContextMenuNavigationButton: View {
+    let value: MusicDestination
     let title: String
     let systemImage: String
     let navigate: ContextMenuNavigate?

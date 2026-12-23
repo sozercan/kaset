@@ -110,10 +110,7 @@ final class ScriptCommandsTests {
         let row = Song(id: "gQlMMD8auMs", title: "Pink Venom", artists: [], videoId: "gQlMMD8auMs", musicVideoType: .omv, audioTrackVideoId: "qCDPprTDkJE")
         var queued = QueueSongMetadata.albumSongs([row], album: album, purpose: .playback(trackCount: 1))
         if usesDetailView {
-            guard #available(macOS 26.0, *) else { return }
-            let playlist = TestFixtures.makePlaylist(id: album.id, title: album.title)
-            let view = PlaylistDetailView(playlist: playlist, viewModel: PlaylistDetailViewModel(playlist: playlist, client: MockYTMusicClient()))
-            queued = view.playableTracks([row], fallbackArtist: nil, fallbackAlbum: album)
+            queued = QueueSongMetadata.playableSongs([row], in: .album(album))
         }
         let player = await self.player()
         await player.playQueue(queued, startingAt: 0)

@@ -128,8 +128,8 @@ final class MockYTMusicClient: YTMusicClientProtocol {
         try await self.library.getLibraryContent()
     }
 
-    func getPlaylist(id: String) async throws -> PlaylistTracksResponse {
-        try await self.playlists.getPlaylist(id: id)
+    func getCollection(_ id: TrackCollectionID) async throws -> TrackCollectionResponse {
+        try await self.playlists.getCollection(id)
     }
 
     func getPlaylistAllTracks(playlistId: String) async throws -> [Song] {

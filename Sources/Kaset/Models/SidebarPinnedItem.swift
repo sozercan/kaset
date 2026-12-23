@@ -27,7 +27,7 @@ struct SidebarPinnedItem: Identifiable, Codable, Hashable {
     }
 
     var title: String {
-        self.playlistRoute.title
+        self.collection.title
     }
 
     var subtitle: String? {
@@ -51,19 +51,10 @@ struct SidebarPinnedItem: Identifiable, Codable, Hashable {
         }
     }
 
-    var playlistRoute: Playlist {
+    var collection: TrackCollection {
         switch self.itemType {
-        case let .album(album):
-            Playlist(
-                id: album.id,
-                title: album.title,
-                description: nil,
-                thumbnailURL: album.thumbnailURL,
-                trackCount: album.trackCount,
-                author: album.artists.first ?? Artist.inline(name: album.artistsDisplay, namespace: "album-artist")
-            )
-        case let .playlist(playlist):
-            playlist
+        case let .album(album): .album(album)
+        case let .playlist(playlist): .playlist(playlist)
         }
     }
 
@@ -79,26 +70,11 @@ struct SidebarPinnedItem: Identifiable, Codable, Hashable {
         Self(itemType: .playlist(playlist))
     }
 
-    static func from(_ detail: PlaylistDetail) -> SidebarPinnedItem? {
-        guard !detail.isUploadedSongs else { return nil }
-        guard detail.isAlbum else {
-            return self.from(Playlist(
-                id: detail.id,
-                title: detail.title,
-                description: detail.description,
-                thumbnailURL: detail.thumbnailURL,
-                trackCount: detail.trackCount,
-                author: detail.author,
-                canDelete: detail.canDelete
-            ))
+    static func from(_ collection: TrackCollection) -> SidebarPinnedItem? {
+        switch collection {
+        case let .playlist(playlist): self.from(playlist)
+        case let .album(album): self.from(album)
+        case .uploads: nil
         }
-        return self.from(Album(
-            id: detail.id,
-            title: detail.title,
-            artists: detail.author.map { [$0] } ?? [],
-            thumbnailURL: detail.thumbnailURL,
-            year: nil,
-            trackCount: detail.resolvedTrackCount
-        ))
     }
 }
