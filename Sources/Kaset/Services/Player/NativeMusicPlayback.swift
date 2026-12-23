@@ -205,21 +205,18 @@ extension NativeMusicPlayback {
             guard !Task.isCancelled, let self, self.isCurrent(load), self.engine.currentItem === current,
                   self.player?.webSync.expectedNextEntry()?.id == target.entryID else { return }
             self.prepared = stream.flatMap { NativeNextTrack(target: target, stream: $0, engine: self.engine) }
-            self.routeNext()
+            self.player?.nativeAirPlay.route(self.prepared?.incoming)
             self.prefetch = nil
         }
     }
 
     func routeChanged() {
-        self.player?.nativeAirPlay.route(self.engine)
-        self.routeNext()
-        self.prepareNext()
-    }
-
-    private func routeNext() {
-        if let incoming = self.prepared?.incoming {
-            self.player?.nativeAirPlay.route(incoming)
+        if self.prepared?.isFading == true, self.player?.nativeAirPlay.isConnected == true {
+            self.clearNext()
         }
+        self.player?.nativeAirPlay.route(self.engine)
+        self.player?.nativeAirPlay.route(self.prepared?.incoming)
+        self.prepareNext()
     }
 
     private func takeNext(entryID: UUID?, videoID: String) -> NativeNextTrack? {

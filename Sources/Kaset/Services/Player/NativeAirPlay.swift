@@ -11,9 +11,13 @@ final class NativeAirPlay {
     @ObservationIgnored private var picker: AVRoutePickerView?
     @ObservationIgnored private var context: NSObject?
     @ObservationIgnored private var observers: [Task<Void, Never>] = []
+    @ObservationIgnored private var disconnecting: Task<Void, Never>?
+    @ObservationIgnored var disconnectGrace: Duration = .seconds(5)
+    @ObservationIgnored var keepsWebOutput = false
     @ObservationIgnored private weak var anchor: NSView?
 
     isolated deinit {
+        self.disconnecting?.cancel()
         self.observers.forEach { $0.cancel() }
     }
 
@@ -25,6 +29,7 @@ final class NativeAirPlay {
         guard self.prepareContext(), let picker,
               let button = picker.subviews.lazy.compactMap({ $0 as? NSButton }).first else { return false }
         self.anchor = view
+        self.keepsWebOutput = false
         picker.frame = view.bounds
         view.addSubview(picker)
         button.performClick(nil)
@@ -57,12 +62,26 @@ final class NativeAirPlay {
         return true
     }
 
-    func route(_ player: AVPlayer) {
-        guard let context, OutputContext.of(player) != context else { return }
+    func route(_ player: AVPlayer?) {
+        guard let context, let player, OutputContext.of(player) != context else { return }
         OutputContext.set(context, on: player)
     }
 
-    func forget() {
+    func webRouteEnded(isConfirmed: @escaping @MainActor () -> Bool) {
+        self.disconnecting?.cancel()
+        self.disconnecting = Task { [weak self, disconnectGrace] in
+            try? await Task.sleep(for: disconnectGrace)
+            guard !Task.isCancelled, isConfirmed() else { return }
+            self?.forget()
+        }
+    }
+
+    func keepRoute() {
+        self.disconnecting?.cancel()
+        self.disconnecting = nil
+    }
+
+    private func forget() {
         self.observers.forEach { $0.cancel() }
         self.observers.removeAll()
         self.picker?.removeFromSuperview()

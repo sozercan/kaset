@@ -159,6 +159,7 @@ final class MusicWebSync {
         if state.isPlaying, !wantsPlayback {
             player.webPlayer.pause()
         }
+        self.nativeAirPlay.keepsWebOutput = self.nativeAirPlay.keepsWebOutput || (state.isPlaying && wantsPlayback)
         player.updatePlaybackState(
             isPlaying: state.isPlaying && wantsPlayback,
             progress: progress ?? state.progress,
