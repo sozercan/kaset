@@ -165,7 +165,7 @@ struct CommandBarView: View {
         }
         return (
             String(localized: "Try commands like:"),
-            [["Play something chill", "Play top hits", "Shuffle my library"], ["Play upbeat music", "Workout playlist", "Something to focus"]]
+            [["Play something chill", "Play top hits", "Shuffle my likes"], ["Play upbeat music", "Workout playlist", "Something to focus"]]
         )
     }
 }

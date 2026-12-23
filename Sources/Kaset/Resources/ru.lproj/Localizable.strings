@@ -40,7 +40,6 @@
 "Apple Intelligence is ready to use" = "Apple Intelligence готова к использованию";
 "Apply Changes" = "Применить изменения";
 "Artist" = "Исполнитель";
-"Artist not found" = "Исполнитель не найден";
 "Artists" = "Исполнители";
 "Ask AI (⌘K)" = "Спросить AI (⌘K)";
 "Ask anything about music..." = "Спросите что угодно о музыке…";
@@ -358,7 +357,6 @@
 "Player Controls" = "Элементы управления проигрывателем";
 "Playing" = "Воспроизводится";
 "Playlist" = "Плейлист";
-"Playlist not found" = "Плейлист не найден";
 "Playlists" = "Плейлисты";
 "Playlists you create or save appear here." = "Созданные или сохранённые вами плейлисты появятся здесь.";
 "Please check your internet connection and try again." = "Проверьте подключение к интернету и попробуйте еще раз.";
@@ -505,9 +503,7 @@
 "Try Again" = "Попробовать снова";
 "Try commands like:" = "Попробуйте команды вроде:";
 "Try searching for something else" = "Попробуйте поискать что-то другое";
-"Unable to load artist" = "Не удалось загрузить исполнителя";
 "Unable to load content" = "Не удалось загрузить контент";
-"Unable to load playlist" = "Не удалось загрузить плейлист";
 "Unavailable" = "Недоступно";
 "Undo" = "Отменить";
 "Undo the last queue change." = "Отмените последнее изменение в очереди.";
@@ -768,3 +764,4 @@
 "Unknown Album" = "Неизвестный альбом";
 "Unknown Playlist" = "Неизвестный плейлист";
 "Featured" = "Рекомендуемое";
+"Couldn't load your liked songs" = "Не удалось загрузить понравившиеся треки";

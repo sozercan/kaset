@@ -48,7 +48,7 @@ enum CommandBarPrompts {
     - activity: workout, study, sleep, party, driving, cooking, focus, running, yoga
 
     For simple commands: skip/next -> skip, pause/stop -> pause, play/resume -> resume,
-    shuffle my queue -> shuffle (shuffleScope: queue), like this -> like,
+    shuffle my queue -> shuffle (shuffleScope: queue), shuffle my likes -> shuffle (shuffleScope: likes), like this -> like,
     clear queue -> clearQueue, what's in my queue -> inspectQueue
     """
 
@@ -72,6 +72,7 @@ enum CommandBarPrompts {
     - clear queue -> clearQueue
     - what's in my queue, show queue, or describe my queue -> inspectQueue
     - shuffle my queue -> action shuffle with shuffleScope "queue"
+    - shuffle my likes, liked songs, or library -> action shuffle with shuffleScope "likes"
 
     Examples:
     - "best of queen" -> play, subject "best of queen", artist "Queen"

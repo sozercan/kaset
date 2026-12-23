@@ -106,6 +106,24 @@ struct CommandExecutorTests {
         #expect(player.queue.map(\.videoId) == songs.map(\.videoId))
     }
 
+    @Test("Shuffling my likes plays the liked songs instead of toggling shuffle")
+    func shuffleLikes() async {
+        let client = MockYTMusicClient()
+        let player = MockPlayerService()
+        client.playlists.playlistDetails["LM"] = TrackCollectionDetail(collection: .playlist(LikedMusicPlaylist.playlist), entries: Self.queue.map { PlaylistEntry($0) })
+        let executor = CommandExecutor(client: client, playerService: player)
+        for command in ["Shuffle my likes", "shuffle my library", "shuffle liked songs"] {
+            #expect(CommandIntentParser.localIntent(for: command) == .shuffleLikedSongs)
+            #expect(CommandIntentParser.fallbackIntent(for: command) == .shuffleLikedSongs)
+        }
+
+        let outcome = await executor.execute(.shuffleLikedSongs, reservation: player.reserveMusicPlaybackIntent())
+
+        #expect(outcome == .done("Shuffling your liked songs"))
+        #expect(Set(player.queue.map(\.videoId)) == ["song-1", "song-2", "song-3"])
+        #expect(!player.shuffleEnabled)
+    }
+
     @Test("A cancelled command cannot claim or exercise playback ownership")
     func cancelledCommandCannotClaimPlayback() async {
         let player = MockPlayerService()

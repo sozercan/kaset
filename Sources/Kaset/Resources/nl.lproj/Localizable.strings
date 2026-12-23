@@ -40,7 +40,6 @@
 "Apple Intelligence is ready to use" = "Apple Intelligence is klaar voor gebruik";
 "Apply Changes" = "Wijzigingen toepassen";
 "Artist" = "Artiest";
-"Artist not found" = "Artiest niet gevonden";
 "Artists" = "Artiesten";
 "Ask AI (⌘K)" = "Vraag AI (⌘K)";
 "Ask anything about music..." = "Vraag alles over muziek…";
@@ -358,7 +357,6 @@
 "Player Controls" = "Spelerbediening";
 "Playing" = "Speelt af";
 "Playlist" = "Afspeellijst";
-"Playlist not found" = "Afspeellijst niet gevonden";
 "Playlists" = "Afspeellijsten";
 "Playlists you create or save appear here." = "Afspeellijsten die je maakt of opslaat verschijnen hier.";
 "Please check your internet connection and try again." = "Controleer je internetverbinding en probeer het opnieuw.";
@@ -505,9 +503,7 @@
 "Try Again" = "Probeer opnieuw";
 "Try commands like:" = "Probeer opdrachten zoals:";
 "Try searching for something else" = "Probeer iets anders te zoeken";
-"Unable to load artist" = "Kon artiest niet laden";
 "Unable to load content" = "Kon inhoud niet laden";
-"Unable to load playlist" = "Kon afspeellijst niet laden";
 "Unavailable" = "Niet beschikbaar";
 "Undo" = "Maak ongedaan";
 "Undo the last queue change." = "Maak de laatste wijziging in de wachtrij ongedaan.";
@@ -768,3 +764,4 @@
 "Unknown Album" = "Onbekend album";
 "Unknown Playlist" = "Onbekende playlist";
 "Featured" = "Uitgelicht";
+"Couldn't load your liked songs" = "Kan je gelikete nummers niet laden";

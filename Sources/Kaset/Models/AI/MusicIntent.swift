@@ -29,5 +29,6 @@ enum MusicIntent: Equatable {
     case inspectQueue
     case play(Query)
     case queue(Query)
+    case shuffleLikedSongs
     case search(String)
 }

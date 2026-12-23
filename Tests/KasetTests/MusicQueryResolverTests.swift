@@ -57,6 +57,7 @@ struct MusicQueryResolverTests {
         #expect(Self.parsed(empty, action: .play).intent(for: "play") == .control(.resume))
         #expect(Self.parsed(empty, action: .shuffle, scope: "queue").intent(for: "shuffle my queue") == .control(.shuffleQueue))
         #expect(Self.parsed(empty, action: .shuffle).intent(for: "shuffle") == .control(.toggleShuffle))
+        #expect(Self.parsed(empty, action: .shuffle, scope: "likes").intent(for: "shuffle my likes") == .shuffleLikedSongs)
         #expect(Self.parsed(empty, action: .inspectQueue).intent(for: "what's up next") == .inspectQueue)
         let search = Row(command: "", subject: "billie eilish", text: "", description: "", source: .search)
         #expect(Self.parsed(search, action: .search).intent(for: "Search for Billie Eilish") == .search("Billie Eilish"))

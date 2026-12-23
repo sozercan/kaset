@@ -40,7 +40,6 @@
 "Apple Intelligence is ready to use" = "Apple Intelligence är redo att användas";
 "Apply Changes" = "Verkställ ändringar";
 "Artist" = "Artist";
-"Artist not found" = "Artist hittades inte";
 "Artists" = "Artister";
 "Ask AI (⌘K)" = "Fråga AI (⌘K)";
 "Ask anything about music..." = "Fråga vad som helst om musik…";
@@ -358,7 +357,6 @@
 "Player Controls" = "Spelarreglage";
 "Playing" = "Spelas";
 "Playlist" = "Spellista";
-"Playlist not found" = "Spellistan hittades inte";
 "Playlists" = "Spellistor";
 "Playlists you create or save appear here." = "Spellistor som du skapar eller sparar visas här.";
 "Please check your internet connection and try again." = "Kontrollera internetanslutningen och försök igen.";
@@ -505,9 +503,7 @@
 "Try Again" = "Försök igen";
 "Try commands like:" = "Prova kommandon som:";
 "Try searching for something else" = "Prova att söka efter något annat";
-"Unable to load artist" = "Kunde inte läsa in artist";
 "Unable to load content" = "Kunde inte läsa in innehåll";
-"Unable to load playlist" = "Kunde inte läsa in spellista";
 "Unavailable" = "Otillgänglig";
 "Undo" = "Ångra";
 "Undo the last queue change." = "Ångra den senaste köändringen.";
@@ -768,3 +764,4 @@
 "Unknown Album" = "Okänt album";
 "Unknown Playlist" = "Okänd spellista";
 "Featured" = "Utvalt";
+"Couldn't load your liked songs" = "Det gick inte att läsa in dina gillade låtar";

@@ -45,7 +45,10 @@ struct CommandExecutor {
             return await self.add(query, limit: 10, ownership: ownership) { songs, label in
                 await self.enqueue(songs, label: label, ownership: ownership)
             }
-        case (.play, _):
+        case let (.shuffleLikedSongs, .playback(playbackIntent)):
+            HapticService.playback()
+            return await self.shuffleLikedSongs(intent: playbackIntent, ownership: ownership)
+        case (.play, _), (.shuffleLikedSongs, _):
             return .ignored
         }
     }
@@ -76,7 +79,7 @@ struct CommandExecutor {
             return self.playerService.acceptsMusicPlaybackReservation(reservation) ? .unowned : nil
         case .search, .inspectQueue:
             return .unowned
-        case .control, .play, .queue:
+        case .control, .play, .queue, .shuffleLikedSongs:
             return self.playerService.claimMusicPlaybackIntent(reservation).map(Ownership.playback)
         }
     }
@@ -137,6 +140,15 @@ struct CommandExecutor {
             DiagnosticsLogger.ai.error("Search failed: \(error.localizedDescription)")
             return .failed(String(localized: "Couldn't search for music"))
         }
+    }
+
+    private func shuffleLikedSongs(intent: MusicPlaybackIntent, ownership: Ownership) async -> Outcome {
+        let response = try? await self.client.getCollection(.playlist(.likedMusic))
+        guard self.isCurrent(ownership) else { return .ignored }
+        let songs = (response?.detail.tracks ?? []).filter(\.isPlayable)
+        guard !songs.isEmpty else { return .failed(String(localized: "Couldn't load your liked songs")) }
+        await self.playerService.playQueue(songs.shuffled(), startingAt: 0, deferringSmartShuffleFill: false, intent: intent)
+        return self.isCurrent(ownership) ? .done("Shuffling your liked songs") : .ignored
     }
 
     private func enqueue(_ songs: [Song], label: String?, ownership: Ownership) async -> Outcome {

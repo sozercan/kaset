@@ -40,7 +40,6 @@
 "Apple Intelligence is ready to use" = "Apple Intelligence 已可使用";
 "Apply Changes" = "应用更改";
 "Artist" = "艺人";
-"Artist not found" = "未找到该艺人";
 "Artists" = "艺人";
 "Ask AI (⌘K)" = "询问 AI (⌘K)";
 "Ask Gemini" = "询问 Gemini";
@@ -366,7 +365,6 @@
 "Player Controls" = "播放器控制";
 "Playing" = "正在播放";
 "Playlist" = "播放列表";
-"Playlist not found" = "未找到该播放列表";
 "Playlists" = "播放列表";
 "Playlists you create or save appear here." = "你创建或保存的播放列表会显示在这里。";
 "Please check your internet connection and try again." = "请检查网络连接后重试。";
@@ -518,9 +516,7 @@
 "Try asking:" = "试试这样问：";
 "Try commands like:" = "试试这些命令：";
 "Try searching for something else" = "试试搜索其他内容";
-"Unable to load artist" = "无法加载艺人";
 "Unable to load content" = "无法加载内容";
-"Unable to load playlist" = "无法加载播放列表";
 "Unavailable" = "不可用";
 "Unavailable while Reduce Transparency is on in System Settings" = "在“系统设置”中打开“降低透明度”时不可用";
 "Undo" = "撤销";
@@ -767,3 +763,4 @@
 "Unknown Album" = "未知专辑";
 "Unknown Playlist" = "未知歌单";
 "Featured" = "精选";
+"Couldn't load your liked songs" = "无法加载你喜欢的歌曲";
