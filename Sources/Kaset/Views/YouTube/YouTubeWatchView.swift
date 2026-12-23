@@ -148,7 +148,6 @@ struct YouTubeWatchView: View {
             return duration
         }
         guard self.isCurrentVideo,
-              self.youtubePlayer.duration > 0,
               !self.youtubePlayer.isShowingAd,
               !self.youtubePlayer.isLive
         else { return nil }
@@ -236,7 +235,7 @@ struct YouTubeWatchView: View {
 
     private var canSeek: Bool {
         guard self.isCurrentVideo else { return true }
-        return self.youtubePlayer.duration > 0
+        return self.youtubePlayer.duration != nil
             && !self.youtubePlayer.isPlaybackLoading
             && !self.youtubePlayer.isShowingAd
     }

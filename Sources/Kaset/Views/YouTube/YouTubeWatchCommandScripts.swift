@@ -70,7 +70,8 @@ enum YouTubeWatchCommandScripts {
             const loaded = attempt(function() { return player.getOption('captions', 'tracklist', { includeAsr: true }); }) || [];
             if (loaded.length) { return loaded; }
             const response = attempt(function() { return player.getPlayerResponse(); }) || window.ytInitialPlayerResponse;
-            const renderer = response && response.captions && response.captions.playerCaptionsTracklistRenderer;
+            if (!response) { return null; }
+            const renderer = response.captions && response.captions.playerCaptionsTracklistRenderer;
             return ((renderer && renderer.captionTracks) || []).map(function(track) {
                 return { vss_id: track.vssId, languageCode: track.languageCode, languageName: text(track.name), displayName: text(track.name) };
             });
@@ -96,10 +97,11 @@ enum YouTubeWatchCommandScripts {
             });
         }
         attempt(function() { player.loadModule('captions'); });
+        const captions = captionTracks(player);
         function audioInfo(track) { return attempt(function() { return track.getLanguageInfo(); }) || {}; }
         const audio = attempt(function() { return player.getAvailableAudioTracks(); }) || [];
         return JSON.stringify({
-            captions: unique(captionTracks(player).map(caption), 'id'),
+            captions: captions && unique(captions.map(caption), 'id'),
             caption: caption(attempt(function() { return player.getOption('captions', 'track'); }) || {}),
             qualities: attempt(function() { return player.getAvailableQualityLevels(); }) || [],
             quality: attempt(function() { return player.getPlaybackQuality(); }) || '',
@@ -130,7 +132,7 @@ enum YouTubeWatchCommandScripts {
             \(self.captionTracks)
             const vssId = \(self.literal(track.vssId));
             const languageCode = \(self.literal(track.languageCode));
-            const tracks = captionTracks(player);
+            const tracks = captionTracks(player) || [];
             const selected = tracks.find(function(track) { return vssId && track.vss_id === vssId; })
                 || tracks.find(function(track) { return track.languageCode === languageCode; })
                 || { languageCode: languageCode };

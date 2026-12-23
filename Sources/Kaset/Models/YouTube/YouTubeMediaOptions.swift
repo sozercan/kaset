@@ -1,15 +1,25 @@
 import Foundation
 
 struct YouTubeMediaOptions: Equatable {
-    var captionTracks: [YouTubeCaptionTrack] = []
+    enum Captions: Equatable {
+        case notKnown
+        case tracks([YouTubeCaptionTrack])
+    }
+
+    var captions = Captions.notKnown
     var activeCaptionTrack: YouTubeCaptionTrack?
     var qualityLevels: [String] = []
     var currentQuality: String?
     var audioTracks: [YouTubeAudioTrack] = []
     var activeAudioTrackID: String?
 
+    var captionTracks: [YouTubeCaptionTrack] {
+        guard case let .tracks(tracks) = self.captions else { return [] }
+        return tracks
+    }
+
     var isComplete: Bool {
-        !self.captionTracks.isEmpty && !self.audioTracks.isEmpty && self.activeAudioTrackID != nil
+        self.captions != .notKnown && !self.audioTracks.isEmpty && self.activeAudioTrackID != nil
     }
 }
 
@@ -19,7 +29,7 @@ extension YouTubeMediaOptions {
             value.string.flatMap { $0.isEmpty ? nil : $0 }
         }
         let captionTracks = json["captions"].array.compactMap(YouTubeCaptionTrack.init(json:))
-        self.captionTracks = captionTracks
+        self.captions = json["captions"].exists ? .tracks(captionTracks) : .notKnown
         self.activeCaptionTrack = YouTubeCaptionTrack(json: json["caption"]).map { active in
             captionTracks.first(where: active.isSameTrack) ?? active
         }

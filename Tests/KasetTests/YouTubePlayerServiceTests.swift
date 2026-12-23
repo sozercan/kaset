@@ -7,7 +7,7 @@ func playbackSample(
     _ videoId: String?,
     playing: Bool = true,
     progress: Double = 10,
-    duration: Double = 100,
+    duration: Double? = 100,
     ready: Bool = true,
     configure: ((inout YouTubePlaybackUpdate) -> Void)? = nil
 ) -> YouTubePlaybackUpdate {
@@ -213,7 +213,7 @@ struct YouTubePlayerServiceTests {
         self.controller.replies = [
             YouTubeMediaOptions(qualityLevels: ["hd720"]),
             YouTubeMediaOptions(
-                captionTracks: [YouTubeCaptionTrack(vssId: ".en", languageCode: "en", displayName: "English")],
+                captions: .tracks([YouTubeCaptionTrack(vssId: ".en", languageCode: "en", displayName: "English")]),
                 qualityLevels: ["hd720", "auto"],
                 audioTracks: [track],
                 activeAudioTrackID: "en"
@@ -229,10 +229,20 @@ struct YouTubePlayerServiceTests {
         #expect(self.controller.count("mediaOptions") == 2)
     }
 
+    @Test("A video without captions is complete after one read")
+    func mediaOptionsWithoutCaptions() async throws {
+        let track = YouTubeAudioTrack(id: "en", displayName: "English", isOriginal: true, isAutoDubbed: false)
+        self.controller.options = YouTubeMediaOptions(captions: .tracks([]), audioTracks: [track], activeAudioTrackID: "en")
+        self.playLive("a")
+        try await waitUntil { self.sut.options.media.audioTracks == [track] }
+        try await Task.sleep(for: .milliseconds(1800))
+        #expect(self.controller.count("mediaOptions") == 1)
+    }
+
     @Test("Option selections forward and audio changes are ignored during ads")
     func optionSelections() async throws {
         self.controller.options = YouTubeMediaOptions(
-            captionTracks: [YouTubeCaptionTrack(vssId: ".en", languageCode: "en", displayName: "English")],
+            captions: .tracks([YouTubeCaptionTrack(vssId: ".en", languageCode: "en", displayName: "English")]),
             audioTracks: [
                 YouTubeAudioTrack(id: "en", displayName: "English", isOriginal: true, isAutoDubbed: false),
                 YouTubeAudioTrack(id: "ru", displayName: "Russian", isOriginal: false, isAutoDubbed: true),
@@ -332,7 +342,7 @@ extension YouTubePlayerServiceTests {
     @Test("Playback updates turn non-finite clocks into zero", arguments: [Double.nan, .infinity, -.infinity])
     func nonFiniteClocks(value: Double) {
         let update = YouTubePlaybackUpdate(json: ["progress": .number(value), "duration": .number(value)])
-        #expect(update.progress == 0 && update.duration == 0)
+        #expect(update.progress == 0 && update.duration == nil)
         #expect(YouTubePlaybackUpdate(json: ["progress": .number(12.5)]).progress == 12.5)
     }
 }

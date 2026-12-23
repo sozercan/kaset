@@ -21,7 +21,7 @@ final class YouTubeVideoPlayback {
     private(set) var intent = YouTubePlaybackIntent.pause(explicit: true)
     private(set) var isPlaying = false
     private(set) var progress: Double = 0
-    private(set) var duration: Double = 0
+    private(set) var duration: Double?
     private(set) var isShowingAd = false
     private(set) var isLive = false
     private(set) var watchActivity: UUID?
@@ -181,8 +181,8 @@ final class YouTubeVideoPlayback {
     private func applySeek(to time: Double) {
         guard time.isFinite, let video else { return }
         let target = self.clamped(time)
-        guard self.isLive || self.duration <= 0 || target < self.duration - 0.5 else {
-            self.seekToEnd()
+        if !self.isLive, let duration, target >= duration - 0.5 {
+            self.seekToEnd(duration)
             return
         }
         self.pendingSeek = .position(target)
@@ -191,16 +191,16 @@ final class YouTubeVideoPlayback {
         self.controller.seekWithRecovery(to: target, videoId: video.videoId)
     }
 
-    private func seekToEnd() {
-        self.progress = self.duration
-        self.contentProgress = self.duration
+    private func seekToEnd(_ duration: Double) {
+        self.progress = duration
+        self.contentProgress = duration
         self.relativeSeek = nil
         self.intent = .pause(explicit: true)
         self.isPlaying = false
         if self.phase != .deferred {
             self.setPhase(.live)
             self.controller.cancelPendingRecoverySeek()
-            self.controller.seek(to: max(0, self.duration - 0.5))
+            self.controller.seek(to: max(0, duration - 0.5))
             self.controller.pause()
         }
         self.end(videoId: nil, eventIssuedAt: nil)
@@ -208,7 +208,7 @@ final class YouTubeVideoPlayback {
     }
 
     private func clamped(_ time: Double) -> Double {
-        self.duration > 0 ? min(max(time, 0), self.duration) : max(time, 0)
+        min(max(time, 0), self.duration ?? .infinity)
     }
 
     private func reload() {
@@ -227,7 +227,7 @@ final class YouTubeVideoPlayback {
     private func resetVideoState(_ videoId: String?) {
         self.onVideoChange?()
         self.progress = 0
-        self.duration = 0
+        self.duration = nil
         self.isLive = false
         self.pendingSeek = nil
         self.contentProgress = 0

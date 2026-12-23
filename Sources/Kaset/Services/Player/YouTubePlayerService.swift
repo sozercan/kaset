@@ -98,7 +98,7 @@ final class YouTubePlayerService {
         self.playback.progress
     }
 
-    var duration: Double {
+    var duration: Double? {
         self.playback.duration
     }
 

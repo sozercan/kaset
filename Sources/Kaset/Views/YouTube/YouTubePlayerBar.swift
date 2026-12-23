@@ -83,9 +83,10 @@ struct YouTubePlayerBar: View {
                 if self.youtubePlayer.isShowingAd {
                     PlayerBarAdIndicator()
                 } else {
+                    let chapters = self.youtubePlayer.options.chapters
                     YouTubePlayerBarTimelineLane(
-                        markers: self.canSeek ? YouTubeChapterProgress.markers(chapters: self.youtubePlayer.options.chapters, duration: self.youtubePlayer.duration) : [],
-                        segments: self.canSeek ? YouTubeChapterProgress.segments(chapters: self.youtubePlayer.options.chapters, duration: self.youtubePlayer.duration) : [],
+                        markers: self.seekableDuration.map { YouTubeChapterProgress.markers(chapters: chapters, duration: $0) } ?? [],
+                        segments: self.seekableDuration.map { YouTubeChapterProgress.segments(chapters: chapters, duration: $0) } ?? [],
                         isLive: self.youtubePlayer.isLive,
                         canSeek: self.canSeek,
                         onMarkerPreviewChange: { self.chapterPreviewMarker = $0 }
@@ -139,7 +140,11 @@ struct YouTubePlayerBar: View {
     }
 
     private var canSeek: Bool {
-        self.youtubePlayer.duration > 0 && !self.youtubePlayer.isShowingAd && !self.youtubePlayer.isLive
+        self.seekableDuration != nil
+    }
+
+    private var seekableDuration: Double? {
+        self.youtubePlayer.isShowingAd || self.youtubePlayer.isLive ? nil : self.youtubePlayer.duration
     }
 
     private var hasPersonalAccount: Bool {

@@ -54,6 +54,14 @@ struct YouTubeCaptionTrackTests {
         #expect(Set(fromResponse.captionTracks).isSubset(of: fromPlayer.captionTracks))
     }
 
+    @Test("A video without captions is told apart from a player that has not answered yet")
+    func noneOrNotKnown() throws {
+        #expect(try Self.options(Self.context("response = {};")).captions == .tracks([]))
+        #expect(try Self.options(Self.context("response = null;")).captions == .notKnown)
+        let noPlayer = try Self.context("player = null;")
+        #expect(try Self.options(noPlayer).captions == .notKnown)
+    }
+
     @Test("Choosing a track gives the player its own entry for exactly that track", arguments: [".en.eEY6OEpapPo", "a.en", ".en"])
     func select(id: String) throws {
         let context = try Self.context(Self.loaded)
