@@ -60,6 +60,30 @@ The rules that merge optimistic local Library mutations with eventually-consiste
 
 The workflows that apply a user-requested Library change to YouTube Music, invalidate stale Library response caches, update visible Library state optimistically, and schedule reconciliation when backend snapshots lag behind the accepted mutation.
 
+## Track Collection
+
+Something with a list of songs: a playlist, an album, or the user's uploads. Liked Music and radio are playlists with their own rules. A tile that only opens a page of shelves is a link, not a collection.
+
+## Playlist Entry
+
+One row of a playlist. The same song can be in several rows, so removing and refining act on rows.
+
+## Credit
+
+The name shown for who made something. It is plain text, a link to an artist, or a link to a podcast show. Plain text has no page to open.
+
+## Account Facts
+
+What the signed-in channel has done with a song: its like, whether it is in the Library, and the tokens to change that. They belong to the channel, never to the song.
+
+## Playing Item
+
+The one thing the music player has loaded: an entry of the queue, or a song, episode, or live stream played outside it. An item keeps its identity when it leaves the queue or returns to it.
+
+## Play
+
+One listen, from when an item starts until it ends, is restarted, or is replaced. Reloading the player or switching between audio and video does not start a new play. Scrobbles count per play.
+
 ## Queue Song Metadata
 
 The rules for preparing songs before they enter Kaset's native queue. This includes stripping generic YouTube Music album labels from artist metadata, applying fallback artist/album/thumbnail values for album-derived queue actions, and preserving playback metadata while rebuilding song values.

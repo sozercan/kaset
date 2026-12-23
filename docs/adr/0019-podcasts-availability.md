@@ -164,8 +164,8 @@ was considered but rejected — see *Alternatives*.
 **Neutral**
 
 - `SettingsManager.LaunchPage` already excludes `.podcasts`, so default-tab
-  logic needed no changes. `lastUsedPage` is typed as `LaunchPage` and
-  cannot become podcasts.
+  logic needed no changes. With **Last Used**, Kaset can start on Podcasts;
+  if the probe finds it unavailable, Home opens instead.
 - Keyboard navigation commands (⌘1/2/3/F/K) and the command bar do not
   reference podcasts.
 

@@ -1,5 +1,32 @@
 # Ontology audit
 
+> **Status, 2026-12-23.** The findings below were fixed after the audit, except the ones in
+> [What remains](#what-remains). The rest of this document describes the code at `894b3748`, so its file names and
+> line numbers are historical. See ADR-0062 to ADR-0065 for the resulting model.
+
+## What remains
+
+- **19, the Google user behind the channels:** partly fixed. Owners are proven by email. Using the user half of
+  `DATASYNC_ID` needs evidence that it is stable across sign-out and differs between Google users. The suspected
+  identity-switch defect is open.
+- **15, an audio/video pair:** the two fields stay, as ADR-0057 decided. The suspected defect is fixed: a page is no
+  longer told to play the recording it has already loaded.
+- **24 and 25, video surfaces:** the source frame, the 250 ms delay, and the window's fullscreen phase stay. AppKit
+  and WebKit need them.
+- **27, a posted comment:** the response to `create_comment` was not captured, because that needs a write to a real
+  account.
+- **29:** Shorts shelves in YouTube search are still not shown.
+
+## Corrections
+
+- **2 and 9:** the Explore page's buttons did not open as playlists. They have no header, so they fell back to the
+  title "Charts" and an English filter removed them. That hid the defect.
+- **8:** confirmed. Observation does not notify when the old and new values are equal, so a title that arrived for
+  the same video ID updated nothing.
+- **12:** the "Latest episodes" shelf holds podcast episodes, not channel videos as ADR-0018 said.
+
+## The audit
+
 Audited at `894b3748`. This lists code that exists only because the model is wrong about what something
 is: its kind, its identity, its possible states, or who owns a fact. If the concept were modelled
 correctly, the listed sites would be deleted, not moved.

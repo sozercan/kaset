@@ -1,7 +1,11 @@
 # ADR 0018: Artist Page — Episodes, Singles, Playlists, Podcasts, Related Artists
 
 **Date:** 2026-04-19
-**Status:** Accepted
+**Status:** Accepted, amended by ADR-0064 and ADR-0065
+
+> The "Latest episodes" shelf holds podcast episodes, not channel videos: every row has the type
+> `MUSIC_VIDEO_TYPE_PODCAST_EPISODE`. `ArtistDetail` now keeps one ordered list of shelves instead of a list per type,
+> and `currentEpisode` is gone. The text below describes the original design.
 
 ## Context
 

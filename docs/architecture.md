@@ -142,7 +142,7 @@ Makes authenticated requests to YouTube Music's internal API:
 - `getLibraryPlaylists()` → User's playlists
 - `getLibraryContent()` → User's playlists, saved albums, followed artists, podcasts, and uploads
 - `getLikedSongs()` → User's liked songs (with pagination via `getLikedSongsContinuation()`)
-- `getPlaylist(id:)` → Playlist details (with pagination via `getPlaylistContinuation()`)
+- `getCollection(_:)` → A playlist, album, or uploads with its rows (with pagination via `getPlaylistContinuation()`)
 - `getPlaylistAllTracks(playlistId:)` → All tracks via queue API (for radio playlists)
 - `getArtist(id:)` → Artist details with songs and albums
 - `getLyrics(videoId:)` → Lyrics for a track (two-step: next → browse)
@@ -411,7 +411,7 @@ Manages user preferences persisted via `UserDefaults`:
 | `autoAdvanceShorts` | `Bool` | `true` | Move the Shorts pager to the next short when the playing one ends |
 | `showYouTubeControlsOnVideo` | `Bool` | `false` | Overlay the YouTube player bar on the docked watch-page video (auto-hiding while playing) instead of the bottom bar; other YouTube pages except Shorts drop the bottom bar |
 
-**Music LaunchPage Options**: Home, Explore, Charts, Moods & Genres, New Releases, Liked Music, Playlists, Last Used
+**Music LaunchPage Options**: Home, Explore, Charts, Moods & Genres, New Releases, Liked Music, Playlists, and Last Used, which opens the sidebar item that was selected last
 
 ### EqualizerService
 

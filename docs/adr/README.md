@@ -99,3 +99,4 @@ What becomes easier or more difficult because of this change?
 | [0062](0062-acting-principal.md) | Act as one resolved principal | Accepted |
 | [0063](0063-youtube-surface-and-playback-identity.md) | YouTube surface host and playback identity | Accepted |
 | [0064](0064-now-playing-and-play-occurrence.md) | One playing item, its kind, and one play at a time | Accepted |
+| [0065](0065-catalog-items-say-what-they-are.md) | Catalog items say what they are | Accepted |
