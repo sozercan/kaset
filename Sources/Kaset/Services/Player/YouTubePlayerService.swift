@@ -22,7 +22,11 @@ final class YouTubePlayerService {
     private(set) var popInRequest: YouTubeVideo?
     private(set) var skipNavigationRequest: YouTubeVideo?
     private(set) var upNext: [YouTubeVideo] = []
-    var activeInlineVideoId: String?
+    var activeInlineVideo: YouTubeVideo?
+    var activeInlineVideoId: String? {
+        self.activeInlineVideo?.videoId
+    }
+
     var watchRequest: WatchRequest?
 
     struct WatchRequest: Equatable {
@@ -181,7 +185,7 @@ final class YouTubePlayerService {
         self.logger.info("YouTubePlayer: stop")
         self.playback.clear()
         self.surfaceLocation = .none
-        self.activeInlineVideoId = nil
+        self.activeInlineVideo = nil
         self.popInRequest = nil
         self.skipNavigationRequest = nil
         self.upNext = []
@@ -274,7 +278,7 @@ final class YouTubePlayerService {
 
     func inlineSurfaceWillDisappear(videoId: String) {
         guard self.activeInlineVideoId == videoId else { return }
-        self.activeInlineVideoId = nil
+        self.activeInlineVideo = nil
         let pausesInPlace = self.pauseInPlaceOnDisappear
         self.pauseInPlaceOnDisappear = false
         guard self.currentVideo?.videoId == videoId, self.surfaceLocation == .inline, !pausesInPlace else { return }

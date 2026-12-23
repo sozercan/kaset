@@ -18,6 +18,17 @@ struct EqualizerBarsViewTests {
         view.layer?.sublayers ?? []
     }
 
+    private static func hostedColor(_ equalizer: EqualizerView, theme: DeepColorTheme?) throws -> NSColor {
+        let host = NSHostingView(rootView: equalizer.environment(\.deepColorTheme, theme))
+        host.frame = NSRect(x: 0, y: 0, width: 40, height: 12)
+        host.layoutSubtreeIfNeeded()
+        return try #require(Self.barsView(in: host)).color
+    }
+
+    private static func barsView(in view: NSView) -> EqualizerBarsView? {
+        view as? EqualizerBarsView ?? view.subviews.lazy.compactMap(self.barsView).first
+    }
+
     @Test("Bars animate in Core Animation once the view is in a window")
     func animatesInWindow() {
         let view = EqualizerBarsView()
@@ -52,5 +63,14 @@ struct EqualizerBarsViewTests {
         #expect(colors.count == 3)
         #expect(colors.allSatisfy { $0 == expected })
         #expect(view.window === window)
+    }
+
+    @Test("An explicit color wins over the Deep Color Match accent, which wins over the brand accent")
+    func resolvesColor() throws {
+        let palette = try #require(ArtworkPalette(swatches: [.init(color: OKLabColor(red: 0.1, green: 0.1, blue: 0.9), share: 1)]))
+        let theme = DeepColorTheme(palette: palette, depth: .ambient, colorScheme: .dark)
+        #expect(try Self.hostedColor(EqualizerView(color: .white), theme: theme) == .white)
+        #expect(try Self.hostedColor(EqualizerView(), theme: theme) == theme.accent.nsColor)
+        #expect(try Self.hostedColor(EqualizerView(), theme: nil) == PackageResourceLookup.brandAccentNSColor)
     }
 }

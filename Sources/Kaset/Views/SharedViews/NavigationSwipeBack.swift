@@ -191,6 +191,8 @@ private struct NavigationSwipeIndicator: View {
     private static let diameter: CGFloat = 40
     private static let travel: CGFloat = 56
 
+    @Environment(\.deepColorTheme) private var theme
+
     private var isArmed: Bool {
         self.progress >= 1
     }
@@ -198,9 +200,9 @@ private struct NavigationSwipeIndicator: View {
     var body: some View {
         Image(systemName: "chevron.backward")
             .font(.system(size: 16, weight: .semibold))
-            .foregroundStyle(self.isArmed ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+            .foregroundStyle(self.isArmed ? AnyShapeStyle(.artworkOnAccent) : AnyShapeStyle(.primary))
             .frame(width: Self.diameter, height: Self.diameter)
-            .compatGlass(tint: self.isArmed ? .accentColor : nil, in: .circle)
+            .compatGlass(tint: self.isArmed ? self.theme?.accent.color ?? .accentColor : nil, in: .circle)
             .scaleEffect(self.isArmed ? 1.08 : 0.9)
             .opacity(min(1, 0.25 + self.progress))
             .offset(x: -Self.diameter + self.progress * Self.travel)

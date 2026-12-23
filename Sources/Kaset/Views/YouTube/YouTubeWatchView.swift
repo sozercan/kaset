@@ -24,11 +24,6 @@ struct YouTubeWatchView: View {
         self.youtubePlayer.currentVideo?.videoId == self.video.videoId
     }
 
-    private var ambientLiveFraction: Double? {
-        guard self.isCurrentVideo, self.youtubePlayer.duration > 0 else { return nil }
-        return min(max(self.youtubePlayer.progress / self.youtubePlayer.duration, 0), 1)
-    }
-
     private var askAccountScope: [AnyHashable] {
         [
             self.authService.accountIdentityGeneration,
@@ -63,19 +58,14 @@ struct YouTubeWatchView: View {
                     )
                     .frame(width: 360)
                 }
+                .foregroundStyle(.artworkPrimary)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 20)
         }
         .scrollPosition(self.$scrollPosition)
+        .modifier(ScrollTopBlur(showsGradient: true))
         .disabled(self.viewModel.ask.isExpanded)
-        .ambientVideoBackdrop(
-            videoId: self.video.videoId,
-            thumbnailURL: self.video.thumbnailURL,
-            style: self.settings.resolvedAmbientStyle,
-            liveFraction: self.ambientLiveFraction,
-            storyboardSpec: self.isCurrentVideo ? self.youtubePlayer.options.storyboardSpec : nil
-        )
         .navigationTitle(String(localized: ""))
         .toolbarBackgroundVisibility(.hidden, for: .automatic)
         .toolbar {
@@ -120,7 +110,7 @@ struct YouTubeWatchView: View {
             )
 
             if !self.viewModel.data.chapters.isEmpty {
-                Divider()
+                ArtworkDivider()
 
                 YouTubeChaptersSection(
                     chapters: self.viewModel.data.chapters,
@@ -130,7 +120,7 @@ struct YouTubeWatchView: View {
                 )
             }
 
-            Divider()
+            ArtworkDivider()
 
             YouTubeWatchCommentsSection(
                 comments: self.viewModel.comments,

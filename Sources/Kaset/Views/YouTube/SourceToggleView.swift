@@ -1,8 +1,6 @@
 import SwiftUI
 
 struct SourceToggleView: View {
-    private static let brandAccent = PackageResourceLookup.brandAccent
-
     @Environment(\.usesLegacyMacOS15UI) private var usesLegacyMacOS15UI
     @Environment(YouTubePlayerService.self) private var youtubePlayer
     @State private var settings = SettingsManager.shared
@@ -50,11 +48,11 @@ struct SourceToggleView: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .foregroundStyle(isSelected ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
+        .foregroundStyle(isSelected ? AnyShapeStyle(.artworkOnAccent) : AnyShapeStyle(.artworkSecondary))
         .background {
             if isSelected {
                 Capsule()
-                    .fill(Self.brandAccent)
+                    .fill(.artworkAccent)
                     .matchedGeometryEffect(id: "selectedSegment", in: self.segmentNamespace)
             }
         }

@@ -24,7 +24,7 @@ struct QueueRow: View {
                 }
                 Text(song.artistsDisplay.isEmpty ? String(localized: "Unknown Artist") : song.artistsDisplay)
                     .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.artworkSecondary)
             }
             .lineLimit(1)
             Spacer()
@@ -32,18 +32,25 @@ struct QueueRow: View {
             if let duration = song.duration {
                 Text(duration.playbackClock)
                     .font(.system(size: 11))
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.artworkTertiary)
             }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
-        .background(self.isCurrent ? PackageResourceLookup.brandAccent.opacity(0.1) : .primary.opacity(self.isHovering ? 0.05 : 0))
+        .background(self.rowBackground)
         .contentShape(.rect)
         .onTapGesture(perform: self.play)
         .onHover { self.isHovering = $0 }
         .accessibilityAddTraits(.isButton)
         .accessibilityAction(.default, self.play)
         .contextMenu { self.menu }
+    }
+
+    private var rowBackground: AnyShapeStyle {
+        if self.isCurrent {
+            return AnyShapeStyle(.artwork(.surface, else: PackageResourceLookup.brandAccent.opacity(0.1)))
+        }
+        return self.isHovering ? AnyShapeStyle(.artwork(.surface, else: .primary.opacity(0.05))) : AnyShapeStyle(.clear)
     }
 
     @ViewBuilder
@@ -60,12 +67,12 @@ struct QueueRow: View {
         } else if self.entry.source == .suggested {
             Image(systemName: "sparkles")
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(PackageResourceLookup.brandAccent)
+                .foregroundStyle(.artworkAccent)
                 .accessibilityLabel(Text(String(localized: "Suggested")))
         } else {
             Text("\(self.index + 1)")
                 .font(.system(size: 12))
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.artworkTertiary)
         }
     }
 

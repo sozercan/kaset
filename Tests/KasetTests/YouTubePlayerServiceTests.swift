@@ -97,7 +97,7 @@ struct YouTubePlayerServiceTests {
     @Test("Inline disappearance pops out while playing, stops while paused, and ignores other owners")
     func inlineDisappearance() {
         self.playLive("a")
-        self.sut.activeInlineVideoId = "a"
+        self.sut.activeInlineVideo = self.video("a")
         self.sut.inlineSurfaceWillDisappear(videoId: "other")
         #expect(self.sut.activeInlineVideoId == "a")
 
@@ -105,7 +105,7 @@ struct YouTubePlayerServiceTests {
         #expect(self.sut.surfaceLocation == .floating)
 
         self.sut.dockInline()
-        self.sut.activeInlineVideoId = "a"
+        self.sut.activeInlineVideo = self.video("a")
         self.popsOut.value = false
         self.sut.inlineSurfaceWillDisappear(videoId: "a")
         #expect(self.sut.currentVideo == nil)
@@ -116,7 +116,7 @@ struct YouTubePlayerServiceTests {
     @Test("A source switch pauses the docked video in place instead of popping out")
     func sourceSwitchPausesInPlace() {
         self.playLive("a")
-        self.sut.activeInlineVideoId = "a"
+        self.sut.activeInlineVideo = self.video("a")
         self.sut.prepareForSourceSwitch()
         self.sut.inlineSurfaceWillDisappear(videoId: "a")
 
@@ -302,14 +302,16 @@ struct YouTubePlayerServiceTests {
     }
 
     @Test("Storyboards are fetched once per video")
-    func storyboardOncePerVideo() async throws {
-        self.controller.storyboard = "spec"
+    func storyboardOncePerVideo() async {
+        self.controller.storyboard = "https://i.ytimg.com/sb/a/$N.jpg?sqp=T|48#27#100#10#10#0#default#SIGH"
         self.playLive("a")
-        self.sut.options.refreshStoryboardIfNeeded()
-        self.sut.options.refreshStoryboardIfNeeded()
-        try await waitUntil { self.sut.options.storyboardSpec == "spec" }
-        self.sut.options.refreshStoryboardIfNeeded()
+        #expect(await self.sut.options.storyboard(for: "a") != nil)
+        #expect(await self.sut.options.storyboard(for: "a") != nil)
         #expect(self.controller.storyboardRequests == ["a"])
+        self.playLive("b")
+        #expect(await self.sut.options.storyboard(for: "a") == nil)
+        #expect(await self.sut.options.storyboard(for: "b") != nil)
+        #expect(self.controller.storyboardRequests == ["a", "b"])
     }
 }
 

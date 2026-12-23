@@ -43,7 +43,7 @@ struct YouTubeChaptersSection: View {
 
                 Image(systemName: self.isExpanded ? "chevron.down" : "chevron.right")
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.artworkSecondary)
                     .accessibilityHidden(true)
             }
         }

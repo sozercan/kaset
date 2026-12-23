@@ -21,6 +21,9 @@ struct YouTubeChannelView: View {
                 .padding(.vertical, 20)
                 .detailScrollContentInset()
             }
+            .topFade(style: .themeOnly)
+            .deepColorText()
+            .deepColorPage(artwork: [detail.channel.thumbnailURL, detail.videos.first?.thumbnailURL])
         }
         .navigationTitle(Text(self.loader.value?.channel.name ?? ""))
     }
@@ -36,12 +39,12 @@ struct YouTubeChannelView: View {
                 if !meta.isEmpty {
                     Text(meta.joined(separator: " · "))
                         .font(.callout)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.artworkSecondary)
                 }
                 if let description = channel.descriptionSnippet, !description.isEmpty {
                     Text(description)
                         .font(.callout)
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.artworkTertiary)
                         .lineLimit(2)
                 }
             }

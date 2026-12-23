@@ -202,7 +202,7 @@ final class MusicTransport {
             return
         }
         player.progress = time
-        player.session.save()
+        player.session.saveSoon()
     }
 
     func setVolume(_ value: Double) {
@@ -273,7 +273,7 @@ extension MusicTransport {
         player.state = .ended
         player.progress = player.duration
         player.output.pause()
-        player.session.save()
+        player.session.saveSoon()
     }
 
     func stop() {
@@ -394,6 +394,6 @@ private extension MusicTransport {
                 await player.library.fetchSongMetadata(videoId: videoId)
             }
         }
-        player.session.save()
+        player.session.saveSoon()
     }
 }

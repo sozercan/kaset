@@ -46,7 +46,7 @@ enum YouTubeWatchPlaybackLifecycle {
         }
         player.setUpNext(data.related)
         player.options.setChapters(data.chapters)
-        player.activeInlineVideoId = video.videoId
+        player.activeInlineVideo = video
     }
 
     static func synchronizeLoadedData(

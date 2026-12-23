@@ -13,6 +13,7 @@ struct YouTubeContentView: View {
                 NavigationStack(path: self.$store.navigationPath) {
                     self.rootView(for: selection)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .foregroundStyle(.artworkPrimary)
                         .youtubePagePlayerBarInset(keepsBar: selection == .shorts)
                         .youtubeNavigationDestinations(client: self.store.client)
                 }
@@ -20,7 +21,7 @@ struct YouTubeContentView: View {
                 .id(selection)
             } else {
                 Text("Select an item from the sidebar", comment: "Placeholder shown when no sidebar item is selected")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.artworkSecondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .youtubePagePlayerBarInset()
             }

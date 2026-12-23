@@ -26,7 +26,7 @@ struct YouTubePlayerBarTransportControls: View {
                     Image(systemName: self.youtubePlayer.isPlaying ? "pause.fill" : "play.fill")
                         .font(.system(size: 20, weight: .regular))
                         .frame(width: 12, height: 20)
-                        .foregroundStyle(.primary)
+                        .foregroundStyle(.artworkPrimary)
                         .contentTransition(.symbolEffect(.replace))
                 }
             )
@@ -58,7 +58,7 @@ struct YouTubePlayerBarTransportControls: View {
                 Image(systemName: isForward ? "goforward.30" : "gobackward.30")
                     .font(.system(size: 16, weight: .regular))
                     .frame(width: 16, height: 16)
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(.artworkPrimary)
             }
         )
         .disabled(!self.canSeek)

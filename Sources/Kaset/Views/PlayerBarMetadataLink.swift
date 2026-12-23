@@ -23,7 +23,7 @@ struct PlayerBarMetadataButton: View {
                 }
             }
             .frame(maxWidth: .infinity, minHeight: 12, maxHeight: 12, alignment: .leading)
-            .foregroundStyle(self.isHovering && self.isEnabled ? .primary : .secondary)
+            .foregroundStyle(self.isHovering && self.isEnabled ? .artworkPrimary : .artworkSecondary)
             .padding(.vertical, 6)
             .contentShape(.rect)
             .padding(.vertical, -6)

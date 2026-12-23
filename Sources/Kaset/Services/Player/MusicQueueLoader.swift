@@ -85,7 +85,7 @@ final class MusicQueueLoader {
         }
         self.player.nativeAudio?.prepareNext()
         if !self.isQueueLoading {
-            self.player.session.save()
+            self.player.session.saveSoon()
         }
     }
 
@@ -289,7 +289,7 @@ private extension MusicQueueLoader {
             guard self.isSmartFillActive else { break }
             self.insertSuggestions(candidates, after: seed, burst: max(1, config.burst))
         }
-        self.player.session.save()
+        self.player.session.saveSoon()
     }
 
     func nextSmartSeed(config: SmartShuffle.Config, failedSeeds: Set<String>) -> QueueEntry? {

@@ -3,8 +3,6 @@
 
 "%lld songs" = "%lld nummers";
 "%lld songs listened today" = "%lld nummers vandaag beluisterd";
-"\"Live\" shifts the colors as the video plays; the others stay constant" = "\"Live\" laat de kleuren mee veranderen terwijl de video afspeelt; de andere blijven constant";
-"A soft color glow drawn from the video plays behind the player. Applies to YouTube videos, not Music." = "Toont achter de speler een zachte kleurglans uit de video. Geldt voor YouTube-video's, niet voor Music.";
 "About" = "Info";
 "About Extensions" = "Over extensies";
 "Access your playlists and liked songs" = "Krijg toegang tot je afspeellijsten en leuk gevonden nummers";
@@ -30,12 +28,10 @@
 "All" = "Alle";
 "All Episodes" = "Alle afleveringen";
 "Ambient" = "Ambient";
-"Ambient Backdrop" = "Ambient-achtergrond";
-"Ambient backdrop style (developer)" = "Stijl van ambient-achtergrond (ontwikkelaar)";
-"Ambient Color Backdrop" = "Omgevingskleurachtergrond";
 "An unknown error occurred" = "Er is een onbekende fout opgetreden";
 "Analyzing playlist..." = "Afspeellijst wordt geanalyseerd…";
 "Analyzing..." = "Wordt geanalyseerd…";
+"Animated" = "Geanimeerd";
 "Apple Intelligence" = "Apple Intelligence";
 "Apple Intelligence & Siri Settings" = "Instellingen voor Apple Intelligence en Siri";
 "Apple Intelligence is currently unavailable." = "Apple Intelligence is momenteel niet beschikbaar.";
@@ -56,6 +52,7 @@
 "Available" = "Beschikbaar";
 "Back 30 seconds" = "30 seconden terug";
 "Background Playback" = "Achtergrondweergave";
+"Background Style" = "Achtergrondstijl";
 "Bands" = "Banden";
 "Bass Booster" = "Basversterking";
 "Bass Reducer" = "Basreductie";
@@ -72,7 +69,7 @@
 "Check for Updates" = "Zoek naar updates";
 "Check for Updates..." = "Controleer op updates…";
 "Check Now" = "Nu controleren";
-"Choose the language for content and search results from YouTube Music" = "Kies de taal voor inhoud en zoekresultaten van YouTube Music";
+"Choose the language for content and search results" = "Kies de taal voor inhoud en zoekresultaten";
 "Choose the preferred audio quality for YouTube Music playback" = "Kies de gewenste audiokwaliteit voor het afspelen van YouTube Music";
 "Choose which buttons appear in the Now Playing widget in Control Center" = "Kies welke knoppen in de widget Speelt nu in Bedieningspaneel verschijnen";
 "Classical" = "Klassiek";
@@ -89,6 +86,9 @@
 "Close side panel" = "Sluit zijpaneel";
 "Closed captions" = "Ondertiteling";
 "Collection" = "Verzameling";
+"Color Match" = "Kleuren afstemmen";
+"Colors the background of Home and other browsing pages to match what’s playing" = "Past de achtergrondkleur van Start en andere overzichtspagina’s aan de huidige weergave aan";
+"Colors the window, text, and controls to match the current page or what’s playing" = "Past de kleuren van het venster, de tekst en de regelaars aan de huidige pagina of het afgespeelde materiaal aan";
 "Command Bar" = "Opdrachtenbalk";
 "Comments" = "Reacties";
 "Community playlists" = "Community-afspeellijsten";
@@ -135,7 +135,12 @@
 "Downloading" = "Downloaden";
 "Drag to reorder" = "Sleep om opnieuw te ordenen";
 "E" = "E";
+"Gradually blurs content under the page title and behind the player" = "Vervaagt inhoud geleidelijk onder de paginatitel en achter de speler";
+"Home Background" = "Achtergrond van Home";
+"Not supported by this version of macOS" = "Niet ondersteund door deze versie van macOS";
 "Number %lld, %@" = "Nummer %1$lld, %2$@";
+"Progressive Blur" = "Geleidelijke vervaging";
+"Unavailable while Reduce Transparency is on in System Settings" = "Niet beschikbaar zolang ‘Verminder transparantie’ aanstaat in Systeeminstellingen";
 "e.g., Remove slow songs, reorder by energy..." = "bijv. langzame nummers verwijderen, opnieuw ordenen op energie…";
 "Edit" = "Wijzig";
 "Electronic" = "Elektronisch";
@@ -179,7 +184,6 @@
 "Gaming" = "Gaming";
 "General" = "Algemeen";
 "GitHub" = "GitHub";
-"Glow" = "Gloed";
 "Go to Album" = "Ga naar album";
 "Go to Artist" = "Ga naar artiest";
 "Guest Mode" = "Gastmodus";
@@ -240,7 +244,6 @@
 "Listening History" = "Luistergeschiedenis";
 "LIVE" = "LIVE";
 "Live" = "Live";
-"Live (follows video)" = "Live (volgt video)";
 "Live stream" = "Livestream";
 "Load More" = "Laad meer";
 "Loading account" = "Account laden";
@@ -428,7 +431,6 @@
 "Shorts" = "Shorts";
 "Shorts from your feed appear here." = "Shorts uit je feed verschijnen hier.";
 "Show a notification when a new track starts playing" = "Toon een melding wanneer een nieuw nummer begint met afspelen";
-"Show a soft color glow, drawn from the video, behind the player" = "Een zachte kleurglans uit de video achter de speler tonen";
 "Show All" = "Toon alles";
 "Show All Controls" = "Alle bedieningselementen tonen";
 "Show Controls on Video" = "Bediening op video tonen";
@@ -459,7 +461,6 @@
 "Small Speakers" = "Kleine luidsprekers";
 "Smart" = "Slim";
 "Smart Shuffle" = "Slimme shuffle";
-"Soft" = "Zacht";
 "Software Update" = "Software-update";
 "Song" = "Nummer";
 "Songs" = "Nummers";
@@ -468,8 +469,9 @@
 "Spoken Word" = "Gesproken woord";
 "Sports" = "Sport";
 "Start Radio" = "Start radio";
+"Static" = "Statisch";
+"Static keeps the background still. Animated moves it gently. Live follows video colors during playback." = "Bij ‘Statisch’ blijft de achtergrond stil. Bij ‘Geanimeerd’ beweegt hij zachtjes. ‘Live’ volgt de kleuren van de video tijdens het afspelen.";
 "Storage" = "Opslag";
-"Style" = "Stijl";
 "Subscribe" = "Abonneren";
 "Subscribe %@" = "Abonneren op %@";
 "Subscribe to podcasts on YouTube Music to see them here." = "Abonneer je op podcasts op YouTube Music om ze hier te zien.";

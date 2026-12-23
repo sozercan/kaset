@@ -11,14 +11,14 @@ struct VideoRowView: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(self.video.title)
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(.artworkPrimary)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
 
                 if let channelName = self.video.channelName {
                     Text(channelName)
                         .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.artworkSecondary)
                         .lineLimit(1)
                 }
 
@@ -26,7 +26,7 @@ struct VideoRowView: View {
                 if !meta.isEmpty {
                     Text(meta.joined(separator: " · "))
                         .font(.system(size: 11))
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.artworkTertiary)
                         .lineLimit(1)
                 }
             }
@@ -64,7 +64,7 @@ struct ChannelRowView: View {
                 .fill(.quaternary)
                 .overlay {
                     Image(systemName: "person.fill")
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.artworkTertiary)
                 }
         }
         .frame(width: 48, height: 48)
@@ -75,7 +75,7 @@ struct ChannelRowView: View {
         VStack(alignment: .leading, spacing: 3) {
             Text(self.channel.name)
                 .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.primary)
+                .foregroundStyle(.artworkPrimary)
                 .lineLimit(1)
 
             let meta = [self.channel.handle, self.channel.subscriberCountText]
@@ -83,14 +83,14 @@ struct ChannelRowView: View {
             if !meta.isEmpty {
                 Text(meta.joined(separator: " · "))
                     .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.artworkSecondary)
                     .lineLimit(1)
             }
 
             if let snippet = self.channel.descriptionSnippet {
                 Text(snippet)
                     .font(.system(size: 11))
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.artworkTertiary)
                     .lineLimit(2)
             }
         }
@@ -108,20 +108,20 @@ struct YouTubePlaylistRowView: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(self.playlist.title)
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(.artworkPrimary)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
 
                 if let channelName = self.playlist.channelName {
                     Text(channelName)
                         .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.artworkSecondary)
                         .lineLimit(1)
                 }
 
                 Text("Playlist", comment: "Kind label on playlist rows")
                     .font(.system(size: 11))
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.artworkTertiary)
             }
 
             Spacer(minLength: 0)
@@ -141,14 +141,14 @@ struct YouTubePlaylistCard: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(self.playlist.title)
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(.artworkPrimary)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
 
                 if let channelName = self.playlist.channelName {
                     Text(channelName)
                         .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.artworkSecondary)
                         .lineLimit(1)
                 }
             }
@@ -175,7 +175,7 @@ private struct YouTubePlaylistThumbnail: View {
                 .overlay {
                     Image(systemName: "list.and.film")
                         .font(self.iconSize.map { .system(size: $0) })
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.artworkTertiary)
                 }
         }
         .aspectRatio(16 / 9, contentMode: .fit)

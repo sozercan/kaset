@@ -18,7 +18,7 @@ struct YouTubePlayerBarVolumeButton: View {
                 Image(systemName: self.volumeIcon)
                     .font(.system(size: 15, weight: .regular))
                     .frame(width: 10, height: 15)
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(.artworkPrimary)
                     .contentTransition(.symbolEffect(.replace))
             }
         )
@@ -41,7 +41,7 @@ struct YouTubePlayerBarVolumeButton: View {
                 Image(systemName: self.volumeIcon)
                     .font(.system(size: 15, weight: .regular))
                     .frame(width: 16, height: 16)
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(.artworkPrimary)
 
                 self.slider
             }
@@ -60,7 +60,6 @@ struct YouTubePlayerBarVolumeButton: View {
     private var slider: some View {
         PlayerBarVerticalSlider(
             value: self.$volumeValue,
-            accent: PackageResourceLookup.brandAccent,
             accessibilityIdentifier: nil,
             accessibilityLabel: String(localized: "Volume"),
             onEditingChanged: { editing in

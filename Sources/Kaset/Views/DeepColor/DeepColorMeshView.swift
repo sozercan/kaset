@@ -1,0 +1,189 @@
+import AppKit
+import QuartzCore
+import simd
+
+struct DeepColorMeshState: Equatable {
+    var mesh: [SIMD4<Float>]
+    var base: SIMD4<Float>
+    var settle: Float
+    var speed: Double
+
+    init(theme: DeepColorTheme, frame: ArtworkPalette? = nil) {
+        self.mesh = (frame.map(theme.liveMesh) ?? theme.mesh).map(Self.vector)
+        self.base = Self.vector(theme.base)
+        self.base.w = Float(theme.motion.relief)
+        self.speed = theme.motion.speed
+        self.settle = Float(theme.settle)
+    }
+
+    func mixed(with other: Self, progress: Float) -> Self {
+        var result = self
+        result.mesh = zip(self.mesh, other.mesh).map { simd_mix($0, $1, SIMD4(repeating: progress)) }
+        result.base = simd_mix(self.base, other.base, SIMD4(repeating: progress))
+        result.settle = simd_mix(self.settle, other.settle, progress)
+        result.speed = simd_mix(self.speed, other.speed, Double(progress))
+        return result
+    }
+
+    private static func vector(_ color: OKLabColor) -> SIMD4<Float> {
+        SIMD4(Float(color.lightness), Float(color.greenRed), Float(color.blueYellow), 0)
+    }
+}
+
+final class DeepColorMeshView: NSView {
+    struct Transition {
+        let from: DeepColorMeshState?
+        let to: DeepColorMeshState
+        let start: CFTimeInterval
+
+        static let duration: CFTimeInterval = 0.7
+
+        func state(at time: CFTimeInterval) -> DeepColorMeshState {
+            guard let from, !self.isFinished(at: time) else { return self.to }
+            let linear = Float(max((time - self.start) / Self.duration, 0))
+            let remaining = 1 - linear
+            return from.mixed(with: self.to, progress: 1 - remaining * remaining * remaining)
+        }
+
+        func isFinished(at time: CFTimeInterval) -> Bool {
+            self.from == nil || time - self.start >= Self.duration
+        }
+    }
+
+    private static let resolution: CGFloat = 0.25
+    private static let transitionFrameRate: Float = 60
+    private static let phaseOffset: CFTimeInterval = 40
+
+    var isFlowing = true {
+        didSet {
+            if self.isFlowing != oldValue {
+                self.updateDisplayLink()
+            }
+        }
+    }
+
+    private let metalLayer = CAMetalLayer()
+    private var shader: DeepColorShader?
+    private var transition: Transition?
+    private var displayLink: CADisplayLink?
+    private var flowTime = DeepColorMeshView.phaseOffset
+    private var lastFrame: CFTimeInterval?
+    private var isFramePending = false
+    private var flowFrameRate = DeepColorTheme.Motion.calm.frameRate
+    private var occlusionObserver: (any NSObjectProtocol)?
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        self.wantsLayer = true
+        self.layerContentsRedrawPolicy = .never
+        self.metalLayer.pixelFormat = DeepColorShader.pixelFormat
+        self.metalLayer.colorspace = CGColorSpace(name: CGColorSpace.sRGB)
+        self.metalLayer.isOpaque = true
+        self.metalLayer.framebufferOnly = true
+        self.metalLayer.contentsGravity = .resize
+        Task { [weak self] in
+            guard let shader = await DeepColorShader.shared(), let self else { return }
+            self.shader = shader
+            self.metalLayer.device = shader.device
+            self.requestFrame()
+        }
+    }
+
+    @available(*, unavailable)
+    required init?(coder _: NSCoder) {
+        nil
+    }
+
+    override func makeBackingLayer() -> CALayer {
+        self.metalLayer
+    }
+
+    override func hitTest(_: NSPoint) -> NSView? {
+        nil
+    }
+
+    func show(_ theme: DeepColorTheme, frame: ArtworkPalette?) {
+        let target = DeepColorMeshState(theme: theme, frame: frame)
+        guard target != self.transition?.to else { return }
+        let now = CACurrentMediaTime()
+        self.transition = Transition(from: self.transition?.state(at: now), to: target, start: now)
+        self.metalLayer.backgroundColor = theme.base.nsColor.cgColor
+        self.flowFrameRate = theme.motion.frameRate
+        self.requestFrame()
+    }
+
+    override func layout() {
+        super.layout()
+        let size = CGSize(width: max((self.bounds.width * Self.resolution).rounded(), 1), height: max((self.bounds.height * Self.resolution).rounded(), 1))
+        guard size != self.metalLayer.drawableSize else { return }
+        self.metalLayer.drawableSize = size
+        self.requestFrame()
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if let occlusionObserver {
+            NotificationCenter.default.removeObserver(occlusionObserver)
+        }
+        self.occlusionObserver = nil
+        self.displayLink?.invalidate()
+        self.displayLink = nil
+        guard let window else { return }
+        self.occlusionObserver = NotificationCenter.default.addObserver(
+            forName: NSWindow.didChangeOcclusionStateNotification, object: window, queue: nil
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.updateDisplayLink() }
+        }
+        self.updateDisplayLink()
+    }
+
+    private func requestFrame() {
+        self.isFramePending = true
+        self.updateDisplayLink()
+    }
+
+    private func updateDisplayLink() {
+        guard self.shader != nil, let transition, self.window?.occlusionState.contains(.visible) == true,
+              self.isFlowing || self.isFramePending
+        else {
+            self.displayLink?.isPaused = true
+            self.lastFrame = nil
+            return
+        }
+        if self.displayLink == nil {
+            let link = self.displayLink(target: self, selector: #selector(self.step))
+            link.add(to: .main, forMode: .common)
+            self.displayLink = link
+        }
+        self.displayLink?.isPaused = false
+        let rate = transition.isFinished(at: CACurrentMediaTime()) ? self.flowFrameRate : Self.transitionFrameRate
+        guard self.displayLink?.preferredFrameRateRange.preferred != rate else { return }
+        self.displayLink?.preferredFrameRateRange = CAFrameRateRange(minimum: rate / 2, maximum: rate, preferred: rate)
+    }
+
+    @objc private func step(_ link: CADisplayLink) {
+        guard let transition else { return }
+        let now = link.timestamp
+        let time = CACurrentMediaTime()
+        let state = transition.state(at: time)
+        if self.isFlowing, let lastFrame {
+            self.flowTime += min(now - lastFrame, 0.2) * state.speed
+        }
+        self.lastFrame = now
+        guard self.render(state), self.isFramePending, transition.isFinished(at: time) else { return }
+        self.isFramePending = false
+        self.updateDisplayLink()
+    }
+
+    private func render(_ state: DeepColorMeshState) -> Bool {
+        guard let shader, let drawable = self.metalLayer.nextDrawable() else { return false }
+        let uniforms = DeepColorUniforms(
+            base: state.base,
+            mesh: state.mesh,
+            size: SIMD2(Float(drawable.texture.width), Float(drawable.texture.height)),
+            time: Float(self.flowTime),
+            settle: state.settle
+        )
+        return shader.draw(uniforms, into: drawable.texture, presenting: drawable) != nil
+    }
+}

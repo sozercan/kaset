@@ -35,12 +35,14 @@ struct PodcastShowView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 self.header
-                Divider()
+                ArtworkDivider()
                 self.episodesSection
             }
             .padding(.vertical, 24)
             .detailScrollContentInset()
+            .deepColorText()
         }
+        .topFade(style: .themeOnly)
         .accentBackground(from: self.show.thumbnailURL)
         .navigationTitle(self.show.title)
         .navigationDestination(isPresented: self.$showAllEpisodes) {
@@ -51,7 +53,7 @@ struct PodcastShowView: View {
                 ))
                 .environment(\.playerBarNavigationAction, self.playerBarNavigationAction)
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        .playerBarSafeArea {
             PlayerBar()
         }
         .task {
@@ -86,10 +88,10 @@ struct PodcastShowView: View {
                     .font(.title)
                     .fontWeight(.bold)
                 if let author = self.show.author {
-                    Text(author).font(.title3).foregroundStyle(.secondary)
+                    Text(author).font(.title3).foregroundStyle(.artworkSecondary)
                 }
                 if let description = self.show.description {
-                    Text(description).foregroundStyle(.secondary).lineLimit(4)
+                    Text(description).foregroundStyle(.artworkSecondary).lineLimit(4)
                 }
                 Spacer()
                 self.buttons
@@ -141,7 +143,7 @@ struct PodcastShowView: View {
                         Text(String(localized: "Show All")).font(.subheadline).fontWeight(.medium)
                     }
                     .buttonStyle(.plain)
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(.artworkSystemAccent)
                 }
             }
             if case .loading = self.phase {

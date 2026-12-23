@@ -298,12 +298,33 @@ extension YouTubeWatchPlaybackLifecycleTests {
         #expect(self.controller.loads.map(\.videoId) == [self.video.videoId])
     }
 
+    @Test("Floating playback stops Live sampling and leaves the watch page on its own artwork")
+    func floatingColors() async {
+        let next = MockYouTubeClient.makeVideo(videoId: "video-b")
+        self.present()
+        self.player.playback.update(playbackSample(self.video.videoId))
+        self.player.setUpNext([next])
+        #expect(self.player.liveColorVideoId == self.video.videoId)
+
+        self.player.popOutToWindow()
+        #expect(self.player.liveColorVideoId == nil)
+        self.player.dockInline()
+        #expect(self.player.liveColorVideoId == self.video.videoId)
+        self.player.popOutToWindow()
+        await self.player.skipForward()
+        #expect(self.player.currentVideo == next)
+        #expect(self.player.colorArtwork == self.video.colorArtwork)
+
+        self.player.inlineSurfaceWillDisappear(videoId: self.video.videoId)
+        #expect(self.player.colorArtwork == next.colorArtwork)
+    }
+
     @Test("Account-scope refresh preserves a user-controlled floating surface")
     func accountScopeRefreshPreservesFloatingSurface() {
         let related = MockYouTubeClient.makeVideo(videoId: "video-b")
         let chapter = Self.chapter(videoId: self.video.videoId, title: "Chapter")
         self.player.play(video: self.video)
-        self.player.activeInlineVideoId = self.video.videoId
+        self.player.activeInlineVideo = self.video
         self.player.popOutToWindow()
 
         YouTubeWatchPlaybackLifecycle.synchronizeLoadedData(

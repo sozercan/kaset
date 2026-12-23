@@ -3,8 +3,6 @@
 
 "%lld songs" = "%lld låtar";
 "%lld songs listened today" = "%lld låtar lyssnade på idag";
-"\"Live\" shifts the colors as the video plays; the others stay constant" = "\"Live\" skiftar färgerna medan videon spelas; de andra förblir oförändrade";
-"A soft color glow drawn from the video plays behind the player. Applies to YouTube videos, not Music." = "Ett mjukt färgskimmer från videon visas bakom spelaren. Gäller YouTube-videor, inte Music.";
 "About" = "Om";
 "About Extensions" = "Om tillägg";
 "Access your playlists and liked songs" = "Få åtkomst till dina spellistor och gillade låtar";
@@ -30,12 +28,10 @@
 "All" = "Alla";
 "All Episodes" = "Alla avsnitt";
 "Ambient" = "Ambient";
-"Ambient Backdrop" = "Ambient bakgrund";
-"Ambient backdrop style (developer)" = "Stil för ambient bakgrund (utvecklare)";
-"Ambient Color Backdrop" = "Omgivande färgbakgrund";
 "An unknown error occurred" = "Ett okänt fel inträffade";
 "Analyzing playlist..." = "Analyserar spellista…";
 "Analyzing..." = "Analyserar…";
+"Animated" = "Animerad";
 "Apple Intelligence" = "Apple Intelligence";
 "Apple Intelligence & Siri Settings" = "Inställningar för Apple Intelligence och Siri";
 "Apple Intelligence is currently unavailable." = "Apple Intelligence är för närvarande otillgänglig.";
@@ -56,6 +52,7 @@
 "Available" = "Tillgänglig";
 "Back 30 seconds" = "Tillbaka 30 sekunder";
 "Background Playback" = "Uppspelning i bakgrunden";
+"Background Style" = "Bakgrundsstil";
 "Bands" = "Band";
 "Bass Booster" = "Basförstärkare";
 "Bass Reducer" = "Basdämpare";
@@ -72,7 +69,7 @@
 "Check for Updates" = "Sök efter uppdateringar";
 "Check for Updates..." = "Sök efter uppdateringar…";
 "Check Now" = "Sök nu";
-"Choose the language for content and search results from YouTube Music" = "Välj språk för innehåll och sökresultat från YouTube Music";
+"Choose the language for content and search results" = "Välj språk för innehåll och sökresultat";
 "Choose the preferred audio quality for YouTube Music playback" = "Välj önskad ljudkvalitet för uppspelning i YouTube Music";
 "Choose which buttons appear in the Now Playing widget in Control Center" = "Välj vilka knappar som visas i widgeten Spelas nu i Kontrollcenter";
 "Classical" = "Klassisk";
@@ -89,6 +86,9 @@
 "Close side panel" = "Stäng sidopanelen";
 "Closed captions" = "Textning";
 "Collection" = "Samling";
+"Color Match" = "Färgmatchning";
+"Colors the background of Home and other browsing pages to match what’s playing" = "Anpassar bakgrundsfärgen på Hem och andra bläddringssidor efter det som spelas upp";
+"Colors the window, text, and controls to match the current page or what’s playing" = "Anpassar färgerna på fönstret, texten och reglagen efter den aktuella sidan eller det som spelas upp";
 "Command Bar" = "Kommandofält";
 "Comments" = "Kommentarer";
 "Community playlists" = "Spellistor från communityn";
@@ -135,7 +135,12 @@
 "Downloading" = "Laddar ned";
 "Drag to reorder" = "Dra för att ändra ordning";
 "E" = "E";
+"Gradually blurs content under the page title and behind the player" = "Gör innehåll gradvis oskarpt under sidtiteln och bakom spelaren";
+"Home Background" = "Startsidans bakgrund";
+"Not supported by this version of macOS" = "Stöds inte av den här versionen av macOS";
 "Number %lld, %@" = "Nummer %1$lld, %2$@";
+"Progressive Blur" = "Gradvis oskärpa";
+"Unavailable while Reduce Transparency is on in System Settings" = "Inte tillgängligt när Minska genomskinlighet är på i Systeminställningar";
 "e.g., Remove slow songs, reorder by energy..." = "t.ex. ta bort långsamma låtar, ordna om efter energi…";
 "Edit" = "Redigera";
 "Electronic" = "Elektronisk";
@@ -179,7 +184,6 @@
 "Gaming" = "Spel";
 "General" = "Allmänt";
 "GitHub" = "GitHub";
-"Glow" = "Skimmer";
 "Go to Album" = "Gå till album";
 "Go to Artist" = "Gå till artist";
 "Guest Mode" = "Gästläge";
@@ -240,7 +244,6 @@
 "Listening History" = "Lyssningshistorik";
 "LIVE" = "LIVE";
 "Live" = "Live";
-"Live (follows video)" = "Live (följer videon)";
 "Live stream" = "Livesändning";
 "Load More" = "Läs in fler";
 "Loading account" = "Läser in konto";
@@ -428,7 +431,6 @@
 "Shorts" = "Shorts";
 "Shorts from your feed appear here." = "Shorts från ditt flöde visas här.";
 "Show a notification when a new track starts playing" = "Visa en avisering när ett nytt spår börjar spelas";
-"Show a soft color glow, drawn from the video, behind the player" = "Visa ett mjukt färgskimmer från videon bakom spelaren";
 "Show All" = "Visa alla";
 "Show All Controls" = "Visa alla reglage";
 "Show Controls on Video" = "Visa reglage på videon";
@@ -459,7 +461,6 @@
 "Small Speakers" = "Små högtalare";
 "Smart" = "Smart";
 "Smart Shuffle" = "Smart blandning";
-"Soft" = "Mjukt";
 "Software Update" = "Programuppdatering";
 "Song" = "Låt";
 "Songs" = "Låtar";
@@ -468,8 +469,9 @@
 "Spoken Word" = "Tal";
 "Sports" = "Sport";
 "Start Radio" = "Starta radio";
+"Static" = "Statisk";
+"Static keeps the background still. Animated moves it gently. Live follows video colors during playback." = "Med Statisk är bakgrunden stilla. Med Animerad rör den sig mjukt. Live följer videons färger under uppspelningen.";
 "Storage" = "Lagring";
-"Style" = "Stil";
 "Subscribe" = "Prenumerera";
 "Subscribe %@" = "Prenumerera %@";
 "Subscribe to podcasts on YouTube Music to see them here." = "Prenumerera på poddar i YouTube Music för att se dem här.";

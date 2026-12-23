@@ -27,6 +27,7 @@ struct YouTubeExploreView: View {
                         .padding(.vertical, 20)
                         .detailScrollContentInset()
                 }
+                .topFade(style: .themeOnly)
             }
         }
         .navigationTitle(Text("Explore", comment: "YouTube explore title"))

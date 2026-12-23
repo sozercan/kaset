@@ -14,10 +14,10 @@ struct KasetSidebarRow: View {
                 Text(self.title)
                     .lineLimit(1)
                     .fontWeight(self.isSelected ? .semibold : .regular)
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(.artworkPrimary)
             } icon: {
                 Image(systemName: self.systemImage)
-                    .foregroundStyle(self.appearsActive ? AnyShapeStyle(PackageResourceLookup.brandAccent) : AnyShapeStyle(.secondary))
+                    .foregroundStyle(self.appearsActive ? AnyShapeStyle(.artworkAccent) : AnyShapeStyle(.secondary))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, 5)
@@ -32,7 +32,7 @@ struct KasetSidebarRow: View {
     @ViewBuilder
     private var selectionBackground: some View {
         if self.isSelected {
-            RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.secondary.opacity(0.22)).padding(.horizontal, 8).padding(.vertical, 2)
+            RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.artwork(.surface, else: .secondary.opacity(0.22))).padding(.horizontal, 8).padding(.vertical, 2)
         }
     }
 }

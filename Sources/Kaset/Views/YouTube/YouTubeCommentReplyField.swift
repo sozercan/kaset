@@ -21,7 +21,7 @@ struct YouTubeCommentReplyField: View {
             Button(action: self.onCancel) {
                 Text("Cancel")
                     .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.artworkSecondary)
                     .padding(.horizontal, 8)
                     .frame(height: 30)
                     .contentShape(Rectangle())

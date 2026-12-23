@@ -41,7 +41,7 @@ struct SearchBar: View {
     private var field: some View {
         HStack {
             Image(systemName: "magnifyingglass")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.artworkSecondary)
             TextField(String(localized: "Search songs, albums, artists..."), text: self.$viewModel.query)
                 .textFieldStyle(.plain)
                 .focused(self.isFocused)
@@ -59,7 +59,7 @@ struct SearchBar: View {
                     self.viewModel.clear()
                 } label: {
                     Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.artworkSecondary)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(String(localized: "Clear search"))
@@ -107,7 +107,7 @@ struct SearchBar: View {
             HStack(spacing: 12) {
                 Image(systemName: "magnifyingglass")
                     .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.artworkSecondary)
                     .frame(width: 16)
                 Text(suggestion.query)
                     .font(.system(size: 13))
@@ -115,11 +115,11 @@ struct SearchBar: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "arrow.up.left")
                     .font(.system(size: 10))
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.artworkTertiary)
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
-            .background(index == self.selectedSuggestion ? Color.accentColor.opacity(0.15) : Color.clear)
+            .background(index == self.selectedSuggestion ? AnyShapeStyle(.artworkSystemAccent.opacity(0.15)) : AnyShapeStyle(.clear))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -137,8 +137,8 @@ struct SearchBar: View {
                 .font(.system(size: 12, weight: .medium))
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)
-                .background(isSelected ? Color.accentColor : Color.secondary.opacity(0.2))
-                .foregroundStyle(isSelected ? .white : .primary)
+                .background(isSelected ? AnyShapeStyle(.artworkSystemAccent) : AnyShapeStyle(.artwork(.surface, else: .secondary.opacity(0.2))))
+                .foregroundStyle(isSelected ? AnyShapeStyle(.artworkOnAccent) : AnyShapeStyle(.primary))
                 .clipShape(.capsule)
         }
         .buttonStyle(.chip)

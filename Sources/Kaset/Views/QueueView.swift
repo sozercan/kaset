@@ -22,7 +22,7 @@ struct QueueView: View {
                     } label: {
                         Label(String(localized: "Edit"), systemImage: "square.and.pencil")
                             .font(.system(size: 12))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.artworkSecondary)
                     }
                     .buttonStyle(.plain)
                     .help(String(localized: "Open queue in side panel"))

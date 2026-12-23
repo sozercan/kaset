@@ -33,7 +33,7 @@ struct PlayerBarProgressLane: View {
                 }
                 .font(.system(size: 11))
                 .monospacedDigit()
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.artworkSecondary)
                 .lineLimit(1)
                 .frame(height: 12)
 
@@ -62,7 +62,7 @@ struct PlayerBarProgressLane: View {
             .frame(height: 12)
 
             Capsule()
-                .fill(PackageResourceLookup.brandAccent)
+                .fill(.artworkAccent)
                 .frame(height: Self.trackThickness)
                 .frame(height: 12, alignment: .top)
         }
@@ -130,7 +130,7 @@ struct PlayerBarProgressLane: View {
             )
 
             Circle()
-                .fill(self.isLoading ? Color(.sRGB, white: self.colorScheme == .dark ? 0.70 : 0.55) : PackageResourceLookup.brandAccent)
+                .fill(self.isLoading ? AnyShapeStyle(Color(.sRGB, white: self.colorScheme == .dark ? 0.70 : 0.55)) : AnyShapeStyle(.artworkAccent))
                 .frame(width: thumb, height: thumb)
                 .offset(x: min(max(0, fillWidth - thumb / 2), max(0, width - thumb)), y: Self.trackThickness / 2 - thumb / 2)
                 .opacity(self.canSeek ? 1 : 0)

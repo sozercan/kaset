@@ -19,7 +19,7 @@ struct LoadMoreFooter: View {
                     ProgressView().controlSize(.small)
                     Text(self.loadingTitle)
                         .font(.callout)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.artworkSecondary)
                 }
             } else {
                 Button {

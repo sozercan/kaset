@@ -22,12 +22,13 @@ struct PlaylistDetailView: View {
     }
 
     var body: some View {
+        let detail = self.viewModel.playlistDetail
         Group {
             switch self.viewModel.loadingState {
             case .idle, .loading:
                 LoadingView(String(localized: "Loading playlist..."))
             case .loaded, .loadingMore:
-                if let detail = self.viewModel.playlistDetail {
+                if let detail {
                     self.contentView(detail)
                 } else {
                     ErrorView(title: String(localized: "Unable to load playlist"), message: String(localized: "Playlist not found")) {
@@ -40,10 +41,13 @@ struct PlaylistDetailView: View {
                 }
             }
         }
-        .accentBackground(from: self.viewModel.playlistDetail?.thumbnailURL?.highQualityThumbnailURL)
+        .accentBackground(
+            from: detail?.thumbnailURL?.highQualityThumbnailURL,
+            preview: self.playlist.thumbnailURL?.highQualityThumbnailURL
+        )
         .navigationTitle(self.playlist.title)
         .toolbarBackgroundVisibility(.hidden, for: .automatic)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        .playerBarSafeArea {
             switch self.viewModel.loadingState {
             case .error:
                 EmptyView()
@@ -51,7 +55,7 @@ struct PlaylistDetailView: View {
                 PlayerBar()
                     .environment(
                         \.playerBarCurrentAlbumIDs,
-                        PlayerBarCurrentRoute.albumIDs(for: self.playlist, detail: self.viewModel.playlistDetail)
+                        PlayerBarCurrentRoute.albumIDs(for: self.playlist, detail: detail)
                     )
             }
         }
@@ -72,6 +76,7 @@ struct PlaylistDetailView: View {
                         libraryViewModel: self.libraryViewModel
                     )
                 }
+                .withoutDeepColor()
             }
         }
     }
@@ -145,6 +150,7 @@ struct PlaylistDetailView: View {
             }
             .padding(.vertical, 24)
             .detailScrollContentInset()
+            .deepColorText()
         }
         .topFade(style: .contentMask)
         .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
@@ -176,10 +182,10 @@ struct PlaylistDetailView: View {
                 }
                 .staggeredAppearance(index: min(index, 10))
                 if index < detail.tracks.count - 1 {
-                    Divider().padding(.leading, detail.isAlbum ? 40 : 96)
+                    ArtworkDivider().padding(.leading, detail.isAlbum ? 40 : 96)
                 }
             }
-            .onAppear { self.viewModel.loadMoreIfNeeded(appearingAt: index) }
+            .onAppear { self.viewModel.loadMoreIfNeeded(appearingAt: index, of: detail.tracks.count) }
         }
         if self.viewModel.loadingState == .loadingMore {
             ProgressView().controlSize(.small).padding().frame(maxWidth: .infinity)
