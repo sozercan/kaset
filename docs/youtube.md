@@ -237,13 +237,20 @@ Audio tracks use the same API: `getAvailableAudioTracks()` /
 ### Surface Placement
 
 The extracted surface lives in exactly one place at a time, tracked by
-`YouTubePlayerService.surfaceLocation`:
+`YouTubePlayerService.surface`
+(see [ADR-0063](adr/0063-youtube-surface-and-playback-identity.md)):
 
-- `.inline` — docked in `YouTubeWatchView` (the watch page); playback is
-  controlled from the player bar (at the bottom, or on the video — see
-  [Controls on Video](#controls-on-video))
-- `.floating` — hosted by `YouTubeVideoWindowController`
+- `.docked(host)` — on a watch page (`YouTubeWatchView`) or in the Shorts pager;
+  playback is controlled from the player bar (at the bottom, or on the video —
+  see [Controls on Video](#controls-on-video))
+- `.parked(host)` — on a watch page while Music is on screen
+- `.floating` — in the `YouTubeVideoWindowController` window
+- `.fullView` — in that window, full screen entered from a page
 - `.none` — no playback
+
+`YouTubeContentView` pushes the watch page the surface is docked or parked on
+whenever that page is not on top of the stack, so popping in, Next and links
+all lead to a page that shows the video.
 
 Handoff rules:
 
@@ -260,10 +267,10 @@ Handoff rules:
   `youtu.be`) switch to the YouTube source and open the video's watch view
   in the main window through `YouTubePlayerService.watchRequest`. When the
   YouTube content is already on screen, the watch view is pushed onto the
-  current stack, unless that video is already docked inline. When the link
-  arrives from Music or on launch, it replaces the YouTube stack instead:
-  every watch view in a restored stack runs its start-up task when it mounts,
-  so a restored watch view underneath would take playback back. Watch
+  current stack, unless that video is already docked in a page. When the link
+  arrives from Music or on launch, it replaces the YouTube stack instead.
+  Every watch view in a restored stack runs its start-up task when it mounts,
+  so only the one on top starts playback. Watch
   destinations are keyed by video ID so a replaced stack gets a fresh view.
 - **Toggling to Music pauses the docked video in place** — no pop-out
   appears, and toggling back restores the same watch view (the YouTube
@@ -278,9 +285,9 @@ Handoff rules:
 The pop-out window is aspect-locked to 16:9 (512×288 minimum), shows the
 full player bar and traffic lights as hover chrome over corner-to-corner
 video, and its green button enters fullscreen. Fullscreen entered from
-the inline watch view docks the video back inline when fullscreen exits.
+a page docks the video there again when fullscreen exits.
 
-KasetApp observes `surfaceLocation` and opens/closes the floating window;
+`PlaybackWindows` observes `surface` and opens/closes the floating window;
 `NSView` reparenting (`ensureInHierarchy`) moves the WebView between
 containers without interrupting playback.
 
@@ -308,7 +315,9 @@ The Shorts surface is a vertical snap-paging player: opening it
 autoplays the first short (9:16 surface docked in the page), trackpad
 scrolling pages between shorts, each page autoplays as it settles, and
 the pager moves to the next short when the playing one ends (the
-`autoAdvanceShorts` setting, on by default).
+`autoAdvanceShorts` setting, on by default). Next and Previous move
+between the pager's shorts. A short popped out before leaving Shorts pops
+back in to a watch page. Leaving Shorts stops a short docked there.
 A transparent overlay forwards scroll events past the WKWebView (which
 would otherwise swallow them). Shorts are detected in feeds (reel
 endpoints, `/shorts/` URLs, portrait lockups, shorts shelves), stripped

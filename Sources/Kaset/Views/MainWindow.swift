@@ -145,7 +145,7 @@ struct MainWindow: View {
                         Sidebar(model: self.model)
                     } else {
                         YouTubeSidebar(selection: self.$model.videoRoute) { _ in
-                            self.model.youtube.navigationPath = NavigationPath()
+                            self.model.youtube.navigationPath = []
                         }
                     }
                 }

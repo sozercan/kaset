@@ -6,7 +6,7 @@ import SwiftUI
 @Observable
 final class YouTubeViewModelStore {
     let client: any YouTubeClientProtocol
-    var navigationPath = NavigationPath()
+    var navigationPath: [YouTubeRoute] = []
     private(set) var home: YouTubeHomeViewModel
     private(set) var search: YouTubeSearchViewModel
     private(set) var explore: YouTubeLoader<[YouTubeVideo]>
@@ -46,6 +46,16 @@ final class YouTubeViewModelStore {
         }, merge: { ($0.channels, YouTubeFeedParser.unique($0.videos + $1.videos)) })
     }
 
+    func showPage(hosting surface: YouTubeSurface, playing video: YouTubePlayingVideo?, replacingPath: Bool = false) {
+        guard let video, surface.host == .watchPage(videoId: video.videoId), !self.isTopPage(videoId: video.videoId) else { return }
+        self.navigationPath = (replacingPath ? [] : self.navigationPath) + [.watch(video)]
+    }
+
+    func isTopPage(videoId: String) -> Bool {
+        guard case let .watch(top)? = self.navigationPath.last else { return false }
+        return top.videoId == videoId
+    }
+
     func resetForAccountChange() {
         self.home.cancelLoad()
         self.search.cancelSearch()
@@ -53,7 +63,7 @@ final class YouTubeViewModelStore {
         self.subscriptions.reset()
         self.playlists.reset()
         let fresh = YouTubeViewModelStore(client: self.client)
-        self.navigationPath = NavigationPath()
+        self.navigationPath = []
         (self.home, self.search, self.explore, self.shorts) = (fresh.home, fresh.search, Self.explore(self.client, self.exploreDestination), fresh.shorts)
         (self.subscriptions, self.history, self.playlists) = (fresh.subscriptions, fresh.history, fresh.playlists)
     }

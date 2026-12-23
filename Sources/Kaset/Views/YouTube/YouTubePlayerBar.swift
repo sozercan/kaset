@@ -159,11 +159,7 @@ struct YouTubePlayerBar: View {
     }
 
     private var showsFloatOnTopControl: Bool {
-        Self.shouldShowFloatOnTopControl(
-            isDetachedWindow: self.isDetachedWindow,
-            surfaceLocation: self.youtubePlayer.surfaceLocation,
-            isFullscreenOrTransitioning: self.youtubePlayer.isWindowFullscreen
-        )
+        self.isDetachedWindow && self.youtubePlayer.canFloatOnTop
     }
 
     private var hiddenVideoDetailsBreakpoint: CGFloat {
@@ -172,17 +168,6 @@ struct YouTubePlayerBar: View {
 }
 
 extension YouTubePlayerBar {
-    static func shouldShowFloatOnTopControl(
-        isDetachedWindow: Bool,
-        surfaceLocation: YouTubePlayerService.SurfaceLocation,
-        isFullscreenOrTransitioning: Bool
-    ) -> Bool {
-        isDetachedWindow && YouTubeVideoWindowLevelPolicy.canToggleFloatOnTop(
-            isFloating: surfaceLocation == .floating,
-            isFullscreenOrTransitioning: isFullscreenOrTransitioning
-        )
-    }
-
     static func hiddenVideoDetailsBreakpoint(showsFloatOnTopControl: Bool) -> CGFloat {
         self.baseHiddenVideoDetailsBreakpoint
             + (showsFloatOnTopControl ? self.optionButtonSlotWidth : 0)

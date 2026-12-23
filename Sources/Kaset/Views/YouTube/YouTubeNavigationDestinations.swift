@@ -10,6 +10,16 @@ extension View {
     func youtubeNavigationDestinations(client: any YouTubeClientProtocol) -> some View {
         modifier(YouTubeNavigationDestinationsModifier(client: client))
     }
+
+    func navigationSwipeBack(path: Binding<[YouTubeRoute]>) -> some View {
+        self.environment(
+            \.navigationSwipeBackAction,
+            NavigationSwipeBackAction(
+                canGoBack: { !path.wrappedValue.isEmpty },
+                goBack: { _ = path.wrappedValue.popLast() }
+            )
+        )
+    }
 }
 
 private struct YouTubeNavigationDestinationsModifier: ViewModifier {

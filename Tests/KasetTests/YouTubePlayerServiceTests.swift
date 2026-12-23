@@ -52,7 +52,7 @@ struct YouTubePlayerServiceTests {
         self.sut.playbackWillStart = { starts += 1 }
         self.sut.play(video: .init(self.video("a")))
 
-        #expect(self.sut.surfaceLocation == .inline)
+        #expect(self.sut.surface == .docked(.watchPage(videoId: "a")))
         #expect(self.sut.isPlaybackLoading)
         #expect(self.controller.loads.map(\.videoId) == ["a"])
         #expect(starts == 1)
@@ -94,49 +94,6 @@ struct YouTubePlayerServiceTests {
         #expect(self.sut.playback.resumePoint == 30)
     }
 
-    @Test("Inline disappearance pops out while playing, stops while paused, and ignores other owners")
-    func inlineDisappearance() {
-        self.playLive("a")
-        self.sut.activeInlineVideo = .init(self.video("a"))
-        self.sut.inlineSurfaceWillDisappear(videoId: "other")
-        #expect(self.sut.activeInlineVideoId == "a")
-
-        self.sut.inlineSurfaceWillDisappear(videoId: "a")
-        #expect(self.sut.surfaceLocation == .floating)
-
-        self.sut.dockInline()
-        self.sut.activeInlineVideo = .init(self.video("a"))
-        self.popsOut.value = false
-        self.sut.inlineSurfaceWillDisappear(videoId: "a")
-        #expect(self.sut.currentVideo == nil)
-        #expect(self.sut.surfaceLocation == YouTubePlayerService.SurfaceLocation.none)
-        #expect(self.controller.count("tearDown") == 1)
-    }
-
-    @Test("A source switch pauses the docked video in place instead of popping out")
-    func sourceSwitchPausesInPlace() {
-        self.playLive("a")
-        self.sut.activeInlineVideo = .init(self.video("a"))
-        self.sut.prepareForSourceSwitch()
-        self.sut.inlineSurfaceWillDisappear(videoId: "a")
-
-        #expect(self.sut.surfaceLocation == .inline)
-        #expect(self.sut.currentVideo?.videoId == "a")
-        #expect(self.controller.count("pause") == 1)
-    }
-
-    @Test("Pop-in requests only come from the floating window")
-    func popInRequest() {
-        self.playLive("a")
-        self.sut.requestPopIn()
-        #expect(self.sut.popInRequest == nil)
-        self.sut.popOutToWindow()
-        self.sut.requestPopIn()
-        #expect(self.sut.popInRequest?.videoId == "a")
-        self.sut.consumePopInRequest()
-        #expect(self.sut.popInRequest == nil)
-    }
-
     @Test("Stopping signals watch activity only when progress accrued")
     func stopSignalsWatch() {
         self.sut.play(video: .init(self.video("a")))
@@ -159,7 +116,7 @@ struct YouTubePlayerServiceTests {
 
         await self.sut.skipForward()
         #expect(self.sut.currentVideo?.videoId == "b")
-        #expect(self.sut.skipNavigationRequest?.videoId == "b")
+        #expect(self.sut.surface == .docked(.watchPage(videoId: "b")))
         #expect(self.sut.watchConclusion != nil)
 
         self.sut.skipBackward()
@@ -176,8 +133,7 @@ struct YouTubePlayerServiceTests {
         await self.sut.skipForward()
 
         #expect(self.sut.currentVideo?.videoId == "r")
-        #expect(self.sut.surfaceLocation == .floating)
-        #expect(self.sut.skipNavigationRequest == nil)
+        #expect(self.sut.surface == .floating)
     }
 
     @Test("A newer intent cancels a pending related-video lookup")
@@ -338,7 +294,7 @@ extension YouTubePlayerServiceTests {
         let skip = Task { await self.sut.handleRemoteSkipForward(issuedAtMilliseconds: YouTubeIntentClock.nowMilliseconds + 100) }
         try #require(await eventually { self.client.getWatchNextCallCount == 1 })
         switch interruption {
-        case .sourceSwitch: self.sut.prepareForSourceSwitch()
+        case .sourceSwitch: self.sut.parkForMusic()
         case .musicStarted: arbiter.musicDidStartPlaying()
         case .pageChange: self.sut.playback.update(playbackSample("b"))
         case .returnBeforeConfirmation, .returnAfterConfirmation:
@@ -356,7 +312,6 @@ extension YouTubePlayerServiceTests {
 
         #expect(self.client.requestedWatchNextVideoIds == ["a"])
         #expect(self.sut.currentVideo?.videoId == (interruption == .pageChange ? "b" : "a"))
-        #expect(self.sut.skipNavigationRequest == nil)
         #expect(arbiter.routesMediaKeysToVideo == (interruption != .musicStarted))
     }
 

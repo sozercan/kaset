@@ -6,6 +6,7 @@ struct YouTubeWatchView: View {
     @Environment(AuthService.self) private var authService
     @Environment(AccountService.self) private var accountService
     @Environment(YouTubePlayerService.self) private var youtubePlayer
+    @Environment(YouTubeViewModelStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var viewModel: YouTubeWatchViewModel
 
@@ -22,6 +23,10 @@ struct YouTubeWatchView: View {
 
     private var isCurrentVideo: Bool {
         self.youtubePlayer.currentVideo?.videoId == self.video.videoId
+    }
+
+    private var isTopPage: Bool {
+        self.store.isTopPage(videoId: self.video.videoId)
     }
 
     private var askAccountScope: [AnyHashable] {
@@ -82,7 +87,8 @@ struct YouTubeWatchView: View {
             )
         }
         .youtubeAskAccessibilityAnnouncements(viewModel: self.viewModel.ask)
-        .task {
+        .task(id: self.isTopPage) {
+            guard self.isTopPage else { return }
             self.startOrAdoptPlayback()
         }
         .task(id: self.askAccountScope) {
@@ -95,7 +101,7 @@ struct YouTubeWatchView: View {
         }
         .onDisappear {
             self.viewModel.cancel()
-            self.youtubePlayer.inlineSurfaceWillDisappear(videoId: self.video.videoId)
+            self.youtubePlayer.pageDidDisappear(.watch(self.video))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .youtubePlayerBarInset(isHidden: self.showsControlsOnVideo)
@@ -154,8 +160,12 @@ struct YouTubeWatchView: View {
         return YouTubeAskPlayerOffset.milliseconds(for: self.youtubePlayer.progress)
     }
 
+    private var surfaceHost: YouTubeSurfaceHost {
+        .watchPage(videoId: self.video.videoId)
+    }
+
     private var presentsLiveSurface: Bool {
-        self.isCurrentVideo && self.youtubePlayer.surfaceLocation == .inline
+        self.youtubePlayer.surface.host == self.surfaceHost
     }
 
     private var showsControlsOnVideo: Bool {
@@ -172,14 +182,14 @@ struct YouTubeWatchView: View {
     @ViewBuilder
     private var videoSurface: some View {
         if self.presentsLiveSurface {
-            YouTubeWatchSurfaceView()
+            YouTubeWatchSurfaceView(slot: .page(self.surfaceHost))
                 .accessibilityIdentifier(AccessibilityID.YouTubeContent.watchSurface)
                 .aspectRatio(16 / 9, contentMode: .fit)
                 .youtubeInlineVideoControls(isEnabled: self.showsControlsOnVideo)
                 .clipShape(.rect(cornerRadius: 12))
-        } else if self.isCurrentVideo, self.youtubePlayer.surfaceLocation == .floating {
+        } else if self.isCurrentVideo, self.youtubePlayer.surface.isInWindow {
             YouTubeWatchPoppedOutPlaceholder {
-                self.youtubePlayer.dockInline()
+                self.youtubePlayer.popIn()
                 HapticService.toggle()
             }
         } else {
@@ -208,7 +218,7 @@ struct YouTubeWatchView: View {
         guard let time = YouTubeCommentTimestamps.time(from: url) else { return .systemAction }
         guard self.canSeek else { return .handled }
         self.playVideo(from: time)
-        if self.youtubePlayer.surfaceLocation != .floating {
+        if !self.youtubePlayer.surface.isInWindow {
             withAnimation(self.reduceMotion ? nil : .default) {
                 self.scrollPosition.scrollTo(edge: .top)
             }

@@ -90,6 +90,6 @@ struct YouTubePlayerBarVideoDetails<CustomizationMenu: View>: View {
 
     private func openChannel() {
         guard let channelId = self.channelId else { return }
-        self.youtubeStore?.navigationPath.append(YouTubeRoute.channel(channelId: channelId))
+        self.youtubeStore?.navigationPath.append(.channel(channelId: channelId))
     }
 }

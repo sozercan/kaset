@@ -9,7 +9,6 @@ struct YouTubePlayingVideo: Identifiable, Hashable {
     var viewCountText: String?
     var publishedText: String?
     var duration: TimeInterval?
-    var isShort = false
 
     var id: String {
         self.videoId
@@ -30,8 +29,7 @@ extension YouTubePlayingVideo {
             thumbnailURL: card.thumbnailURL,
             viewCountText: card.viewCountText,
             publishedText: card.publishedText,
-            duration: card.lengthText.flatMap(ParsingHelpers.parseDuration),
-            isShort: card.isShort
+            duration: card.lengthText.flatMap(ParsingHelpers.parseDuration)
         )
     }
 

@@ -37,9 +37,9 @@ struct LiveVideoMesh: View {
 
 extension YouTubePlayerService {
     var liveColorVideoId: String? {
-        guard self.surfaceLocation == .inline, let video = self.currentVideo, video.videoId == self.activeInlineVideoId,
-              self.playback.phase == .live, !self.isShowingAd, !self.isLive, !video.isShort else { return nil }
-        return video.videoId
+        guard case let .docked(.watchPage(videoId)) = self.surface, self.stage.page?.isHosting(self.surface) == true,
+              self.playback.phase == .live, !self.isShowingAd, !self.isLive else { return nil }
+        return videoId
     }
 }
 

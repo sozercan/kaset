@@ -185,8 +185,7 @@ struct GuestModePlaybackTests {
         #expect(client.requestedWatchNextVideoIds == ["a"])
         #expect(client.getWatchNextCompletionCount == (result == .paused ? 0 : 1))
         #expect(controller.cookieFreeStores == (result.advances ? [true, false, false] : [true, false]))
-        #expect(video.surfaceLocation == (profile == .browser ? .inline : .floating))
-        #expect(video.skipNavigationRequest?.videoId == (result.advances && profile == .browser ? "b" : nil))
+        #expect(video.surface == (profile == .browser ? .docked(.watchPage(videoId: result.advances ? "b" : "a")) : .floating))
     }
 
     @Test("Video queue navigation stays cookie-free while the browser profile is unconfirmed")
@@ -232,7 +231,7 @@ extension GuestModePlaybackTests {
         }
         #expect(controller.cookieFreeStores.last == true)
         #expect(controller.loads.last?.resumeAt == 32)
-        #expect(video.surfaceLocation == .floating)
+        #expect(video.surface == .floating)
     }
 
     @Test("Unconfirmed Guest Mode exits keep WebKit isolated until the primary is selected", arguments: [false, true], [false, true])
@@ -290,7 +289,7 @@ extension GuestModePlaybackTests {
         video.watchRequest = .init(videoId: "pending", startAt: nil)
         await auth.enterGuestMode()
         #expect(video.currentVideo == nil)
-        #expect(video.surfaceLocation == .none)
+        #expect(video.surface == .none)
         #expect(video.watchRequest == nil)
     }
 

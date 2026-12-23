@@ -113,7 +113,7 @@ struct YouTubePlayerBarOptionButtons: View {
     }
 
     private var pictureInPictureButton: some View {
-        let isFloating = self.youtubePlayer.surfaceLocation == .floating
+        let isFloating = self.youtubePlayer.surface.isInWindow
         return PlayerBarIconButton(
             action: self.togglePictureInPicture,
             isSelected: isFloating,
@@ -134,8 +134,8 @@ struct YouTubePlayerBarOptionButtons: View {
     private func togglePictureInPicture() {
         guard !self.youtubePlayer.isWindowFullscreen else { return }
         HapticService.toggle()
-        if self.youtubePlayer.surfaceLocation == .floating {
-            self.youtubePlayer.requestPopIn()
+        if self.youtubePlayer.surface.isInWindow {
+            self.youtubePlayer.popIn()
         } else {
             self.youtubePlayer.popOutToWindow()
         }

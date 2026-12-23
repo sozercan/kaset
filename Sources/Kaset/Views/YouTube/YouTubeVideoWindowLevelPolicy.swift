@@ -17,13 +17,6 @@ enum YouTubeVideoWindowLevelPolicy {
         !isFullscreenOrTransitioning
     }
 
-    static func canToggleFloatOnTop(
-        isFloating: Bool,
-        isFullscreenOrTransitioning: Bool
-    ) -> Bool {
-        isFloating && !isFullscreenOrTransitioning
-    }
-
     static func shouldShowChrome(
         isWindowHovered: Bool,
         isVolumeOverlayPresented: Bool

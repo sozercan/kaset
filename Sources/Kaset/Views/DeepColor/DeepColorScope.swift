@@ -43,7 +43,8 @@ extension PlayerService {
 
 extension YouTubePlayerService {
     var colorArtwork: [URL] {
-        (self.activeInlineVideo ?? self.currentVideo)?.colorArtwork ?? []
+        guard case let .watch(video)? = self.stage.page else { return self.currentVideo?.colorArtwork ?? [] }
+        return video.colorArtwork
     }
 }
 
@@ -183,7 +184,7 @@ private struct DeepColorScope: ViewModifier {
             page: service.pagePalette,
             scheme: self.themeScheme,
             matchesHome: self.settings.matchesHomeBackground,
-            watchingVideo: self.subject == .window(.video) && self.youtubePlayer.activeInlineVideoId != nil
+            watchingVideo: self.subject == .window(.video) && self.youtubePlayer.stage.page != nil
         )
     }
 }

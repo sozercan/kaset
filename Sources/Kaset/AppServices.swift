@@ -172,7 +172,7 @@ struct AppServices {
         switch content {
         case let .song(videoId):
             if settings.appSource == .video {
-                self.youtubePlayer.prepareForSourceSwitch()
+                self.youtubePlayer.parkForMusic()
             }
             self.youtubePlayer.watchRequest = nil
             settings.appSource = .music
