@@ -137,7 +137,7 @@ struct ItemContextMenu: View {
             }
             Divider()
         }
-        if let client, self.authService.hasPersonalAccount, playlist.supportsLibraryToggle {
+        if let client, self.authService.canWrite, playlist.supportsLibraryToggle {
             let isInLibrary = self.libraryViewModel?.isInLibrary(playlistId: playlist.id) ?? false
             Button {
                 self.setPlaylist(playlist, inLibrary: !isInLibrary, client: client)
@@ -180,17 +180,17 @@ struct ItemContextMenu: View {
     private func setPlaylist(_ playlist: Playlist, inLibrary: Bool, client: any YTMusicClientProtocol) {
         guard !self.isUpdatingLibrary else { return }
         self.isUpdatingLibrary = true
-        let owner = self.playerService.library.accountMutationOwner
+        let owner = self.playerService.library.principal
         Task {
             defer { self.isUpdatingLibrary = false }
             do {
                 try await LibraryMutationActions.setPlaylist(playlist, inLibrary: inLibrary, client: client)
-                guard self.playerService.acceptsAccountMutationOwner(owner) else { return }
+                guard self.playerService.library.principal == owner else { return }
                 HapticService.success()
             } catch is CancellationError {
                 return
             } catch {
-                guard self.playerService.acceptsAccountMutationOwner(owner) else { return }
+                guard self.playerService.library.principal == owner else { return }
                 SongActionsHelper.presentLibraryUpdateError(error)
             }
         }

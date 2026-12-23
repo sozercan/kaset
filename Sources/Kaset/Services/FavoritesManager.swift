@@ -16,8 +16,6 @@ final class FavoritesManager {
     private(set) var canMutate = false
     let storageDirectory: URL
     private let persistsOwnerStateBackup: Bool
-    private var lastAccountScopeID: String?
-    private var lastLegacyAccountID: String?
 
     init(storageDirectory: URL, persistsOwnerStateBackup: Bool = true) {
         self.storageDirectory = storageDirectory
@@ -42,22 +40,12 @@ final class FavoritesManager {
     }
 
     func setActiveAccountScopeID(_ scopeID: String?, legacyAccountID: String? = nil) {
-        self.setDeferredAccountScopeID(scopeID, legacyAccountID: legacyAccountID)
-        guard self.activeScopeID != Self.guestScopeID || scopeID == nil else { return }
+        guard scopeID != self.activeScopeID || !self.canMutate else { return }
         self.switchScope(to: scopeID, legacyAccountID: legacyAccountID)
     }
 
-    func setDeferredAccountScopeID(_ scopeID: String?, legacyAccountID: String? = nil) {
-        self.lastAccountScopeID = scopeID
-        self.lastLegacyAccountID = scopeID == nil ? nil : legacyAccountID
-    }
-
     func enterGuestMode() {
-        self.switchScope(to: Self.guestScopeID, legacyAccountID: nil)
-    }
-
-    func exitGuestMode() {
-        self.switchScope(to: self.lastAccountScopeID, legacyAccountID: self.lastLegacyAccountID)
+        self.setActiveAccountScopeID(Self.guestScopeID)
     }
 
     func recoverLegacyAccountFavorites(accountID: String, toScopeID scopeID: String) {
@@ -95,9 +83,6 @@ final class FavoritesManager {
             let sourceURL = self.fileURL(for: source)
             if FileManager.default.fileExists(atPath: sourceURL.path) {
                 didCleanUp = (try? FileManager.default.removeItem(at: sourceURL)) != nil && didCleanUp
-            }
-            if self.lastAccountScopeID == source {
-                self.lastAccountScopeID = target
             }
             if self.activeScopeID == source || self.activeScopeID == target {
                 self.activeScopeID = target

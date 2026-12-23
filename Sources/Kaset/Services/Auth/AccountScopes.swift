@@ -74,7 +74,7 @@ struct AccountScopes {
     private let favorites: FavoritesManager
     private var ownerID: String?
     private var verifiedOwnerID: String?
-    private(set) var lastEmailAliasID: String?
+    private(set) var provenOwnerID: String?
     private var ownerIDByAlias: [String: String] = [:]
     private var accountIDsByOwner: [String: Set<String>] = [:]
     private var emailAliasIDs: Set<String> = []
@@ -109,16 +109,19 @@ struct AccountScopes {
         accountID.flatMap { self.contentScopes[$0]?.id }
     }
 
+    func ownerID(signedInWith sapisid: String?) -> String? {
+        Self.authAliasID(sapisid: sapisid).flatMap { self.ownerIDByAlias[$0] }.flatMap(self.activatableOwnerID)
+    }
+
     mutating func reset() {
         self.ownerID = nil
         self.verifiedOwnerID = nil
-        self.lastEmailAliasID = nil
+        self.provenOwnerID = nil
         self.favoritesScopes = [:]
         self.contentScopes = [:]
     }
 
     mutating func update(from response: AccountsListResponse, sapisid: String?) {
-        self.lastEmailAliasID = Self.emailAliasID(response.googleEmail) ?? self.lastEmailAliasID
         var conflict = false
         if let owner = self.resolveOwnerID(response: response, sapisid: sapisid, conflict: &conflict) {
             let scopes = response.accounts.map { ($0.id, FavoritesManager.accountScopeID(ownerID: owner, accountID: $0.id)) }
@@ -129,6 +132,10 @@ struct AccountScopes {
         } else {
             self.favoritesScopes = [:]
         }
+        let emailAlias = Self.emailAliasID(response.googleEmail)
+        self.provenOwnerID = emailAlias == nil
+            ? self.ownerID(signedInWith: sapisid)
+            : emailAlias.flatMap { self.ownerIDByAlias[$0] }.flatMap(self.activatableOwnerID)
         let existing = self.contentScopes
         let scopes = response.accounts.map { account in
             (account.id, ContentScope.next(after: existing[account.id], durable: self.favoritesScopes[account.id], conflict: conflict, accountID: account.id))

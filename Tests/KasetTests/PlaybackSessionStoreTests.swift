@@ -188,11 +188,11 @@ extension PlaybackSessionStoreTests {
         player.playbackQueue = PlaybackQueue(songs: [song])
         player.currentTrack = song
         player.playingEntryID = player.queueEntries[0].id
-        player.session.save(ownerScope: PersistedPlaybackSession.guestScope)
+        player.session.save(owner: .guest)
 
         let restored = self.harness.restored()
         restored.session.restore()
-        #expect(restored.session.restoredOwnerScope == PersistedPlaybackSession.guestScope)
+        #expect(restored.session.owner == .guest)
         #expect(restored.queue.first?.feedbackTokens == nil)
         #expect(restored.queue.first?.libraryMembership == .unknown)
     }
@@ -303,7 +303,7 @@ extension PlaybackSessionStoreTests {
             auth.cancelLoginIfNeeded()
             try #require(await eventually { auth.loginCleanupRequired })
         } else {
-            self.harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [MockUserAccountData.primaryAccount])
+            self.harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [MockUserAccountData.primaryAccount])
             await auth.completeLoginIfReady()
             try #require(await eventually { accounts.currentAccount != nil && !video.usesCookieFreeDataStore })
         }
@@ -319,7 +319,7 @@ extension PlaybackSessionStoreTests {
         defer { self.harness.tearDown() }
         let player = self.harness.player
         await player.playQueue(PlayerHarness.songs("a", "b"), startingAt: 0)
-        player.session.save(ownerScope: guestOwned ? PersistedPlaybackSession.guestScope : PersistedPlaybackSession.authenticatedScope)
+        player.session.save(owner: guestOwned ? .guest : .signedIn)
 
         let kept = self.harness.restored()
         #expect(kept.session.restore())

@@ -55,16 +55,15 @@ enum YouTubeAskFixtures {
         ]))
         await webKitManager.dataStore.httpCookieStore.setCookie(cookie)
         let authService = AuthService(webKitManager: webKitManager)
-        authService.completeLogin(sapisid: "mock-token")
+        authService.signIn(sapisid: "mock-token")
         let client = YouTubeClient(
             authService: authService, webKitManager: webKitManager, session: session, askFeatureEnabled: enabled, cache: APICache()
         )
-        client.askAccountBindingProvider = { YouTubeAskAccountBinding(scopeID: "fixture-primary-scope") }
         return Harness(client: client, authService: authService, requests: requests)
     }
 
     static let binding = YouTubeAskBinding(
-        videoID: "fixture-video", authenticationGeneration: 0, account: YouTubeAskAccountBinding(scopeID: "fixture-scope"), session: UUID()
+        videoID: "fixture-video", authenticationGeneration: 0, principal: .nobody, session: UUID()
     )
     static let freeTextCommand = YouTubeAskOpaqueCommand(continuation: "fixture-free-text", clickTrackingParams: "fixture-click-tracking")
 

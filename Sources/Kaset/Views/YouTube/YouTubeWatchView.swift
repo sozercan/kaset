@@ -24,14 +24,8 @@ struct YouTubeWatchView: View {
         self.youtubePlayer.currentVideo?.videoId == self.video.videoId
     }
 
-    private var askAccountScope: [AnyHashable] {
-        [
-            self.authService.accountIdentityGeneration,
-            self.authService.hasPersonalAccount,
-            self.accountService.currentAccountScopeID,
-            self.accountService.currentAccount.map(\.isPrimary),
-            self.accountService.verifiedIdentitySequence,
-        ]
+    private var askAccountScope: [Principal?] {
+        [self.authService.principal, self.authService.verifiedPrincipal]
     }
 
     var body: some View {
@@ -106,7 +100,7 @@ struct YouTubeWatchView: View {
             YouTubeWatchMetadataSection(
                 video: self.video,
                 viewModel: self.viewModel,
-                showsSubscribe: self.authService.hasPersonalAccount
+                showsSubscribe: self.authService.canWrite
             )
 
             if !self.viewModel.data.chapters.isEmpty {
@@ -125,7 +119,7 @@ struct YouTubeWatchView: View {
             YouTubeWatchCommentsSection(
                 comments: self.viewModel.comments,
                 videoDuration: self.videoDuration,
-                hasPersonalAccount: self.authService.hasPersonalAccount,
+                hasPersonalAccount: self.authService.canWrite,
                 replyAuthor: self.accountService.currentAccount.map { account in
                     (name: account.handle ?? account.name, avatarURL: account.thumbnailURL)
                 }

@@ -4,19 +4,19 @@ import Foundation
 final class MockUITestYTMusicClient: YTMusicClientProtocol {
     private typealias Fixtures = UITestMusicFixtures
 
-    var activeAccountIdProvider: (() -> String?)?
+    var activeBrandIDProvider: (() -> String?)?
     private let homeSections = Fixtures.homeSections()
     private let searchResults = UITestSearchFixtures.load() ?? Fixtures.defaultSearchResults()
     private let playlists = Fixtures.playlists()
 
     private var activeAccountPlaylists: [Playlist] {
-        guard let accountId = self.activeAccountIdProvider?(), accountId != "primary", !accountId.isEmpty else {
+        guard let brandID = self.activeBrandIDProvider?() else {
             return self.playlists
         }
         let author = Artist.inline(name: "Brand Account", namespace: "playlist-author")
         return [Playlist(
-            id: "brand-playlist-\(accountId)",
-            title: "Brand Playlist \(accountId)",
+            id: "brand-playlist-\(brandID)",
+            title: "Brand Playlist \(brandID)",
             description: "Account-specific mock playlist",
             thumbnailURL: nil,
             trackCount: 8,

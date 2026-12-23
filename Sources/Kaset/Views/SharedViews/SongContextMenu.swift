@@ -21,7 +21,7 @@ struct SongContextMenu: View {
             }
             Divider()
         }
-        if self.authService.hasPersonalAccount {
+        if self.authService.canWrite {
             FavoritesContextMenu(item: .song(self.song))
             self.ratingButtons
             Divider()
@@ -32,7 +32,7 @@ struct SongContextMenu: View {
         } label: {
             Label(String(localized: "Start Radio"), systemImage: "dot.radiowaves.left.and.right")
         }
-        if self.authService.hasPersonalAccount {
+        if self.authService.canWrite {
             self.libraryButton
         }
         if let client {

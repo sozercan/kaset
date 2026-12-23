@@ -21,7 +21,7 @@ struct AppServices {
         let mockClient = UITestConfig.isUITestMode ? MockUITestYTMusicClient() : nil
         self.client = mockClient ?? realClient
         self.accounts = AccountService(ytMusicClient: self.client, authService: self.auth, webKitManager: WebKitManager.shared)
-        self.youtubeClient = UITestConfig.isUITestMode ? MockUITestYouTubeClient() : Self.youtubeClient(self.auth, self.accounts)
+        self.youtubeClient = UITestConfig.isUITestMode ? MockUITestYouTubeClient() : YouTubeClient(authService: self.auth, askFeatureEnabled: true)
         self.arbiter = PlaybackArbiter(playerService: self.player, youtubePlayerService: self.youtubePlayer)
         self.syncedLyrics = SyncedLyricsService(providers: [YTMusicSyncedProvider(client: self.client), LRCLibProvider()])
         self.notifications = NotificationService(playerService: self.player)
@@ -33,18 +33,12 @@ struct AppServices {
             mixTracklistParser: mixParser
         )
         let accounts = self.accounts
-        realClient.brandIdProvider = { [weak accounts] in accounts?.currentBrandId }
-        realClient.accountScopeProvider = { [weak accounts] in accounts?.currentAccountScopeID }
-        realClient.transport.accountVerified = { [weak accounts] in
-            accounts?.currentAccount.map { $0.id == accounts?.verifiedAccountId } == true
-        }
         self.player.transport.resolveAudio = { videoID, low in try await realClient.audioStream(videoID: videoID, low: low) }
         self.player.transport.reportPlay = { [weak accounts, auth = self.auth] videoID in
-            let selected = { (auth.accountIdentityGeneration, accounts?.currentAccount?.id) }
-            let started = selected()
-            guard auth.hasPersonalAccount else { return nil }
+            let principal = auth.principal
+            guard principal != .nobody else { return nil }
             await accounts?.waitForSessionPin()
-            guard auth.hasPersonalAccount, started == selected() else { return nil }
+            guard principal == auth.principal else { return nil }
             do {
                 return try await realClient.playReport(videoID: videoID)
             } catch {
@@ -52,7 +46,7 @@ struct AppServices {
                 return nil
             }
         }
-        mockClient?.activeAccountIdProvider = { [weak accounts] in accounts?.currentAccount?.id }
+        mockClient?.activeBrandIDProvider = { [auth = self.auth] in auth.principal.channel?.brandID }
         self.wire()
     }
 
@@ -71,13 +65,13 @@ struct AppServices {
         SongLikeStatusManager.shared.setClient(self.client)
         AppIntentsBridge.shared.configureForLaunch(playerService: self.player, client: self.client, authService: self.auth)
         self.youtubePlayer.youtubeClient = self.youtubeClient
-        for target in [self.auth.setAccountBoundaryHandlers, self.accounts.setAccountBoundaryHandlers] {
-            target(
-                { LibraryMutationActions.beginAccountBoundary() },
-                { LibraryMutationActions.endAccountBoundary() },
-                { await LibraryMutationActions.awaitAccountBoundaryDrain() }
-            )
-        }
+        let boundary = AccountBoundary(
+            willBegin: { LibraryMutationActions.beginAccountBoundary() },
+            didEnd: { LibraryMutationActions.endAccountBoundary() },
+            drain: { await LibraryMutationActions.awaitAccountBoundaryDrain() }
+        )
+        self.auth.boundary = boundary
+        self.accounts.boundary = boundary
         self.scrobbling.restoreAuthState()
         self.scrobbling.startMonitoring()
     }
@@ -85,44 +79,60 @@ struct AppServices {
     static func bindPlayback(auth: AuthService, accounts: AccountService, player: PlayerService, youtubePlayer: YouTubePlayerService) {
         player.setAuthService(auth)
         youtubePlayer.playbackSession = player.session
-        accounts.onVerificationLost = { [weak player, weak youtubePlayer] source in
-            player?.session.discardAccountAudio()
-            if source == .identityChange {
-                player?.session.invalidateQueueWork()
-                youtubePlayer?.beginIntent()
-            }
-            if SettingsManager.shared.appExperience.includesVideo, youtubePlayer?.usesCookieFreeDataStore == false,
-               player?.session.usesCookieFreeDataStore == true, player?.authService?.isGuestModeEnabled == false
-            {
-                youtubePlayer?.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: true, preservingIntent: true)
-            }
+        accounts.playbackEvents.onLoginEnded = { [weak player] in player?.session.loginEnded() }
+        accounts.playbackEvents.onOwnerIdentified = { [weak player, weak youtubePlayer] ownerID in
+            guard player?.session.claim(for: ownerID) == false else { return }
+            youtubePlayer?.watchRequest = nil
+            youtubePlayer?.stop()
         }
-        accounts.onBrowserSessionReady = { [weak player, weak youtubePlayer] source in
-            guard let player, player.session.usesCookieFreeDataStore else { return }
-            player.session.reloadCurrentTrackForAuthDataStoreChange(confirmingProfile: source == .restoration)
-            guard SettingsManager.shared.appExperience.includesVideo, youtubePlayer?.usesCookieFreeDataStore == true else { return }
-            youtubePlayer?.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: false, preservingIntent: source == .restoration)
-        }
-        accounts.onIdentityVerified = { [weak accounts, weak player, weak youtubePlayer] verifiedID, source in
-            player?.session.reloadCurrentTrackForIdentitySwitch(invalidatesLikeSession: accounts?.currentAccount?.id != verifiedID, confirmingProfile: source == .restoration)
-            guard SettingsManager.shared.appExperience.includesVideo, let youtubePlayer, youtubePlayer.currentVideo != nil else { return }
-            youtubePlayer.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: false, preservingIntent: source == .restoration)
+        accounts.playbackEvents.onBrowserIdentityChange = { [weak player, weak youtubePlayer] identity, continuity in
+            guard let player else { return }
+            switch identity {
+            case .unconfirmed: Self.leaveAccount(player: player, youtubePlayer: youtubePlayer, continuity: continuity)
+            case .reported, .verified: Self.enterAccount(identity, player: player, youtubePlayer: youtubePlayer, continuity: continuity)
+            }
         }
         auth.onSessionChange = { [weak player, weak youtubePlayer] change in
             switch change {
             case .signedOut: player?.session.clearPlaybackForSignOut()
             case .enteredGuestMode: player?.session.clearPlaybackForGuestStartup()
-            case let .dataStoreChanged(cookieFree):
-                guard cookieFree || player?.session.usesCookieFreeDataStore == false else { return }
+            case .needsLoginCleanup:
                 player?.session.reloadCurrentTrackForAuthDataStoreChange()
                 if SettingsManager.shared.appExperience.includesVideo {
-                    youtubePlayer?.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: cookieFree)
+                    youtubePlayer?.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: true)
                 }
                 return
             }
             youtubePlayer?.watchRequest = nil
             youtubePlayer?.stop()
         }
+    }
+
+    private static func leaveAccount(player: PlayerService, youtubePlayer: YouTubePlayerService?, continuity: AccountPlaybackEvents.Continuity) {
+        player.session.discardAccountAudio()
+        if continuity == .interrupted {
+            player.session.invalidateQueueWork()
+            youtubePlayer?.beginIntent()
+        }
+        if SettingsManager.shared.appExperience.includesVideo, let youtubePlayer, !youtubePlayer.usesCookieFreeDataStore,
+           player.session.usesCookieFreeDataStore, player.authService?.isGuestModeEnabled == false
+        {
+            youtubePlayer.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: true, preservingIntent: true)
+        }
+    }
+
+    private static func enterAccount(
+        _ identity: BrowserIdentity, player: PlayerService, youtubePlayer: YouTubePlayerService?, continuity: AccountPlaybackEvents.Continuity
+    ) {
+        if identity == .verified {
+            player.session.reloadCurrentTrackForIdentitySwitch(confirmingProfile: continuity == .continues)
+        } else {
+            guard player.session.usesCookieFreeDataStore else { return }
+            player.session.reloadCurrentTrackForAuthDataStoreChange(confirmingProfile: continuity == .continues)
+            guard youtubePlayer?.usesCookieFreeDataStore == true else { return }
+        }
+        guard SettingsManager.shared.appExperience.includesVideo, let youtubePlayer, youtubePlayer.currentVideo != nil else { return }
+        youtubePlayer.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: false, preservingIntent: continuity == .continues)
     }
 
     var routesToVideo: Bool {
@@ -185,19 +195,6 @@ struct AppServices {
         case .playlist, .album, .artist:
             DiagnosticsLogger.app.info("URL scheme only supports song playback")
         }
-    }
-
-    private static func youtubeClient(_ auth: AuthService, _ accounts: AccountService) -> YouTubeClient {
-        let client = YouTubeClient(authService: auth, webKitManager: .shared, askFeatureEnabled: true)
-        client.brandIdProvider = { [weak accounts] in accounts?.currentBrandId }
-        client.accountCacheIdentityProvider = { [weak accounts] in accounts?.currentAccount?.cacheIdentity }
-        client.askAccountBindingProvider = { [weak accounts] in
-            guard let accounts, let account = accounts.currentAccount, account.isPrimary,
-                  accounts.verifiedAccountId == account.id, let scopeID = accounts.currentAccountScopeID
-            else { return nil }
-            return YouTubeAskAccountBinding(scopeID: scopeID)
-        }
-        return client
     }
 }
 

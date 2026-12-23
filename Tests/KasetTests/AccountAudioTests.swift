@@ -233,9 +233,8 @@ extension AccountAudioTests {
         defer { harness.tearDown(removing: url) }
         let session = StalledAudioRequest.session()
         defer { session.invalidateAndCancel() }
-        let client = try await InnerTubeServer.client(session: session, authenticated: true)
+        let client = try await InnerTubeServer.client(session: session, authenticated: true, identity: .verified)
         let (auth, accounts) = try await harness.verifiedPlayback()
-        client.transport.accountVerified = { accounts.verifiedAccountId != nil }
         let scripts = MockURLProtocol.makeMockSession { try Self.scriptResponse($0) }
         defer { MockURLProtocol.reset(session: scripts) }
         let stallsPlayer = stall == .player || stall == .expiry
@@ -256,6 +255,7 @@ extension AccountAudioTests {
         let endpoint = stallsPlayer ? "player" : "iframe_api"
         try #require(await eventually { StalledAudioRequest.state.withLock { $0 == .loading(endpoint) } })
         if stall == .expiry {
+            client.transport.authService.sessionExpired()
             auth.sessionExpired()
             try #require(await eventually { guests == ["song"] && StalledAudioRequest.state.withLock { $0 == .cancelled } })
         }
@@ -267,16 +267,16 @@ extension AccountAudioTests {
         }
         #expect(await eventually { StalledAudioRequest.state.withLock { $0 == .cancelled } })
         #expect(guests == (stall == .stop ? [] : ["song"]))
-        #expect(harness.web.loads.isEmpty)
+        #expect(harness.web.loads.isEmpty && (accounts.currentAccount == nil) == (stall == .expiry))
     }
 
     @Test("A change of account or loss of verification during the index request discards the stream")
     func accountDuringIndex() async throws {
-        let indexed = Mutex(false)
+        let indexed = Mutex<(@Sendable () -> Void)?>(nil)
         let session = MockURLProtocol.makeMockSession { request in
             let url = try #require(request.url)
             guard url.path == "/audio" else { return try Self.scriptResponse(request) }
-            indexed.withLock { $0 = true }
+            indexed.withLock { $0?() }
             let response = try #require(HTTPURLResponse(url: url, statusCode: 206, httpVersion: nil, headerFields: nil))
             return (response, Self.header())
         }
@@ -284,20 +284,17 @@ extension AccountAudioTests {
         let server = InnerTubeServer { _ in
             (200, MusicStreamTests.response([Self.format(141, ["url": "https://rr1.googlevideo.com/audio"])]))
         }
-        let client = try await server.client(authenticated: true)
-        client.transport.accountVerified = { true }
+        let client = try await server.client(authenticated: true, identity: .verified)
+        let auth = client.transport.authService
         let script = MusicStream.PlayerScript(session: session)
         let solver = MusicStream.Solver(session: session)
         #expect(await client.accountAudioStream(videoID: "song", script: script, solver: solver) != nil)
-        indexed.withLock { $0 = false }
-        client.accountScopeProvider = { indexed.withLock { $0 ? "other" : "primary" } }
-        #expect(await client.accountAudioStream(videoID: "song", script: script, solver: solver) == nil)
-        #expect(indexed.withLock { $0 })
-        indexed.withLock { $0 = false }
-        client.accountScopeProvider = nil
-        client.transport.accountVerified = { indexed.withLock { !$0 } }
-        #expect(await client.accountAudioStream(videoID: "song", script: script, solver: solver) == nil)
-        #expect(indexed.withLock { $0 })
+        for replacement in [ChannelSelection.selected(.brand("other"), .verified), .selected(.primary, .unconfirmed)] {
+            auth.publish(.selected(.primary, .verified))
+            indexed.withLock { $0 = { Task { @MainActor in auth.publish(replacement) } } }
+            #expect(await client.accountAudioStream(videoID: "song", script: script, solver: solver) == nil)
+            #expect(auth.channelSelection == replacement)
+        }
     }
 
     @Test("Account audio is requested only for a verified account that has not been served ads")
@@ -315,16 +312,17 @@ extension AccountAudioTests {
         #expect(try await server.client().accountAudioStream(videoID: "song", script: script, solver: solver) == nil)
         let client = try await server.client(authenticated: true)
         #expect(await client.accountAudioStream(videoID: "song", script: script, solver: solver) == nil)
-        client.transport.accountVerified = { false }
+        let auth = client.transport.authService
+        auth.publish(.selected(.primary, .unconfirmed))
         #expect(await client.accountAudioStream(videoID: "song", script: script, solver: solver) == nil)
         #expect(server.requests.isEmpty)
-        client.transport.accountVerified = { true }
+        auth.publish(.selected(.primary, .verified))
         #expect(await client.accountAudioStream(videoID: "song", script: script, solver: solver) == nil)
         #expect(await client.accountAudioStream(videoID: "ads", script: script, solver: solver) == nil)
         #expect(await client.accountAudioStream(videoID: "song", script: script, solver: solver) == nil)
-        client.accountScopeProvider = { "other" }
+        auth.publish(.selected(.brand("other"), .verified))
         #expect(await client.accountAudioStream(videoID: "ads", script: script, solver: solver) == nil)
-        client.accountScopeProvider = nil
+        auth.publish(.selected(.primary, .verified))
         #expect(await client.accountAudioStream(videoID: "song", script: script, solver: solver) == nil)
         #expect(server.requests.map { $0.body["videoId"].string } == ["song", "ads", "ads"])
         #expect(server.requests.first?.body["playbackContext", "contentPlaybackContext", "signatureTimestamp"].int == 20802)

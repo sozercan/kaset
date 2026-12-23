@@ -134,7 +134,7 @@ final class MainWindowModel {
         let pages = MusicPages(client: self.services.client)
         let accounts = self.services.accounts
         pages.podcasts.configure(availabilityService: self.services.podcasts, accountId: accountId)
-        pages.library.activateAccountScope(accounts.currentAccountScopeID, isPrimary: accounts.currentAccount?.isPrimary == true)
+        pages.library.activateAccountScope(accounts.currentAccountScopeID)
         self.pages = pages
         self.likedMusicPath = NavigationPath()
         self.pinnedPath = NavigationPath()

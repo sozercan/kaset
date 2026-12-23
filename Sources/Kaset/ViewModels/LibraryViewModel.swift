@@ -45,12 +45,9 @@ final class LibraryViewModel {
         self.content?.uploadedSongsPlaylist
     }
 
-    func activateAccountScope(_ accountScope: String?, isPrimary: Bool = false) {
+    func activateAccountScope(_ accountScope: String?) {
         guard self.currentAccountScope != accountScope else { return }
-        let clearsState = self.currentAccountScope != nil
-            || (accountScope != nil && !isPrimary && accountScope != "primary")
         self.currentAccountScope = accountScope
-        guard clearsState else { return }
         self.loadTask?.cancel()
         self.loadTask = nil
         self.resetContent()

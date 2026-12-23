@@ -8,8 +8,7 @@ final class AuthService {
     typealias State = AuthState
 
     enum SessionChange {
-        case signedOut, enteredGuestMode
-        case dataStoreChanged(cookieFree: Bool)
+        case signedOut, enteredGuestMode, needsLoginCleanup
     }
 
     private(set) var phase: AuthPhase {
@@ -18,9 +17,7 @@ final class AuthService {
             if self.phase.isGuestModeEnabled, oldValue.hasPersonalAccount {
                 self.onSessionChange?(.enteredGuestMode)
             } else if self.phase.loginCleanupRequired, !oldValue.loginCleanupRequired {
-                self.onSessionChange?(.dataStoreChanged(cookieFree: true))
-            } else if self.phase.hasPersonalAccount, !oldValue.hasPersonalAccount, oldValue != .initializing {
-                self.onSessionChange?(.dataStoreChanged(cookieFree: false))
+                self.onSessionChange?(.needsLoginCleanup)
             }
         }
     }
@@ -28,13 +25,14 @@ final class AuthService {
     @ObservationIgnored var onPhaseChange: (@MainActor (AuthPhase) -> Void)?
     @ObservationIgnored var onSessionChange: (@MainActor (SessionChange) -> Void)?
     private(set) var accountIdentityGeneration: UInt64 = 0
+    private(set) var channelSelection = ChannelSelection.unresolved
     private(set) var didSignOut = false
     private let statusCheck = SingleFlight<Void>()
     private let signOutFlight = SingleFlight<Bool>()
     private let loginCompletion = SingleFlight<Void>()
     @ObservationIgnored private var guestTransition: Task<Void, Never>?
     @ObservationIgnored private var loginRollback: Task<Void, Never>?
-    @ObservationIgnored private var boundary: AccountBoundary?
+    @ObservationIgnored var boundary: AccountBoundary?
     @ObservationIgnored var signOutPreparation: (@MainActor () async -> Void)?
     private let webKitManager: any WebKitManagerProtocol
     private let logger = DiagnosticsLogger.auth
@@ -48,16 +46,37 @@ final class AuthService {
         self.phase[keyPath: keyPath]
     }
 
-    var startupState: State? {
-        self.isCookieRestoreUnavailable || self.statusCheck.isRunning ? nil : self.state
+    var principal: Principal {
+        guard self.hasPersonalAccount else { return .nobody }
+        let login = self.accountIdentityGeneration
+        return switch self.channelSelection {
+        case .unresolved: .unresolved(login: login)
+        case .failed: .failed(login: login)
+        case let .selected(channel, _): .channel(channel, login: login)
+        }
     }
 
-    func setAccountBoundaryHandlers(
-        willBegin: @escaping @MainActor () -> Void,
-        didEnd: @escaping @MainActor () -> Void,
-        drain: @escaping @MainActor () async -> Void
-    ) {
-        self.boundary = AccountBoundary(willBegin: willBegin, didEnd: didEnd, drain: drain)
+    var verifiedPrincipal: Principal? {
+        self.principal.channel != nil && self.channelSelection.browserIdentity == .verified ? self.principal : nil
+    }
+
+    var canWrite: Bool {
+        self.principal.channel != nil
+    }
+
+    func requireChannel() throws -> Principal {
+        guard self.hasPersonalAccount else { throw YTMusicError.notAuthenticated }
+        guard self.principal.channel != nil else { throw YTMusicError.accountUnresolved }
+        return self.principal
+    }
+
+    func publish(_ selection: ChannelSelection) {
+        guard self.channelSelection != selection else { return }
+        self.channelSelection = selection
+    }
+
+    var startupState: State? {
+        self.isCookieRestoreUnavailable || self.statusCheck.isRunning ? nil : self.state
     }
 
     func checkLoginStatus() async {
@@ -124,8 +143,8 @@ final class AuthService {
     }
 
     func completeLoginIfReady() async {
-        guard case let .signingIn(attempt, from) = self.phase else { return }
-        await self.loginCompletion.run { await self.completeLogin(attempt: attempt, from: from) }
+        guard case let .signingIn(attempt, _) = self.phase else { return }
+        await self.loginCompletion.run { await self.completeLogin(attempt: attempt) }
     }
 
     func cancelLoginIfNeeded(attempt: UUID? = nil) {
@@ -186,11 +205,11 @@ final class AuthService {
     }
 
     func enterGuestMode() async {
-        await self.transitionGuestMode(to: true, activeAccountID: nil)
+        await self.transitionGuestMode(to: true)
     }
 
-    func exitGuestMode(activeAccountID: String? = nil) async {
-        await self.transitionGuestMode(to: false, activeAccountID: activeAccountID)
+    func exitGuestMode() async {
+        await self.transitionGuestMode(to: false)
     }
 
     func cancelPendingGuestModeTransition() {
@@ -201,7 +220,7 @@ final class AuthService {
         func completeLogin(sapisid: String) {
             guard !self.signOutFlight.isRunning else { return }
             self.statusCheck.cancel()
-            self.publishLogin(sapisid: sapisid, from: self.phase.settled)
+            self.publishLogin(sapisid: sapisid)
         }
     #endif
 }
@@ -224,7 +243,7 @@ private extension AuthService {
         self.applyIdentity(next)
     }
 
-    func completeLogin(attempt: UUID, from: AuthPhase) async {
+    func completeLogin(attempt: UUID) async {
         guard await self.webKitManager.readyLoginSession() != nil, self.loginAttemptID == attempt else { return }
         self.boundary?.willBegin()
         defer { self.boundary?.didEnd() }
@@ -235,16 +254,12 @@ private extension AuthService {
             self.cancelLoginIfNeeded(attempt: attempt)
             return
         }
-        self.publishLogin(sapisid: sapisid, from: from)
+        self.publishLogin(sapisid: sapisid)
         self.logger.info("Login completed successfully")
     }
 
-    func publishLogin(sapisid: String, from: AuthPhase) {
+    func publishLogin(sapisid: String) {
         self.guestTransition?.cancel()
-        if case .signedIn(_, guest: true) = from {
-            SongLikeStatusManager.shared.setActiveAccountID(nil)
-            FavoritesManager.shared.exitGuestMode()
-        }
         self.applyIdentity(.signedIn(sapisid: sapisid, guest: false))
     }
 
@@ -270,7 +285,7 @@ private extension AuthService {
         return cleared
     }
 
-    func transitionGuestMode(to guest: Bool, activeAccountID: String?) async {
+    func transitionGuestMode(to guest: Bool) async {
         guard let sapisid = self.sapisid, self.phase == .signedIn(sapisid: sapisid, guest: !guest) else { return }
         self.guestTransition?.cancel()
         let task = Task {
@@ -280,12 +295,6 @@ private extension AuthService {
             guard !Task.isCancelled, self.phase == .signedIn(sapisid: sapisid, guest: !guest) else { return }
             self.logger.info("\(guest ? "Entering" : "Leaving") guest mode")
             self.clearResponseCaches()
-            SongLikeStatusManager.shared.setActiveAccountID(guest ? SongLikeStatusManager.guestAccountID : activeAccountID)
-            if guest {
-                FavoritesManager.shared.enterGuestMode()
-            } else {
-                FavoritesManager.shared.exitGuestMode()
-            }
             self.phase = .signedIn(sapisid: sapisid, guest: guest)
         }
         self.guestTransition = task
@@ -294,6 +303,7 @@ private extension AuthService {
 
     func applyIdentity(_ next: AuthPhase) {
         self.accountIdentityGeneration = UInt64.random(in: 1 ... .max)
+        self.channelSelection = .unresolved
         self.phase = next
         self.clearResponseCaches()
     }

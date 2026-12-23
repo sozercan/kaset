@@ -86,7 +86,7 @@ struct DeferredRestorationHomePreloadTests {
     }
 
     private static func restorePrimary(_ harness: PlayerHarness, auth: AuthService, accounts: AccountService, retry: Bool) async throws {
-        harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [MockUserAccountData.primaryAccount])
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [MockUserAccountData.primaryAccount])
         if retry {
             harness.client.shouldThrowError = URLError(.timedOut)
             auth.startLogin()
@@ -121,7 +121,7 @@ struct DeferredRestorationHomePreloadTests {
         await harness.player.playQueue(PlayerHarness.songs("a"), startingAt: 0)
         harness.confirm(progress: 15)
         let primary = MockUserAccountData.primaryAccount
-        harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [primary])
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [primary])
         await accounts.fetchAccounts()
         await accounts.waitForSessionPin()
         #expect(auth.hasPersonalAccount && accounts.currentAccount == primary)
@@ -132,7 +132,7 @@ struct DeferredRestorationHomePreloadTests {
         let brand = MockUserAccountData.brandAccountWithSigninURL
         let original = try #require(harness.load?.token)
         UserDefaults.standard.set(primary.id, forKey: "selectedBrandId")
-        harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [primary, brand])
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [primary, brand])
         await accounts.fetchAccounts()
         await accounts.waitForSessionPin()
         #expect(harness.load?.token == original)
@@ -142,7 +142,7 @@ struct DeferredRestorationHomePreloadTests {
             #expect(harness.load?.startAt == 15)
         }
         if automatic {
-            harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [brand])
+            harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [brand])
             await accounts.fetchAccounts()
             await accounts.waitForSessionPin()
         } else {
@@ -168,14 +168,14 @@ struct DeferredRestorationHomePreloadTests {
         await harness.player.playQueue(PlayerHarness.songs("a"), startingAt: 0)
         harness.confirm(progress: 15)
         UserDefaults.standard.set(brand.id, forKey: "selectedBrandId")
-        harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [primary, brand])
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [primary, brand])
         webKit.switchErrors = [SessionSwitchError.timedOut]
         var recoveryToken: String?
         webKit.switchGate = { @MainActor in
             #expect(harness.player.session.usesCookieFreeDataStore)
             recoveryToken = harness.load?.token
             if !stillSelected {
-                harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [MockUserAccountData.selectedBrandAccount])
+                harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [MockUserAccountData.selectedBrandAccount])
             }
         }
         if freshLogin {
@@ -210,7 +210,7 @@ struct DeferredRestorationHomePreloadTests {
             harness.tearDown()
         }
         UserDefaults.standard.set(brand.id, forKey: "selectedBrandId")
-        harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [brand, primary])
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [brand, primary])
         await accounts.fetchAccounts()
         await harness.player.playQueue(PlayerHarness.songs("a"), startingAt: 0)
         harness.confirm(progress: 15)
@@ -219,7 +219,7 @@ struct DeferredRestorationHomePreloadTests {
         let old = Task { try await accounts.switchAccount(to: primary) }
         await recovery.started.wait()
         if duringNavigation {
-            harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [MockUserAccountData.primaryAccount])
+            harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [MockUserAccountData.primaryAccount])
             auth.completeLogin(sapisid: "mock-rotated")
             #expect(await eventually { accounts.currentAccount?.isPrimary == true })
             await accounts.waitForSessionPin()
@@ -261,7 +261,7 @@ struct DeferredRestorationHomePreloadTests {
 
 extension DeferredRestorationHomePreloadTests {
     private static func retrySavedBrand(_ harness: PlayerHarness, accounts: AccountService, brand: UserAccount) async {
-        harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [MockUserAccountData.minimalAccount, brand])
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [MockUserAccountData.minimalAccount, brand])
         await accounts.fetchAccounts()
         await accounts.waitForSessionPin()
         #expect(accounts.verifiedAccountId == brand.id)

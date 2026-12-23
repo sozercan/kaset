@@ -58,7 +58,7 @@ struct SessionNavigatorTests {
         try #require(accounts.accountResolutionFailed)
         #expect(harness.player.session.usesCookieFreeDataStore)
         harness.client.shouldThrowError = nil
-        harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: profiles)
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: profiles)
         webKit.switchGate = { @MainActor in
             #expect(harness.player.session.usesCookieFreeDataStore)
         }
@@ -78,7 +78,7 @@ struct SessionNavigatorTests {
         let (_, accounts) = try await harness.verifiedPlayback(webKit: webKit)
         let primary = MockUserAccountData.primaryAccount
         UserDefaults.standard.set(primary.id, forKey: "selectedBrandId")
-        harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [primary, Self.brand])
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [primary, Self.brand])
         await accounts.fetchAccounts()
         await accounts.waitForSessionPin()
         let started = AsyncGate()
@@ -89,12 +89,17 @@ struct SessionNavigatorTests {
         await started.wait()
         await #expect(throws: Never.self) { try await accounts.switchAccount(to: Self.brand) }
         let navigations = webKit.switchedBrandIds
-        let sequence = accounts.verifiedIdentitySequence
+        var changes = 0
+        let forward = accounts.playbackEvents.onBrowserIdentityChange
+        accounts.playbackEvents.onBrowserIdentityChange = { identity, continuity in
+            changes += 1
+            forward?(identity, continuity)
+        }
         await release.open()
         await refresh.value
         await accounts.waitForSessionPin()
         #expect(accounts.verifiedAccountId == Self.brand.id)
-        #expect(accounts.verifiedIdentitySequence == sequence)
+        #expect(changes == 0)
         #expect(webKit.switchedBrandIds == navigations)
     }
 
@@ -110,7 +115,7 @@ struct SessionNavigatorTests {
         let (_, accounts) = try await harness.verifiedPlayback(webKit: webKit)
         let primary = MockUserAccountData.primaryAccount
         UserDefaults.standard.set(primary.id, forKey: "selectedBrandId")
-        harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [primary, Self.brand])
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [primary, Self.brand])
         await accounts.fetchAccounts()
         await accounts.waitForSessionPin()
         let started = AsyncGate()
@@ -123,7 +128,7 @@ struct SessionNavigatorTests {
         await started.wait()
         #expect(harness.player.session.usesCookieFreeDataStore)
         if !confirmed {
-            harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [MockUserAccountData.minimalAccount])
+            harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [MockUserAccountData.minimalAccount])
         }
         try await accounts.switchAccount(to: primary)
         await #expect(throws: CancellationError.self) { try await switchTask.value }
@@ -152,7 +157,7 @@ struct SessionNavigatorTests {
             name: primary.name, handle: primary.handle, brandId: nil, thumbnailURL: nil, isSelected: false,
             signinURL: expiredURL ? URL(string: "https://example.com/primary") : nil
         )
-        harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [fallback, Self.brand])
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [fallback, Self.brand])
         webKit.switchErrors = [SessionSwitchError.timedOut, SessionSwitchError.timedOut]
         auth.completeLogin(sapisid: "mock-rotated")
         try #require(await eventually { accounts.currentAccount?.isPrimary == true })
@@ -160,7 +165,7 @@ struct SessionNavigatorTests {
         try #require(harness.player.session.usesCookieFreeDataStore)
         let confirmed = lookup == .confirmed
         let fresh = confirmed ? primary : MockUserAccountData.minimalAccount
-        harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: lookup == .missing ? [Self.brand] : [fresh, Self.brand])
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: lookup == .missing ? [Self.brand] : [fresh, Self.brand])
         harness.client.shouldThrowError = lookup == .timedOut ? URLError(.timedOut) : nil
         let navigations = webKit.switchedBrandIds
         try await accounts.switchAccount(to: primary)
@@ -169,7 +174,7 @@ struct SessionNavigatorTests {
         #expect(harness.player.session.usesCookieFreeDataStore == !confirmed)
         webKit.switchErrors = []
         harness.client.shouldThrowError = nil
-        harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [fresh, Self.brand])
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [fresh, Self.brand])
         await accounts.fetchAccounts()
         await accounts.waitForSessionPin()
         #expect(accounts.currentAccount?.id == (confirmed ? primary.id : Self.brand.id))
@@ -218,8 +223,7 @@ extension SessionNavigatorTests {
         let services = await AccountServiceTests.makeServices(accounts: [primary])
         defer { UserDefaults.standard.removeObject(forKey: "selectedBrandId") }
         var shared = false
-        services.account.onBrowserSessionReady = { _ in shared = true }
-        services.account.onVerificationLost = { _ in shared = false }
+        services.account.playbackEvents.onBrowserIdentityChange = { identity, _ in shared = identity != .unconfirmed }
         await services.fetchAndPin()
         try #require(shared)
         let unconfirmed = UserAccount.from(
@@ -251,7 +255,7 @@ extension SessionNavigatorTests {
             isSelected: true, signinURL: URL(string: "https://example.com/new")
         )
         var ready = 0
-        services.account.onBrowserSessionReady = { _ in ready += 1 }
+        services.account.playbackEvents.onBrowserIdentityChange = { identity, _ in ready += identity == .reported ? 1 : 0 }
         services.webKit.switchErrors = [SessionSwitchError.timedOut, verified ? nil : SessionSwitchError.timedOut]
         services.webKit.switchGate = { @MainActor [client = services.client] in
             client.accountsListResponse = AccountsListResponse(googleEmail: "test@example.test", accounts: [primary, fresh])

@@ -111,7 +111,7 @@ struct PodcastShowView: View {
                 }
                 .compatGlassProminentButton()
             }
-            if self.authService.hasPersonalAccount {
+            if self.authService.canWrite {
                 Button {
                     Task { await self.toggleSubscription() }
                 } label: {

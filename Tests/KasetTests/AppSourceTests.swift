@@ -212,7 +212,7 @@ struct AppSourceTests {
         let player = PlayerService()
         let song = TestFixtures.makeSong(id: "guest-session-song")
         player.playbackQueue = PlaybackQueue(songs: [song])
-        player.session.save(ownerScope: PersistedPlaybackSession.guestScope)
+        player.session.save(owner: .guest)
         defer {
             player.session.clearPlaybackForSignOut()
         }
@@ -221,7 +221,7 @@ struct AppSourceTests {
         startupPlayer.session.loadOwnerScopeWithoutRestoring()
         #expect(startupPlayer.session.preservesSavedSessionWhileDisabled)
         #expect(startupPlayer.queue.isEmpty)
-        #expect(startupPlayer.session.restoredOwnerScope == PersistedPlaybackSession.guestScope)
+        #expect(startupPlayer.session.owner == .guest)
 
         startupPlayer.session.clearPlaybackForGuestStartup()
         startupPlayer.session.resumeAfterExperienceChange()

@@ -12,7 +12,7 @@ extension LibraryMutationSerialTests {
             let playerService = PlayerService()
             playerService.webPlayer = FakeMusicWebPlayer()
             let authService = AuthService(webKitManager: MockWebKitManager())
-            authService.completeLogin(sapisid: "REDACTED")
+            authService.signIn(sapisid: "REDACTED")
             playerService.setAuthService(authService)
             playerService.setSongLikeStatusManager(SongLikeStatusManager())
             playerService.setYTMusicClient(self.mockClient)

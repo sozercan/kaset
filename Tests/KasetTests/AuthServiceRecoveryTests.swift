@@ -158,7 +158,7 @@ struct AuthServiceRecoveryTests {
     @Test func identityRotationDrainsAccountBoundary() async {
         let (auth, webKit) = await Self.makeService(sapisid: "mock-sapisid")
         var events: [String] = []
-        auth.setAccountBoundaryHandlers(
+        auth.boundary = AccountBoundary(
             willBegin: { events.append("begin") },
             didEnd: { events.append("end") },
             drain: { events.append("drain") }

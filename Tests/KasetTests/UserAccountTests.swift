@@ -138,27 +138,6 @@ struct UserAccountTests {
         #expect(account.id == "primary")
         #expect(account.isPrimary == true)
     }
-
-    @Test func cacheIdentityDistinguishesPrimaryAccounts() {
-        let first = UserAccount.from(
-            name: "First User",
-            handle: "@first",
-            brandId: nil,
-            thumbnailURL: nil,
-            isSelected: true
-        )
-        let second = UserAccount.from(
-            name: "Second User",
-            handle: "@second",
-            brandId: nil,
-            thumbnailURL: nil,
-            isSelected: true
-        )
-
-        #expect(first.id == "primary")
-        #expect(second.id == "primary")
-        #expect(first.cacheIdentity != second.cacheIdentity)
-    }
 }
 
 enum MockUserAccountData {

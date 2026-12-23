@@ -76,7 +76,7 @@ struct RemoteMusicCommandIngressTests {
         let brand = MockUserAccountData.brandAccountWithSigninURL
         let primary = UserAccount.from(name: "Primary", handle: nil, brandId: nil, thumbnailURL: nil, isSelected: false, signinURL: URL(string: "https://example.com/primary"))
         UserDefaults.standard.set(brand.id, forKey: "selectedBrandId")
-        harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [brand, primary])
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [brand, primary])
         await accounts.fetchAccounts()
         await accounts.waitForSessionPin()
         await harness.player.playQueue(Self.songs, startingAt: 0)
@@ -93,8 +93,8 @@ struct RemoteMusicCommandIngressTests {
         #expect(!harness.player.binding.wantsPlayback)
     }
 
-    @Test("A primary owner change expires Pause at browser confirmation or navigation commit", arguments: [false, true])
-    func pauseDuringOwnerChange(navigates: Bool) async throws {
+    @Test("A change of Google user drops the queue before browser confirmation or navigation", arguments: [false, true])
+    func ownerChangeDropsQueue(navigates: Bool) async throws {
         let harness = PlayerHarness()
         let saved = UserDefaults.standard.string(forKey: "selectedBrandId")
         defer {
@@ -117,17 +117,12 @@ struct RemoteMusicCommandIngressTests {
         let url = navigates ? URL(string: "https://example.com/primary") : nil
         let selected = UserAccount.from(name: "Primary", handle: nil, brandId: nil, thumbnailURL: nil, isSelected: true, signinURL: url)
         harness.client.accountsListResponse = AccountsListResponse(googleEmail: "second@example.test", accounts: [selected])
-        var capturedAt = Self.now()
-        webKit.switchGate = { @MainActor in
-            await NowPlayingManager.handleMusic(.pause, issuedAt: capturedAt, player: harness.player, usesSkipStyle: false)
-            #expect(harness.player.binding.wantsPlayback)
-            capturedAt = Self.now()
-        }
+        webKit.switchGate = { @MainActor in #expect(harness.player.queue.isEmpty) }
         try await accounts.switchAccount(to: primary)
         try #require(!harness.player.session.usesCookieFreeDataStore)
-        await NowPlayingManager.handleMusic(.pause, issuedAt: capturedAt, player: harness.player, usesSkipStyle: false)
-        #expect(harness.player.binding.wantsPlayback)
-        #expect(harness.player.progress == 27)
+        #expect(harness.player.queue.isEmpty && harness.player.currentTrack == nil)
+        let relaunched = harness.restored()
+        #expect(!relaunched.session.restore())
     }
 
     @Test("A pending Mix Next survives profile confirmation but cannot advance under another owner", arguments: [true, false], [true, false])
@@ -169,8 +164,8 @@ struct RemoteMusicCommandIngressTests {
         await next?.value
         #expect(harness.client.getMixQueueContinuationCallCount == (queued && !sameOwner ? 0 : 1))
         #expect(harness.player.session.usesCookieFreeDataStore == !sameOwner)
-        #expect(harness.player.currentTrack?.videoId == (sameOwner ? "b" : "a"))
-        #expect(harness.player.queue.map(\.videoId) == (sameOwner ? ["a", "b"] : ["a"]))
+        #expect(harness.player.currentTrack?.videoId == (sameOwner ? "b" : nil))
+        #expect(harness.player.queue.map(\.videoId) == (sameOwner ? ["a", "b"] : []))
     }
 
     @Test("A command captured before a newer native intent is stale when delivered")

@@ -38,8 +38,7 @@ final class AccountServiceTests {
         #expect(services.account.currentAccount == Self.primary)
         #expect(services.account.hasBrandAccounts)
         #expect(services.account.didCompleteAccountResolution)
-        #expect(services.account.currentAccountScopeID != nil)
-        #expect(SongLikeStatusManager.shared.activeAccountID == Self.primary.id)
+        #expect(SongLikeStatusManager.shared.activeAccountID == services.account.currentAccountScopeID)
     }
 
     @Test func emptyAccountListExpiresSession() async {
@@ -113,7 +112,7 @@ final class AccountServiceTests {
         let services = await Self.makeServices(accounts: [Self.primary, Self.brand])
         await services.fetchAndPin()
         var restoredAt: Int?
-        services.account.onBrowserSessionReady = { [client = services.client] _ in restoredAt = restoredAt ?? client.fetchAccountsListCallCount }
+        services.account.playbackEvents.onBrowserIdentityChange = { [client = services.client] identity, _ in restoredAt = identity == .reported ? restoredAt ?? client.fetchAccountsListCallCount : restoredAt }
         services.webKit.switchErrors = [SessionSwitchError.timedOut]
         await #expect(throws: SessionSwitchError.self) { try await services.account.switchAccount(to: Self.brand) }
 
@@ -183,11 +182,12 @@ final class AccountServiceTests {
 
         let older = Task { try await services.account.switchAccount(to: Self.brand) }
         #expect(await eventually { services.webKit.switchedBrandIds.contains(Self.brand.brandId) })
-        let sequence = services.account.verifiedIdentitySequence
+        var losses = 0
+        services.account.playbackEvents.onBrowserIdentityChange = { identity, _ in losses += identity == .unconfirmed ? 1 : 0 }
         let releaseNewer = AsyncGate()
         services.webKit.switchGate = { await releaseNewer.wait() }
         let newer = Task { try await services.account.switchAccount(to: Self.secondBrand) }
-        try await waitUntil { services.account.verifiedIdentitySequence != sequence }
+        try await waitUntil { losses > 0 }
         await release.open()
         await #expect(throws: CancellationError.self) { try await older.value }
         #expect(services.account.isLoading)
@@ -271,7 +271,7 @@ extension AccountServiceTests {
         await services.fetchAndPin()
         try #require(services.account.verifiedAccountId == Self.brand.id)
         var losses = 0
-        services.account.onVerificationLost = { _ in losses += 1 }
+        services.account.playbackEvents.onBrowserIdentityChange = { identity, _ in losses += identity == .unconfirmed ? 1 : 0 }
         await services.account.fetchAccounts()
         #expect(losses == 0)
         services.client.accountsListResponse = otherProfileSelected

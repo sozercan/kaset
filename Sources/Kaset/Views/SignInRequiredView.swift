@@ -5,7 +5,6 @@ struct SignInRequiredView: View {
     let message: String
 
     @Environment(AuthService.self) private var authService
-    @Environment(AccountService.self) private var accountService
 
     var body: some View {
         let shouldExitGuestMode = self.authService.state.isLoggedIn && self.authService.isGuestModeEnabled
@@ -23,7 +22,7 @@ struct SignInRequiredView: View {
 
             Button {
                 if shouldExitGuestMode {
-                    Task { await self.authService.exitGuestMode(activeAccountID: self.accountService.currentAccount?.id) }
+                    Task { await self.authService.exitGuestMode() }
                 } else {
                     self.authService.startLogin()
                 }

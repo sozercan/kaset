@@ -123,7 +123,7 @@ struct SessionLifecycle: ViewModifier {
                 self.model.rebuildPages(accountId: account?.id)
             }
         }
-        self.model.pages.library.activateAccountScope(new, isPrimary: account?.isPrimary == true)
+        self.model.pages.library.activateAccountScope(new)
         self.player.library.resetTrackStatus()
         self.model.pages.search.clear()
         self.model.activatePodcasts(for: account?.id)
@@ -256,10 +256,10 @@ private struct LibrarySync: ViewModifier {
             .onChange(of: self.services.podcasts.availability) { self.podcastsAvailabilityChanged(from: $0, to: $1) }
     }
 
-    private var podcastsProbeID: String? {
+    private var podcastsProbeID: Principal? {
         guard self.settings.appExperience.includesMusic, self.auth.hasPersonalAccount, self.accounts.didCompleteAccountResolution
         else { return nil }
-        return "\(self.auth.accountIdentityGeneration):\(self.accounts.currentAccount?.id ?? "primary")"
+        return self.auth.principal
     }
 
     private var appIntentsLibrary: AppIntentsLibrary? {

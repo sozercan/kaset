@@ -134,7 +134,7 @@ struct YouTubeWatchPlaybackLifecycleTests {
         let brand = MockUserAccountData.brandAccountWithSigninURL
         UserDefaults.standard.set(brand.id, forKey: "selectedBrandId")
         let primary = UserAccount.from(name: "Primary", handle: nil, brandId: nil, thumbnailURL: nil, isSelected: true, signinURL: URL(string: "https://example.com/primary"))
-        harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [primary, brand])
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [primary, brand])
         if fallback {
             webKit.switchErrors = [SessionSwitchError.timedOut]
         }
@@ -184,11 +184,11 @@ struct YouTubeWatchPlaybackLifecycleTests {
         await accounts.fetchAccounts()
         await accounts.waitForSessionPin()
         #expect(accounts.currentAccount == (reason == .missingPrimary ? brand : accounts.accounts.first(where: \.isPrimary)))
-        #expect(self.player.usesCookieFreeDataStore == (reason == .unconfirmed || reason == .missingPrimary))
+        #expect(harness.player.session.usesCookieFreeDataStore == (reason == .unconfirmed || reason == .missingPrimary))
         #expect((accounts.currentFavoritesScopeID == nil) == (reason == .changedOwner))
         await gate.open()
         await skip.value
-        #expect(self.player.currentVideo?.videoId == (reason == .changedOwner ? self.video.videoId : "video-b"))
+        #expect(self.player.currentVideo?.videoId == (reason == .changedOwner ? nil : "video-b"))
         #expect(self.client.requestedWatchNextVideoIds == [self.video.videoId])
     }
 
@@ -229,8 +229,8 @@ struct YouTubeWatchPlaybackLifecycleTests {
         }
         await gate.open()
         await skip.value
-        #expect(self.player.currentVideo == self.video)
-        #expect(self.controller.cookieFreeStores == [true, false])
+        #expect(self.player.currentVideo == (change == .owner ? nil : self.video))
+        #expect(self.controller.cookieFreeStores == (change == .owner ? [true] : [true, false]))
     }
 
     enum PrimaryVerification: CaseIterable {
@@ -269,9 +269,9 @@ struct YouTubeWatchPlaybackLifecycleTests {
         await skip.value
         #expect(accounts.currentAccount == selected)
         #expect((accounts.currentAccountScopeID == scope) == sameOwner)
-        #expect(self.player.currentVideo?.videoId == (sameOwner ? "video-b" : self.video.videoId))
+        #expect(self.player.currentVideo?.videoId == (sameOwner ? "video-b" : nil))
         #expect(self.client.requestedWatchNextVideoIds == [self.video.videoId])
-        #expect(!self.player.usesCookieFreeDataStore)
+        #expect(!harness.player.session.usesCookieFreeDataStore)
     }
 }
 

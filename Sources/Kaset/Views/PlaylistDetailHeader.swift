@@ -101,13 +101,13 @@ struct PlaylistDetailHeader: View {
     private func actions(showsPlayTitle: Bool, showsTitles: Bool) -> some View {
         HStack(spacing: 16) {
             self.playbackActions(showsPlayTitle: showsPlayTitle, showsTitles: showsTitles)
-            if self.authService.hasPersonalAccount {
+            if self.authService.canWrite {
                 self.accountActions(showsTitles: showsTitles)
             }
             if !self.detail.isAlbum, !self.detail.isUploadedSongs {
                 self.button(String(localized: "Refine"), "sparkles", showsTitle: showsTitles, action: self.onRefine)
                     .requiresIntelligence()
-                if self.detail.canDelete {
+                if self.detail.canDelete, self.authService.canWrite {
                     self.button(String(localized: "Delete Playlist"), "trash", showsTitle: showsTitles, action: self.confirmDelete)
                         .tint(.red)
                 }

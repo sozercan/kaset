@@ -28,7 +28,7 @@ struct QueueRow: View {
             }
             .lineLimit(1)
             Spacer()
-            LikeButton(song: song, isRowHovered: self.isHovering, allowsActions: self.authService.hasPersonalAccount, isNestedInButton: false)
+            LikeButton(song: song, isRowHovered: self.isHovering, allowsActions: self.authService.canWrite, isNestedInButton: false)
             if let duration = song.duration {
                 Text(duration.playbackClock)
                     .font(.system(size: 11))

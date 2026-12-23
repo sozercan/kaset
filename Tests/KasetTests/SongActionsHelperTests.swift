@@ -18,7 +18,7 @@ struct SongActionsHelperTests {
     func addToLibraryDoesNotToggleSavedSong() async {
         let playerService = PlayerService()
         let authService = AuthService(webKitManager: MockWebKitManager())
-        authService.completeLogin(sapisid: "REDACTED")
+        authService.signIn(sapisid: "REDACTED")
         playerService.setAuthService(authService)
         playerService.setYTMusicClient(self.mockClient)
         let song = Song(

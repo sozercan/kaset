@@ -101,7 +101,7 @@ enum SongActionsHelper {
         playerService: PlayerService,
         onConfirm: (() -> Void)? = nil
     ) {
-        let owner = playerService.library.accountMutationOwner
+        let owner = playerService.library.principal
         let alert = Self.warning(
             "Delete “\(playlist.title)”?",
             "This permanently deletes the playlist from YouTube Music. You can only delete playlists you created."
@@ -109,7 +109,7 @@ enum SongActionsHelper {
         alert.buttons.first?.title = "Delete Playlist"
         alert.addButton(withTitle: "Cancel")
         Self.present(alert) { response in
-            guard response == .alertFirstButtonReturn, playerService.acceptsAccountMutationOwner(owner) else { return }
+            guard response == .alertFirstButtonReturn, playerService.library.principal == owner else { return }
             onConfirm?()
             Task {
                 do {

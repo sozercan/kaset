@@ -41,7 +41,7 @@ enum AppIntentsHarness {
 
     static func signedInPlayer(client: MockYTMusicClient = MockYTMusicClient()) -> PlayerService {
         let authService = AuthService(webKitManager: MockWebKitManager())
-        authService.completeLogin(sapisid: "test-sapisid")
+        authService.signIn(sapisid: "test-sapisid")
         let player = PlayerService()
         player.setAuthService(authService)
         player.setYTMusicClient(client)

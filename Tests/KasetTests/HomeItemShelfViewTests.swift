@@ -9,7 +9,7 @@ struct HomeItemShelfViewTests {
     @Test("Same-ID rating metadata refreshes the glyph and accessibility action")
     func refreshesRatingMetadata() throws {
         let authService = AuthService(webKitManager: MockWebKitManager())
-        authService.completeLogin(sapisid: "mock-token")
+        authService.signIn(sapisid: "mock-token")
         let id = UUID().uuidString
         var song = Song(id: id, title: "Track", artists: [], videoId: id, likeStatus: .indifferent)
         let shelf = HomeItemShelfView(contentInset: 20)

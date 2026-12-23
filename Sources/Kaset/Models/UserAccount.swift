@@ -23,10 +23,6 @@ public struct UserAccount: Identifiable, Equatable, Sendable, Hashable {
         self.isPrimary ? "Personal" : "Brand"
     }
 
-    var cacheIdentity: String {
-        [self.id, self.handle ?? "", self.name].joined(separator: "\u{1F}")
-    }
-
     public init(
         id: String,
         name: String,
