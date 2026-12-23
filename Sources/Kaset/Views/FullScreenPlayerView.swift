@@ -132,11 +132,7 @@ struct FullScreenPlayerView: View {
                 if self.authService.canWrite {
                     PlayerControlButton(control: .like(self.playerService), size: 12)
                 }
-                PlayerMoreMenu(client: self.playerService.ytMusicClient, showsGoToArtist: true) {
-                    if case .artist = $0 {
-                        self.openArtist()
-                    }
-                }
+                PlayerMoreMenu(client: self.playerService.ytMusicClient, showsGoToArtist: true) { _ in self.openArtist() }
             }
         }
         .environment(\.playerControlStyle, .glass)
