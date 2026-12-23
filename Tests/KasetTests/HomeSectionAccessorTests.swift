@@ -101,7 +101,7 @@ struct HomeSectionAccessorTests {
 
     @Test("Playlist item extracts playlist")
     func playlistItemExtraction() {
-        let playlist = Playlist(id: "PL1", title: "My Playlist", description: nil, thumbnailURL: nil, trackCount: 10, author: Artist.inline(name: "Me", namespace: "playlist-author"))
+        let playlist = Playlist(id: "PL1", title: "My Playlist", description: nil, thumbnailURL: nil, trackCount: 10, author: .text("Me"))
         let item = HomeSectionItem.playlist(playlist)
 
         #expect(item.playlist != nil)

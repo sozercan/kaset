@@ -63,14 +63,13 @@ struct PlaylistDetailHeader: View {
     @ViewBuilder
     private var authorView: some View {
         let isAlbum = self.detail.collection.album != nil
-        let artists = TrackArtistSubtitle.cleaned(self.detail.collection.artists.first).map { [$0] }
-            ?? TrackArtistSubtitle.unique(self.detail.tracks.flatMap(\.artists))
+        let artists = self.detail.collection.artists.first.map { [$0] } ?? self.detail.tracks.flatMap(\.artists).unique
         let separatorStyle = isAlbum ? AnyShapeStyle(.artworkAccent) : AnyShapeStyle(.artworkSecondary)
         if !artists.isEmpty {
             HStack(spacing: 0) {
                 ForEach(Array(artists.enumerated()), id: \.offset) { index, artist in
-                    if artist.hasNavigableId {
-                        NavigationLink(value: MusicDestination.artist(artist)) {
+                    if let destination = artist.destination {
+                        NavigationLink(value: destination) {
                             HeaderArtistLinkLabel(name: artist.name, usesAccent: isAlbum)
                         }
                         .buttonStyle(.plain)

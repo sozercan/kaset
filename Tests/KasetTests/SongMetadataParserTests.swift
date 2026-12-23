@@ -53,7 +53,7 @@ struct SongMetadataParserTests {
 
         #expect(song.title == "Song v1")
         #expect(song.artists.map(\.name) == ["Artist A", "Artist B"])
-        #expect(song.artists.first?.id == "UCa")
+        #expect(song.artists.first?.linkID == "UCa")
         #expect(song.duration == 3723)
         #expect(song.thumbnailURL?.absoluteString == "https://example.com/large.jpg")
         #expect(song.isExplicit == true)
@@ -144,7 +144,7 @@ struct SongMetadataParserTests {
         #expect(status([:]) == nil)
     }
 
-    @Test("Playlist queue tracks fall back to the short byline and the unknown artist")
+    @Test("Playlist queue tracks fall back to the short byline and otherwise have no artist")
     func queueTracks() {
         func data(_ panel: JSON) -> JSON {
             ["queueDatas": [["content": panel]]]
@@ -153,7 +153,7 @@ struct SongMetadataParserTests {
         let none: JSON = ["playlistPanelVideoRenderer": ["videoId": "v2"]]
 
         #expect(SongMetadataParser.queueTracks(data(Self.panel("v0"))).first?.artists.map(\.name) == ["Artist A", "Artist B"])
-        #expect(SongMetadataParser.queueTracks(data(short)).first?.artists.map(\.id) == ["UCshort"])
-        #expect(SongMetadataParser.queueTracks(data(none)).first?.artists.map(\.name) == ["Unknown Artist"])
+        #expect(SongMetadataParser.queueTracks(data(short)).first?.artists.map(\.linkID) == ["UCshort"])
+        #expect(SongMetadataParser.queueTracks(data(none)).first?.artists.isEmpty == true)
     }
 }

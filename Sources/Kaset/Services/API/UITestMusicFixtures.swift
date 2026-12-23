@@ -47,7 +47,7 @@ enum UITestMusicFixtures {
     private static let searchVideo = Song(
         id: "search-video-result",
         title: "Search Video",
-        artists: [Artist(id: "UCSearchVideoArtist", name: "Video Artist")],
+        artists: [.artist(Artist(id: "UCSearchVideoArtist", name: "Video Artist"))],
         thumbnailURL: nil,
         videoId: "search-video-result",
         videoAvailability: .available,
@@ -57,7 +57,7 @@ enum UITestMusicFixtures {
     private static let searchAudiobook = Album(
         id: "MPREbMockAudiobook",
         title: "Search Audiobook",
-        artists: [Artist.inline(name: "Audiobook Author", namespace: "mock-search-audiobook")],
+        artists: [.text("Audiobook Author")],
         thumbnailURL: nil,
         year: "2026",
         trackCount: 18,
@@ -104,7 +104,7 @@ enum UITestMusicFixtures {
                 description: "A great playlist",
                 thumbnailURL: nil,
                 trackCount: 10 + index * 5,
-                author: Artist.inline(name: "Test User", namespace: "playlist-author")
+                author: .text("Test User")
             )
         }
     }
@@ -114,7 +114,7 @@ enum UITestMusicFixtures {
             Song(
                 id: "song-\(index)",
                 title: "Test Song \(index + 1)",
-                artists: [Artist(id: "artist-\(index % 3)", name: "Artist \(index % 3 + 1)")],
+                artists: [.text("Artist \(index % 3 + 1)")],
                 album: Album(
                     id: "album-\(index % 5)",
                     title: "Album \(index % 5 + 1)",
@@ -135,7 +135,7 @@ enum UITestMusicFixtures {
             Album(
                 id: "album-\(index)",
                 title: "Test Album \(index + 1)",
-                artists: [Artist(id: "artist-\(index)", name: "Album Artist \(index + 1)")],
+                artists: [.text("Album Artist \(index + 1)")],
                 thumbnailURL: nil,
                 year: "2024",
                 trackCount: 10 + index
@@ -148,8 +148,7 @@ enum UITestMusicFixtures {
             guard let id = section["id"].string, let title = section["title"].string else { return nil }
             let items = section["items"].array.compactMap { item -> HomeSectionItem? in
                 guard let id = item["id"].string, let title = item["title"].string, let videoId = item["videoId"].string else { return nil }
-                let artist = Artist(id: "mock-artist", name: item["artist"].string ?? "Unknown Artist")
-                return .song(Song(id: id, title: title, artists: [artist], videoId: videoId))
+                return .song(Song(id: id, title: title, artists: [.text(item["artist"].string ?? "Unknown Artist")], videoId: videoId))
             }
             return HomeSection(id: id, title: title, items: items)
         }
@@ -165,7 +164,7 @@ enum UITestMusicFixtures {
                 description: nil,
                 thumbnailURL: nil,
                 trackCount: playlist["trackCount"].int,
-                author: playlist["author"].string.map { Artist.inline(name: $0, namespace: "playlist-author") }
+                author: playlist["author"].string.map { .text($0) }
             )
         }
         return configured.isEmpty ? Self.defaultPlaylists() : configured
@@ -195,7 +194,7 @@ enum UITestMusicFixtures {
             return Album(
                 id: browseId,
                 title: "Test Album \(ordinal)",
-                artists: [Artist(id: "UCMockLibraryAlbumArtist\(ordinal)", name: "Album Artist \(ordinal)")],
+                artists: [.artist(Artist(id: "UCMockLibraryAlbumArtist\(ordinal)", name: "Album Artist \(ordinal)"))],
                 thumbnailURL: nil,
                 year: "2024",
                 trackCount: 9 + ordinal,
@@ -213,7 +212,7 @@ enum UITestMusicFixtures {
             Song(
                 id: "\(kind.lowercased())-\(seed)-\(index)",
                 title: "\(kind) Song \(index + 1)",
-                artists: [Artist(id: "\(kind.lowercased())-artist-\(index % artists)", name: "\(kind) Artist \(index % artists + 1)")],
+                artists: [.text("\(kind) Artist \(index % artists + 1)")],
                 duration: TimeInterval(180 + index * 5),
                 videoId: "\(kind.lowercased())-video-\(seed)-\(index)"
             )

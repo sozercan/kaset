@@ -7,12 +7,12 @@ struct NowPlayingLinks: Equatable {
     }
 
     let videoId: String
-    var artist: Artist?
+    var credit: Credit?
     var album: Album?
 
     init(track: Song?) {
         self.videoId = track?.videoId ?? ""
-        self.artist = track?.artists.first(where: \.hasNavigableId)
+        self.credit = track?.artists.linked
         self.album = track?.linkedAlbum
     }
 
@@ -20,11 +20,11 @@ struct NowPlayingLinks: Equatable {
         track.artists.lazy.compactMap { Self.trimmed($0.name) }.first
     }
 
-    static func resolveArtist(for track: Song, client: any YTMusicClientProtocol) async -> Artist? {
+    static func resolveArtist(for track: Song, client: any YTMusicClientProtocol) async -> Credit? {
         guard let name = primaryArtistName(of: track),
               let response = try? await client.search(name, filter: .artists)
         else { return nil }
-        return response.artists.first { $0.hasNavigableId && Self.matches($0.name, name) }
+        return response.artists.first { Self.matches($0.name, name) }.map(Credit.artist)
     }
 
     static func resolveAlbum(for track: Song, client: any YTMusicClientProtocol) async -> Album? {

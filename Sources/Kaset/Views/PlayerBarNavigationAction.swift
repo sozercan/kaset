@@ -13,7 +13,7 @@ struct PlayerBarNavigationAction: Sendable {
 extension EnvironmentValues {
     @Entry var playerBarNavigationAction: PlayerBarNavigationAction = .disabled
     @Entry var playerBarCurrentAlbumIDs: Set<String> = []
-    @Entry var playerBarCurrentArtistID: String?
+    @Entry var playerBarCurrentCreditID: String?
 }
 
 enum PlayerBarCurrentRoute {
@@ -28,9 +28,8 @@ enum PlayerBarCurrentRoute {
         !routeAlbumIDs.isDisjoint(with: LibraryContentIdentity.albumKeys(for: album))
     }
 
-    static func isArtist(_ artist: Artist, routeArtistID: String?) -> Bool {
-        guard let routeArtistID else { return false }
-        return artist.id == routeArtistID || artist.publicChannelId == routeArtistID
+    static func isCredit(_ credit: Credit, routeCreditID: String?) -> Bool {
+        routeCreditID != nil && credit.linkID == routeCreditID
     }
 }
 

@@ -13,14 +13,13 @@ final class MockUITestYTMusicClient: YTMusicClientProtocol {
         guard let accountId = self.activeAccountIdProvider?(), accountId != "primary", !accountId.isEmpty else {
             return self.playlists
         }
-        let author = Artist.inline(name: "Brand Account", namespace: "playlist-author")
         return [Playlist(
             id: "brand-playlist-\(accountId)",
             title: "Brand Playlist \(accountId)",
             description: "Account-specific mock playlist",
             thumbnailURL: nil,
             trackCount: 8,
-            author: author
+            author: .text("Brand Account")
         )]
     }
 
@@ -101,7 +100,7 @@ final class MockUITestYTMusicClient: YTMusicClientProtocol {
                 description: "A test playlist",
                 thumbnailURL: nil,
                 trackCount: 10,
-                author: Artist.inline(name: "Test User", namespace: "playlist-author")
+                author: .text("Test User")
             ))
         case let .album(id):
             .album(Fixtures.libraryAlbums().first { $0.id == id } ?? Album(
@@ -127,7 +126,7 @@ final class MockUITestYTMusicClient: YTMusicClientProtocol {
         return Fixtures.defaultSongs(count: 50)
     }
 
-    func getArtist(id: String) async throws -> ArtistDetail {
+    func getArtist(id: ChannelID) async throws -> ArtistDetail {
         await Self.pause()
         return ArtistDetail(
             artist: Artist(id: id, name: "Test Artist", thumbnailURL: nil),
@@ -189,11 +188,11 @@ final class MockUITestYTMusicClient: YTMusicClientProtocol {
         await Task.yield()
     }
 
-    func subscribeToArtist(channelId _: String) async throws {
+    func subscribeToArtist(channelId _: ChannelID) async throws {
         await Task.yield()
     }
 
-    func unsubscribeFromArtist(channelId _: String) async throws {
+    func unsubscribeFromArtist(channelId _: ChannelID) async throws {
         await Task.yield()
     }
 
@@ -227,7 +226,7 @@ final class MockUITestYTMusicClient: YTMusicClientProtocol {
 
     func getSong(videoId: String) async throws -> Song {
         await Self.pause()
-        return Song(id: videoId, title: "Mock Song", artists: [Artist(id: "mock-artist", name: "Mock Artist")], videoId: videoId)
+        return Song(id: videoId, title: "Mock Song", artists: [.text("Mock Artist")], videoId: videoId)
     }
 
     func getRadioQueue(videoId: String) async throws -> [Song] {

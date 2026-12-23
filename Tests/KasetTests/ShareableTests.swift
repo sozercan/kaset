@@ -30,6 +30,6 @@ struct ShareableTests {
         ("some-other-id", nil),
     ])
     func artistURL(id: String, expected: String?) {
-        #expect(Artist(id: id, name: "Artist", thumbnailURL: nil).shareURL?.absoluteString == expected)
+        #expect(Artist(id: ChannelID(id), name: "Artist", thumbnailURL: nil).shareURL?.absoluteString == expected)
     }
 }

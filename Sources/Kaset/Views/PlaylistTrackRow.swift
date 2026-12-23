@@ -6,7 +6,7 @@ struct PlaylistTrackRow<Menu: View>: View {
     let index: Int
     let isAlbum: Bool
     let subtitle: String?
-    let artists: [Artist]
+    let artists: [Credit]
     var showsArtists = true
     let allowsLikeActions: Bool
     let onPlay: () -> Void
@@ -94,7 +94,7 @@ struct PlaylistTrackRow<Menu: View>: View {
             }
             .allowsHitTesting(false)
             if self.showsArtists, let subtitle = self.subtitle {
-                if self.artists.contains(where: \.hasNavigableId) {
+                if self.artists.linked != nil {
                     self.artistLinksView
                 } else {
                     Text(subtitle)
@@ -132,9 +132,9 @@ struct PlaylistTrackRow<Menu: View>: View {
         let artists = self.artists
         HStack(spacing: 0) {
             ForEach(Array(artists.enumerated()), id: \.offset) { index, artist in
-                if artist.hasNavigableId {
+                if let destination = artist.destination {
                     HoverUnderlineNavigationLink(
-                        value: .artist(artist),
+                        value: destination,
                         title: artist.name,
                         font: .system(size: 12)
                     )

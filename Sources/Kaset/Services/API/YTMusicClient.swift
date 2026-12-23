@@ -105,9 +105,9 @@ final class YTMusicClient: YTMusicClientProtocol {
         )
     }
 
-    func getArtist(id: String) async throws -> ArtistDetail {
+    func getArtist(id: ChannelID) async throws -> ArtistDetail {
         var detail = try await ArtistParser.parseArtistDetail(
-            self.browse(["browseId": .string(id)], ttl: APICache.TTL.artist),
+            self.browse(["browseId": .string(id.rawValue)], ttl: APICache.TTL.artist),
             artistId: id
         )
         let durations = try await self.durations(detail.songs.filter { $0.duration == nil }.map(\.videoId))
@@ -232,12 +232,12 @@ final class YTMusicClient: YTMusicClientProtocol {
         try await self.like(PodcastShow.likePlaylistId(showId), "like/removelike")
     }
 
-    func subscribeToArtist(channelId: String) async throws {
-        try await self.subscription("subscription/subscribe", ["channelIds": [.string(channelId)]])
+    func subscribeToArtist(channelId: ChannelID) async throws {
+        try await self.subscription("subscription/subscribe", ["channelIds": [.string(channelId.rawValue)]])
     }
 
-    func unsubscribeFromArtist(channelId: String) async throws {
-        try await self.subscription("subscription/unsubscribe", ["channelIds": [.string(channelId)]])
+    func unsubscribeFromArtist(channelId: ChannelID) async throws {
+        try await self.subscription("subscription/unsubscribe", ["channelIds": [.string(channelId.rawValue)]])
     }
 
     private func durations(_ videoIds: [String]) async throws -> [String: TimeInterval] {

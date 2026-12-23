@@ -139,7 +139,7 @@ extension LibraryMutationSerialTests {
             await self.viewModel.load()
         }
 
-        private func channelDetail(subscribed: Bool, artistId: String = "MPLAUC-channel-123") -> ArtistDetail {
+        private func channelDetail(subscribed: Bool, artistId: ChannelID = "MPLAUC-channel-123") -> ArtistDetail {
             ArtistDetail(
                 artist: TestFixtures.makeArtist(id: artistId, name: "Test Artist"),
                 description: nil,

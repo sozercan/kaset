@@ -1,29 +1,13 @@
 import Foundation
 
 enum LibraryContentIdentity {
-    static func artistKey(for artistID: String) -> String {
-        Artist.publicChannelId(for: artistID) ?? artistID
-    }
-
     static func albumKeys(for album: Album) -> Set<String> {
         Set([album.id.rawValue, album.libraryTargetId?.rawValue].compactMap(\.self))
     }
 
-    static func canonicalArtist(_ artist: Artist, libraryArtistID: String? = nil) -> Artist {
-        let key = self.artistKey(for: libraryArtistID ?? artist.id)
-        guard artist.id != key else { return artist }
-        return Artist(
-            id: key,
-            name: artist.name,
-            thumbnailURL: artist.thumbnailURL,
-            subtitle: artist.subtitle,
-            profileKind: artist.profileKind
-        )
-    }
-
     static func deduplicatedArtists(_ artists: [Artist]) -> [Artist] {
-        var seen: Set<String> = []
-        return artists.map { self.canonicalArtist($0) }.filter { seen.insert($0.id).inserted }
+        var seen: Set<ChannelID> = []
+        return artists.filter { seen.insert($0.id).inserted }
     }
 
     static func deduplicatedAlbums(_ albums: [Album]) -> [Album] {

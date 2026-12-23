@@ -144,14 +144,12 @@ struct PlaylistDetailView: View {
     @ViewBuilder
     private func trackRows(_ detail: TrackCollectionDetail) -> some View {
         let isAlbum = detail.collection.album != nil
-        let author = TrackArtistSubtitle.cleaned(detail.collection.artists.first)
-        let albumArtists = author.flatMap { isAlbum && $0.hasNavigableId ? [$0.name] : nil } ?? []
+        let author = detail.collection.artists.first
+        let albumArtists = isAlbum && author?.linkID != nil ? [author?.name].compactMap(\.self) : []
         let canRemove = !self.viewModel.isRemovingTrack && detail.collection.canDelete
         ForEach(Array(detail.tracks.enumerated()), id: \.offset) { index, track in
-            let artists = TrackArtistSubtitle.unique(track.artists)
-            let fallbackName = author?.name
-            let names = artists.isEmpty ? [fallbackName].compactMap(\.self) : artists.map(\.name)
-            let linkedAuthor = author.flatMap { $0.hasNavigableId && $0.name == fallbackName ? [$0] : nil }
+            let artists = track.artists.isEmpty ? [author].compactMap(\.self) : track.artists.unique
+            let names = artists.map(\.name)
             let play = { self.playAndLoadFullPlaylist(detail.tracks, startingAt: index, detail: detail) }
             VStack(spacing: 0) {
                 PlaylistTrackRow(
@@ -159,7 +157,7 @@ struct PlaylistDetailView: View {
                     index: index,
                     isAlbum: isAlbum,
                     subtitle: names.isEmpty ? nil : names.joined(separator: ", "),
-                    artists: artists.isEmpty ? linkedAuthor ?? [] : artists,
+                    artists: artists,
                     showsArtists: !(isAlbum && TrackArtistSubtitle.isRedundant(trackArtists: names, albumArtists: albumArtists)),
                     allowsLikeActions: self.authService.hasPersonalAccount,
                     onPlay: play

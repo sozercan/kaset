@@ -57,7 +57,7 @@ struct PlaylistParserTests {
         let detail = self.detail(Make.browsePage(header: header, sections: [Make.shelf(self.rows(1))]), id: .album("MPRE-album"))
         let album = try #require(detail.collection.album)
         #expect(album.artists.map(\.name) == ["Album Artist"])
-        #expect(album.artists.map(\.id) == ["UCALBUMARTIST"])
+        #expect(album.artists.map(\.linkID) == ["UCALBUMARTIST"])
         #expect(album.trackCount == 1)
     }
 
@@ -86,7 +86,7 @@ struct PlaylistParserTests {
         let detail = self.detail(json, id: .album("MPRE-test-album"))
         let album = try #require(detail.collection.album)
         #expect(album.artists.map(\.name) == ["Test Artist"])
-        #expect(album.artists.map(\.id) == ["UCTESTARTIST"])
+        #expect(album.artists.map(\.linkID) == ["UCTESTARTIST"])
         #expect(detail.duration == "2 minutes, 42 seconds")
         #expect(detail.tracks.first?.artists.isEmpty == true)
     }
@@ -163,7 +163,7 @@ struct PlaylistParserTests {
         let response = PlaylistParser.parse(json, id: .playlist("VL-big-playlist"))
         #expect(response.detail.collection.title == "Best Video Game Music")
         #expect(response.detail.collection.playlist?.author?.name == "Owner")
-        #expect(response.detail.collection.playlist?.author?.id == "UC-owner")
+        #expect(response.detail.collection.playlist?.author?.linkID == "UC-owner")
         #expect(response.detail.collection.trackCount == 2429)
         #expect(response.detail.duration == "135+ hours")
         #expect(response.detail.tracks.count == 100)

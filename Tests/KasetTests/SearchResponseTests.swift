@@ -14,7 +14,7 @@ struct SearchResponseTests {
     }
 
     private static let url = URL(string: "https://example.com/thumb.jpg")
-    private static let artists = [Artist(id: "a1", name: "Artist A"), Artist(id: "a2", name: "Artist B")]
+    private static let artists = [Credit.text("Artist A"), .text("Artist B")]
 
     private static let episode = PodcastEpisode(
         id: "episode",
@@ -36,7 +36,7 @@ struct SearchResponseTests {
         let album = Album(id: "al1", title: "Album", artists: Self.artists, thumbnailURL: Self.url, year: nil, trackCount: nil)
         var audiobook = album
         audiobook.kind = .audiobook
-        let author = Artist.inline(name: "Playlist Author", namespace: "playlist-author")
+        let author = Credit.text("Playlist Author")
         let cases = [
             Expectation(item: .song(song), id: "song-s1", title: "Song", subtitle: "Artist A, Artist B", type: "Song", videoId: "s1"),
             Expectation(item: .album(album), id: "album-al1", title: "Album", subtitle: "Artist A, Artist B", type: "Album"),

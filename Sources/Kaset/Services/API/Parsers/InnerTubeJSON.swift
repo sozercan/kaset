@@ -1,8 +1,6 @@
 import Foundation
 
 extension JSON {
-    static let artistPageTypes: Set = ["MUSIC_PAGE_TYPE_ARTIST", "MUSIC_PAGE_TYPE_USER_CHANNEL", "MUSIC_PAGE_TYPE_LIBRARY_ARTIST"]
-
     private static let thumbnailPaths = [
         ["thumbnail", "musicThumbnailRenderer", "thumbnail", "thumbnails"],
         ["thumbnail", "croppedSquareThumbnailRenderer", "thumbnail", "thumbnails"],
@@ -149,10 +147,14 @@ extension JSON {
         return nil
     }
 
-    func artist(named name: String, thumbnailURL: URL? = nil) -> Artist? {
-        guard let browseId = self["browseId"].string,
-              Self.artistPageTypes.contains(self.pageType ?? "") || Artist.isNavigableId(browseId)
-        else { return nil }
-        return Artist(id: browseId, name: name, thumbnailURL: thumbnailURL, profileKind: Artist.profileKind(forPageType: self.pageType))
+    func credit(named name: String) -> Credit? {
+        switch self.browseTarget {
+        case let .artist(id) where id.isChannel, let .profile(id) where id.isChannel:
+            .artist(Artist(id: id, name: name, profileKind: Artist.profileKind(forPageType: self.pageType)))
+        case let .podcastShow(id):
+            .show(id: id, name: name)
+        default:
+            nil
+        }
     }
 }

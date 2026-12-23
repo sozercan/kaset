@@ -26,7 +26,7 @@ struct ModelTests {
             description: "A description",
             thumbnailURL: nil,
             trackCount: nil,
-            author: Artist.inline(name: "Test Author", namespace: "playlist-author")
+            author: .text("Test Author")
         )
         let songs = (1 ... 2).map { Song(id: "\($0)", title: "Song \($0)", artists: [], videoId: "v\($0)") }
         let detail = TrackCollectionDetail(playlist: playlist, tracks: songs, duration: "6:20")
@@ -39,13 +39,13 @@ struct ModelTests {
 
     @Test("Album artists join for display and are empty when unknown")
     func albumArtistsDisplay() {
-        let artists = [Artist(id: "a1", name: "Artist A"), Artist(id: "a2", name: "Artist B")]
+        let artists = [Credit.text("Artist A"), .text("Artist B")]
         #expect(Album(id: "al", title: "Album", artists: artists, thumbnailURL: nil, year: nil, trackCount: nil).artistsDisplay == "Artist A, Artist B")
         #expect(Album(id: "al", title: "Album", artists: [], thumbnailURL: nil, year: nil, trackCount: nil).artistsDisplay.isEmpty)
     }
 
     @Test(
-        "Only channel and library artist IDs are navigable",
+        "Only channel and library artist IDs become artist links",
         arguments: [
             ("UCxxxxxxxxxxxxxxxxxxxxxxx", true),
             ("MPLAUCxxxxxxxxxxxxxxxxxxxxxxx", true),
@@ -54,8 +54,11 @@ struct ModelTests {
             ("", false),
         ]
     )
-    func artistNavigableId(id: String, expected: Bool) {
-        #expect(Artist(id: id, name: "Artist").hasNavigableId == expected)
+    func legacyArtistCredits(id: String, expected: Bool) throws {
+        let credit = try JSONDecoder().decode(Credit.self, from: Data(#"{"id": "\#(id)", "name": "Artist"}"#.utf8))
+        #expect(credit.name == "Artist")
+        #expect((credit.artist?.id == "UCxxxxxxxxxxxxxxxxxxxxxxx") == expected)
+        #expect((credit.destination != nil) == expected)
     }
 
     @Test("Legacy artist payloads without a profile kind decode as unknown")
@@ -72,7 +75,7 @@ struct ModelTests {
         let json = #"{"id": "song-1", "title": "Legacy Song", "artists": [{"id": "UC123", "name": "Legacy Artist"}], "videoId": "video-1"}"#
         let song = try JSONDecoder().decode(Song.self, from: Data(json.utf8))
         #expect(song.title == "Legacy Song")
-        #expect(song.artists.first?.profileKind == .unknown)
+        #expect(song.artists.first?.artist?.profileKind == .unknown)
         #expect(song.isPlayable)
         #expect(!song.isExplicit)
         #expect(song.libraryMembership == .unknown)
@@ -115,20 +118,22 @@ struct ModelTests {
 
     @Test("Song Codable round-trip preserves its metadata")
     func songRoundTrip() throws {
-        let original = Song(id: "explicit-1", title: "Explicit Song", artists: [Artist(id: "UC1", name: "Artist")], videoId: "explicit-1", isExplicit: true)
+        let original = Song(id: "explicit-1", title: "Explicit Song", artists: [.artist(Artist(id: "UC1", name: "Artist"))], videoId: "explicit-1", isExplicit: true)
         let decoded = try JSONDecoder().decode(Song.self, from: JSONEncoder().encode(original))
         #expect(decoded.isExplicit == true)
         #expect(decoded.title == "Explicit Song")
         #expect(decoded.artists == original.artists)
     }
 
-    @Test("Legacy playlist payloads with a string author decode to an inline artist")
+    @Test("Legacy playlist payloads with a string author decode to an text credit")
     func decodeLegacyPlaylist() throws {
         let json = #"{"id": "PL123", "title": "Legacy Playlist", "description": "A saved playlist", "trackCount": 12, "author": "Legacy Curator"}"#
         let playlist = try JSONDecoder().decode(Playlist.self, from: Data(json.utf8))
         #expect(playlist.title == "Legacy Playlist")
-        #expect(playlist.author == Artist.inline(name: "Legacy Curator", namespace: "playlist-author"))
-        #expect(playlist.author?.profileKind == .unknown)
+        #expect(playlist.author == .text("Legacy Curator"))
+
+        let flattened = #"{"id": "PL123", "title": "Legacy Playlist", "author": {"id": "inline", "name": "Legacy Curator • 145 songs"}}"#
+        #expect(try JSONDecoder().decode(Playlist.self, from: Data(flattened.utf8)).author == .text("Legacy Curator"))
         #expect(!playlist.canDelete)
     }
 }

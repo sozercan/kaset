@@ -27,7 +27,7 @@ extension Album {
 
 extension Artist {
     var shareURL: URL? {
-        self.publicChannelId.flatMap { musicURL("channel/", $0, allowed: .urlPathAllowed) }
+        self.id.isChannel ? musicURL("channel/", self.id.rawValue, allowed: .urlPathAllowed) : nil
     }
 }
 

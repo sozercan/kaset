@@ -137,17 +137,10 @@ struct ItemContextMenu: View {
         QueueContextMenuButtons(song: episode.playbackSong, playerService: self.playerService)
         Divider()
         ShareContextMenu.menuItem(for: self.item)
-        if self.showsViewPodcast, let showBrowseId = episode.showBrowseId, let showTitle = episode.showTitle {
+        if self.showsViewPodcast, let destination = episode.show?.destination {
             Divider()
             ContextMenuNavigationButton(
-                value: .podcast(PodcastShow(
-                    id: showBrowseId,
-                    title: showTitle,
-                    author: nil,
-                    description: nil,
-                    thumbnailURL: episode.thumbnailURL,
-                    episodeCount: nil
-                )),
+                value: destination,
                 title: String(localized: "View Podcast"),
                 systemImage: "mic.fill",
                 navigate: self.navigate

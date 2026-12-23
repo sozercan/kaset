@@ -9,7 +9,7 @@ struct PlayerBarNowPlaying: View {
     @Environment(\.deepColorTheme) private var theme
     @Environment(\.playerBarNavigationAction) private var navigation
     @Environment(\.playerBarCurrentAlbumIDs) private var routeAlbumIDs
-    @Environment(\.playerBarCurrentArtistID) private var routeArtistID
+    @Environment(\.playerBarCurrentCreditID) private var routeCreditID
 
     @State private var settings = SettingsManager.shared
     @State private var links = NowPlayingLinks(track: nil)
@@ -139,14 +139,14 @@ struct PlayerBarNowPlaying: View {
 
     private func isOnRoute(_ kind: NowPlayingLinks.Kind) -> Bool {
         switch kind {
-        case .artist: self.links.artist.map { PlayerBarCurrentRoute.isArtist($0, routeArtistID: self.routeArtistID) } ?? false
+        case .artist: self.links.credit.map { PlayerBarCurrentRoute.isCredit($0, routeCreditID: self.routeCreditID) } ?? false
         case .album: self.isOnAlbumRoute
         }
     }
 
     private func canOpen(_ kind: NowPlayingLinks.Kind) -> Bool {
         guard let track = self.track, self.isNavigable, !self.isOnRoute(kind) else { return false }
-        let known = kind == .artist ? self.links.artist != nil : self.links.album != nil
+        let known = kind == .artist ? self.links.credit != nil : self.links.album != nil
         return known || (NowPlayingLinks.primaryArtistName(of: track) != nil && self.playerService.ytMusicClient != nil)
     }
 
@@ -164,17 +164,17 @@ struct PlayerBarNowPlaying: View {
         guard let kind = self.pending, let track = self.track else { return }
         defer { self.pending = nil }
         var resolved = self.links
-        if kind == .artist, resolved.artist == nil, let client = self.playerService.ytMusicClient {
-            resolved.artist = await NowPlayingLinks.resolveArtist(for: track, client: client)
+        if kind == .artist, resolved.credit == nil, let client = self.playerService.ytMusicClient {
+            resolved.credit = await NowPlayingLinks.resolveArtist(for: track, client: client)
         } else if kind == .album, resolved.album == nil, let client = self.playerService.ytMusicClient {
             resolved.album = await NowPlayingLinks.resolveAlbum(for: track, client: client)
         }
         guard !Task.isCancelled, resolved.videoId == track.videoId, self.links.videoId == track.videoId else { return }
-        self.links.artist = self.links.artist ?? resolved.artist
+        self.links.credit = self.links.credit ?? resolved.credit
         self.links.album = self.links.album ?? resolved.album
         guard !self.isOnRoute(kind) else { return }
         switch kind {
-        case .artist: self.links.artist.map { self.navigation.open?(.artist($0)) }
+        case .artist: self.links.credit?.destination.map { self.navigation.open?($0) }
         case .album: self.links.album.map { self.navigation.open?(.album($0)) }
         }
     }
@@ -185,8 +185,8 @@ struct PlayerBarNowPlaying: View {
         guard let track = self.track, let client = self.playerService.ytMusicClient,
               NowPlayingLinks.primaryArtistName(of: track) != nil
         else { return }
-        if links.artist == nil, self.isNavigable {
-            links.artist = await NowPlayingLinks.resolveArtist(for: track, client: client)
+        if links.credit == nil, self.isNavigable {
+            links.credit = await NowPlayingLinks.resolveArtist(for: track, client: client)
         }
         if links.album == nil, self.isNavigable {
             links.album = await NowPlayingLinks.resolveAlbum(for: track, client: client)
@@ -204,7 +204,7 @@ struct PlayerBarNowPlaying: View {
                 toggle: { self.playerService.library.toggleLibraryStatus() }
             ),
             showsGoToArtist: self.isNavigable
-                && !(track.artists.first(where: \.hasNavigableId).map { PlayerBarCurrentRoute.isArtist($0, routeArtistID: self.routeArtistID) } ?? false),
+                && !(track.artists.linked.map { PlayerBarCurrentRoute.isCredit($0, routeCreditID: self.routeCreditID) } ?? false),
             showsGoToAlbum: self.isNavigable
                 && !(track.album.map { PlayerBarCurrentRoute.isAlbum($0, in: self.routeAlbumIDs) } ?? false),
             navigate: { destination in

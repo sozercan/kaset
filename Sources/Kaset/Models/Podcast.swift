@@ -44,13 +44,17 @@ struct PodcastEpisode: Identifiable, Hashable {
         return self.duration
     }
 
+    var show: Credit? {
+        self.showTitle.map { title in
+            self.showBrowseId.map { .show(id: $0, name: title) } ?? .text(title)
+        }
+    }
+
     var playbackSong: Song {
         Song(
             id: self.id,
             title: self.title,
-            artists: self.showTitle.map {
-                [Artist.inline(name: $0, namespace: "podcast-show")]
-            } ?? [],
+            artists: self.show.map { [$0] } ?? [],
             album: nil,
             duration: self.durationSeconds.map(TimeInterval.init),
             thumbnailURL: self.thumbnailURL,

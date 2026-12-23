@@ -142,7 +142,7 @@ struct AppIntentsEntityTests {
         let song = Song(
             id: "song-id",
             title: "Get Lucky",
-            artists: [Artist(id: "UC1", name: "Daft Punk"), Artist(id: "UC2", name: "Pharrell Williams")],
+            artists: [.artist(Artist(id: "UC1", name: "Daft Punk")), .artist(Artist(id: "UC2", name: "Pharrell Williams"))],
             album: TestFixtures.makeAlbum(title: "Random Access Memories"),
             thumbnailURL: URL(string: "https://example.com/art.jpg"),
             videoId: "video-id"

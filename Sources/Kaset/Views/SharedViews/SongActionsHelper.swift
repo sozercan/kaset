@@ -66,7 +66,7 @@ enum SongActionsHelper {
 
     static func subscribeToArtist(
         _ artist: Artist,
-        channelId: String,
+        channelId: ChannelID,
         client: any YTMusicClientProtocol,
         libraryViewModel _: LibraryViewModel?
     ) async throws {
@@ -75,7 +75,7 @@ enum SongActionsHelper {
 
     static func unsubscribeFromArtist(
         _ artist: Artist,
-        channelId: String,
+        channelId: ChannelID,
         client: any YTMusicClientProtocol,
         libraryViewModel _: LibraryViewModel?
     ) async throws {

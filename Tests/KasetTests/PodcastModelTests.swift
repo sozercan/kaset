@@ -33,16 +33,33 @@ struct PodcastModelTests {
         #expect(PodcastEpisodesContinuation(episodes: [], continuationToken: token).hasMore == (token != nil))
     }
 
+    @Test("A playing episode credits the podcast it links to")
+    func episodeCreditsItsShow() throws {
+        let song = Self.episode(showTitle: "Show", showBrowseId: "MPSPP123").playbackSong
+        #expect(song.artists == [.show(id: "MPSPP123", name: "Show")])
+        #expect(song.artistsDisplay == "Show")
+        guard case let .podcast(show) = song.artists.linked?.destination else {
+            Issue.record("The show credit does not open the podcast")
+            return
+        }
+        #expect(show.id == "MPSPP123")
+
+        let restored = try JSONDecoder().decode(Song.self, from: JSONEncoder().encode(song))
+        #expect(restored.artists == song.artists)
+        #expect(Self.episode(showTitle: "Show").playbackSong.artists == [.text("Show")])
+        #expect(Self.episode().playbackSong.artists.isEmpty)
+    }
+
     private static func show(id: String, title: String = "Show") -> PodcastShow {
         PodcastShow(id: id, title: title, author: nil, description: nil, thumbnailURL: nil, episodeCount: nil)
     }
 
-    private static func episode(id: String = "ep", durationSeconds: Int? = nil, duration: String? = nil) -> PodcastEpisode {
+    private static func episode(id: String = "ep", showTitle: String? = nil, showBrowseId: String? = nil, durationSeconds: Int? = nil, duration: String? = nil) -> PodcastEpisode {
         PodcastEpisode(
             id: id,
             title: "Episode",
-            showTitle: nil,
-            showBrowseId: nil,
+            showTitle: showTitle,
+            showBrowseId: showBrowseId,
             description: nil,
             thumbnailURL: nil,
             publishedDate: nil,

@@ -6,7 +6,7 @@ struct Playlist: Identifiable, Codable, Hashable {
     var description: String?
     var thumbnailURL: URL?
     var trackCount: Int?
-    var author: Artist?
+    var author: Credit?
     var canDelete = false
 
     var trackCountDisplay: String {
@@ -23,10 +23,12 @@ extension Playlist {
         self.description = try container.decodeIfPresent(String.self, forKey: .description)
         self.thumbnailURL = try container.decodeIfPresent(URL.self, forKey: .thumbnailURL)
         self.trackCount = try container.decodeIfPresent(Int.self, forKey: .trackCount)
-        if let legacyAuthor = try? container.decode(String.self, forKey: .author) {
-            self.author = Artist.inline(name: legacyAuthor, namespace: "playlist-author")
+        let author = (try? container.decode(Credit.self, forKey: .author))
+            ?? (try? container.decode(String.self, forKey: .author)).map(Credit.text)
+        self.author = if case let .text(name) = author {
+            ParsingHelpers.normalizedLegacyPlaylistAuthorName(name).map(Credit.text)
         } else {
-            self.author = try? container.decode(Artist.self, forKey: .author)
+            author
         }
         self.canDelete = (try? container.decode(Bool.self, forKey: .canDelete)) ?? false
     }

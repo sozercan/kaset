@@ -13,7 +13,7 @@ struct PlaylistDetailViewModelTests {
     }
 
     private func song(_ id: String, set: String? = nil) -> Song {
-        Song(id: id, title: id, artists: [Artist(id: "UC1", name: "Artist")], videoId: id, playlistSetVideoId: set)
+        Song(id: id, title: id, artists: [.artist(Artist(id: "UC1", name: "Artist"))], videoId: id, playlistSetVideoId: set)
     }
 
     private func viewModel(

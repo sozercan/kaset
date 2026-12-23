@@ -4,28 +4,12 @@ import Testing
 
 @Suite(.tags(.model))
 struct QueueSongMetadataTests {
-    @Test("Cleaned artists drop generic Album label and preserve metadata")
-    func cleanedArtistsDropAlbumLabelAndPreserveMetadata() {
-        let thumbnailURL = URL(string: "https://example.com/artist.jpg")
-        let genericArtist = Artist(id: "generic", name: "Album", thumbnailURL: thumbnailURL, subtitle: "ignored", profileKind: .profile)
-        let prefixedArtist = Artist(id: "artist", name: "Album, Real Artist", thumbnailURL: thumbnailURL, subtitle: "subtitle", profileKind: .artist)
-
-        #expect(QueueSongMetadata.cleanedArtistPreservingMetadata(genericArtist) == nil)
-
-        let cleanedArtist = QueueSongMetadata.cleanedArtistPreservingMetadata(prefixedArtist)
-        #expect(cleanedArtist?.id == "artist")
-        #expect(cleanedArtist?.name == "Real Artist")
-        #expect(cleanedArtist?.thumbnailURL == thumbnailURL)
-        #expect(cleanedArtist?.subtitle == "subtitle")
-        #expect(cleanedArtist?.profileKind == .artist)
-    }
-
     @Test("Queue songs use fallback artist album and thumbnail while preserving playback metadata")
     func queueSongsUseFallbacksAndPreserveMetadata() {
         let fallbackAlbum = Album(
             id: "MPRE-fallback",
             title: "Fallback Album",
-            artists: [Artist(id: "album-artist", name: "Album Artist")],
+            artists: [.text("Album Artist")],
             thumbnailURL: URL(string: "https://example.com/album.jpg"),
             year: "2024",
             trackCount: 2
@@ -33,7 +17,7 @@ struct QueueSongMetadataTests {
         let song = Song(
             id: "song-1",
             title: "Song 1",
-            artists: [Artist(id: "generic", name: "Album")],
+            artists: [],
             duration: 120,
             videoId: "video-1",
             isPlayable: false,
@@ -48,11 +32,10 @@ struct QueueSongMetadataTests {
 
         let preparedSong = QueueSongMetadata.songsForQueue(
             [song],
-            fallbackArtist: "Album, Fallback Artist",
             fallbackAlbum: fallbackAlbum
         ).first
 
-        #expect(preparedSong?.artists.map(\.name) == ["Fallback Artist"])
+        #expect(preparedSong?.artists.map(\.name) == ["Album Artist"])
         #expect(preparedSong?.album == fallbackAlbum)
         #expect(preparedSong?.thumbnailURL == fallbackAlbum.thumbnailURL)
         #expect(preparedSong?.isPlayable == false)
@@ -96,7 +79,7 @@ struct QueueSongMetadataTests {
     func mergesKeepPlaylistOccurrence() {
         var track = Song(id: "v1", title: "Loading...", artists: [], videoId: "v1")
         track.playlistSetVideoId = "playlist-occurrence-1"
-        let fetched = Song(id: "v1", title: "Title", artists: [Artist(id: "UC1", name: "Artist")], videoId: "v1")
+        let fetched = Song(id: "v1", title: "Title", artists: [.artist(Artist(id: "UC1", name: "Artist"))], videoId: "v1")
 
         let merged = QueueSongMetadata.merging(current: track, response: fetched, includesAccountMetadata: true)
         let mergedFetched = QueueSongMetadata.mergingFetched(fetched, into: track, likeStatus: nil, includesLibrary: true)
@@ -117,7 +100,7 @@ struct QueueSongMetadataTests {
 
     @Test("Album playback songs preserve album year and use loaded track count")
     func albumPlaybackSongsPreserveAlbumYearAndLoadedTrackCount() {
-        let album = TestFixtures.makeAlbum(id: "MPRE-album", title: "Album Title", artistName: "Album, Album Artist", year: "1999")
+        let album = TestFixtures.makeAlbum(id: "MPRE-album", title: "Album Title", artistName: "Album Artist", year: "1999")
         let track = Song(
             id: "track-1",
             title: "Track 1",

@@ -56,7 +56,7 @@ final class MockPlaybackAPI {
             throw self.getSongErrors.removeFirst()
         }
         try self.failure.check()
-        let fallback = Song(id: videoId, title: "Mock Song", artists: [Artist(id: "mock-artist", name: "Mock Artist")], videoId: videoId)
+        let fallback = Song(id: videoId, title: "Mock Song", artists: [.text("Mock Artist")], videoId: videoId)
         return self.songResponses[videoId] ?? fallback
     }
 

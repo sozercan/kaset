@@ -3,7 +3,7 @@ import Foundation
 struct Album: Identifiable, Codable, Hashable {
     let id: AlbumID
     var title: String
-    var artists: [Artist]
+    var artists: [Credit]
     var thumbnailURL: URL?
     var year: String?
     var trackCount: Int?
@@ -18,7 +18,7 @@ struct Album: Identifiable, Codable, Hashable {
     }
 
     var artistsDisplay: String {
-        self.artists.map(\.name).joined(separator: ", ")
+        self.artists.displayText
     }
 
     var kindLabel: String {
@@ -44,7 +44,7 @@ extension Album {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.id = try container.decode(AlbumID.self, forKey: .id)
         self.title = try container.decode(String.self, forKey: .title)
-        self.artists = try container.decodeIfPresent([Artist].self, forKey: .artists) ?? []
+        self.artists = try container.decodeIfPresent([Credit].self, forKey: .artists) ?? []
         self.thumbnailURL = try container.decodeIfPresent(URL.self, forKey: .thumbnailURL)
         self.year = try container.decodeIfPresent(String.self, forKey: .year)
         self.trackCount = try container.decodeIfPresent(Int.self, forKey: .trackCount)

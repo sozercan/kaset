@@ -15,7 +15,7 @@ struct AlbumPlaybackActionsTests {
 
     @Test("Add album to queue last fetches and prepares album songs")
     func addAlbumToQueueLastFetchesAndPreparesAlbumSongs() async {
-        let album = TestFixtures.makeAlbum(id: "MPRE-album", title: "Album Title", artistName: "Album, Album Artist")
+        let album = TestFixtures.makeAlbum(id: "MPRE-album", title: "Album Title", artistName: "Album Artist")
         let track = Song(id: "track-1", title: "Track 1", artists: [], videoId: "track-1", isExplicit: true)
         self.mockClient.playlistDetails[PlaylistID(album.id.rawValue)] = TrackCollectionDetail(
             album: album,

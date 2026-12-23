@@ -28,8 +28,7 @@ struct PlaylistAuthorParsingTests {
 
         let linked = MusicItemParser.playlistAuthor(runs: linkedRuns)
         #expect(linked?.name == "DJ Nova")
-        #expect(linked?.id == "UCcreator123")
-        #expect(linked?.hasNavigableId == true)
+        #expect(linked?.artist?.id == "UCcreator123")
     }
 
     @Test("Extracts creator from structured runs while dropping localized counts")
@@ -89,7 +88,7 @@ struct PlaylistAuthorParsingTests {
         #expect(playlist.author == nil)
     }
 
-    private static func author(_ texts: String...) -> Artist? {
+    private static func author(_ texts: String...) -> Credit? {
         MusicItemParser.playlistAuthor(runs: texts.map { ["text": .string($0)] })
     }
 

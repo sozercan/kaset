@@ -3,7 +3,7 @@ import Foundation
 struct ArtistHeader {
     let artist: Artist
     let description: String?
-    let channelId: String?
+    let channelId: ChannelID?
     let isSubscribed: Bool
     let subscriberCount: String?
     let subscribedButtonText: String?
@@ -12,7 +12,7 @@ struct ArtistHeader {
     let mixPlaylistId: PlaylistID?
     let mixVideoId: String?
 
-    init(renderers: [JSON], json: JSON, artistId: String) {
+    init(renderers: [JSON], json: JSON, artistId: ChannelID) {
         func first<T>(_ transform: (JSON) -> T?) -> T? {
             renderers.lazy.compactMap(transform).first
         }
@@ -29,7 +29,7 @@ struct ArtistHeader {
             profileKind: Artist.profileKind(forPageType: pageType)
         )
         self.description = first { $0["description"].text }
-        self.channelId = first { subscribe($0)["channelId"].string } ?? (artistId.hasPrefix("UC") ? artistId : nil)
+        self.channelId = first { subscribe($0)["channelId"].string.map(ChannelID.init) } ?? (artistId.isChannel ? artistId : nil)
         self.isSubscribed = first(Self.subscribedState)?.bool ?? false
         self.subscriberCount = first { subscribe($0)["shortSubscriberCountText"].text ?? subscribe($0)["subscriberCountText"].text }
         self.subscribedButtonText = first { trimmed(subscribe($0)["subscribedButtonText"].text) }

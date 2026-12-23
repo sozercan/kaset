@@ -47,8 +47,8 @@ enum SongMetadataParser {
                 return MusicItemParser.panelSong(panel)
             }
             let run = panel["shortBylineText", "runs"][0]
-            let artist = Artist(id: run.browseEndpoint["browseId"].string ?? "", name: run["text"].string ?? "Unknown Artist")
-            return song.replacingDisplayMetadata(title: song.title, artists: [artist], thumbnailURL: song.thumbnailURL)
+            let credit = run["text"].string.map { run.browseEndpoint.credit(named: $0) ?? .text($0) }
+            return song.replacingDisplayMetadata(title: song.title, artists: [credit].compactMap(\.self), thumbnailURL: song.thumbnailURL)
         }
     }
 

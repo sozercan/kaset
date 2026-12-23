@@ -135,7 +135,7 @@ final class YTMusicTransport {
             return true
         }
         guard endpoint == "browse", let browseId = body["browseId"].string else { return false }
-        return Self.authBrowseIds.contains(browseId) || browseId.hasPrefix("MPLAUC")
+        return Self.authBrowseIds.contains(browseId)
     }
 
     private func canAuthenticate(allowGuest: Bool) -> Bool {

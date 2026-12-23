@@ -53,7 +53,7 @@ enum TrackCollection: Hashable {
         }
     }
 
-    var artists: [Artist] {
+    var artists: [Credit] {
         switch self {
         case let .playlist(playlist): [playlist.author].compactMap(\.self)
         case let .album(album): album.artists

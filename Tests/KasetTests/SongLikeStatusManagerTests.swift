@@ -13,7 +13,7 @@ struct SongLikeStatusManagerTests {
     }
 
     private func song(_ id: String, title: String = "Song") -> Song {
-        Song(id: id, title: title, artists: [Artist(id: "UC1", name: "Artist")], videoId: id)
+        Song(id: id, title: title, artists: [.artist(Artist(id: "UC1", name: "Artist"))], videoId: id)
     }
 
     @Test("Cached status wins over the song's own status")

@@ -260,7 +260,7 @@ final class PlayerService {
         let track = UITestConfig.environmentValue(for: UITestConfig.mockCurrentTrackKey).flatMap { try? JSON(data: Data($0.utf8)) }
         if let track, let id = track["id"].string, let title = track["title"].string, let videoId = track["videoId"].string {
             self.currentTrack = Song(
-                id: id, title: title, artists: [Artist(id: "mock-artist", name: track["artist"].string ?? "Unknown Artist")],
+                id: id, title: title, artists: [.text(track["artist"].string ?? "Unknown Artist")],
                 album: nil, duration: track["duration"].double, thumbnailURL: nil, videoId: videoId, videoAvailability: track["hasVideo"].bool.map(VideoAvailability.init) ?? .unresolved
             )
             self.currentTrackHasVideo = track["hasVideo"].bool ?? false

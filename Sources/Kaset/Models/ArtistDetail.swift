@@ -17,7 +17,7 @@ struct ArtistDetailSection: Identifiable, Hashable {
         let (kind, firstID) = switch self.content {
         case let .albums(albums): ("albums", albums.first?.id.rawValue)
         case let .playlists(playlists): ("playlists", playlists.first?.id.rawValue)
-        case let .artists(artists): ("artists", artists.first?.id)
+        case let .artists(artists): ("artists", artists.first?.id.rawValue)
         case let .episodes(episodes): ("episodes", episodes.first?.id)
         case let .podcasts(shows): ("podcasts", shows.first?.id)
         }
@@ -32,7 +32,7 @@ struct ArtistDetail {
     let songsSectionTitle: String?
     let sections: [ArtistDetailSection]
     var thumbnailURL: URL?
-    let channelId: String?
+    let channelId: ChannelID?
     var isSubscribed: Bool
     let subscriberCount: String?
     let subscribedButtonText: String?
@@ -44,7 +44,7 @@ struct ArtistDetail {
     let mixPlaylistId: PlaylistID?
     let mixVideoId: String?
 
-    var id: String {
+    var id: ChannelID {
         self.artist.id
     }
 
@@ -63,7 +63,7 @@ struct ArtistDetail {
         songsSectionTitle: String? = nil,
         sections: [ArtistDetailSection] = [],
         thumbnailURL: URL?,
-        channelId: String? = nil,
+        channelId: ChannelID? = nil,
         isSubscribed: Bool = false,
         subscriberCount: String? = nil,
         subscribedButtonText: String? = nil,

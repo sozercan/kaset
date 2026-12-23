@@ -140,7 +140,7 @@ final class MockYTMusicClient: YTMusicClientProtocol {
         try await self.playlists.getPlaylistContinuation(token: token, requiresAuth: requiresAuth)
     }
 
-    func getArtist(id: String) async throws -> ArtistDetail {
+    func getArtist(id: ChannelID) async throws -> ArtistDetail {
         try self.catalog.getArtist(id: id)
     }
 
@@ -203,11 +203,11 @@ final class MockYTMusicClient: YTMusicClientProtocol {
         try await self.library.setPodcast(showId, subscribed: false)
     }
 
-    func subscribeToArtist(channelId: String) async throws {
+    func subscribeToArtist(channelId: ChannelID) async throws {
         try await self.library.setArtist(channelId, subscribed: true)
     }
 
-    func unsubscribeFromArtist(channelId: String) async throws {
+    func unsubscribeFromArtist(channelId: ChannelID) async throws {
         try await self.library.setArtist(channelId, subscribed: false)
     }
 

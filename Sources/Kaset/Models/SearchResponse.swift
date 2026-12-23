@@ -156,11 +156,7 @@ enum SearchResultItem: Identifiable, Hashable {
         case let .artist(artist), let .profile(artist):
             return artist.subtitle
         case let .playlist(playlist):
-            guard let authorName = playlist.author?.name else { return nil }
-            let stripped = authorName
-                .replacingOccurrences(of: "Playlist • ", with: "")
-                .trimmingCharacters(in: .whitespaces)
-            return stripped.isEmpty ? nil : stripped
+            return playlist.author?.name
         case let .podcastShow(show):
             return show.author
         case let .podcastEpisode(episode):

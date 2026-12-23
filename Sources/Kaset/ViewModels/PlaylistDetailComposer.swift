@@ -24,7 +24,7 @@ enum PlaylistDetailComposer {
         var playlist = loaded
         playlist.title = loaded.title == "Unknown Playlist" ? original.title : loaded.title
         playlist.description = loaded.description ?? original.description
-        playlist.author = loaded.author ?? Self.fallbackAuthor(original.author)
+        playlist.author = loaded.author ?? original.author
         playlist.canDelete = loaded.canDelete || original.canDelete
         return playlist
     }
@@ -37,22 +37,6 @@ enum PlaylistDetailComposer {
         album.kind = loaded.kind ?? original.kind
         album.libraryTargetId = loaded.libraryTargetId ?? original.libraryTargetId
         return album
-    }
-
-    private static func fallbackAuthor(_ author: Artist?) -> Artist? {
-        guard let author else { return nil }
-        if author.hasNavigableId {
-            return author
-        }
-        return ParsingHelpers.normalizedLegacyPlaylistAuthorName(author.name).map {
-            Artist(
-                id: author.id,
-                name: $0,
-                thumbnailURL: author.thumbnailURL,
-                subtitle: author.subtitle,
-                profileKind: author.profileKind
-            )
-        }
     }
 
     static func uniqueByVideoId(_ tracks: [Song]) -> [Song] {

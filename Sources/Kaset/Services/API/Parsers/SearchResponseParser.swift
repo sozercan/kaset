@@ -188,8 +188,8 @@ enum SearchResponseParser {
             let artist = Artist(id: id, name: title, thumbnailURL: thumbnailURL, subtitle: subtitle, profileKind: isProfile ? .profile : .artist)
             return isProfile ? .profile(artist) : .artist(artist)
         case let .playlist(id):
-            let author = MusicItemParser.firstNavigableArtist(Self.metadataRuns(renderer))
-                ?? Self.creator(renderer).map { Artist.inline(name: $0, namespace: "playlist-author") }
+            let author = MusicItemParser.firstLinkedCredit(Self.metadataRuns(renderer))
+                ?? Self.creator(renderer).map(Credit.text)
             let subtitle = renderer["flexColumns"].exists ? renderer.flexSubtitle : renderer["subtitle"].nonEmptyText
             let count = subtitle.flatMap(ParsingHelpers.extractSongCount)
             return .playlist(Playlist(id: id, title: title, description: nil, thumbnailURL: thumbnailURL, trackCount: count, author: author))
@@ -219,17 +219,17 @@ enum SearchResponseParser {
         )
     }
 
-    private static func artists(_ renderer: JSON, plainTextFallback: Bool) -> [Artist] {
+    private static func artists(_ renderer: JSON, plainTextFallback: Bool) -> [Credit] {
         let flexArtists = renderer["flexColumns"].exists ? MusicItemParser.flexArtists(renderer).filter {
-            $0.hasNavigableId || SearchContentKind(label: $0.name) == nil
+            $0.linkID != nil || SearchContentKind(label: $0.name) == nil
         } : []
         guard flexArtists.isEmpty else { return flexArtists }
-        let linked = Self.metadataRuns(renderer).compactMap { run -> Artist? in
+        let linked = Self.metadataRuns(renderer).compactMap { run -> Credit? in
             guard let name = run.trimmedText, !name.isEmpty else { return nil }
-            return Self.unwrap(run["navigationEndpoint"])?["browseEndpoint"].artist(named: name)
+            return Self.unwrap(run["navigationEndpoint"])?["browseEndpoint"].credit(named: name)
         }
         guard linked.isEmpty, plainTextFallback else { return linked }
-        return Self.creator(renderer).map { [Artist.inline(name: $0, namespace: "search-artist")] } ?? []
+        return Self.creator(renderer).map { [.text($0)] } ?? []
     }
 
     private static func episode(_ renderer: JSON, title: String, videoId: String) -> PodcastEpisode {

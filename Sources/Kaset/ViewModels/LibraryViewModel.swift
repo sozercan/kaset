@@ -12,7 +12,7 @@ final class LibraryViewModel {
     private var content: Content?
     private var playlistOverlay = OptimisticOverlay<Playlist> { [$0.id.rawValue] }
     private var albumOverlay = OptimisticOverlay<Album>(identity: LibraryContentIdentity.albumKeys)
-    private var artistOverlay = OptimisticOverlay<Artist> { [LibraryContentIdentity.artistKey(for: $0.id)] }
+    private var artistOverlay = OptimisticOverlay<Artist> { [$0.id.rawValue] }
     private var podcastOverlay = OptimisticOverlay<PodcastShow> { [$0.id] }
     @ObservationIgnored private var loadTask: Task<Void, Never>?
 
@@ -70,9 +70,8 @@ final class LibraryViewModel {
         return self.albums.contains { !LibraryContentIdentity.albumKeys(for: $0).isDisjoint(with: keys) }
     }
 
-    func isInLibrary(artistId: String) -> Bool {
-        let key = LibraryContentIdentity.artistKey(for: artistId)
-        return self.artists.contains { LibraryContentIdentity.artistKey(for: $0.id) == key }
+    func isInLibrary(artistId: ChannelID) -> Bool {
+        self.artists.contains { $0.id == artistId }
     }
 
     func isInLibrary(podcastId: String) -> Bool {
@@ -99,16 +98,16 @@ final class LibraryViewModel {
         self.albumOverlay.remove(Set([albumId.rawValue, targetPlaylistId?.rawValue].compactMap(\.self)))
     }
 
-    func addToLibrary(artist: Artist, libraryArtistId: String? = nil) {
-        self.artistOverlay.add(LibraryContentIdentity.canonicalArtist(artist, libraryArtistID: libraryArtistId))
+    func addToLibrary(artist: Artist) {
+        self.artistOverlay.add(artist)
     }
 
-    func removeFromLibrary(artistId: String) {
-        self.artistOverlay.remove([LibraryContentIdentity.artistKey(for: artistId)])
+    func removeFromLibrary(artistId: ChannelID) {
+        self.artistOverlay.remove([artistId.rawValue])
     }
 
-    func discardOptimisticArtist(artistId: String) {
-        self.artistOverlay.discard([LibraryContentIdentity.artistKey(for: artistId)])
+    func discardOptimisticArtist(artistId: ChannelID) {
+        self.artistOverlay.discard([artistId.rawValue])
     }
 
     func addToLibrary(podcast: PodcastShow) {

@@ -57,7 +57,7 @@ struct HomeItemCard {
     var text: HomeItemCardArt.Text {
         HomeItemCardArt.Text(
             title: self.item.title,
-            subtitle: self.item.homeCardSubtitle ?? "",
+            subtitle: self.item.subtitle ?? "",
             isExplicit: self.isExplicit,
             width: self.width,
             isRightToLeft: self.isRightToLeft,
@@ -68,7 +68,7 @@ struct HomeItemCard {
 
     var accessibilityLabel: String {
         let base = self.rank.map { String(localized: "Number \($0), \(self.item.title)") } ?? self.item.title
-        let parts = [base, self.item.homeCardSubtitle ?? "", self.isExplicit ? String(localized: "Explicit") : ""]
+        let parts = [base, self.item.subtitle ?? "", self.isExplicit ? String(localized: "Explicit") : ""]
         return parts.filter { !$0.isEmpty }.joined(separator: ", ")
     }
 

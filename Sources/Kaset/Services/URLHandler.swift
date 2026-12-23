@@ -5,7 +5,7 @@ enum URLHandler {
         case song(videoId: String)
         case playlist(id: PlaylistID)
         case album(id: AlbumID)
-        case artist(id: String)
+        case artist(id: ChannelID)
         case youtubeVideo(videoId: String, startAt: Double? = nil)
     }
 
@@ -33,7 +33,7 @@ enum URLHandler {
         case "play": return query["v"].map { .song(videoId: $0) }
         case "playlist": return query["list"].map { .playlist(id: PlaylistID($0)) }
         case "album": return query["id"].map { .album(id: AlbumID($0)) }
-        case "artist": return query["id"].map { .artist(id: $0) }
+        case "artist": return query["id"].map { .artist(id: ChannelID($0)) }
         default: return nil
         }
     }
@@ -48,7 +48,7 @@ enum URLHandler {
             return albumID.audioPlaylistID == nil ? .playlist(id: PlaylistID(listId)) : .album(id: albumID)
         }
         if let channelId = self.suffix(of: path, after: "/channel/") {
-            return .artist(id: channelId)
+            return .artist(id: ChannelID(channelId))
         }
         switch self.suffix(of: path, after: "/browse/").flatMap({ BrowseTarget(browseId: $0) }) {
         case let .playlist(id): return .playlist(id: id)

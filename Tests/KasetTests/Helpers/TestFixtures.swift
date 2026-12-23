@@ -26,13 +26,13 @@ enum TestFixtures {
         id: String = "test-video-id",
         title: String = "Test Song",
         artistName: String = "Test Artist",
-        artistId: String = "UC123",
+        artistId: ChannelID = "UC123",
         duration: TimeInterval? = 180
     ) -> Song {
         Song(
             id: id,
             title: title,
-            artists: [Artist(id: artistId, name: artistName)],
+            artists: [.artist(Artist(id: artistId, name: artistName))],
             album: nil,
             duration: duration,
             thumbnailURL: URL(string: "https://example.com/thumb.jpg"),
@@ -61,7 +61,7 @@ enum TestFixtures {
         Album(
             id: id,
             title: title,
-            artists: artistName.isEmpty ? [] : [Artist(id: "UC123", name: artistName)],
+            artists: artistName.isEmpty ? [] : [.artist(Artist(id: "UC123", name: artistName))],
             thumbnailURL: URL(string: "https://example.com/album.jpg"),
             year: year,
             trackCount: 12,
@@ -70,7 +70,7 @@ enum TestFixtures {
     }
 
     static func makeArtist(
-        id: String = "UC123",
+        id: ChannelID = "UC123",
         name: String = "Test Artist",
         profileKind: ArtistProfileKind = .unknown
     ) -> Artist {
@@ -85,7 +85,7 @@ enum TestFixtures {
     static func makePlaylist(
         id: PlaylistID = "VL-test-playlist",
         title: String = "Test Playlist",
-        author: Artist? = Artist.inline(name: "Test User", namespace: "playlist-author"),
+        author: Credit? = .text("Test User"),
         canDelete: Bool = false
     ) -> Playlist {
         Playlist(
@@ -122,10 +122,10 @@ enum TestFixtures {
     ) -> ArtistDetail {
         let a = artist ?? self.makeArtist()
         let playlists = (0 ..< playlistCount).map { index in
-            self.makePlaylist(id: "VL-artist-\(index)", title: "Artist Playlist \(index)", author: Artist.inline(name: a.name, namespace: "playlist-author"))
+            self.makePlaylist(id: "VL-artist-\(index)", title: "Artist Playlist \(index)", author: .text(a.name))
         }
         let featuredOnSectionPlaylists = (0 ..< featuredOnPlaylistCount).map { index in
-            self.makePlaylist(id: "VL-featured-\(index)", title: "Featured Playlist \(index)", author: Artist.inline(name: "Various Artists", namespace: "playlist-author"))
+            self.makePlaylist(id: "VL-featured-\(index)", title: "Featured Playlist \(index)", author: .text("Various Artists"))
         }
         let albums = (0 ..< albumCount).map { index in
             self.makeAlbum(id: "MPRE-\(index)", title: "Album \(index)")

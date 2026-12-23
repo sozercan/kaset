@@ -4,7 +4,7 @@ import Foundation
 struct Song: Identifiable, Codable, Hashable {
     let id: String
     var title: String
-    var artists: [Artist]
+    var artists: [Credit]
     var album: Album?
     var duration: TimeInterval?
     var thumbnailURL: URL?
@@ -40,7 +40,7 @@ struct Song: Identifiable, Codable, Hashable {
         (self.musicVideoType?.hasVideoContent ?? (self.videoAvailability == .available)) || self.videoCounterpartId != nil
     }
 
-    func replacingDisplayMetadata(title: String, artists: [Artist], thumbnailURL: URL?) -> Song {
+    func replacingDisplayMetadata(title: String, artists: [Credit], thumbnailURL: URL?) -> Song {
         var song = self
         song.title = title
         song.artists = artists
@@ -49,7 +49,7 @@ struct Song: Identifiable, Codable, Hashable {
     }
 
     var artistsDisplay: String {
-        self.artists.map(\.name).joined(separator: ", ")
+        self.artists.displayText
     }
 
     var durationDisplay: String {
@@ -80,7 +80,7 @@ extension Song {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.id = try container.decode(String.self, forKey: .id)
         self.title = try container.decode(String.self, forKey: .title)
-        self.artists = try container.decode([Artist].self, forKey: .artists)
+        self.artists = try container.decode([Credit].self, forKey: .artists)
         self.album = try container.decodeIfPresent(Album.self, forKey: .album).flatMap { $0.id.isBrowsable ? $0 : nil }
         self.duration = try container.decodeIfPresent(TimeInterval.self, forKey: .duration)
         self.thumbnailURL = try container.decodeIfPresent(URL.self, forKey: .thumbnailURL)

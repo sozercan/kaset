@@ -265,6 +265,6 @@ struct CommandExecutorTests {
     }
 
     private static func song(_ title: String, _ videoId: String, artist: String = "Artist") -> Song {
-        Song(id: videoId, title: title, artists: [Artist(id: "artist-\(videoId)", name: artist)], videoId: videoId)
+        Song(id: videoId, title: title, artists: [.text(artist)], videoId: videoId)
     }
 }

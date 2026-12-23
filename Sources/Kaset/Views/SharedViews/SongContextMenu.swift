@@ -86,16 +86,16 @@ struct SongContextMenu: View {
 
     @ViewBuilder
     private var goToItems: some View {
-        let artist = self.showsGoToArtist ? self.song.artists.first(where: \.hasNavigableId) : nil
+        let artist = self.showsGoToArtist ? self.song.artists.linked : nil
         let album = self.showsGoToAlbum ? self.song.linkedAlbum : nil
         if artist != nil || album != nil {
             Divider()
         }
-        if let artist {
+        if let artist, let destination = artist.destination {
             ContextMenuNavigationButton(
-                value: .artist(artist),
-                title: String(localized: "Go to Artist"),
-                systemImage: "person",
+                value: destination,
+                title: artist.artist == nil ? String(localized: "View Podcast") : String(localized: "Go to Artist"),
+                systemImage: artist.artist == nil ? "mic.fill" : "person",
                 navigate: self.navigate
             )
         }

@@ -1,7 +1,7 @@
 import Foundation
 
 struct TopSongsDestination: Hashable {
-    let artistId: String
+    let artistId: ChannelID
     let artistName: String
     let title: String
     let songs: [Song]
@@ -9,7 +9,7 @@ struct TopSongsDestination: Hashable {
     let songsParams: String?
 
     init(
-        artistId: String,
+        artistId: ChannelID,
         artistName: String,
         title: String = String(localized: "Top songs"),
         songs: [Song],

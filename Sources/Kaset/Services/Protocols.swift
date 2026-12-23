@@ -35,7 +35,7 @@ protocol YTMusicClientProtocol: Sendable {
     func getCollection(_ id: TrackCollectionID) async throws -> TrackCollectionResponse
     func getPlaylistAllTracks(playlistId: PlaylistID) async throws -> [Song]
     func getPlaylistContinuation(token: String, requiresAuth: Bool) async throws -> PlaylistContinuationResponse
-    func getArtist(id: String) async throws -> ArtistDetail
+    func getArtist(id: ChannelID) async throws -> ArtistDetail
     func getArtistSongs(browseId: String, params: String?) async throws -> [Song]
     func getArtistDiscography(browseId: String, params: String?) async throws -> [Album]
     func getArtistEpisodesList(browseId: String, params: String?) async throws -> [ArtistEpisode]
@@ -50,8 +50,8 @@ protocol YTMusicClientProtocol: Sendable {
     func createPlaylist(title: String, description: String?, privacyStatus: PlaylistPrivacyStatus, videoIds: [String]) async throws -> PlaylistID
     func subscribeToPodcast(showId: String) async throws
     func unsubscribeFromPodcast(showId: String) async throws
-    func subscribeToArtist(channelId: String) async throws
-    func unsubscribeFromArtist(channelId: String) async throws
+    func subscribeToArtist(channelId: ChannelID) async throws
+    func unsubscribeFromArtist(channelId: ChannelID) async throws
     func getLyrics(videoId: String) async throws -> Lyrics
     func getTimedLyrics(videoId: String) async throws -> LyricResult
     func getSong(videoId: String) async throws -> Song

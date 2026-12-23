@@ -20,29 +20,11 @@ struct LibraryContentIdentityTests {
         #expect(playlists.first?.title == "Canonical")
     }
 
-    @Test("Artist keys collapse library browse IDs to public channel IDs")
-    func artistKeyCollapsesLibraryBrowseIDs() {
-        #expect(LibraryContentIdentity.artistKey(for: "MPLAUC-channel-1") == "UC-channel-1")
-        #expect(LibraryContentIdentity.artistKey(for: "UC-channel-1") == "UC-channel-1")
-    }
-
-    @Test("Canonical artist preserves metadata when rewriting ID")
-    func canonicalArtistPreservesMetadata() {
-        let artist = Artist(
-            id: "MPLAUC-channel-1",
-            name: "Artist 1",
-            thumbnailURL: URL(string: "https://example.com/thumb.jpg"),
-            subtitle: "1.2M subscribers",
-            profileKind: .profile
-        )
-
-        let canonicalArtist = LibraryContentIdentity.canonicalArtist(artist)
-
-        #expect(canonicalArtist.id == "UC-channel-1")
-        #expect(canonicalArtist.name == "Artist 1")
-        #expect(canonicalArtist.thumbnailURL == artist.thumbnailURL)
-        #expect(canonicalArtist.subtitle == "1.2M subscribers")
-        #expect(canonicalArtist.profileKind == .profile)
+    @Test("Library artist IDs are the channel's ID")
+    func libraryArtistIDsAreChannelIDs() {
+        let artist = Artist(id: "MPLAUC-channel-1", name: "Artist 1")
+        #expect(artist.id == "UC-channel-1")
+        #expect(artist.id.rawValue == "UC-channel-1")
     }
 
     @Test("Artist de-duplication canonicalizes equivalent IDs and keeps first metadata")

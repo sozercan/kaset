@@ -163,20 +163,16 @@ enum LibraryContentParser {
 
     private static func album(id: AlbumID, title: String, runs: [JSON], renderer: JSON) -> Album {
         let texts = runs.compactMap(\.trimmedText).filter { !$0.isEmpty && !["•", "&", ","].contains($0) }
-        var seen = Set<String>()
-        let linked = runs.compactMap { run -> Artist? in
-            let endpoint = run.browseEndpoint
-            guard let name = run.trimmedText, !["", "•", "&", ","].contains(name),
-                  let artistId = endpoint["browseId"].string, Artist.isNavigableId(artistId), seen.insert(artistId).inserted
-            else { return nil }
-            return Artist(id: artistId, name: name, profileKind: Artist.profileKind(forPageType: endpoint.pageType))
-        }
+        let linked = runs.compactMap { run -> Credit? in
+            guard let name = run.trimmedText, !["", "•", "&", ","].contains(name) else { return nil }
+            return run.browseEndpoint.credit(named: name)
+        }.unique
         let year = texts.first(where: ParsingHelpers.isYear)
         let fallback = texts.last { $0 != year && Album.Kind(label: $0) == nil }
         return Album(
             id: id,
             title: title,
-            artists: linked.isEmpty ? fallback.map { [Artist.inline(name: $0, namespace: "library-album-artist")] } ?? [] : linked,
+            artists: linked.isEmpty ? fallback.map { [.text($0)] } ?? [] : linked,
             thumbnailURL: renderer.thumbnailURL,
             year: year,
             trackCount: nil,

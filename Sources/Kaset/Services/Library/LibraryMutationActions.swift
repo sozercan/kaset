@@ -131,14 +131,14 @@ enum LibraryMutationActions {
     static func setArtist(
         _ artist: Artist,
         subscribed: Bool,
-        channelId: String,
+        channelId: ChannelID,
         client: any YTMusicClientProtocol
     ) async throws {
         let aliases = [channelId, artist.id]
-        try await self.mutate(key: LibraryContentIdentity.artistKey(for: channelId)) {
+        try await self.mutate(key: channelId.rawValue) {
             LibraryMutationBroadcaster.shared.update { model in
                 if subscribed {
-                    model.addToLibrary(artist: artist, libraryArtistId: artist.hasNavigableId ? artist.id : channelId)
+                    model.addToLibrary(artist: artist)
                 } else {
                     aliases.forEach { model.removeFromLibrary(artistId: $0) }
                 }

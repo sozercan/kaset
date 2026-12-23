@@ -27,7 +27,7 @@ struct ArtistDetailView: View {
         .navigationTitle(self.artist.name)
         .toolbarBackgroundVisibility(.hidden, for: .automatic)
         .playerBarInset(hiddenOn: self.viewModel.loadingState)
-        .environment(\.playerBarCurrentArtistID, self.artist.id)
+        .environment(\.playerBarCurrentCreditID, self.artist.id.rawValue)
         .task {
             if self.viewModel.loadingState == .idle {
                 await self.viewModel.load()

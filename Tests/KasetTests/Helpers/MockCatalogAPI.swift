@@ -34,9 +34,9 @@ final class MockCatalogAPI {
     var getSearchContinuationTokens: [String] = []
     var searchSuggestions: [SearchSuggestion] = []
     var getSearchSuggestionsQueries: [String] = []
-    var artistDetails: [String: ArtistDetail] = [:]
+    var artistDetails: [ChannelID: ArtistDetail] = [:]
     var artistSongs: [String: [Song]] = [:]
-    var getArtistIds: [String] = []
+    var getArtistIds: [ChannelID] = []
     var getArtistSongsBrowseIds: [String] = []
     var resetSessionStateForAccountSwitchCallCount = 0
 
@@ -123,7 +123,7 @@ final class MockCatalogAPI {
         return self.searchSuggestions
     }
 
-    func getArtist(id: String) throws -> ArtistDetail {
+    func getArtist(id: ChannelID) throws -> ArtistDetail {
         self.getArtistIds.append(id)
         try self.failure.check()
         guard let detail = self.artistDetails[id] else {

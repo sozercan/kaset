@@ -20,7 +20,7 @@ enum MusicItemParser {
         )
     }
 
-    static func browseItem(_ endpoint: JSON, title: String, renderer: JSON, artists: [Artist]) -> HomeSectionItem? {
+    static func browseItem(_ endpoint: JSON, title: String, renderer: JSON, artists: [Credit]) -> HomeSectionItem? {
         let thumbnailURL = renderer.thumbnailURL
         switch endpoint.browseTarget {
         case let .album(id):
@@ -64,33 +64,31 @@ enum MusicItemParser {
         )
     }
 
-    static func bylineArtists(_ panel: JSON) -> [Artist] {
-        var artists: [Artist] = []
+    static func bylineArtists(_ panel: JSON) -> [Credit] {
+        var artists: [Credit] = []
         for run in panel["longBylineText", "runs"].array {
             guard let text = run["text"].string else { continue }
             if text == " • " || text == " · " {
                 break
             }
             guard text != " & ", text != ", " else { continue }
-            let id = run["navigationEndpoint", "browseEndpoint", "browseId"].string
-                ?? ParsingHelpers.stableId(title: "artist", components: text)
-            artists.append(Artist(id: id, name: text))
+            artists.append(run["navigationEndpoint", "browseEndpoint"].credit(named: text) ?? .text(text))
         }
         return artists
     }
 
-    static func subtitleArtists(_ renderer: JSON) -> [Artist] {
+    static func subtitleArtists(_ renderer: JSON) -> [Credit] {
         let fields = renderer["subtitle", "runs"].array.split { ["•", "·"].contains($0.trimmedText) }
         let parsed = fields.map { field in
-            field.reduce(into: (artists: [Artist](), linked: false)) { result, run in
+            field.reduce(into: (artists: [Credit](), linked: false)) { result, run in
                 guard let name = run.trimmedText, !name.isEmpty, !ParsingHelpers.isArtistSeparator(name) else { return }
                 let endpoint = run["navigationEndpoint", "browseEndpoint"]
                 if endpoint.exists {
-                    guard let artist = endpoint.artist(named: name) else { return }
+                    guard let artist = endpoint.credit(named: name) else { return }
                     result.artists.append(artist)
                     result.linked = true
                 } else if !run["navigationEndpoint"].exists, !ParsingHelpers.isMetadataText(name) {
-                    result.artists.append(Artist(id: ParsingHelpers.stableId(title: "artist", components: name), name: name))
+                    result.artists.append(.text(name))
                 }
             }
         }
@@ -98,20 +96,19 @@ enum MusicItemParser {
         return linked.isEmpty ? parsed.first { !$0.artists.isEmpty }?.artists ?? [] : linked
     }
 
-    static func flexArtists(_ renderer: JSON) -> [Artist] {
-        var artists: [Artist] = []
+    static func flexArtists(_ renderer: JSON) -> [Credit] {
+        var artists: [Credit] = []
         var fallbackName: String?
         for run in renderer.flexRuns(1) {
             guard let name = run.trimmedText, !name.isEmpty, !ParsingHelpers.isArtistSeparator(name) else { continue }
-            let endpoint = run["navigationEndpoint", "browseEndpoint"]
-            if let id = endpoint["browseId"].string, Artist.isNavigableId(id) {
-                artists.append(Artist(id: id, name: name, profileKind: Artist.profileKind(forPageType: endpoint.pageType)))
+            if let credit = run["navigationEndpoint", "browseEndpoint"].credit(named: name) {
+                artists.append(credit)
             } else if fallbackName == nil, !run["navigationEndpoint"].exists, !ParsingHelpers.isMetadataText(name) {
                 fallbackName = name
             }
         }
         guard artists.isEmpty, let fallbackName else { return artists }
-        return [Artist(id: ParsingHelpers.stableId(title: "upload-artist", components: fallbackName), name: fallbackName)]
+        return [.text(fallbackName)]
     }
 
     static func flexAlbum(_ renderer: JSON) -> Album? {
@@ -142,21 +139,21 @@ enum MusicItemParser {
         return flexDuration ?? label.flatMap(ParsingHelpers.accessibilityDuration)
     }
 
-    static func firstNavigableArtist(_ runs: [JSON]) -> Artist? {
-        runs.lazy.compactMap { run -> Artist? in
+    static func firstLinkedCredit(_ runs: [JSON]) -> Credit? {
+        runs.lazy.compactMap { run -> Credit? in
             guard let name = run.trimmedText, !name.isEmpty, name != "•" else { return nil }
-            return run["navigationEndpoint", "browseEndpoint"].artist(named: name)
+            return run["navigationEndpoint", "browseEndpoint"].credit(named: name)
         }.first
     }
 
-    static func playlistAuthor(_ renderer: JSON) -> Artist? {
+    static func playlistAuthor(_ renderer: JSON) -> Credit? {
         let subtitle = renderer["subtitle", "runs"]
         return Self.playlistAuthor(runs: subtitle.exists ? subtitle.array : renderer.flexRuns(1))
     }
 
-    static func playlistAuthor(runs: [JSON]) -> Artist? {
-        if let artist = firstNavigableArtist(runs) {
-            return artist
+    static func playlistAuthor(runs: [JSON]) -> Credit? {
+        if let credit = firstLinkedCredit(runs) {
+            return credit
         }
         let isSeparator: (JSON) -> Bool = { ["•", "·"].contains($0.trimmedText) }
         guard runs.contains(where: isSeparator) else {
@@ -168,16 +165,16 @@ enum MusicItemParser {
             .first
     }
 
-    static func playlistAuthor(text: String) -> Artist? {
-        ParsingHelpers.normalizedLegacyPlaylistAuthorName(text).map { Artist.inline(name: $0, namespace: "playlist-author") }
+    static func playlistAuthor(text: String) -> Credit? {
+        ParsingHelpers.normalizedLegacyPlaylistAuthorName(text).map(Credit.text)
     }
 
-    static func facepileArtist(_ renderer: JSON) -> Artist? {
+    static func facepileCredit(_ renderer: JSON) -> Credit? {
         let stack = renderer["facepile", "avatarStackViewModel"]
         guard let name = stack["text", "content"].string?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else {
             return nil
         }
-        return stack["rendererContext", "commandContext", "onTap", "innertubeCommand", "browseEndpoint"].artist(named: name)
+        return stack["rendererContext", "commandContext", "onTap", "innertubeCommand", "browseEndpoint"].credit(named: name) ?? .text(name)
     }
 
     static func song(_ song: Song, duration: TimeInterval) -> Song {

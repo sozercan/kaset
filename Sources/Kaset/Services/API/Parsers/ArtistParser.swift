@@ -1,7 +1,7 @@
 import Foundation
 
 enum ArtistParser {
-    static func parseArtistDetail(_ json: JSON, artistId: String) -> ArtistDetail {
+    static func parseArtistDetail(_ json: JSON, artistId: ChannelID) -> ArtistDetail {
         let sections = json.sectionList
         let shelves = sections.map { $0["musicShelfRenderer"] }.filter { $0["contents"].exists }
         let header = Self.header(json, artistId: artistId)
@@ -88,7 +88,7 @@ enum ArtistParser {
         case ("MUSIC_PAGE_TYPE_ARTIST", .episodes):
             return .artistEpisodes(seeAll)
         case ("MUSIC_PAGE_TYPE_PLAYLIST", _):
-            return .playlist(Playlist(id: PlaylistID(browseId), title: section.title, description: nil, thumbnailURL: nil, trackCount: nil, author: artist))
+            return .playlist(Playlist(id: PlaylistID(browseId), title: section.title, description: nil, thumbnailURL: nil, trackCount: nil, author: .artist(artist)))
         default:
             return nil
         }
@@ -155,7 +155,7 @@ enum ArtistParser {
         )
     }
 
-    private static func header(_ json: JSON, artistId: String) -> ArtistHeader {
+    private static func header(_ json: JSON, artistId: ChannelID) -> ArtistHeader {
         let immersive = json["header", "musicImmersiveHeaderRenderer"]
         let visual = immersive["title"].firstRunText == nil ? json["header", "musicVisualHeaderRenderer"] : .null
         return ArtistHeader(renderers: [visual, immersive].filter(\.exists), json: json, artistId: artistId)

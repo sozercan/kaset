@@ -68,3 +68,15 @@ struct AlbumID: MusicID {
         self.audioPlaylistID?.browseID ?? self.rawValue
     }
 }
+
+struct ChannelID: MusicID {
+    let rawValue: String
+
+    init(_ id: String) {
+        self.rawValue = id.hasPrefix("MPLAUC") ? String(id.dropFirst("MPLA".count)) : id
+    }
+
+    var isChannel: Bool {
+        self.rawValue.hasPrefix("UC")
+    }
+}

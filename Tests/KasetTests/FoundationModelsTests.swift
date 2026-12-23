@@ -26,7 +26,7 @@ struct FoundationModelsTests {
     @Test("Queue track lines keep the current song inside the visible window")
     func queueTrackLines() {
         guard #available(macOS 26.0, *) else { return }
-        let songs = (1 ... 10).map { Song(id: "v\($0)", title: "Song \($0)", artists: [Artist(id: "a\($0)", name: "Artist \($0)")], videoId: "v\($0)") }
+        let songs = (1 ... 10).map { Song(id: "v\($0)", title: "Song \($0)", artists: [.text("Artist \($0)")], videoId: "v\($0)") }
 
         let lines = CommandBarPrompts.queueTrackLines(from: songs, currentIndex: 7, isPlaying: true, limit: 5)
 
@@ -48,7 +48,7 @@ struct FoundationModelsTests {
             trackList: "", totalTracks: 10, shownTracks: 0, request: "Remove duplicates", version: .optimized26_4AndLater
         )
         let line = FoundationModelsPromptLibrary.playlistTrackLines(
-            from: [Song(id: "v1", title: String(repeating: "T", count: 60), artists: [Artist(id: "a", name: "A")], videoId: "v1")], limit: 1
+            from: [Song(id: "v1", title: String(repeating: "T", count: 60), artists: [.text("A")], videoId: "v1")], limit: 1
         )
 
         #expect(command.count < CommandBarPrompts.commandBarInstructions(version: .legacy26_0To26_3).count)
