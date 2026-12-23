@@ -181,6 +181,20 @@ struct NativeAirPlayTests {
         #expect((self.player.webSync.pendingAirPlayPicker == nil) == playsLocally)
     }
 
+    @Test("Pausing while the web picker is open keeps the song paused")
+    func pauseDuringPicker() async throws {
+        defer { self.harness.tearDown(removing: self.url) }
+        await self.player.play(videoId: "a")
+        try #require(await eventually(timeout: .seconds(5)) { self.player.isPlaying })
+        try self.connect()
+        self.player.transport.fallbackToWeb(.stalled)
+        self.harness.confirm(playing: false)
+        await self.player.pause()
+        self.player.webSync.handle(.airPlay(isConnected: true))
+        #expect(!self.player.binding.wantsPlayback)
+        #expect(!self.harness.web.calls.contains(.play))
+    }
+
     @Test("Losing a web speaker does not count as choosing the Mac")
     func webSpeakerLost() async throws {
         defer { self.harness.tearDown(removing: self.url) }
@@ -201,11 +215,13 @@ struct NativeAirPlayTests {
     @Test("Connecting during a crossfade ends it and restores the volume")
     func connectMidFade() async throws {
         defer { self.harness.tearDown(removing: self.url) }
+        self.player.volume = 0.5
         await self.player.playQueue(PlayerHarness.songs("a", "b"), startingAt: 0)
         try #require(await eventually(timeout: .seconds(5)) { self.player.nativeAudio?.prepared?.status == .readyToPlay })
         await self.player.seek(to: 7.5)
         try #require(await eventually(timeout: .seconds(5)) { self.player.nativeAudio?.prepared?.isFading == true })
         let incoming = try #require(self.player.nativeAudio?.prepared?.incoming)
+        try #require(await eventually(timeout: .seconds(3)) { (self.player.nativeAudio?.engine.volume ?? 1) < 0.45 })
         try self.connect()
         #expect(incoming.items().isEmpty)
         #expect(self.player.currentTrack?.videoId == "a")

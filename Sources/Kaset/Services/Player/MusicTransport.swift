@@ -164,6 +164,7 @@ final class MusicTransport {
     func pause() {
         let player = self.player
         self.playNextIntent = nil
+        player.nativeAirPlay.resumesOnWebRoute = false
         player.binding = player.binding.settingPlayback(false)
         if player.state != .ended, player.state != .idle {
             player.state = .paused
