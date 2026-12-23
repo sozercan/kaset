@@ -73,6 +73,14 @@ struct YouTubeLocalizedFactsTests {
         ], channelId: "UC1"))
         #expect(channel.channel.subscriberCountText == "2,69 Mio. Abonnenten")
 
+        let topic = try #require(YouTubeFeedParser.channel([
+            "metadata": ["channelMetadataRenderer": ["title": "音楽", "externalId": "UC2"]],
+            "header": ["carouselHeaderRenderer": ["contents": [["topicChannelDetailsRenderer": [
+                "subscribeButton": ["subscribeButtonRenderer": ["subscriberCountText": ["simpleText": "チャンネル登録者数 1.28億人"]]],
+            ]]]]],
+        ], channelId: "UC2"))
+        #expect(topic.channel.subscriberCountText == "チャンネル登録者数 1.28億人")
+
         let playlist = YouTubeFeedParser.playlist(
             ["header": ["playlistHeaderRenderer": ["numVideosText": ["runs": [["text": "124"], ["text": " 本の動画"]]]]]], reference: .list(id: "PL1")
         )

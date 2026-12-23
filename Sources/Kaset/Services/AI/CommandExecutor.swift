@@ -147,7 +147,7 @@ struct CommandExecutor {
         guard self.isCurrent(ownership) else { return .ignored }
         guard !songs.isEmpty else { return .failed(String(localized: "Couldn't load your liked songs")) }
         await self.playerService.playQueue(songs.shuffled(), startingAt: 0, deferringSmartShuffleFill: false, intent: intent)
-        return self.isCurrent(ownership) ? .done("Shuffling your liked songs") : .ignored
+        return self.isCurrent(ownership) ? .done(String(localized: "Shuffling your liked songs")) : .ignored
     }
 
     private func likedSongs() async -> [Song] {

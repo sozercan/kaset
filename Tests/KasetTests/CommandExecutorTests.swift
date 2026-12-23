@@ -119,7 +119,7 @@ struct CommandExecutorTests {
 
         let outcome = await executor.execute(.shuffleLikedSongs, reservation: player.reserveMusicPlaybackIntent())
 
-        #expect(outcome == .done("Shuffling your liked songs"))
+        #expect(outcome == .done(String(localized: "Shuffling your liked songs")))
         #expect(Set(player.queue.map(\.videoId)) == ["song-1", "song-2", "song-3"])
         #expect(!player.shuffleEnabled)
     }

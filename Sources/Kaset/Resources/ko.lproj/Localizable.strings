@@ -765,3 +765,4 @@
 "Unknown Playlist" = "알 수 없는 플레이리스트";
 "Featured" = "추천";
 "Couldn't load your liked songs" = "좋아요 표시한 노래를 불러올 수 없습니다";
+"Shuffling your liked songs" = "좋아요 표시한 노래를 셔플 재생하는 중";

@@ -16,7 +16,7 @@ struct ArtistTopSongsSection: View {
             VStack(spacing: 0) {
                 ForEach(Array(songs.enumerated()), id: \.offset) { index, song in
                     SongListRow(song: song, density: .compact, client: self.viewModel.client) {
-                        self.play(song)
+                        self.play(song, at: index)
                     }
                     if index < songs.count - 1 {
                         ArtworkDivider().padding(.leading, 44)
@@ -49,12 +49,12 @@ struct ArtistTopSongsSection: View {
         }
     }
 
-    private func play(_ song: Song) {
+    private func play(_ song: Song, at index: Int) {
         let intent = self.playerService.beginMusicPlaybackIntent()
         Task {
             let all = await self.viewModel.getAllSongs()
             guard self.playerService.acceptsMusicPlaybackIntent(intent) else { return }
-            let start = all.firstIndex { $0.videoId == song.videoId } ?? 0
+            let start = all[safe: index]?.videoId == song.videoId ? index : all.firstIndex { $0.videoId == song.videoId } ?? 0
             await self.playerService.playQueue(all, startingAt: start, deferringSmartShuffleFill: false, intent: intent)
         }
     }

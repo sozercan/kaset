@@ -114,6 +114,9 @@ enum YouTubeFeedParser {
     }
 
     private static func subscriberCount(_ header: JSON) -> String? {
+        if let count = header.first("subscriberCountText").flatMap(YouTubeItemParser.text) {
+            return count
+        }
         let metadata = header["pageHeaderRenderer"]["content"]["pageHeaderViewModel"]["metadata"]["contentMetadataViewModel"]
         return metadata["metadataRows"].array.last?["metadataParts"].array
             .first { $0["accessibilityLabel"].exists }?["text"]["content"].string
