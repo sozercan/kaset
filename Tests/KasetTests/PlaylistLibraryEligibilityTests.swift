@@ -10,6 +10,7 @@ struct PlaylistLibraryEligibilityTests {
         let playlist = TestFixtures.makePlaylist(id: id)
 
         #expect(playlist.id.isSystemList)
+        #expect(!TrackCollection.playlist(playlist).canChangeLibraryMembership)
     }
 
     @Test("Regular playlists retain library actions", arguments: [
@@ -19,5 +20,13 @@ struct PlaylistLibraryEligibilityTests {
         let playlist = TestFixtures.makePlaylist(id: id)
 
         #expect(!playlist.id.isSystemList)
+        #expect(TrackCollection.playlist(playlist).canChangeLibraryMembership)
+    }
+
+    @Test("Albums need a library target, and uploads never have one")
+    func albumsNeedLibraryTarget() {
+        #expect(TrackCollection.album(TestFixtures.makeAlbum(libraryTargetId: "OLAK-test")).canChangeLibraryMembership)
+        #expect(!TrackCollection.album(TestFixtures.makeAlbum()).canChangeLibraryMembership)
+        #expect(!TrackCollection.uploads(UploadedSongs()).canChangeLibraryMembership)
     }
 }

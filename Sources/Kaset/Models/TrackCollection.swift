@@ -111,6 +111,14 @@ enum TrackCollection: Hashable {
         self.playlist?.canDelete ?? false
     }
 
+    var canChangeLibraryMembership: Bool {
+        switch self {
+        case let .playlist(playlist): !playlist.id.isSystemList
+        case let .album(album): album.libraryTargetId != nil
+        case .uploads: false
+        }
+    }
+
     var requiresPersonalAccountForContinuations: Bool {
         switch self {
         case let .playlist(playlist): playlist.canDelete || playlist.id == .likedMusic

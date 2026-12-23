@@ -102,12 +102,8 @@ struct PlaylistDetailHeader: View {
         }
     }
 
-    private var canToggleLibrary: Bool {
-        switch self.detail.collection {
-        case let .playlist(playlist): !playlist.id.isSystemList
-        case .album: true
-        case .uploads: false
-        }
+    private var showsLibraryButton: Bool {
+        self.detail.collection.album != nil || self.detail.collection.canChangeLibraryMembership
     }
 
     private func actions(showsPlayTitle: Bool, showsTitles: Bool) -> some View {
@@ -153,14 +149,14 @@ struct PlaylistDetailHeader: View {
             ) { self.sidebarPinnedItemsManager?.toggle(item) }
                 .help(isPinned ? String(localized: "Remove from Sidebar") : String(localized: "Add to Sidebar"))
         }
-        if self.canToggleLibrary {
+        if self.showsLibraryButton {
             let isInLibrary = self.isInLibrary
             self.button(
                 isInLibrary ? String(localized: "Added to Library") : String(localized: "Add to Library"),
                 isInLibrary ? "checkmark.circle.fill" : "plus.circle",
                 showsTitle: showsTitles
             ) { self.toggleLibrary(isInLibrary: isInLibrary) }
-                .disabled(self.isUpdatingLibrary || self.detail.collection.album?.libraryTargetId == .some(nil))
+                .disabled(self.isUpdatingLibrary || !self.detail.collection.canChangeLibraryMembership)
         }
     }
 
