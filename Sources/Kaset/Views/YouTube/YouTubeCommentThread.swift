@@ -104,17 +104,11 @@ struct YouTubeCommentThread: View {
         YouTubeCommentRow(
             comment: comment,
             videoDuration: self.videoDuration,
-            isLiked: self.comments.liked.contains(comment.id),
-            isDisliked: self.comments.disliked.contains(comment.id),
+            rating: self.comments.ratings[comment.id],
             isReplying: self.replyTarget?.id == comment.id,
-            onLike: {
+            onRate: { rating in
                 Task {
-                    await self.comments.toggleLike(comment)
-                }
-            },
-            onDislike: {
-                Task {
-                    await self.comments.toggleDislike(comment)
+                    await self.comments.toggleRating(rating, of: comment)
                 }
             },
             onReply: comment.actions.replyParams == nil ? nil : {

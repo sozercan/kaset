@@ -8,6 +8,16 @@ struct YouTubeComment: Identifiable, Hashable {
         var undislike: String?
         var replyParams: String?
         var replyMention: String?
+
+        func command(from current: YouTubeRating?, to requested: YouTubeRating) -> String? {
+            switch (requested, current) {
+            case (.like, _): self.like
+            case (.dislike, _): self.dislike
+            case (.neutral, .like?): self.unlike
+            case (.neutral, .dislike?): self.undislike
+            case (.neutral, _): nil
+            }
+        }
     }
 
     let id: String

@@ -9,8 +9,7 @@ final class YouTubeCommentsModel {
     private(set) var next: String?
     private(set) var createCommentParams: String?
     private(set) var isPosting = false
-    private(set) var liked: Set<String> = []
-    private(set) var disliked: Set<String> = []
+    private(set) var ratings: [String: YouTubeRating] = [:]
     private(set) var replies: [String: [YouTubeComment]] = [:]
     private(set) var loadingReplies: Set<String> = []
     private(set) var postedReplies: [String: [YouTubeComment]] = [:]
@@ -75,26 +74,11 @@ final class YouTubeCommentsModel {
         (self.loadingReplies, self.postingReplyThreads) = ([], [])
     }
 
-    func toggleLike(_ comment: YouTubeComment) async {
-        let isLiked = self.liked.contains(comment.id)
-        guard let action = isLiked ? comment.actions.unlike : comment.actions.like, await self.perform(action) else { return }
-        if isLiked {
-            self.liked.remove(comment.id)
-        } else {
-            self.liked.insert(comment.id)
-            self.disliked.remove(comment.id)
-        }
-    }
-
-    func toggleDislike(_ comment: YouTubeComment) async {
-        let isDisliked = self.disliked.contains(comment.id)
-        guard let action = isDisliked ? comment.actions.undislike : comment.actions.dislike, await self.perform(action) else { return }
-        if isDisliked {
-            self.disliked.remove(comment.id)
-        } else {
-            self.disliked.insert(comment.id)
-            self.liked.remove(comment.id)
-        }
+    func toggleRating(_ rating: YouTubeRating, of comment: YouTubeComment) async {
+        let current = self.ratings[comment.id]
+        let requested = current == rating ? .neutral : rating
+        guard let action = comment.actions.command(from: current, to: requested), await self.perform(action) else { return }
+        self.ratings[comment.id] = requested
     }
 
     func loadReplies(for comment: YouTubeComment) async {

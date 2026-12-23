@@ -399,8 +399,11 @@ the native scrubber is disabled; YouTube Premium accounts see no ads.
 - No auto-advance to the next related video after `VIDEO_ENDED` (YouTube
   autonav is disabled; Kaset shows the ended state — the bar's next
   button advances manually).
-- Initial like state is not parsed (actions are optimistic from
-  `.none`); subscribe state is seeded from watch-next.
+- Like and subscribe state are seeded from watch-next. The like state stays
+  unknown until the watch page has loaded, for example after Next in the
+  pop-out window. Watch Later membership is not in that response, so it is
+  unknown until it is changed in Kaset. Ratings given to comments elsewhere are
+  not read yet.
 - Watch-page DOM selectors (`#movie_player`, autonav toggle) can shift;
   the extraction enforcement loop and `api-explorer --youtube` are the
   debugging tools of choice.

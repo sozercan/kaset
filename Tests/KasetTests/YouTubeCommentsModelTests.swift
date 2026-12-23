@@ -38,14 +38,13 @@ struct YouTubeCommentsModelTests {
         let model = YouTubeCommentsModel(client: self.client)
         let comment = Self.comment("a")
 
-        await model.toggleLike(comment)
-        await model.toggleDislike(comment)
-        #expect(model.liked.isEmpty)
-        #expect(model.disliked == ["a"])
+        await model.toggleRating(.like, of: comment)
+        await model.toggleRating(.dislike, of: comment)
+        #expect(model.ratings == ["a": .dislike])
 
         self.client.errors["commentAction"] = URLError(.timedOut)
-        await model.toggleLike(comment)
-        #expect(model.liked.isEmpty)
+        await model.toggleRating(.like, of: comment)
+        #expect(model.ratings == ["a": .dislike])
     }
 
     @Test("A posted reply shows until the server copy arrives with the thread's replies")

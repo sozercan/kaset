@@ -16,10 +16,15 @@ enum WatchNextParser {
             chapters: self.chapters(json),
             descriptionText: self.description(json["engagementPanels"]) ?? secondaryDescription,
             isSubscribed: secondary["subscribeButton"]["subscribeButtonRenderer"]["subscribed"].bool ?? false,
+            rating: self.rating(primary["videoActions"]),
             commentsContinuation: json.all("itemSectionRenderer")
                 .first { $0["sectionIdentifier"].string == "comment-item-section" }
                 .flatMap { $0.all("continuationCommand").lazy.compactMap { $0["token"].string }.first }
         )
+    }
+
+    private static func rating(_ actions: JSON) -> YouTubeRating? {
+        YouTubeRating(likeStatus: actions.first("likeStatusEntity")?["likeStatus"].string)
     }
 
     static func chapters(_ json: JSON) -> [YouTubeChapter] {

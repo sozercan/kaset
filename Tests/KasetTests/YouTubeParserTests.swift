@@ -88,6 +88,7 @@ struct YouTubeParserTests {
         #expect(related.lengthText == "17:10")
         #expect(data.descriptionText?.hasPrefix("The official video for") == true)
         #expect(data.commentsContinuation != nil)
+        #expect(data.rating == .neutral)
     }
 
     @Test("Descriptions prefer the structured panel, then runs, then secondary info")

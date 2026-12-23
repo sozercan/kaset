@@ -182,19 +182,19 @@ struct YouTubePlayerServiceTests {
     @Test("Ratings and Watch Later go through the client, roll back on failure, and reset per video")
     func ratingsAndWatchLater() async {
         self.playLive("a")
-        await self.sut.options.toggleLike()
+        await self.sut.options.toggleRating(.like)
         await self.sut.options.toggleWatchLater()
         #expect(self.sut.options.rating == .like)
-        #expect(self.sut.options.isInWatchLater)
+        #expect(self.sut.options.watchLater == .saved)
         #expect(self.client.calls == ["rate(a,like)", "watchLater(true,a)"])
 
         self.client.error = URLError(.notConnectedToInternet)
-        await self.sut.options.toggleDislike()
+        await self.sut.options.toggleRating(.dislike)
         #expect(self.sut.options.rating == .like)
 
         self.playLive("b")
-        #expect(self.sut.options.rating == .none)
-        #expect(!self.sut.options.isInWatchLater)
+        #expect(self.sut.options.rating == nil)
+        #expect(self.sut.options.watchLater == nil)
     }
 
     @Test("Chapters keep only the current video's markers")

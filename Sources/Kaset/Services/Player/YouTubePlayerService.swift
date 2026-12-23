@@ -163,6 +163,7 @@ final class YouTubePlayerService {
         guard self.currentVideo != nil else { return }
         if !preservingIntent {
             self.beginIntent()
+            self.options.forgetAccountState()
         }
         self.playback.switchIdentity()
     }

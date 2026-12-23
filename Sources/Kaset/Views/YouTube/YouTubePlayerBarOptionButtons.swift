@@ -69,24 +69,25 @@ struct YouTubePlayerBarOptionButtons: View {
     }
 
     private var watchLaterButton: some View {
-        PlayerBarIconButton(
+        let isSaved = self.youtubePlayer.options.watchLater == .saved
+        return PlayerBarIconButton(
             action: {
                 Task {
                     await self.youtubePlayer.options.toggleWatchLater()
                 }
             },
-            isSelected: self.youtubePlayer.options.isInWatchLater,
+            isSelected: isSaved,
             accessibilityID: AccessibilityID.YouTubeContent.watchLaterButton,
             accessibilityLabel: String(localized: "Add to Watch Later"),
             icon: {
-                Image(systemName: self.youtubePlayer.options.isInWatchLater ? "clock.fill" : "clock")
+                Image(systemName: isSaved ? "clock.fill" : "clock")
                     .font(.system(size: 15, weight: .regular))
                     .frame(width: 16, height: 16)
-                    .foregroundStyle(self.youtubePlayer.options.isInWatchLater ? .artworkAccent : .artwork(.primary, else: .primary))
+                    .foregroundStyle(isSaved ? .artworkAccent : .artwork(.primary, else: .primary))
                     .contentTransition(.symbolEffect(.replace))
             }
         )
-        .symbolEffect(.bounce, value: self.youtubePlayer.options.isInWatchLater)
+        .symbolEffect(.bounce, value: isSaved)
         .disabled(self.youtubePlayer.currentVideo == nil)
     }
 

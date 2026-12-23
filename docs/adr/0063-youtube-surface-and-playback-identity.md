@@ -71,7 +71,7 @@ second description of the surface.
   old page with a play button.
 - A link to the Short that is already playing in the pager stays in the pager instead of opening a
   watch page.
-- Next at the last Short does nothing until the pager loads more.
+- Next at the last Short does nothing.
 
 ### Neutral
 

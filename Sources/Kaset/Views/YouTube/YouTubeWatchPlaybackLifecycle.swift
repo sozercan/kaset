@@ -49,6 +49,7 @@ enum YouTubeWatchPlaybackLifecycle {
         guard let data, player.currentVideo?.videoId == videoId else { return }
         player.playback.learn(from: data)
         player.setUpNext(data.related)
+        player.options.learnRating(data.rating)
         player.options.setChapters(data.chapters)
     }
 }
