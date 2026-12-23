@@ -75,6 +75,7 @@ final class MusicWebSync {
 
     func contentProcessTerminated() {
         guard self.player.nativeAudio == nil else { return }
+        self.player.webAirPlayChanged(isConnected: false)
         self.recoverWebPlayback()
     }
 

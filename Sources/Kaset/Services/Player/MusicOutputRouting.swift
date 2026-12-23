@@ -62,10 +62,10 @@ extension PlayerService {
 
     private func confirmWebDisconnect() {
         self.nativeAirPlay.webRouteEnded { [weak self] in
-            if case .loading = self?.binding {
-                return false
+            switch self?.binding {
+            case .loading, .deferred: false
+            default: true
             }
-            return true
         }
     }
 

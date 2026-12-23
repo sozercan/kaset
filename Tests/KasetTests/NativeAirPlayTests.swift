@@ -145,8 +145,9 @@ struct NativeAirPlayTests {
             let browser = SingletonPlayerWebView()
             browser.bind(player: self.player, webKitManager: .makeTestInstance())
             browser.webView(WKWebView(), didCommit: nil)
+        } else {
+            self.player.webSync.handle(.airPlay(isConnected: false))
         }
-        self.player.webSync.handle(.airPlay(isConnected: false))
         #expect(self.player.nativeAirPlay.isConnected)
         try #require(await eventually { !self.player.nativeAirPlay.isConnected })
         await self.player.next()
@@ -271,6 +272,36 @@ struct NativeAirPlayTests {
         #expect(!OutputContext.hasRoute(StubSingleContext(device: nil)))
         #expect(!OutputContext.hasRoute(StubGroupContext(devices: [])))
         #expect(!OutputContext.hasRoute(NSObject()))
+    }
+}
+
+extension NativeAirPlayTests {
+    @Test("A web crash on a speaker waits for the picker before playing again")
+    func webCrashOnSpeaker() async throws {
+        defer { self.harness.tearDown(removing: self.url) }
+        try await self.fallBackFromSpeaker()
+        self.player.webSync.handle(.airPlay(isConnected: true))
+        self.harness.confirm(playing: true)
+        #expect(self.player.binding.wantsPlayback)
+        self.player.webSync.contentProcessTerminated()
+        #expect(self.harness.web.loads.last?.wantsPlayback == false)
+        #expect(self.player.webSync.pendingAirPlayPicker != nil)
+        self.harness.confirm(playing: false)
+        self.player.webSync.handle(.airPlay(isConnected: true))
+        #expect(self.player.binding.wantsPlayback)
+    }
+
+    @Test("A web page that fails to load does not confirm a disconnection")
+    func disconnectDuringFailedLoad() async throws {
+        defer { self.harness.tearDown(removing: self.url) }
+        try await self.fallBackFromSpeaker()
+        self.player.nativeAirPlay.disconnectGrace = .milliseconds(50)
+        self.player.webSync.handle(.airPlay(isConnected: true))
+        self.player.webSync.handle(.airPlay(isConnected: false))
+        self.player.webSync.navigationFailed()
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(self.player.nativeAirPlay.isConnected)
+        #expect(self.player.nativeAirPlay.isConfirmingDisconnect)
     }
 }
 
