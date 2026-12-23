@@ -18,13 +18,15 @@ struct NowPlayingIndicator: View {
 }
 
 struct EqualizerView: NSViewRepresentable {
+    var color: NSColor?
+
     func makeNSView(context _: Context) -> EqualizerBarsView {
         EqualizerBarsView()
     }
 
     func updateNSView(_ view: EqualizerBarsView, context: Context) {
         view.reduceMotion = context.environment.accessibilityReduceMotion
-        view.color = context.environment.deepColorTheme?.accent.nsColor ?? PackageResourceLookup.brandAccentNSColor
+        view.color = self.color ?? context.environment.deepColorTheme?.accent.nsColor ?? PackageResourceLookup.brandAccentNSColor
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, nsView _: EqualizerBarsView, context _: Context) -> CGSize? {
