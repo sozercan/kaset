@@ -120,7 +120,7 @@ struct MusicWebSyncTests {
     func deferredBindingSuppressesPlayback() async {
         defer { self.harness.tearDown() }
         self.player.playbackQueue = PlaybackQueue(songs: PlayerHarness.songs("a"))
-        self.player.currentTrack = self.player.queue.first
+        self.player.nowPlay(self.player.queue.first)
         self.player.binding = .deferred(resumeAt: 42)
 
         self.harness.send(["type": "STATE_UPDATE", "token": "home", "videoId": "x", "isPlaying": true])

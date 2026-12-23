@@ -103,7 +103,7 @@ final class NowPlayingManager {
     }
 
     static func hasTransportTarget(player: PlayerService, routesToYouTubeVideo: Bool) -> Bool {
-        routesToYouTubeVideo || !player.hasNoLoadedMusicPlayback || !player.queueEntries.isEmpty
+        routesToYouTubeVideo || player.nowPlaying != nil || !player.queueEntries.isEmpty
     }
 
     func configure(playerService: PlayerService) {
@@ -253,7 +253,7 @@ final class NowPlayingManager {
     }
 
     private static func skip(_ interval: TimeInterval, _ direction: RemoteMusicCommandDirection, player: PlayerService) async {
-        guard interval.isFinite, !player.isShowingAd, !player.hasNoLoadedMusicPlayback || !player.queueEntries.isEmpty else { return }
+        guard interval.isFinite, !player.isShowingAd, player.nowPlaying != nil || !player.queueEntries.isEmpty else { return }
         await player.seek(to: max(0, player.progress + (direction == .forward ? interval : -interval)))
     }
 

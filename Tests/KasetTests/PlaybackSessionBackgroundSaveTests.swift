@@ -10,8 +10,7 @@ struct PlaybackSessionBackgroundSaveTests {
     private func install(_ songs: [Song]) {
         let player = self.harness.player
         player.playbackQueue = PlaybackQueue(songs: songs)
-        player.currentTrack = songs.first
-        player.playingEntryID = player.queueEntries.first?.id
+        player.nowPlay(songs.first)
     }
 
     @Test("Rapid background saves write only the latest queue")

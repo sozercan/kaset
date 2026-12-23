@@ -1,0 +1,143 @@
+import Foundation
+import Testing
+@testable import Kaset
+
+private let podcastEpisode = PodcastEpisode(
+    id: "ep", title: "Episode", showTitle: "Show", showBrowseId: "MPSPPshow", description: nil, thumbnailURL: nil,
+    publishedDate: nil, duration: nil, durationSeconds: 1800, playbackProgress: 0, isPlayed: false
+).playbackSong
+private let liveEpisode = ArtistEpisode(videoId: "live", title: "Live", isLive: true)
+
+@Suite("Now playing", .serialized, .tags(.service))
+@MainActor
+struct NowPlayingTests {
+    private let harness = PlayerHarness()
+
+    private var player: PlayerService {
+        self.harness.player
+    }
+
+    @Test("Next moves into the queue after a song or episode played outside it", arguments: [podcastEpisode, TestFixtures.makeSong(id: "x")])
+    func nextLeavesStandaloneItem(item: Song) async {
+        defer { self.harness.tearDown() }
+        await self.player.playQueue(PlayerHarness.songs("a", "b", "c"), startingAt: 0)
+        await self.player.play(song: item)
+        #expect(self.player.activePlaybackQueueIndex == nil)
+        #expect(self.player.canSkipForward)
+
+        await self.player.next()
+
+        #expect(self.player.currentTrack?.videoId == "b")
+        #expect(self.player.activePlaybackQueueIndex == 1)
+    }
+
+    @Test("An episode with no queue has nowhere to skip to, and a live stream cannot restart")
+    func skipAvailability() async {
+        defer { self.harness.tearDown() }
+        #expect(self.player.canSkipForward)
+        await self.player.play(song: podcastEpisode)
+        #expect(!self.player.canSkipForward)
+        #expect(self.player.canSkipBackward)
+        await self.player.playEpisode(liveEpisode)
+        #expect(!self.player.canSkipForward)
+        #expect(!self.player.canSkipBackward)
+    }
+
+    @Test("Metadata found for the playing queue entry reaches the player")
+    func enrichmentReachesPlayer() async {
+        defer { self.harness.tearDown() }
+        self.harness.client.playback.getSongErrorsByCallCount[1] = URLError(.timedOut)
+        self.player.enricher.initialDelay = .milliseconds(20)
+        self.harness.client.playback.songResponses["a"] = TestFixtures.makeSong(id: "a", title: "Resolved")
+        await self.player.playQueue([.unresolved(videoId: "a")], startingAt: 0)
+        #expect(self.player.currentTrack?.title == nil)
+        #expect(await eventually { self.player.currentTrack?.title == "Resolved" })
+    }
+
+    @Test("Removing the playing entry keeps it playing, and undo puts it back without a reload")
+    func removedEntryKeepsPlaying() async throws {
+        defer { self.harness.tearDown() }
+        await self.player.playQueue(PlayerHarness.songs("a", "b"), startingAt: 0)
+        self.harness.confirm(progress: 12)
+        let owner = try #require(self.player.queueEntryIDOwningCurrentPlayback)
+
+        self.player.queueEditor.removeFromQueue(entryIDs: [owner])
+        #expect(self.player.currentTrack?.videoId == "a")
+        #expect(self.player.queueEntryIDOwningCurrentPlayback == nil)
+
+        await self.player.queueEditor.undoQueue(intent: self.player.beginMusicPlaybackIntent())
+        #expect(self.player.queueEntryIDOwningCurrentPlayback == owner)
+        #expect(self.harness.web.loads.count == 1)
+    }
+
+    @Test("Clearing the queue keeps a song played outside it")
+    func clearKeepsStandaloneSong() async {
+        defer { self.harness.tearDown() }
+        await self.player.playQueue(PlayerHarness.songs("a", "b"), startingAt: 0)
+        await self.player.play(song: TestFixtures.makeSong(id: "x"))
+        self.player.clearQueue()
+        #expect(self.player.queue.map(\.videoId) == ["x"])
+        #expect(self.player.activePlaybackQueueIndex == 0)
+    }
+
+    @Test("Episodes play through WebKit wherever they were started", arguments: [podcastEpisode, liveEpisode.playbackSong])
+    func episodesUseWebKit(item: Song) async {
+        defer { self.harness.tearDown() }
+        self.player.transport.nativeQuality = { .auto }
+        self.player.transport.resolveAudio = { _, _ in throw URLError(.cancelled) }
+        await self.player.play(song: item)
+        #expect(self.player.nativeAudio == nil)
+        #expect(self.harness.load?.webReason == (item.isLive ? .live : .podcast))
+        #expect(self.harness.web.loads.map(\.videoId) == [item.videoId])
+    }
+
+    @Test("A song after an episode is not queued up inside the web page when native audio is on")
+    func episodeDoesNotInjectNativeSong() async {
+        defer { self.harness.tearDown() }
+        self.player.transport.nativeQuality = { .auto }
+        await self.player.playQueue([podcastEpisode] + PlayerHarness.songs("a"), startingAt: 0)
+        self.harness.confirm("ep")
+        #expect(self.player.webSync.expectedNextEntry() == nil)
+        self.player.transport.nativeQuality = { nil }
+        #expect(self.player.webSync.expectedNextEntry()?.song.videoId == "a")
+    }
+
+    @Test("A saved session remembers episodes and live streams", arguments: [podcastEpisode, liveEpisode.playbackSong])
+    func restoredKind(item: Song) async {
+        defer { self.harness.tearDown() }
+        await self.player.play(song: item)
+        self.player.progress = 40
+        self.player.session.save()
+
+        let restored = self.harness.restored()
+        restored.session.restore()
+        #expect(restored.currentTrack?.isEpisode == true)
+        #expect(restored.isCurrentItemLive == item.isLive)
+        #expect(restored.progress == (item.isLive ? 0 : 40))
+    }
+
+    @Test("Each start is a new play, and a reload is not")
+    func playIdentity() async {
+        defer { self.harness.tearDown() }
+        await self.player.playQueue(PlayerHarness.songs("a", "a"), startingAt: 0)
+        self.harness.confirm()
+        let first = self.player.playID
+        self.player.transport.reload(at: 5, playing: true)
+        #expect(self.player.playID == first)
+        self.harness.confirm()
+        await self.player.next()
+        let second = self.player.playID
+        #expect(second != first)
+        self.player.repeatMode = .one
+        await self.player.transport.trackEnded()
+        #expect(self.player.playID != second)
+    }
+
+    @Test("A podcast credit is not looked up as an artist")
+    func episodeCreditIsNotSearched() async {
+        var episode = podcastEpisode
+        episode.artists = [.text("Show")]
+        #expect(await NowPlayingLinks.resolveArtist(for: episode, client: self.harness.client) == nil)
+        #expect(!self.harness.client.searchCalled)
+    }
+}

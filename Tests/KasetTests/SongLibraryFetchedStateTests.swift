@@ -30,7 +30,7 @@ extension LibraryMutationSerialTests {
 
             self.mockClient.songLibraryStates[song.videoId] = SongLibraryState()
             await playerService.library.fetchSongMetadata(videoId: song.videoId)
-            playerService.currentTrack = other
+            playerService.nowPlay(other)
             self.mockClient.shouldThrowError = URLError(.notConnectedToInternet)
             await playerService.library.addToLibrary(song: song).value
 

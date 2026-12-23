@@ -148,7 +148,7 @@ final class PlaybackSessionStore {
     }
 
     func tearDownForExperienceChange() {
-        if !self.player.hasNoLoadedMusicPlayback || !self.player.playbackQueue.isEmpty {
+        if self.player.nowPlaying != nil || !self.player.playbackQueue.isEmpty {
             self.save()
         }
         self.preservesSavedSessionWhileDisabled = true
@@ -299,8 +299,7 @@ private extension PlaybackSessionStore {
         if let owner = player.queueEntryIDOwningCurrentPlayback {
             return (player.playbackQueue.strippingSuggestions(keeping: owner), owner)
         }
-        if let track = player.currentTrack {
-            let entry = QueueEntry(song: track)
+        if case let .standalone(entry) = player.nowPlaying {
             return (PlaybackQueue(entries: [entry]), entry.id)
         }
         return (player.playbackQueue.strippingSuggestions(keeping: nil), nil)
@@ -335,8 +334,7 @@ private extension PlaybackSessionStore {
         self.player.beginMusicPlaybackIntent()
         self.resetQueueContext()
         self.player.playbackQueue = queue
-        let item = MusicTransport.Item(song: entry.song, entryID: entry.id, episode: nil)
-        self.player.transport.present(item, progress: progress, duration: duration, ended: false)
+        self.player.transport.present(.queued(entry.id), progress: entry.song.isLive ? 0 : progress, duration: duration, ended: false)
     }
 
     func scheduleSmartFillIfNeeded() {
@@ -367,7 +365,6 @@ private extension PlaybackSessionStore {
         player.webPlayer.tearDown()
         self.resetQueueContext()
         player.presentation.reset()
-        player.playbackStateVideoId = nil
         self.suppressNextEmptyPersistence = !persistEmptyQueue
         player.playbackQueue = PlaybackQueue()
         if persistEmptyQueue {

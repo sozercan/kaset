@@ -47,11 +47,13 @@ final class CurrentTrackLibrary {
         let player = self.player
         guard let track = player.currentTrack, !state.title.isEmpty, QueueSongMetadata.needsEnrichment(track) else { return }
         let artists = track.artists.isEmpty && !state.artist.isEmpty ? [.text(state.artist)] : track.artists
-        player.currentTrack = track.replacingDisplayMetadata(
+        let updated = track.replacingDisplayMetadata(
             title: track.title ?? state.title,
             artists: artists,
             thumbnailURL: track.thumbnailURL ?? state.thumbnailURL
         )
+        guard updated != track else { return }
+        player.updateCurrentTrack { _ in updated }
     }
 
     func likeCurrentTrack() {
@@ -115,7 +117,7 @@ final class CurrentTrackLibrary {
         let key = self.key(videoId)
         let mutation = self.latestMutation[key]
         guard let fetched = try? await client.getSong(videoId: videoId),
-              self.manager.activeAccountID == accountID, let track = player.currentTrack, track.videoId == videoId
+              self.manager.activeAccountID == accountID, player.currentTrack?.videoId == videoId
         else { return nil }
         if let likeStatus = fetched.likeStatus, ratingRevision == self.manager.ratingRevision(for: videoId, accountID: accountID) {
             self.manager.setStatus(likeStatus, for: videoId)
@@ -123,17 +125,8 @@ final class CurrentTrackLibrary {
         if principal == self.principal, mutation == nil, self.latestMutation[key] == nil {
             self.manager.setLibrary(fetched.library, for: videoId)
         }
-        let merged = QueueSongMetadata.mergingFetched(fetched.song, into: track)
-        player.currentTrack = merged
-        player.updateVideoAvailability(hasVideo: merged.hasVideoContent)
+        player.updateCurrentTrack { QueueSongMetadata.mergingFetched(fetched.song, into: $0) }
         self.applyVideoMetadata(from: fetched.song, videoId: videoId)
-        if let owner = player.queueEntryIDOwningCurrentPlayback {
-            player.playbackQueue.updateSong(id: owner) { song in
-                var merged = QueueSongMetadata.needsEnrichment(song) ? QueueSongMetadata.merging(current: song, response: fetched.song) : song
-                merged.artists = QueueSongMetadata.resolvedArtists(existing: merged.artists, fetched: fetched.song.artists)
-                return merged
-            }
-        }
         player.transport.syncVideoRecording()
         player.session.saveSoon()
         return fetched

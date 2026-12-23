@@ -317,7 +317,7 @@ extension AccountServiceTests {
         try await Self.withAccountPlayback(.gapless) { services, player, audio in
             try #require(await eventually { player.progress > 0 })
             let position = player.progress
-            let entry = player.playingEntryID
+            let entry = player.nowPlaying?.queuedID
 
             services.auth.sessionExpired()
             #expect(services.account.verifiedAccountId == nil)
@@ -332,7 +332,7 @@ extension AccountServiceTests {
             try #require(services.auth.hasPersonalAccount)
             try #require(await eventually { services.account.verifiedAccountId == Self.brand.id })
             #expect(await eventually { player.isPlaying && player.progress > position && player.nativeAudio?.stream?.requiresAccount == true })
-            #expect(player.playingEntryID == entry)
+            #expect(player.nowPlaying?.queuedID == entry)
         }
     }
 

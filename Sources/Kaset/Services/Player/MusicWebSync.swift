@@ -241,10 +241,10 @@ final class MusicWebSync {
 
     func expectedNextEntry() -> QueueEntry? {
         let player = self.player
-        guard player.nativeAudio != nil || player.preferredNativeQuality == nil,
-              player.repeatMode != .one,
+        guard player.repeatMode != .one,
               let entry = player.playbackQueue.entry(after: player.queueEntryIDOwningCurrentPlayback, wrapping: player.repeatMode == .all),
-              entry.id != player.playingEntryID, player.nativeAudio != nil || entry.song.videoId != player.currentTrack?.videoId
+              entry.id != player.nowPlaying?.id, player.nativeAudio != nil || entry.song.videoId != player.currentTrack?.videoId,
+              player.prefersNativeAudio(for: entry.song) == (player.nativeAudio != nil)
         else { return nil }
         return entry
     }

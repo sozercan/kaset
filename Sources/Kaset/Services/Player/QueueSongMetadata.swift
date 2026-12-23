@@ -105,6 +105,7 @@ extension QueueSongMetadata {
     static func mergingFetched(_ fetched: Song, into track: Song) -> Song {
         var song = fetched
         song.title = track.title ?? fetched.title
+        song.isLive = track.isLive
         song.artists = self.resolvedArtists(existing: track.artists, fetched: fetched.artists)
         song.album = fetched.album ?? track.album
         song.duration = fetched.duration ?? track.duration

@@ -31,7 +31,7 @@ struct PlayerControlTests {
         #expect(!PlayerControl.repeatMode(player).isEnabled)
         #expect(!PlayerControl.video(player).isEnabled)
         player.setSongLikeStatusManager(SongLikeStatusManager())
-        player.currentTrack = TestFixtures.makeSong(id: "v1")
+        player.nowPlay(TestFixtures.makeSong(id: "v1"))
         player.songLikeStatusManager.setStatus(.like, for: "v1")
         #expect(PlayerControl.like(player).value == String(localized: "Liked"))
         #expect(PlayerControl.like(player).symbol == "hand.thumbsup.fill")

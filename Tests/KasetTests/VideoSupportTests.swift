@@ -14,25 +14,26 @@ struct VideoSupportTests {
         self.playerService = PlayerService()
     }
 
-    @Test("updateVideoAvailability sets hasVideo correctly")
-    func updateVideoAvailabilitySetsHasVideo() {
-        #expect(self.playerService.currentTrackHasVideo == false)
-
-        self.playerService.updateVideoAvailability(hasVideo: true)
-        #expect(self.playerService.currentTrackHasVideo == true)
-
-        self.playerService.updateVideoAvailability(hasVideo: false)
-        #expect(self.playerService.currentTrackHasVideo == false)
+    @Test("Video availability follows the current track")
+    func videoAvailabilityFollowsTrack() {
+        #expect(!self.playerService.currentTrackHasVideo)
+        self.playerService.nowPlay(TestFixtures.makeSong(id: "a"))
+        self.playerService.updateCurrentTrack { song in
+            var song = song
+            song.musicVideoType = .omv
+            return song
+        }
+        #expect(self.playerService.currentTrackHasVideo)
+        self.playerService.nowPlay(nil)
+        #expect(!self.playerService.currentTrackHasVideo)
     }
 
-    @Test("showVideo stays open even when hasVideo becomes false")
+    @Test("showVideo stays open when the current track has no video")
     func showVideoStaysOpenWhenHasVideoChanges() {
-        self.playerService.updateVideoAvailability(hasVideo: true)
         self.playerService.showVideo = true
-        #expect(self.playerService.showVideo == true)
-
-        self.playerService.updateVideoAvailability(hasVideo: false)
-        #expect(self.playerService.showVideo == true, "Video window should NOT auto-close based on hasVideo")
+        self.playerService.nowPlay(TestFixtures.makeSong(id: "a"))
+        #expect(!self.playerService.currentTrackHasVideo)
+        #expect(self.playerService.showVideo)
     }
 
     @Test("showVideo can be enabled even when hasVideo is false")
@@ -40,16 +41,6 @@ struct VideoSupportTests {
         #expect(self.playerService.currentTrackHasVideo == false)
         self.playerService.showVideo = true
         #expect(self.playerService.showVideo == true, "showVideo should be allowed even if hasVideo is false")
-    }
-
-    @Test("showVideo stays open when changing to another video track")
-    func showVideoStaysOpenForVideoTrack() {
-        self.playerService.updateVideoAvailability(hasVideo: true)
-        self.playerService.showVideo = true
-        #expect(self.playerService.showVideo == true)
-
-        self.playerService.updateVideoAvailability(hasVideo: true)
-        #expect(self.playerService.showVideo == true, "Video window should stay open")
     }
 }
 

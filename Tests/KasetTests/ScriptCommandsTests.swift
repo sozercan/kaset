@@ -45,11 +45,11 @@ final class ScriptCommandsTests {
     @Test("Player info reports state, the current track, and each repeat mode")
     func playerInfo() async throws {
         let player = await self.player()
-        player.currentTrack = Song(
+        player.nowPlay(Song(
             id: "test-id", title: "Test Song", artists: [.text("Test Artist")],
             album: Album(id: "album-1", title: "Test Album", artists: [], thumbnailURL: nil, year: nil, trackCount: nil),
             duration: 180, thumbnailURL: nil, videoId: "test-video-id"
-        )
+        ))
         let info = try self.json(GetPlayerInfoCommand())
         #expect(["isPlaying", "isPaused", "volume", "shuffling", "repeating", "muted", "likeStatus"].allSatisfy { info[$0].exists })
         #expect(info["currentTrack", "name"].string == "Test Song" && info["currentTrack", "artist"].string == "Test Artist")

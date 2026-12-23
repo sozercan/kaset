@@ -68,10 +68,10 @@ struct KasetCommands: Commands {
         Divider()
         Button(String(localized: "Next")) { self.services.skip(forward: true) }
             .keyboardShortcut(self.shortcut(.rightArrow, .command))
-            .disabled(!self.services.canSkip)
+            .disabled(!self.services.canSkip(forward: true))
         Button(String(localized: "Previous")) { self.services.skip(forward: false) }
             .keyboardShortcut(self.shortcut(.leftArrow, .command))
-            .disabled(!self.services.canSkip)
+            .disabled(!self.services.canSkip(forward: false))
         Divider()
         Button(String(localized: "Volume Up")) { self.services.changeVolume(by: 0.1) }
             .keyboardShortcut(self.shortcut(.upArrow, .command))

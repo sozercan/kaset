@@ -41,7 +41,7 @@ enum ScriptAction: String, CaseIterable, Sendable {
     func run(_ arguments: ScriptArguments) throws(ScriptCommandError) -> String? {
         switch self {
         case .play: try Self.spawn { player in
-                if player.hasNoLoadedMusicPlayback, !player.queueEntries.isEmpty {
+                if player.nowPlaying == nil, !player.queueEntries.isEmpty {
                     await player.playFromQueue(at: player.currentIndex)
                 } else {
                     await player.resume()

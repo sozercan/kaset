@@ -356,7 +356,8 @@ extension MusicTransportTests {
         let episode = ArtistEpisode(videoId: "ep1", title: "Episode")
         await self.player.playEpisode(episode)
         #expect(self.player.queue.isEmpty)
-        #expect(self.player.currentEpisode == episode)
+        #expect(self.player.currentTrack == episode.playbackSong)
+        #expect(self.player.queueEntryIDOwningCurrentPlayback == nil)
         #expect(self.harness.load?.videoId == "ep1")
     }
 

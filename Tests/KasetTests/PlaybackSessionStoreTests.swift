@@ -84,7 +84,7 @@ struct PlaybackSessionStoreTests {
             try #require(position >= 2.9 && player.currentIndex == 0)
             auth.sessionExpired()
             #expect(audio.engine.items().isEmpty)
-            #expect(player.playingEntryID == player.queueEntries[1].id)
+            #expect(player.nowPlaying?.queuedID == player.queueEntries[1].id)
             #expect(player.currentTrack?.videoId == "b")
             #expect(abs(player.progress - position) < 0.5)
             await player.session.waitForPendingSave()
@@ -169,8 +169,7 @@ extension PlaybackSessionStoreTests {
         let player = self.harness.player
         let suggestion = QueueEntry(song: TestFixtures.makeSong(id: "s"), source: .suggested)
         player.playbackQueue = PlaybackQueue(entries: [QueueEntry(song: TestFixtures.makeSong(id: "a")), suggestion], currentIndex: 0)
-        player.currentTrack = player.queueEntries[0].song
-        player.playingEntryID = player.queueEntries[0].id
+        player.nowPlay(player.queueEntries[0].song)
         player.session.save()
 
         let restored = self.harness.restored()

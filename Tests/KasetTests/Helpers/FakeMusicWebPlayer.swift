@@ -212,3 +212,11 @@ func eventually(timeout: Duration = .seconds(2), _ condition: @MainActor () -> B
     }
     return true
 }
+
+extension PlayerService {
+    func nowPlay(_ song: Song?) {
+        self.beginPlay(of: song.map { song in
+            self.queueEntries.first { $0.song.videoId == song.videoId }.map { .queued($0.id) } ?? .standalone(song)
+        })
+    }
+}

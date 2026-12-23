@@ -21,6 +21,12 @@ enum WebPlaybackReason: String {
     }
 }
 
+extension Song {
+    var webPlaybackReason: WebPlaybackReason? {
+        self.isLive ? .live : self.isEpisode ? .podcast : nil
+    }
+}
+
 extension PlayerService {
     var output: any MusicOutput {
         if let nativeAudio {
@@ -47,11 +53,19 @@ extension PlayerService {
     }
 
     var requiredWebPlayback: WebPlaybackReason? {
+        self.requiredWebPlayback(for: self.currentTrack)
+    }
+
+    func prefersNativeAudio(for song: Song) -> Bool {
+        self.requiredWebPlayback(for: song) == nil && self.transport.nativeQuality() != nil
+    }
+
+    private func requiredWebPlayback(for song: Song?) -> WebPlaybackReason? {
         if self.showVideo {
             return .video
         }
-        if self.currentEpisode != nil {
-            return .podcast
+        if let reason = song?.webPlaybackReason {
+            return reason
         }
         if self.isAirPlayConnected || self.webSync.pendingAirPlayPicker != nil {
             return .airPlay

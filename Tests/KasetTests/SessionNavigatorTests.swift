@@ -39,7 +39,7 @@ struct SessionNavigatorTests {
         try #require(auth.hasPersonalAccount)
         player.transport.nativeQuality = { .auto }
         player.transport.resolveAudio = { _, _ in throw YTMusicError.notAuthenticated }
-        player.transport.start(.init(song: TestFixtures.makeSong(id: "a"), entryID: nil, episode: nil), at: 12)
+        player.transport.start(.standalone(TestFixtures.makeSong(id: "a")), at: 12)
         try #require(await eventually { !sharedLoads.isEmpty })
         #expect(sharedLoads == [false])
         harness.confirm(progress: 12)

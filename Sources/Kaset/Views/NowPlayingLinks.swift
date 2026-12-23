@@ -21,7 +21,7 @@ struct NowPlayingLinks: Equatable {
     }
 
     static func resolveArtist(for track: Song, client: any YTMusicClientProtocol) async -> Credit? {
-        guard let name = primaryArtistName(of: track),
+        guard !track.isEpisode, let name = primaryArtistName(of: track),
               let response = try? await client.search(name, filter: .artists)
         else { return nil }
         return response.artists.first { Self.matches($0.name, name) }.map(Credit.artist)

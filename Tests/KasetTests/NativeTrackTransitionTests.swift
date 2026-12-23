@@ -95,10 +95,10 @@ struct NativeTrackTransitionTests {
         let second = try #require(audio.prepared?.item)
         #expect(engine.actionAtItemEnd == .advance)
         let entries = self.player.queueEntries
-        try #require(await eventually(timeout: .seconds(4)) { self.player.playingEntryID == entries[1].id && audio.prepared != nil })
+        try #require(await eventually(timeout: .seconds(4)) { self.player.nowPlaying?.queuedID == entries[1].id && audio.prepared != nil })
         #expect(engine.currentItem === second)
         #expect(audio.prepared?.target.entryID == entries[2].id)
-        try #require(await eventually(timeout: .seconds(4)) { self.player.playingEntryID == entries[2].id })
+        try #require(await eventually(timeout: .seconds(4)) { self.player.nowPlaying?.queuedID == entries[2].id })
         #expect(audio.engine === engine)
         #expect(engine.actionAtItemEnd == .pause)
         #expect(await eventually(timeout: .seconds(4)) { self.player.state == .ended })

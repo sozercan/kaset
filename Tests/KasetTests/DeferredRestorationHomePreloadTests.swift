@@ -28,7 +28,7 @@ struct DeferredRestorationHomePreloadTests {
         }
         player.transport.nativeQuality = { .auto }
         player.transport.resolveAudio = { _, _ in throw YTMusicError.notAuthenticated }
-        player.transport.start(.init(song: TestFixtures.makeSong(id: "a"), entryID: nil, episode: nil), at: 12)
+        player.transport.start(.standalone(TestFixtures.makeSong(id: "a")), at: 12)
         try #require(browser.webView == nil)
         if expired {
             auth.sessionExpired()
@@ -303,7 +303,7 @@ extension DeferredRestorationHomePreloadTests {
         let source = PlayerService()
         source.queuePersistenceDefaults = defaults
         source.playbackQueue = PlaybackQueue(songs: [song])
-        source.currentTrack = song
+        source.nowPlay(song)
         source.progress = 42
         source.duration = 180
         source.session.save()

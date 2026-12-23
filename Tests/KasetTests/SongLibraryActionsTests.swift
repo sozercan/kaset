@@ -169,7 +169,7 @@ extension LibraryMutationSerialTests {
             let current = TestFixtures.makeSong(id: "metadata-current")
             let saved = TestFixtures.makeSong(id: "saved-other")
             let currentTokens = FeedbackTokens(add: "current-add", remove: "current-remove")
-            playerService.currentTrack = current
+            playerService.nowPlay(current)
             self.mockClient.songLibraryStates = [
                 current.videoId: SongLibraryState(isSaved: true, tokens: currentTokens),
                 saved.videoId: SongLibraryState(tokens: FeedbackTokens(add: "other-add", remove: "other-remove")),

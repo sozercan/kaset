@@ -55,11 +55,11 @@ struct AppIntentsBridgeTests {
         #expect(NowPlayingManager.hasTransportTarget(player: empty, routesToYouTubeVideo: true))
 
         let loaded = PlayerService()
-        loaded.currentTrack = TestFixtures.makeSong(id: "loaded")
+        loaded.nowPlay(TestFixtures.makeSong(id: "loaded"))
         #expect(NowPlayingManager.hasTransportTarget(player: loaded, routesToYouTubeVideo: false))
 
         let restored = PlayerService()
-        restored.currentTrack = TestFixtures.makeSong(id: "restored")
+        restored.nowPlay(TestFixtures.makeSong(id: "restored"))
         restored.binding = .deferred(resumeAt: 0)
         #expect(NowPlayingManager.hasTransportTarget(player: restored, routesToYouTubeVideo: false))
     }
@@ -68,7 +68,7 @@ struct AppIntentsBridgeTests {
     func ratingGuards() async {
         await #expect(throws: AppIntentsError.nothingPlaying) { try await AppIntentsHarness.makeBridge(playerService: AppIntentsHarness.signedInPlayer()).rateCurrentSong(.like) }
         let guest = PlayerService()
-        guest.currentTrack = TestFixtures.makeSong(id: "guest-track")
+        guest.nowPlay(TestFixtures.makeSong(id: "guest-track"))
         await #expect(throws: AppIntentsError.signInRequired) { try await AppIntentsHarness.makeBridge(playerService: guest).rateCurrentSong(.like) }
     }
 
@@ -76,7 +76,7 @@ struct AppIntentsBridgeTests {
     func likeIsIdempotent() async throws {
         let client = MockYTMusicClient()
         let player = AppIntentsHarness.signedInPlayer(client: client)
-        player.currentTrack = TestFixtures.makeSong(id: "liked-track")
+        player.nowPlay(TestFixtures.makeSong(id: "liked-track"))
         player.songLikeStatusManager.setStatus(.like, for: "liked-track")
         let bridge = AppIntentsHarness.makeBridge(playerService: player, client: client)
 
@@ -91,7 +91,7 @@ struct AppIntentsBridgeTests {
     func ratingSetsRequestedStatus() async throws {
         let client = MockYTMusicClient()
         let player = AppIntentsHarness.signedInPlayer(client: client)
-        player.currentTrack = TestFixtures.makeSong(id: "rated-track")
+        player.nowPlay(TestFixtures.makeSong(id: "rated-track"))
         player.songLikeStatusManager.setStatus(.indifferent, for: "rated-track")
         let bridge = AppIntentsHarness.makeBridge(playerService: player, client: client)
 
@@ -108,7 +108,7 @@ struct AppIntentsBridgeTests {
         let client = MockYTMusicClient()
         client.rateSongErrors = [URLError(.notConnectedToInternet)]
         let player = AppIntentsHarness.signedInPlayer(client: client)
-        player.currentTrack = TestFixtures.makeSong(id: "rejected-track", title: "Rejected")
+        player.nowPlay(TestFixtures.makeSong(id: "rejected-track", title: "Rejected"))
         player.songLikeStatusManager.setStatus(.indifferent, for: "rejected-track")
         let bridge = AppIntentsHarness.makeBridge(playerService: player, client: client)
 
@@ -124,7 +124,7 @@ struct AppIntentsBridgeTests {
         client.rateSongDelay = .milliseconds(20)
         client.rateSongErrors = [URLError(.notConnectedToInternet), URLError(.notConnectedToInternet)]
         let player = AppIntentsHarness.signedInPlayer(client: client)
-        player.currentTrack = TestFixtures.makeSong(id: "pending-track", title: "Pending")
+        player.nowPlay(TestFixtures.makeSong(id: "pending-track", title: "Pending"))
         player.songLikeStatusManager.setStatus(.indifferent, for: "pending-track")
         let bridge = AppIntentsHarness.makeBridge(playerService: player, client: client)
 

@@ -4,25 +4,20 @@ import Observation
 @MainActor
 @Observable
 final class MusicQueueEditor {
-    struct OwnedItem {
-        let item: MusicTransport.Item
-        let progress: TimeInterval
-        let duration: TimeInterval
-    }
-
     struct Snapshot {
-        enum Owner {
-            case none
-            case entry(UUID, progress: TimeInterval, duration: TimeInterval)
-            case detached(Song, episode: ArtistEpisode?, progress: TimeInterval, duration: TimeInterval)
-        }
-
         let queue: PlaybackQueue
         let shuffleMode: MusicShuffleMode
         let mix: MusicQueueLoader.Mix?
-        let owner: Owner
+        let playing: NowPlaying?
+        let progress: TimeInterval
+        let duration: TimeInterval
         let resumes: Bool
         let ended: Bool
+
+        var isLive: Bool {
+            guard case let .standalone(entry) = self.playing else { return false }
+            return entry.song.isLive
+        }
     }
 
     static let maxHistory = 10
@@ -86,7 +81,7 @@ final class MusicQueueEditor {
         player.transport.clearBackStack()
         player.queueLoader.cancelPendingWork()
         player.renewQueueContext()
-        let kept = player.currentTrack.map { QueueEntry(id: player.queueEntryIDOwningCurrentPlayback ?? UUID(), song: $0) }
+        let kept = player.playingEntry.flatMap { $0.song.isLive ? nil : $0 }
         self.commit(recordingUndo: false) { $0 = PlaybackQueue(entries: kept.map { [$0] } ?? []) }
     }
 
@@ -192,15 +187,9 @@ final class MusicQueueEditor {
 
     private func snapshot() -> Snapshot {
         let player = self.player
-        let owner: Snapshot.Owner = if let id = player.queueEntryIDOwningCurrentPlayback {
-            .entry(id, progress: player.progress, duration: player.duration)
-        } else if let track = player.currentTrack {
-            .detached(track, episode: player.currentEpisode, progress: player.progress, duration: player.duration)
-        } else {
-            .none
-        }
         return Snapshot(
-            queue: player.playbackQueue, shuffleMode: player.shuffleMode, mix: player.queueLoader.mix, owner: owner,
+            queue: player.playbackQueue, shuffleMode: player.shuffleMode, mix: player.queueLoader.mix,
+            playing: player.nowPlaying, progress: player.progress, duration: player.duration,
             resumes: player.binding.wantsPlayback, ended: player.state == .ended
         )
     }
@@ -211,17 +200,15 @@ final class MusicQueueEditor {
         player.renewQueueContext()
         player.transport.clearBackStack()
         let downgrades = snapshot.shuffleMode == .smart && !player.smartShuffleConfig().isEnabled
-        let owned = self.ownedItem(for: snapshot.owner, in: snapshot.queue)
-        player.playbackQueue = downgrades ? snapshot.queue.strippingSuggestions(keeping: owned?.item.entryID) : snapshot.queue
+        player.playbackQueue = downgrades ? snapshot.queue.strippingSuggestions(keeping: snapshot.playing?.queuedID) : snapshot.queue
         player.shuffleMode = downgrades ? .on : snapshot.shuffleMode
         player.queueLoader.mix = snapshot.mix
         player.session.savePreferences()
-        if let owned {
+        if let playing = snapshot.playing {
             if snapshot.ended {
-                player.transport.present(owned.item, progress: owned.progress, duration: owned.duration, ended: true)
+                player.transport.present(playing, progress: snapshot.progress, duration: snapshot.duration, ended: true)
             } else {
-                let startAt = owned.item.episode?.isLive == true ? nil : owned.progress
-                player.transport.start(owned.item, at: startAt, playing: snapshot.resumes)
+                player.transport.start(playing, at: snapshot.isLive ? nil : snapshot.progress, playing: snapshot.resumes)
             }
         } else {
             player.transport.stop()
@@ -229,18 +216,6 @@ final class MusicQueueEditor {
         self.didMutate()
         if player.shuffleMode == .smart {
             player.queueLoader.scheduleSmartFill()
-        }
-    }
-
-    private func ownedItem(for owner: Snapshot.Owner, in queue: PlaybackQueue) -> OwnedItem? {
-        switch owner {
-        case .none:
-            return nil
-        case let .entry(id, progress, duration):
-            guard let entry = queue.entry(id: id) else { return nil }
-            return OwnedItem(item: MusicTransport.Item(song: entry.song, entryID: id, episode: nil), progress: progress, duration: duration)
-        case let .detached(song, episode, progress, duration):
-            return OwnedItem(item: MusicTransport.Item(song: song, entryID: nil, episode: episode), progress: progress, duration: duration)
         }
     }
 }

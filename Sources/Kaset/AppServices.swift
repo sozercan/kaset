@@ -125,8 +125,8 @@ struct AppServices {
         self.routesToVideo || self.player.currentTrack != nil || self.player.pendingPlayVideoId != nil
     }
 
-    var canSkip: Bool {
-        self.routesToVideo || self.player.currentEpisode == nil
+    func canSkip(forward: Bool) -> Bool {
+        self.routesToVideo || (forward ? self.player.canSkipForward : self.player.canSkipBackward)
     }
 
     func playPause() {

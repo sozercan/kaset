@@ -161,7 +161,6 @@ struct NativePlaybackMetadataTests {
         #expect(self.player.state == .playing)
         #expect(self.player.progress == 45)
         #expect(self.player.duration == 210)
-        #expect(self.player.playbackStateVideoId == "a")
         self.player.transport.syncVideoRecording()
         #expect(self.harness.web.loads.map(\.videoId) == ["a", "a-video"])
 

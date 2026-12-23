@@ -11,6 +11,7 @@ struct TrackPlay {
         case pending
         case provisional
         case regular
+        case episode
         case mix(MixTracklist)
     }
 
@@ -21,10 +22,9 @@ struct TrackPlay {
 
     static let mixMinimumDuration: TimeInterval = 600
 
-    let id = UUID()
+    let id: UUID
     var song: Song
     var history: PlaybackHistory
-    var requiredObservation: Int?
     var playerDuration: TimeInterval?
     var detection = Detection.idle
     var enqueued: Set<String> = []
@@ -51,32 +51,30 @@ struct TrackPlay {
         return (self.playerDuration ?? 0) > Self.mixMinimumDuration || self.graceElapsed
     }
 
-    func matches(_ track: Song) -> Bool {
-        track.videoId == self.song.videoId
-            && (self.song.title == nil || track.title == self.song.title)
-            && (self.song.artists.isEmpty || track.artistsDisplay == self.song.artistsDisplay)
+    var wholeItem: Kind {
+        self.song.isEpisode ? .episode : .regular
     }
 
     func kind(hasParser: Bool, finalizing: Bool) -> Kind {
-        guard hasParser else { return .regular }
+        guard hasParser else { return self.wholeItem }
         if let songDuration, songDuration <= Self.mixMinimumDuration {
-            return .regular
+            return self.wholeItem
         }
         guard case let .parsed(result) = self.detection else { return .pending }
-        guard let tracklist = result else { return .regular }
+        guard let tracklist = result else { return self.wholeItem }
         let provesMix = (tracklist.knownDurationLowerBound ?? 0) > Self.mixMinimumDuration
         if self.songDuration != nil || (self.playerDuration ?? 0) > Self.mixMinimumDuration || provesMix {
             return .mix(tracklist)
         }
         if finalizing {
-            return self.playerDuration == nil ? .mix(tracklist) : .regular
+            return self.playerDuration == nil ? .mix(tracklist) : self.wholeItem
         }
-        return self.graceElapsed ? .provisional : .pending
+        return self.graceElapsed && !self.song.isEpisode ? .provisional : .pending
     }
 
     func scrobbles(for kind: Kind, thresholds: ScrobbleThresholds) -> [String: ScrobbleTrack] {
         switch kind {
-        case .pending, .provisional:
+        case .pending, .provisional, .episode:
             return [:]
         case .regular:
             let plays = self.history.plays(duration: self.videoDuration, thresholds: thresholds)
@@ -100,7 +98,7 @@ struct TrackPlay {
 
     func announcement(for kind: Kind, progress: TimeInterval, thresholds: ScrobbleThresholds) -> Announcement? {
         switch kind {
-        case .pending:
+        case .pending, .episode:
             return nil
         case .provisional, .regular:
             let plays = self.history.plays(duration: self.videoDuration, thresholds: thresholds)

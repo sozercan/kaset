@@ -13,6 +13,7 @@ struct Song: Identifiable, Codable, Hashable {
     var videoAvailability = VideoAvailability.unresolved
     var musicVideoType: MusicVideoType?
     var isExplicit = false
+    var isLive = false
     var audioTrackVideoId: String?
     var videoCounterpartId: String?
 
@@ -30,6 +31,10 @@ struct Song: Identifiable, Codable, Hashable {
 
     var displayArtists: String {
         self.artists.isEmpty ? String(localized: "Unknown Artist") : self.artistsDisplay
+    }
+
+    var isEpisode: Bool {
+        self.musicVideoType == .podcastEpisode
     }
 
     var preferredAudioVideoId: String {
@@ -70,7 +75,7 @@ extension Song {
     enum CodingKeys: String, CodingKey {
         case id, title, artists, album, duration, thumbnailURL, videoId, isPlayable
         case videoAvailability = "hasVideo"
-        case musicVideoType, isExplicit
+        case musicVideoType, isExplicit, isLive
         case audioTrackVideoId, videoCounterpartId
     }
 
@@ -87,6 +92,7 @@ extension Song {
         self.videoAvailability = try container.decodeIfPresent(VideoAvailability.self, forKey: .videoAvailability) ?? .unresolved
         self.musicVideoType = try container.decodeIfPresent(MusicVideoType.self, forKey: .musicVideoType)
         self.isExplicit = try container.decodeIfPresent(Bool.self, forKey: .isExplicit) ?? false
+        self.isLive = try container.decodeIfPresent(Bool.self, forKey: .isLive) ?? false
         self.audioTrackVideoId = try container.decodeIfPresent(String.self, forKey: .audioTrackVideoId)
         self.videoCounterpartId = try container.decodeIfPresent(String.self, forKey: .videoCounterpartId)
         if self.musicVideoType == .atv, self.videoCounterpartId == nil, self.videoAvailability == .unavailable {

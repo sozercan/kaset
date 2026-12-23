@@ -20,7 +20,7 @@ struct AppDelegateDockMenuTests {
         }
         if let status {
             player.setSongLikeStatusManager(SongLikeStatusManager())
-            player.currentTrack = TestFixtures.makeSong(id: "v1")
+            player.nowPlay(TestFixtures.makeSong(id: "v1"))
             player.songLikeStatusManager.setStatus(status, for: "v1")
         }
         let delegate = AppDelegate()
