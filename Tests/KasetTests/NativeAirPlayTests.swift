@@ -54,6 +54,20 @@ struct NativeAirPlayTests {
         #expect(self.harness.web.loads.isEmpty)
     }
 
+    @Test("A speaker chosen before playback shows as connected and is not bypassed by a podcast")
+    func connectBeforePlayback() throws {
+        defer { self.harness.tearDown(removing: self.url) }
+        let song = try #require(PlayerHarness.songs("a").first)
+        self.player.transport.present(.init(song: song, entryID: nil, episode: nil), progress: 0, duration: 10, ended: false)
+        try self.connect()
+        #expect(self.player.nativeAudio == nil)
+        #expect(self.player.isAirPlaying)
+        self.player.transport.reload(at: 0, playing: true, webReason: .podcast)
+        #expect(!self.player.isAirPlaying)
+        #expect(self.harness.web.loads.last?.wantsPlayback == false)
+        #expect(self.player.webSync.pendingAirPlayPicker != nil)
+    }
+
     @Test("Crossfade pauses while a speaker is connected and returns afterwards")
     func crossfade() async throws {
         defer { self.harness.tearDown(removing: self.url) }

@@ -30,7 +30,10 @@ extension PlayerService {
     }
 
     var isAirPlaying: Bool {
-        self.nativeAudio == nil ? self.isAirPlayConnected : self.nativeAirPlay.isConnected
+        if self.nativeAudio == nil, self.isAirPlayConnected || self.binding.load != nil {
+            return self.isAirPlayConnected
+        }
+        return self.nativeAirPlay.isConnected
     }
 
     var nativeTransition: NativeTrackTransition {
