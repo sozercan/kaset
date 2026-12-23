@@ -201,7 +201,7 @@ struct YouTubePlayerServiceTests {
     func chaptersFilter() {
         self.playLive("a")
         self.sut.options.setChapters([
-            YouTubeChapter(videoId: nil, title: "Intro", startTime: 0),
+            YouTubeChapter(videoId: "a", title: "Intro", startTime: 0),
             YouTubeChapter(videoId: "b", title: "Other", startTime: 5),
         ])
         #expect(self.sut.options.chapters.map(\.title) == ["Intro"])

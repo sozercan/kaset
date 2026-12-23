@@ -76,7 +76,7 @@ struct YouTubeParserTests {
 
     @Test("Watch next fixture parses metadata, related videos, description, and comments")
     func watchNext() throws {
-        let data = try WatchNextParser.parse(Self.fixture("youtube_watch_next"))
+        let data = try WatchNextParser.parse(Self.fixture("youtube_watch_next"), videoId: "dQw4w9WgXcQ")
         #expect(data.videoTitle == "Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)")
         #expect(data.viewCountText == "1,781,910,755 views")
         #expect(data.publishedText == "16 years ago")
@@ -100,16 +100,14 @@ struct YouTubeParserTests {
         ]]]]]
         let runs: JSON = ["descriptionBodyText": ["runs": [["text": "00:00 A\n"], ["text": "03:00 B"]]]]
 
-        #expect(WatchNextParser.parse(["engagementPanels": [structured], "contents": secondary]).descriptionText == "Structured")
-        #expect(WatchNextParser.parse(["contents": secondary]).descriptionText == "Secondary")
-        #expect(WatchNextParser.parse(["engagementPanels": [runs]]).descriptionText == "00:00 A\n03:00 B")
+        #expect(WatchNextParser.parse(["engagementPanels": [structured], "contents": secondary], videoId: "a").descriptionText == "Structured")
+        #expect(WatchNextParser.parse(["contents": secondary], videoId: "a").descriptionText == "Secondary")
+        #expect(WatchNextParser.parse(["engagementPanels": [runs]], videoId: "a").descriptionText == "00:00 A\n03:00 B")
     }
 
     @Test("Chapters come from the player bar with macro-marker end bounds, else deduplicated markers")
     func chapters() {
-        let endpoint: JSON = ["watchEndpoint": ["videoId": "video-1"]]
         let canonical = WatchNextParser.chapters([
-            "currentVideoEndpoint": endpoint,
             "playerOverlays": ["playerOverlayRenderer": ["decoratedPlayerBarRenderer": ["decoratedPlayerBarRenderer": ["playerBar": [
                 "multiMarkersPlayerBarRenderer": ["markersMap": [["key": "DESCRIPTION_CHAPTERS", "value": ["chapters": [
                     Self.chapter("Introduction", 0, "intro"), Self.chapter("Single-threaded code", 197, "single"),
@@ -118,14 +116,13 @@ struct YouTubeParserTests {
             "engagementPanels": [Self.markers([
                 Self.marker("Introduction", 0, 197, "video-1"), Self.marker("Single-threaded code", 197, 360, "video-1"),
             ])],
-        ])
+        ], videoId: "video-1")
         let fallback = WatchNextParser.chapters([
-            "currentVideoEndpoint": endpoint,
             "engagementPanels": [Self.markers([
                 Self.marker("Introduction", 0, 197, "video-1"), Self.marker("Introduction", 0, 197, "video-1"),
                 Self.marker("Other", 45, 90, "other-video"), Self.marker("Single-threaded code", 197, 360, "video-1"),
             ])],
-        ])
+        ], videoId: "video-1")
 
         for chapters in [canonical, fallback] {
             #expect(chapters.map(\.title) == ["Introduction", "Single-threaded code"])
@@ -133,11 +130,12 @@ struct YouTubeParserTests {
             #expect(chapters.map(\.endTime) == [197, 360])
             #expect(chapters.first?.thumbnailURL?.absoluteString == "https://example.com/intro-336.jpg")
         }
+        #expect(canonical.allSatisfy { $0.videoId == "video-1" })
         #expect(canonical.first?.timeText == nil)
         #expect(fallback.first?.timeText == "0:00")
         #expect(WatchNextParser.chapters(["frameworkUpdates": ["entityBatchUpdate": ["mutations": [["payload": ["macroMarkersListEntity": [
             "markersList": ["markerType": "MARKER_TYPE_HEATMAP", "markers": [["startMillis": "0", "durationMillis": "1000"]]],
-        ]]]]]]]).isEmpty)
+        ]]]]]]], videoId: "video-1").isEmpty)
     }
 
     private static func thumbnail(_ name: String) -> JSON {

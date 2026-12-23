@@ -51,8 +51,7 @@ final class YouTubeVideoOptions {
     }
 
     func setChapters(_ chapters: [YouTubeChapter]) {
-        guard let videoId = self.videoId else { return }
-        self.chapters = chapters.filter { $0.videoId == nil || $0.videoId == videoId }
+        self.chapters = chapters.filter { $0.videoId == self.videoId }
     }
 
     func invalidateMedia() {

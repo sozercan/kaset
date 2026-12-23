@@ -28,11 +28,11 @@ struct YouTubeRatingTests {
 
     @Test("The watch page reports the video's rating and leaves an unfamiliar one unknown")
     func parsesRating() {
-        #expect(WatchNextParser.parse(Self.page(likeStatus: "LIKE")).rating == .like)
-        #expect(WatchNextParser.parse(Self.page(likeStatus: "DISLIKE")).rating == .dislike)
-        #expect(WatchNextParser.parse(Self.page(likeStatus: "INDIFFERENT")).rating == .neutral)
-        #expect(WatchNextParser.parse(Self.page(likeStatus: "SOMETHING_NEW")).rating == nil)
-        #expect(WatchNextParser.parse([:]).rating == nil)
+        #expect(WatchNextParser.parse(Self.page(likeStatus: "LIKE"), videoId: "a").rating == .like)
+        #expect(WatchNextParser.parse(Self.page(likeStatus: "DISLIKE"), videoId: "a").rating == .dislike)
+        #expect(WatchNextParser.parse(Self.page(likeStatus: "INDIFFERENT"), videoId: "a").rating == .neutral)
+        #expect(WatchNextParser.parse(Self.page(likeStatus: "SOMETHING_NEW"), videoId: "a").rating == nil)
+        #expect(WatchNextParser.parse([:], videoId: "a").rating == nil)
     }
 
     @Test("A video that is already liked shows as liked and Like removes the rating")

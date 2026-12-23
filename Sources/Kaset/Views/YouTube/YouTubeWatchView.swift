@@ -120,7 +120,7 @@ struct YouTubeWatchView: View {
                 YouTubeChaptersSection(
                     chapters: self.viewModel.data.chapters,
                     isActiveChapter: self.isActiveChapter,
-                    canSeekToChapter: self.canSeekToChapter,
+                    canSeek: self.canSeek,
                     seekToChapter: self.seekToChapter
                 )
             }
@@ -210,7 +210,7 @@ struct YouTubeWatchView: View {
     }
 
     private func seekToChapter(_ chapter: YouTubeChapter) {
-        guard self.canSeekToChapter(chapter) else { return }
+        guard self.canSeek else { return }
         self.playVideo(from: chapter.startTime)
     }
 
@@ -241,24 +241,7 @@ struct YouTubeWatchView: View {
             && !self.youtubePlayer.isShowingAd
     }
 
-    private func canSeekToChapter(_ chapter: YouTubeChapter) -> Bool {
-        if let chapterVideoId = chapter.videoId, chapterVideoId != self.video.videoId {
-            return false
-        }
-        return self.canSeek
-    }
-
     private func isActiveChapter(_ chapter: YouTubeChapter) -> Bool {
-        guard self.isCurrentVideo else { return false }
-        let currentTime = self.youtubePlayer.progress
-        guard currentTime >= chapter.startTime else { return false }
-        if let endTime = chapter.endTime {
-            return currentTime < endTime
-        }
-        let chapters = self.viewModel.data.chapters
-        guard let index = chapters.firstIndex(where: { $0.id == chapter.id }) else { return false }
-        let nextIndex = chapters.index(after: index)
-        guard nextIndex < chapters.endIndex else { return true }
-        return currentTime < chapters[nextIndex].startTime
+        self.isCurrentVideo && chapter.contains(self.youtubePlayer.progress)
     }
 }
