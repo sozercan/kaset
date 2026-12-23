@@ -15,8 +15,8 @@ struct LocalDataOwnershipTests {
             services.respond(as: "first@example.test")
             await services.resolve()
             self.pins.add(Self.pin)
-            self.searches.record("private")
-            #expect(self.pins.isPinned(Self.pin) && self.searches.entries == ["private"])
+            try self.searches.record(#require(YouTubeSearchQuery("private")))
+            #expect(self.pins.isPinned(Self.pin) && self.searches.entries.map(\.text) == ["private"])
             defer { self.searches.clear() }
 
             if signsOut {
@@ -34,7 +34,7 @@ struct LocalDataOwnershipTests {
             services.respond(as: "first@example.test")
             services.auth.completeLogin(sapisid: "mock-third")
             try #require(await eventually { services.auth.canWrite })
-            #expect(self.searches.entries == ["private"])
+            #expect(self.searches.entries.map(\.text) == ["private"])
         }
     }
 
@@ -47,7 +47,7 @@ struct LocalDataOwnershipTests {
         let online = await ChannelResolutionTests.Services(retry: retry, defaults: defaults)
         online.respond(as: "first@example.test")
         await online.resolve()
-        self.searches.record("private")
+        try self.searches.record(#require(YouTubeSearchQuery("private")))
         defer {
             self.searches.clear()
             online.harness.tearDown()
@@ -57,7 +57,7 @@ struct LocalDataOwnershipTests {
         offline.harness.client.shouldThrowError = URLError(.notConnectedToInternet)
         await offline.accounts.fetchAccounts()
         #expect(!offline.auth.canWrite)
-        #expect(self.searches.entries == ["private"])
+        #expect(self.searches.entries.map(\.text) == ["private"])
 
         let stranger = await ChannelResolutionTests.Services(retry: retry, sapisid: "mock-stranger", defaults: defaults)
         #expect(self.searches.entries.isEmpty)
@@ -66,7 +66,7 @@ struct LocalDataOwnershipTests {
         offline.harness.client.shouldThrowError = nil
         offline.respond(as: "first@example.test")
         await offline.accounts.fetchAccounts()
-        #expect(self.searches.entries == ["private"])
+        #expect(self.searches.entries.map(\.text) == ["private"])
     }
 
     @Test("Unowned data goes only to a user this Mac already knew, and to a guest only if nobody ever signed in")

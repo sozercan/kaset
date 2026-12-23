@@ -16,36 +16,35 @@ struct YouTubeSearchHistoryStoreTests {
     @Test("Searches of one owner are never shown to another")
     func searchesStayWithTheirOwner() throws {
         let store = try self.makeStore(.channel("first"))
-        store.record("private")
+        try store.record(#require(YouTubeSearchQuery("private")))
         for other in [LocalDataOwner.unknown, .guest, .channel("second")] {
             store.activate(other, adoptsUnowned: false)
             #expect(store.entries.isEmpty)
         }
         store.activate(.unknown, adoptsUnowned: false)
-        store.record("unowned")
+        try store.record(#require(YouTubeSearchQuery("unowned")))
         #expect(store.entries.isEmpty)
-        #expect(try self.makeStore(.channel("first")).entries == ["private"])
+        #expect(try self.makeStore(.channel("first")).entries.map(\.text) == ["private"])
     }
 
     @Test("Searches saved by an older version go to one owner, once")
     func adoptOlderSearches() throws {
         try #require(self.defaults).set(["newer", "older"], forKey: "com.kaset.youtube.searchHistory")
         #expect(try self.makeStore(.guest).entries.isEmpty)
-        #expect(try self.makeStore(.channel("first"), adoptsUnowned: true).entries == ["newer", "older"])
+        #expect(try self.makeStore(.channel("first"), adoptsUnowned: true).entries.map(\.text) == ["newer", "older"])
         #expect(try self.makeStore(.channel("second"), adoptsUnowned: true).entries.isEmpty)
-        #expect(try self.makeStore(.channel("first"), adoptsUnowned: true).entries == ["newer", "older"])
+        #expect(try self.makeStore(.channel("first"), adoptsUnowned: true).entries.map(\.text) == ["newer", "older"])
     }
 
     @Test("Records most recent first without case-insensitive duplicates")
     func recordsMostRecentFirst() throws {
         let store = try self.makeStore()
 
-        store.record("swift")
-        store.record("  lofi  ")
-        store.record("Swift")
-        store.record("   ")
+        try store.record(#require(YouTubeSearchQuery("swift")))
+        try store.record(#require(YouTubeSearchQuery("  lofi  ")))
+        try store.record(#require(YouTubeSearchQuery("Swift")))
 
-        #expect(store.entries == ["Swift", "lofi"])
+        #expect(store.entries.map(\.text) == ["Swift", "lofi"])
     }
 
     @Test("Caps the number of stored entries")
@@ -53,21 +52,21 @@ struct YouTubeSearchHistoryStoreTests {
         let store = try self.makeStore()
 
         for index in 0 ..< YouTubeSearchHistoryStore.maxEntries + 5 {
-            store.record("query \(index)")
+            try store.record(#require(YouTubeSearchQuery("query \(index)")))
         }
 
         #expect(store.entries.count == YouTubeSearchHistoryStore.maxEntries)
-        #expect(store.entries.first == "query \(YouTubeSearchHistoryStore.maxEntries + 4)")
+        #expect(store.entries.first?.text == "query \(YouTubeSearchHistoryStore.maxEntries + 4)")
     }
 
     @Test("Removes and clears entries")
     func removesAndClears() throws {
         let store = try self.makeStore()
-        store.record("a")
-        store.record("b")
+        try store.record(#require(YouTubeSearchQuery("a")))
+        try store.record(#require(YouTubeSearchQuery("b")))
 
-        store.remove("A")
-        #expect(store.entries == ["b"])
+        try store.remove(#require(YouTubeSearchQuery("A")))
+        #expect(store.entries.map(\.text) == ["b"])
 
         store.clear()
         #expect(store.entries.isEmpty)

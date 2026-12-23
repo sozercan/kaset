@@ -164,7 +164,7 @@ final class YouTubeClient: YouTubeClientProtocol {
         }
     }
 
-    func getSearchHistory() async throws -> [String] {
+    func getSearchHistory() async throws -> [YouTubeSearchQuery] {
         try await self.searchHistory.history()
     }
 

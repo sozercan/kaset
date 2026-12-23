@@ -25,7 +25,7 @@ final class YouTubeSearchHistoryClient {
         self.token = nil
     }
 
-    func history() async throws -> [String] {
+    func history() async throws -> [YouTubeSearchQuery] {
         guard self.isAvailable else { return [] }
         if let cached = self.currentToken {
             let queries = try await self.fetch(token: cached.value)
@@ -62,7 +62,7 @@ final class YouTubeSearchHistoryClient {
         return token
     }
 
-    private func note(_ queries: [String], token: String) {
+    private func note(_ queries: [YouTubeSearchQuery], token: String) {
         guard !queries.isEmpty, self.token?.value == token else { return }
         self.token?.hasReturnedHistory = true
     }
@@ -78,7 +78,7 @@ final class YouTubeSearchHistoryClient {
         return value
     }
 
-    private func fetch(token: String) async throws -> [String] {
+    private func fetch(token: String) async throws -> [YouTubeSearchQuery] {
         let data = try await self.get("/complete/search", query: [
             ("ds", "yt"), ("hl", SettingsManager.shared.contentLanguage.apiLanguageCode), ("client", "youtube"),
             ("gs_ri", "youtube"), ("tok", token), ("q", ""), ("cp", "0"),

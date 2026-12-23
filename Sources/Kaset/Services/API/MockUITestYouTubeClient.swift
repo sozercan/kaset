@@ -142,7 +142,7 @@ final class MockUITestYouTubeClient: YouTubeClientProtocol {
         try Task.checkCancellation()
     }
 
-    func getSearchHistory() async throws -> [String] {
+    func getSearchHistory() async throws -> [YouTubeSearchQuery] {
         []
     }
 
