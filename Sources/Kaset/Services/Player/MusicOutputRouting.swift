@@ -41,6 +41,13 @@ extension PlayerService {
         self.webSync.nativeAirPlay
     }
 
+    func webAirPlayChanged(isConnected: Bool) {
+        if self.isAirPlayConnected, !isConnected {
+            self.nativeAirPlay.forget()
+        }
+        self.isAirPlayConnected = isConnected
+    }
+
     func showAirPlayPicker(from view: NSView?) {
         let startsNative = self.binding.load == nil && self.preferredNativeQuality != nil
         if let view, self.nativeAudio != nil || startsNative, self.nativeAirPlay.showPicker(in: view) {
@@ -103,7 +110,7 @@ extension PlayerService {
     }
 
     private func leavingNativeAirPlay(_ load: MusicWebLoad) -> MusicWebLoad {
-        guard self.nativeAudio != nil, self.nativeAirPlay.isConnected, load.wantsPlayback else { return load }
+        guard self.nativeAudio != nil, self.nativeAirPlay.isConnected else { return load }
         var load = load
         load.wantsPlayback = false
         self.binding = .loading(load)

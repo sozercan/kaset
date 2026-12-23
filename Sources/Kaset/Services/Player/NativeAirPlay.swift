@@ -7,7 +7,7 @@ final class NativeAirPlay {
     private(set) var isConnected = false
     @ObservationIgnored var onChange: (() -> Void)?
     @ObservationIgnored var hasRoute: (NSObject) -> Bool = OutputContext.hasRoute
-    @ObservationIgnored private lazy var source = AVPlayer()
+    @ObservationIgnored private var source: AVPlayer?
     @ObservationIgnored private var picker: AVRoutePickerView?
     @ObservationIgnored private var context: NSObject?
     @ObservationIgnored private var observers: [Task<Void, Never>] = []
@@ -34,9 +34,11 @@ final class NativeAirPlay {
     @discardableResult
     func prepareContext() -> Bool {
         guard self.context == nil else { return true }
+        let source = AVPlayer()
         let picker = AVRoutePickerView()
-        picker.player = self.source
-        guard let context = OutputContext.of(self.source) else { return false }
+        picker.player = source
+        guard let context = OutputContext.of(source) else { return false }
+        self.source = source
         picker.alphaValue = 0
         picker.autoresizingMask = [.width, .height]
         picker.setAccessibilityElement(false)
@@ -58,6 +60,16 @@ final class NativeAirPlay {
     func route(_ player: AVPlayer) {
         guard let context, OutputContext.of(player) != context else { return }
         OutputContext.set(context, on: player)
+    }
+
+    func forget() {
+        self.observers.forEach { $0.cancel() }
+        self.observers.removeAll()
+        self.picker?.removeFromSuperview()
+        self.picker = nil
+        self.source = nil
+        self.context = nil
+        self.refresh()
     }
 
     func refresh() {

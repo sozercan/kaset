@@ -69,12 +69,15 @@ struct NativeAirPlayTests {
         #expect(!self.player.isAirPlaying)
     }
 
-    @Test("A song that needs the web player pauses and offers its picker once")
-    func fallback() async throws {
+    @Test("A song that needs the web player pauses and offers its picker once", arguments: [true, false])
+    func fallback(playing: Bool) async throws {
         defer { self.harness.tearDown(removing: self.url) }
         await self.player.playQueue(PlayerHarness.songs("a", "b"), startingAt: 0)
         try #require(await eventually(timeout: .seconds(5)) { self.player.isPlaying })
         try self.connect()
+        if !playing {
+            self.player.transport.pause()
+        }
         self.player.transport.fallbackToWeb(.stalled)
         let load = try #require(self.harness.web.loads.first)
         #expect(load.webReason == .stalled)
@@ -89,6 +92,29 @@ struct NativeAirPlayTests {
         await self.player.next()
         #expect(self.player.nativeAudio != nil)
         #expect(self.player.isAirPlaying)
+    }
+
+    @Test("Disconnecting in the web picker also forgets the native speaker")
+    func disconnectInWeb() async throws {
+        defer { self.harness.tearDown(removing: self.url) }
+        await self.player.playQueue(PlayerHarness.songs("a", "b"), startingAt: 0)
+        try #require(await eventually(timeout: .seconds(5)) { self.player.isPlaying })
+        try self.connect()
+        let route = try #require(self.context(of: self.player.nativeAudio?.engine))
+        self.player.transport.fallbackToWeb(.stalled)
+        self.harness.confirm(playing: false)
+        self.player.webSync.handle(.airPlay(isConnected: false))
+        #expect(self.player.nativeAirPlay.isConnected)
+        self.player.webSync.handle(.airPlay(isConnected: true))
+        #expect(self.player.isAirPlaying)
+        self.player.webSync.handle(.airPlay(isConnected: false))
+        #expect(!self.player.nativeAirPlay.isConnected)
+        await self.player.next()
+        let audio = try #require(self.player.nativeAudio)
+        #expect(self.context(of: audio.engine) != route)
+        #expect(!self.player.isAirPlaying)
+        #expect(self.player.nativeAirPlay.prepareContext())
+        #expect(self.context(of: audio.engine) != route)
     }
 
     @Test("Without a speaker, a web fallback keeps playing")

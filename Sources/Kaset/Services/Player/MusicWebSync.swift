@@ -67,7 +67,7 @@ final class MusicWebSync {
         case let .remote(command):
             NowPlayingManager.shared.receive(command)
         case let .airPlay(isConnected):
-            self.player.isAirPlayConnected = isConnected
+            self.player.webAirPlayChanged(isConnected: isConnected)
         case let .injection(videoId, confirmed, sourceNotReady):
             self.handleInjectionResult(videoId: videoId, confirmed: confirmed, sourceNotReady: sourceNotReady)
         }
