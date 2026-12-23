@@ -107,7 +107,7 @@ extension SettingsManager {
         }
 
         var displayName: String {
-            self.rawValue.capitalized
+            String(localized: String.LocalizationValue(self.rawValue.capitalized))
         }
     }
 }

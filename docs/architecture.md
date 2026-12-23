@@ -231,7 +231,7 @@ and delegates behavior to one collaborator per responsibility:
 | `MusicQueueLoader` | Mix continuations, radio, Smart Shuffle window |
 | `QueueMetadataEnricher` | Background metadata for queued songs |
 | `CurrentTrackLibrary` | Like/dislike and library membership, serialized per song |
-| `PlaybackSessionStore` | Saves and restores the queue and position |
+| `PlaybackSessionStore` | Saves and restores the queue and position; routine saves encode off the main thread, while quit, sign-out, and account changes save immediately |
 | `PlayerPresentation` | Mini player, full-screen, lyrics, and queue panels |
 
 Every async path checks `MusicPlaybackIntent` or the queue context by identity
@@ -806,7 +806,7 @@ Extracts dominant colors from album art for dynamic theming:
 
 ### Deep Color Match
 
-An opt-in setting (Settings → General → Appearance → Color Match) that colors YouTube Music and YouTube from artwork. Each source has its own `DeepColorService` for the current track or video and open page. `DeepColorScope` puts the resulting `DeepColorTheme` in the environment, and `DeepColorMeshView` draws all three background styles with Metal. Static and Animated use artwork. Live updates only the mesh from the current YouTube storyboard cell and keeps artwork for music. Use the `artwork…` shape styles in both sources so they follow the theme. See [ADR-0058](adr/0058-deep-color-match.md). `ProgressiveBlur` handles the blurred window edges, see [ADR-0059](adr/0059-progressive-blur.md).
+An opt-in setting (Settings → General → Appearance → Color Match) that colors YouTube Music and YouTube from artwork. Each source has its own `DeepColorService` for the current track or video and open page. `DeepColorScope` puts the resulting `DeepColorTheme` in the environment, and `DeepColorMeshView` draws all three background styles with Metal. Static and Animated use artwork. Live updates only the mesh from the current YouTube storyboard cell and keeps artwork for music. Use the `artwork…` shape styles in both sources so they follow the theme. See [ADR-0059](adr/0059-deep-color-match.md). `ProgressiveBlur` handles the blurred window edges, see [ADR-0060](adr/0060-progressive-blur.md).
 
 ### AnimationConfiguration
 
@@ -1292,7 +1292,7 @@ Clean, minimal sidebar with only functional navigation:
   slides under it; on legacy macOS 15 it falls back to an `.ultraThinMaterial`
   frosted panel (ADR-0021)
 - Build rows with `KasetSidebarRow` and sections with `CollapsibleSidebarSection`,
-  which keep the list semantics and share the style between both sources (ADR-0060)
+  which keep the list semantics and share the style between both sources (ADR-0061)
 
 ### Persistent UI Elements
 

@@ -95,6 +95,79 @@ struct AppSourceTests {
         #expect(manager.appSource == .music)
     }
 
+    @Test("Music follows account verification in Video-only mode without reloading the saved track", arguments: [false, true])
+    func accountSwitchWhileMusicDisabled(switchFirst: Bool) async throws {
+        let settings = SettingsManager.shared
+        let original = (settings.appExperience, settings.appSource)
+        let harness = PlayerHarness()
+        defer {
+            (settings.appExperience, settings.appSource) = original
+            harness.tearDown()
+        }
+        let (auth, accounts) = try await harness.verifiedPlayback()
+        let player = harness.player
+        await player.playQueue(PlayerHarness.songs("a"), startingAt: 0)
+        harness.confirm(progress: 47)
+        if switchFirst {
+            auth.completeLogin(sapisid: "mock-rotated")
+        }
+        settings.appExperience = .videoOnly
+        player.session.tearDownForExperienceChange()
+        harness.web.reset()
+        if !switchFirst {
+            auth.completeLogin(sapisid: "mock-rotated")
+        }
+        #expect(player.session.usesCookieFreeDataStore)
+        try #require(await eventually { accounts.verifiedAccountId == MockUserAccountData.brandAccountWithSigninURL.id })
+        #expect(!player.session.usesCookieFreeDataStore)
+        #expect(harness.web.loads.isEmpty)
+        #expect(player.queue.isEmpty)
+
+        settings.appExperience = .both
+        player.session.resumeAfterExperienceChange()
+        #expect(!player.session.usesCookieFreeDataStore)
+        #expect(player.currentTrack?.videoId == "a")
+        #expect(player.progress == 47)
+    }
+
+    @Test("Clearing a disabled music queue on session expiry keeps WebKit cookie-free until login")
+    func expiredScopeWhileMusicDisabled() async throws {
+        let harness = PlayerHarness()
+        defer { harness.tearDown() }
+        let (auth, accounts) = try await harness.verifiedPlayback()
+        let session = harness.player.session
+        await harness.player.playQueue(PlayerHarness.songs("a"), startingAt: 0)
+        session.tearDownForExperienceChange()
+        auth.sessionExpired()
+        #expect(accounts.currentAccountScopeID == nil)
+        session.clearPlaybackForSignOut()
+        session.preservesSavedSessionWhileDisabled = true
+        session.resumeAfterExperienceChange()
+        #expect(session.usesCookieFreeDataStore)
+        #expect(harness.player.queue.isEmpty)
+
+        auth.completeLogin(sapisid: "mock-restored")
+        try #require(await eventually { accounts.verifiedAccountId != nil })
+        #expect(!session.usesCookieFreeDataStore)
+    }
+
+    @Test("Session expiry during Guest Mode keeps WebKit cookie-free until a profile is confirmed")
+    func expiredDuringGuestMode() async throws {
+        let harness = PlayerHarness()
+        defer { harness.tearDown() }
+        let (auth, accounts) = try await harness.verifiedPlayback()
+        let session = harness.player.session
+        await auth.enterGuestMode()
+        #expect(session.usesCookieFreeDataStore)
+        auth.sessionExpired()
+        #expect(auth.needsReauth)
+        #expect(session.usesCookieFreeDataStore)
+
+        auth.completeLogin(sapisid: "mock-restored")
+        try #require(await eventually { accounts.verifiedAccountId != nil })
+        #expect(!session.usesCookieFreeDataStore)
+    }
+
     @Test("Tearing down for experience change preserves saved queue and latest progress across repeated empty saves")
     func experienceTeardownPreservesSavedSessionAcrossRepeatedSaves() {
         let player = PlayerService()

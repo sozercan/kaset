@@ -52,7 +52,7 @@ struct LibraryView: View {
         }
         .playerBarMusicNavigation(path: self.$navigationPath)
         .environment(\.libraryViewModel, self.viewModel)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        .playerBarSafeArea {
             PlayerBar()
                 .playerBarMusicNavigation(path: self.$navigationPath)
         }

@@ -17,12 +17,15 @@ final class PlaybackSessionStore {
     }
 
     var preservesSavedSessionWhileDisabled = false
+    var encodeInBackground: (PersistedPlaybackSession) async -> PersistedPlaybackSession.Encoded? = { await $0.encodedInBackground() }
     private(set) var restoredOwnerScope: String?
     private(set) var hasResolvedStartupOwnership = false
     private(set) var writeCount = 0
     private var keySuffix = ""
     private var suppressNextEmptyPersistence = false
+    private var recoveringAsGuest = false
     private var lastSavedSignature: Data?
+    private var pendingSave: Task<Void, Never>?
     private unowned let player: PlayerService
 
     init(player: PlayerService) {
@@ -42,37 +45,61 @@ final class PlaybackSessionStore {
     }
 
     func save(ownerScope override: String? = nil) {
+        self.pendingSave?.cancel()
+        guard let session = self.snapshot(ownerScope: override), let encoded = session.encoded() else { return }
+        self.write(session, encoded)
+    }
+
+    func saveSoon() {
+        self.pendingSave?.cancel()
+        guard let session = self.snapshot(ownerScope: nil) else { return }
+        self.pendingSave = Task { [player = self.player, encode = self.encodeInBackground] in
+            guard let encoded = await encode(session), !Task.isCancelled else { return }
+            player.session.write(session, encoded)
+        }
+    }
+
+    func waitForPendingSave() async {
+        while let task = self.pendingSave {
+            await task.value
+            if self.pendingSave == task {
+                return
+            }
+        }
+    }
+
+    private func snapshot(ownerScope override: String?) -> PersistedPlaybackSession? {
         let player = self.player
         guard !player.playbackQueue.isEmpty || player.currentTrack != nil else {
             self.handleEmptyQueue()
-            return
+            return nil
         }
         self.suppressNextEmptyPersistence = false
         self.preservesSavedSessionWhileDisabled = false
         let (queue, currentID) = self.persistableQueue()
         guard !queue.isEmpty else {
             self.clearSaved()
-            return
+            return nil
         }
         let guest = player.authService?.shouldPersistGuestPlaybackState == true
         let scope = self.preservesRestoredOwnership
             ? self.restoredOwnerScope ?? PersistedPlaybackSession.authenticatedScope
             : override ?? (guest ? PersistedPlaybackSession.guestScope : PersistedPlaybackSession.authenticatedScope)
         let duration = player.duration > 0 ? player.duration : player.currentTrack?.duration ?? 0
-        let session = PersistedPlaybackSession(
+        self.restoredOwnerScope = scope
+        return PersistedPlaybackSession(
             queue: queue, currentID: currentID, clock: (player.progress, duration),
             currentVideoId: player.currentTrack?.videoId, ownerScope: scope, shuffleMode: player.shuffleMode
         )
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys]
-        guard let data = try? encoder.encode(session), let queueData = try? encoder.encode(session.queue) else { return }
-        guard data != self.lastSavedSignature || self.defaults.data(forKey: self.key(Key.session)) == nil else { return }
-        self.defaults.set(queueData, forKey: self.key(Key.queue))
+    }
+
+    private func write(_ session: PersistedPlaybackSession, _ encoded: PersistedPlaybackSession.Encoded) {
+        guard encoded.session != self.lastSavedSignature || self.defaults.data(forKey: self.key(Key.session)) == nil else { return }
+        self.defaults.set(encoded.queue, forKey: self.key(Key.queue))
         self.defaults.set(session.currentIndex, forKey: self.key(Key.queueIndex))
-        self.defaults.set(data, forKey: self.key(Key.session))
-        self.lastSavedSignature = data
+        self.defaults.set(encoded.session, forKey: self.key(Key.session))
+        self.lastSavedSignature = encoded.session
         self.writeCount += 1
-        self.restoredOwnerScope = scope
     }
 
     @discardableResult
@@ -99,6 +126,7 @@ final class PlaybackSessionStore {
     }
 
     func clearSaved() {
+        self.pendingSave?.cancel()
         [Key.queue, Key.queueIndex, Key.session].forEach { self.defaults.removeObject(forKey: self.key($0)) }
         self.restoredOwnerScope = nil
         self.lastSavedSignature = nil
@@ -139,28 +167,81 @@ final class PlaybackSessionStore {
         }
     }
 
-    func reloadCurrentTrackForAuthDataStoreChange(usesCookieFreeDataStore: Bool) {
-        guard self.player.currentTrack != nil else { return }
-        let isDeferredGuest = self.restoredOwnerScope == PersistedPlaybackSession.guestScope && self.player.isPendingRestoredLoadDeferred
-        if usesCookieFreeDataStore || !isDeferredGuest {
-            self.updateOwnerScope(usesCookieFreeDataStore ? PersistedPlaybackSession.guestScope : PersistedPlaybackSession.authenticatedScope)
-        }
-        self.player.webPlayer.rebuildForAuthDataStoreChange(usesCookieFreeDataStore: usesCookieFreeDataStore)
-        self.reloadCurrentTrackForIdentitySwitch()
+    var usesCookieFreeDataStore: Bool {
+        self.recoveringAsGuest || self.player.authService?.shouldUseCookieFreePlaybackDataStore == true
     }
 
-    func reloadCurrentTrackForIdentitySwitch(invalidatesLikeSession: Bool = true) {
+    func reloadCurrentTrackForAuthDataStoreChange(confirmingProfile: Bool = false) {
+        self.recoveringAsGuest = self.player.authService?.loginCleanupRequired == true
+        self.player.webPlayer.rebuildForAuthDataStoreChange(usesCookieFreeDataStore: self.usesCookieFreeDataStore)
+        guard self.player.currentTrack != nil else { return }
+        self.reloadCurrentTrack(invalidatesLikeSession: true, confirmingProfile: confirmingProfile)
+    }
+
+    func reloadCurrentTrackForIdentitySwitch(invalidatesLikeSession: Bool = true, confirmingProfile: Bool = false) {
+        if self.recoveringAsGuest {
+            self.recoveringAsGuest = false
+            self.player.webPlayer.rebuildForAuthDataStoreChange(usesCookieFreeDataStore: self.usesCookieFreeDataStore)
+        }
+        self.reloadCurrentTrack(invalidatesLikeSession: invalidatesLikeSession, confirmingProfile: confirmingProfile)
+    }
+
+    private func reloadCurrentTrack(invalidatesLikeSession: Bool, confirmingProfile: Bool) {
+        guard SettingsManager.shared.appExperience.includesMusic else { return }
         let player = self.player
         player.library.resetAccountSession(invalidatesLikeSession: invalidatesLikeSession, clearsActiveCache: false)
-        player.beginMusicPlaybackIntent()
-        self.resetQueueContext()
+        if !confirmingProfile {
+            self.invalidateQueueWork()
+        } else if player.transport.playNextIntent != player.currentMusicPlaybackIntent {
+            player.beginMusicPlaybackIntent(issuedAt: player.musicPlaybackIntentIssuedAt)
+            let mix = player.queueLoader.mix
+            self.resetQueueContext()
+            player.queueLoader.mix = mix
+        }
         player.playbackQueue.mapSongs(QueueSongMetadata.strippingAccountMetadata)
         player.currentTrack = player.currentTrack.map(QueueSongMetadata.strippingAccountMetadata)
         player.library.trackDidChange(player.currentTrack)
-        self.save(ownerScope: self.restoredOwnerScope)
-        guard player.binding.load != nil else { return }
+        self.save()
+        self.reloadBoundTrack()
+    }
+
+    func invalidateQueueWork() {
+        self.player.beginMusicPlaybackIntent(issuedAt: Date().timeIntervalSince1970 * 1000)
+        self.resetQueueContext()
+    }
+
+    func discardAccountAudio() {
+        let auth = self.player.authService
+        let allowPlayback = auth?.hasPersonalAccount == true || auth?.needsReauth == true
+        if allowPlayback, self.recoveringAsGuest, self.player.nativeAudio == nil {
+            return
+        }
+        self.recoveringAsGuest = allowPlayback
+        if let audio = self.player.nativeAudio {
+            guard !audio.low else { return }
+            if audio.canKeepGuestStream {
+                audio.discardAccountPrefetch(restart: allowPlayback || auth?.isGuestModeEnabled == true)
+                return
+            }
+        } else {
+            guard allowPlayback else { return }
+            self.player.webPlayer.rebuildForAuthDataStoreChange(usesCookieFreeDataStore: true)
+        }
+        self.reloadBoundTrack(allowPlayback: allowPlayback)
+    }
+
+    private func reloadBoundTrack(allowPlayback: Bool = true) {
+        let player = self.player
+        guard let load = player.binding.load else { return }
+        let playing = allowPlayback && load.wantsPlayback
+        let handoff = allowPlayback ? player.nativeAudio?.gaplessHandoff : nil
+        player.transport.stopNativeAudio()
+        if let (entry, position) = handoff {
+            player.transport.adopt(entry, playing ? .resume(at: position) : .paused(at: position))
+            return
+        }
         let position = player.state == .ended ? 0 : player.progress
-        if player.isPlaying || player.state == .loading {
+        if playing {
             player.transport.reload(at: position, playing: true)
         } else {
             player.binding = .deferred(resumeAt: position)
@@ -263,19 +344,6 @@ private extension PlaybackSessionStore {
         self.player.renewQueueContext()
         self.player.transport.clearBackStack()
         self.player.queueEditor.clearHistory()
-    }
-
-    func updateOwnerScope(_ scope: String) {
-        guard !self.preservesRestoredOwnership else { return }
-        self.restoredOwnerScope = scope
-        guard let data = self.defaults.data(forKey: self.key(Key.session)),
-              var session = try? JSONDecoder().decode(PersistedPlaybackSession.self, from: data)
-        else { return }
-        session.ownerScope = scope
-        if let updated = try? JSONEncoder().encode(session) {
-            self.defaults.set(updated, forKey: self.key(Key.session))
-        }
-        self.lastSavedSignature = nil
     }
 
     func clearForBoundary() {

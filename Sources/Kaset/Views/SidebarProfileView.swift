@@ -45,24 +45,28 @@ struct SidebarProfileView: View {
             }
         } else if self.accountService.isLoading {
             self.loadingStateView
-        } else if self.accountService.lastError != nil {
-            self.errorStateView
         } else {
             self.missingAccountContent
         }
     }
 
     private var missingAccountContent: some View {
-        Button {
+        let failed = self.accountService.accountResolutionFailed
+        return Button {
             Task {
+                self.accountService.clearError()
                 await self.accountService.fetchAccounts()
             }
         } label: {
-            self.guestModeLabel(subtitle: String(localized: "Loading account…"))
+            if failed {
+                self.errorStateView
+            } else {
+                self.guestModeLabel(subtitle: String(localized: "Loading account…"))
+            }
         }
         .buttonStyle(SidebarPressStyle())
-        .accessibilityIdentifier(AccessibilityID.SidebarProfile.loadingState)
-        .accessibilityLabel(String(localized: "Loading account"))
+        .accessibilityIdentifier(failed ? AccessibilityID.SidebarProfile.errorState : AccessibilityID.SidebarProfile.loadingState)
+        .accessibilityLabel(failed ? String(localized: "Failed to load accounts") : String(localized: "Loading account"))
         .accessibilityHint(String(localized: "Double-tap to retry loading accounts"))
     }
 
@@ -78,26 +82,15 @@ struct SidebarProfileView: View {
     }
 
     private var errorStateView: some View {
-        Button {
-            Task {
-                self.accountService.clearError()
-                await self.accountService.fetchAccounts()
-            }
-        } label: {
-            SidebarProfileLabel(
-                title: String(localized: "Failed to load"),
-                subtitle: String(localized: "Tap to retry"),
-                wrapsSubtitle: true
-            ) { size in
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .font(.system(size: size * 0.7))
-                    .foregroundStyle(.orange)
-            }
+        SidebarProfileLabel(
+            title: String(localized: "Failed to load"),
+            subtitle: String(localized: "Tap to retry"),
+            wrapsSubtitle: true
+        ) { size in
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: size * 0.7))
+                .foregroundStyle(.orange)
         }
-        .buttonStyle(SidebarPressStyle())
-        .accessibilityIdentifier(AccessibilityID.SidebarProfile.errorState)
-        .accessibilityLabel(String(localized: "Failed to load accounts"))
-        .accessibilityHint(String(localized: "Double-tap to retry"))
     }
 
     private var loggedInGuestContent: some View {

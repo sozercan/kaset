@@ -3,6 +3,7 @@ import SwiftUI
 struct YouTubeCommentThread: View {
     let comment: YouTubeComment
     let comments: YouTubeCommentsModel
+    let videoDuration: TimeInterval?
     let allowsActions: Bool
     let replyAuthor: (name: String, avatarURL: URL?)?
 
@@ -65,7 +66,7 @@ struct YouTubeCommentThread: View {
                 systemImage: self.showsReplies ? "chevron.up" : "chevron.down"
             )
             .font(.system(size: 11, weight: .semibold))
-            .foregroundStyle(Color.accentColor)
+            .foregroundStyle(.artworkSystemAccent)
         }
         .buttonStyle(.plain)
         .padding(.leading, Self.replyIndent)
@@ -102,6 +103,7 @@ struct YouTubeCommentThread: View {
     private func row(for comment: YouTubeComment) -> some View {
         YouTubeCommentRow(
             comment: comment,
+            videoDuration: self.videoDuration,
             isLiked: self.comments.liked.contains(comment.id),
             isDisliked: self.comments.disliked.contains(comment.id),
             isReplying: self.replyTarget?.id == comment.id,

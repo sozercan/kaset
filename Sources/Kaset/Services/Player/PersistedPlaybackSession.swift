@@ -10,7 +10,7 @@ struct PersistedPlaybackSession: Codable, Hashable {
     var currentVideoId: String?
     var progress: TimeInterval
     var duration: TimeInterval
-    var ownerScope: String?
+    let ownerScope: String?
     var shuffleMode: MusicShuffleMode?
     var preShuffleQueue: [Song] = []
     var preShuffleEntrySources: [QueueEntry.Source] = []
@@ -40,7 +40,8 @@ struct PersistedPlaybackSession: Codable, Hashable {
         self.preShuffleQueue = songs(original)
         self.preShuffleEntrySources = original.map(\.source)
         self.preShuffleActiveIndex = currentID.flatMap { id in original.firstIndex { $0.id == id } }
-        self.preShuffleEntryIndices = original.compactMap { queue.index(of: $0.id) }
+        let indices = Dictionary(queue.entries.enumerated().map { ($1.id, $0) }) { first, _ in first }
+        self.preShuffleEntryIndices = original.compactMap { indices[$0.id] }
     }
 
     init(from decoder: Decoder) throws {
@@ -88,5 +89,24 @@ struct PersistedPlaybackSession: Codable, Hashable {
             let entry = available.remove(at: match)
             return QueueEntry(id: entry.id, song: entry.song, source: sources[safe: offset] ?? entry.source)
         }
+    }
+}
+
+extension PersistedPlaybackSession {
+    struct Encoded {
+        let session: Data
+        let queue: Data
+    }
+
+    func encoded() -> Encoded? {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        guard let session = try? encoder.encode(self), let queue = try? encoder.encode(self.queue) else { return nil }
+        return Encoded(session: session, queue: queue)
+    }
+
+    @concurrent
+    func encodedInBackground() async -> Encoded? {
+        Task.isCancelled ? nil : self.encoded()
     }
 }

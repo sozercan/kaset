@@ -48,7 +48,7 @@ struct NowPlayingClaimTests {
         #expect(foreign.playbackState == .paused)
     }
 
-    @Test("Hands-off keeps an existing claim playing and never publishes a new one")
+    @Test("Hands-off keeps an existing video claim playing and never publishes a new one")
     func handsOff() {
         let empty = FakeNowPlayingCenter()
         #expect(NowPlayingManager.apply(.handsOff, to: empty, ownership: .none) == .none)
@@ -59,6 +59,26 @@ struct NowPlayingClaimTests {
         #expect(NowPlayingManager.apply(.handsOff, to: center, ownership: ownership) == .claim)
         #expect(center.claim != nil)
         #expect(center.playbackState == .playing)
+    }
+
+    @Test("Loading WebKit withdraws the playing native music timeline and keeps media keys active")
+    func nativeMusicToWebKit() {
+        let center = FakeNowPlayingCenter()
+        let native = NowPlayingManager.apply(Self.musicClaim(elapsed: 12), to: center, ownership: .none)
+        #expect(center.timeline?.rate == 1)
+
+        let loading = NowPlayingManager.desiredClaim(state: .loading, hasTrack: true, activeVideo: nil)
+        let handoff = NowPlayingManager.apply(loading, to: center, ownership: native)
+        #expect(handoff == .stateOnly)
+        #expect(center.timeline == nil)
+        #expect(center.claim == nil)
+        #expect(center.playbackState == .playing)
+
+        let foreign = FakeNowPlayingCenter()
+        foreign.foreignInfo = true
+        #expect(NowPlayingManager.apply(loading, to: foreign, ownership: native) == .none)
+        #expect(foreign.foreignInfo)
+        #expect(foreign.playbackState == .unknown)
     }
 
     @Test("Release stops Kaset's player and clears any claim", arguments: [false, true])
@@ -109,25 +129,72 @@ struct NowPlayingClaimTests {
         center.clearNowPlayingInfo()
         #expect(!center.hasNativeClaim)
     }
+
+    @Test("Native music publishes timing to the system and a video replaces it without stale values")
+    func systemTimeline() {
+        let center = MPNowPlayingInfoCenter.default()
+        let original = center.nowPlayingInfo
+        defer { center.nowPlayingInfo = original }
+
+        center.publishNativeClaim(title: "Track", artist: "Artist", timeline: .init(duration: 115, elapsed: 12.5, rate: 1))
+        #expect(center.hasNativeClaim)
+        #expect(center.nowPlayingInfo?[MPMediaItemPropertyArtist] as? String == "Artist")
+        #expect(center.nowPlayingInfo?[MPMediaItemPropertyPlaybackDuration] as? Double == 115)
+        #expect(center.nowPlayingInfo?[MPNowPlayingInfoPropertyElapsedPlaybackTime] as? Double == 12.5)
+        #expect(center.nowPlayingInfo?[MPNowPlayingInfoPropertyPlaybackRate] as? Double == 1)
+
+        center.publishNativeClaim(title: "Track", artist: "Artist", timeline: .init(duration: 0, elapsed: 40, rate: 0))
+        #expect(center.nowPlayingInfo?[MPMediaItemPropertyPlaybackDuration] == nil)
+        #expect(center.nowPlayingInfo?[MPNowPlayingInfoPropertyElapsedPlaybackTime] as? Double == 40)
+        #expect(center.nowPlayingInfo?[MPNowPlayingInfoPropertyPlaybackRate] as? Double == 0)
+
+        center.publishNativeClaim(title: "Video", artist: "Channel")
+        #expect(center.nowPlayingInfo?[MPNowPlayingInfoPropertyElapsedPlaybackTime] == nil)
+        #expect(center.nowPlayingInfo?[MPNowPlayingInfoPropertyPlaybackRate] == nil)
+    }
+
+    @Test("Normal clock movement is extrapolated while seeks, buffering and duration changes are published")
+    func timelineUpdates() {
+        let first = Self.musicClaim(elapsed: 3)
+        #expect(Self.musicClaim(elapsed: 5).continuesPlayback(from: first, after: .seconds(2)))
+        #expect(!Self.musicClaim(elapsed: 20).continuesPlayback(from: first, after: .seconds(2)))
+        #expect(!Self.musicClaim(elapsed: 1).continuesPlayback(from: first, after: .seconds(2)))
+        #expect(!Self.musicClaim(elapsed: 5, rate: 0).continuesPlayback(from: first, after: .seconds(2)))
+        #expect(!Self.musicClaim(elapsed: 5, duration: 120).continuesPlayback(from: first, after: .seconds(2)))
+        #expect(!Self.pausedClaim.continuesPlayback(from: first, after: .seconds(2)))
+
+        let center = FakeNowPlayingCenter()
+        _ = NowPlayingManager.apply(first, to: center, ownership: .none)
+        #expect(center.timeline == NowPlayingTimeline(duration: 90, elapsed: 3, rate: 1))
+        _ = NowPlayingManager.apply(.stateOnly(.playing), to: center, ownership: .claim)
+        #expect(center.timeline == nil)
+    }
+
+    private static func musicClaim(elapsed: Double, duration: Double = 90, rate: Double = 1) -> NowPlayingManager.NowPlayingClaim {
+        .claim(title: "Song", artist: "Artist", playbackState: .playing, timeline: .init(duration: duration, elapsed: elapsed, rate: rate))
+    }
 }
 
 @MainActor
 private final class FakeNowPlayingCenter: NowPlayingInfoPublishing {
     var playbackState: MPNowPlayingPlaybackState = .unknown
     var claim: (title: String, artist: String)?
+    var timeline: NowPlayingTimeline?
     var foreignInfo = false
 
     var hasNativeClaim: Bool {
         self.claim != nil
     }
 
-    func publishNativeClaim(title: String, artist: String) {
+    func publishNativeClaim(title: String, artist: String, timeline: NowPlayingTimeline?) {
         self.foreignInfo = false
         self.claim = (title, artist)
+        self.timeline = timeline
     }
 
     func clearNowPlayingInfo() {
         self.claim = nil
+        self.timeline = nil
         self.foreignInfo = false
     }
 }

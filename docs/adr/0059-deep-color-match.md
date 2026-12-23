@@ -1,4 +1,4 @@
-# ADR-0058: Deep Color Match
+# ADR-0059: Deep Color Match
 
 ## Status
 

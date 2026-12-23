@@ -1,4 +1,4 @@
-# ADR-0060: Sidebar Style and Collapsible Sections
+# ADR-0061: Sidebar Style and Collapsible Sections
 
 ## Status
 
@@ -14,7 +14,7 @@ dotMD builds its sidebar from a `ScrollView`. Kaset cannot do the same without l
 
 **Keep `List(.sidebar)` and restyle its rows.** [ADR-0021](0021-liquid-glass-sidebar-slide-under.md) still applies. `sidebarListRow()` cancels part of the list margin, so every row sits 6 pt from the column edge. `sidebarChrome()` draws the hover fill and the selection. Music and YouTube share both.
 
-**Selection.** The selected row is a glass rectangle with 8 pt corners. Color Match fills it with the theme's `surface` color at `surfaceOpacity`, which the contrast checks in [ADR-0058](0058-deep-color-match.md) already cover. Without a theme it is white in light mode and plain glass in dark mode. macOS 15 has no Liquid Glass, so the selection there is the same fill with a hairline border and no material: a material on top of the sidebar's own material is barely visible. Increase Contrast adds an outline.
+**Selection.** The selected row is a glass rectangle with 8 pt corners. Color Match fills it with the theme's `surface` color at `surfaceOpacity`, which the contrast checks in [ADR-0059](0059-deep-color-match.md) already cover. Without a theme it is white in light mode and plain glass in dark mode. macOS 15 has no Liquid Glass, so the selection there is the same fill with a hairline border and no material: a material on top of the sidebar's own material is barely visible. Increase Contrast adds an outline.
 
 **Section headers are rows.** A `List` section header merges its controls into one accessibility element, which hides the Create Playlist button from VoiceOver. `List` sections also add spacing that cannot be changed on macOS. The sidebar is therefore one flat list with header rows and 12 pt between groups. A header has the header trait and reports Expanded or Collapsed. Collapsed sections are saved per source.
 

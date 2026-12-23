@@ -2,7 +2,7 @@ import Foundation
 
 @MainActor
 struct AccountSelection {
-    private enum Snapshot {
+    private enum Snapshot: Equatable {
         case unresolved
         case failed
         case loaded(identity: UInt64, accounts: [UserAccount], current: UserAccount?)
@@ -50,11 +50,11 @@ struct AccountSelection {
     }
 
     var didCompleteAccountResolution: Bool {
-        if case .unresolved = self.snapshot {
-            false
-        } else {
-            true
-        }
+        self.snapshot != .unresolved
+    }
+
+    var accountResolutionFailed: Bool {
+        self.snapshot == .failed
     }
 
     var currentAccountScopeID: String? {
@@ -69,18 +69,24 @@ struct AccountSelection {
         UserDefaults.standard.removeObject(forKey: self.savedAccountKey)
     }
 
-    func preferredAccount(in response: AccountsListResponse) -> UserAccount? {
+    func preferredAccount(in response: AccountsListResponse, verifiedID: String? = nil) -> UserAccount? {
         let saved = UserDefaults.standard.string(forKey: Self.savedAccountKey)
-        return response.accounts.first { $0.id == saved } ?? response.selectedAccount ?? response.accounts.first
+        return response.accounts.first { $0.id == saved }
+            ?? response.selectedAccount
+            ?? response.accounts.first { $0.id == verifiedID }
+            ?? response.accounts.first
     }
 
     func requiresBoundary(for response: AccountsListResponse, sapisid: String?, next: UserAccount?) -> Bool {
         self.scopes.requiresBoundary(response: response, sapisid: sapisid, currentAccountID: self.currentAccount?.id, nextAccountID: next?.id)
     }
 
-    mutating func load(_ response: AccountsListResponse, identity: UInt64, sapisid: String?) {
+    @discardableResult
+    mutating func load(_ response: AccountsListResponse, identity: UInt64, sapisid: String?) -> Bool {
+        let previousOwner = self.scopes.lastEmailAliasID
         self.scopes.update(from: response, sapisid: sapisid)
         self.snapshot = .loaded(identity: identity, accounts: response.accounts, current: nil)
+        return previousOwner != nil && previousOwner != self.scopes.lastEmailAliasID
     }
 
     mutating func markFailed() {

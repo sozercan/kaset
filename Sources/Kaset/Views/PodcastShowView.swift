@@ -53,7 +53,7 @@ struct PodcastShowView: View {
                 ))
                 .environment(\.playerBarNavigationAction, self.playerBarNavigationAction)
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        .playerBarSafeArea {
             PlayerBar()
         }
         .task {

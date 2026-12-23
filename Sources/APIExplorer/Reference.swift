@@ -223,6 +223,10 @@ enum Reference {
                                      Validate one server-commanded free-text request
       search-audit <query>           Audit live Music search shapes, filters, and continuations
       continuation <token> [ep]      Explore a continuation (ep: 'browse', 'search', or 'next')
+      audio-probe <videoId>          Test native audio as a guest without printing stream URLs
+      audio-probe-account <videoId>  Test the 256 kbps audio a signed-in Premium account receives
+      play-report-probe <videoId>    Check the signed-in play reporting addresses without reporting a play
+      play-report-send <videoId>     Report a 22-second play to the signed-in account's history (changes account data)
       queue-probe <videoId> [playlistId]
                                      Summarize the Music next/radio queue shape
       analyze-file <path>            Safely summarize a saved JSON response
@@ -244,6 +248,7 @@ enum Reference {
       --body-file <path|->           Read a sensitive JSON body from a chmod-600 file or stdin
       --prompt-file <path|->         Read a private prompt from a mode-0600 file or stdin
       --confirm-live-ai              Required acknowledgement for live Ask commands
+      --confirm-history-write        Required acknowledgement for play-report-send
       --fresh-chats N                Run 1-3 independent summary chats (default: 1)
       --follow-up                    Replay the first server-issued follow-up suggestion
       --follow <index>               Follow a numbered discover entry, repeat up to 5 times

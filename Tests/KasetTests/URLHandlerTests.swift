@@ -18,14 +18,23 @@ struct URLHandlerTests {
         ("kaset://artist?id=UCchannel", .artist(id: "UCchannel")),
         ("https://www.youtube.com/watch?v=dQw4w9WgXcQ", .youtubeVideo(videoId: "dQw4w9WgXcQ")),
         ("https://youtu.be/dQw4w9WgXcQ", .youtubeVideo(videoId: "dQw4w9WgXcQ")),
-        ("kaset://open?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DdQw4w9WgXcQ%26list%3DPL1%26t%3D4s", .youtubeVideo(videoId: "dQw4w9WgXcQ")),
+        ("kaset://open?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DdQw4w9WgXcQ%26list%3DPL1%26t%3D4s", .youtubeVideo(videoId: "dQw4w9WgXcQ", startAt: 4)),
     ])
     func parses(rawURL: String, expected: URLHandler.ParsedContent) throws {
         #expect(try URLHandler.parse(#require(URL(string: rawURL))) == expected)
     }
 
+    @Test("YouTube links carry an optional playback offset", arguments: [
+        ("t=0", 0.0), ("t=1h2m3s", 3723), ("t=90s", 90), ("start=15", 15),
+        ("t=", nil), ("t=-2", nil), ("t=2m3", nil), ("t=999999999999999999999", nil),
+    ])
+    func timestamp(query: String, expected: Double?) throws {
+        let url = try #require(URL(string: "https://youtu.be/abc?\(query)"))
+        #expect(URLHandler.parse(url) == .youtubeVideo(videoId: "abc", startAt: expected))
+    }
+
     @Test("kaset://open routes a wrapped web link", arguments: [
-        ("https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PLtest&t=42", URLHandler.ParsedContent.youtubeVideo(videoId: "dQw4w9WgXcQ")),
+        ("https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PLtest&t=42", URLHandler.ParsedContent.youtubeVideo(videoId: "dQw4w9WgXcQ", startAt: 42)),
         ("https://youtu.be/dQw4w9WgXcQ?si=share", .youtubeVideo(videoId: "dQw4w9WgXcQ")),
         ("https://music.youtube.com/watch?v=dQw4w9WgXcQ&list=RDAMVM", .song(videoId: "dQw4w9WgXcQ")),
         ("https://music.youtube.com/playlist?list=PLtest123", .playlist(id: "PLtest123")),

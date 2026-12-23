@@ -208,7 +208,7 @@ final class CurrentTrackLibrary {
             }
         }
         player.transport.syncVideoRecording()
-        player.session.save()
+        player.session.saveSoon()
         return fetched
     }
 
@@ -324,6 +324,6 @@ private extension CurrentTrackLibrary {
             updated.feedbackTokens = tokens
             return updated
         }
-        player.session.save()
+        player.session.saveSoon()
     }
 }
