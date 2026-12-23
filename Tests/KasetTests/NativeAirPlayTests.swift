@@ -1,5 +1,6 @@
 import AVFoundation
 import Testing
+import WebKit
 @testable import Kaset
 
 @Suite("Native AirPlay", .serialized, .tags(.service))
@@ -29,12 +30,15 @@ struct NativeAirPlayTests {
         player?.value(forKey: "outputContext") as? NSObject
     }
 
-    private func fallBackFromSpeaker() async throws {
-        await self.player.play(videoId: "a")
+    @discardableResult
+    private func fallBackFromSpeaker() async throws -> NSObject {
+        await self.player.playQueue(PlayerHarness.songs("a", "b"), startingAt: 0)
         try #require(await eventually(timeout: .seconds(5)) { self.player.isPlaying })
         try self.connect()
+        let route = try #require(self.context(of: self.player.nativeAudio?.engine))
         self.player.transport.fallbackToWeb(.stalled)
         self.harness.confirm(playing: false)
+        return route
     }
 
     private func connect() throws {
@@ -128,20 +132,20 @@ struct NativeAirPlayTests {
         #expect(self.player.isAirPlaying)
     }
 
-    @Test("Disconnecting in the web picker also forgets the native speaker")
-    func disconnectInWeb() async throws {
+    @Test("Disconnecting in the web picker or by loading a new page also forgets the native speaker", arguments: [true, false])
+    func disconnectInWeb(byNavigating: Bool) async throws {
         defer { self.harness.tearDown(removing: self.url) }
-        await self.player.playQueue(PlayerHarness.songs("a", "b"), startingAt: 0)
-        try #require(await eventually(timeout: .seconds(5)) { self.player.isPlaying })
-        try self.connect()
-        let route = try #require(self.context(of: self.player.nativeAudio?.engine))
-        self.player.transport.fallbackToWeb(.stalled)
-        self.harness.confirm(playing: false)
+        let route = try await self.fallBackFromSpeaker()
         self.player.webSync.handle(.airPlay(isConnected: false))
         #expect(self.player.nativeAirPlay.isConnected)
         self.player.webSync.handle(.airPlay(isConnected: true))
         #expect(self.player.isAirPlaying)
         self.player.nativeAirPlay.disconnectGrace = .milliseconds(20)
+        if byNavigating {
+            let browser = SingletonPlayerWebView()
+            browser.bind(player: self.player, webKitManager: .makeTestInstance())
+            browser.webView(WKWebView(), didCommit: nil)
+        }
         self.player.webSync.handle(.airPlay(isConnected: false))
         #expect(self.player.nativeAirPlay.isConnected)
         try #require(await eventually { !self.player.nativeAirPlay.isConnected })
@@ -156,12 +160,7 @@ struct NativeAirPlayTests {
     @Test("A brief web disconnection keeps the native speaker", arguments: [true, false])
     func transientWebDisconnect(skips: Bool) async throws {
         defer { self.harness.tearDown(removing: self.url) }
-        await self.player.playQueue(PlayerHarness.songs("a", "b"), startingAt: 0)
-        try #require(await eventually(timeout: .seconds(5)) { self.player.isPlaying })
-        try self.connect()
-        let route = try #require(self.context(of: self.player.nativeAudio?.engine))
-        self.player.transport.fallbackToWeb(.stalled)
-        self.harness.confirm(playing: false)
+        let route = try await self.fallBackFromSpeaker()
         self.player.nativeAirPlay.disconnectGrace = .milliseconds(100)
         self.player.webSync.handle(.airPlay(isConnected: true))
         self.player.webSync.handle(.airPlay(isConnected: false))
