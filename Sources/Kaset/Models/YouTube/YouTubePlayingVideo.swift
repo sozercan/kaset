@@ -29,7 +29,7 @@ extension YouTubePlayingVideo {
             thumbnailURL: card.thumbnailURL,
             viewCountText: card.viewCountText,
             publishedText: card.publishedText,
-            duration: card.lengthText.flatMap(ParsingHelpers.parseDuration)
+            duration: card.duration
         )
     }
 

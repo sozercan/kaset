@@ -325,6 +325,10 @@ lockups, shorts shelves), so Shorts never reach the regular grids. Search
 lists its Shorts in their own section, and choosing one opens the pager on
 that short.
 
+Card facts are read by position, structure and badge style, never by English
+words, because requests carry the user's language. The field table is in
+`docs/api-discovery.md`.
+
 ### Playlists and Mixes
 
 `YouTubePlaylistReference` names a playlist that has a page: Liked, Watch

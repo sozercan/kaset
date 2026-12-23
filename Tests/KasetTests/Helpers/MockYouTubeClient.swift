@@ -184,7 +184,7 @@ final class MockYouTubeClient: YouTubeClientProtocol {
     ) -> YouTubeVideo {
         YouTubeVideo(
             videoId: videoId, title: title, channelName: channelName, channelId: channelId,
-            lengthText: isLive ? nil : "10:00", viewCountText: "1K views", publishedText: "1 day ago",
+            duration: isLive ? nil : 600, viewCountText: "1K views", publishedText: "1 day ago",
             isLive: isLive, watchedPercent: watchedPercent
         )
     }

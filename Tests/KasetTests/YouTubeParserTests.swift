@@ -16,7 +16,7 @@ struct YouTubeParserTests {
         #expect(video.title == "WWDC25: Embracing Swift concurrency | Apple")
         #expect(video.channelName == "Apple Developer")
         #expect(video.channelId == "UCwrVwiJllwhJUKXKmjLcckQ")
-        #expect(video.lengthText == "28:01")
+        #expect(video.duration == 1681)
         #expect(video.thumbnailURL != nil)
 
         let channel = try #require(YouTubeFeedParser.search(Self.fixture("youtube_search_channels")).channels.first)
@@ -40,7 +40,7 @@ struct YouTubeParserTests {
         #expect(grid.channelName == "ESL Counter-Strike")
         #expect(grid.channelId == "UCPq2ETz4aAGo2Z-8JisDPIA")
         #expect(grid.viewCountText == "2.7M views")
-        #expect(gaming.videos.first { $0.videoId == "ibY5qR4CYU8" }?.lengthText == "1:26")
+        #expect(gaming.videos.first { $0.videoId == "ibY5qR4CYU8" }?.duration == 86)
     }
 
     @Test("Home bundles parse untapped chips with tokens and non-empty shelves")
@@ -84,7 +84,7 @@ struct YouTubeParserTests {
         let related = try #require(data.related.first)
         #expect(related.videoId == "pAMZjmDGFRQ")
         #expect(related.channelName == "Plingoro")
-        #expect(related.lengthText == "17:10")
+        #expect(related.duration == 1030)
         #expect(data.descriptionText?.hasPrefix("The official video for") == true)
         #expect(data.commentsContinuation != nil)
         #expect(data.rating == .neutral)
@@ -175,11 +175,17 @@ struct YouTubeParserTests {
         #expect(channel.channel.name == "Google for Developers")
         #expect(channel.channel.thumbnailURL != nil)
         #expect(channel.channel.descriptionSnippet?.isEmpty == false)
+        #expect(channel.channel.subscriberCountText == "2.65M subscribers")
         #expect(!channel.videos.isEmpty)
 
         let playlist = try YouTubeFeedParser.playlist(Self.fixture("youtube_playlist"), reference: .list(id: "PLsyeobzWxl7poL9JTVyndKe62ieoN-MZ3"))
         #expect(playlist.playlist.title == "Python for Beginners (Full Course) | Programming Tutorial")
-        #expect(!playlist.videos.isEmpty)
+        #expect(playlist.playlist.videoCountText == "125 videos")
+        let first = try #require(playlist.videos.first)
+        #expect(first.channelName == nil)
+        #expect(first.viewCountText == "9.4M views")
+        #expect(first.publishedText == "7 years ago")
+        #expect(first.duration == 66)
     }
 
     @Test("Comments parse entity payloads, toolbar actions, and replies")

@@ -23,19 +23,6 @@ enum YouTubeItemParser {
         self.bestURL(json["thumbnails"].array)
     }
 
-    static func firstString(in json: JSON, keys: [String], where predicate: (String) -> Bool) -> String? {
-        if let match = keys.lazy.compactMap({ json[$0].string }).first(where: predicate) {
-            return match
-        }
-        let children = json.object.isEmpty ? json.array : json.object.sorted { $0.key < $1.key }.map(\.value)
-        for child in children {
-            if let match = self.firstString(in: child, keys: keys, where: predicate) {
-                return match
-            }
-        }
-        return nil
-    }
-
     static func feedItem(_ item: JSON) -> YouTubeFeedItem? {
         if let key = self.rendererKeys.first(where: { item[$0].exists }) {
             return self.rendererItem(item[key])
@@ -81,7 +68,6 @@ enum YouTubeItemParser {
               let playlistId = lockup["contentId"].string,
               let title = metadata["title"]["content"].string
         else { return nil }
-        let rows = self.metadataRows(metadata)
         let source: YouTubePlaylist.Source = if let first = self.onTap(lockup)["watchEndpoint"]["videoId"].string, self.badge(lockup)["icon"]["sources"][0]["clientResource"]["imageName"].string == "MIX" {
             .mix(id: playlistId, startingAt: first)
         } else {
@@ -90,8 +76,8 @@ enum YouTubeItemParser {
         return YouTubePlaylist(
             source: source,
             title: title,
-            channelName: rows.first?.first,
-            videoCountText: self.badge(lockup)["text"].string ?? rows.joined().first { $0.localizedCaseInsensitiveContains("video") },
+            channelName: self.metadataRows(metadata).first?.first,
+            videoCountText: self.badge(lockup)["text"].string,
             thumbnailURL: self.lockupThumbnail(lockup)
         )
     }
@@ -115,7 +101,7 @@ enum YouTubeItemParser {
                 thumbnailURL: self.thumbnail(renderer["thumbnail"])
             ))
         }
-        let lengthText = self.text(renderer["lengthText"])
+        let duration = self.text(renderer["lengthText"]).flatMap(self.duration)
         let overlays = renderer["thumbnailOverlays"].array
         let liveBadge = renderer["badges"].array.contains { $0["metadataBadgeRenderer"]["style"].string == "BADGE_STYLE_TYPE_LIVE_NOW" }
         let liveOverlay = overlays.contains { $0["thumbnailOverlayTimeStatusRenderer"]["style"].string == "LIVE" }
@@ -124,11 +110,11 @@ enum YouTubeItemParser {
             title: title,
             channelName: ownerRuns[0]["text"].string,
             channelId: ownerRuns[0]["navigationEndpoint"]["browseEndpoint"]["browseId"].string,
-            lengthText: lengthText,
+            duration: duration,
             viewCountText: viewCountText,
             publishedText: self.text(renderer["publishedTimeText"]),
             thumbnailURL: self.thumbnail(renderer["thumbnail"]),
-            isLive: liveBadge || (lengthText == nil && liveOverlay),
+            isLive: liveBadge || (duration == nil && liveOverlay),
             watchedPercent: self.percent(overlays.map { $0["thumbnailOverlayResumePlaybackRenderer"]["percentDurationWatched"] })
         ))
     }
@@ -140,34 +126,38 @@ enum YouTubeItemParser {
               let title = metadata["title"]["content"].string
         else { return nil }
         let rows = self.metadataRows(metadata)
-        let stats = rows.dropFirst().first ?? []
-        let viewCountText = stats.first { $0.localizedCaseInsensitiveContains("view") } ?? stats.first
+        let stats = rows.dropFirst().first ?? rows.first ?? []
+        let channelName = rows.count > 1 ? rows.first?.first : nil
         let channelId = metadata.all("browseEndpoint").lazy.compactMap { $0["browseId"].string }.first { $0.hasPrefix("UC") }
         if self.isShort(self.onTap(lockup)) || self.isPortrait(lockup) {
             return .short(YouTubeShort(
                 videoId: videoId,
                 title: title,
-                channelName: rows.first?.first,
+                channelName: channelName,
                 channelId: channelId,
-                viewCountText: viewCountText,
+                viewCountText: stats.first,
                 thumbnailURL: self.lockupThumbnail(lockup)
             ))
         }
-        let badge = self.badge(lockup)["text"].string
+        let badge = self.badge(lockup)
         let progress = self.overlays(lockup).map { $0["thumbnailBottomOverlayViewModel"]["progressBar"]["thumbnailOverlayProgressBarViewModel"]["startPercent"] }
         return .video(YouTubeVideo(
             videoId: videoId,
             title: title,
-            channelName: rows.first?.first,
+            channelName: channelName,
             channelId: channelId,
-            lengthText: badge.flatMap { $0.contains(":") ? $0 : nil },
-            viewCountText: viewCountText,
-            publishedText: stats.first { $0.localizedCaseInsensitiveContains("ago") },
+            duration: badge["text"].string.flatMap(self.duration),
+            viewCountText: stats.first,
+            publishedText: stats.dropFirst().first,
             thumbnailURL: self.lockupThumbnail(lockup),
-            isLive: badge?.localizedCaseInsensitiveCompare("live") == .orderedSame,
+            isLive: badge["badgeStyle"].string == "THUMBNAIL_OVERLAY_BADGE_STYLE_LIVE",
             watchedPercent: self.percent(progress),
             feedbackActions: self.feedbackActions(metadata["menuButton"]["buttonViewModel"]["onTap"]["innertubeCommand"])
         ))
+    }
+
+    private static func duration(_ text: String) -> TimeInterval? {
+        ParsingHelpers.parseDuration(text.replacingOccurrences(of: ".", with: ":"))
     }
 
     private static func onTap(_ lockup: JSON) -> JSON {

@@ -65,9 +65,7 @@ enum YouTubeFeedParser {
             channelId: metadata["externalId"].string ?? channelId,
             name: name,
             handle: handle,
-            subscriberCountText: YouTubeItemParser.firstString(in: json["header"], keys: ["content", "simpleText", "text"]) {
-                $0.localizedCaseInsensitiveContains("subscriber")
-            },
+            subscriberCountText: self.subscriberCount(json["header"]),
             descriptionSnippet: metadata["description"].string,
             thumbnailURL: YouTubeItemParser.thumbnail(metadata["avatar"])
         )
@@ -82,9 +80,7 @@ enum YouTubeFeedParser {
         let playlist = YouTubePlaylist(
             source: .playlist(reference),
             title: title ?? reference.playlistId,
-            videoCountText: YouTubeItemParser.firstString(in: header, keys: ["content", "simpleText"]) {
-                $0.localizedCaseInsensitiveContains("video")
-            },
+            videoCountText: YouTubeItemParser.text(header["playlistHeaderRenderer"]["numVideosText"]),
             thumbnailURL: videos.first?.thumbnailURL
         )
         return YouTubePlaylistDetail(playlist: playlist, videos: videos)
@@ -114,6 +110,12 @@ enum YouTubeFeedParser {
     static func unique<Item: Identifiable>(_ items: [Item]) -> [Item] {
         var seen = Set<Item.ID>()
         return items.filter { seen.insert($0.id).inserted }
+    }
+
+    private static func subscriberCount(_ header: JSON) -> String? {
+        let metadata = header["pageHeaderRenderer"]["content"]["pageHeaderViewModel"]["metadata"]["contentMetadataViewModel"]
+        return metadata["metadataRows"].array.last?["metadataParts"].array
+            .first { $0["accessibilityLabel"].exists }?["text"]["content"].string
     }
 
     private static func collect(_ json: JSON, into collected: inout Collected) {
