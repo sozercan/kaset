@@ -14,7 +14,7 @@ final class SettingsManager {
         case smartShuffleEnabled, smartShuffleSuggestEveryN, smartShuffleBurst, smartShuffleSuggestionsAhead
         case ambientBackdropEnabled, ambientBackdropStyle, popOutVideoOnNavigateAway, autoAdvanceShorts
         case showYouTubeControlsOnVideo, swipeToGoBackEnabled, hiddenPlayerBarControls, hiddenYouTubePlayerBarControls
-        case useLegacyMacOS15UI, transitionStyle, crossfadeSeconds
+        case useLegacyMacOS15UI, transitionStyle, crossfadeSeconds, showMenuBarPlayer
 
         var name: String {
             self == .useLegacyMacOS15UI ? "settings.debug.\(rawValue)" : "settings.\(rawValue)"
@@ -191,6 +191,10 @@ final class SettingsManager {
         didSet { self.save(self.useLegacyMacOS15UI, .useLegacyMacOS15UI) }
     }
 
+    var showMenuBarPlayer: Bool {
+        didSet { self.save(self.showMenuBarPlayer, .showMenuBarPlayer) }
+    }
+
     init(defaults: UserDefaults = .standard, applyLocalization: ((String?) -> Void)? = nil) {
         self.defaults = defaults
         let load = Loader(defaults: defaults)
@@ -228,6 +232,7 @@ final class SettingsManager {
         self.hiddenYouTubePlayerBarControls = load.set(.hiddenYouTubePlayerBarControls)
         self.enabledServices = load.enabledServices()
         self.useLegacyMacOS15UI = load.debugFlag(.useLegacyMacOS15UI)
+        self.showMenuBarPlayer = load.value(.showMenuBarPlayer, true)
         self.applyLocalization(self.contentLanguage.languageCode)
     }
 

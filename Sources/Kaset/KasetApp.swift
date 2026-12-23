@@ -31,6 +31,19 @@ struct KasetApp: App {
         .windowResizability(.contentMinSize)
         .handlesExternalEvents(matching: ["*"])
 
+        MenuBarExtra(isInserted: Binding(
+            get: { self.settings.showMenuBarPlayer },
+            set: { self.settings.showMenuBarPlayer = $0 }
+        )) {
+            MenuBarPlayerView(services: self.services, onOpenKaset: self.showMainWindow)
+                .environment(\.locale, self.settings.contentLanguage.locale)
+                .inject(self.services)
+        } label: {
+            Image(systemName: self.services.isPlaying ? "waveform" : "music.note")
+                .accessibilityLabel(String(localized: "Kaset Menu Bar Player"))
+        }
+        .menuBarExtraStyle(.window)
+
         Settings {
             SettingsView()
                 .id(self.settings.contentLanguage)

@@ -31,6 +31,14 @@ enum AccessibilityID {
         static let thumbnail = "playerBar.thumbnail"
     }
 
+    enum MenuBar {
+        static let playPauseButton = "menuBar.playPause"
+        static let previousButton = "menuBar.previous"
+        static let nextButton = "menuBar.next"
+        static let seekSlider = "menuBar.seekSlider"
+        static let volumeSlider = "menuBar.volumeSlider"
+    }
+
     enum MiniPlayer {
         static let container = "miniPlayer"
         static let playPauseButton = "miniPlayer.playPause"

@@ -138,3 +138,10 @@
 "Low" = "Low";
 "Normal" = "Normal";
 "High" = "High";
+"Kaset Menu Bar Player" = "Kaset Menu Bar Player";
+"Open Kaset" = "Open Kaset";
+"Quit Kaset" = "Quit Kaset";
+"Show Menu Bar Player" = "Show Menu Bar Player";
+"Show playback controls in the macOS menu bar" = "Show playback controls in the macOS menu bar";
+"Previous video" = "Previous video";
+"Next video" = "Next video";
