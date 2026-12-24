@@ -78,4 +78,4 @@ additive.**
   migration could move these. Inline parser tests pin the confirmed shapes;
   `api-explorer --youtube browse FEwhat_to_watch` is the re-discovery tool.
 
-See [docs/youtube.md](../youtube.md) for the full architecture.
+See [docs/youtube.md](https://github.com/sozercan/kaset/blob/894b37484179f0a91abf6f22157893bd5a60a5ef/docs/youtube.md) for the full architecture.

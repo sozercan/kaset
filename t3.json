@@ -14,7 +14,7 @@
     },
     {
       "name": "Test",
-      "command": "swift test --skip KasetUITests",
+      "command": "swift test --skip KasetUITests --no-parallel",
       "icon": "test"
     },
     {

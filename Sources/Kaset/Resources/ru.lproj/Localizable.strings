@@ -762,3 +762,12 @@
 "Low" = "Низкое";
 "Normal" = "Обычное";
 "High" = "Высокое";
+"1 song" = "1 трек";
+"Restart Required" = "Требуется перезапуск";
+"Loading %@..." = "Загрузка: %@...";
+"Delete Playlist" = "Удалить плейлист";
+"Create Playlist" = "Создать плейлист";
+"Play %@" = "Воспроизвести: %@";
+"Remove %@" = "Удалить: %@";
+"Watched %lld%%" = "Просмотрено: %lld %%";
+"%@ will take effect after restarting Kaset." = "%@ вступит в силу после перезапуска Kaset.";
