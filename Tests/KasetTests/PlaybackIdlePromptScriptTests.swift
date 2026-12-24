@@ -1,5 +1,7 @@
+import Foundation
 import JavaScriptCore
 import Testing
+import WebKit
 @testable import Kaset
 
 @Suite("Playback idle prompt", .tags(.service))
@@ -134,6 +136,29 @@ struct PlaybackIdlePromptScriptTests {
         try self.evaluate(PlaybackIdlePromptScript.script, in: context)
 
         #expect(context.evaluateScript("document.listeners.pause.length").toInt32() == 1)
+    }
+
+    @Test("The music player installs the script at document start")
+    func playerInstallsScript() throws {
+        let harness = PlayerHarness()
+        let manager = WebKitManager.makeTestInstance()
+        let browser = SingletonPlayerWebView()
+        var requests: [URL?] = []
+        browser.loadRequest = { _, request in requests.append(request.url) }
+        browser.bind(player: harness.player, webKitManager: manager)
+        defer {
+            browser.tearDown()
+            harness.tearDown()
+        }
+        browser.load(MusicWebLoad(videoId: "a", startAt: 0, wantsPlayback: false))
+
+        #expect(requests == [SingletonPlayerWebView.watchURL(videoId: "a")])
+        let view = try #require(browser.webView)
+        let script = try #require(view.configuration.userContentController.userScripts.first {
+            $0.source == PlaybackIdlePromptScript.script
+        })
+        #expect(script.injectionTime == .atDocumentStart)
+        #expect(script.isForMainFrameOnly)
     }
 
     private func makeContext() throws -> JSContext {
