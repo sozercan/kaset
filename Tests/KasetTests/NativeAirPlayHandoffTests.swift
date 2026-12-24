@@ -44,7 +44,7 @@ extension NativeAirPlayTests {
         self.player.currentTrack?.videoCounterpartId = "a-video"
         self.player.showVideo = true
         self.player.transport.syncVideoRecording()
-        #expect(self.harness.web.loads.last?.videoId == "a-video")
+        #expect(await eventually { self.harness.web.loads.last?.videoId == "a-video" })
         if pickerOpened {
             self.harness.confirm(playing: false)
         }

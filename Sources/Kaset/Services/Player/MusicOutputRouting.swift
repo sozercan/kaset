@@ -13,6 +13,7 @@ enum WebPlaybackReason: String {
         case MusicStream.Failure.signInRequired, YTMusicError.notAuthenticated: self = .signInRequired
         case MusicStream.Failure.refused, YTMusicError.authExpired: self = .denied
         case MusicStream.Failure.noAAC: self = .noAAC
+        case MusicStream.Failure.noVideo: self = .video
         case MusicStream.Failure.live: self = .live
         case MusicStream.Failure.ads: self = .ad
         case is URLError, YTMusicError.networkError: self = .network
@@ -22,6 +23,17 @@ enum WebPlaybackReason: String {
 }
 
 extension PlayerService {
+    func trackVideoId(playing loadedVideoId: String) -> String {
+        guard let track = self.currentTrack, track.videoCounterpartId == loadedVideoId else { return loadedVideoId }
+        return track.videoId
+    }
+
+    func observeLyrics(progress: TimeInterval, isPlaying: Bool, rate: Double = 1, loadedVideoId: String) {
+        self.lyricsTimeline.observePlayback(
+            progress: progress, isPlaying: isPlaying, rate: rate, videoId: self.trackVideoId(playing: loadedVideoId), at: .now
+        )
+    }
+
     var output: any MusicOutput {
         if let nativeAudio {
             return nativeAudio
@@ -131,9 +143,6 @@ extension PlayerService {
     }
 
     var requiredWebPlayback: WebPlaybackReason? {
-        if self.showVideo {
-            return .video
-        }
         if self.currentEpisode != nil {
             return .podcast
         }
@@ -167,7 +176,7 @@ extension PlayerService {
         if self.nativeAudio?.low != low {
             self.transport.stopNativeAudio()
             self.webPlayer.tearDown()
-            self.nativeAudio = NativeMusicPlayback(player: self, low: low, resolve: self.transport.resolveAudio)
+            self.nativeAudio = NativeMusicPlayback(player: self, low: low)
         }
         self.nativeAudio?.load(load)
     }

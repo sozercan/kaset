@@ -68,7 +68,7 @@ struct MusicTransportTests {
         #expect(self.player.state == .paused)
     }
 
-    @Test("The equalizer and explicit video requests use WebKit without resolving native audio")
+    @Test("The equalizer and videos without a native stream use WebKit without resolving native audio")
     func webPlaybackRoutes() async {
         defer { self.harness.tearDown() }
         let manager = SettingsManager(defaults: self.harness.defaults, applyLocalization: { _ = $0 })
@@ -84,7 +84,8 @@ struct MusicTransportTests {
         self.player.showVideo = true
         self.player.presentation.videoWindowDidOpen()
         await self.player.play(videoId: "b")
-        #expect(self.harness.web.loads.last?.videoId == "b")
+        #expect(await eventually { self.harness.web.loads.last?.videoId == "b" })
+        #expect(self.harness.web.loads.last?.webReason == .video)
         #expect(self.player.nativeAudio == nil)
         #expect(!resolved)
     }

@@ -13,14 +13,28 @@ package extension MusicStream {
         }
 
         package func resolve(videoID: String, low: Bool) async throws -> Audio {
+            let selection = try await self.selection(videoID, low: low)
+            guard let manifest = selection.manifest, let playlist = try await self.playlist(manifest),
+                  let url = MusicStream.rendition(playlist, low: low, track: selection.track)
+            else { throw Failure.noAAC }
+            return Audio(url: url, bitrate: selection.audio.bitrate)
+        }
+
+        package func resolveVideo(videoID: String) async throws -> Audio {
+            let selection = try await self.selection(videoID, low: false)
+            guard let manifest = selection.manifest, let playlist = try await self.playlist(manifest),
+                  let url = MusicStream.video(playlist, manifest: manifest, track: selection.track)
+            else { throw Failure.noVideo }
+            return Audio(url: url, bitrate: selection.audio.bitrate)
+        }
+
+        private func selection(_ videoID: String, low: Bool) async throws -> Selection {
             let sent = self.visitor.withLock { $0 }
-            let selection: Selection
             do {
-                selection = try await self.load(videoID, low: low, visitor: sent)
+                return try await self.load(videoID, low: low, visitor: sent)
             } catch Failure.signInRequired {
-                selection = try await self.retry(videoID, low: low, sent: sent)
+                return try await self.retry(videoID, low: low, sent: sent)
             }
-            return try await self.segments(selection, low: low)
         }
 
         private func retry(_ videoID: String, low: Bool, sent: String?) async throws -> Selection {
@@ -45,16 +59,25 @@ package extension MusicStream {
             return try MusicStream.select(result, videoID: videoID, low: low)
         }
 
-        private func segments(_ selection: Selection, low: Bool) async throws -> Audio {
-            guard let manifest = selection.manifest else { throw Failure.noAAC }
+        private func playlist(_ manifest: URL) async throws -> String? {
             var request = URLRequest(url: manifest)
             request.setValue(MusicStream.agent, forHTTPHeaderField: "User-Agent")
             let (data, response) = try await self.session.data(for: request)
-            guard (response as? HTTPURLResponse)?.statusCode == 200, let playlist = String(bytes: data, encoding: .utf8),
-                  let url = MusicStream.rendition(playlist, low: low, track: selection.track)
-            else { throw Failure.noAAC }
-            return Audio(url: url, bitrate: selection.audio.bitrate)
+            guard (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+            return String(bytes: data, encoding: .utf8)
         }
+    }
+
+    static func video(_ playlist: String, manifest: URL, track: String?) -> URL? {
+        let lines = playlist.split(whereSeparator: \.isNewline).map(String.init)
+        guard lines.contains(where: { $0.hasPrefix("#EXT-X-STREAM-INF:") && $0.contains("RESOLUTION=") }) else { return nil }
+        guard let track else { return manifest }
+        let own = lines.compactMap { line -> String? in
+            guard line.hasPrefix("#EXT-X-MEDIA:"), line.contains("TYPE=AUDIO") else { return line }
+            return line.contains("YT-EXT-AUDIO-CONTENT-ID=\"\(track)\"") ? line.replacingOccurrences(of: "DEFAULT=NO", with: "DEFAULT=YES") : nil
+        }
+        guard own.contains(where: { $0.hasPrefix("#EXT-X-MEDIA:") && $0.contains("TYPE=AUDIO") }) else { return nil }
+        return URL(string: "data:application/vnd.apple.mpegurl;base64," + Data(own.joined(separator: "\n").utf8).base64EncodedString())
     }
 
     static func rendition(_ playlist: String, low: Bool, track: String?) -> URL? {

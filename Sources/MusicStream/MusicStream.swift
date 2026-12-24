@@ -70,10 +70,14 @@ package extension MusicStream {
         case signInRequired
         case refused
         case unavailable
-        case live, ads, noAAC
+        case live, ads, noAAC, noVideo
     }
 
     static func resolve(videoID: String, low: Bool) async throws -> Audio {
         try await Guest.shared.resolve(videoID: videoID, low: low)
+    }
+
+    static func resolveVideo(videoID: String) async throws -> Audio {
+        try await Guest.shared.resolveVideo(videoID: videoID)
     }
 }

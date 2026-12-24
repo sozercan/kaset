@@ -49,6 +49,9 @@ struct PlaybackDetails: View {
             Text("Playback Details", bundle: AppLocalization.bundle).font(.headline)
             self.row("Playback engine", audio == nil ? "WebKit" : "AVFoundation")
             if let audio {
+                if audio.showsVideo, let height = audio.engine.currentItem?.presentationSize.height, height > 0 {
+                    self.row("Video", "\(Int(height))p")
+                }
                 self.row("Audio", audio.stream?.format ?? String(localized: "Loading…"))
                 self.row("Playback Audio Quality", SettingsManager.shared.playbackAudioQuality.displayName)
                 if let next = audio.next {

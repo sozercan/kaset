@@ -1,4 +1,5 @@
 import Foundation
+import MusicStream
 import Testing
 @testable import Kaset
 
@@ -79,6 +80,7 @@ struct PlayerHarness {
         self.player.webPlayer = self.web
         self.player.queuePersistenceDefaults = self.defaults
         self.player.setYTMusicClient(self.client)
+        self.player.transport.resolveVideo = { _ in throw MusicStream.Failure.noVideo }
         self.player.shuffleMode = .off
         self.player.repeatMode = .off
         self.player.smartShuffleConfig = { SmartShuffle.Config(isEnabled: false, suggestEveryN: 3, burst: 1, suggestionsAhead: 1) }

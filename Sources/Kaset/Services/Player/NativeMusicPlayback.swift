@@ -5,6 +5,7 @@ import Observation
 @Observable
 final class NativeMusicPlayback: MusicOutput {
     typealias Resolver = @MainActor (String, Bool) async throws -> NativeAudioStream
+    typealias VideoResolver = @MainActor (String) async throws -> NativeAudioStream
 
     enum NextStatus: String {
         case loading = "Loading…", ready = "Ready", unavailable = "Unavailable"
@@ -12,6 +13,7 @@ final class NativeMusicPlayback: MusicOutput {
 
     private(set) var stream: NativeAudioStream?
     private(set) var engine = AVQueuePlayer()
+    private(set) var showsVideo = false
     private var readiness: NSKeyValueObservation?
     private weak var player: PlayerService?
     private let resolve: Resolver
@@ -30,9 +32,9 @@ final class NativeMusicPlayback: MusicOutput {
     private var lastPosition: TimeInterval = 0
     private var reported: (token: String, play: UUID)?
 
-    init(player: PlayerService, low: Bool, resolve: @escaping Resolver) {
+    init(player: PlayerService, low: Bool) {
         self.player = player
-        self.resolve = resolve
+        self.resolve = player.transport.resolveAudio
         self.low = low
         self.engine.actionAtItemEnd = .pause
         player.nativeAirPlay.route(self.engine)
@@ -44,12 +46,14 @@ final class NativeMusicPlayback: MusicOutput {
 
     func load(_ load: MusicWebLoad) {
         guard let player else { return }
-        let promoted = self.takeNext(entryID: player.playingEntryID, videoID: load.videoId)
+        self.showsVideo = player.showVideo
+        let promoted = self.showsVideo ? nil : self.takeNext(entryID: player.playingEntryID, videoID: load.videoId)
         let restartFade = promoted?.isFading == true && self.pendingEnd != player.currentMusicPlaybackIntent
         self.cancelTasks()
         if promoted == nil || !load.wantsPlayback || load.startAt > 0 || restartFade {
             self.engine.pause()
         }
+        self.engine.allowsExternalPlayback = self.showsVideo
         self.setVolume(player.volume)
         self.lastMovement = .now
         self.lastPosition = load.startAt
@@ -64,9 +68,9 @@ final class NativeMusicPlayback: MusicOutput {
             return
         }
         self.engine.removeAllItems()
-        self.resolution = Task { [weak self, resolve, low] in
+        self.resolution = Task { [weak self, resolve, resolveVideo = player.transport.resolveVideo, showsVideo, low] in
             do {
-                let stream = try await resolve(load.videoId, low)
+                let stream = showsVideo ? try await resolveVideo(load.videoId) : try await resolve(load.videoId, low)
                 guard !Task.isCancelled, let self, self.isCurrent(load) else { return }
                 self.stream = stream
                 let item = AVPlayerItem(url: stream.url)
@@ -117,7 +121,7 @@ final class NativeMusicPlayback: MusicOutput {
             self.endReport()
             self.seeking?.cancel()
             self.seeking = nil
-            player.lyricsTimeline.observePlayback(progress: player.duration, isPlaying: false, rate: 1, videoId: load.videoId, at: .now)
+            player.observeLyrics(progress: player.duration, isPlaying: false, loadedVideoId: load.videoId)
         } else {
             self.sample()
         }
@@ -183,7 +187,7 @@ extension NativeMusicPlayback {
     }
 
     func prepareNext() {
-        guard let player, case let .loaded(load) = player.binding, let current = self.engine.currentItem else { return }
+        guard !self.showsVideo, let player, case let .loaded(load) = player.binding, let current = self.engine.currentItem else { return }
         if player.repeatMode == .one, current === self.prepared?.item {
             player.transport.reload(at: 0, playing: load.wantsPlayback)
             return
@@ -286,7 +290,7 @@ extension NativeMusicPlayback {
                 guard self.seeking == nil else { continue }
                 self.endReport()
                 self.playback?.cancel()
-                player.lyricsTimeline.observePlayback(progress: player.duration, isPlaying: false, rate: 1, videoId: load.videoId, at: .now)
+                player.observeLyrics(progress: player.duration, isPlaying: false, loadedVideoId: load.videoId)
                 if player.binding.wantsPlayback {
                     player.state = .loading
                 }
@@ -359,7 +363,7 @@ extension NativeMusicPlayback {
             self.startSeek(to: load.startAt)
         }
         if !load.wantsPlayback {
-            player.updatePlaybackState(isPlaying: false, progress: load.startAt, duration: duration.isFinite ? duration : 0, observedVideoId: load.videoId)
+            player.updatePlaybackState(isPlaying: false, progress: load.startAt, duration: duration.isFinite ? duration : 0, observedVideoId: player.trackVideoId(playing: load.videoId))
             self.playback?.cancel()
         } else if self.seeking == nil {
             if self.engine.rate == 0 {
@@ -387,9 +391,9 @@ extension NativeMusicPlayback {
             self.lastMovement = .now
         }
         player.updatePlaybackState(
-            isPlaying: playing, progress: position, duration: duration.isFinite ? duration : 0, observedVideoId: load.videoId,
+            isPlaying: playing, progress: position, duration: duration.isFinite ? duration : 0, observedVideoId: player.trackVideoId(playing: load.videoId),
             isBuffering: status == .waitingToPlayAtSpecifiedRate && load.wantsPlayback
         )
-        player.lyricsTimeline.observePlayback(progress: position, isPlaying: playing, rate: 1, videoId: load.videoId, at: .now)
+        player.observeLyrics(progress: position, isPlaying: playing, loadedVideoId: load.videoId)
     }
 }

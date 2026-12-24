@@ -168,10 +168,32 @@ extension MusicStreamTests {
         let guest = MusicStream.Guest(session: session)
         #expect(try await guest.resolve(videoID: "song", low: false) == MusicStream.Audio(url: #require(URL(string: "https://manifest.googlevideo.com/own")), bitrate: 130))
         await #expect(throws: MusicStream.Failure.noAAC) { try await guest.resolve(videoID: "file", low: false) }
+        await #expect(throws: MusicStream.Failure.noVideo) { try await guest.resolveVideo(videoID: "song") }
         #expect(MusicStream.rendition(playlist, low: false, track: nil)?.lastPathComponent == "dub")
         #expect(MusicStream.rendition(playlist, low: true, track: nil)?.lastPathComponent == "low")
         #expect(MusicStream.rendition(playlist, low: false, track: "ja.4") == nil)
         #expect(MusicStream.rendition("#EXT-X-MEDIA:URI=\"https://example.org/a\",TYPE=AUDIO,GROUP-ID=\"234\"", low: false, track: nil) == nil)
+    }
+
+    @Test("Native video uses the whole manifest, limited to the original audio when a video is dubbed")
+    func video() throws {
+        let manifest = try #require(URL(string: "https://manifest.googlevideo.com/variants"))
+        let playlist = """
+        #EXTM3U
+        #EXT-X-MEDIA:URI="https://manifest.googlevideo.com/dub",TYPE=AUDIO,GROUP-ID="234",YT-EXT-AUDIO-CONTENT-ID="en.3",DEFAULT=YES
+        #EXT-X-MEDIA:URI="https://manifest.googlevideo.com/own",TYPE=AUDIO,GROUP-ID="234",YT-EXT-AUDIO-CONTENT-ID="ja.4",DEFAULT=NO
+        #EXT-X-STREAM-INF:BANDWIDTH=1,RESOLUTION=1920x1080,AUDIO="234"
+        https://manifest.googlevideo.com/1080
+        """
+        #expect(MusicStream.video(playlist, manifest: manifest, track: nil) == manifest)
+        #expect(MusicStream.video("#EXTM3U", manifest: manifest, track: nil) == nil)
+        #expect(MusicStream.video(playlist, manifest: manifest, track: "de.3") == nil)
+        let filtered = try #require(MusicStream.video(playlist, manifest: manifest, track: "ja.4"))
+        let encoded = try #require(filtered.absoluteString.components(separatedBy: "base64,").last)
+        let decoded = try #require(Data(base64Encoded: encoded))
+        let text = try #require(String(bytes: decoded, encoding: .utf8))
+        #expect(text.contains("/own") && text.contains("DEFAULT=YES") && text.contains("/1080"))
+        #expect(!text.contains("/dub"))
     }
 
     static let playerScriptPaths = ["/iframe_api", "/s/player/0a1b2c3d/player_ias.vflset/en_US/base.js"]

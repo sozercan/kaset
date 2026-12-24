@@ -4,9 +4,15 @@ struct VideoPlayerWindow: View {
     @Environment(PlayerService.self) private var playerService
 
     var body: some View {
-        VideoWebViewContainer(videoId: self.playerService.pendingPlayVideoId)
-            .background(.black)
-            .accessibilityIdentifier(AccessibilityID.VideoWindow.container)
+        Group {
+            if let native = self.playerService.nativeAudio {
+                NativeVideoView(player: native.engine)
+            } else {
+                VideoWebViewContainer(videoId: self.playerService.pendingPlayVideoId)
+            }
+        }
+        .background(.black)
+        .accessibilityIdentifier(AccessibilityID.VideoWindow.container)
     }
 }
 

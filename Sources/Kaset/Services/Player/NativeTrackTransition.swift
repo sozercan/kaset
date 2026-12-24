@@ -62,6 +62,7 @@ final class NativeNextTrack {
         } else {
             let incoming = AVQueuePlayer(items: [item])
             incoming.actionAtItemEnd = .pause
+            incoming.allowsExternalPlayback = false
             incoming.volume = 0
             incoming.isMuted = engine.isMuted
             self.incoming = incoming

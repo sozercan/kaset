@@ -110,8 +110,8 @@ struct NativeMusicPlaybackTests {
         #expect(self.harness.web.loads.isEmpty)
         self.player.showVideo = true
         self.player.transport.syncVideoRecording()
-        #expect(self.player.nativeAudio == nil)
         #expect(audio.engine.items().isEmpty)
+        #expect(await eventually { self.player.nativeAudio == nil })
         let load = try #require(self.harness.web.loads.first)
         #expect(load.webReason == .video)
         #expect(abs(load.startAt - 4) < 0.1)

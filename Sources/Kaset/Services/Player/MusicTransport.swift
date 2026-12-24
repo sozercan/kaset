@@ -18,6 +18,7 @@ final class MusicTransport {
     var nativeQuality: () -> SettingsManager.PlaybackAudioQuality? = { nil }
     var nativeTransition: () -> NativeTrackTransition = { .gapless }
     var resolveAudio: NativeMusicPlayback.Resolver = YTMusicClient.guestAudioStream
+    var resolveVideo: NativeMusicPlayback.VideoResolver = YTMusicClient.guestVideoStream
     var reportPlay: NativePlayReporter.Begin = { _ in nil }
     private var backStack: [UUID] = []
     private var metadataTask: Task<Void, Never>?
@@ -123,14 +124,13 @@ final class MusicTransport {
 
     func syncVideoRecording() {
         let player = self.player
-        if player.showVideo, player.nativeAudio != nil {
-            self.fallbackToWeb(.video)
-            return
-        }
-        guard let track = player.currentTrack, let load = player.binding.load, load.videoId != self.webVideoId(for: track),
+        let showsVideo = player.nativeAudio?.showsVideo ?? player.showVideo
+        guard let track = player.currentTrack, let load = player.binding.load,
+              load.videoId != self.webVideoId(for: track) || showsVideo != player.showVideo,
               load.videoId == track.videoId || load.videoId == track.videoCounterpartId
         else { return }
         guard player.state != .ended else {
+            self.stopNativeAudio()
             player.binding = .deferred(resumeAt: 0)
             return
         }

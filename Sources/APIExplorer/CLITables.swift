@@ -157,6 +157,7 @@ enum CommandTable {
             return .continuation(token: arguments[0], endpoint: endpoint)
         },
         "audio-probe": CommandSpec(1 ... 1, UsageError("Usage: audio-probe <videoId>")) { .audioProbe(videoID: $0[0], source: .guest) },
+        "video-probe": CommandSpec(1 ... 1, UsageError("Usage: video-probe <videoId>")) { .audioProbe(videoID: $0[0], source: .video) },
         "audio-probe-account": CommandSpec(1 ... 1, UsageError("Usage: audio-probe-account <videoId>")) { arguments, options throws(UsageError) in
             guard options.settings.target == .music, !options.settings.guest else {
                 throw UsageError("audio-probe-account requires a signed-in Music session")

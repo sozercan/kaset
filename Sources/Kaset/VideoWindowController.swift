@@ -23,7 +23,7 @@ final class VideoWindowController {
         if let existingWindow = self.window {
             self.isClosing = false
             existingWindow.orderFront(nil)
-            SingletonPlayerWebView.shared.updateDisplayMode(.video)
+            self.showWebVideo()
             return
         }
 
@@ -59,6 +59,11 @@ final class VideoWindowController {
             object: window
         )
 
+        self.showWebVideo()
+    }
+
+    private func showWebVideo() {
+        guard self.playerService?.nativeAudio == nil else { return }
         SingletonPlayerWebView.shared.updateDisplayMode(.video)
     }
 

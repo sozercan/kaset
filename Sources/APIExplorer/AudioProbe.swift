@@ -8,7 +8,15 @@ enum AudioProbe {
     }
 
     enum Source {
-        case guest, account
+        case guest, account, video
+
+        var label: String {
+            switch self {
+            case .guest: "Guest AAC audio"
+            case .account: "Account AAC audio"
+            case .video: "Guest video with AAC audio"
+            }
+        }
     }
 
     private struct Unavailable: Error {
@@ -108,9 +116,10 @@ enum AudioProbe {
             let stream = switch source {
             case .account: try await Self.account(videoID, settings: settings)
             case .guest: try await MusicStream.resolve(videoID: videoID, low: false)
+            case .video: try await MusicStream.resolveVideo(videoID: videoID)
             }
-            Self.write("\(source == .account ? "Account AAC audio" : "Guest AAC audio"), \(stream.bitrate) bits/s, HLS segments")
-            failure = try await Self.play(stream)
+            Self.write("\(source.label), \(stream.bitrate) bits/s, HLS segments")
+            failure = try await Self.play(stream, showsVideo: source == .video)
         } catch MusicStream.Failure.signInRequired {
             failure = "YouTube requires sign-in for this request."
         } catch let error as Unavailable {
@@ -123,7 +132,7 @@ enum AudioProbe {
         return false
     }
 
-    private static func play(_ stream: MusicStream.Audio) async throws -> String {
+    private static func play(_ stream: MusicStream.Audio, showsVideo: Bool) async throws -> String {
         let item = AVPlayerItem(url: stream.url)
         let player = AVQueuePlayer(items: [item])
         player.isMuted = true
@@ -138,7 +147,12 @@ enum AudioProbe {
             }
             let position = player.currentTime().seconds
             if let positionAfterSeek, position > positionAfterSeek + 1 {
-                Self.write("Muted playback advanced before and after seeking in \(Int(item.duration.seconds)) s of audio")
+                Self.write("Muted playback advanced before and after seeking in \(Int(item.duration.seconds)) s")
+                guard showsVideo else { return "" }
+                guard item.presentationSize.height > 0 else { return "The stream played without a picture" }
+                let audio = try await item.asset.loadMediaSelectionGroup(for: .audible)
+                let language = audio.flatMap { item.currentMediaSelection.selectedMediaOption(in: $0)?.extendedLanguageTag }
+                Self.write("Video \(Int(item.presentationSize.width))×\(Int(item.presentationSize.height)), audio language \(language ?? "unmarked"), \(audio?.options.count ?? 0) option(s)")
                 return ""
             }
             if positionAfterSeek == nil, position > 1, item.duration.seconds.isFinite {

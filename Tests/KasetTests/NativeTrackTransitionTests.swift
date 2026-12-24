@@ -373,7 +373,7 @@ extension NativeTrackTransitionTests {
             #expect(incoming.currentItem == nil)
         }
         #expect(outgoing.currentItem == nil)
-        #expect(self.player.nativeAudio == nil)
+        #expect(await eventually { self.player.nativeAudio == nil })
         #expect(self.harness.web.loads.count == 1)
     }
 

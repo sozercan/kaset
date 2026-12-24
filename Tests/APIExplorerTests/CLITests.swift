@@ -20,6 +20,7 @@ struct CLITests {
         #expect(try self.command("continuation", "mock-token", "next") == .continuation(token: "mock-token", endpoint: "next"))
         #expect(try self.command("discover", "help") == .discoverHelp)
         #expect(try self.command("audio-probe", "test") == .audioProbe(videoID: "test", source: .guest))
+        #expect(try self.command("video-probe", "test") == .audioProbe(videoID: "test", source: .video))
         #expect(try self.command("audio-probe-account", "test") == .audioProbe(videoID: "test", source: .account))
         #expect(try self.command("play-report-probe", "test") == .playReportProbe(videoID: "test", send: false))
         #expect(try self.command("play-report-send", "test", "--confirm-history-write") == .playReportProbe(videoID: "test", send: true))

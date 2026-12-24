@@ -7,8 +7,16 @@ extension YTMusicClient {
     private static let nonceAlphabet = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_")
 
     static func guestAudioStream(videoID: String, low: Bool) async throws -> NativeAudioStream {
+        try await self.guestStream { try await MusicStream.resolve(videoID: videoID, low: low) }
+    }
+
+    static func guestVideoStream(videoID: String) async throws -> NativeAudioStream {
+        try await self.guestStream { try await MusicStream.resolveVideo(videoID: videoID) }
+    }
+
+    private static func guestStream(_ resolve: () async throws -> NativeAudioStream) async throws -> NativeAudioStream {
         do {
-            return try await MusicStream.resolve(videoID: videoID, low: low)
+            return try await resolve()
         } catch MusicStream.Failure.refused {
             throw YTMusicError.authExpired
         }

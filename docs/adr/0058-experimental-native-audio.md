@@ -178,8 +178,9 @@ a crossfade plays the prepared track from the beginning.
 An unsupported response, failed player item or ten seconds without progress while
 playback is requested sends that load to WebKit at the latest position and with
 the current play or pause intent. After fallback, Kaset checks the next track
-for native playback before handing it to WebKit. Video, explicit podcast playback
-and the equalizer use WebKit. Native playback has its own AirPlay picker
+for native playback before handing it to WebKit. Explicit podcast playback and
+the equalizer use WebKit. Music videos play natively when they can
+([ADR-0066](0066-native-music-video.md)). Native playback has its own AirPlay picker
 ([ADR-0062](0062-native-airplay.md)).
 The regular YouTube player is unchanged.
 

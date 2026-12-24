@@ -4,7 +4,12 @@ This document details the floating video window for YouTube Music videos. Regula
 
 ## Overview
 
-Video Mode allows users to watch music videos in a floating window while using other apps. The feature leverages the same singleton WebView used for audio playback to display video content.
+Video Mode allows users to watch music videos in a floating window while using other apps. The window shows the video in one of two ways ([ADR-0066](adr/0066-native-music-video.md)):
+
+- **Native:** `NativeMusicPlayback` plays the video's HLS manifest and the window draws it in an `AVPlayerLayer`. This is the default.
+- **WebView:** the singleton WebView plays videos that have no native stream, and all videos while the equalizer is on. The extraction, resize and volume sections below apply only to this path.
+
+Playback Details shows which one is in use.
 
 ## Architecture
 
@@ -14,6 +19,7 @@ Video Mode allows users to watch music videos in a floating window while using o
 |-----------|------|---------|
 | `VideoWindowController` | `Sources/Kaset/VideoWindowController.swift` | Manages the floating video window lifecycle |
 | `VideoPlayerWindow` | `Sources/Kaset/Views/VideoPlayerWindow.swift` | SwiftUI view for video display |
+| `NativeVideoView` | `Sources/Kaset/Views/NativeVideoView.swift` | `AVPlayerLayer` for native video |
 | `VideoContainerView` | `Sources/Kaset/Views/VideoPlayerWindow.swift` | NSView container that hosts the WebView |
 | `MusicVideoModeScript` | `Sources/Kaset/Services/WebKit/MusicVideoModeScript.swift` | CSS injection for video extraction |
 
@@ -93,11 +99,12 @@ On window resize:
 User clicks Video button
     → PlayerService.showVideo = true
     → PlaybackWindows.onChange() calls MusicTransport.syncVideoRecording()
-      (loads the video counterpart when the track is an audio recording)
+      (loads the video stream natively, of the video counterpart when the track is an audio recording,
+       and falls back to the WebView when there is none)
     → PlaybackWindows.onChange() calls VideoWindowController.show()
     → VideoWindowController creates NSWindow + VideoPlayerWindow
-    → SingletonPlayerWebView.updateDisplayMode(.video)
-    → injectVideoModeCSS() extracts video to fullscreen container
+    → WebView playback only: SingletonPlayerWebView.updateDisplayMode(.video)
+    → WebView playback only: injectVideoModeCSS() extracts video to fullscreen container
 ```
 
 ### Closing Video Window
@@ -109,6 +116,7 @@ User clicks close button (red X)
     → performCleanup() calls updateDisplayMode(.hidden)
     → removeVideoModeCSS() restores video to original location
     → PlayerService.showVideo = false
+    → MusicTransport.syncVideoRecording() loads the audio stream at the same position
 ```
 
 ### Track Changes

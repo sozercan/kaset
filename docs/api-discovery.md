@@ -903,6 +903,15 @@ real length (213 s, 516 s and 556 s) for the same tracks. The same playlist
 from a `file:` URL did not play. Run
 `swift run api-explorer audio-probe-account <videoId>` to repeat the check.
 
+**HLS video, 2026-12-23.** For on-demand videos, the guest `hlsManifestUrl`
+manifest also lists video variants: H.264 up to 1080p and VP9 above that, each
+naming audio group `233` or `234`. Six of six videos played and seeked in
+AVFoundation with the correct length, from 213 s to 1,541 s. AVFoundation
+started at 240p and reached at most 1080p. A dubbed video lists every language
+in both audio groups, and `YT-EXT-AUDIO-CONTENT-ID` names the language of each
+entry. Run `swift run api-explorer video-probe <videoId>` to repeat the check.
+See [ADR-0066](adr/0066-native-music-video.md).
+
 **Music account probe, 2026-12-18.** A signed-in `WEB_REMIX` player request
 without `playbackContext.contentPlaybackContext.signatureTimestamp` returned
 three top-level keys and no `streamingData` or `playbackTracking`. With the

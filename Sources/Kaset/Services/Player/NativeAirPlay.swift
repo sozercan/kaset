@@ -64,7 +64,6 @@ final class NativeAirPlay {
     }
 
     func route(_ player: AVPlayer?) {
-        player?.allowsExternalPlayback = false
         guard let context, let player, OutputContext.of(player) != context else { return }
         OutputContext.set(context, on: player)
     }
