@@ -6,6 +6,7 @@ struct MusicWebLoad: Equatable {
     var startAt: TimeInterval
     var wantsPlayback: Bool
     var webReason: WebPlaybackReason?
+    var showsVideo = false
 
     init(videoId: String, startAt: TimeInterval, wantsPlayback: Bool, token: String = UUID().uuidString) {
         self.videoId = videoId

@@ -135,23 +135,40 @@ struct NativeVideoTests {
         #expect(!self.harness.web.calls.contains(.airPlayPicker))
     }
 
-    @Test("A video without a native stream moves to WebKit at the same position and stays open")
-    func fallback() async throws {
+    @Test("A video without a native stream moves to WebKit, and closing it returns to native audio", arguments: ["a-video", nil])
+    func fallback(counterpart: String?) async throws {
         defer { self.finish() }
         self.player.transport.resolveVideo = { _ in throw URLError(.timedOut) }
-        _ = try await self.start("a-video")
+        _ = try await self.start(counterpart)
         await self.player.seek(to: 3)
         self.setVideo(true)
         #expect(await eventually { self.harness.web.loads.count == 1 })
         let load = try #require(self.harness.web.loads.first)
-        #expect(load.videoId == "a-video")
+        #expect(load.videoId == counterpart ?? "a")
         #expect(load.webReason == .network)
         #expect(abs(load.startAt - 3) < 0.5)
         #expect(load.wantsPlayback)
         #expect(self.player.showVideo)
+        self.player.transport.syncVideoRecording()
+        #expect(self.harness.web.loads.count == 1)
         self.setVideo(false)
         #expect(self.player.nativeAudio != nil)
         #expect(self.harness.load?.videoId == "a")
+        #expect(await eventually(timeout: .seconds(5)) { self.isPlaying(self.audio) })
+    }
+
+    @Test("Opening and closing a video keeps the same web page when native audio is off")
+    func webOnly() async {
+        defer { self.finish() }
+        self.player.transport.nativeQuality = { nil }
+        var songs = PlayerHarness.songs("a")
+        songs[0].musicVideoType = .omv
+        await self.player.playQueue(songs, startingAt: 0)
+        #expect(self.harness.web.loads.count == 1)
+        for shown in [true, false] {
+            self.setVideo(shown)
+            #expect(self.harness.web.loads.count == 1)
+        }
     }
 
     @Test("The video window draws the native player and releases it when closed")

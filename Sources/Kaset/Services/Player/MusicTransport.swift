@@ -114,6 +114,7 @@ final class MusicTransport {
         guard let track = player.currentTrack else { return }
         var load = MusicWebLoad(videoId: self.webVideoId(for: track), startAt: position, wantsPlayback: playing)
         load.webReason = webReason ?? player.requiredWebPlayback
+        load.showsVideo = player.showVideo
         player.binding = .loading(load)
         player.progress = position
         player.state = playing ? .loading : .paused
@@ -124,10 +125,9 @@ final class MusicTransport {
 
     func syncVideoRecording() {
         let player = self.player
-        let showsVideo = player.nativeAudio?.showsVideo ?? player.showVideo
-        guard let track = player.currentTrack, let load = player.binding.load,
-              load.videoId != self.webVideoId(for: track) || showsVideo != player.showVideo,
-              load.videoId == track.videoId || load.videoId == track.videoCounterpartId
+        guard let track = player.currentTrack, let load = player.binding.load, load.videoId != self.webVideoId(for: track)
+            || (load.showsVideo != player.showVideo && player.preferredNativeQuality != nil),
+            load.videoId == track.videoId || load.videoId == track.videoCounterpartId
         else { return }
         guard player.state != .ended else {
             self.stopNativeAudio()
