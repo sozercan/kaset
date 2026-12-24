@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import WebKit
 
@@ -46,6 +47,9 @@ final class SessionIdentitySwitch: NSObject, WKNavigationDelegate {
             webView.stopLoading()
         }
         try await driver.load(signinURL, in: webView)
+        if Self.requiresConfirmation(webView.url) {
+            try await Self.confirmInteractively(in: webView, expectedBrandId: expectedBrandId)
+        }
         for attempt in 0 ..< 5 {
             let dataSyncId = try? await webView.evaluateJavaScript(Self.dataSyncIdScript) as? String
             if let dataSyncId, Self.dataSyncId(dataSyncId, matches: expectedBrandId) {
@@ -56,6 +60,48 @@ final class SessionIdentitySwitch: NSObject, WKNavigationDelegate {
             }
         }
         throw SessionSwitchError.identityNotApplied(expectedBrandId: expectedBrandId)
+    }
+
+    static func requiresConfirmation(_ url: URL?) -> Bool {
+        guard let host = url?.host?.lowercased() else { return false }
+        return host == "accounts.google.com" || host.hasSuffix(".accounts.google.com")
+    }
+
+    static func hasYouTubeIdentity(_ url: URL?, dataSyncId: String?) -> Bool {
+        guard let host = url?.host?.lowercased(), host == "youtube.com" || host.hasSuffix(".youtube.com") else { return false }
+        return dataSyncId?.contains("||") == true
+    }
+
+    private static func confirmInteractively(in webView: WKWebView, expectedBrandId: String?) async throws {
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 520, height: 720),
+            styleMask: [.titled, .closable, .resizable],
+            backing: .buffered,
+            defer: false
+        )
+        window.title = String(localized: "Switch Account")
+        window.isReleasedWhenClosed = false
+        window.contentView = webView
+        window.center()
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate()
+        defer {
+            window.contentView = nil
+            window.close()
+        }
+        let deadline = ContinuousClock.now + .seconds(300)
+        while ContinuousClock.now < deadline {
+            try Task.checkCancellation()
+            guard window.isVisible else { throw SessionSwitchError.identityNotApplied(expectedBrandId: expectedBrandId) }
+            if !webView.isLoading {
+                let dataSyncId = try? await webView.evaluateJavaScript(Self.dataSyncIdScript) as? String
+                if Self.hasYouTubeIdentity(webView.url, dataSyncId: dataSyncId) {
+                    return
+                }
+            }
+            try await Task.sleep(for: .milliseconds(500))
+        }
+        throw SessionSwitchError.timedOut
     }
 
     static func dataSyncId(_ dataSyncId: String, matches expectedBrandId: String?) -> Bool {
