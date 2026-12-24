@@ -201,6 +201,7 @@ struct PlaylistDetailViewModelTests {
         #expect(viewModel.loadingState == .idle)
         #expect(likes.statuses.isEmpty)
 
+        self.client.playlists.beforeGetPlaylistReturn = nil
         await viewModel.ensureLoaded()
         #expect(viewModel.loadingState == .loaded)
         self.client.playlists.beforePlaylistContinuationReturn = { _ in await likes.setActiveAccountID("third") }
@@ -209,9 +210,17 @@ struct PlaylistDetailViewModelTests {
         #expect(viewModel.loadingState == .idle && !viewModel.hasMore)
 
         await viewModel.ensureLoaded()
+        #expect(viewModel.loadingState == .loaded)
         likes.setActiveAccountID("fourth")
         await viewModel.loadMore()
         #expect(viewModel.loadingState == .idle)
         #expect(self.client.playlists.getPlaylistContinuationTokens.count == 1)
+
+        await viewModel.ensureLoaded()
+        let loads = self.client.playlists.getPlaylistIds.count
+        likes.setActiveAccountID("fifth")
+        await viewModel.ensureLoaded()
+        #expect(self.client.playlists.getPlaylistIds.count == loads + 1)
+        #expect(viewModel.loadingState == .loaded)
     }
 }

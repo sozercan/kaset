@@ -73,6 +73,9 @@ final class PlaylistDetailViewModel {
 
     func ensureLoaded() async {
         await self.loadTask?.value
+        if !self.belongsToActiveAccount() {
+            self.discard()
+        }
         guard self.loadingState == .idle else { return }
         await self.startLoad()
     }
