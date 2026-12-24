@@ -45,3 +45,8 @@ and cost no context until opened, so a loss for B does not delete them. User doc
 The autoreview line is a standing maintainer choice that the tasks switch off.
 
 Tree digests (A, B, C): `ac5bcf8418e6770b`, `c404844f1e94963f`, `0356366b02d5cae7`, ``. Prompt and probe digest: `79710b766c07baf7`.
+
+**Amendment, before any grading.** The first six finished runs, and three that were still running, were discarded without being
+graded. Their workspaces sat in a directory where the CLI does not load `CLAUDE.md`, so no condition had its root text in context.
+All 18 runs were restarted elsewhere after a preflight confirmed that each condition loads its own text. The rule, tasks, trees,
+and grader did not change.
