@@ -762,3 +762,12 @@
 "Low" = "낮음";
 "Normal" = "보통";
 "High" = "높음";
+"1 song" = "1곡";
+"Restart Required" = "재시작 필요";
+"Loading %@..." = "%@ 불러오는 중...";
+"Delete Playlist" = "재생목록 삭제";
+"Create Playlist" = "재생목록 만들기";
+"Play %@" = "%@ 재생";
+"Remove %@" = "%@ 제거";
+"Watched %lld%%" = "%lld%% 시청함";
+"%@ will take effect after restarting Kaset." = "Kaset을 다시 시작하면 %@이(가) 적용됩니다.";

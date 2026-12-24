@@ -762,3 +762,12 @@
 "Low" = "Rendah";
 "Normal" = "Normal";
 "High" = "Tinggi";
+"1 song" = "1 lagu";
+"Restart Required" = "Perlu Dimulai Ulang";
+"Loading %@..." = "Memuat %@...";
+"Delete Playlist" = "Hapus Daftar Putar";
+"Create Playlist" = "Buat Daftar Putar";
+"Play %@" = "Putar %@";
+"Remove %@" = "Hapus %@";
+"Watched %lld%%" = "Ditonton %lld%%";
+"%@ will take effect after restarting Kaset." = "%@ akan berlaku setelah Kaset dimulai ulang.";

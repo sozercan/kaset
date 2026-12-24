@@ -762,3 +762,12 @@
 "Low" = "Laag";
 "Normal" = "Normaal";
 "High" = "Hoog";
+"1 song" = "1 nummer";
+"Restart Required" = "Opnieuw starten vereist";
+"Loading %@..." = "%@ laden...";
+"Delete Playlist" = "Afspeellijst verwijderen";
+"Create Playlist" = "Afspeellijst maken";
+"Play %@" = "%@ afspelen";
+"Remove %@" = "%@ verwijderen";
+"Watched %lld%%" = "%lld%% bekeken";
+"%@ will take effect after restarting Kaset." = "%@ wordt actief nadat Kaset opnieuw is gestart.";

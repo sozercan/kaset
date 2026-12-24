@@ -14,6 +14,8 @@ Kaset provides keyboard control for playback and navigation while preserving sta
 | `⌘S`     | Toggle shuffle (off/on; the player-bar control also cycles to Smart Shuffle) |
 | `⌘R`     | Cycle repeat mode (Off → All → One) |
 | `⇧⌘M`    | Switch to Mini Player               |
+| `⌘L`     | Show or hide lyrics                 |
+| `⇧⌘V`    | Show or hide the video              |
 | `Esc`    | Close the full screen Now Playing view |
 
 Mute is still available from the Playback menu and AppleScript, but Kaset intentionally does not assign a default mute shortcut so the native macOS minimize shortcut (`⌘M`) continues to work.
@@ -32,6 +34,7 @@ Playback shortcuts are source-aware where both sources implement an equivalent a
 | `⌘F`     | Go to Search     |
 | `⌘K`     | Open Command Bar |
 | `⇧⌘R`    | Refresh Home suggestions |
+| `⌘0`     | Show the main window |
 | `⇧⌘Y`    | Switch source (YouTube Music ⟷ YouTube) |
 
 Navigation shortcuts route to the active source's equivalent destination:

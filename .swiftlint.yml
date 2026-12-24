@@ -199,3 +199,50 @@ custom_rules:
     excluded_match_kinds:
       - comment
       - doccomment
+
+  no_raw_material_background:
+    name: "No raw material background"
+    regex: "\\.background\\(\\s*\\.ultraThinMaterial"
+    message: "Use compatGlass(...) from LiquidGlassCompat.swift, which falls back on macOS 15"
+    severity: error
+    excluded:
+      - "Sources/Kaset/Utilities/LiquidGlassCompat.swift"
+
+  observable_on_main_actor:
+    name: "Observable classes run on the main actor"
+    regex: "(?<!@MainActor\\s{1,8})@Observable\\b(?!\\s*(?:@\\w+\\s+)*@MainActor)"
+    message: "Mark @Observable classes with @MainActor"
+    severity: error
+    excluded_match_kinds:
+      - comment
+      - doccomment
+      - string
+
+  no_task_in_on_appear:
+    name: "No Task in onAppear"
+    regex: "\\.onAppear\\s*\\{\\s*Task\\b"
+    message: "Use .task, which cancels the work when the view disappears"
+    severity: error
+
+  no_nanosecond_sleep:
+    name: "No nanosecond sleep"
+    regex: "Task\\.sleep\\(nanoseconds:"
+    message: "Use Task.sleep(for:)"
+    severity: error
+
+  no_swiftui_repeat_forever:
+    name: "No SwiftUI repeatForever"
+    regex: "\\.repeatForever\\(autoreverses:|\\.repeatForever\\(\\)"
+    message: "Repeat with Core Animation layers; SwiftUI re-renders the window on every frame (ADR-0040)"
+    severity: error
+    excluded:
+      - "Sources/Kaset/Views/HistoryView.swift"
+      - "Sources/Kaset/Views/PlayerBarProgressTrack.swift"
+
+  no_xctest_unit_tests:
+    name: "No XCTest unit tests"
+    regex: "import XCTest"
+    message: "Write unit tests with Swift Testing (@Test, #expect)"
+    severity: error
+    excluded:
+      - "Tests/KasetUITests/.*"
