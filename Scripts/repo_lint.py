@@ -16,7 +16,7 @@ KEYS = {
 }
 SHORTCUT = re.compile(
     r"\.(?:keyboardShortcut|shortcut)\(\s*(?P<key>\"[^\"]\"|\.\w+)\s*"
-    r"(?:,\s*(?:modifiers:\s*)?(?P<modifiers>\[[^\]]*\]|\.\w+)\s*)?\)"
+    r"(?:,\s*(?:modifiers:\s*)?(?P<modifiers>\[[^\]]*\]|\.\w+)\s*)?(?:,\s*localization:\s*\.\w+\s*)?\)"
 )
 SHORTCUT_ROLES = {".cancelAction", ".defaultAction"}
 DIALOG_KEYS = {".escape", ".return"}
@@ -37,9 +37,9 @@ SECRETS = {
 
 
 def dependency_errors(manifest):
-    for url in re.findall(r"\.package\(\s*(?:name:\s*\"[^\"]*\",\s*)?(?:url|path|id):\s*\"([^\"]+)\"", manifest):
-        if url.removesuffix(".git") not in ALLOWED_DEPENDENCIES:
-            yield f"Package.swift: new dependency {url}; get the maintainer's approval, then add it to ALLOWED_DEPENDENCIES"
+    for match in re.finditer(r"\.package\(\s*(?:name:\s*\"[^\"]*\",\s*)?(?:url|path|id):\s*\"([^\"]+)\"", manifest):
+        if match[1].removesuffix(".git") not in ALLOWED_DEPENDENCIES:
+            yield f"Package.swift:{manifest.count(chr(10), 0, match.start(1)) + 1}: new dependency; get the maintainer's approval, then add it to ALLOWED_DEPENDENCIES"
 
 
 def shortcuts(source):

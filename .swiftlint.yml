@@ -210,7 +210,7 @@ custom_rules:
 
   observable_on_main_actor:
     name: "Observable classes run on the main actor"
-    regex: "(?<!@MainActor\\s{1,8})@Observable\\b(?!\\s*(?:@\\w+\\s+)*@MainActor)"
+    regex: "(?<!@MainActor\\s{1,8}(?:@\\w{1,40}(?:\\([^)]{0,80}\\))?\\s{1,8}){0,3})@Observable\\b(?!\\s*(?:@\\w+(?:\\([^)]*\\))?\\s+)*@MainActor)"
     message: "Mark @Observable classes with @MainActor"
     severity: error
     excluded_match_kinds:

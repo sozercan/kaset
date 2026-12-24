@@ -7,14 +7,15 @@ struct MusicPagesTests {
     @Test("Every page model that outlives an account switch is known to drop the old account's state")
     func pagesSurvivingAccountSwitchAreReviewed() {
         let reviewed: Set = [
-            "PagedViewModel<HomeSection>", "SearchViewModel", "PodcastsViewModel", "PlaylistDetailViewModel", "LibraryViewModel", "HistoryViewModel",
+            "home: PagedViewModel<HomeSection>", "explore: PagedViewModel<HomeSection>", "charts: PagedViewModel<HomeSection>",
+            "moodsAndGenres: PagedViewModel<HomeSection>", "newReleases: PagedViewModel<HomeSection>", "search: SearchViewModel",
+            "podcasts: PodcastsViewModel", "likedMusic: PlaylistDetailViewModel", "library: LibraryViewModel", "history: HistoryViewModel",
         ]
         let pages = Mirror(reflecting: MusicPages(client: MockYTMusicClient())).children
-        let unreviewed = pages.map { String(describing: type(of: $0.value)) }.filter { !reviewed.contains($0) }
-        #expect(!pages.isEmpty)
+        let current = Set(pages.map { "\($0.label ?? ""): \(type(of: $0.value))" })
         #expect(
-            unreviewed.isEmpty,
-            "SessionLifecycle.accountScopeChanged keeps these pages alive. Clear their selections and cancel their tasks there, test it, then add them here."
+            current == reviewed,
+            "SessionLifecycle.accountScopeChanged keeps these pages alive. Clear their selections and cancel their tasks there, test it, then update this list."
         )
     }
 }

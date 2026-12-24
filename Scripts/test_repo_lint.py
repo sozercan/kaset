@@ -6,6 +6,11 @@ from repo_lint import (
 
 
 class DependencyTests(unittest.TestCase):
+    def test_rejected_url_is_not_printed(self):
+        errors = list(dependency_errors('\n.package(url: "https://user:mock-token@example.com/a.git", from: "1.0.0")'))
+        self.assertIn("Package.swift:2", errors[0])
+        self.assertNotIn("mock-token", errors[0])
+
     def test_only_approved_packages_pass(self):
         sparkle = '.package(url: "https://github.com/sparkle-project/Sparkle", from: "2.8.1")'
         self.assertEqual(list(dependency_errors(sparkle)), [])
@@ -26,6 +31,7 @@ class ShortcutTests(unittest.TestCase):
 
     def test_reserved_and_undocumented_shortcuts_fail(self):
         self.assertIn("standard macOS", next(shortcut_errors("A.swift", '.keyboardShortcut("w")', "`⌘W`")))
+        self.assertIn("standard macOS", next(shortcut_errors("A.swift", '.keyboardShortcut("w", modifiers: .command, localization: .automatic)', "")))
         self.assertIn("missing", next(shortcut_errors("A.swift", '\n.keyboardShortcut("j")', "")))
         self.assertEqual(list(shortcut_errors("A.swift", '.keyboardShortcut("j")', "| `⌘J` | Jump |")), [])
 
