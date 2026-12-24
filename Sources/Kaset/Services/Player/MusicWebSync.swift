@@ -23,6 +23,7 @@ final class MusicWebSync {
     var injectionRetryDelay: Duration = .seconds(2)
 
     let startRecovery: MusicStartRecovery
+    let nativeAirPlay = NativeAirPlay()
     var pendingAirPlayPicker: (() -> Void)?
     private unowned let player: PlayerService
     private(set) var injection: Injection = .none
@@ -34,6 +35,7 @@ final class MusicWebSync {
     init(player: PlayerService) {
         self.player = player
         self.startRecovery = MusicStartRecovery(player: player)
+        self.nativeAirPlay.onChange = { [weak player] in player?.nativeAudio?.routeChanged() }
     }
 
     var isHandingOff: Bool {
@@ -65,7 +67,7 @@ final class MusicWebSync {
         case let .remote(command):
             NowPlayingManager.shared.receive(command)
         case let .airPlay(isConnected):
-            self.player.isAirPlayConnected = isConnected
+            self.player.webAirPlayChanged(isConnected: isConnected)
         case let .injection(videoId, confirmed, sourceNotReady):
             self.handleInjectionResult(videoId: videoId, confirmed: confirmed, sourceNotReady: sourceNotReady)
         }
@@ -73,6 +75,7 @@ final class MusicWebSync {
 
     func contentProcessTerminated() {
         guard self.player.nativeAudio == nil else { return }
+        self.player.webAirPlayChanged(isConnected: false)
         self.recoverWebPlayback()
     }
 
@@ -80,7 +83,7 @@ final class MusicWebSync {
         let player = self.player
         let reason = player.binding.load?.webReason ?? player.requiredWebPlayback
             ?? (player.transport.nativeQuality() == nil ? .preferences : .recovery)
-        player.transport.reload(at: player.progress, playing: player.binding.wantsPlayback, webReason: reason)
+        player.transport.reload(at: player.progress, playing: player.intendsPlayback, webReason: reason)
     }
 
     func navigationFailed() {
@@ -145,8 +148,7 @@ final class MusicWebSync {
             player.webPlayer.play()
         }
         self.applyClock(state, progress: load.startAt > 0.5 ? load.startAt : state.progress)
-        self.pendingAirPlayPicker?()
-        self.pendingAirPlayPicker = nil
+        player.webHandoffReady()
         self.syncInjection()
     }
 
@@ -157,6 +159,7 @@ final class MusicWebSync {
         if state.isPlaying, !wantsPlayback {
             player.webPlayer.pause()
         }
+        player.observeWebOutput(isPlaying: state.isPlaying && wantsPlayback)
         player.updatePlaybackState(
             isPlaying: state.isPlaying && wantsPlayback,
             progress: progress ?? state.progress,

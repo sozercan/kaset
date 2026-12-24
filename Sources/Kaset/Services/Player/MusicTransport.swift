@@ -134,7 +134,7 @@ final class MusicTransport {
             player.binding = .deferred(resumeAt: 0)
             return
         }
-        self.reload(at: player.progress, playing: load.wantsPlayback)
+        self.reload(at: player.progress, playing: player.intendsPlayback)
     }
 
     func clearBackStack() {
@@ -149,8 +149,7 @@ final class MusicTransport {
         case let .deferred(resumeAt):
             self.reload(at: player.state == .ended ? 0 : resumeAt, playing: true)
         case .loading:
-            player.binding = player.binding.settingPlayback(true)
-            player.state = .loading
+            player.requestPlaybackWhileLoading()
         case .loaded:
             if player.state == .ended {
                 player.output.seek(to: 0)
@@ -164,6 +163,7 @@ final class MusicTransport {
     func pause() {
         let player = self.player
         self.playNextIntent = nil
+        player.nativeAirPlay.resumesOnWebRoute = false
         player.binding = player.binding.settingPlayback(false)
         if player.state != .ended, player.state != .idle {
             player.state = .paused

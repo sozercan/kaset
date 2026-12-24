@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import MediaPlayer
 import Observation
 
@@ -17,7 +17,7 @@ final class NowPlayingManager {
         case handsOff
         case stateOnly(NativeClaimPlaybackState)
         case release
-        case claim(title: String, artist: String, playbackState: NativeClaimPlaybackState, timeline: NowPlayingTimeline? = nil)
+        case claim(title: String, artist: String, playbackState: NativeClaimPlaybackState, timeline: NowPlayingTimeline? = nil, artwork: NSImage? = nil)
     }
 
     enum NativeNowPlayingOwnership: Equatable {
@@ -43,6 +43,7 @@ final class NowPlayingManager {
     private var lastPublication: (claim: NowPlayingClaim, time: ContinuousClock.Instant)?
     private var playbackObservation = UUID()
     private let settings = SettingsManager.shared
+    private let artwork = NowPlayingArtwork()
     private let commands: AsyncStream<(RemoteMusicCommandPayload, Double)>
     private let ingress: AsyncStream<(RemoteMusicCommandPayload, Double)>.Continuation
 
@@ -95,8 +96,8 @@ final class NowPlayingManager {
             center.playbackState = .stopped
             center.clearNowPlayingInfo()
             return .none
-        case let (.claim(title, artist, state, timeline), _):
-            center.publishNativeClaim(title: title, artist: artist, timeline: timeline)
+        case let (.claim(title, artist, state, timeline, artwork), _):
+            center.publishNativeClaim(title: title, artist: artist, timeline: timeline, artwork: artwork)
             center.playbackState = state.mediaPlayerPlaybackState
             return timeline == nil ? .claim : .musicTimeline
         }
@@ -150,10 +151,10 @@ final class NowPlayingManager {
         return ActiveVideoClaim(title: video.title, artist: video.channelName ?? "", playbackState: state)
     }
 
-    static func desiredClaim(for player: PlayerService, activeVideo: ActiveVideoClaim?) -> NowPlayingClaim {
+    static func desiredClaim(for player: PlayerService, activeVideo: ActiveVideoClaim?, artwork: NSImage? = nil) -> NowPlayingClaim {
         if activeVideo == nil, player.nativeAudio != nil, let track = player.currentTrack {
             let timeline = NowPlayingTimeline(duration: player.duration, elapsed: player.progress, rate: player.isPlaying ? 1 : 0)
-            return .claim(title: track.title, artist: track.artistsDisplay, playbackState: player.binding.wantsPlayback ? .playing : .paused, timeline: timeline)
+            return .claim(title: track.title, artist: track.artistsDisplay, playbackState: player.binding.wantsPlayback ? .playing : .paused, timeline: timeline, artwork: artwork)
         }
         return Self.desiredClaim(state: player.state, hasTrack: player.currentTrack != nil, activeVideo: activeVideo)
     }
@@ -163,12 +164,15 @@ final class NowPlayingManager {
         let observation = UUID()
         self.playbackObservation = observation
         let claim = withObservationTracking {
-            Self.desiredClaim(for: player, activeVideo: self.activeVideoClaim)
+            Self.desiredClaim(for: player, activeVideo: self.activeVideoClaim, artwork: self.artwork.image(for: player.currentTrack))
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in
                 guard let self, self.playbackObservation == observation else { return }
                 self.observePlayback()
             }
+        }
+        if player.nativeAudio != nil, let track = player.currentTrack {
+            self.artwork.load(for: track)
         }
         let now = ContinuousClock.now
         if let lastPublication, claim.continuesPlayback(from: lastPublication.claim, after: now - lastPublication.time) {
@@ -277,9 +281,9 @@ final class NowPlayingManager {
 
 extension NowPlayingManager.NowPlayingClaim {
     func continuesPlayback(from previous: Self, after interval: Duration) -> Bool {
-        guard case let .claim(title, artist, .playing, timeline?) = self,
-              case let .claim(oldTitle, oldArtist, .playing, oldTimeline?) = previous,
-              title == oldTitle, artist == oldArtist, timeline.duration == oldTimeline.duration,
+        guard case let .claim(title, artist, .playing, timeline?, artwork) = self,
+              case let .claim(oldTitle, oldArtist, .playing, oldTimeline?, oldArtwork) = previous,
+              title == oldTitle, artist == oldArtist, artwork == oldArtwork, timeline.duration == oldTimeline.duration,
               timeline.rate == 1, oldTimeline.rate == 1 else { return false }
         let progress = timeline.elapsed - oldTimeline.elapsed
         return progress.isFinite && abs(progress - interval / .seconds(1)) < 0.5
