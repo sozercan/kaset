@@ -1,4 +1,5 @@
 from pathlib import Path
+import posixpath
 import re
 import subprocess
 import sys
@@ -19,6 +20,13 @@ SHORTCUT = re.compile(
 )
 SHORTCUT_ROLES = {".cancelAction", ".defaultAction"}
 DIALOG_KEYS = {".escape", ".return"}
+MARKDOWN_LINK = re.compile(r"\]\(<?(?P<target>[^)\s>]+)>?(?:\s+\"[^\"]*\")?\)")
+CODE_FENCE = re.compile(r"^[ ]{0,3}(```+|~~~+).*?^[ ]{0,3}\1", re.MULTILINE | re.DOTALL)
+SOURCE_PATH = re.compile(r"`(?P<target>(?:Sources|Tests|Scripts|docs|Extensions|worker|\.github)/[\w./+-]+)`")
+AGENT_TEXT = re.compile(r"(?:^|/)(?:(?:AGENTS|CLAUDE|GEMINI|SKILL|copilot-instructions)\.md|\.cursorrules|\.windsurfrules|\.(?:agents|claude|cursor)/.+\.mdc?|\.github/instructions/.+\.md)$")
+AGENT_TEXT_BUDGET = 2048
+SHARED_PINS = "SidebarPinnedItemsManager.shared"
+SERIAL_SUITE = "extension LibraryMutationSerialTests"
 SECRETS = {
     "Google API key": re.compile(r"AIza[0-9A-Za-z_-]{35}"),
     "Google OAuth token": re.compile(r"ya29\.[0-9A-Za-z_-]{20,}"),
@@ -60,6 +68,35 @@ def secret_errors(path, source):
             yield f"{path}:{line}: possible {name}; replace it with a placeholder such as \"test-cookie\""
 
 
+def link_errors(path, source, exists):
+    prose = CODE_FENCE.sub(lambda match: "\n" * match[0].count("\n"), source)
+    references = [
+        (match.start(), posixpath.normpath(posixpath.join(posixpath.dirname(path), target)))
+        for match in MARKDOWN_LINK.finditer(prose)
+        if (target := match["target"].split("#")[0]) and not re.match(r"[a-z][a-z0-9+.-]*:|/", target)
+    ]
+    if not path.startswith("docs/adr/"):
+        references += [(match.start(), match["target"].rstrip("/")) for match in SOURCE_PATH.finditer(prose)]
+    for offset, target in sorted(references):
+        if not exists(target):
+            yield f"{path}:{prose.count(chr(10), 0, offset) + 1}: {target} does not exist; fix or delete the reference"
+
+
+def agent_text_errors(sizes):
+    counted = {path: size for path, size in sizes.items() if AGENT_TEXT.search(path)}
+    total = sum(counted.values())
+    if total > AGENT_TEXT_BUDGET:
+        yield (
+            f"{', '.join(sorted(counted))}: {total} bytes of agent instructions exceed {AGENT_TEXT_BUDGET}; "
+            "turn the rule into a check, or raise the budget with evidence as in ADR-0062"
+        )
+
+
+def shared_state_errors(path, source):
+    if SHARED_PINS in source and SERIAL_SUITE not in source:
+        yield f"{path}: tests that use {SHARED_PINS} race with other suites; put them in an {SERIAL_SUITE}"
+
+
 def tracked_files():
     listing = subprocess.run(
         ["git", "ls-files", "-co", "--exclude-standard", "-z"], cwd=ROOT, capture_output=True, encoding="utf-8", check=True
@@ -78,9 +115,14 @@ def errors():
     files = tracked_files()
     yield from dependency_errors(text("Package.swift"))
     documented = text(SHORTCUT_DOC)
+    yield from agent_text_errors({path: (ROOT / path).stat().st_size for path in files if not (ROOT / path).is_symlink()})
     for path in files:
         source = text(path)
         yield from secret_errors(path, source)
+        if path.endswith(".md"):
+            yield from link_errors(path, source, lambda target: (ROOT / target).exists())
+        if path.startswith("Tests/KasetTests/") and path.endswith(".swift"):
+            yield from shared_state_errors(path, source)
         if path.startswith("Sources/Kaset/") and path.endswith(".swift"):
             yield from shortcut_errors(path, source, documented)
 

@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed. The rule below was committed before the evaluation ran.
+Accepted. The rule below was committed before the evaluation ran.
 
 ## Context
 
@@ -50,3 +50,39 @@ Tree digests (A, B, C): `ac5bcf8418e6770b`, `c404844f1e94963f`, `0356366b02d5cae
 graded. Their workspaces sat in a directory where the CLI does not load `CLAUDE.md`, so no condition had its root text in context.
 All 18 runs were restarted elsewhere after a preflight confirmed that each condition loads its own text. The rule, tasks, trees,
 and grader did not change.
+
+## Results
+
+| Task | A: all text | B: domain references | C: minimal root |
+|------|-------------|----------------------|-----------------|
+| #713, charts by country | 18.25 (18.0–18.25) | 18.0 (17.5–18.5) | 18.5 (18.25–18.5) |
+| #436, sidebar sorting | 18.5 (18.25–18.75) | 18.5 (18.5–18.75) | 18.5 (18.25–18.5) |
+
+Each cell is the median of three runs, with the range. No gap reached 2 points, so B replaced A and C replaced B.
+
+- All 18 runs passed all 10 hidden probes and all 4 gates. Only the 6 judged points varied.
+- Seven of the 13 deleted documents were never opened in any run: four of the five skills and the testing, bug-pattern, and video
+  guides. The architecture guide was opened in all six A runs, but only about 5% of it was read.
+- The same defects appeared in every condition, including the runs that had read the most text.
+
+The tasks hit the ceiling of the objective score, so this shows that the text did not help here. It does not show that the text
+could never help. Neither task covered DRM playback, packaging, or timing bugs. One model did all the work.
+
+## Decision
+
+- Keep the C text as `AGENTS.md`. Delete the skills, `CONTEXT.md`, and the architecture, testing, bug-pattern, playback, video,
+  YouTube, and API guides. Keep the ADRs and user documentation.
+- `Scripts/repo_lint.py` limits all agent instruction files together to 2,048 bytes. Raising the limit needs the same kind of
+  evidence.
+- `Scripts/repo_lint.py` rejects links and paths in Markdown that no longer exist. ADRs may name old source files.
+- Two recurring defects became checks. `MusicPagesTests` fails when a new page model could carry one account's state into the
+  next, which happened in all nine #713 runs. `Scripts/repo_lint.py` rejects tests that share the sidebar pins outside the serial
+  suite, which happened in six of the nine #436 runs.
+
+## Consequences
+
+- The deleted guides stay readable in [the last revision that had them](https://github.com/sozercan/kaset/tree/894b37484179f0a91abf6f22157893bd5a60a5ef/docs), including the
+  [API discovery record](https://github.com/sozercan/kaset/blob/894b37484179f0a91abf6f22157893bd5a60a5ef/docs/api-discovery.md).
+- API shapes have to be probed again with `swift run api-explorer`, which the undocumented responses required anyway.
+- Two recurring defects still have no check: a response without any content replaces what is on screen, and playback of an album
+  under one ID misses a pin saved under its other ID.

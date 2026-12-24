@@ -1,6 +1,8 @@
 import unittest
 
-from repo_lint import dependency_errors, secret_errors, shortcut_errors, shortcuts
+from repo_lint import (
+    AGENT_TEXT_BUDGET, agent_text_errors, dependency_errors, link_errors, secret_errors, shared_state_errors, shortcut_errors, shortcuts,
+)
 
 
 class DependencyTests(unittest.TestCase):
@@ -33,6 +35,38 @@ class SecretTests(unittest.TestCase):
         self.assertEqual(len(list(secret_errors("a.json", '"key": "AIza' + "x" * 35 + '"'))), 1)
         self.assertEqual(len(list(secret_errors("a.swift", 'SAPISID="' + "a" * 16 + "/" + "b" * 17 + '"'))), 1)
         self.assertEqual(list(secret_errors("a.swift", 'SAPISID="test-cookie"; token = "mock-token"')), [])
+
+
+class LinkTests(unittest.TestCase):
+    def broken(self, path, source):
+        return list(link_errors(path, source, {"docs/a.md", "Sources/App.swift", "README.md"}.__contains__))
+
+    def test_dead_links_and_paths_fail(self):
+        self.assertEqual(self.broken("docs/b.md", "[a](a.md#top) [r](../README.md) [w](https://x.y/z.md) [s](#s)"), [])
+        self.assertIn("docs/b.md:2: docs/gone.md", self.broken("docs/b.md", "\n[a](gone.md)")[0])
+        self.assertEqual(self.broken("README.md", "`Sources/App.swift`"), [])
+        self.assertEqual(len(self.broken("README.md", "`Sources/Gone.swift`")), 1)
+
+    def test_decision_records_keep_old_source_paths_but_not_dead_links(self):
+        self.assertEqual(self.broken("docs/adr/1.md", "`Sources/Gone.swift`"), [])
+        self.assertEqual(len(self.broken("docs/adr/1.md", "[a](gone.md)")), 1)
+
+    def test_code_blocks_are_ignored(self):
+        self.assertEqual(self.broken("README.md", "```md\n[a](gone.md)\n```\n"), [])
+
+
+class AgentTextTests(unittest.TestCase):
+    def test_all_agent_files_share_one_budget(self):
+        self.assertEqual(list(agent_text_errors({"AGENTS.md": AGENT_TEXT_BUDGET, "docs/shortcuts.md": 9000})), [])
+        for path in ("Sources/AGENTS.md", ".agents/skills/a/SKILL.md", ".claude/rules/a.md", ".cursor/rules/a.mdc", ".github/copilot-instructions.md"):
+            self.assertEqual(len(list(agent_text_errors({"AGENTS.md": AGENT_TEXT_BUDGET, path: 1}))), 1, path)
+
+
+class SharedStateTests(unittest.TestCase):
+    def test_shared_pins_need_the_serial_suite(self):
+        source = "SidebarPinnedItemsManager.shared.reset()"
+        self.assertEqual(len(list(shared_state_errors("A.swift", source))), 1)
+        self.assertEqual(list(shared_state_errors("A.swift", "extension LibraryMutationSerialTests {" + source)), [])
 
 
 if __name__ == "__main__":

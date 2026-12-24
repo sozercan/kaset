@@ -93,6 +93,4 @@ Use the "Open URLs" action with `kaset://play?v=VIDEO_ID`. For regular YouTube H
 ## See Also
 
 - [Open in Kaset](browser-extension.md) — Browser extension for Chrome and Safari
-- [YouTube Mode](youtube.md) — Regular YouTube source architecture and playback behavior
-- [Playback System](playback.md) — YouTube Music WebView playback
 - [AppleScript Support](applescript.md) — Automate playback with scripts, Raycast, Alfred, and Shortcuts
