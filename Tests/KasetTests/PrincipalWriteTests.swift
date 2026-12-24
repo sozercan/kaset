@@ -142,7 +142,7 @@ struct PrincipalWriteTests {
         let removal = Task { try await client.removeSearchHistoryEntry(query: "second") }
         await Task.yield()
         auth.publish(.selected(.brand("222"), .verified))
-        await #expect(throws: (any Error).self) { try await removal.value }
+        await #expect(throws: CancellationError.self) { try await removal.value }
         #expect(server.requests.count == sent)
         #expect(server.requests.last?.query["delq"] == "first")
     }

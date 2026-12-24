@@ -206,6 +206,12 @@ struct PlaylistDetailViewModelTests {
         self.client.playlists.beforePlaylistContinuationReturn = { _ in await likes.setActiveAccountID("third") }
         await viewModel.loadMore()
         #expect(likes.statuses.isEmpty)
-        #expect(viewModel.playlistDetail?.tracks.map(\.videoId) == ["a"])
+        #expect(viewModel.loadingState == .idle && !viewModel.hasMore)
+
+        await viewModel.ensureLoaded()
+        likes.setActiveAccountID("fourth")
+        await viewModel.loadMore()
+        #expect(viewModel.loadingState == .idle)
+        #expect(self.client.playlists.getPlaylistContinuationTokens.count == 1)
     }
 }
