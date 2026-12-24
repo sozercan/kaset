@@ -35,6 +35,7 @@ Playback shortcuts are source-aware where both sources implement an equivalent a
 | `⌘K`     | Open Command Bar |
 | `⇧⌘R`    | Refresh Home suggestions |
 | `⌘0`     | Show the main window |
+| `⌘Return` | Refine the playlist, in the Refine Playlist sheet |
 | `⇧⌘Y`    | Switch source (YouTube Music ⟷ YouTube) |
 
 Navigation shortcuts route to the active source's equivalent destination:

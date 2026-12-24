@@ -46,7 +46,7 @@ struct SourceLocalizationTests {
         (#"Text("Watched \(percent)%")"#, ["Watched \u{FFFC}%"]),
         (#"Button(String(localized: "Play \(name(of: item, "x"))"))"#, ["Play \u{FFFC}"]),
         (#"Label("Say \"hi\"", systemImage: "star")"#, [#"Say "hi""#]),
-        (#"view .confirmationDialog("Delete?", isPresented: $a) {}.alert("Failed", isPresented: $b)"#, ["Delete?", "Failed"]),
+        (#"view.confirmationDialog("Delete?", isPresented: $a) {}.alert("Failed", isPresented: $b)"#, ["Delete?", "Failed"]),
         (#"Text(verbatim: "Skip") + Text(title)"#, []),
     ])
     func scanner(source: String, expected: [String]) {
@@ -60,7 +60,7 @@ struct SourceLocalizationTests {
     }
 
     private static func localizedLiterals(in source: String) -> [String] {
-        let opening = /(?:String\(\s*localized:|\b(?:LocalizedStringResource|Text|Button|Label|Toggle|Picker|Section|Menu|TextField|LabeledContent|ProgressView|help|navigationTitle|accessibilityLabel|accessibilityHint)\(|[\s)}]\.(?:alert|confirmationDialog)\()\s*"(?!"")/
+        let opening = /(?:String\(\s*localized:|\b(?:LocalizedStringResource|Text|Button|Label|Toggle|Picker|Section|Menu|TextField|LabeledContent|ProgressView|help|navigationTitle|accessibilityLabel|accessibilityHint)\(|(?:[\s)}]|\b[a-z]\w*)\.(?:alert|confirmationDialog)\()\s*"(?!"")/
         return source.matches(of: opening).map { self.literal(in: source[$0.range.upperBound...]) }
     }
 

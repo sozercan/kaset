@@ -45,7 +45,7 @@ def dependency_errors(manifest):
 def shortcuts(source):
     for match in SHORTCUT.finditer(source):
         key, modifiers = match["key"], match["modifiers"]
-        if key in SHORTCUT_ROLES or (key in DIALOG_KEYS and modifiers is None):
+        if key in SHORTCUT_ROLES or (key in DIALOG_KEYS and modifiers == "[]"):
             continue
         names = {"command"} if modifiers is None else set(re.findall(r"\.(\w+)", modifiers))
         symbol = KEYS.get(key, key.strip('".').upper())

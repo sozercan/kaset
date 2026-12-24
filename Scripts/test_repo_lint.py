@@ -27,7 +27,8 @@ class ShortcutTests(unittest.TestCase):
         self.assertEqual(self.names('.keyboardShortcut("k")'), ["⌘K"])
         self.assertEqual(self.names(".keyboardShortcut(self.shortcut(.space, []))"), ["Space"])
         self.assertEqual(self.names(".keyboardShortcut(self.shortcut(.rightArrow, .command))"), ["⌘→"])
-        self.assertEqual(self.names(".keyboardShortcut(.defaultAction)\n.keyboardShortcut(.escape)"), [])
+        self.assertEqual(self.names(".keyboardShortcut(.defaultAction)\n.keyboardShortcut(.escape, modifiers: [])"), [])
+        self.assertEqual(self.names(".keyboardShortcut(.escape)\n.keyboardShortcut(.return)"), ["⌘Esc", "⌘Return"])
 
     def test_reserved_and_undocumented_shortcuts_fail(self):
         self.assertIn("standard macOS", next(shortcut_errors("A.swift", '.keyboardShortcut("w")', "`⌘W`")))
