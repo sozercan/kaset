@@ -61,7 +61,9 @@ final class YouTubeViewModelStore {
     func refreshGuestContent() async {
         await self.home.refresh()
         await self.explore.refresh()
-        await self.shorts.refresh()
+        if !SettingsManager.shared.hideYouTubeShorts {
+            await self.shorts.refresh()
+        }
     }
 
     private static func explore(_ client: any YouTubeClientProtocol, _ destination: YouTubeDestination) -> YouTubeLoader<[YouTubeVideo]> {
