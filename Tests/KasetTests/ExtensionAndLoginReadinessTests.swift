@@ -36,8 +36,8 @@ struct ExtensionAndLoginReadinessTests {
         }
 
         let partial = await PlaylistDetailView.applyPlaylistRefinementRemovals(
-            ["vid-dup", "vid-other"],
-            detail: initialDetail,
+            [initialDetail.entries[1], initialDetail.entries[2]],
+            canEdit: true,
             viewModel: viewModel,
             libraryViewModel: libraryViewModel
         )
@@ -49,15 +49,14 @@ struct ExtensionAndLoginReadinessTests {
         shouldFailSet3 = false
         let retryDetail = try #require(viewModel.playlistDetail)
         let retried = await PlaylistDetailView.applyPlaylistRefinementRemovals(
-            partial.remainingRemovals,
-            detail: retryDetail,
+            retryDetail.entries.filter { partial.failed.contains($0.occurrence) },
+            canEdit: true,
             viewModel: viewModel,
             libraryViewModel: libraryViewModel
         )
-        #expect(retried.removedAny == true)
-        #expect(retried.remainingRemovals.isEmpty)
+        #expect(retried.failed.isEmpty)
         #expect(retried.errorMessage == nil)
-        #expect(viewModel.playlistDetail?.tracks.map(\.playlistSetVideoId) == ["set-2"])
+        #expect(viewModel.playlistDetail?.entries.map(\.setVideoId) == ["set-1"])
 
         try await Self.expectAccountBoundaryCancelsRemoval(
             client: mockClient,
@@ -75,16 +74,12 @@ struct ExtensionAndLoginReadinessTests {
             trackCount: 3,
             canDelete: true
         )
-        let dup1 = Song(id: "s1", title: "Dup", artists: [], videoId: "vid-dup", playlistSetVideoId: "set-1")
-        let dup2 = Song(id: "s2", title: "Dup", artists: [], videoId: "vid-dup", playlistSetVideoId: "set-2")
-        let other = Song(id: "s3", title: "Other", artists: [], videoId: "vid-other", playlistSetVideoId: "set-3")
-        client.playlistDetails[playlist.id] = PlaylistDetail(
-            playlist: playlist,
-            tracks: [dup1, dup2, other],
-            duration: nil
-        )
+        let dup1 = PlaylistEntry(Song(id: "s1", title: "Dup", artists: [], videoId: "vid-dup"), setVideoId: "set-1")
+        let dup2 = PlaylistEntry(Song(id: "s2", title: "Dup", artists: [], videoId: "vid-dup"), setVideoId: "set-2")
+        let other = PlaylistEntry(Song(id: "s3", title: "Other", artists: [], videoId: "vid-other"), setVideoId: "set-3")
+        client.playlistDetails[playlist.id] = TrackCollectionDetail(collection: .playlist(playlist), entries: [dup1, dup2, other])
 
-        let viewModel = PlaylistDetailViewModel(playlist: playlist, client: client)
+        let viewModel = PlaylistDetailViewModel(collection: .playlist(playlist), client: client)
         await viewModel.load()
         return viewModel
     }
@@ -95,15 +90,14 @@ struct ExtensionAndLoginReadinessTests {
         client: MockYTMusicClient,
         viewModel: PlaylistDetailViewModel
     ) {
-        #expect(partial.removedAny == true)
         #expect(partial.cancelled == false)
-        #expect(partial.remainingRemovals == ["vid-other"])
+        #expect(partial.failed == [PlaylistEntry.Occurrence(setVideoId: "set-3", videoId: "vid-other")])
         #expect(partial.errorMessage != nil)
         #expect(client.removeSongFromPlaylistCalls == [
-            MockYTMusicClient.RemoveSongFromPlaylistCall(videoId: "vid-dup", setVideoId: "set-1", playlistId: "VL-refine"),
+            MockYTMusicClient.RemoveSongFromPlaylistCall(videoId: "vid-dup", setVideoId: "set-2", playlistId: "VL-refine"),
             MockYTMusicClient.RemoveSongFromPlaylistCall(videoId: "vid-other", setVideoId: "set-3", playlistId: "VL-refine"),
         ])
-        #expect(viewModel.playlistDetail?.tracks.map(\.playlistSetVideoId) == ["set-2", "set-3"])
+        #expect(viewModel.playlistDetail?.entries.map(\.setVideoId) == ["set-1", "set-3"])
     }
 
     @available(macOS 26.0, *)
@@ -121,8 +115,8 @@ struct ExtensionAndLoginReadinessTests {
         let remainingDetail = try #require(viewModel.playlistDetail)
         let cancelTask = Task {
             await PlaylistDetailView.applyPlaylistRefinementRemovals(
-                ["vid-dup"],
-                detail: remainingDetail,
+                remainingDetail.entries,
+                canEdit: true,
                 viewModel: viewModel,
                 libraryViewModel: libraryViewModel
             )

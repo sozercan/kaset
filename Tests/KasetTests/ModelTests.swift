@@ -4,20 +4,17 @@ import Testing
 
 @Suite(.tags(.model))
 struct ModelTests {
-    @Test("Songs and artists compare by identity")
-    func identityEquality() {
-        let first = Song(id: "a", title: "One", artists: [], videoId: "v")
-        let second = Song(id: "b", title: "Two", artists: [], videoId: "v")
-        #expect(first == second)
-        #expect(Set([first, second]).count == 1)
-        #expect(Set([Artist(id: "A1", name: "Artist"), Artist(id: "A1", name: "Artist")]).count == 1)
-    }
-
-    @Test("Album and playlist IDs are detected from their prefixes", arguments: [("OLAK5uy_abc", true), ("MPREb_xyz123", true), ("PLtest123", false)])
-    func playlistIsAlbum(id: String, expected: Bool) {
-        let playlist = Playlist(id: id, title: "Title", description: nil, thumbnailURL: nil, trackCount: 10)
-        #expect(playlist.isAlbum == expected)
-        #expect(PlaylistDetail(playlist: playlist, tracks: []).isAlbum == expected)
+    @Test("Two versions of a song share a video ID but are not equal")
+    func songEquality() {
+        let loading = Song.unresolved(videoId: "v")
+        var loaded = loading
+        #expect(loaded == loading)
+        loaded.title = "Title"
+        #expect(loaded != loading)
+        #expect(HomeSectionItem.song(loaded) != .song(loading))
+        loaded = loading
+        loaded.videoCounterpartId = "video"
+        #expect(HomeSectionItem.song(loaded) != .song(loading))
     }
 
     @Test("Track counts read as songs and are empty when unknown", arguments: [(Int?.some(1), "1 song"), (25, "25 songs"), (nil, "")])
@@ -25,7 +22,7 @@ struct ModelTests {
         #expect(Playlist(id: "PL1", title: "Playlist", description: nil, thumbnailURL: nil, trackCount: count).trackCountDisplay == expected)
     }
 
-    @Test("PlaylistDetail exposes its playlist and falls back to the loaded track count")
+    @Test("A collection detail exposes its playlist and falls back to the loaded track count")
     func playlistDetail() {
         let playlist = Playlist(
             id: "PL123",
@@ -33,29 +30,37 @@ struct ModelTests {
             description: "A description",
             thumbnailURL: nil,
             trackCount: nil,
-            author: Artist.inline(name: "Test Author", namespace: "playlist-author")
+            author: .text("Test Author")
         )
         let songs = (1 ... 2).map { Song(id: "\($0)", title: "Song \($0)", artists: [], videoId: "v\($0)") }
-        let detail = PlaylistDetail(playlist: playlist, tracks: songs, duration: "6:20", libraryTargetId: "VLPL123")
-        #expect(detail.id == "PL123")
-        #expect(detail.title == "Test Playlist")
-        #expect(detail.description == "A description")
-        #expect(detail.author?.name == "Test Author")
+        let detail = TrackCollectionDetail(playlist: playlist, tracks: songs, duration: "6:20")
+        #expect(detail.collection.id == .playlist("PL123"))
+        #expect(detail.collection.displayTitle == "Test Playlist")
+        #expect(detail.collection.artists.map(\.name) == ["Test Author"])
         #expect(detail.duration == "6:20")
-        #expect(detail.libraryTargetId == "VLPL123")
-        #expect(detail.resolvedTrackCount == 2)
         #expect(detail.trackCountDisplay == "2 songs")
+    }
+
+    @Test("A collection is credited to all of its artists, or to those of its tracks when it names none")
+    func collectionCredits() {
+        let both = [Credit.artist(Artist(id: "UC1", name: "First")), .artist(Artist(id: "UC2", name: "Second"))]
+        var album = TestFixtures.makeAlbum()
+        album.artists = both
+        let entries = TestFixtures.makeSongs(count: 2).map { PlaylistEntry($0) }
+        #expect(TrackCollectionDetail(collection: .album(album), entries: entries).credits == both)
+        album.artists = []
+        #expect(TrackCollectionDetail(collection: .album(album), entries: entries).credits.map(\.name) == ["Artist 0", "Artist 1"])
     }
 
     @Test("Album artists join for display and are empty when unknown")
     func albumArtistsDisplay() {
-        let artists = [Artist(id: "a1", name: "Artist A"), Artist(id: "a2", name: "Artist B")]
+        let artists = [Credit.text("Artist A"), .text("Artist B")]
         #expect(Album(id: "al", title: "Album", artists: artists, thumbnailURL: nil, year: nil, trackCount: nil).artistsDisplay == "Artist A, Artist B")
         #expect(Album(id: "al", title: "Album", artists: [], thumbnailURL: nil, year: nil, trackCount: nil).artistsDisplay.isEmpty)
     }
 
     @Test(
-        "Only channel and library artist IDs are navigable",
+        "Only channel and library artist IDs become artist links",
         arguments: [
             ("UCxxxxxxxxxxxxxxxxxxxxxxx", true),
             ("MPLAUCxxxxxxxxxxxxxxxxxxxxxxx", true),
@@ -64,8 +69,11 @@ struct ModelTests {
             ("", false),
         ]
     )
-    func artistNavigableId(id: String, expected: Bool) {
-        #expect(Artist(id: id, name: "Artist").hasNavigableId == expected)
+    func legacyArtistCredits(id: String, expected: Bool) throws {
+        let credit = try JSONDecoder().decode(Credit.self, from: Data(#"{"id": "\#(id)", "name": "Artist"}"#.utf8))
+        #expect(credit.name == "Artist")
+        #expect((credit.artist?.id == "UCxxxxxxxxxxxxxxxxxxxxxxx") == expected)
+        #expect((credit.destination != nil) == expected)
     }
 
     @Test("Legacy artist payloads without a profile kind decode as unknown")
@@ -82,10 +90,9 @@ struct ModelTests {
         let json = #"{"id": "song-1", "title": "Legacy Song", "artists": [{"id": "UC123", "name": "Legacy Artist"}], "videoId": "video-1"}"#
         let song = try JSONDecoder().decode(Song.self, from: Data(json.utf8))
         #expect(song.title == "Legacy Song")
-        #expect(song.artists.first?.profileKind == .unknown)
+        #expect(song.artists.first?.artist?.profileKind == .unknown)
         #expect(song.isPlayable)
         #expect(!song.isExplicit)
-        #expect(song.libraryMembership == .unknown)
         #expect(song.videoAvailability == .unresolved)
     }
 
@@ -106,16 +113,6 @@ struct ModelTests {
         }
     }
 
-    @Test("Library membership keeps the isInLibrary key and its nullable Bool encoding")
-    func libraryMembershipEncoding() throws {
-        for membership in [LibraryMembership.unknown, .notSaved, .saved] {
-            let song = Song(id: "v", title: "T", artists: [], videoId: "v", libraryMembership: membership)
-            let encoded = try JSON(data: JSONEncoder().encode(song))
-            #expect(encoded["isInLibrary"].bool == (membership == .unknown ? nil : membership == .saved))
-            #expect(try JSONDecoder().decode(Song.self, from: JSONEncoder().encode(song)).libraryMembership == membership)
-        }
-    }
-
     @Test("Legacy album payloads without artists decode to an empty list")
     func decodeLegacyAlbum() throws {
         let album = try JSONDecoder().decode(Album.self, from: Data(#"{"id": "MPREb_1", "title": "Album"}"#.utf8))
@@ -125,20 +122,34 @@ struct ModelTests {
 
     @Test("Song Codable round-trip preserves its metadata")
     func songRoundTrip() throws {
-        let original = Song(id: "explicit-1", title: "Explicit Song", artists: [Artist(id: "UC1", name: "Artist")], videoId: "explicit-1", isExplicit: true)
+        let original = Song(id: "explicit-1", title: "Explicit Song", artists: [.artist(Artist(id: "UC1", name: "Artist"))], videoId: "explicit-1", isExplicit: true)
         let decoded = try JSONDecoder().decode(Song.self, from: JSONEncoder().encode(original))
         #expect(decoded.isExplicit == true)
         #expect(decoded.title == "Explicit Song")
         #expect(decoded.artists == original.artists)
     }
 
-    @Test("Legacy playlist payloads with a string author decode to an inline artist")
+    @Test("Placeholder text saved by older versions decodes as unknown")
+    func decodeLegacyPlaceholders() throws {
+        let json = #"{"id": "v", "title": "Loading...", "artists": [{"id": "unknown", "name": "Unknown Artist"}], "videoId": "v"}"#
+        let song = try JSONDecoder().decode(Song.self, from: Data(json.utf8))
+        #expect(song.title == nil)
+        #expect(song.artists.isEmpty)
+        #expect(QueueSongMetadata.needsEnrichment(song))
+
+        let real = #"{"id": "v", "title": "Loading...", "artists": [{"id": "UC1", "name": "Artist"}], "videoId": "v"}"#
+        #expect(try JSONDecoder().decode(Song.self, from: Data(real.utf8)).title == "Loading...")
+    }
+
+    @Test("Legacy playlist payloads with a string author decode to an text credit")
     func decodeLegacyPlaylist() throws {
         let json = #"{"id": "PL123", "title": "Legacy Playlist", "description": "A saved playlist", "trackCount": 12, "author": "Legacy Curator"}"#
         let playlist = try JSONDecoder().decode(Playlist.self, from: Data(json.utf8))
         #expect(playlist.title == "Legacy Playlist")
-        #expect(playlist.author == Artist.inline(name: "Legacy Curator", namespace: "playlist-author"))
-        #expect(playlist.author?.profileKind == .unknown)
+        #expect(playlist.author == .text("Legacy Curator"))
+
+        let flattened = #"{"id": "PL123", "title": "Legacy Playlist", "author": {"id": "inline", "name": "Legacy Curator • 145 songs"}}"#
+        #expect(try JSONDecoder().decode(Playlist.self, from: Data(flattened.utf8)).author == .text("Legacy Curator"))
         #expect(!playlist.canDelete)
     }
 }

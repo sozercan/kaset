@@ -68,7 +68,7 @@ final class LyricsExplainer {
         }
         guard !text.isEmpty else { return }
         self.update(.explaining(nil))
-        self.logger.info("Explaining lyrics for: \(track.title)")
+        self.logger.info("Explaining lyrics for: \(track.displayTitle)")
         let version = FoundationModelsPromptVersion.current
         let instructions = FoundationModelsPromptLibrary.lyricsExplanationInstructions(version: version)
         guard let session = FoundationModelsService.shared.createAnalysisSession(instructions: instructions) else {
@@ -78,7 +78,7 @@ final class LyricsExplainer {
         }
         let prompt = { (lyrics: String) in
             FoundationModelsPromptLibrary.lyricsExplanationPrompt(
-                trackTitle: track.title,
+                trackTitle: track.displayTitle,
                 artistsDisplay: track.artistsDisplay,
                 lyrics: lyrics,
                 version: version

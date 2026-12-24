@@ -8,6 +8,7 @@ struct PlaybackQueue: Equatable {
 
     private(set) var entries: [QueueEntry]
     private(set) var currentIndex: Int
+    private(set) var hasStartedCurrent = false
     var order: Order
 
     init(entries: [QueueEntry] = [], currentIndex: Int = 0, order: Order = .natural) {
@@ -67,15 +68,27 @@ struct PlaybackQueue: Equatable {
         return wrapping && !self.entries.isEmpty ? 0 : nil
     }
 
-    mutating func select(_ index: Int) {
-        self.currentIndex = Self.clamped(index, count: self.entries.count)
+    func entry(following playing: NowPlaying?, wrapping: Bool) -> QueueEntry? {
+        if let id = playing?.queuedID {
+            return self.entry(after: id, wrapping: wrapping)
+        }
+        return playing != nil && self.hasStartedCurrent ? self.entry(after: self.current?.id, wrapping: wrapping) : self.current
+    }
+
+    mutating func start(_ id: UUID) {
+        guard let index = self.index(of: id) else { return }
+        self.currentIndex = index
+        self.hasStartedCurrent = true
     }
 
     mutating func replaceEntries(_ newEntries: [QueueEntry]) {
         let ids = Set(newEntries.map(\.id))
         let removedBefore = self.entries.prefix(self.currentIndex).count { !ids.contains($0.id) }
-        let anchor = self.current.flatMap { current in newEntries.firstIndex { $0.id == current.id } }
-            ?? self.currentIndex - removedBefore
+        let kept = self.current.flatMap { current in newEntries.firstIndex { $0.id == current.id } }
+        let anchor = kept ?? self.currentIndex - removedBefore
+        if kept == nil {
+            self.hasStartedCurrent = !newEntries.isEmpty && anchor >= newEntries.count
+        }
         self.entries = newEntries
         self.currentIndex = Self.clamped(anchor, count: newEntries.count)
     }
@@ -84,7 +97,11 @@ struct PlaybackQueue: Equatable {
         self.replaceEntries(self.entries + newEntries)
     }
 
-    mutating func insertNext(_ newEntries: [QueueEntry]) {
+    mutating func insertNext(_ newEntries: [QueueEntry], whilePlaying playing: NowPlaying? = nil) {
+        if let playing, playing.queuedID == nil, !self.hasStartedCurrent {
+            self.entries.insert(contentsOf: newEntries, at: self.currentIndex)
+            return
+        }
         var updated = self.entries
         updated.insert(contentsOf: newEntries, at: min(self.currentIndex + 1, updated.count))
         self.replaceEntries(updated)
@@ -108,7 +125,15 @@ struct PlaybackQueue: Equatable {
         let destination = targetID.flatMap { target in updated.firstIndex { $0.id == target } } ?? updated.endIndex
         updated.insert(moved, at: destination)
         guard updated != self.entries else { return false }
-        self.replaceEntries(updated)
+        guard !self.hasStartedCurrent else {
+            self.replaceEntries(updated)
+            return true
+        }
+        let targetIndex = targetID.flatMap(self.index(of:)) ?? self.entries.endIndex
+        let boundary = self.currentIndex - (source < self.currentIndex ? 1 : 0) + (targetIndex < self.currentIndex ? 1 : 0)
+        self.entries = updated
+        self.hasStartedCurrent = boundary >= updated.count
+        self.currentIndex = Self.clamped(boundary, count: updated.count)
         return true
     }
 

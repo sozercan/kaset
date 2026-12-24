@@ -3,15 +3,17 @@ import SwiftUI
 
 @available(macOS 26.0, *)
 struct RefinePlaylistSheet: View {
-    let tracks: [Song]
+    let entries: [PlaylistEntry]
     let canApplyRemovals: Bool
-    let onApplyRemovals: ([String]) async -> PlaylistDetailView.RefinementRemovalOutcome
+    let onApplyRemovals: ([PlaylistEntry]) async -> PlaylistDetailView.RefinementRemovalOutcome
 
     @Environment(\.dismiss) private var dismiss
     @State private var promptText = ""
     @State private var isProcessing = false
     @State private var isApplying = false
     @State private var changes: PlaylistChanges?
+    @State private var reviewed: [PlaylistEntry] = []
+    @State private var suggestedRemovals: [PlaylistEntry] = []
     @State private var partialChanges: PlaylistChanges.PartiallyGenerated?
     @State private var errorMessage: String?
     @FocusState private var isPromptFocused: Bool
@@ -49,27 +51,25 @@ struct RefinePlaylistSheet: View {
         .onAppear { self.isPromptFocused = true }
     }
 
-    private func removalRows(_ videoIds: [String]) -> some View {
+    private func removalRows(_ removals: [PlaylistEntry]) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
-                if !videoIds.isEmpty {
+                if !removals.isEmpty {
                     Text(String(localized: "Suggested Removals"))
                         .font(.caption)
                         .foregroundStyle(.tertiary)
                         .textCase(.uppercase)
                 }
-                ForEach(videoIds, id: \.self) { videoId in
-                    if let track = self.tracks.first(where: { $0.videoId == videoId }) {
-                        HStack {
-                            Image(systemName: "minus.circle.fill").foregroundStyle(.red)
-                            Text(track.title).lineLimit(1)
-                            Spacer()
-                            Text(track.artistsDisplay).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                        }
-                        .padding(.vertical, 4)
+                ForEach(Array(removals.enumerated()), id: \.offset) { _, entry in
+                    HStack {
+                        Image(systemName: "minus.circle.fill").foregroundStyle(.red)
+                        Text(entry.song.displayTitle).lineLimit(1)
+                        Spacer()
+                        Text(entry.song.artistsDisplay).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     }
+                    .padding(.vertical, 4)
                 }
-                if let changes = self.changes, changes.removals.isEmpty, changes.reorderedIds.isEmpty {
+                if let changes = self.changes, removals.isEmpty, !changes.reorders {
                     Text(String(localized: "No changes suggested. The playlist looks good!")).foregroundStyle(.secondary)
                 }
             }
@@ -89,7 +89,7 @@ struct RefinePlaylistSheet: View {
             }
             .padding(.horizontal)
             Divider()
-            self.removalRows(partial.removals ?? [])
+            self.removalRows(PlaylistChanges.entries(partial.removals ?? [], in: self.reviewed))
             Spacer()
             HStack {
                 Spacer()
@@ -150,13 +150,10 @@ struct RefinePlaylistSheet: View {
     }
 
     private func changesView(_ changes: PlaylistChanges) -> some View {
-        let removableIds = changes.removals.filter { videoId in
-            self.tracks.contains { $0.videoId == videoId && $0.playlistSetVideoId != nil }
-        }
-        return VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 16) {
             Text(changes.reasoning).font(.subheadline).foregroundStyle(.secondary).padding(.horizontal)
             Divider()
-            self.removalRows(changes.removals)
+            self.removalRows(self.suggestedRemovals)
             self.errorText.padding(.horizontal)
             Divider()
             HStack {
@@ -169,9 +166,9 @@ struct RefinePlaylistSheet: View {
                 Button(String(localized: "Close")) { self.dismiss() }
                     .keyboardShortcut(.escape)
                     .disabled(self.isApplying)
-                if self.canApplyRemovals, !removableIds.isEmpty {
+                if self.canApplyRemovals, self.suggestedRemovals.contains(where: { $0.setVideoId != nil }) {
                     Button(self.isApplying ? String(localized: "Applying...") : String(localized: "Remove Suggested Tracks")) {
-                        Task { await self.apply(removableIds, changes: changes) }
+                        Task { await self.apply() }
                     }
                     .buttonStyle(.glassProminent)
                     .disabled(self.isApplying)
@@ -181,19 +178,15 @@ struct RefinePlaylistSheet: View {
         }
     }
 
-    private func apply(_ removals: [String], changes: PlaylistChanges) async {
+    private func apply() async {
         self.isApplying = true
-        let outcome = await self.onApplyRemovals(removals)
+        let outcome = await self.onApplyRemovals(self.suggestedRemovals.filter { $0.setVideoId != nil })
         self.isApplying = false
         guard !outcome.cancelled, let message = outcome.errorMessage else {
             self.dismiss()
             return
         }
-        self.changes = PlaylistChanges(
-            removals: outcome.remainingRemovals,
-            reorderedIds: changes.reorderedIds,
-            reasoning: changes.reasoning
-        )
+        self.suggestedRemovals.removeAll { !outcome.failed.contains($0.occurrence) }
         self.errorMessage = message
     }
 
@@ -218,8 +211,8 @@ struct RefinePlaylistSheet: View {
                 self.partialChanges = snapshot.content
             }
             if let final = self.partialChanges, let removals = final.removals, let reasoning = final.reasoning {
-                self.changes = PlaylistChanges(removals: removals, reorderedIds: final.reorderedIds ?? [], reasoning: reasoning)
-                    .normalized(forOriginalTrackIds: self.tracks.map(\.videoId))
+                self.changes = PlaylistChanges(removals: removals, reorderedRows: final.reorderedRows ?? [], reasoning: reasoning)
+                self.suggestedRemovals = PlaylistChanges.entries(removals, in: self.reviewed)
                 DiagnosticsLogger.ai.info("Got playlist changes: \(removals.count) removals")
             }
         } catch {
@@ -228,8 +221,8 @@ struct RefinePlaylistSheet: View {
     }
 
     private func fittedPrompt(_ request: String, instructions: String, version: FoundationModelsPromptVersion) async -> String {
-        let total = self.tracks.count
-        let lines = FoundationModelsPromptLibrary.playlistTrackLines(from: self.tracks, limit: min(total, 25))
+        let total = self.entries.count
+        let lines = FoundationModelsPromptLibrary.playlistTrackLines(from: self.entries.map(\.song), limit: min(total, 25))
         let limit = await FoundationModelsService.shared.fittedLineCount(
             context: "playlist refinement",
             instructions: instructions,
@@ -244,6 +237,7 @@ struct RefinePlaylistSheet: View {
                 version: version
             )
         }
+        self.reviewed = Array(self.entries.prefix(limit))
         let trackList = lines.prefix(limit).joined(separator: "\n")
         let prompt = { (request: String) in
             FoundationModelsPromptLibrary.playlistRefinementPrompt(

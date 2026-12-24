@@ -21,7 +21,7 @@ enum AlbumPlaybackActions {
     ) -> Task<Void, Never> {
         let intent = playerService.beginMusicPlaybackIntent()
         return Task {
-            guard let response = try? await client.getPlaylist(id: album.id), playerService.acceptsMusicPlaybackIntent(intent) else {
+            guard let response = try? await client.getCollection(.album(album.id)), playerService.acceptsMusicPlaybackIntent(intent) else {
                 onStart?(false)
                 return
             }
@@ -44,7 +44,7 @@ enum AlbumPlaybackActions {
     ) -> Task<Void, Never> {
         let context = playerService.queueContext
         return Task {
-            guard let response = try? await client.getPlaylist(id: album.id) else { return }
+            guard let response = try? await client.getCollection(.album(album.id)) else { return }
             let songs = QueueSongMetadata.albumSongs(response.detail.tracks, album: album, purpose: .queue)
             guard !songs.isEmpty, playerService.queueLoader.isCurrentQueueLoad(context) else { return }
             apply(songs)

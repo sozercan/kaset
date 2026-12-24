@@ -55,7 +55,7 @@ struct LibraryContentLoaderTests {
         #expect(content.albumsSource == .partial)
         #expect(server.requests.compactMap { $0.body["continuation"].string } == ["page-2", "page-3"])
         #expect(Set(server.requests.compactMap { $0.body["browseId"].string }) == [
-            "FEmusic_library_landing", "FEmusic_liked_playlists", "FEmusic_liked_albums", "FEmusic_library_corpus_artists", Playlist.uploadedSongsBrowseID,
+            "FEmusic_library_landing", "FEmusic_liked_playlists", "FEmusic_liked_albums", "FEmusic_library_corpus_artists", UploadedSongs.browseID,
         ])
     }
 

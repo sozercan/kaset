@@ -23,7 +23,8 @@ final class ScrobbleQueue {
         guard let data = try? Data(contentsOf: self.fileURL) else { return }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .secondsSince1970
-        self.pendingTracks = (try? decoder.decode([ScrobbleTrack].self, from: data)) ?? []
+        let tracks = (try? decoder.decode([ScrobbleTrack].self, from: data)) ?? []
+        self.pendingTracks = tracks.filter { !$0.artist.isEmpty && !$0.title.isEmpty }
     }
 
     func enqueue(_ track: ScrobbleTrack) {

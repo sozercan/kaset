@@ -98,6 +98,5 @@ final class PlayerPresentation {
         self.player.showLyrics = false
         self.player.showQueue = false
         self.player.showVideo = false
-        self.player.currentTrackHasVideo = false
     }
 }

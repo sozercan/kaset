@@ -34,8 +34,8 @@ enum LibraryMutationActions {
         self.cancelAll()
     }
 
-    static func isPlaylistMutationPending(playlistId: String) -> Bool {
-        self.keyTails[LibraryContentIdentity.playlistKey(for: playlistId)] != nil
+    static func isPlaylistMutationPending(playlistId: PlaylistID) -> Bool {
+        self.keyTails[playlistId.rawValue] != nil
     }
 
     static func withAccountBoundaryTracking<Value: Sendable>(
@@ -77,7 +77,7 @@ enum LibraryMutationActions {
     }
 
     static func setPlaylist(_ playlist: Playlist, inLibrary: Bool, client: any YTMusicClientProtocol) async throws {
-        try await self.mutate(key: LibraryContentIdentity.playlistKey(for: playlist.id)) {
+        try await self.mutate(key: playlist.id.rawValue) {
             if inLibrary {
                 try await client.subscribeToPlaylist(playlistId: playlist.id)
             } else {
@@ -93,19 +93,13 @@ enum LibraryMutationActions {
     static func setAlbum(
         _ album: Album,
         inLibrary: Bool,
-        targetPlaylistId: String,
+        targetPlaylistId: PlaylistID,
         client: any YTMusicClientProtocol
     ) async throws {
-        let libraryAlbum = Album(
-            id: album.id,
-            title: album.title,
-            artists: album.artists,
-            thumbnailURL: album.thumbnailURL,
-            year: album.year,
-            trackCount: album.trackCount,
-            libraryTargetId: targetPlaylistId
-        )
-        try await self.mutate(key: targetPlaylistId) {
+        var album = album
+        album.libraryTargetId = targetPlaylistId
+        let libraryAlbum = album
+        try await self.mutate(key: targetPlaylistId.rawValue) {
             if inLibrary {
                 try await client.subscribeToPlaylist(playlistId: targetPlaylistId)
             } else {
@@ -137,14 +131,14 @@ enum LibraryMutationActions {
     static func setArtist(
         _ artist: Artist,
         subscribed: Bool,
-        channelId: String,
+        channelId: ChannelID,
         client: any YTMusicClientProtocol
     ) async throws {
         let aliases = [channelId, artist.id]
-        try await self.mutate(key: LibraryContentIdentity.artistKey(for: channelId)) {
+        try await self.mutate(key: channelId.rawValue) {
             LibraryMutationBroadcaster.shared.update { model in
                 if subscribed {
-                    model.addToLibrary(artist: artist, libraryArtistId: artist.hasNavigableId ? artist.id : channelId)
+                    model.addToLibrary(artist: artist)
                 } else {
                     aliases.forEach { model.removeFromLibrary(artistId: $0) }
                 }
@@ -165,7 +159,7 @@ enum LibraryMutationActions {
     }
 
     static func deletePlaylist(_ playlist: Playlist, client: any YTMusicClientProtocol) async throws {
-        try await self.mutate(key: LibraryContentIdentity.playlistKey(for: playlist.id)) {
+        try await self.mutate(key: playlist.id.rawValue) {
             let removedPins = SidebarPinnedItemsManager.shared.removePlaylistPins(matching: playlist.id)
             LibraryMutationBroadcaster.shared.update { $0.removeFromLibrary(playlistId: playlist.id) }
             do {

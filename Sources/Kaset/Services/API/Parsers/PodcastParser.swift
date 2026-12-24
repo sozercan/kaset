@@ -79,13 +79,14 @@ enum PodcastParser {
             return Self.multiRowItem(renderer)
         }
         let renderer = data["musicResponsiveListItemRenderer"]
+        guard let title = renderer.flexTitle else { return nil }
         if let videoId = renderer.itemVideoId {
-            return .episode(Self.episode(id: videoId, title: renderer.flexTitle ?? "Unknown Episode", showTitle: renderer.flexSubtitle, renderer: renderer))
+            return .episode(Self.episode(id: videoId, title: title, showTitle: renderer.flexSubtitle, renderer: renderer))
         }
         guard let browseId = renderer.browseEndpoint["browseId"].string, browseId.hasPrefix("MPSPP") else { return nil }
         return .show(PodcastShow(
             id: browseId,
-            title: renderer.flexTitle ?? "Unknown Show",
+            title: title,
             author: renderer.flexSubtitle,
             description: nil,
             thumbnailURL: renderer.thumbnailURL,
@@ -121,12 +122,12 @@ enum PodcastParser {
     }
 
     private static func multiRowItem(_ renderer: JSON) -> PodcastSectionItem? {
-        guard let videoId = renderer["onTap", "watchEndpoint", "videoId"].string else { return nil }
+        guard let videoId = renderer["onTap", "watchEndpoint", "videoId"].string, let title = renderer["title"].firstRunText else { return nil }
         let duration = renderer["durationText"].firstRunText
         let playback = Self.playback(renderer)
         return .episode(PodcastEpisode(
             id: videoId,
-            title: renderer["title"].firstRunText ?? "Unknown Episode",
+            title: title,
             showTitle: renderer["subtitle"].firstRunText,
             showBrowseId: renderer["subtitle", "runs"].array.lazy
                 .compactMap { $0.browseEndpoint["browseId"].string }

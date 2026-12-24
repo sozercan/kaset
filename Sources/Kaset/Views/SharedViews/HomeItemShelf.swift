@@ -4,7 +4,7 @@ import SwiftUI
 struct HomeItemShelfActions {
     let activate: (HomeSectionItem) -> Void
     let playPlaylist: (HomeSectionItem) -> (() -> Void)?
-    let contextMenu: ((HomeSectionItem) -> AnyView)?
+    let contextMenu: (HomeSectionItem) -> AnyView?
 }
 
 struct HomeItemShelfSection: View {

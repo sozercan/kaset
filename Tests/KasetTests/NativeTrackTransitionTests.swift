@@ -56,7 +56,7 @@ struct NativeTrackTransitionTests {
         try #require(await eventually { audio.next?.status == .unavailable })
         #expect(audio.stream == NativeAudioStream(url: url, bitrate: 130_677))
         #expect(audio.stream?.format == "AAC · \(131.0.formatted()) kbps")
-        #expect(self.player.binding.load?.webReason == nil)
+        #expect(self.player.binding.load?.route == .native(low: false))
         self.player.repeatMode = .one
         audio.prepareNext()
         #expect(audio.next?.status == nil)
@@ -77,7 +77,7 @@ struct NativeTrackTransitionTests {
         let position = self.player.progress
         let entries = self.player.queueEntries
         let current = try #require(audio.engine.currentItem)
-        self.player.session.discardAccountAudio()
+        self.player.session.leaveBrowserSession(replacesDataStore: true)
         #expect(self.player.queueEntries == entries)
         #expect(self.player.state == .paused)
         #expect(self.player.progress == position)
@@ -95,10 +95,10 @@ struct NativeTrackTransitionTests {
         let second = try #require(audio.prepared?.item)
         #expect(engine.actionAtItemEnd == .advance)
         let entries = self.player.queueEntries
-        try #require(await eventually(timeout: .seconds(4)) { self.player.playingEntryID == entries[1].id && audio.prepared != nil })
+        try #require(await eventually(timeout: .seconds(4)) { self.player.nowPlaying?.queuedID == entries[1].id && audio.prepared != nil })
         #expect(engine.currentItem === second)
         #expect(audio.prepared?.target.entryID == entries[2].id)
-        try #require(await eventually(timeout: .seconds(4)) { self.player.playingEntryID == entries[2].id })
+        try #require(await eventually(timeout: .seconds(4)) { self.player.nowPlaying?.queuedID == entries[2].id })
         #expect(audio.engine === engine)
         #expect(engine.actionAtItemEnd == .pause)
         #expect(await eventually(timeout: .seconds(4)) { self.player.state == .ended })
@@ -112,7 +112,7 @@ struct NativeTrackTransitionTests {
         var plays = 0
         var closed = 0
         self.configure(.gapless, url: url)
-        self.player.transport.reportPlay = { _ in
+        self.player.transport.playReports.begin = { _ in
             plays += 1
             return PlayReport(schedule: [1], interval: 1) { closed += $0.final ? 1 : 0 }
         }
@@ -133,7 +133,7 @@ struct NativeTrackTransitionTests {
         var closed = 0
         self.configure(.gapless, url: url)
         self.player.repeatMode = .one
-        self.player.transport.reportPlay = { _ in
+        self.player.transport.playReports.begin = { _ in
             plays += 1
             return PlayReport(schedule: [1], interval: 1) { closed += $0.final ? 1 : 0 }
         }
@@ -266,7 +266,7 @@ extension NativeTrackTransitionTests {
         self.player.transport.resolveAudio = { _, _ in NativeAudioStream(url: url, bitrate: 256_000, requiresAccount: true) }
         let gate = await self.harness.playMixWithDelayedContinuation()
         try #require(await eventually(timeout: .seconds(5)) { self.harness.client.getMixQueueContinuationCallCount == 1 })
-        self.player.session.discardAccountAudio()
+        self.player.session.leaveBrowserSession(replacesDataStore: true)
         self.configure(.gapless, url: url)
         await self.player.seek(to: 0)
         self.player.transport.resume()

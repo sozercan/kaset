@@ -32,14 +32,14 @@ extension PlayerControl {
     }
 
     static func previous(_ player: PlayerService) -> PlayerControl {
-        PlayerControl(symbol: "backward.fill", label: String(localized: "Previous track"), isEnabled: player.currentEpisode == nil) {
+        PlayerControl(symbol: "backward.fill", label: String(localized: "Previous track"), isEnabled: player.canSkipBackward) {
             HapticService.playback()
             Task { await player.previous() }
         }
     }
 
     static func next(_ player: PlayerService) -> PlayerControl {
-        PlayerControl(symbol: "forward.fill", label: String(localized: "Next track"), isEnabled: player.currentEpisode == nil) {
+        PlayerControl(symbol: "forward.fill", label: String(localized: "Next track"), isEnabled: player.canSkipForward) {
             HapticService.playback()
             Task { await player.next() }
         }

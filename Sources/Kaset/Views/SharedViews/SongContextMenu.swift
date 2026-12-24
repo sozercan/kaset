@@ -21,7 +21,7 @@ struct SongContextMenu: View {
             }
             Divider()
         }
-        if self.authService.hasPersonalAccount {
+        if self.authService.canWrite {
             FavoritesContextMenu(item: .song(self.song))
             self.ratingButtons
             Divider()
@@ -32,7 +32,7 @@ struct SongContextMenu: View {
         } label: {
             Label(String(localized: "Start Radio"), systemImage: "dot.radiowaves.left.and.right")
         }
-        if self.authService.hasPersonalAccount {
+        if self.authService.canWrite {
             self.libraryButton
         }
         if let client {
@@ -86,22 +86,22 @@ struct SongContextMenu: View {
 
     @ViewBuilder
     private var goToItems: some View {
-        let artist = self.showsGoToArtist ? self.song.artists.first(where: \.hasNavigableId) : nil
-        let album = self.showsGoToAlbum ? self.song.album.flatMap { $0.hasNavigableId ? $0 : nil } : nil
+        let artist = self.showsGoToArtist ? self.song.artists.linked : nil
+        let album = self.showsGoToAlbum ? self.song.linkedAlbum : nil
         if artist != nil || album != nil {
             Divider()
         }
-        if let artist {
+        if let artist, let destination = artist.destination {
             ContextMenuNavigationButton(
-                value: artist,
-                title: String(localized: "Go to Artist"),
-                systemImage: "person",
+                value: destination,
+                title: artist.artist == nil ? String(localized: "View Podcast") : String(localized: "Go to Artist"),
+                systemImage: artist.artist == nil ? "mic.fill" : "person",
                 navigate: self.navigate
             )
         }
         if let album {
             ContextMenuNavigationButton(
-                value: album.detailPlaylist(fallbackThumbnailURL: self.song.thumbnailURL),
+                value: .album(album),
                 title: String(localized: "Go to Album"),
                 systemImage: "square.stack",
                 navigate: self.navigate

@@ -40,8 +40,12 @@ extension NativeAirPlayTests {
     func recordingChangeDuringHandoff(pickerOpened: Bool) async throws {
         defer { self.harness.tearDown(removing: self.url) }
         try await self.playOnSpeaker()
-        self.player.currentTrack?.musicVideoType = .atv
-        self.player.currentTrack?.videoCounterpartId = "a-video"
+        self.player.updateCurrentTrack { song in
+            var song = song
+            song.musicVideoType = .atv
+            song.videoCounterpartId = "a-video"
+            return song
+        }
         self.player.showVideo = true
         self.player.transport.syncVideoRecording()
         #expect(self.harness.web.loads.last?.videoId == "a-video")

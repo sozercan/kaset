@@ -9,7 +9,7 @@ struct PlayerBarNowPlaying: View {
     @Environment(\.deepColorTheme) private var theme
     @Environment(\.playerBarNavigationAction) private var navigation
     @Environment(\.playerBarCurrentAlbumIDs) private var routeAlbumIDs
-    @Environment(\.playerBarCurrentArtistID) private var routeArtistID
+    @Environment(\.playerBarCurrentCreditID) private var routeCreditID
 
     @State private var settings = SettingsManager.shared
     @State private var links = NowPlayingLinks(track: nil)
@@ -40,7 +40,7 @@ struct PlayerBarNowPlaying: View {
                 self.songMenu(for: track)
             }
         }
-        .task(id: self.track?.videoId) { await self.prefetchLinks() }
+        .task(id: NowPlayingLinks(track: self.track)) { await self.prefetchLinks() }
         .task(id: self.pending) { await self.openPending() }
         .onChange(of: self.playerService.artistNavigationRequest) { _, request in
             guard let request, self.playerService.presentation.consumeArtistNavigationRequest(request) else { return }
@@ -78,13 +78,12 @@ struct PlayerBarNowPlaying: View {
     private var details: some View {
         VStack(alignment: .leading, spacing: 4) {
             PlayerBarMarqueeText(
-                text: self.track?.title ?? String(localized: "Not Playing"),
+                text: self.track?.playerTitle ?? String(localized: "Not Playing"),
                 font: .systemFont(ofSize: 13, weight: self.theme == nil ? .regular : .semibold),
                 color: self.theme?.accent.nsColor ?? .labelColor,
                 height: 13,
                 reduceMotion: self.reduceMotion
             )
-            .id(self.track.map { "\($0.videoId)|\($0.title)" })
             .overlay {
                 Button(action: self.openFullScreenPlayer) {
                     Color.clear.contentShape(.rect)
@@ -110,7 +109,7 @@ struct PlayerBarNowPlaying: View {
     private var ratingButtons: some View {
         let showsLike = !self.settings.hiddenPlayerBarControls.contains(.like)
         let showsDislike = !self.settings.hiddenPlayerBarControls.contains(.dislike)
-        if self.authService.hasPersonalAccount, showsLike || showsDislike {
+        if self.authService.canWrite, showsLike || showsDislike {
             HStack(spacing: 6) {
                 if showsLike {
                     PlayerControlButton(control: .like(self.playerService))
@@ -129,7 +128,7 @@ struct PlayerBarNowPlaying: View {
 
     private var artistName: String {
         guard let track = self.track else { return String(localized: "Kaset") }
-        return track.artistsDisplay.isEmpty ? String(localized: "Unknown Artist") : track.artistsDisplay
+        return track.displayArtists
     }
 
     private var isOnAlbumRoute: Bool {
@@ -139,19 +138,19 @@ struct PlayerBarNowPlaying: View {
 
     private func isOnRoute(_ kind: NowPlayingLinks.Kind) -> Bool {
         switch kind {
-        case .artist: self.links.artist.map { PlayerBarCurrentRoute.isArtist($0, routeArtistID: self.routeArtistID) } ?? false
+        case .artist: self.links.credit.map { PlayerBarCurrentRoute.isCredit($0, routeCreditID: self.routeCreditID) } ?? false
         case .album: self.isOnAlbumRoute
         }
     }
 
     private func canOpen(_ kind: NowPlayingLinks.Kind) -> Bool {
-        guard let track = self.track, self.isNavigable(kind), !self.isOnRoute(kind) else { return false }
-        let known = kind == .artist ? self.links.artist != nil : self.links.album != nil
-        return known || (NowPlayingLinks.primaryArtistName(of: track) != nil && self.playerService.ytMusicClient != nil)
+        guard let track = self.track, self.isNavigable, !self.isOnRoute(kind) else { return false }
+        let known = kind == .artist ? self.links.credit != nil : self.links.album != nil
+        return known || (NowPlayingLinks.canSearch(for: track) && self.playerService.ytMusicClient != nil)
     }
 
-    private func isNavigable(_ kind: NowPlayingLinks.Kind) -> Bool {
-        kind == .artist ? self.navigation.openArtist != nil : self.navigation.openAlbum != nil
+    private var isNavigable: Bool {
+        self.navigation.open != nil
     }
 
     private func open(_ kind: NowPlayingLinks.Kind) {
@@ -164,18 +163,18 @@ struct PlayerBarNowPlaying: View {
         guard let kind = self.pending, let track = self.track else { return }
         defer { self.pending = nil }
         var resolved = self.links
-        if kind == .artist, resolved.artist == nil, let client = self.playerService.ytMusicClient {
-            resolved.artist = await NowPlayingLinks.resolveArtist(for: track, client: client)
+        if kind == .artist, resolved.credit == nil, let client = self.playerService.ytMusicClient {
+            resolved.credit = await NowPlayingLinks.resolveArtist(for: track, client: client)
         } else if kind == .album, resolved.album == nil, let client = self.playerService.ytMusicClient {
             resolved.album = await NowPlayingLinks.resolveAlbum(for: track, client: client)
         }
         guard !Task.isCancelled, resolved.videoId == track.videoId, self.links.videoId == track.videoId else { return }
-        self.links.artist = self.links.artist ?? resolved.artist
+        self.links.credit = self.links.credit ?? resolved.credit
         self.links.album = self.links.album ?? resolved.album
         guard !self.isOnRoute(kind) else { return }
         switch kind {
-        case .artist: self.links.artist.map { self.navigation.openArtist?($0) }
-        case .album: self.links.album.map { self.navigation.openAlbum?($0) }
+        case .artist: self.links.credit?.destination.map { self.navigation.open?($0) }
+        case .album: self.links.album.map { self.navigation.open?(.album($0)) }
         }
     }
 
@@ -183,12 +182,12 @@ struct PlayerBarNowPlaying: View {
         var links = NowPlayingLinks(track: self.track)
         self.links = links
         guard let track = self.track, let client = self.playerService.ytMusicClient,
-              NowPlayingLinks.primaryArtistName(of: track) != nil
+              NowPlayingLinks.canSearch(for: track)
         else { return }
-        if links.artist == nil, self.isNavigable(.artist) {
-            links.artist = await NowPlayingLinks.resolveArtist(for: track, client: client)
+        if links.credit == nil, self.isNavigable {
+            links.credit = await NowPlayingLinks.resolveArtist(for: track, client: client)
         }
-        if links.album == nil, self.isNavigable(.album) {
+        if links.album == nil, self.isNavigable {
             links.album = await NowPlayingLinks.resolveAlbum(for: track, client: client)
         }
         guard !Task.isCancelled else { return }
@@ -203,17 +202,13 @@ struct PlayerBarNowPlaying: View {
                 isInLibrary: self.playerService.currentTrackInLibrary,
                 toggle: { self.playerService.library.toggleLibraryStatus() }
             ),
-            showsGoToArtist: self.navigation.openArtist != nil
-                && !(track.artists.first(where: \.hasNavigableId).map { PlayerBarCurrentRoute.isArtist($0, routeArtistID: self.routeArtistID) } ?? false),
-            showsGoToAlbum: self.navigation.openAlbum != nil
-                && !(track.album.map { PlayerBarCurrentRoute.isAlbum($0.detailPlaylist(), in: self.routeAlbumIDs) } ?? false),
+            showsGoToArtist: self.isNavigable
+                && !(track.artists.linked.map { PlayerBarCurrentRoute.isCredit($0, routeCreditID: self.routeCreditID) } ?? false),
+            showsGoToAlbum: self.isNavigable
+                && !(track.album.map { PlayerBarCurrentRoute.isAlbum($0, in: self.routeAlbumIDs) } ?? false),
             navigate: { destination in
                 HapticService.toggle()
-                if let artist = destination as? Artist {
-                    self.navigation.openArtist?(artist)
-                } else if let album = destination as? Playlist {
-                    self.navigation.openAlbum?(album)
-                }
+                self.navigation.open?(destination)
             }
         )
     }

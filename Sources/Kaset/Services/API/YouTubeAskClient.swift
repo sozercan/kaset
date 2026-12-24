@@ -16,7 +16,6 @@ final class YouTubeAskClient {
     private var session = UUID()
     private var consumed: Set<Step> = []
     private var lastMessageMilliseconds: Int64 = 0
-    var accountBindingProvider: (() -> YouTubeAskAccountBinding?)?
 
     init(api: YouTubeAPISession, isEnabled: Bool, now: @escaping () -> Int64 = { Int64(Date().timeIntervalSince1970 * 1000) }) {
         self.api = api
@@ -62,11 +61,11 @@ final class YouTubeAskClient {
     func load(_ bootstrap: YouTubeAskBootstrap) async throws -> YouTubeAskConversation {
         let conversation = bootstrap.conversation
         let auth = try await self.authorize(conversation.binding)
-        guard conversation.revision == 0, let binding = conversation.binding else { throw CancellationError() }
+        guard conversation.revision == 0 else { throw CancellationError() }
         guard bootstrap.requiresPanelMaterialization, let command = bootstrap.panelCommand else { return conversation }
         let request = try self.request(YouTubeAskRequestBuilder.makePanelBootstrapBody(command: command), auth: auth)
         guard self.consumed.insert(.bootstrap(conversation.id)).inserted else { throw CancellationError() }
-        let parsed = try await self.send(request, binding: binding)
+        let parsed = try await self.send(request, binding: conversation.binding)
         guard !parsed.suggestions.isEmpty || !conversation.suggestions.isEmpty
             || parsed.freeTextCommand != nil || conversation.hasFreeTextCommand,
             let materialized = conversation.materialized(with: parsed)
@@ -88,33 +87,28 @@ final class YouTubeAskClient {
     ) async throws -> YouTubeAskConversation {
         let auth = try await self.authorize(conversation.binding)
         guard let submission = conversation.freeTextSubmission(matching: text) else { throw CancellationError() }
-        let request = try self.request(auth: auth, clickTracking: {
-            try YouTubeAskRequestBuilder.makeFreeTextClickTrackingContext(command: submission.command)
-        }, body: {
+        let clickTracking = YouTubeAskRequestBuilder.makeFreeTextClickTrackingContext(command: submission.command)
+        let request = try self.request(auth: auth, clickTracking: clickTracking) {
             try YouTubeAskRequestBuilder.makeFreeTextBody(
                 command: submission.command, clientMessageID: self.nextMessageID(),
                 userInputText: submission.text, playerOffsetMilliseconds: playerOffsetMilliseconds
             )
-        })
+        }
         return try await self.advance(conversation, with: request)
     }
 
     private func advance(_ conversation: YouTubeAskConversation, with request: URLRequest) async throws -> YouTubeAskConversation {
-        guard let binding = conversation.binding,
-              self.consumed.insert(.revision(conversation.id, conversation.revision)).inserted
-        else { throw CancellationError() }
-        let parsed = try await self.send(request, binding: binding)
-        guard !parsed.messages.isEmpty, let next = conversation.continued(with: parsed) else {
-            throw YouTubeAskClientError.invalidResponse
-        }
-        return next
+        guard self.consumed.insert(.revision(conversation.id, conversation.revision)).inserted else { throw CancellationError() }
+        let parsed = try await self.send(request, binding: conversation.binding)
+        guard !parsed.messages.isEmpty else { throw YouTubeAskClientError.invalidResponse }
+        return conversation.continued(with: parsed)
     }
 
     func binding(videoID: String) -> YouTubeAskBinding? {
-        guard self.isEnabled, self.api.authService.hasPersonalAccount, let account = self.accountBindingProvider?() else { return nil }
+        guard self.isEnabled, let principal = self.api.authService.verifiedPrincipal, principal.channel?.isPrimary == true else { return nil }
         return YouTubeAskBinding(
             videoID: videoID, authenticationGeneration: self.api.authService.accountIdentityGeneration,
-            account: account, session: self.session
+            principal: principal, session: self.session
         )
     }
 
@@ -122,8 +116,7 @@ final class YouTubeAskClient {
         guard self.binding(videoID: binding.videoID) == binding else { throw CancellationError() }
     }
 
-    private func authorize(_ binding: YouTubeAskBinding?) async throws -> YouTubeAPISession.Auth {
-        guard let binding else { throw CancellationError() }
+    private func authorize(_ binding: YouTubeAskBinding) async throws -> YouTubeAPISession.Auth {
         guard self.binding(videoID: binding.videoID) != nil else { throw YouTubeAskClientError.authenticationRequired }
         let auth: YouTubeAPISession.Auth
         do {
@@ -139,10 +132,10 @@ final class YouTubeAskClient {
     }
 
     private func request(
-        auth: YouTubeAPISession.Auth, clickTracking: () throws -> Data? = { nil }, body: () throws -> Data
+        auth: YouTubeAPISession.Auth, clickTracking: Data? = nil, body: () throws -> Data
     ) throws -> URLRequest {
         do {
-            return try self.request(body(), clickTracking: clickTracking(), auth: auth)
+            return try self.request(body(), clickTracking: clickTracking, auth: auth)
         } catch {
             throw YouTubeAskClientError.invalidResponse
         }

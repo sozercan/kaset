@@ -7,19 +7,20 @@ enum AccountsListParser {
         let sections = json["actions"][0]["getMultiPageMenuAction", "menu", "multiPageMenuRenderer", "sections"]
         guard case .array = sections else {
             self.logger.debug("AccountsListParser: Failed to navigate to sections. Top keys: \(json.object.keys.sorted())")
-            return AccountsListResponse(googleEmail: nil, accounts: [])
+            return AccountsListResponse(googleEmail: nil, accounts: [], selectedAccountID: nil)
         }
         let renderers = sections.array.map { $0["accountSectionListRenderer"] }.filter(\.exists)
         let googleEmail = renderers.lazy.compactMap { $0["header", "googleAccountHeaderRenderer", "email", "runs"][0]["text"].string }.first
-        let accounts = renderers.flatMap { renderer in
-            renderer["contents"].array.flatMap { $0["accountItemSectionRenderer", "contents"].array.compactMap(Self.parseAccountItem) }
+        let items = renderers.flatMap { renderer in
+            renderer["contents"].array.flatMap { $0["accountItemSectionRenderer", "contents"].array.map { $0["accountItem"] } }
         }
+        let accounts = items.compactMap(Self.parseAccountItem)
+        let selected = items.filter { $0["isSelected"].bool == true }.lazy.compactMap(Self.parseAccountItem).first
         self.logger.debug("AccountsListParser: Parsed \(accounts.count) accounts")
-        return AccountsListResponse(googleEmail: googleEmail, accounts: accounts)
+        return AccountsListResponse(googleEmail: googleEmail, accounts: accounts, selectedAccountID: selected?.id)
     }
 
-    private static func parseAccountItem(_ item: JSON) -> UserAccount? {
-        let accountItem = item["accountItem"]
+    private static func parseAccountItem(_ accountItem: JSON) -> UserAccount? {
         guard accountItem.exists else { return nil }
         guard let name = accountItem["accountName", "runs"][0]["text"].string, !name.isEmpty else {
             self.logger.debug("AccountsListParser: Missing account name")
@@ -32,7 +33,6 @@ enum AccountsListParser {
             brandId: tokens.lazy.compactMap { $0["pageIdToken", "pageId"].string }.first,
             thumbnailURL: accountItem["accountPhoto", "thumbnails"].array.last?["url"].string
                 .flatMap { URL(string: ParsingHelpers.normalizeURL($0)) },
-            isSelected: accountItem["isSelected"].bool ?? false,
             signinURL: tokens.lazy.compactMap { $0["accountSigninToken", "signinUrl"].string.flatMap { Self.resolveSigninURL($0) } }.first
         )
     }

@@ -28,8 +28,7 @@ struct PlaylistAuthorParsingTests {
 
         let linked = MusicItemParser.playlistAuthor(runs: linkedRuns)
         #expect(linked?.name == "DJ Nova")
-        #expect(linked?.id == "UCcreator123")
-        #expect(linked?.hasNavigableId == true)
+        #expect(linked?.artist?.id == "UCcreator123")
     }
 
     @Test("Extracts creator from structured runs while dropping localized counts")
@@ -77,9 +76,9 @@ struct PlaylistAuthorParsingTests {
 
     @Test("Artist carousel playlists with count-only subtitles have no author")
     func artistCarouselPlaylistsDropCountOnlyAuthors() throws {
-        let detail = ArtistParser.parseArtistDetail(Self.artistResponse, artistId: "UCartist1")
+        let detail = ArtistParser.parseArtistDetail(Self.artistResponse, artist: Artist(id: "UCartist1", name: "Sample Artist"))
         let playlist = try #require(
-            detail.orderedSections.flatMap { section -> [Playlist] in
+            detail.sections.flatMap { section -> [Playlist] in
                 if case let .playlists(playlists) = section.content {
                     return playlists
                 }
@@ -89,7 +88,7 @@ struct PlaylistAuthorParsingTests {
         #expect(playlist.author == nil)
     }
 
-    private static func author(_ texts: String...) -> Artist? {
+    private static func author(_ texts: String...) -> Credit? {
         MusicItemParser.playlistAuthor(runs: texts.map { ["text": .string($0)] })
     }
 

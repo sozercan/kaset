@@ -9,7 +9,7 @@ final class MockLibraryAPI {
     var libraryAlbums: [Album] = []
     var libraryArtists: [Artist] = []
     var libraryPodcastShows: [PodcastShow] = []
-    var uploadedSongsPlaylist: Playlist?
+    var uploadedSongs: UploadedSongs?
     var libraryContentResponses: [PlaylistParser.LibraryContent] = []
     var libraryContentResponseDelays: [Duration] = []
     var shouldWaitForLibraryContentResponse = false
@@ -18,13 +18,13 @@ final class MockLibraryAPI {
     var shouldAutoUpdatePlaylistLibraryOnMutation = true
     var shouldAutoUpdatePodcastLibraryOnMutation = true
     var shouldAutoUpdateArtistLibraryOnMutation = true
-    var beforeSubscribeToPlaylistReturn: (@MainActor (String) async -> Void)?
+    var beforeSubscribeToPlaylistReturn: (@MainActor (PlaylistID) async -> Void)?
     var beforeSubscribeToPodcastReturn: (@MainActor (String) async -> Void)?
-    var beforeUnsubscribeFromPlaylistReturn: (@MainActor (String) async -> Void)?
-    var subscribeToPlaylistIds: [String] = []
-    var unsubscribeFromPlaylistIds: [String] = []
-    var subscribeToArtistIds: [String] = []
-    var unsubscribeFromArtistIds: [String] = []
+    var beforeUnsubscribeFromPlaylistReturn: (@MainActor (PlaylistID) async -> Void)?
+    var subscribeToPlaylistIds: [PlaylistID] = []
+    var unsubscribeFromPlaylistIds: [PlaylistID] = []
+    var subscribeToArtistIds: [ChannelID] = []
+    var unsubscribeFromArtistIds: [ChannelID] = []
     var subscribeToArtistDelay: Duration?
     var unsubscribeFromArtistDelay: Duration?
     private var libraryContentWaiters: [CheckedContinuation<Void, Never>] = []
@@ -72,7 +72,7 @@ final class MockLibraryAPI {
             albums: self.libraryAlbums,
             artists: self.libraryArtists,
             podcastShows: self.libraryPodcastShows,
-            uploadedSongsPlaylist: self.uploadedSongsPlaylist
+            uploadedSongs: self.uploadedSongs
         )
     }
 
@@ -81,19 +81,18 @@ final class MockLibraryAPI {
         self.libraryContentWaiters.removeFirst().resume()
     }
 
-    func subscribeToPlaylist(playlistId: String) async throws {
+    func subscribeToPlaylist(playlistId: PlaylistID) async throws {
         self.subscribeToPlaylistIds.append(playlistId)
         await self.beforeSubscribeToPlaylistReturn?(playlistId)
         try self.failure.check()
-        let key = LibraryContentIdentity.playlistKey(for: playlistId)
         if self.shouldAutoUpdatePlaylistLibraryOnMutation,
-           !self.libraryPlaylists.contains(where: { LibraryContentIdentity.playlistKey(for: $0.id) == key })
+           !self.libraryPlaylists.contains(where: { $0.id == playlistId })
         {
             self.libraryPlaylists.insert(TestFixtures.makePlaylist(id: playlistId), at: 0)
         }
     }
 
-    func unsubscribeFromPlaylist(playlistId: String) async throws {
+    func unsubscribeFromPlaylist(playlistId: PlaylistID) async throws {
         self.unsubscribeFromPlaylistIds.append(playlistId)
         await self.beforeUnsubscribeFromPlaylistReturn?(playlistId)
         try self.failure.check()
@@ -114,7 +113,7 @@ final class MockLibraryAPI {
         }
     }
 
-    func setArtist(_ channelId: String, subscribed: Bool) async throws {
+    func setArtist(_ channelId: ChannelID, subscribed: Bool) async throws {
         if subscribed {
             self.subscribeToArtistIds.append(channelId)
         } else {
@@ -124,13 +123,12 @@ final class MockLibraryAPI {
         try Task.checkCancellation()
         try self.failure.check()
         guard self.shouldAutoUpdateArtistLibraryOnMutation else { return }
-        let key = LibraryContentIdentity.artistKey(for: channelId)
-        let existing = self.libraryArtists.contains { LibraryContentIdentity.artistKey(for: $0.id) == key }
+        let existing = self.libraryArtists.contains { $0.id == channelId }
         if !subscribed {
-            self.libraryArtists.removeAll { LibraryContentIdentity.artistKey(for: $0.id) == key }
+            self.libraryArtists.removeAll { $0.id == channelId }
         } else if !existing {
             let artist = self.catalog.artistDetails.values.first { $0.channelId == channelId }?.artist
-            self.libraryArtists.insert(artist ?? TestFixtures.makeArtist(id: "MPLA\(channelId)"), at: 0)
+            self.libraryArtists.insert(artist ?? TestFixtures.makeArtist(id: channelId), at: 0)
         }
     }
 
@@ -154,9 +152,8 @@ final class MockLibraryAPI {
         self.unsubscribeFromArtistDelay = nil
     }
 
-    func removePlaylist(_ playlistId: String) {
+    func removePlaylist(_ playlistId: PlaylistID) {
         guard self.shouldAutoUpdatePlaylistLibraryOnMutation else { return }
-        let key = LibraryContentIdentity.playlistKey(for: playlistId)
-        self.libraryPlaylists.removeAll { LibraryContentIdentity.playlistKey(for: $0.id) == key }
+        self.libraryPlaylists.removeAll { $0.id == playlistId }
     }
 }

@@ -6,6 +6,7 @@ final class YouTubeAPISession {
     struct Auth {
         let headers: [String: String]
         let generation: UInt64?
+        var boundTo: Principal?
 
         var isAuthenticated: Bool {
             self.generation != nil
@@ -31,8 +32,6 @@ final class YouTubeAPISession {
     let session: URLSession
     private let cache: APICache
     private var cacheWriters: [String: UUID] = [:]
-    var brandIdProvider: (() -> String?)?
-    var accountCacheIdentityProvider: (() -> String?)?
 
     init(authService: AuthService, webKitManager: WebKitManager, session: URLSession, cache: APICache) {
         self.authService = authService
@@ -72,7 +71,10 @@ final class YouTubeAPISession {
     }
 
     func mutate(_ endpoint: String, body: JSON) async throws -> JSON {
-        let auth = try await self.auth(.required)
+        let writer = try self.authService.requireChannel()
+        var auth = try await self.auth(.required)
+        auth.boundTo = writer
+        try self.validate(auth)
         let json = try await Self.decode(self.data(for: self.request(endpoint, body: body, auth: auth), auth: auth, retry: false))
         self.invalidateCache()
         return json
@@ -109,6 +111,13 @@ final class YouTubeAPISession {
         ], generation: generation)
     }
 
+    private func validate(_ auth: Auth) throws {
+        try self.validate(auth.generation)
+        if let principal = auth.boundTo, principal != self.authService.principal {
+            throw CancellationError()
+        }
+    }
+
     func validate(_ generation: UInt64?) throws {
         guard let generation else { return }
         guard generation == self.authService.accountIdentityGeneration, self.authService.hasPersonalAccount else {
@@ -118,7 +127,7 @@ final class YouTubeAPISession {
 
     func context(authenticated: Bool) -> JSON {
         var user: JSON = ["lockedSafetyMode": false]
-        if authenticated, let brandId = self.brandIdProvider?() {
+        if authenticated, let brandId = self.authService.principal.channel?.brandID {
             user = ["lockedSafetyMode": false, "onBehalfOfUser": .string(brandId)]
         }
         let client: JSON = [
@@ -157,7 +166,7 @@ final class YouTubeAPISession {
     }
 
     private func send(_ request: URLRequest, auth: Auth) async throws -> Data {
-        try self.validate(auth.generation)
+        try self.validate(auth)
         let data: Data
         let response: URLResponse
         do {
@@ -169,7 +178,7 @@ final class YouTubeAPISession {
         } catch {
             throw YTMusicError.networkError(underlying: error)
         }
-        try self.validate(auth.generation)
+        try self.validate(auth)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         switch status {
         case 200 ... 299:
@@ -189,11 +198,7 @@ final class YouTubeAPISession {
         guard let path = request.url?.lastPathComponent, let body = request.httpBody.flatMap({ String(data: $0, encoding: .utf8) }) else {
             return nil
         }
-        let scope = if auth.isAuthenticated {
-            "account=\(self.accountCacheIdentityProvider?().flatMap { $0.isEmpty ? nil : $0 } ?? "pending");brand=\(self.brandIdProvider?().flatMap { $0.isEmpty ? nil : $0 } ?? "primary")"
-        } else {
-            "guest"
-        }
+        let scope = auth.isAuthenticated ? self.authService.principal.scopeID : Principal.nobody.scopeID
         return "\(Self.cachePrefix)\(path):\(scope):\(body)"
     }
 

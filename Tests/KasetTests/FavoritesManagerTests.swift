@@ -43,6 +43,23 @@ struct FavoritesManagerTests {
         #expect(self.manager.items.count == 5)
     }
 
+    @Test("A playlist is one favorite whichever ID form it was saved with")
+    func playlistIDForms() throws {
+        self.manager.add(.from(TestFixtures.makePlaylist(id: "VLPLx")))
+        self.manager.add(.from(TestFixtures.makePlaylist(id: "PLx")))
+        #expect(self.manager.items.count == 1)
+
+        let saved = try #require(String(data: JSONEncoder().encode([
+            FavoriteItem.from(TestFixtures.makePlaylist(id: "PLold")), .from(TestFixtures.makePlaylist(id: "PLnew")),
+        ]), encoding: .utf8))
+        let legacy = saved.replacingOccurrences(of: "PLold", with: "VLPLnew")
+        try FileManager.default.createDirectory(at: self.directory, withIntermediateDirectories: true)
+        try Data(legacy.utf8).write(to: self.directory.appendingPathComponent("favorites-scope-c.json"))
+        self.manager.setActiveAccountScopeID("scope-c")
+        #expect(self.manager.items.map(\.contentId) == ["PLnew"])
+        #expect(self.manager.isPinned(contentId: "PLnew"))
+    }
+
     @Test("Items can be reordered")
     func reorder() {
         ["a", "b", "c"].map(self.song).forEach(self.manager.add)
@@ -71,16 +88,12 @@ struct FavoritesManagerTests {
         #expect(reloaded.items.map(\.contentId) == ["a-only"])
     }
 
-    @Test("Guest mode defers scope changes and restores the last account scope")
+    @Test("Guest mode has its own empty scope and keeps the account favorites")
     func guestMode() {
         self.manager.add(self.song("a"))
         self.manager.enterGuestMode()
         #expect(self.manager.items.isEmpty)
-        self.manager.setActiveAccountScopeID("scope-b")
         #expect(self.manager.activeScopeID == "guest")
-
-        self.manager.exitGuestMode()
-        #expect(self.manager.activeScopeID == "scope-b")
         self.manager.setActiveAccountScopeID("scope-a")
         #expect(self.manager.items.map(\.contentId) == ["a"])
     }
@@ -148,13 +161,12 @@ struct FavoritesManagerTests {
         #expect(FavoritesManager.opaqueIdentityID(for: "Abc") != FavoritesManager.opaqueIdentityID(for: "abc"))
     }
 
-    @Test("FavoriteItem exposes display metadata and compares by content ID")
+    @Test("FavoriteItem exposes display metadata")
     func favoriteItemMetadata() {
         let show = FavoriteItem.from(TestFixtures.makePodcastShow(id: "show", title: "Show", author: nil))
         #expect(show.contentId == "show")
         #expect(show.title == "Show")
         #expect(show.subtitle == "Podcast")
         #expect(show.typeLabel == "Podcast")
-        #expect(self.song("s") == self.song("s"))
     }
 }

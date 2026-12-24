@@ -45,6 +45,7 @@ struct PodcastShowView: View {
         .topFade(style: .themeOnly)
         .accentBackground(from: self.show.thumbnailURL)
         .navigationTitle(self.show.title)
+        .environment(\.playerBarCurrentCreditID, self.show.id)
         .navigationDestination(isPresented: self.$showAllEpisodes) {
             AllEpisodesView(show: self.show, initialEpisodes: self.episodes, continuationToken: self.detail?.continuationToken, client: self.client)
                 .navigationSwipeBackTarget(NavigationSwipeBackAction(
@@ -111,7 +112,7 @@ struct PodcastShowView: View {
                 }
                 .compatGlassProminentButton()
             }
-            if self.authService.hasPersonalAccount {
+            if self.authService.canWrite {
                 Button {
                     Task { await self.toggleSubscription() }
                 } label: {

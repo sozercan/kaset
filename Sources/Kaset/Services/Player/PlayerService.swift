@@ -15,8 +15,8 @@ final class PlayerService {
 
     var nativeAudio: NativeMusicPlayback?
     var state: PlaybackState = .idle
-    var currentTrack: Song?
-    var currentEpisode: ArtistEpisode?
+    private(set) var nowPlaying: NowPlaying?
+    private(set) var playID = UUID()
     var progress: TimeInterval = 0
     var duration: TimeInterval = 0
     var currentLyricsLineIndex: Int?
@@ -24,18 +24,19 @@ final class PlayerService {
     var isShowingAd = false
     var volume = 1.0
     var volumeBeforeMute = 1.0
-    var currentTrackHasVideo = false
     var isAirPlayConnected = false
-    var playbackStateVideoId: String?
-    private(set) var playbackStateObservationSequence = 0
-    var playbackQueue = PlaybackQueue()
-    var playingEntryID: UUID?
+    var playbackQueue = PlaybackQueue() {
+        didSet {
+            self.nowPlaying = self.nowPlaying?.following(self.playbackQueue, from: oldValue)
+            if let id = self.nowPlaying?.queuedID, id == self.playbackQueue.current?.id, !self.playbackQueue.hasStartedCurrent {
+                self.playbackQueue.start(id)
+            }
+        }
+    }
+
     var shuffleMode: ShuffleMode = .off
     var repeatMode: RepeatMode = .off
     var binding: MusicWebBinding = .idle
-    var currentTrackLikeStatus: LikeStatus = .indifferent
-    var currentTrackInLibrary = false
-    var currentTrackFeedbackTokens: FeedbackTokens?
     var isMiniPlayerVisible = false
     var isMiniPlayerMiniaturized = false
     var miniPlayerMode: MiniPlayerMode = .auxiliary
@@ -85,8 +86,15 @@ final class PlayerService {
 
     init() {
         self.session.loadPreferences()
-        self.library.observeLikeCache()
         self.loadMockStateIfNeeded()
+    }
+
+    var currentTrackLikeStatus: LikeStatus {
+        self.currentTrack.flatMap(self.songLikeStatusManager.status(for:)) ?? .indifferent
+    }
+
+    var currentTrackInLibrary: Bool {
+        self.currentTrack.flatMap { self.songLikeStatusManager.library(for: $0.videoId) }?.isSaved ?? false
     }
 
     var isPlaying: Bool {
@@ -117,19 +125,6 @@ final class PlayerService {
         self.playbackQueue.hasDuplicates
     }
 
-    var queueEntryIDOwningCurrentPlayback: UUID? {
-        guard let id = self.playingEntryID, self.playbackQueue.entry(id: id)?.song.videoId == self.currentTrack?.videoId else { return nil }
-        return id
-    }
-
-    var activePlaybackQueueIndex: Int? {
-        self.queueEntryIDOwningCurrentPlayback.flatMap(self.playbackQueue.index(of:))
-    }
-
-    var isCurrentItemLive: Bool {
-        self.currentEpisode?.isLive ?? false
-    }
-
     var pendingPlayVideoId: String? {
         self.binding == .idle ? nil : self.currentTrack?.videoId
     }
@@ -137,10 +132,6 @@ final class PlayerService {
     var isPendingRestoredLoadDeferred: Bool {
         guard case .deferred = self.binding else { return false }
         return true
-    }
-
-    var hasNoLoadedMusicPlayback: Bool {
-        self.currentTrack == nil && self.currentEpisode == nil
     }
 
     var shouldHostPlaybackInMiniPlayer: Bool {
@@ -206,10 +197,6 @@ final class PlayerService {
         self.queueContext = UUID()
     }
 
-    func acceptsAccountMutationOwner(_ owner: MusicAccountMutationOwner) -> Bool {
-        self.library.accountMutationOwner == owner
-    }
-
     func setYTMusicClient(_ client: any YTMusicClientProtocol) {
         self.ytMusicClient = client
         self.enricher.schedule()
@@ -228,15 +215,25 @@ final class PlayerService {
         self.songLikeStatusManager = manager
     }
 
-    func recordPlaybackStateObservation(videoId: String) {
-        self.playbackStateVideoId = videoId
-        self.playbackStateObservationSequence += 1
+    func beginPlay(of item: NowPlaying?) {
+        self.nowPlaying = item
+        self.renewPlay()
+    }
+
+    func renewPlay() {
+        self.playID = UUID()
+    }
+
+    func updateCurrentTrack(_ transform: (Song) -> Song) {
+        switch self.nowPlaying {
+        case let .queued(id): self.playbackQueue.updateSong(id: id, transform)
+        case let .standalone(entry): self.nowPlaying = .standalone(entry.replacingSong(transform(entry.song)))
+        case nil: break
+        }
     }
 
     func updatePlaybackState(isPlaying: Bool, progress: Double, duration: Double, observedVideoId: String?, isBuffering: Bool = false) {
-        guard let observedVideoId, !observedVideoId.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-        self.recordPlaybackStateObservation(videoId: observedVideoId)
-        guard observedVideoId == self.currentTrack?.videoId else { return }
+        guard let observedVideoId, observedVideoId == self.currentTrack?.videoId else { return }
         self.progress = progress
         if duration > 0 {
             self.duration = duration
@@ -250,27 +247,18 @@ final class PlayerService {
         }
     }
 
-    func updateVideoAvailability(hasVideo: Bool) {
-        guard !UITestConfig.isUITestMode || UITestConfig.environmentValue(for: UITestConfig.mockHasVideoKey) != "true" else { return }
-        self.currentTrackHasVideo = hasVideo
-    }
-
     private func loadMockStateIfNeeded() {
         guard UITestConfig.isUITestMode else { return }
         let track = UITestConfig.environmentValue(for: UITestConfig.mockCurrentTrackKey).flatMap { try? JSON(data: Data($0.utf8)) }
         if let track, let id = track["id"].string, let title = track["title"].string, let videoId = track["videoId"].string {
-            self.currentTrack = Song(
-                id: id, title: title, artists: [Artist(id: "mock-artist", name: track["artist"].string ?? "Unknown Artist")],
+            self.nowPlaying = .standalone(Song(
+                id: id, title: title, artists: [.text(track["artist"].string ?? "Unknown Artist")],
                 album: nil, duration: track["duration"].double, thumbnailURL: nil, videoId: videoId, videoAvailability: track["hasVideo"].bool.map(VideoAvailability.init) ?? .unresolved
-            )
-            self.currentTrackHasVideo = track["hasVideo"].bool ?? false
+            ))
         }
         if let isPlaying = UITestConfig.environmentValue(for: UITestConfig.mockIsPlayingKey), let videoId = self.currentTrack?.videoId {
             self.state = isPlaying == "true" ? .playing : .paused
-            self.binding = .loaded(MusicWebLoad(videoId: videoId, startAt: 0, wantsPlayback: self.isPlaying))
-        }
-        if let hasVideo = UITestConfig.environmentValue(for: UITestConfig.mockHasVideoKey) {
-            self.currentTrackHasVideo = hasVideo == "true"
+            self.binding = .loaded(MusicWebLoad(videoId: videoId, startAt: 0, wantsPlayback: self.isPlaying, route: self.route(for: self.currentTrack)))
         }
     }
 }
@@ -374,7 +362,7 @@ extension PlayerService: PlayerServiceProtocol {
         await self.queueLoader.playWithRadio(song: song, intent: self.beginMusicPlaybackIntent())
     }
 
-    func playWithMix(playlistId: String, startVideoId: String?, intent: MusicPlaybackIntent? = nil) async {
+    func playWithMix(playlistId: PlaylistID, startVideoId: String?, intent: MusicPlaybackIntent? = nil) async {
         await self.queueLoader.playWithMix(playlistId: playlistId, startVideoId: startVideoId, intent: intent ?? self.beginMusicPlaybackIntent())
     }
 

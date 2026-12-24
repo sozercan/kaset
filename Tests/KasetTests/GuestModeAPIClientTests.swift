@@ -83,7 +83,7 @@ struct GuestModeAPIClientTests {
     func youTubePublicRequestsOmitAuthHeadersInLoggedInGuestMode() async throws {
         APICache.shared.invalidateAll()
         let authService = AuthService(webKitManager: MockWebKitManager())
-        authService.completeLogin(sapisid: "test-sapisid")
+        authService.signIn(sapisid: "test-sapisid")
         await authService.enterGuestMode()
 
         let session = MockURLProtocol.makeMockSession()
@@ -101,7 +101,7 @@ struct GuestModeAPIClientTests {
     @MainActor
     func youTubePrivateRequestsFailBeforeNetworkInLoggedInGuestMode() async {
         let authService = AuthService(webKitManager: MockWebKitManager())
-        authService.completeLogin(sapisid: "test-sapisid")
+        authService.signIn(sapisid: "test-sapisid")
         await authService.enterGuestMode()
 
         let session = MockURLProtocol.makeMockSession()
@@ -128,7 +128,7 @@ struct GuestModeAPIClientTests {
         ]))
         await webKitManager.dataStore.httpCookieStore.setCookie(authCookie)
         let authService = AuthService(webKitManager: webKitManager)
-        authService.completeLogin(sapisid: "mock-token")
+        authService.signIn(sapisid: "mock-token")
         await authService.enterGuestMode()
 
         let session = MockURLProtocol.makeMockSession()
@@ -163,7 +163,7 @@ struct GuestModeAPIClientTests {
         APICache.shared.invalidateAll()
         let webKitManager = WebKitManager.makeTestInstance()
         let authService = AuthService(webKitManager: webKitManager)
-        authService.completeLogin(sapisid: "test-sapisid")
+        authService.signIn(sapisid: "test-sapisid")
         await authService.enterGuestMode()
 
         let session = MockURLProtocol.makeMockSession()
@@ -190,7 +190,7 @@ struct GuestModeAPIClientTests {
         APICache.shared.invalidateAll()
         let webKitManager = WebKitManager.makeTestInstance()
         let authService = AuthService(webKitManager: webKitManager)
-        authService.completeLogin(sapisid: "test-sapisid")
+        authService.signIn(sapisid: "test-sapisid")
         await authService.enterGuestMode()
 
         let session = MockURLProtocol.makeMockSession()

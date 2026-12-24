@@ -1,39 +1,24 @@
 import SwiftUI
 
 struct SimplePlaylistDetailView: View {
-    let playlist: Playlist
     @State private var viewModel: PlaylistDetailViewModel
     @Environment(PlayerService.self) private var playerService
 
-    init(playlist: Playlist, viewModel: PlaylistDetailViewModel) {
-        self.playlist = playlist
+    init(viewModel: PlaylistDetailViewModel) {
         self._viewModel = State(initialValue: viewModel)
     }
 
     var body: some View {
-        Group {
-            switch self.viewModel.loadingState {
-            case .idle, .loading:
-                LoadingView(String(localized: "Loading playlist..."))
-            case .loaded, .loadingMore:
-                if let detail = viewModel.playlistDetail {
-                    self.content(detail)
-                } else {
-                    ErrorView(title: String(localized: "Unable to load playlist"), message: String(localized: "Playlist not found")) {
-                        Task { await self.viewModel.load() }
-                    }
-                }
-            case let .error(error):
-                ErrorView(error: error) { Task { await self.viewModel.load() } }
-            }
+        LoadableView(self.viewModel.detail, loading: String(localized: "Loading playlist..."), retry: self.viewModel.load) { detail in
+            self.content(detail)
         }
         .topFade(style: .themeOnly)
-        .deepColorPage(artwork: [self.viewModel.playlistDetail?.thumbnailURL, self.playlist.thumbnailURL].map { $0?.highQualityThumbnailURL })
-        .navigationTitle(self.playlist.title)
+        .deepColorPage(artwork: [self.viewModel.playlistDetail?.collection.thumbnailURL, self.viewModel.collection.thumbnailURL].map { $0?.highQualityThumbnailURL })
+        .navigationTitle(self.viewModel.collection.displayTitle)
         .playerBarSafeArea {
             if !self.viewModel.loadingState.isError {
                 PlayerBar()
-                    .environment(\.playerBarCurrentAlbumIDs, PlayerBarCurrentRoute.albumIDs(for: self.playlist, detail: self.viewModel.playlistDetail))
+                    .environment(\.playerBarCurrentAlbumIDs, PlayerBarCurrentRoute.albumIDs(for: self.viewModel.collection, detail: self.viewModel.playlistDetail))
             }
         }
         .task(id: self.viewModel.loadingState == .idle) {
@@ -43,7 +28,7 @@ struct SimplePlaylistDetailView: View {
         .refreshable { await self.viewModel.refresh() }
     }
 
-    private func content(_ detail: PlaylistDetail) -> some View {
+    private func content(_ detail: TrackCollectionDetail) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 self.header(detail)
@@ -63,14 +48,14 @@ struct SimplePlaylistDetailView: View {
         }
     }
 
-    private func header(_ detail: PlaylistDetail) -> some View {
+    private func header(_ detail: TrackCollectionDetail) -> some View {
         let playable = detail.tracks.filter(\.isPlayable)
         return HStack(alignment: .top, spacing: 20) {
-            Self.artwork(detail.thumbnailURL, size: 220, radius: 8)
+            Self.artwork(detail.collection.thumbnailURL, size: 220, radius: 8)
             VStack(alignment: .leading, spacing: 8) {
-                Text(detail.title).font(.largeTitle.bold())
-                if let author = detail.author?.name {
-                    Text(author).foregroundStyle(.artworkSecondary)
+                Text(detail.collection.displayTitle).font(.largeTitle.bold())
+                if !detail.collection.artists.isEmpty {
+                    Text(detail.collection.artists.displayText).foregroundStyle(.artworkSecondary)
                 }
                 Text(detail.trackCountDisplay).font(.subheadline).foregroundStyle(.artworkSecondary)
                 HStack(spacing: 10) {
@@ -101,7 +86,7 @@ struct SimplePlaylistDetailView: View {
                 Text("\(index + 1)").font(.callout.monospacedDigit()).foregroundStyle(.artworkSecondary).frame(width: 28, alignment: .trailing)
                 Self.artwork(track.thumbnailURL, size: 36, radius: 4)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(track.title).lineLimit(1)
+                    Text(track.displayTitle).lineLimit(1)
                     Text(track.artistsDisplay).font(.caption).foregroundStyle(.artworkSecondary).lineLimit(1)
                 }
                 Spacer()
@@ -122,7 +107,7 @@ struct SimplePlaylistDetailView: View {
                     song: track,
                     client: self.viewModel.client,
                     play: { self.play(index, in: tracks) },
-                    showsGoToAlbum: self.viewModel.playlistDetail?.isAlbum != true
+                    showsGoToAlbum: self.viewModel.collection.album == nil
                 )
             }
         }
@@ -248,7 +233,7 @@ struct SimpleLyricsView: View {
         guard let track = self.playerService.currentTrack else { return }
         if SettingsManager.shared.syncedLyricsEnabled {
             await self.syncedLyricsService.fetchLyrics(for: LyricsSearchInfo(
-                title: track.title, artist: track.artistsDisplay, album: track.album?.title, duration: track.duration, videoId: track.videoId
+                title: track.displayTitle, artist: track.artistsDisplay, album: track.album?.title, duration: track.duration, videoId: track.videoId
             ))
         } else {
             self.syncedLyricsService.currentLyrics = .unavailable

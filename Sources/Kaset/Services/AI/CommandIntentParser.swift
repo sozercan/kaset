@@ -12,6 +12,7 @@ enum CommandIntentParser {
         (.shuffleQueue, ["shuffle queue", "shuffle my queue", "shuffle the queue"]),
     ].flatMap { control, phrases in phrases.map { ($0, control) } })
 
+    private static let likedSongsWords: Set<String> = ["likes", "liked", "library"]
     private static let queueInspectionPrefixes = ["describe", "how many", "list", "show", "tell me", "what", "what is", "what s", "whats"]
     private static let upcomingPrefixes = ["show me what", "tell me what", "what", "what is", "what s", "whats"]
     private static let upcomingSuffixes = ["coming up", "playing next", "up next"]
@@ -43,6 +44,9 @@ enum CommandIntentParser {
         if let control = self.controls[normalized] {
             return .control(control)
         }
+        if normalized.hasPrefix("shuffle "), case .shuffleLikedSongs = self.shuffleIntent(for: normalized) {
+            return .shuffleLikedSongs
+        }
         let isInspection = normalized.contains("queue")
             ? self.queueInspectionPrefixes.contains(where: normalized.hasPrefix)
             : self.upcomingPrefixes.contains(where: normalized.hasPrefix) && self.upcomingSuffixes.contains(where: normalized.hasSuffix)
@@ -60,6 +64,9 @@ enum CommandIntentParser {
         if let queued = self.queuedSubject(from: trimmed) {
             return .queue(MusicIntent.Query(text: self.searchText(for: queued), description: queued, source: .search))
         }
+        if trimmed.lowercased().contains("shuffle") {
+            return self.shuffleIntent(for: trimmed)
+        }
         if let control = self.keywordControl(in: trimmed.lowercased()) {
             return .control(control)
         }
@@ -67,14 +74,19 @@ enum CommandIntentParser {
         return .play(MusicIntent.Query(text: self.searchText(for: subject), description: subject, source: .search))
     }
 
+    static func shuffleIntent(for request: String) -> MusicIntent {
+        let words = Set(DiscoveryText.phrase(request).split(separator: " ").map(String.init))
+        if words.contains("queue") {
+            return .control(.shuffleQueue)
+        }
+        return words.isDisjoint(with: self.likedSongsWords) ? .control(.toggleShuffle) : .shuffleLikedSongs
+    }
+
     static func explicitSearchQuery(from command: String) -> String? {
         self.strippingPrefix(self.searchPrefixes, from: command).flatMap { $0.isEmpty ? nil : $0 }
     }
 
     private static func keywordControl(in lowered: String) -> MusicIntent.Control? {
-        if lowered.contains("shuffle") {
-            return lowered.contains("queue") ? .shuffleQueue : .toggleShuffle
-        }
         let rules: [([String], MusicIntent.Control)] = [
             (["skip", "next"], .skip), (["previous", "back"], .previous), (["dislike", "thumbs down"], .dislike),
         ]

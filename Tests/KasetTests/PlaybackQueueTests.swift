@@ -16,6 +16,7 @@ struct PlaybackQueueTests {
     func editsFollowCurrentEntry() throws {
         var queue = Self.queue(["a", "b", "c"], current: 1)
         let current = try #require(queue.current)
+        queue.start(current.id)
 
         queue.insertNext([Self.entry("n")])
         #expect(queue.songs.map(\.videoId) == ["a", "b", "n", "c"])
@@ -43,6 +44,21 @@ struct PlaybackQueueTests {
         queue.remove { _ in true }
         #expect(queue.current == nil)
         #expect(queue.upcomingCount == 0)
+    }
+
+    @Test("Reordering entries that are still waiting plays them in the new order", arguments: [
+        ("d", "b", ["a", "d", "b", "c"], "d"), ("b", nil, ["a", "c", "d", "b"], "c"),
+        ("b", "a", ["b", "a", "c", "d"], "c"), ("a", nil, ["b", "c", "d", "a"], "b"),
+    ])
+    func movingWaitingEntries(moved: String, target: String?, order: [String], next: String) throws {
+        var queue = Self.queue(["a", "b", "c", "d"], current: 1)
+        let id = { (videoId: String) in queue.entries.first { $0.song.videoId == videoId }?.id }
+        let source = try #require(id(moved))
+        let destination = target.flatMap(id)
+        let didMove = queue.move(source, before: destination)
+        #expect(didMove)
+        #expect(queue.songs.map(\.videoId) == order)
+        #expect(queue.entry(following: .standalone(TestFixtures.makeSong(id: "x")), wrapping: false)?.song.videoId == next)
     }
 
     @Test("Advancing wraps only when requested")
@@ -76,7 +92,7 @@ struct PlaybackQueueTests {
         queue.shuffle(rememberingOrder: true)
         let added = Self.entry("new")
         queue.insertNext([added])
-        queue.select(1)
+        queue.start(queue.entries[1].id)
         queue.unshuffle()
         #expect(queue.current == added)
         #expect(queue.songs.count == 4)
@@ -119,10 +135,10 @@ struct PlaybackQueueTests {
         queue.shuffle(rememberingOrder: true)
         queue.mapSongs { song in
             var updated = song
-            updated.libraryMembership = .saved
+            updated.isExplicit = true
             return updated
         }
-        #expect(queue.songs.allSatisfy { $0.libraryMembership == .saved })
-        #expect(queue.naturalOrder.allSatisfy { $0.song.libraryMembership == .saved })
+        #expect(queue.songs.map(\.isExplicit) == [true, true])
+        #expect(queue.naturalOrder.map(\.song.isExplicit) == [true, true])
     }
 }

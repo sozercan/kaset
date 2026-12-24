@@ -31,13 +31,14 @@ struct IsolatedSettings {
 @Suite(.serialized, .tags(.service))
 @MainActor
 struct SettingsManagerTests {
-    @Test("Launch pages map to sidebar items, with Last Used opening Home")
+    @Test("Launch pages map to sidebar items, and Last Used is not one of them")
     func launchPages() {
         let expected: [SettingsManager.LaunchPage: NavigationItem] = [
             .home: .home, .explore: .explore, .charts: .charts, .moodsAndGenres: .moodsAndGenres,
-            .newReleases: .newReleases, .likedMusic: .likedMusic, .playlists: .library, .lastUsed: .home,
+            .newReleases: .newReleases, .likedMusic: .likedMusic, .playlists: .library,
         ]
-        #expect(SettingsManager.LaunchPage.allCases.count == expected.count)
+        #expect(SettingsManager.LaunchPage.allCases.count == expected.count + 1)
+        #expect(SettingsManager.LaunchPage.lastUsed.navigationItem == nil)
         for (page, item) in expected {
             #expect(page.navigationItem == item)
         }
@@ -177,6 +178,11 @@ struct SettingsManagerTests {
         #expect(manager.launchNavigationItem == .likedMusic)
         #expect(isolated.stored(.defaultLaunchPage) as? String == "likedMusic")
         #expect(isolated.make().defaultLaunchPage == .likedMusic)
+
+        manager.defaultLaunchPage = .lastUsed
+        #expect(manager.launchNavigationItem == .home)
+        manager.lastUsedPage = .history
+        #expect(isolated.make().launchNavigationItem == .history)
     }
 
     @Test("Smart shuffle values are clamped on load and on set")

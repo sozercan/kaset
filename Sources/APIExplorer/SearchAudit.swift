@@ -1,4 +1,5 @@
 import Foundation
+import MusicCatalog
 
 enum SearchAudit {
     enum Context {
@@ -300,9 +301,9 @@ private struct Shape {
         }
     }
 
-    private mutating func count(_ disposition: String?, dropped: WritableKeyPath<Shape, Int>) {
+    private mutating func count(_ disposition: MusicItemKind?, dropped: WritableKeyPath<Shape, Int>) {
         if let disposition {
-            self.parsed[disposition, default: 0] += 1
+            self.parsed["\(disposition)", default: 0] += 1
         } else {
             self[keyPath: dropped] += 1
         }
@@ -310,62 +311,46 @@ private struct Shape {
 }
 
 private enum Disposition {
-    static let pageTypes = [
-        "MUSIC_PAGE_TYPE_ALBUM": "album", "MUSIC_PAGE_TYPE_AUDIOBOOK": "audiobook", "MUSIC_PAGE_TYPE_ARTIST": "artist",
-        "MUSIC_PAGE_TYPE_LIBRARY_ARTIST": "artist", "MUSIC_PAGE_TYPE_USER_CHANNEL": "profile", "MUSIC_PAGE_TYPE_PLAYLIST": "playlist",
-        "MUSIC_PAGE_TYPE_PODCAST_SHOW_DETAIL_PAGE": "podcastShow",
-    ]
-    static let labels = [
-        "song": "song", "video": "video", "album": "album", "single": "album", "ep": "album", "audiobook": "audiobook",
-        "artist": "artist", "profile": "profile", "playlist": "playlist", "podcast": "podcastShow",
-        "episode": "podcastEpisode", "podcast episode": "podcastEpisode",
-    ]
-
-    static func of(_ renderer: JSON) -> String? {
-        let kind = Self.contentKind(renderer)
+    static func of(_ renderer: JSON) -> MusicItemKind? {
+        let label = Self.label(renderer)
         let titleRun = SearchAudit.titleRun(renderer).exists ? SearchAudit.titleRun(renderer) : renderer["title", "runs"][0]
         let endpoints = [
             renderer["navigationEndpoint"], titleRun["navigationEndpoint"], renderer["onTap"],
             SearchAudit.play(renderer["thumbnailOverlay"]), SearchAudit.play(renderer["overlay"]),
         ].map(SearchAudit.innertube).filter(\.exists)
-        let browsed = endpoints.compactMap { Self.browse($0["browseEndpoint"], kind: kind) }
-        if let destination = browsed.first(where: { $0 != "podcastEpisode" }) {
+        let linked = endpoints.compactMap { Self.linked($0["browseEndpoint"], label: label) }
+        if let destination = linked.first(where: { $0 != .podcastEpisode }) {
             return destination
+        }
+        if endpoints.contains(where: { Self.opensPlaylist($0, label: label) }) {
+            return .playlist
         }
         guard renderer["playlistItemData", "videoId"].nonEmptyString != nil || endpoints.contains(where: { SearchAudit.videoID($0) != nil }) else {
             return nil
         }
-        let types = Set(endpoints.compactMap(SearchAudit.videoType))
-        if !browsed.isEmpty || kind == "podcastEpisode" || types.contains("MUSIC_VIDEO_TYPE_PODCAST_EPISODE") {
-            return "podcastEpisode"
-        }
-        let videoTypes: Set = ["MUSIC_VIDEO_TYPE_OMV", "MUSIC_VIDEO_TYPE_UGC", "MUSIC_VIDEO_TYPE_OFFICIAL_SOURCE_MUSIC"]
-        return kind == "video" || !types.isDisjoint(with: videoTypes) ? "video" : "song"
+        let videoType = endpoints.lazy.compactMap(SearchAudit.videoType).first
+        return MusicItemKind(playableLabeled: label, videoType: videoType, linksToEpisode: !linked.isEmpty)
     }
 
-    private static func browse(_ browse: JSON, kind: String?) -> String? {
+    private static func linked(_ browse: JSON, label: MusicItemKind?) -> MusicItemKind? {
         guard let id = browse["browseId"].string else { return nil }
-        if let type = SearchAudit.pageType(browse), let destination = Self.pageTypes[type] {
-            return destination
-        }
-        let rules: [([String], String?)] = [
-            (["MPSPP"], "podcastShow"),
-            (["MPED"], "podcastEpisode"),
-            (["MPRE", "OLAK"], kind == "audiobook" ? "audiobook" : "album"),
-            (["VL", "PL"], "playlist"),
-            (["UC", "MPLAUC"], kind == "profile" ? "profile" : "artist"),
-        ]
-        if kind == "podcastEpisode", !id.hasPrefix("MPSPP") {
-            return "podcastEpisode"
-        }
-        return rules.first { prefixes, _ in prefixes.contains(where: id.hasPrefix) }?.1
+        let pageType = SearchAudit.pageType(browse)
+        let kind = MusicItemKind(browseID: id, pageType: pageType)
+        return kind == .artist && pageType == nil && label == .profile ? .profile : kind
     }
 
-    private static func contentKind(_ renderer: JSON) -> String? {
-        let containers = [renderer["flexColumns"][1]["musicResponsiveListItemFlexColumnRenderer", "text"], renderer["subtitle"], renderer["secondSubtitle"]]
-        let components = containers.flatMap { $0["runs"].array.compactMap { $0["text"].string } }
-            .flatMap { $0.components(separatedBy: "•").flatMap { $0.components(separatedBy: "·") } }
-        return components.lazy.compactMap { Self.labels[$0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()] }.first
+    private static func opensPlaylist(_ endpoint: JSON, label: MusicItemKind?) -> Bool {
+        let id = endpoint["watchPlaylistEndpoint", "playlistId"].string
+            ?? (label == .playlist ? endpoint["watchEndpoint", "playlistId"].string : nil)
+        return id.flatMap { MusicItemKind(browseID: $0, pageType: nil) } == .playlist
+    }
+
+    private static func label(_ renderer: JSON) -> MusicItemKind? {
+        let flex = renderer["flexColumns"].array.dropFirst().map { $0["musicResponsiveListItemFlexColumnRenderer", "text"] }
+        let containers = flex.isEmpty ? [renderer["subtitle"], renderer["secondSubtitle"]] : flex
+        return containers.flatMap { $0["runs"].array.compactMap { $0["text"].string } }
+            .flatMap { $0.components(separatedBy: CharacterSet(charactersIn: "•·")) }
+            .lazy.compactMap(MusicItemKind.init(label:)).first
     }
 }
 

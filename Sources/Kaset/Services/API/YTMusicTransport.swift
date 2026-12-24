@@ -2,15 +2,11 @@ import Foundation
 
 @MainActor
 final class YTMusicTransport {
-    struct PlaybackAccount: Hashable {
-        fileprivate let identity: UInt64
-        fileprivate let scope: String
-    }
-
     private struct Credentials {
         let headers: [String: String]
         let identity: UInt64?
         let allowGuest: Bool
+        var boundTo: Principal?
     }
 
     enum Response {
@@ -21,11 +17,14 @@ final class YTMusicTransport {
     private static let baseURL = "https://music.youtube.com/youtubei/v1"
     private static let clientVersion = "1.20231204.01.00"
 
-    private static let authEndpoints: Set<String> = [
+    private static let writeEndpoints: Set<String> = [
         "like/like", "like/dislike", "like/removelike", "feedback", "subscription/subscribe",
-        "subscription/unsubscribe", "playlist/get_add_to_playlist", "browse/edit_playlist", "playlist/create",
-        "playlist/delete", "account/account_menu", "account/accounts_list", "notification/get_notification_menu",
-        "stats/watchtime",
+        "subscription/unsubscribe", "browse/edit_playlist", "playlist/create", "playlist/delete",
+    ]
+
+    private static let authEndpoints: Set<String> = [
+        "playlist/get_add_to_playlist", "account/account_menu", "account/accounts_list",
+        "notification/get_notification_menu", "stats/watchtime",
     ]
 
     private static let authBrowseIds: Set<String> = [
@@ -34,7 +33,7 @@ final class YTMusicTransport {
         "FEmusic_library_corpus_track_artists", "FEmusic_library_songs", "FEmusic_recently_played", "FEmusic_offline",
         "FEmusic_library_privately_owned_landing", "FEmusic_library_privately_owned_tracks",
         "FEmusic_library_privately_owned_albums", "FEmusic_library_privately_owned_artists",
-        LikedMusicPlaylist.browseID, Playlist.uploadedSongsBrowseID,
+        PlaylistID.likedMusic.browseID,
     ]
 
     private static var baseHeaders: [String: String] {
@@ -42,11 +41,8 @@ final class YTMusicTransport {
     }
 
     let cache: APICache
-    var brandIdProvider: (() -> String?)?
-    var accountScopeProvider: (() -> String?)?
-    var accountVerified: () -> Bool = { false }
-    var adSupportedAccounts: Set<PlaybackAccount> = []
-    private let authService: AuthService
+    var adSupportedAccounts: Set<Principal> = []
+    let authService: AuthService
     private let webKitManager: WebKitManager
     private let session: URLSession
     private let apiKeyResolver: YTMusicAPIKeyResolver
@@ -74,8 +70,12 @@ final class YTMusicTransport {
         allowGuest: Bool = false
     ) async throws -> JSON {
         let requestedAt = ContinuousClock.now
-        let required = requiresAuth || Self.requiresAuth(endpoint, body)
-        let credentials = try await self.credentials(required: required, allowGuest: allowGuest)
+        let writes = Self.writeEndpoints.contains(endpoint)
+        let writer = writes ? try self.authService.requireChannel() : nil
+        let required = requiresAuth || writes || Self.requiresAuth(endpoint, body)
+        var credentials = try await self.credentials(required: required, allowGuest: allowGuest)
+        credentials.boundTo = writer
+        try self.validate(credentials)
         var fullBody = body.object
         fullBody["context"] = self.context(authenticated: credentials.identity != nil)
         let scope = self.cacheScope(authenticated: credentials.identity != nil)
@@ -92,16 +92,16 @@ final class YTMusicTransport {
         return json
     }
 
-    var playbackAccount: PlaybackAccount? {
-        guard self.authService.hasPersonalAccount, self.accountVerified() else { return nil }
-        return PlaybackAccount(identity: self.authService.accountIdentityGeneration, scope: self.cacheScope(authenticated: true))
+    var playbackAccount: Principal? {
+        self.authService.verifiedPrincipal
     }
 
-    func player(videoID: String, account: PlaybackAccount, signatureTimestamp: Int) async throws -> JSON {
+    func player(videoID: String, account: Principal, signatureTimestamp: Int) async throws -> JSON {
         try Task.checkCancellation()
         guard self.playbackAccount == account else { throw CancellationError() }
+        let identity = self.authService.accountIdentityGeneration
         let headers = try await self.authHeaders()
-        let credentials = Credentials(headers: headers, identity: account.identity, allowGuest: false)
+        let credentials = Credentials(headers: headers, identity: identity, allowGuest: false)
         let body: JSON = [
             "videoId": .string(videoID), "context": self.context(authenticated: true),
             "playbackContext": ["contentPlaybackContext": ["signatureTimestamp": .number(Double(signatureTimestamp))]],
@@ -109,7 +109,7 @@ final class YTMusicTransport {
         return try await self.perform("player", body: body, credentials: credentials, playbackAccount: account)
     }
 
-    func ping(_ url: URL, account: PlaybackAccount) async throws {
+    func ping(_ url: URL, account: Principal) async throws {
         guard self.playbackAccount == account else { throw CancellationError() }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 6)
         request.allHTTPHeaderFields = try await self.authHeaders()
@@ -123,11 +123,7 @@ final class YTMusicTransport {
     }
 
     func cacheScope(authenticated: Bool) -> String {
-        guard authenticated else { return "guest" }
-        if let scope = self.accountScopeProvider?(), !scope.isEmpty {
-            return scope
-        }
-        return self.brandIdProvider?()?.nonEmpty ?? "primary"
+        authenticated ? self.authService.principal.scopeID : Principal.nobody.scopeID
     }
 
     private static func requiresAuth(_ endpoint: String, _ body: JSON) -> Bool {
@@ -135,12 +131,18 @@ final class YTMusicTransport {
             return true
         }
         guard endpoint == "browse", let browseId = body["browseId"].string else { return false }
-        return Self.authBrowseIds.contains(browseId) || browseId.hasPrefix("MPLAUC")
+        return Self.authBrowseIds.contains(browseId)
     }
 
     private func canAuthenticate(allowGuest: Bool) -> Bool {
-        self.authService.hasPersonalAccount
-            || (allowGuest && self.authService.state.isLoggedIn && self.authService.isGuestModeEnabled)
+        allowGuest ? self.authService.isSignedIn : self.authService.hasPersonalAccount
+    }
+
+    private func validate(_ credentials: Credentials) throws {
+        try self.validate(credentials.identity, allowGuest: credentials.allowGuest)
+        if let principal = credentials.boundTo, principal != self.authService.principal {
+            throw CancellationError()
+        }
     }
 
     private func validate(_ identity: UInt64?, allowGuest: Bool) throws {
@@ -184,7 +186,7 @@ final class YTMusicTransport {
 
     private func context(authenticated: Bool) -> JSON {
         var user: [String: JSON] = ["lockedSafetyMode": false]
-        if authenticated, let brandId = self.brandIdProvider?() {
+        if authenticated, let brandId = self.authService.channelSelection.channel?.brandID {
             user["onBehalfOfUser"] = .string(brandId)
         }
         let client: JSON = [
@@ -205,9 +207,9 @@ final class YTMusicTransport {
         return ["client": client, "user": .object(user)]
     }
 
-    private func perform(_ endpoint: String, body: JSON, credentials: Credentials, playbackAccount: PlaybackAccount? = nil) async throws -> JSON {
+    private func perform(_ endpoint: String, body: JSON, credentials: Credentials, playbackAccount: Principal? = nil) async throws -> JSON {
         func validateRequest() throws {
-            try self.validate(credentials.identity, allowGuest: credentials.allowGuest)
+            try self.validate(credentials)
             if let playbackAccount {
                 try Task.checkCancellation()
                 guard self.playbackAccount == playbackAccount else { throw CancellationError() }

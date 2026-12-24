@@ -4,28 +4,32 @@ struct YouTubeWatchCommentsSection: View {
     let comments: YouTubeCommentsModel
     let videoDuration: TimeInterval?
     let hasPersonalAccount: Bool
-    let replyAuthor: (name: String, avatarURL: URL?)?
+    let author: YouTubeCommentAuthor
+
+    private var visibleComments: [YouTubeComment] {
+        self.comments.postedComments + self.comments.comments
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Comments", comment: "Comments section header")
                 .font(.title3.bold())
 
-            YouTubeWatchCommentComposer(comments: self.comments, hasPersonalAccount: self.hasPersonalAccount)
+            YouTubeWatchCommentComposer(comments: self.comments, author: self.author, hasPersonalAccount: self.hasPersonalAccount)
 
-            if self.comments.comments.isEmpty, !self.comments.isLoading {
+            if self.visibleComments.isEmpty, !self.comments.isLoading {
                 Text("No comments yet.", comment: "Empty comments section")
                     .font(.callout)
                     .foregroundStyle(.artworkSecondary)
             } else {
                 LazyVStack(alignment: .leading, spacing: 16) {
-                    ForEach(self.comments.comments) { comment in
+                    ForEach(self.visibleComments) { comment in
                         YouTubeCommentThread(
                             comment: comment,
                             comments: self.comments,
                             videoDuration: self.videoDuration,
                             allowsActions: self.hasPersonalAccount,
-                            replyAuthor: self.replyAuthor
+                            author: self.author
                         )
                     }
                 }

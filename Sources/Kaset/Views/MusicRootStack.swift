@@ -1,28 +1,26 @@
 import SwiftUI
 
 struct MusicRootStack<Content: View>: View {
-    let item: NavigationItem
     let title: String
     let client: any YTMusicClientProtocol
+    @Binding var path: NavigationPath
     @ViewBuilder let content: (_ navigate: @escaping ContextMenuNavigate) -> Content
-    @State private var navigationPath = NavigationPath()
 
     var body: some View {
-        NavigationStack(path: self.$navigationPath) {
-            self.content { self.navigationPath.append($0) }
+        NavigationStack(path: self.$path) {
+            self.content { self.path.append($0) }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .deepColorText()
                 .localizedNavigationTitle(self.title)
-                .navigationDestinations(client: self.client)
-                .playerBarMusicNavigation(path: self.$navigationPath)
+                .musicDestinations(client: self.client)
+                .playerBarMusicNavigation(path: self.$path)
         }
-        .playerBarMusicNavigation(path: self.$navigationPath)
+        .playerBarMusicNavigation(path: self.$path)
         .playerBarSafeArea {
             PlayerBar()
-                .playerBarMusicNavigation(path: self.$navigationPath)
+                .playerBarMusicNavigation(path: self.$path)
         }
-        .popsNavigationStackOnSidebarReselect(path: self.$navigationPath, for: self.item)
-        .navigationSwipeBack(path: self.$navigationPath)
+        .navigationSwipeBack(path: self.$path)
     }
 }
 
@@ -43,6 +41,33 @@ struct FeedStateView<Loading: View, Content: View>: View {
             case .loaded, .loadingMore: self.content()
             case let .error(error): ErrorView(error: error, retryAction: self.retry)
             }
+        }
+    }
+}
+
+struct LoadableView<Value, Content: View>: View {
+    private let value: Loadable<Value>
+    private let loading: String
+    private let retry: @MainActor () async -> Void
+    private let content: (Value) -> Content
+
+    init(
+        _ value: Loadable<Value>,
+        loading: String,
+        retry: @escaping @MainActor () async -> Void,
+        @ViewBuilder content: @escaping (Value) -> Content
+    ) {
+        self.value = value
+        self.loading = loading
+        self.retry = retry
+        self.content = content
+    }
+
+    var body: some View {
+        switch self.value {
+        case .idle, .loading: LoadingView(self.loading)
+        case let .loaded(value), let .loadingMore(value): self.content(value)
+        case let .failed(error): ErrorView(error: error) { Task { await self.retry() } }
         }
     }
 }

@@ -9,7 +9,7 @@ struct YouTubePlayerBarRatingButton: View {
         PlayerBarIconButton(
             action: {
                 Task {
-                    await self.toggle()
+                    await self.youtubePlayer.options.toggleRating(self.rating)
                 }
             },
             isSelected: self.isSelected,
@@ -36,13 +36,5 @@ struct YouTubePlayerBarRatingButton: View {
     private var systemImage: String {
         let base = self.rating == .like ? "hand.thumbsup" : "hand.thumbsdown"
         return self.isSelected ? "\(base).fill" : base
-    }
-
-    private func toggle() async {
-        if self.rating == .like {
-            await self.youtubePlayer.options.toggleLike()
-        } else {
-            await self.youtubePlayer.options.toggleDislike()
-        }
     }
 }

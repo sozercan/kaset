@@ -2,20 +2,16 @@
 enum YouTubeWatchPlaybackLifecycle {
     static func openLink(
         _ request: YouTubePlayerService.WatchRequest,
-        player: YouTubePlayerService,
-        usesCookieFreeDataStore: Bool
+        player: YouTubePlayerService
     ) {
-        guard let current = player.currentVideo, current.videoId == request.video.videoId else {
-            if let startAt = request.startAt {
-                player.play(video: request.video, usesCookieFreeDataStore: usesCookieFreeDataStore, startAt: startAt)
-            }
+        guard let current = player.currentVideo, current.videoId == request.videoId else {
+            player.play(video: .init(videoId: request.videoId), startAt: request.startAt)
             return
         }
+        player.popIn()
         if let startAt = request.startAt {
             if player.isShowingAd || player.isPlaybackLoading {
-                let data = WatchNextData(related: player.upNext, chapters: player.options.chapters)
-                player.play(video: current, usesCookieFreeDataStore: usesCookieFreeDataStore, startAt: startAt)
-                self.synchronizeLoadedData(videoId: current.videoId, player: player, data: data)
+                player.play(video: current, startAt: startAt)
                 return
             }
             player.seek(to: startAt)
@@ -27,35 +23,27 @@ enum YouTubeWatchPlaybackLifecycle {
     }
 
     static func presentSurface(
-        video: YouTubeVideo,
+        video: YouTubePlayingVideo,
         player: YouTubePlayerService,
-        usesCookieFreeDataStore: Bool,
         startAt: Double? = nil,
-        data: WatchNextData
+        data: WatchNextData?
     ) {
-        if player.currentVideo?.videoId == video.videoId {
-            if player.surfaceLocation == .floating {
-                player.dockInline()
-            }
-        } else {
-            player.play(
-                video: video,
-                usesCookieFreeDataStore: usesCookieFreeDataStore,
-                startAt: startAt
-            )
+        player.pageDidAppear(.watch(video))
+        if player.currentVideo?.videoId != video.videoId {
+            player.play(video: video, startAt: startAt)
         }
-        player.setUpNext(data.related)
-        player.options.setChapters(data.chapters)
-        player.activeInlineVideo = video
+        self.synchronizeLoadedData(videoId: video.videoId, player: player, data: data)
     }
 
     static func synchronizeLoadedData(
         videoId: String,
         player: YouTubePlayerService,
-        data: WatchNextData
+        data: WatchNextData?
     ) {
-        guard player.currentVideo?.videoId == videoId else { return }
+        guard let data, player.currentVideo?.videoId == videoId else { return }
+        player.playback.learn(from: data)
         player.setUpNext(data.related)
+        player.options.learnRating(data.rating)
         player.options.setChapters(data.chapters)
     }
 }

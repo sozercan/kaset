@@ -29,13 +29,6 @@ struct SearchResponse {
         }
     }
 
-    var audiobooks: [Album] {
-        self.items.compactMap { item in
-            guard case let .audiobook(audiobook) = item else { return nil }
-            return audiobook
-        }
-    }
-
     var artists: [Artist] {
         self.items.compactMap { item in
             guard case let .artist(artist) = item else { return nil }
@@ -91,7 +84,6 @@ enum SearchResultItem: Identifiable, Hashable {
     case song(Song)
     case video(Song)
     case album(Album)
-    case audiobook(Album)
     case artist(Artist)
     case profile(Artist)
     case playlist(Playlist)
@@ -106,8 +98,6 @@ enum SearchResultItem: Identifiable, Hashable {
             "video-\(video.id)"
         case let .album(album):
             "album-\(album.id)"
-        case let .audiobook(audiobook):
-            "audiobook-\(audiobook.id)"
         case let .artist(artist):
             "artist-\(artist.id)"
         case let .profile(profile):
@@ -127,12 +117,12 @@ enum SearchResultItem: Identifiable, Hashable {
             "video:\(song.videoId)"
         case let .podcastEpisode(episode):
             "video:\(episode.id)"
-        case let .album(album), let .audiobook(album):
+        case let .album(album):
             "album:\(album.id)"
         case let .artist(artist), let .profile(artist):
             "artist:\(artist.id)"
         case let .playlist(playlist):
-            "playlist:\(LibraryContentIdentity.playlistKey(for: playlist))"
+            "playlist:\(playlist.id)"
         case let .podcastShow(show):
             "podcast:\(show.id)"
         }
@@ -141,13 +131,13 @@ enum SearchResultItem: Identifiable, Hashable {
     var title: String {
         switch self {
         case let .song(song), let .video(song):
-            song.title
-        case let .album(album), let .audiobook(album):
-            album.title
+            song.displayTitle
+        case let .album(album):
+            album.displayTitle
         case let .artist(artist), let .profile(artist):
             artist.name
         case let .playlist(playlist):
-            playlist.title
+            playlist.displayTitle
         case let .podcastShow(show):
             show.title
         case let .podcastEpisode(episode):
@@ -160,17 +150,13 @@ enum SearchResultItem: Identifiable, Hashable {
         case let .song(song), let .video(song):
             let display = song.artistsDisplay
             return display.isEmpty ? nil : display
-        case let .album(album), let .audiobook(album):
+        case let .album(album):
             let display = album.artistsDisplay
             return display.isEmpty ? nil : display
         case let .artist(artist), let .profile(artist):
             return artist.subtitle
         case let .playlist(playlist):
-            guard let authorName = playlist.author?.name else { return nil }
-            let stripped = authorName
-                .replacingOccurrences(of: "Playlist • ", with: "")
-                .trimmingCharacters(in: .whitespaces)
-            return stripped.isEmpty ? nil : stripped
+            return playlist.author?.name
         case let .podcastShow(show):
             return show.author
         case let .podcastEpisode(episode):
@@ -185,7 +171,7 @@ enum SearchResultItem: Identifiable, Hashable {
         switch self {
         case let .song(song), let .video(song):
             song.thumbnailURL
-        case let .album(album), let .audiobook(album):
+        case let .album(album):
             album.thumbnailURL
         case let .artist(artist), let .profile(artist):
             artist.thumbnailURL
@@ -204,10 +190,8 @@ enum SearchResultItem: Identifiable, Hashable {
             String(localized: "Song")
         case .video:
             String(localized: "Video")
-        case .album:
-            String(localized: "Album")
-        case .audiobook:
-            String(localized: "Audiobook")
+        case let .album(album):
+            album.kindLabel
         case .artist:
             String(localized: "Artist")
         case .profile:

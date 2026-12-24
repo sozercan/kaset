@@ -1,18 +1,18 @@
 import Foundation
 
 package enum YouTubeAskRequestBuilder {
-    package static func makePanelBootstrapBody(command: YouTubeAskOpaqueCommand) -> Data {
+    package static func makePanelBootstrapBody(command: YouTubeAskContinuationCommand) -> Data {
         self.encode(Body(continuation: command.continuation, formData: nil))
     }
 
-    package static func makeDirectChipBody(command: YouTubeAskOpaqueCommand, clientMessageID: String) throws -> Data {
+    package static func makeDirectChipBody(command: YouTubeAskContinuationCommand, clientMessageID: String) throws -> Data {
         try self.validate(clientMessageID: clientMessageID)
         let composer = Composer(clientMessageId: clientMessageID, playerOffsetMs: nil, userInputText: nil)
         return Self.encode(Body(continuation: command.continuation, formData: FormData(inputComposerFormData: composer)))
     }
 
     package static func makeFreeTextBody(
-        command: YouTubeAskOpaqueCommand,
+        command: YouTubeAskFreeTextCommand,
         clientMessageID: String,
         userInputText: String,
         playerOffsetMilliseconds: Int64
@@ -23,7 +23,6 @@ package enum YouTubeAskRequestBuilder {
               input.count <= YouTubeAskLimits.maximumUserInputCharacters,
               input.utf8.count <= YouTubeAskLimits.maximumUserInputBytes
         else { throw YouTubeAskCoreError.invalidUserInput }
-        guard command.clickTrackingParams != nil else { throw YouTubeAskCoreError.missingFreeTextCommandContext }
         let composer = Composer(
             clientMessageId: clientMessageID,
             playerOffsetMs: String(max(0, playerOffsetMilliseconds)),
@@ -34,11 +33,8 @@ package enum YouTubeAskRequestBuilder {
         return data
     }
 
-    package static func makeFreeTextClickTrackingContext(command: YouTubeAskOpaqueCommand) throws -> Data {
-        guard let clickTrackingParams = command.clickTrackingParams else {
-            throw YouTubeAskCoreError.missingFreeTextCommandContext
-        }
-        return Self.encode(["clickTracking": ["clickTrackingParams": clickTrackingParams]])
+    package static func makeFreeTextClickTrackingContext(command: YouTubeAskFreeTextCommand) -> Data {
+        self.encode(["clickTracking": ["clickTrackingParams": command.clickTrackingParams]])
     }
 
     package static func validateRequestBodySize(_ data: Data) throws {

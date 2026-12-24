@@ -29,7 +29,7 @@ enum PlaybackAdDetectionHarness {
         let controller = MockYouTubeWatchPlaybackController()
         let player = YouTubePlayerService(playbackController: controller)
         defer { player.stop() }
-        player.play(video: MockYouTubeClient.makeVideo(videoId: "content"))
+        player.play(video: .init(MockYouTubeClient.makeVideo(videoId: "content")))
         player.playback.update(.init(
             isPlaying: true,
             progress: 12,
@@ -55,7 +55,7 @@ enum PlaybackAdDetectionHarness {
         player.seek(to: 20)
         let adSeeks = controller.log.filter { $0.hasPrefix("seek(") || $0.hasPrefix("recoverySeek(") }
         #expect(adSeeks.isEmpty)
-        player.reloadCurrentVideoForIdentitySwitch()
+        player.reloadForBrowserSession()
         let recoveryPositions = controller.loads.dropFirst().map(\.resumeAt)
         #expect(recoveryPositions == [12])
     }

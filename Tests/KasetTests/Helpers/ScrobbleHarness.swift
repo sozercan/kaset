@@ -49,11 +49,8 @@ final class ScrobbleHarness {
         self.coordinator.queue.pendingTracks.map(\.title)
     }
 
-    func start(_ song: Song, playerDuration: TimeInterval = 0, observe: Bool = true) {
-        self.player.currentTrack = song
-        if observe {
-            self.player.recordPlaybackStateObservation(videoId: song.videoId)
-        }
+    func start(_ song: Song, playerDuration: TimeInterval = 0) {
+        self.player.nowPlay(song)
         self.player.duration = playerDuration
         self.player.progress = 0
         self.player.state = .playing

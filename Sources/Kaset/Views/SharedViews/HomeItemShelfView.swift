@@ -7,7 +7,7 @@ final class HomeItemShelfView: NSView {
         var items: [HomeSectionItem] = []
         var isChart = false
         var accessibilityLabel = ""
-        var actions = HomeItemShelfActions(activate: { _ = $0 }, playPlaylist: { _ in nil }, contextMenu: nil)
+        var actions = HomeItemShelfActions(activate: { _ = $0 }, playPlaylist: { _ in nil }, contextMenu: { _ in nil })
         var environment = EnvironmentValues()
 
         var isRightToLeft: Bool {
@@ -169,7 +169,7 @@ final class HomeItemShelfView: NSView {
 
     private func configureCells() {
         let configuration = self.configuration
-        let allowsLikeActions = configuration.environment[AuthService.self]?.hasPersonalAccount == true
+        let allowsLikeActions = configuration.environment[AuthService.self]?.canWrite == true
         for (index, item) in configuration.items.enumerated() {
             let cell = self.cells[index]
             cell.configure(HomeItemCard(
@@ -180,8 +180,8 @@ final class HomeItemShelfView: NSView {
                 environment: configuration.environment
             ))
             cell.activateAction = { [weak self] in self?.activate(index) }
-            cell.menuProvider = configuration.actions.contextMenu.map { menu in
-                { NSHostingMenu(rootView: menu(item).environment(\.self, configuration.environment)) }
+            cell.menuProvider = {
+                configuration.actions.contextMenu(item).map { NSHostingMenu(rootView: $0.environment(\.self, configuration.environment)) }
             }
         }
         self.observeLikes(force: false)

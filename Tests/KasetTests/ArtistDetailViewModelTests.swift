@@ -56,7 +56,7 @@ extension LibraryMutationSerialTests {
             #expect(self.viewModel.loadingState == .loaded)
             #expect(self.viewModel.artistDetail != nil)
             #expect(self.viewModel.artistDetail?.songs.count == 10)
-            #expect(self.viewModel.artistDetail?.orderedSections.map(\.title) == ["Albums", "Featured on", "Playlists", "Similar artists"])
+            #expect(self.viewModel.artistDetail?.sections.map(\.title) == ["Albums", "Featured on", "Playlists", "Similar artists"])
         }
 
         @Test("Load error sets error state")
@@ -89,29 +89,6 @@ extension LibraryMutationSerialTests {
             #expect(self.viewModel.loadingState == .loaded)
         }
 
-        @Test("Load uses original artist info for unknown name")
-        func loadUsesOriginalArtistInfoForUnknownName() async {
-            let originalArtist = TestFixtures.makeArtist(
-                id: "UC-test-artist",
-                name: "Test Artist",
-                profileKind: .profile
-            )
-            let viewModel = ArtistDetailViewModel(
-                artist: originalArtist,
-                client: self.mockClient,
-                libraryViewModel: self.libraryViewModel
-            )
-
-            self.mockClient.artistDetails["UC-test-artist"] = Self.unknownArtistDetail()
-
-            await viewModel.load()
-
-            #expect(viewModel.artistDetail?.name == "Test Artist")
-            #expect(viewModel.artistDetail?.profileKind == .profile)
-            #expect(viewModel.artistDetail?.monthlyAudience == "2.59M")
-            #expect(viewModel.artistDetail?.orderedSections.map(\.title) == ["Singles & EPs", "Featured on", "Playlists on repeat", "Artists on repeat"])
-        }
-
         @Test("Refresh clears detail and reloads")
         func refreshClearsDetailAndReloads() async {
             let artistDetail = TestFixtures.makeArtistDetail(
@@ -139,7 +116,7 @@ extension LibraryMutationSerialTests {
             await self.viewModel.load()
         }
 
-        private func channelDetail(subscribed: Bool, artistId: String = "MPLAUC-channel-123") -> ArtistDetail {
+        private func channelDetail(subscribed: Bool, artistId: ChannelID = "MPLAUC-channel-123") -> ArtistDetail {
             ArtistDetail(
                 artist: TestFixtures.makeArtist(id: artistId, name: "Test Artist"),
                 description: nil,
@@ -248,40 +225,6 @@ extension LibraryMutationSerialTests {
             #expect(await self.viewModel.getAllSongs().count == 20)
             #expect(await self.viewModel.getAllSongs().count == 20)
             #expect(self.mockClient.getArtistSongsBrowseIds == ["artist-songs-browse-id"])
-        }
-
-        private static func unknownArtistDetail() -> ArtistDetail {
-            let unknownArtist = Artist(
-                id: "UC-test-artist",
-                name: "Unknown Artist",
-                thumbnailURL: nil,
-                profileKind: .unknown
-            )
-            return ArtistDetail(
-                artist: unknownArtist,
-                description: nil,
-                songs: TestFixtures.makeSongs(count: 3),
-                orderedSections: [
-                    ArtistDetailSection(
-                        title: "Singles & EPs",
-                        content: .albums([TestFixtures.makeAlbum(id: "MPRE-single", title: "Single")])
-                    ),
-                    ArtistDetailSection(
-                        title: "Featured on",
-                        content: .playlists([TestFixtures.makePlaylist(id: "VL-featured", title: "Featured Playlist")])
-                    ),
-                    ArtistDetailSection(
-                        title: "Playlists on repeat",
-                        content: .playlists([TestFixtures.makePlaylist(id: "VL-preserved", title: "Preserved Playlist")])
-                    ),
-                    ArtistDetailSection(
-                        title: "Artists on repeat",
-                        content: .artists([TestFixtures.makeArtist(id: "UC-similar", name: "Similar Artist")])
-                    ),
-                ],
-                thumbnailURL: nil,
-                monthlyAudience: "2.59M"
-            )
         }
     }
 }

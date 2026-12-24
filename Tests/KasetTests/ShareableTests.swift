@@ -10,14 +10,15 @@ struct ShareableTests {
         let playlist = Playlist(id: "PLtest123", title: "Playlist", description: nil, thumbnailURL: nil, trackCount: 5, author: nil)
         #expect(song.shareURL?.absoluteString == "https://music.youtube.com/watch?v=dQw4w9WgXcQ")
         #expect(playlist.shareURL?.absoluteString == "https://music.youtube.com/playlist?list=PLtest123")
+        #expect(TestFixtures.makePlaylist(id: "VLPLtest123").shareURL == playlist.shareURL)
     }
 
-    @Test("Only navigable album IDs share a browse URL", arguments: [
+    @Test("Albums share their page or audio playlist URL, and unrecognized IDs share nothing", arguments: [
         ("MPREb_test123", "https://music.youtube.com/browse/MPREb_test123"),
-        ("OLAK5uy_test456", "https://music.youtube.com/browse/OLAK5uy_test456"),
+        ("OLAK5uy_test456", "https://music.youtube.com/playlist?list=OLAK5uy_test456"),
         ("550e8400-e29b-41d4-a716-446655440000", nil),
     ])
-    func albumURL(id: String, expected: String?) {
+    func albumURL(id: AlbumID, expected: String?) {
         let album = Album(id: id, title: "Album", artists: [], thumbnailURL: nil, year: nil, trackCount: nil)
         #expect(album.shareURL?.absoluteString == expected)
     }
@@ -29,6 +30,6 @@ struct ShareableTests {
         ("some-other-id", nil),
     ])
     func artistURL(id: String, expected: String?) {
-        #expect(Artist(id: id, name: "Artist", thumbnailURL: nil).shareURL?.absoluteString == expected)
+        #expect(Artist(id: ChannelID(id), name: "Artist", thumbnailURL: nil).shareURL?.absoluteString == expected)
     }
 }

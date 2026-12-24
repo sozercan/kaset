@@ -7,8 +7,7 @@ final class ArtistDetailViewModel {
     static let previewSongCount = 5
 
     let client: any YTMusicClientProtocol
-    private(set) var loadingState: LoadingState = .idle
-    private(set) var artistDetail: ArtistDetail?
+    private(set) var detail = Loadable<ArtistDetail>.idle
     private(set) var isSubscribing = false
     private let artist: Artist
     private let libraryViewModel: LibraryViewModel?
@@ -18,6 +17,14 @@ final class ArtistDetailViewModel {
         self.artist = artist
         self.client = client
         self.libraryViewModel = libraryViewModel
+    }
+
+    var loadingState: LoadingState {
+        self.detail.state
+    }
+
+    var artistDetail: ArtistDetail? {
+        self.detail.value
     }
 
     var displayedSongs: [Song] {
@@ -31,19 +38,15 @@ final class ArtistDetailViewModel {
 
     func load() async {
         guard self.loadingState != .loading else { return }
-        self.loadingState = .loading
+        self.detail = .loading
         do {
-            self.artistDetail = try await self.merged(self.client.getArtist(id: self.artist.id))
-            self.loadingState = .loaded
-        } catch is CancellationError {
-            self.loadingState = .idle
+            self.detail = try await .loaded(self.client.getArtist(self.artist))
         } catch {
-            self.loadingState = .error(LoadingError(from: error))
+            self.detail = Loadable(failure: error)
         }
     }
 
     func refresh() async {
-        self.artistDetail = nil
         await self.load()
     }
 
@@ -67,7 +70,7 @@ final class ArtistDetailViewModel {
                     libraryViewModel: self.libraryViewModel
                 )
             }
-            self.artistDetail?.isSubscribed = !detail.isSubscribed
+            self.detail.update { $0.isSubscribed = !detail.isSubscribed }
         } catch {
             DiagnosticsLogger.api.error("Failed to toggle subscription: \(error.localizedDescription)")
         }
@@ -83,24 +86,5 @@ final class ArtistDetailViewModel {
         }
         self.allSongs = songs
         return songs
-    }
-
-    private func merged(_ detail: ArtistDetail) -> ArtistDetail {
-        let name = detail.name == "Unknown Artist" && self.artist.name != "Unknown Artist" ? self.artist.name : detail.artist.name
-        let thumbnailURL = detail.thumbnailURL ?? self.artist.thumbnailURL
-        let profileKind = detail.profileKind == .unknown ? self.artist.profileKind : detail.profileKind
-        guard name != detail.artist.name || thumbnailURL != detail.thumbnailURL || profileKind != detail.profileKind else {
-            return detail
-        }
-        var detail = detail
-        detail.artist = Artist(
-            id: detail.artist.id,
-            name: name,
-            thumbnailURL: thumbnailURL,
-            subtitle: detail.artist.subtitle ?? self.artist.subtitle,
-            profileKind: profileKind
-        )
-        detail.thumbnailURL = thumbnailURL
-        return detail
     }
 }

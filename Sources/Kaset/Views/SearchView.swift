@@ -3,17 +3,19 @@ import SwiftUI
 struct SearchView: View {
     @State private var viewModel: SearchViewModel
     @Binding var focusTrigger: Bool
+    @Binding var path: NavigationPath
     @Environment(PlayerService.self) private var playerService
     @FocusState private var isSearchFieldFocused: Bool
     @State private var networkMonitor = NetworkMonitor.shared
 
-    init(viewModel: SearchViewModel, focusTrigger: Binding<Bool> = .constant(false)) {
+    init(viewModel: SearchViewModel, focusTrigger: Binding<Bool>, path: Binding<NavigationPath>) {
         self._viewModel = State(initialValue: viewModel)
         self._focusTrigger = focusTrigger
+        self._path = path
     }
 
     var body: some View {
-        MusicRootStack(item: .search, title: "Search", client: self.viewModel.client) { navigate in
+        MusicRootStack(title: "Search", client: self.viewModel.client, path: self.$path) { navigate in
             VStack(spacing: 0) {
                 SearchBar(viewModel: self.viewModel, isFocused: self.$isSearchFieldFocused)
                     .zIndex(1)
@@ -118,13 +120,13 @@ struct SearchView: View {
         case let .song(song), let .video(song):
             Task { await self.playerService.playWithRadio(song: song) }
         case let .artist(artist), let .profile(artist):
-            navigate(artist)
-        case let .album(album), let .audiobook(album):
-            navigate(album.detailPlaylist())
+            navigate(.artist(artist))
+        case let .album(album):
+            navigate(.album(album))
         case let .playlist(playlist):
-            navigate(playlist)
+            navigate(.playlist(playlist))
         case let .podcastShow(show):
-            navigate(show)
+            navigate(.podcast(show))
         case let .podcastEpisode(episode):
             Task { await self.playerService.play(song: episode.playbackSong) }
         }

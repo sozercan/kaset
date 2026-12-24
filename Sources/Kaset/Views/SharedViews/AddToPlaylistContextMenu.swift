@@ -21,7 +21,7 @@ struct AddToPlaylistContextMenu: View {
     @State private var isCreatingPlaylist = false
 
     var body: some View {
-        if self.authService.hasPersonalAccount {
+        if self.authService.canWrite {
             Menu {
                 Group {
                     self.options
@@ -106,10 +106,10 @@ struct AddToPlaylistContextMenu: View {
 
     private func createPlaylist() {
         guard !self.isCreatingPlaylist else { return }
-        let owner = self.playerService.library.accountMutationOwner
-        let isValid = { self.playerService.acceptsAccountMutationOwner(owner) }
+        let owner = self.playerService.library.principal
+        let isValid = { self.playerService.library.principal == owner }
         SongActionsHelper.presentCreatePlaylistDialog(
-            informativeText: "Create a private playlist and add \"\(self.song.title)\" to it.",
+            informativeText: "Create a private playlist and add \"\(self.song.displayTitle)\" to it.",
             request: SongActionsHelper.PlaylistCreationRequest(
                 client: self.client,
                 videoIds: [self.song.videoId],

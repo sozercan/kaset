@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct YouTubePlayerBarArtwork: View {
-    let video: YouTubeVideo?
+    let video: YouTubePlayingVideo?
 
     var body: some View {
         PlayerBarArtworkView(

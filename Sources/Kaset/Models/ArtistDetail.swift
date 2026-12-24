@@ -1,27 +1,27 @@
 import Foundation
 
-enum ArtistDetailSectionContent: Hashable {
-    case albums([Album])
-    case playlists([Playlist])
-    case artists([Artist])
-}
-
 struct ArtistDetailSection: Identifiable, Hashable {
+    enum Content: Hashable {
+        case albums([Album])
+        case playlists([Playlist])
+        case artists([Artist])
+        case episodes([ArtistEpisode])
+        case podcasts([PodcastShow])
+    }
+
     let title: String
-    let content: ArtistDetailSectionContent
+    let content: Content
+    var more: MusicDestination?
 
     var id: String {
-        switch self.content {
-        case let .albums(albums):
-            let firstID = albums.first?.id ?? "empty"
-            return "albums:\(self.title):\(firstID)"
-        case let .playlists(playlists):
-            let firstID = playlists.first?.id ?? "empty"
-            return "playlists:\(self.title):\(firstID)"
-        case let .artists(artists):
-            let firstID = artists.first?.id ?? "empty"
-            return "artists:\(self.title):\(firstID)"
+        let (kind, firstID) = switch self.content {
+        case let .albums(albums): ("albums", albums.first?.id.rawValue)
+        case let .playlists(playlists): ("playlists", playlists.first?.id.rawValue)
+        case let .artists(artists): ("artists", artists.first?.id.rawValue)
+        case let .episodes(episodes): ("episodes", episodes.first?.id)
+        case let .podcasts(shows): ("podcasts", shows.first?.id)
         }
+        return "\(kind):\(self.title):\(firstID ?? "empty")"
     }
 }
 
@@ -30,16 +30,9 @@ struct ArtistDetail {
     let description: String?
     var songs: [Song]
     let songsSectionTitle: String?
-    let orderedSections: [ArtistDetailSection]
-    let albums: [Album]
-    let singles: [Album]
-    let episodes: [ArtistEpisode]
-    let playlistsByArtist: [Playlist]
-    let relatedArtists: [Artist]
-    let podcasts: [PodcastShow]
-    let moreEndpoints: [ArtistShelfKind: ShelfMoreEndpoint]
+    let sections: [ArtistDetailSection]
     var thumbnailURL: URL?
-    let channelId: String?
+    let channelId: ChannelID?
     var isSubscribed: Bool
     let subscriberCount: String?
     let subscribedButtonText: String?
@@ -48,10 +41,10 @@ struct ArtistDetail {
     let hasMoreSongs: Bool
     let songsBrowseId: String?
     let songsParams: String?
-    let mixPlaylistId: String?
+    let mixPlaylistId: PlaylistID?
     let mixVideoId: String?
 
-    var id: String {
+    var id: ChannelID {
         self.artist.id
     }
 
@@ -68,16 +61,9 @@ struct ArtistDetail {
         description: String?,
         songs: [Song],
         songsSectionTitle: String? = nil,
-        orderedSections: [ArtistDetailSection] = [],
-        albums: [Album] = [],
-        singles: [Album] = [],
-        episodes: [ArtistEpisode] = [],
-        playlistsByArtist: [Playlist] = [],
-        relatedArtists: [Artist] = [],
-        podcasts: [PodcastShow] = [],
-        moreEndpoints: [ArtistShelfKind: ShelfMoreEndpoint] = [:],
+        sections: [ArtistDetailSection] = [],
         thumbnailURL: URL?,
-        channelId: String? = nil,
+        channelId: ChannelID? = nil,
         isSubscribed: Bool = false,
         subscriberCount: String? = nil,
         subscribedButtonText: String? = nil,
@@ -86,21 +72,14 @@ struct ArtistDetail {
         hasMoreSongs: Bool = false,
         songsBrowseId: String? = nil,
         songsParams: String? = nil,
-        mixPlaylistId: String? = nil,
+        mixPlaylistId: PlaylistID? = nil,
         mixVideoId: String? = nil
     ) {
         self.artist = artist
         self.description = description
         self.songs = songs
         self.songsSectionTitle = songsSectionTitle
-        self.orderedSections = orderedSections
-        self.albums = albums
-        self.singles = singles
-        self.episodes = episodes
-        self.playlistsByArtist = playlistsByArtist
-        self.relatedArtists = relatedArtists
-        self.podcasts = podcasts
-        self.moreEndpoints = moreEndpoints
+        self.sections = sections
         self.thumbnailURL = thumbnailURL
         self.channelId = channelId
         self.isSubscribed = isSubscribed

@@ -32,10 +32,6 @@ enum SongActionsHelper {
         )
     }
 
-    static func canQuickPlayPlaylist(_ playlist: Playlist) -> Bool {
-        playlist.resolvedMoodCategoryEndpoint == nil
-    }
-
     static func playPlaylist(_ playlist: Playlist, client: any YTMusicClientProtocol, playerService: PlayerService) {
         PlaylistPlaybackActions.playPlaylist(playlist, client: client, playerService: playerService)
     }
@@ -70,7 +66,7 @@ enum SongActionsHelper {
 
     static func subscribeToArtist(
         _ artist: Artist,
-        channelId: String,
+        channelId: ChannelID,
         client: any YTMusicClientProtocol,
         libraryViewModel _: LibraryViewModel?
     ) async throws {
@@ -79,7 +75,7 @@ enum SongActionsHelper {
 
     static func unsubscribeFromArtist(
         _ artist: Artist,
-        channelId: String,
+        channelId: ChannelID,
         client: any YTMusicClientProtocol,
         libraryViewModel _: LibraryViewModel?
     ) async throws {
@@ -101,15 +97,15 @@ enum SongActionsHelper {
         playerService: PlayerService,
         onConfirm: (() -> Void)? = nil
     ) {
-        let owner = playerService.library.accountMutationOwner
+        let owner = playerService.library.principal
         let alert = Self.warning(
-            "Delete “\(playlist.title)”?",
+            "Delete “\(playlist.displayTitle)”?",
             "This permanently deletes the playlist from YouTube Music. You can only delete playlists you created."
         )
         alert.buttons.first?.title = "Delete Playlist"
         alert.addButton(withTitle: "Cancel")
         Self.present(alert) { response in
-            guard response == .alertFirstButtonReturn, playerService.acceptsAccountMutationOwner(owner) else { return }
+            guard response == .alertFirstButtonReturn, playerService.library.principal == owner else { return }
             onConfirm?()
             Task {
                 do {

@@ -11,14 +11,8 @@ struct ArtistDetailView: View {
     }
 
     var body: some View {
-        FeedStateView(state: self.viewModel.loadingState, requiresConnection: false, retry: self.reload) {
-            LoadingView(String(localized: "Loading artist..."))
-        } content: {
-            if let detail = self.viewModel.artistDetail {
-                self.content(detail)
-            } else {
-                ErrorView(title: String(localized: "Unable to load artist"), message: String(localized: "Artist not found"), retryAction: self.reload)
-            }
+        LoadableView(self.viewModel.detail, loading: String(localized: "Loading artist..."), retry: self.viewModel.load) { detail in
+            self.content(detail)
         }
         .accentBackground(
             from: self.viewModel.artistDetail?.thumbnailURL?.highQualityThumbnailURL,
@@ -27,7 +21,7 @@ struct ArtistDetailView: View {
         .navigationTitle(self.artist.name)
         .toolbarBackgroundVisibility(.hidden, for: .automatic)
         .playerBarInset(hiddenOn: self.viewModel.loadingState)
-        .environment(\.playerBarCurrentArtistID, self.artist.id)
+        .environment(\.playerBarCurrentCreditID, self.artist.id.rawValue)
         .task {
             if self.viewModel.loadingState == .idle {
                 await self.viewModel.load()
@@ -36,10 +30,6 @@ struct ArtistDetailView: View {
         .refreshable {
             await self.viewModel.refresh()
         }
-    }
-
-    private func reload() {
-        Task { await self.viewModel.load() }
     }
 
     private func content(_ detail: ArtistDetail) -> some View {
@@ -53,19 +43,8 @@ struct ArtistDetailView: View {
                     }
                 }
                 .padding(.horizontal, DetailContentLayout.horizontalInset)
-                if !detail.episodes.isEmpty {
-                    self.episodesShelf(detail)
-                }
-                ForEach(detail.orderedSections) { section in
-                    self.section(section, detail: detail)
-                }
-                if !detail.podcasts.isEmpty {
-                    self.shelf(detail, title: "Podcasts", kind: .podcasts, items: detail.podcasts) { show in
-                        NavigationLink(value: show) {
-                            MediaCard(title: show.title, thumbnailURL: show.thumbnailURL, placeholder: "mic")
-                        }
-                        .contextMenu { PodcastShowContextMenu(show: show) }
-                    }
+                ForEach(detail.sections) { section in
+                    self.section(section)
                 }
             }
             .padding(.vertical, 24)
@@ -74,8 +53,44 @@ struct ArtistDetailView: View {
         .topFade(style: .contentMask)
     }
 
-    private func episodesShelf(_ detail: ArtistDetail) -> some View {
-        self.shelf(detail, title: "Latest episodes", kind: .episodes, items: detail.episodes) { episode in
+    @ViewBuilder
+    private func section(_ section: ArtistDetailSection) -> some View {
+        switch section.content {
+        case let .episodes(episodes):
+            self.episodesShelf(section, episodes: episodes)
+        case let .albums(albums):
+            self.shelf(section, items: albums) { album in
+                NavigationLink(value: MusicDestination.album(album)) {
+                    MediaCard(title: album.displayTitle, subtitle: album.year, thumbnailURL: album.thumbnailURL, placeholder: "square.stack")
+                }
+                .contextMenu { AlbumContextMenu(album: album, client: self.viewModel.client) }
+            }
+        case let .artists(artists):
+            self.shelf(section, items: artists) { artist in
+                NavigationLink(value: MusicDestination.artist(artist)) {
+                    MediaCard(title: artist.name, subtitle: artist.subtitle, thumbnailURL: artist.thumbnailURL, placeholder: "person.fill", isCircular: true)
+                }
+                .contextMenu { ArtistContextMenu(artist: artist) }
+            }
+        case let .playlists(playlists):
+            self.shelf(section, items: playlists) { playlist in
+                NavigationLink(value: MusicDestination.playlist(playlist)) {
+                    MediaCard(title: playlist.displayTitle, subtitle: Self.subtitle(for: playlist), thumbnailURL: playlist.thumbnailURL, placeholder: "music.note.list")
+                }
+                .contextMenu { PlaylistContextMenu(playlist: playlist, client: self.viewModel.client) }
+            }
+        case let .podcasts(shows):
+            self.shelf(section, items: shows) { show in
+                NavigationLink(value: MusicDestination.podcast(show)) {
+                    MediaCard(title: show.title, thumbnailURL: show.thumbnailURL, placeholder: "mic")
+                }
+                .contextMenu { PodcastShowContextMenu(show: show) }
+            }
+        }
+    }
+
+    private func episodesShelf(_ section: ArtistDetailSection, episodes: [ArtistEpisode]) -> some View {
+        self.shelf(section, items: episodes) { episode in
             Button {
                 let intent = self.playerService.beginMusicPlaybackIntent()
                 Task { await self.playerService.playEpisode(episode, intent: intent) }
@@ -92,42 +107,17 @@ struct ArtistDetailView: View {
         }
     }
 
-    @ViewBuilder
-    private func section(_ section: ArtistDetailSection, detail: ArtistDetail) -> some View {
-        switch section.content {
-        case let .albums(albums):
-            self.shelf(detail, title: section.title, kind: Self.albumShelfKind(for: section.title), items: albums) { album in
-                NavigationLink(value: album.detailPlaylist()) {
-                    MediaCard(title: album.title, subtitle: album.year, thumbnailURL: album.thumbnailURL, placeholder: "square.stack")
-                }
-                .contextMenu { AlbumContextMenu(album: album, client: self.viewModel.client) }
-            }
-        case let .artists(artists):
-            self.shelf(detail, title: section.title, kind: .relatedArtists, items: artists) { artist in
-                NavigationLink(value: artist) {
-                    MediaCard(title: artist.name, subtitle: artist.subtitle, thumbnailURL: artist.thumbnailURL, placeholder: "person.fill", isCircular: true)
-                }
-                .contextMenu { ArtistContextMenu(artist: artist) }
-            }
-        case let .playlists(playlists):
-            self.shelf(detail, title: section.title, kind: .playlistsByArtist, items: playlists) { playlist in
-                NavigationLink(value: playlist) {
-                    MediaCard(title: playlist.title, subtitle: Self.subtitle(for: playlist), thumbnailURL: playlist.thumbnailURL, placeholder: "music.note.list")
-                }
-                .contextMenu { PlaylistContextMenu(playlist: playlist, client: self.viewModel.client) }
-            }
-        }
-    }
-
     private func shelf<Item: Identifiable>(
-        _ detail: ArtistDetail,
-        title: String,
-        kind: ArtistShelfKind,
+        _ section: ArtistDetailSection,
         items: [Item],
         @ViewBuilder card: @escaping (Item) -> some View
     ) -> some View {
-        CarouselShelfSection(accessibilityLabel: String(localized: String.LocalizationValue(title)), items: items, contentInset: DetailContentLayout.horizontalInset) {
-            ArtistShelfHeader(title: title, artistName: detail.name, more: detail.moreEndpoints[kind])
+        CarouselShelfSection(
+            accessibilityLabel: String(localized: String.LocalizationValue(section.title)),
+            items: items,
+            contentInset: DetailContentLayout.horizontalInset
+        ) {
+            ArtistShelfHeader(title: section.title, more: section.more)
         } itemContent: { item in
             card(item).buttonStyle(.plain)
         }
@@ -138,10 +128,5 @@ struct ArtistDetailView: View {
             return author
         }
         return playlist.trackCount.map { $0 == 1 ? String(localized: "1 song") : String(localized: "\($0) songs") }
-    }
-
-    private static func albumShelfKind(for title: String) -> ArtistShelfKind {
-        let title = title.lowercased()
-        return title.contains("single") || title.contains(" ep") || title.hasPrefix("ep") ? .singles : .albums
     }
 }

@@ -33,7 +33,7 @@ struct AppIntentsPlaybackTests {
         defer { AppIntentsHarness.resetSingletonPlayer() }
         let client = MockYTMusicClient()
         let playlist = TestFixtures.makePlaylist(id: "VL-long", title: "Long")
-        client.playlistDetails[playlist.id] = PlaylistDetail(
+        client.playlistDetails[playlist.id] = TrackCollectionDetail(
             playlist: playlist,
             tracks: TestFixtures.makeSongs(count: 2),
             duration: nil
@@ -70,8 +70,8 @@ struct AppIntentsPlaybackTests {
     func unavailableAlbumIsReported() async {
         let client = MockYTMusicClient()
         let album = TestFixtures.makeAlbum(id: "MPREb_unavailable", title: "Unavailable")
-        client.playlistDetails[album.id] = PlaylistDetail(
-            playlist: TestFixtures.makePlaylist(id: album.id, title: album.title),
+        client.playlistDetails[PlaylistID(album.id.rawValue)] = TrackCollectionDetail(
+            album: album,
             tracks: [Song(id: "blocked", title: "Blocked", artists: [], videoId: "blocked", isPlayable: false)],
             duration: nil
         )
@@ -90,8 +90,8 @@ struct AppIntentsPlaybackTests {
         defer { AppIntentsHarness.resetSingletonPlayer() }
         let client = MockYTMusicClient()
         let album = TestFixtures.makeAlbum(id: "MPREb_partial", title: "Partial")
-        client.playlistDetails[album.id] = PlaylistDetail(
-            playlist: TestFixtures.makePlaylist(id: album.id, title: album.title),
+        client.playlistDetails[PlaylistID(album.id.rawValue)] = TrackCollectionDetail(
+            album: album,
             tracks: [
                 Song(id: "blocked", title: "Blocked", artists: [], videoId: "blocked", isPlayable: false),
                 TestFixtures.makeSong(id: "playable"),
@@ -145,18 +145,6 @@ struct AppIntentsPlaybackTests {
 
         #expect(environment.publishedLibraries == [.empty, library])
         #expect(bridge.library == library)
-    }
-
-    @Test("Only playable Library items are offered")
-    func libraryFiltersUnplayableItems() {
-        let uploads = TestFixtures.makePlaylist(id: Playlist.uploadedSongsBrowseID, title: "Uploads")
-        let playlist = TestFixtures.makePlaylist(id: "PL-mix", title: "Mix")
-        let album = TestFixtures.makeAlbum(id: "MPREb_album")
-        let inlineAlbum = TestFixtures.makeAlbum(id: UUID().uuidString)
-        let library = AppIntentsLibrary(playlists: [uploads, playlist], albums: [album, inlineAlbum])
-
-        #expect(library.playablePlaylists.map(\.id) == ["PL-mix"])
-        #expect(library.playableAlbums.map(\.id) == ["MPREb_album"])
     }
 
     @Test("Music intents reject playback and return empty searches when Music is disabled")

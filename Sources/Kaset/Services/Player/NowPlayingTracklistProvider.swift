@@ -25,9 +25,7 @@ final class NowPlayingTracklistProvider {
     }
 
     func update(track: Song?, duration: TimeInterval) {
-        let videoId = track?.videoId ?? ""
-        let normalized = videoId.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !normalized.isEmpty, normalized != "unknown" else {
+        guard let videoId = track?.videoId, !videoId.isEmpty else {
             self.reset(to: nil)
             return
         }

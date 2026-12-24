@@ -57,7 +57,7 @@ struct YouTubeChaptersSectionLayoutTests {
         let renderer = ImageRenderer(content: YouTubeChaptersSection(
             chapters: chapters,
             isActiveChapter: { _ in false },
-            canSeekToChapter: { _ in false },
+            canSeek: false,
             seekToChapter: { _ in Issue.record("Rendering must not seek") },
             initiallyExpanded: initiallyExpanded
         ))

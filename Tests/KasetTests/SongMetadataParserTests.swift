@@ -49,17 +49,18 @@ struct SongMetadataParserTests {
             Self.toggle(default: "LIKE", toggled: "INDIFFERENT"),
         ]
         let badges: JSON = [["musicInlineBadgeRenderer": ["icon": ["iconType": "MUSIC_EXPLICIT_BADGE"]]]]
-        let song = try SongMetadataParser.parse(Self.watchNext([Self.panel("v1", menu: menu, extra: ["badges": badges])]), videoId: "v1")
+        let details = try SongMetadataParser.parse(Self.watchNext([Self.panel("v1", menu: menu, extra: ["badges": badges])]), videoId: "v1")
+        let song = details.song
 
         #expect(song.title == "Song v1")
         #expect(song.artists.map(\.name) == ["Artist A", "Artist B"])
-        #expect(song.artists.first?.id == "UCa")
+        #expect(song.artists.first?.linkID == "UCa")
         #expect(song.duration == 3723)
         #expect(song.thumbnailURL?.absoluteString == "https://example.com/large.jpg")
         #expect(song.isExplicit == true)
-        #expect(song.libraryMembership == .saved)
-        #expect(song.feedbackTokens?.remove == "remove-token")
-        #expect(song.feedbackTokens?.add == nil)
+        #expect(details.library?.isSaved == true)
+        #expect(details.library?.tokens?.remove == "remove-token")
+        #expect(details.library?.tokens?.add == nil)
         #expect(throws: YTMusicError.self) { try SongMetadataParser.parse([:], videoId: "v1") }
     }
 
@@ -70,11 +71,17 @@ struct SongMetadataParserTests {
             "defaultServiceEndpoint": ["feedbackEndpoint": ["feedbackToken": "add-token"]],
             "toggledServiceEndpoint": ["feedbackEndpoint": ["feedbackToken": "remove-token"]],
         ]]
-        let song = try SongMetadataParser.parse(Self.watchNext([Self.panel("v1", menu: [toggle, Self.toggle(default: "LIKE", toggled: "INDIFFERENT")])]), videoId: "v1")
+        let details = try SongMetadataParser.parse(Self.watchNext([Self.panel("v1", menu: [toggle, Self.toggle(default: "LIKE", toggled: "INDIFFERENT")])]), videoId: "v1")
 
-        #expect(song.libraryMembership == .notSaved)
-        #expect(song.feedbackTokens?.add == "add-token")
-        #expect(song.feedbackTokens?.remove == "remove-token")
+        #expect(details.library?.isSaved == false)
+        #expect(details.library?.tokens?.add == "add-token")
+        #expect(details.library?.tokens?.remove == "remove-token")
+    }
+
+    @Test("A menu without a library item says nothing about the library")
+    func libraryUnknown() throws {
+        let menu = [Self.toggle(default: "LIKE", toggled: "INDIFFERENT")]
+        #expect(try SongMetadataParser.parse(Self.watchNext([Self.panel("v1", menu: menu)]), videoId: "v1").library == nil)
     }
 
     private static func typed(_ videoId: String, _ type: String) -> JSON {
@@ -95,22 +102,22 @@ struct SongMetadataParserTests {
     func videoCounterpart() throws {
         let atv = "MUSIC_VIDEO_TYPE_ATV"
         let omv = "MUSIC_VIDEO_TYPE_OMV"
-        let song = try SongMetadataParser.parse(Self.watchNext([Self.wrapper(Self.typed("audio", atv), counterpart: Self.typed("video", omv))]), videoId: "audio")
+        let song = try SongMetadataParser.parse(Self.watchNext([Self.wrapper(Self.typed("audio", atv), counterpart: Self.typed("video", omv))]), videoId: "audio").song
         #expect(song.musicVideoType == .atv)
         #expect(song.videoCounterpartId == "video")
         #expect(song.videoAvailability == .available)
         #expect(song.hasVideoContent)
 
-        let video = try SongMetadataParser.parse(Self.watchNext([Self.wrapper(Self.typed("video", omv), counterpart: Self.typed("audio", atv))]), videoId: "video")
+        let video = try SongMetadataParser.parse(Self.watchNext([Self.wrapper(Self.typed("video", omv), counterpart: Self.typed("audio", atv))]), videoId: "video").song
         #expect(video.videoCounterpartId == nil)
         #expect(video.videoAvailability == .available)
 
-        let audioOnly = try SongMetadataParser.parse(Self.watchNext([Self.wrapper(Self.typed("audio", atv), counterpart: Self.typed("other", atv))]), videoId: "audio")
+        let audioOnly = try SongMetadataParser.parse(Self.watchNext([Self.wrapper(Self.typed("audio", atv), counterpart: Self.typed("other", atv))]), videoId: "audio").song
         #expect(audioOnly.videoCounterpartId == nil)
         #expect(audioOnly.videoAvailability == .unavailable)
         #expect(!audioOnly.hasVideoContent)
 
-        let untyped = try SongMetadataParser.parse(Self.watchNext([Self.panel("v1")]), videoId: "v1")
+        let untyped = try SongMetadataParser.parse(Self.watchNext([Self.panel("v1")]), videoId: "v1").song
         #expect(untyped.videoAvailability == .unresolved)
     }
 
@@ -131,7 +138,7 @@ struct SongMetadataParserTests {
     @Test("Row-local like status prefers explicit buttons, then conclusive rating toggles for the same row")
     func likeStatus() {
         func status(_ menu: JSON, videoId: String = "v1") -> LikeStatus? {
-            MusicItemParser.panelSong(MusicItemParser.panelRenderer(Self.panel(videoId, extra: ["menu": ["menuRenderer": menu]])))?.likeStatus
+            SongMetadataParser.likes(["queueDatas": [["content": Self.panel(videoId, extra: ["menu": ["menuRenderer": menu]])]]])[videoId]
         }
         let likeButton: JSON = ["topLevelButtons": [["likeButtonRenderer": ["likeStatus": "DISLIKE"]]], "items": [Self.toggle(default: "INDIFFERENT", toggled: "LIKE")]]
 
@@ -144,7 +151,7 @@ struct SongMetadataParserTests {
         #expect(status([:]) == nil)
     }
 
-    @Test("Playlist queue tracks fall back to the short byline and the unknown artist")
+    @Test("Playlist queue tracks fall back to the short byline and otherwise have no artist")
     func queueTracks() {
         func data(_ panel: JSON) -> JSON {
             ["queueDatas": [["content": panel]]]
@@ -153,7 +160,7 @@ struct SongMetadataParserTests {
         let none: JSON = ["playlistPanelVideoRenderer": ["videoId": "v2"]]
 
         #expect(SongMetadataParser.queueTracks(data(Self.panel("v0"))).first?.artists.map(\.name) == ["Artist A", "Artist B"])
-        #expect(SongMetadataParser.queueTracks(data(short)).first?.artists.map(\.id) == ["UCshort"])
-        #expect(SongMetadataParser.queueTracks(data(none)).first?.artists.map(\.name) == ["Unknown Artist"])
+        #expect(SongMetadataParser.queueTracks(data(short)).first?.artists.map(\.linkID) == ["UCshort"])
+        #expect(SongMetadataParser.queueTracks(data(none)).first?.artists.isEmpty == true)
     }
 }

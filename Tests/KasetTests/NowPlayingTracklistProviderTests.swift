@@ -242,7 +242,6 @@ struct NowPlayingTracklistProviderTests {
         harness.confirm(duration: 240)
         await self.waitUntil(timeout: .milliseconds(150)) { mockYouTube.getWatchNextCallCount > 0 }
         #expect(mockYouTube.getWatchNextCallCount == 0)
-        #expect(harness.player.playbackStateVideoId == "short1")
 
         for progress in [0.0, 1800, 0, 1800] {
             harness.confirm(progress: progress, duration: 3600)
@@ -280,7 +279,7 @@ struct NowPlayingTracklistProviderTests {
         defer { source.tearDown() }
         let song = TestFixtures.makeSong(id: "mix1", duration: nil)
         source.player.playbackQueue = PlaybackQueue(songs: [song])
-        source.player.currentTrack = song
+        source.player.nowPlay(song)
         source.player.duration = 3600
         source.player.session.save()
 

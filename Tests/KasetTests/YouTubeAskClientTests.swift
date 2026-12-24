@@ -32,7 +32,7 @@ struct YouTubeAskClientTests {
         let client = harness.client
         let bootstrap = try #require(try await client.getWatchPage(videoId: "fixture-video").askBootstrap)
         let conversation = try await client.loadAskConversation(from: bootstrap)
-        let binding = YouTubeAskAccountBinding(scopeID: "fixture-primary-scope")
+        let binding = YouTubeAskFixtures.binding
 
         for value in [bootstrap as Any, conversation, binding] {
             #expect(String(describing: value).hasPrefix("<redacted"))
@@ -159,11 +159,13 @@ struct YouTubeAskClientTests {
         #expect(requests.values.count == 1)
     }
 
-    @Test("Ask is omitted when disabled or when the account scope is unresolved", arguments: [false, true])
+    @Test("Ask is omitted when disabled or when the channel is unresolved", arguments: [false, true])
     func omittedWithoutOptInOrScope(enabled: Bool) async throws {
         let harness = try await YouTubeAskFixtures.client([.data(YouTubeAskFixtures.eligibleNext)], enabled: enabled)
         let client = harness.client
-        client.askAccountBindingProvider = enabled ? nil : client.askAccountBindingProvider
+        if enabled {
+            harness.authService.publish(.unresolved)
+        }
         #expect(try await client.getWatchPage(videoId: "fixture-video").askBootstrap == nil)
     }
 

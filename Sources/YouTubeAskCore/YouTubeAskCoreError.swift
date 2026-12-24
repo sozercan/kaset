@@ -16,5 +16,4 @@ package enum YouTubeAskCoreError: Error, Equatable, Sendable {
     case invalidClientMessageID
     case invalidUserInput
     case requestTooLarge
-    case missingFreeTextCommandContext
 }

@@ -138,3 +138,11 @@
 "Low" = "Low";
 "Normal" = "Normal";
 "High" = "High";
+"Single" = "Single";
+"EP" = "EP";
+"Unknown Song" = "Unknown Song";
+"Unknown Album" = "Unknown Album";
+"Unknown Playlist" = "Unknown Playlist";
+"Featured" = "Featured";
+"Couldn't load your liked songs" = "Couldn't load your liked songs";
+"Shuffling your liked songs" = "Shuffling your liked songs";

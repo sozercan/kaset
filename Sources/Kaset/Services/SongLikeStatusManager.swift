@@ -29,14 +29,14 @@ final class SongLikeStatusManager {
         let id: UUID
         let song: Song
         var confirmed: LikeStatus?
-        let task: Task<LikeStatus, Never>
+        let tasks: [Task<LikeStatus, Never>]
     }
 
     static let shared = SongLikeStatusManager()
-    static let guestAccountID = "guest"
 
-    private(set) var activeAccountID = "primary"
+    private(set) var activeAccountID = Principal.nobody.scopeID
     private(set) var statuses: [String: LikeStatus] = [:]
+    private var libraryStates: [String: SongLibraryState] = [:]
     private(set) var lastLikeEvent: LikeStatusEvent?
     private(set) var lastLikeEventBatch: LikeStatusEventBatch?
     private var likedOverlay = OptimisticOverlay<Song> { [$0.videoId] }
@@ -52,11 +52,10 @@ final class SongLikeStatusManager {
         self.client = client
     }
 
-    func setActiveAccountID(_ accountID: String?) {
-        let resolved = accountID ?? "primary"
-        guard resolved != self.activeAccountID else { return }
+    func setActiveAccountID(_ accountID: String) {
+        guard accountID != self.activeAccountID else { return }
         self.clearCache()
-        self.activeAccountID = resolved
+        self.activeAccountID = accountID
     }
 
     func status(for videoId: String) -> LikeStatus? {
@@ -64,7 +63,19 @@ final class SongLikeStatusManager {
     }
 
     func status(for song: Song) -> LikeStatus? {
-        self.statuses[song.videoId] ?? song.likeStatus
+        self.statuses[song.videoId]
+    }
+
+    func library(for videoId: String) -> SongLibraryState? {
+        self.libraryStates[videoId]
+    }
+
+    func setLibrary(_ state: SongLibraryState, for videoId: String) {
+        self.libraryStates[videoId] = state
+    }
+
+    func fill(_ likes: [String: LikeStatus]) {
+        self.statuses.merge(likes) { known, _ in known }
     }
 
     func isLiked(_ song: Song) -> Bool {
@@ -89,23 +100,19 @@ final class SongLikeStatusManager {
         _ song: Song,
         status: LikeStatus,
         accountID: String? = nil,
-        client overrideClient: (any YTMusicClientProtocol)? = nil,
-        visibleBaseline: LikeStatus? = nil
+        client overrideClient: (any YTMusicClientProtocol)? = nil
     ) -> Task<LikeStatus, Never> {
         let videoId = song.videoId
         guard accountID.map({ $0 == self.activeAccountID }) ?? true, let client = overrideClient ?? self.client else {
             let current = self.status(for: song) ?? .indifferent
             return Task { current }
         }
-        if let visibleBaseline, self.pending[videoId] == nil {
-            self.statuses[videoId] = visibleBaseline
-        }
         let previous = self.pending[videoId]
         let id = UUID()
         let confirmed = previous.map(\.confirmed) ?? self.status(for: song)
         self.apply(status, to: song)
-        let task = Task { await self.send(song, status, id: id, client: client, after: previous?.task) }
-        self.pending[videoId] = PendingRating(id: id, song: song, confirmed: confirmed, task: task)
+        let task = Task { await self.send(song, status, id: id, client: client, after: previous?.tasks.last) }
+        self.pending[videoId] = PendingRating(id: id, song: song, confirmed: confirmed, tasks: (previous?.tasks ?? []) + [task])
         self.latestRatingIDs[videoId] = id
         return task
     }
@@ -119,18 +126,10 @@ final class SongLikeStatusManager {
     }
 
     func clearCache() {
-        self.invalidateSession(clearsActiveCache: true)
-    }
-
-    func invalidateSession(clearsActiveCache: Bool = true) {
-        let ratings = self.pending.values
+        self.pending.values.flatMap(\.tasks).forEach { $0.cancel() }
         self.pending.removeAll()
-        ratings.forEach { $0.task.cancel() }
-        guard clearsActiveCache else {
-            self.publish(ratings.map { self.restore($0.confirmed, song: $0.song) })
-            return
-        }
         self.statuses.removeAll()
+        self.libraryStates.removeAll()
         self.latestRatingIDs.removeAll()
         self.likedOverlay.discardAll()
         self.lastLikeEvent = nil
@@ -150,11 +149,7 @@ final class SongLikeStatusManager {
     }
 
     func likedMusicTracks(from tracks: [Song]) -> [Song] {
-        self.likedOverlay.apply(to: tracks).map { song in
-            var liked = song
-            liked.likeStatus = .like
-            return liked
-        }
+        self.likedOverlay.apply(to: tracks)
     }
 
     private func send(
@@ -171,7 +166,7 @@ final class SongLikeStatusManager {
             try await client.rateSong(videoId: videoId, rating: status)
             try Task.checkCancellation()
             self.pending[videoId]?.confirmed = status
-            if status == .like, Self.needsMetadata(song), let fullSong = try? await client.getSong(videoId: videoId),
+            if status == .like, Self.needsMetadata(song), let fullSong = try? await client.getSong(videoId: videoId).song,
                self.pending[videoId]?.id == id, !Self.needsMetadata(fullSong)
             {
                 self.likedOverlay.add(fullSong)
@@ -221,7 +216,6 @@ final class SongLikeStatusManager {
     }
 
     private static func needsMetadata(_ song: Song) -> Bool {
-        song.title.isEmpty || song.title == "Loading..."
-            || song.artists.allSatisfy { $0.name.isEmpty || $0.name == "Unknown Artist" }
+        song.title == nil || song.artists.isEmpty
     }
 }

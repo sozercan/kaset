@@ -4,13 +4,13 @@ import Observation
 @MainActor
 @Observable
 final class PlaylistDetailViewModel {
-    private(set) var loadingState: LoadingState = .idle
-    private var loaded: PlaylistDetail?
+    private var loaded = Loadable<TrackCollectionDetail>.idle
     private var continuationToken: String?
+    private var loadedAccountID: String?
     private var removedSetVideoIDs: Set<String> = []
     private var pendingRemoval: String?
     let client: any YTMusicClientProtocol
-    private let playlist: Playlist
+    let collection: TrackCollection
     private let likeStatusManager: SongLikeStatusManager
     private let logger = DiagnosticsLogger.api
     @ObservationIgnored private var seenTokens: Set<String> = []
@@ -19,8 +19,8 @@ final class PlaylistDetailViewModel {
     @ObservationIgnored private var fullLoadTask: Task<Void, Never>?
     @ObservationIgnored private var removalWaiters: [CheckedContinuation<Void, Never>] = []
 
-    init(playlist: Playlist, client: any YTMusicClientProtocol, likeStatusManager: SongLikeStatusManager = .shared) {
-        self.playlist = playlist
+    init(collection: TrackCollection, client: any YTMusicClientProtocol, likeStatusManager: SongLikeStatusManager = .shared) {
+        self.collection = collection
         self.client = client
         self.likeStatusManager = likeStatusManager
     }
@@ -31,10 +31,6 @@ final class PlaylistDetailViewModel {
         self.fullLoadTask?.cancel()
     }
 
-    var playlistID: String {
-        self.playlist.id
-    }
-
     var hasMore: Bool {
         self.continuationToken != nil
     }
@@ -43,17 +39,31 @@ final class PlaylistDetailViewModel {
         self.pendingRemoval != nil
     }
 
-    var playlistDetail: PlaylistDetail? {
-        guard let loaded else { return nil }
+    var loadingState: LoadingState {
+        self.loaded.state
+    }
+
+    var detail: Loadable<TrackCollectionDetail> {
+        self.loaded.map(self.presented)
+    }
+
+    var playlistDetail: TrackCollectionDetail? {
+        self.detail.value
+    }
+
+    private func presented(_ loaded: TrackCollectionDetail) -> TrackCollectionDetail {
+        var detail = loaded
         let hidden = self.removedSetVideoIDs.union([self.pendingRemoval].compactMap(\.self))
-        let source = self.isLikedMusic ? self.likeStatusManager.likedMusicTracks(from: loaded.tracks) : loaded.tracks
-        let tracks = source.filter { track in track.playlistSetVideoId.map { !hidden.contains($0) } ?? true }
-        let delta = tracks.count - loaded.tracks.count
-        return PlaylistDetailComposer.detail(loaded, tracks: tracks, trackCount: loaded.trackCount.map { max(tracks.count, $0 + delta) })
+        let source = self.isLikedMusic ? self.likeStatusManager.likedMusicTracks(from: detail.tracks).map { PlaylistEntry($0) } : detail.entries
+        let entries = source.filter { entry in entry.setVideoId.map { !hidden.contains($0) } ?? true }
+        let delta = entries.count - detail.entries.count
+        detail.collection.trackCount = detail.collection.trackCount.map { max(entries.count, $0 + delta) }
+        detail.entries = entries
+        return detail
     }
 
     private var isLikedMusic: Bool {
-        LikedMusicPlaylist.matches(id: self.playlist.id)
+        self.collection.playlist.map { $0.id == .likedMusic } ?? false
     }
 
     func load() async {
@@ -63,6 +73,9 @@ final class PlaylistDetailViewModel {
 
     func ensureLoaded() async {
         await self.loadTask?.value
+        if !self.belongsToActiveAccount() {
+            self.discard()
+        }
         guard self.loadingState == .idle else { return }
         await self.startLoad()
     }
@@ -70,9 +83,8 @@ final class PlaylistDetailViewModel {
     @discardableResult
     func refresh() async -> Bool {
         guard !self.isRemovingTrack else { return false }
-        self.loaded = nil
         await self.startLoad()
-        return self.loadingState == .loaded && self.loaded != nil
+        return self.loadingState == .loaded
     }
 
     func loadMoreIfNeeded(appearingAt index: Int, of count: Int) {
@@ -85,14 +97,14 @@ final class PlaylistDetailViewModel {
             await pageTask.value
             return
         }
-        guard self.loadingState == .loaded, let token = self.continuationToken, let loaded else { return }
+        guard case let .loaded(loaded) = self.loaded, let token = self.continuationToken else { return }
         guard !self.seenTokens.contains(token) else {
             self.logger.warning("Stopping playlist pagination after a repeated continuation cursor")
             self.continuationToken = nil
             return
         }
-        self.loadingState = .loadingMore
-        let task = Task { await self.fetchPage(token, requiresAuth: loaded.requiresPersonalAccountForContinuations) }
+        self.loaded = .loadingMore(loaded)
+        let task = Task { await self.fetchPage(token, requiresAuth: loaded.collection.requiresPersonalAccountForContinuations) }
         self.pageTask = task
         await task.value
         if self.pageTask == task {
@@ -105,9 +117,9 @@ final class PlaylistDetailViewModel {
         let task = self.fullLoadTask ?? Task {
             var stalls = 0
             while self.hasMore, stalls < 8, !Task.isCancelled {
-                let before = self.loaded?.tracks.count ?? 0
+                let before = self.loaded.value?.entries.count ?? 0
                 await self.loadMore()
-                if (self.loaded?.tracks.count ?? 0) > before {
+                if (self.loaded.value?.entries.count ?? 0) > before {
                     stalls = 0
                 } else {
                     stalls += 1
@@ -123,9 +135,9 @@ final class PlaylistDetailViewModel {
     }
 
     @discardableResult
-    func removeTrack(_ song: Song) async throws -> Bool {
-        guard let setVideoId = song.playlistSetVideoId else {
-            self.logger.error("Cannot remove '\(song.title)' from playlist: missing setVideoId")
+    func remove(_ entry: PlaylistEntry) async throws -> Bool {
+        guard let playlistId = self.collection.playlist?.id, let setVideoId = entry.setVideoId else {
+            self.logger.error("Cannot remove '\(entry.song.displayTitle)' from playlist: missing setVideoId")
             HapticService.error()
             return false
         }
@@ -133,10 +145,9 @@ final class PlaylistDetailViewModel {
         self.pendingRemoval = setVideoId
         defer { self.finishRemoval() }
         let client = self.client
-        let playlistId = self.playlist.id
         do {
             try await LibraryMutationActions.withAccountBoundaryTracking {
-                try await client.removeSongFromPlaylist(videoId: song.videoId, setVideoId: setVideoId, playlistId: playlistId)
+                try await client.removeSongFromPlaylist(videoId: entry.song.videoId, setVideoId: setVideoId, playlistId: playlistId)
                 try Task.checkCancellation()
             }
         } catch is CancellationError {
@@ -170,58 +181,79 @@ final class PlaylistDetailViewModel {
         self.fullLoadTask = nil
         self.continuationToken = nil
         self.seenTokens = []
-        self.loadingState = .loading
-        self.logger.info("Loading playlist: \(self.playlist.title), ID: \(self.playlist.id)")
+        self.loaded = .loading
+        self.logger.info("Loading playlist: \(self.collection.displayTitle), ID: \(self.collection.id.browseID)")
         let task = Task { await self.fetchInitial() }
         self.loadTask = task
         await task.value
     }
 
     private func fetchInitial() async {
+        self.loadedAccountID = self.likeStatusManager.activeAccountID
         do {
             if self.isLikedMusic {
                 self.likeStatusManager.beginLikedMusicLoad()
             }
-            let response = try await self.client.getPlaylist(id: self.playlist.id)
+            let response = try await self.client.getCollection(self.collection.id)
             var detail = response.detail
             var token = response.continuationToken
             let allTracks = try await self.radioTracks()
-            if allTracks.count > detail.tracks.count {
-                detail = PlaylistDetailComposer.replacingRadioTracks(in: detail, with: allTracks, original: self.playlist)
+            if allTracks.count > detail.entries.count {
+                detail = PlaylistDetailComposer.replacingRadioTracks(in: detail, with: allTracks)
                 token = nil
             }
             try Task.checkCancellation()
-            detail = PlaylistDetailComposer.mergingOriginalMetadata(into: detail, original: self.playlist)
+            guard self.belongsToActiveAccount() else {
+                self.discard()
+                return
+            }
+            detail = PlaylistDetailComposer.mergingOriginalMetadata(into: detail, original: self.collection)
             if self.isLikedMusic {
-                detail = PlaylistDetailComposer.detail(detail, tracks: PlaylistDetailComposer.uniqueByVideoId(detail.tracks), trackCount: detail.trackCount)
+                detail.entries = PlaylistDetailComposer.uniqueByVideoId(detail.entries)
                 self.likeStatusManager.recordLikedTracks(detail.tracks)
             }
-            self.loaded = detail
+            self.loaded = .loaded(detail)
             self.continuationToken = token
-            self.loadingState = .loaded
         } catch {
             guard !Task.isCancelled else { return }
             self.logger.error("Failed to load playlist: \(error.localizedDescription)")
-            self.loadingState = error is CancellationError ? .idle : .error(LoadingError(from: error))
+            self.loaded = Loadable(failure: error)
         }
     }
 
+    private func belongsToActiveAccount() -> Bool {
+        !self.isLikedMusic || self.likeStatusManager.activeAccountID == self.loadedAccountID
+    }
+
+    private func discard() {
+        self.continuationToken = nil
+        self.loaded = .idle
+    }
+
     private func fetchPage(_ token: String, requiresAuth: Bool) async {
+        guard self.belongsToActiveAccount() else {
+            self.discard()
+            return
+        }
         defer {
-            if self.loadingState == .loadingMore {
-                self.loadingState = .loaded
+            if case let .loadingMore(detail) = self.loaded {
+                self.loaded = .loaded(detail)
             }
         }
         do {
             let response = try await self.client.getPlaylistContinuation(token: token, requiresAuth: requiresAuth)
-            guard self.continuationToken == token, let current = self.loaded else { return }
-            self.seenTokens.insert(token)
-            let known = Set(current.tracks.map(\.videoId))
-            let newTracks = response.tracks.filter { !known.contains($0.videoId) }
-            if self.isLikedMusic {
-                self.likeStatusManager.recordLikedTracks(newTracks)
+            guard self.belongsToActiveAccount() else {
+                self.discard()
+                return
             }
-            self.loaded = PlaylistDetailComposer.detail(current, tracks: current.tracks + newTracks, trackCount: current.trackCount)
+            guard self.continuationToken == token, var current = self.loaded.value else { return }
+            self.seenTokens.insert(token)
+            current.entries = current.entries.adding(response.entries)
+            if self.isLikedMusic {
+                current.entries = PlaylistDetailComposer.uniqueByVideoId(current.entries)
+                self.likeStatusManager.recordLikedTracks(response.entries.map(\.song))
+            }
+            self.loaded = .loaded(current)
             self.continuationToken = response.continuationToken
         } catch {
             self.logger.error("Failed to load more playlist tracks: \(error.localizedDescription)")
@@ -229,10 +261,9 @@ final class PlaylistDetailViewModel {
     }
 
     private func radioTracks() async throws -> [Song] {
-        let playlistID = self.playlist.id
-        guard playlistID.contains("RDCLAK") || playlistID.hasPrefix("RD") else { return [] }
+        guard let playlist = self.collection.playlist, playlist.id.isRadio else { return [] }
         do {
-            return try await self.client.getPlaylistAllTracks(playlistId: playlistID)
+            return try await self.client.getPlaylistAllTracks(playlistId: playlist.id)
         } catch is CancellationError {
             throw CancellationError()
         } catch {

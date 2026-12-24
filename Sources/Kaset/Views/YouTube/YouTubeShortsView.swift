@@ -1,15 +1,7 @@
 import SwiftUI
 
 struct YouTubeShortsView: View {
-    let loader: YouTubeLoader<[YouTubeVideo]>
-    @Environment(AuthService.self) private var authService
-    @Environment(YouTubePlayerService.self) private var youtubePlayer
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var currentShortId: String?
-
-    private var shorts: [YouTubeVideo] {
-        self.loader.value ?? []
-    }
+    let loader: YouTubeLoader<[YouTubeShort]>
 
     var body: some View {
         YouTubeLoaderView(
@@ -20,24 +12,30 @@ struct YouTubeShortsView: View {
                 description: Text("Shorts from your feed appear here.", comment: "Empty Shorts surface description")
             ),
             isEmpty: \.isEmpty
-        ) { _ in
-            self.pager
+        ) { shorts in
+            YouTubeShortsPager(shorts: shorts)
         }
         .navigationTitle(Text("Shorts", comment: "YouTube Shorts title"))
-        .task(id: ObjectIdentifier(self.loader)) {
-            self.currentShortId = nil
-            await self.loader.load()
-            if self.currentShortId == nil, let first = self.shorts.first {
-                self.currentShortId = first.videoId
-                self.play(shortId: first.videoId)
-            }
-        }
-        .onDisappear {
-            self.stopIfPlayingShort()
-        }
+    }
+}
+
+struct YouTubeShortsPager: View {
+    let shorts: [YouTubeShort]
+    @Environment(AuthService.self) private var authService
+    @Environment(YouTubePlayerService.self) private var youtubePlayer
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var currentShortId: String?
+
+    init(shorts: [YouTubeShort], startingAt videoId: String? = nil) {
+        self.shorts = shorts
+        self._currentShortId = State(initialValue: videoId)
     }
 
-    private var pager: some View {
+    private var page: YouTubeSurfacePage {
+        .shorts(self.shorts.map(YouTubePlayingVideo.init))
+    }
+
+    var body: some View {
         ScrollView(.vertical) {
             LazyVStack(spacing: 0) {
                 ForEach(self.shorts) { short in
@@ -59,29 +57,54 @@ struct YouTubeShortsView: View {
             guard let shortId else { return }
             self.play(shortId: shortId)
         }
+        .onChange(of: self.shorts) {
+            self.youtubePlayer.pageDidAppear(self.page)
+        }
+        .onChange(of: self.youtubePlayer.surface) {
+            self.followSurface()
+        }
         .onChange(of: self.youtubePlayer.lastVideoEnd) { _, end in
             guard let end else { return }
             self.advance(afterEnded: end.videoId)
         }
+        .task { self.open() }
+        .onDisappear {
+            self.youtubePlayer.pageDidDisappear(self.page)
+        }
         .accessibilityIdentifier(AccessibilityID.YouTubeContent.shortsPager)
     }
 
-    private func isPresenting(_ short: YouTubeVideo) -> Bool {
-        self.youtubePlayer.currentVideo?.videoId == short.videoId
-            && self.youtubePlayer.surfaceLocation == .inline
+    private func open() {
+        self.youtubePlayer.pageDidAppear(self.page)
+        if self.currentShortId == nil {
+            self.followSurface()
+        }
+        guard let shortId = self.currentShortId ?? self.shorts.first?.videoId else { return }
+        self.currentShortId = shortId
+        self.play(shortId: shortId)
+    }
+
+    private func isPresenting(_ short: YouTubeShort) -> Bool {
+        self.youtubePlayer.surface.host == .shorts(videoId: short.videoId)
+    }
+
+    private func followSurface() {
+        guard case let .docked(.shorts(videoId)) = self.youtubePlayer.surface, videoId != self.currentShortId else { return }
+        withAnimation(self.reduceMotion ? nil : .default) {
+            self.currentShortId = videoId
+        }
     }
 
     private func play(shortId: String) {
         guard let short = self.shorts.first(where: { $0.videoId == shortId }), self.youtubePlayer.currentVideo?.videoId != short.videoId else { return }
-        self.youtubePlayer.play(video: short, usesCookieFreeDataStore: self.authService.shouldUseCookieFreePlaybackDataStore)
-        self.youtubePlayer.activeInlineVideo = short
+        self.youtubePlayer.pageDidAppear(self.page)
+        self.youtubePlayer.play(video: .init(short))
     }
 
     private func advance(afterEnded videoId: String) {
         guard SettingsManager.shared.autoAdvanceShorts,
               videoId == self.currentShortId,
-              self.youtubePlayer.currentVideo?.videoId == videoId,
-              self.youtubePlayer.surfaceLocation == .inline,
+              self.youtubePlayer.surface.host == .shorts(videoId: videoId),
               let index = self.shorts.firstIndex(where: { $0.videoId == videoId }),
               let next = self.shorts.dropFirst(index + 1).first
         else { return }
@@ -89,27 +112,16 @@ struct YouTubeShortsView: View {
             self.currentShortId = next.videoId
         }
     }
-
-    private func stopIfPlayingShort() {
-        guard let current = self.youtubePlayer.currentVideo,
-              current.isShort,
-              self.shorts.contains(where: { $0.videoId == current.videoId }),
-              self.youtubePlayer.surfaceLocation == .inline
-        else {
-            return
-        }
-        self.youtubePlayer.stop()
-    }
 }
 
 private struct ShortPage: View {
-    let short: YouTubeVideo
+    let short: YouTubeShort
     let isActive: Bool
 
     var body: some View {
         Group {
             if self.isActive {
-                YouTubeWatchSurfaceView(expectedVideoId: self.short.videoId)
+                YouTubeWatchSurfaceView(slot: .page(.shorts(videoId: self.short.videoId)))
             } else {
                 CachedAsyncImage(
                     url: self.short.thumbnailURL,

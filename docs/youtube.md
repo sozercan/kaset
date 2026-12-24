@@ -225,11 +225,16 @@ account actions. The user scripts are:
 
 Captions and quality are driven through the `movie_player` API
 (`getOption('captions','tracklist')`, `setPlaybackQualityRange`), fetched
-with retries once playback starts; the caption overlay is whitelisted in
-the extraction CSS and pinned to the bottom. Audio is force-unmuted
-whenever Kaset's volume target is audible (YouTube persists its own mute
-state). A document-start blackout stylesheet keeps loads black until the
-extraction chain reveals the video.
+with retries once playback starts, until the caption list is known (an empty
+list means the video has none) and an audio track is reported. A caption
+track is identified by its `vss_id` (`.en`, `a.en`), because one language
+can have several tracks. The player picks the first track in the language
+unless it is given its own list entry back, so selecting a track passes that
+entry. Checked in the player's `captions.js` on 2026-12-23. The caption
+overlay is whitelisted in the extraction CSS and pinned to the bottom. Audio
+is force-unmuted whenever Kaset's volume target is audible (YouTube persists
+its own mute state). A document-start blackout stylesheet keeps loads black
+until the extraction chain reveals the video.
 
 Audio tracks use the same API: `getAvailableAudioTracks()` /
 `setAudioTrack()`, matched by `getLanguageInfo().id`.
@@ -237,13 +242,20 @@ Audio tracks use the same API: `getAvailableAudioTracks()` /
 ### Surface Placement
 
 The extracted surface lives in exactly one place at a time, tracked by
-`YouTubePlayerService.surfaceLocation`:
+`YouTubePlayerService.surface`
+(see [ADR-0063](adr/0063-youtube-surface-and-playback-identity.md)):
 
-- `.inline` — docked in `YouTubeWatchView` (the watch page); playback is
-  controlled from the player bar (at the bottom, or on the video — see
-  [Controls on Video](#controls-on-video))
-- `.floating` — hosted by `YouTubeVideoWindowController`
+- `.docked(host)` — on a watch page (`YouTubeWatchView`) or in the Shorts pager;
+  playback is controlled from the player bar (at the bottom, or on the video —
+  see [Controls on Video](#controls-on-video))
+- `.parked(host)` — on a watch page while Music is on screen
+- `.floating` — in the `YouTubeVideoWindowController` window
+- `.fullView` — in that window, full screen entered from a page
 - `.none` — no playback
+
+`YouTubeContentView` pushes the watch page the surface is docked or parked on
+whenever that page is not on top of the stack, so popping in, Next and links
+all lead to a page that shows the video.
 
 Handoff rules:
 
@@ -260,10 +272,10 @@ Handoff rules:
   `youtu.be`) switch to the YouTube source and open the video's watch view
   in the main window through `YouTubePlayerService.watchRequest`. When the
   YouTube content is already on screen, the watch view is pushed onto the
-  current stack, unless that video is already docked inline. When the link
-  arrives from Music or on launch, it replaces the YouTube stack instead:
-  every watch view in a restored stack runs its start-up task when it mounts,
-  so a restored watch view underneath would take playback back. Watch
+  current stack, unless that video is already docked in a page. When the link
+  arrives from Music or on launch, it replaces the YouTube stack instead.
+  Every watch view in a restored stack runs its start-up task when it mounts,
+  so only the one on top starts playback. Watch
   destinations are keyed by video ID so a replaced stack gets a fresh view.
 - **Toggling to Music pauses the docked video in place** — no pop-out
   appears, and toggling back restores the same watch view (the YouTube
@@ -278,9 +290,9 @@ Handoff rules:
 The pop-out window is aspect-locked to 16:9 (512×288 minimum), shows the
 full player bar and traffic lights as hover chrome over corner-to-corner
 video, and its green button enters fullscreen. Fullscreen entered from
-the inline watch view docks the video back inline when fullscreen exits.
+a page docks the video there again when fullscreen exits.
 
-KasetApp observes `surfaceLocation` and opens/closes the floating window;
+`PlaybackWindows` observes `surface` and opens/closes the floating window;
 `NSView` reparenting (`ensureInHierarchy`) moves the WebView between
 containers without interrupting playback.
 
@@ -308,11 +320,25 @@ The Shorts surface is a vertical snap-paging player: opening it
 autoplays the first short (9:16 surface docked in the page), trackpad
 scrolling pages between shorts, each page autoplays as it settles, and
 the pager moves to the next short when the playing one ends (the
-`autoAdvanceShorts` setting, on by default).
+`autoAdvanceShorts` setting, on by default). Next and Previous move
+between the pager's shorts. A short popped out before leaving Shorts pops
+back in to a watch page. Leaving Shorts stops a short docked there.
 A transparent overlay forwards scroll events past the WKWebView (which
-would otherwise swallow them). Shorts are detected in feeds (reel
-endpoints, `/shorts/` URLs, portrait lockups, shorts shelves), stripped
-from the regular grids, and routed to this surface.
+would otherwise swallow them). Parsers return a feed item that is either a
+`YouTubeVideo` or a `YouTubeShort` (reel endpoints, `/shorts/` URLs, portrait
+lockups, shorts shelves), so Shorts never reach the regular grids. Search
+lists its Shorts in their own section, and choosing one opens the pager on
+that short.
+
+Card facts are read by position, structure and badge style, never by English
+words, because requests carry the user's language. The field table is in
+`docs/api-discovery.md`.
+
+### Playlists and Mixes
+
+`YouTubePlaylistReference` names a playlist that has a page: Liked, Watch
+Later, or any other list. A mix has no page (`browse` answers "This playlist
+type is unviewable"), so choosing a mix opens its first video.
 
 ### Watch Page
 
@@ -327,6 +353,11 @@ Comments come from the watch page's `comment-item-section` continuation
 `comment/create_comment`, like/dislike toggles via
 `comment/perform_comment_action` (like/unlike/dislike/undislike action
 tokens), expandable reply threads, and author → channel navigation.
+A posted comment or reply shows at once as a local copy. The loaded copy
+replaces it: the first new comment with the same text that YouTube marks as
+written by the current user (`author.isCurrentUser`), whatever name or handle
+the account shows. The `comment/create_comment` response is not read, because
+its shape has not been verified.
 Timestamps in comments and replies (`13:45`, `1:02:03`) are links that seek the
 video natively and scroll back to it. `YouTubeCommentTimestamps` finds them in
 the comment text, skipping clock times such as `5:30pm` and, when the video's
@@ -390,14 +421,16 @@ the native scrubber is disabled; YouTube Premium accounts see no ads.
 - No auto-advance to the next related video after `VIDEO_ENDED` (YouTube
   autonav is disabled; Kaset shows the ended state — the bar's next
   button advances manually).
-- Initial like state is not parsed (actions are optimistic from
-  `.none`); subscribe state is seeded from watch-next.
+- Like and subscribe state are seeded from watch-next. The like state stays
+  unknown until the watch page has loaded, for example after Next in the
+  pop-out window. Watch Later membership is not in that response, so it is
+  unknown until it is changed in Kaset. Ratings given to comments elsewhere are
+  not read yet.
 - Watch-page DOM selectors (`#movie_player`, autonav toggle) can shift;
   the extraction enforcement loop and `api-explorer --youtube` are the
   debugging tools of choice.
-- Reply posting and comment sorting controls are intentionally minimal; the
-  current watch page supports loading top-level comments, posting a top-level
-  comment, and optimistic like/dislike toggles.
+- Comment controls are intentionally minimal: there is no sorting, editing or
+  deleting.
 
 Chapter markers are available from the same `next` watch-page response for
 videos that expose chapters. The stable watch-page path observed on

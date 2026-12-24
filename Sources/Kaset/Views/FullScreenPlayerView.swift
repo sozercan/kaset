@@ -113,7 +113,7 @@ struct FullScreenPlayerView: View {
         let track = self.playerService.currentTrack
         return HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(track?.title ?? String(localized: "Not Playing"))
+                Text(track?.playerTitle ?? String(localized: "Not Playing"))
                     .font(.system(size: fontSize, weight: .semibold))
                     .foregroundStyle(.artwork(.accent, else: .white))
                 Button(action: self.openArtist) {
@@ -122,21 +122,17 @@ struct FullScreenPlayerView: View {
                         .foregroundStyle(.artwork(.secondary, else: .white.opacity(0.6)))
                 }
                 .buttonStyle(.plain)
-                .disabled(track == nil)
+                .disabled(track.map { $0.isEpisode && $0.artists.linked == nil } ?? true)
                 .pointerStyle(.link)
             }
             .lineLimit(1)
             .frame(maxWidth: .infinity, alignment: .leading)
 
             if track != nil {
-                if self.authService.hasPersonalAccount {
+                if self.authService.canWrite {
                     PlayerControlButton(control: .like(self.playerService), size: 12)
                 }
-                PlayerMoreMenu(client: self.playerService.ytMusicClient, showsGoToArtist: true) {
-                    if $0 is Artist {
-                        self.openArtist()
-                    }
-                }
+                PlayerMoreMenu(client: self.playerService.ytMusicClient, showsGoToArtist: true) { _ in self.openArtist() }
             }
         }
         .environment(\.playerControlStyle, .glass)
@@ -214,7 +210,7 @@ struct FullScreenPlayerView: View {
     }
 
     static func subtitle(for track: Song) -> String {
-        let artist = track.artistsDisplay.isEmpty ? String(localized: "Unknown Artist") : track.artistsDisplay
+        let artist = track.displayArtists
         guard let album = track.album?.title, !album.isEmpty else { return artist }
         return "\(artist) — \(album)"
     }

@@ -97,12 +97,11 @@ final class ScrobblingCoordinator {
             self.finishPlay()
             return
         }
-        if self.play?.matches(track) != true {
-            let sameVideo = self.play?.song.videoId == track.videoId
+        if self.play?.id != self.player.playID {
             self.finishPlay()
-            self.startPlay(track, requiredObservation: sameVideo ? self.player.playbackStateObservationSequence + 1 : nil)
+            self.startPlay(track)
         }
-        guard var play, self.accept(&play) else { return }
+        guard var play else { return }
         play.song = track
         play.history.record(progress: self.player.progress, isPlaying: self.player.isPlaying, at: self.options.now())
         if self.player.duration > 0 {
@@ -116,9 +115,8 @@ final class ScrobblingCoordinator {
     private func observe(_ token: UUID) {
         guard self.observation == token else { return }
         withObservationTracking {
-            _ = self.player.currentTrack
+            _ = (self.player.playID, self.player.currentTrack)
             _ = (self.player.isPlaying, self.player.progress, self.player.duration)
-            _ = (self.player.playbackStateVideoId, self.player.playbackStateObservationSequence)
             _ = self.eligibleServices.count
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in
@@ -130,20 +128,11 @@ final class ScrobblingCoordinator {
         }
     }
 
-    private func accept(_ play: inout TrackPlay) -> Bool {
-        guard self.player.playbackStateVideoId == play.song.videoId else { return false }
-        if let required = play.requiredObservation {
-            guard self.player.playbackStateObservationSequence >= required else { return false }
-            play.requiredObservation = nil
-        }
-        return true
-    }
-
-    private func startPlay(_ track: Song, requiredObservation: Int?) {
+    private func startPlay(_ track: Song) {
         self.play = TrackPlay(
+            id: self.player.playID,
             song: track,
             history: PlaybackHistory(startedAt: self.options.now(), progress: self.player.progress),
-            requiredObservation: requiredObservation,
             graceDeadline: .now + self.options.unknownDurationParseDelay
         )
         self.scheduleGrace()
@@ -228,7 +217,7 @@ final class ScrobblingCoordinator {
     private func deferFinalization(of play: TrackPlay, parser: MixTracklistParser) {
         var fallbackPlay = play
         fallbackPlay.detection = .parsed(nil)
-        let fallback = fallbackPlay.scrobbles(for: .regular, thresholds: self.thresholds).values.sorted { $0.timestamp < $1.timestamp }
+        let fallback = fallbackPlay.scrobbles(for: fallbackPlay.wholeItem, thresholds: self.thresholds).values.sorted { $0.timestamp < $1.timestamp }
         let parse: Task<MixTracklist?, Never> = if case let .parsing(task) = play.detection {
             task
         } else {

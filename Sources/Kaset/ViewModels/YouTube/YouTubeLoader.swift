@@ -6,8 +6,7 @@ import Observation
 final class YouTubeLoader<Value: Sendable> {
     typealias Fetch = @MainActor (_ continuation: String?) async throws -> (Value, String?)
 
-    private(set) var state: LoadingState = .idle
-    private(set) var value: Value?
+    private var loaded = Loadable<Value>.idle
     private(set) var next: String?
     @ObservationIgnored private let fetch: Fetch
     @ObservationIgnored private let merge: (Value, Value) -> Value
@@ -20,6 +19,14 @@ final class YouTubeLoader<Value: Sendable> {
 
     convenience init(load: @escaping @MainActor () async throws -> Value) {
         self.init { _ in try await (load(), nil) }
+    }
+
+    var state: LoadingState {
+        self.loaded.state
+    }
+
+    var value: Value? {
+        self.loaded.value
     }
 
     func load() async {
@@ -44,23 +51,22 @@ final class YouTubeLoader<Value: Sendable> {
     func reset() {
         self.task?.cancel()
         self.task = nil
-        self.state = .idle
-        self.value = nil
+        self.loaded = .idle
         self.next = nil
     }
 
     private func run(_ continuation: String?) async {
-        self.state = continuation == nil ? .loading : .loadingMore
+        let base = continuation == nil ? nil : self.value
+        self.loaded = base.map(Loadable.loadingMore) ?? .loading
         let task = Task {
             do {
                 let (value, next) = try await self.fetch(continuation)
                 guard !Task.isCancelled else { return }
-                self.value = continuation.flatMap { _ in self.value.map { self.merge($0, value) } } ?? value
+                self.loaded = .loaded(base.map { self.merge($0, value) } ?? value)
                 self.next = next
-                self.state = .loaded
             } catch {
                 guard !Task.isCancelled else { return }
-                self.fail(error, paging: continuation != nil)
+                self.fail(error, base: base)
             }
             self.task = nil
         }
@@ -68,12 +74,12 @@ final class YouTubeLoader<Value: Sendable> {
         await task.value
     }
 
-    private func fail(_ error: any Error, paging: Bool) {
-        if paging {
+    private func fail(_ error: any Error, base: Value?) {
+        if let base {
             self.next = error is CancellationError ? self.next : nil
-            self.state = .loaded
+            self.loaded = .loaded(base)
         } else {
-            self.state = error is CancellationError ? .idle : .error(LoadingError(from: error))
+            self.loaded = Loadable(failure: error)
         }
         guard !(error is CancellationError) else { return }
         DiagnosticsLogger.api.error("YouTube load failed: \(error.localizedDescription)")

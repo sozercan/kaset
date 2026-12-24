@@ -4,11 +4,6 @@ import Testing
 
 @Suite(.tags(.model))
 struct PodcastModelTests {
-    @Test("Only MPSPP show IDs are navigable", arguments: [("MPSPP12345", true), ("VL12345", false), ("", false)])
-    func showNavigableId(id: String, expected: Bool) {
-        #expect(Self.show(id: id).hasNavigableId == expected)
-    }
-
     @Test(
         "Episode durations format as clock time or fall back to the server text",
         arguments: [
@@ -25,11 +20,10 @@ struct PodcastModelTests {
         #expect(Self.episode(durationSeconds: seconds, duration: fallback).formattedDuration == expected)
     }
 
-    @Test("Section items take their content's identity and compare by it")
+    @Test("Section items take their content's identity")
     func sectionItemIdentity() {
         #expect(PodcastSectionItem.show(Self.show(id: "MPSPP123")).id == "MPSPP123")
         #expect(PodcastSectionItem.episode(Self.episode(id: "ep456")).id == "ep456")
-        #expect(PodcastSectionItem.show(Self.show(id: "MPSPP123", title: "A")) == .show(Self.show(id: "MPSPP123", title: "B")))
     }
 
     @Test("Show details and episode pages have more only with a continuation token", arguments: [String?.some("next"), nil])
@@ -38,16 +32,33 @@ struct PodcastModelTests {
         #expect(PodcastEpisodesContinuation(episodes: [], continuationToken: token).hasMore == (token != nil))
     }
 
+    @Test("A playing episode credits the podcast it links to")
+    func episodeCreditsItsShow() throws {
+        let song = Self.episode(showTitle: "Show", showBrowseId: "MPSPP123").playbackSong
+        #expect(song.artists == [.show(id: "MPSPP123", name: "Show")])
+        #expect(song.artistsDisplay == "Show")
+        guard case let .podcast(show) = song.artists.linked?.destination else {
+            Issue.record("The show credit does not open the podcast")
+            return
+        }
+        #expect(show.id == "MPSPP123")
+
+        let restored = try JSONDecoder().decode(Song.self, from: JSONEncoder().encode(song))
+        #expect(restored.artists == song.artists)
+        #expect(Self.episode(showTitle: "Show").playbackSong.artists == [.text("Show")])
+        #expect(Self.episode().playbackSong.artists.isEmpty)
+    }
+
     private static func show(id: String, title: String = "Show") -> PodcastShow {
         PodcastShow(id: id, title: title, author: nil, description: nil, thumbnailURL: nil, episodeCount: nil)
     }
 
-    private static func episode(id: String = "ep", durationSeconds: Int? = nil, duration: String? = nil) -> PodcastEpisode {
+    private static func episode(id: String = "ep", showTitle: String? = nil, showBrowseId: String? = nil, durationSeconds: Int? = nil, duration: String? = nil) -> PodcastEpisode {
         PodcastEpisode(
             id: id,
             title: "Episode",
-            showTitle: nil,
-            showBrowseId: nil,
+            showTitle: showTitle,
+            showBrowseId: showBrowseId,
             description: nil,
             thumbnailURL: nil,
             publishedDate: nil,

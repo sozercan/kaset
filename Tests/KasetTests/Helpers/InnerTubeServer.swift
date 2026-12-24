@@ -42,18 +42,18 @@ final class InnerTubeServer: Sendable {
     }
 
     @MainActor
-    func client(authenticated: Bool = false) async throws -> YTMusicClient {
-        try await Self.client(session: self.session, authenticated: authenticated)
+    func client(authenticated: Bool = false, identity: BrowserIdentity = .reported) async throws -> YTMusicClient {
+        try await Self.client(session: self.session, authenticated: authenticated, identity: identity)
     }
 
     @MainActor
-    static func client(session: URLSession, authenticated: Bool) async throws -> YTMusicClient {
+    static func client(session: URLSession, authenticated: Bool, identity: BrowserIdentity = .reported) async throws -> YTMusicClient {
         let webKitManager = WebKitManager.makeTestInstance()
         let authService = AuthService(webKitManager: webKitManager)
         if authenticated {
             let properties: [HTTPCookiePropertyKey: Any] = [.name: "SAPISID", .value: "test-cookie", .domain: ".youtube.com", .path: "/"]
             try await webKitManager.dataStore.httpCookieStore.setCookie(#require(HTTPCookie(properties: properties)))
-            authService.completeLogin(sapisid: "test-cookie")
+            authService.signIn(sapisid: "test-cookie", identity: identity)
         }
         let resolver = YTMusicAPIKeyResolver(session: session) { $0 == YTMusicAPIKeyResolver.environmentVariable ? "mock-token" : nil }
         return YTMusicClient(authService: authService, webKitManager: webKitManager, session: session, apiKeyResolver: resolver, cache: APICache())

@@ -40,7 +40,6 @@
 "Apple Intelligence is ready to use" = "Apple Intelligence готовий до використання";
 "Apply Changes" = "Застосувати зміни";
 "Artist" = "Виконавець";
-"Artist not found" = "Виконавця не знайдено";
 "Artists" = "Виконавці";
 "Ask AI (⌘K)" = "Запитати ШІ (⌘K)";
 "Ask anything about music..." = "Запитайте що завгодно про музику...";
@@ -358,7 +357,6 @@
 "Player Controls" = "Елементи керування програвачем";
 "Playing" = "Грає";
 "Playlist" = "Плейлист";
-"Playlist not found" = "Плейлист не знайдено";
 "Playlists" = "Плейлисти";
 "Playlists you create or save appear here." = "Створені або збережені вами плейлисти з’являться тут.";
 "Please check your internet connection and try again." = "Перевірте підключення до інтернету та спробуйте ще раз.";
@@ -505,9 +503,7 @@
 "Try Again" = "Спробувати ще раз";
 "Try commands like:" = "Спробуйте такі команди:";
 "Try searching for something else" = "Спробуйте знайти щось інше";
-"Unable to load artist" = "Не вдалося завантажити виконавця";
 "Unable to load content" = "Не вдалося завантажити контент";
-"Unable to load playlist" = "Не вдалося завантажити плейлист";
 "Unavailable" = "Недоступно";
 "Undo" = "Відмінити";
 "Undo the last queue change." = "Скасуйте останню зміну черги.";
@@ -762,3 +758,11 @@
 "Low" = "Низька";
 "Normal" = "Звичайна";
 "High" = "Висока";
+"Single" = "Сингл";
+"EP" = "EP";
+"Unknown Song" = "Невідома пісня";
+"Unknown Album" = "Невідомий альбом";
+"Unknown Playlist" = "Невідомий плейлист";
+"Featured" = "Рекомендоване";
+"Couldn't load your liked songs" = "Не вдалося завантажити вподобані треки";
+"Shuffling your liked songs" = "Уподобані треки відтворюються в довільному порядку";

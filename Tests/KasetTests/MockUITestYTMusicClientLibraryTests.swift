@@ -13,14 +13,11 @@ struct MockUITestYTMusicClientLibraryTests {
         }
 
         #expect(content.albums.count == 4)
-        #expect(browseIds.allSatisfy { $0.hasPrefix("MPRE") })
-        #expect(libraryTargetIds.allSatisfy { $0.hasPrefix("OLAK") })
+        #expect(browseIds.allSatisfy { $0.isBrowsable && $0.audioPlaylistID == nil })
+        #expect(libraryTargetIds.allSatisfy { AlbumID($0.rawValue).audioPlaylistID != nil })
         #expect(Set(browseIds).count == browseIds.count)
         #expect(Set(libraryTargetIds).count == libraryTargetIds.count)
-        #expect(zip(browseIds, libraryTargetIds).allSatisfy { identityPair in identityPair.0 != identityPair.1 })
-        for album in content.albums {
-            #expect(album.hasNavigableId)
-        }
+        #expect(zip(browseIds, libraryTargetIds).allSatisfy { identityPair in identityPair.0.rawValue != identityPair.1.rawValue })
     }
 
     @Test("Library album details preserve the matching mutation target")
@@ -31,12 +28,12 @@ struct MockUITestYTMusicClientLibraryTests {
         let albums = content.albums
 
         for album in albums {
-            let response = try await client.getPlaylist(id: album.id)
+            let response = try await client.getCollection(.album(album.id))
 
-            #expect(response.detail.id == album.id)
-            #expect(response.detail.title == album.title)
-            #expect(response.detail.isAlbum)
-            #expect(response.detail.libraryTargetId == album.libraryTargetId)
+            let loaded = try #require(response.detail.collection.album)
+            #expect(loaded.id == album.id)
+            #expect(loaded.title == album.title)
+            #expect(loaded.libraryTargetId == album.libraryTargetId)
             #expect(!response.detail.tracks.isEmpty)
         }
     }

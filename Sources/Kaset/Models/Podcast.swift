@@ -8,10 +8,6 @@ struct PodcastShow: Identifiable, Hashable, Codable {
     let thumbnailURL: URL?
     let episodeCount: Int?
 
-    var hasNavigableId: Bool {
-        self.id.hasPrefix("MPSPP")
-    }
-
     static func likePlaylistId(_ showId: String) throws -> String {
         guard showId.hasPrefix("MPSPP") else { return showId }
         let suffix = showId.dropFirst(5)
@@ -48,13 +44,17 @@ struct PodcastEpisode: Identifiable, Hashable {
         return self.duration
     }
 
+    var show: Credit? {
+        self.showTitle.map { title in
+            self.showBrowseId.map { .show(id: $0, name: title) } ?? .text(title)
+        }
+    }
+
     var playbackSong: Song {
         Song(
             id: self.id,
             title: self.title,
-            artists: self.showTitle.map {
-                [Artist.inline(name: $0, namespace: "podcast-show")]
-            } ?? [],
+            artists: self.show.map { [$0] } ?? [],
             album: nil,
             duration: self.durationSeconds.map(TimeInterval.init),
             thumbnailURL: self.thumbnailURL,
@@ -70,7 +70,7 @@ struct PodcastSection: Identifiable {
     let items: [PodcastSectionItem]
 }
 
-enum PodcastSectionItem: Identifiable {
+enum PodcastSectionItem: Identifiable, Hashable {
     case show(PodcastShow)
     case episode(PodcastEpisode)
 
@@ -81,16 +81,6 @@ enum PodcastSectionItem: Identifiable {
         case let .episode(episode):
             episode.id
         }
-    }
-}
-
-extension PodcastSectionItem: Hashable {
-    static func == (lhs: PodcastSectionItem, rhs: PodcastSectionItem) -> Bool {
-        lhs.id == rhs.id
-    }
-
-    func hash(into hasher: inout Hasher) {
-        hasher.combine(self.id)
     }
 }
 

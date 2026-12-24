@@ -9,16 +9,7 @@ final class YTMusicClient: YTMusicClientProtocol {
     ]
 
     let transport: YTMusicTransport
-
-    var brandIdProvider: (() -> String?)? {
-        get { self.transport.brandIdProvider }
-        set { self.transport.brandIdProvider = newValue }
-    }
-
-    var accountScopeProvider: (() -> String?)? {
-        get { self.transport.accountScopeProvider }
-        set { self.transport.accountScopeProvider = newValue }
-    }
+    var didReadLikes: (([String: LikeStatus]) -> Void)?
 
     private let cache: APICache
 
@@ -38,12 +29,6 @@ final class YTMusicClient: YTMusicClientProtocol {
             apiKeyResolver: apiKeyResolver ?? YTMusicAPIKeyResolver(session: session),
             cache: cache
         )
-    }
-
-    nonisolated static func playlistBrowseId(for id: String) -> String {
-        let loadsAsIs = id == Playlist.uploadedSongsBrowseID
-            || ["VL", "RD", "MPRE", "UC"].contains { id.hasPrefix($0) }
-        return loadsAsIs ? id : "VL\(id)"
     }
 
     func sections(_ feed: MusicFeed, continuation: String?, forceRefresh: Bool) async throws -> Page<HomeSection> {
@@ -95,14 +80,15 @@ final class YTMusicClient: YTMusicClientProtocol {
         try await LibraryContentLoader(transport: self.transport).load()
     }
 
-    func getPlaylist(id: String) async throws -> PlaylistTracksResponse {
-        let json = try await self.browse(["browseId": .string(Self.playlistBrowseId(for: id))], ttl: APICache.TTL.playlist)
-        return PlaylistParser.parsePlaylistWithContinuation(json, playlistId: id)
+    func getCollection(_ id: TrackCollectionID) async throws -> TrackCollectionResponse {
+        let json = try await self.browse(["browseId": .string(id.browseID)], ttl: APICache.TTL.playlist)
+        return PlaylistParser.parse(json, id: id)
     }
 
-    func getPlaylistAllTracks(playlistId: String) async throws -> [Song] {
-        let json = try await self.transport.request("music/get_queue", ["playlistId": .string(Self.unprefixed(playlistId))])
-        return SongMetadataParser.queueTracks(json)
+    func getPlaylistAllTracks(playlistId: PlaylistID) async throws -> [Song] {
+        try await SongMetadataParser.queueTracks(self.readingLikes {
+            try await self.transport.request("music/get_queue", ["playlistId": .string(playlistId.rawValue)])
+        })
     }
 
     func getPlaylistContinuation(token: String, requiresAuth: Bool) async throws -> PlaylistContinuationResponse {
@@ -111,10 +97,10 @@ final class YTMusicClient: YTMusicClientProtocol {
         )
     }
 
-    func getArtist(id: String) async throws -> ArtistDetail {
+    func getArtist(_ artist: Artist) async throws -> ArtistDetail {
         var detail = try await ArtistParser.parseArtistDetail(
-            self.browse(["browseId": .string(id)], ttl: APICache.TTL.artist),
-            artistId: id
+            self.browse(["browseId": .string(artist.id.rawValue)], ttl: APICache.TTL.artist),
+            artist: artist
         )
         let durations = try await self.durations(detail.songs.filter { $0.duration == nil }.map(\.videoId))
         detail.songs = detail.songs.map { song in
@@ -151,21 +137,21 @@ final class YTMusicClient: YTMusicClientProtocol {
         return lyrics.isAvailable ? .plain(lyrics) : .unavailable
     }
 
-    func getSong(videoId: String) async throws -> Song {
+    func getSong(videoId: String) async throws -> SongDetails {
         try await SongMetadataParser.parse(self.next(videoId: videoId, ttl: APICache.TTL.songMetadata), videoId: videoId)
     }
 
     func getRadioQueue(videoId: String) async throws -> [Song] {
-        try await SongMetadataParser.queue(self.next(videoId: videoId, playlistId: "RDAMVM\(videoId)")).songs
+        try await SongMetadataParser.queue(self.readingLikes { try await self.next(videoId: videoId, playlistId: "RDAMVM\(videoId)") }).songs
     }
 
-    func getMixQueue(playlistId: String, startVideoId: String?) async throws -> RadioQueueResult {
-        try await SongMetadataParser.queue(self.next(videoId: startVideoId, playlistId: playlistId))
+    func getMixQueue(playlistId: PlaylistID, startVideoId: String?) async throws -> RadioQueueResult {
+        try await SongMetadataParser.queue(self.readingLikes { try await self.next(videoId: startVideoId, playlistId: playlistId) })
     }
 
     func getMixQueueContinuation(continuationToken: String) async throws -> RadioQueueResult {
         let body: JSON = ["continuation": .string(continuationToken), "enablePersistentPlaylistPanel": true, "isAudioOnly": true]
-        return try await SongMetadataParser.queue(self.transport.request("next", body))
+        return try await SongMetadataParser.queue(self.readingLikes { try await self.transport.request("next", body) })
     }
 
     func fetchAccountsList(allowGuestMode: Bool) async throws -> AccountsListResponse {
@@ -187,8 +173,8 @@ final class YTMusicClient: YTMusicClientProtocol {
         try await self.mutate("feedback", ["feedbackTokens": .array(feedbackTokens.map(JSON.string))])
     }
 
-    func deletePlaylist(playlistId: String) async throws {
-        try await self.mutate("playlist/delete", ["playlistId": .string(Self.unprefixed(playlistId))])
+    func deletePlaylist(playlistId: PlaylistID) async throws {
+        try await self.mutate("playlist/delete", ["playlistId": .string(playlistId.rawValue)])
     }
 
     func getAddToPlaylistOptions(videoId: String) async throws -> AddToPlaylistMenu {
@@ -197,7 +183,7 @@ final class YTMusicClient: YTMusicClientProtocol {
         return PlaylistMenuParser.parseAddToPlaylistMenu(json)
     }
 
-    func createPlaylist(title: String, description: String?, privacyStatus: PlaylistPrivacyStatus, videoIds: [String]) async throws -> String {
+    func createPlaylist(title: String, description: String?, privacyStatus: PlaylistPrivacyStatus, videoIds: [String]) async throws -> PlaylistID {
         var body: [String: JSON] = ["title": .string(title), "privacyStatus": .string(privacyStatus.rawValue)]
         if let description, !description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             body["description"] = .string(description)
@@ -213,41 +199,46 @@ final class YTMusicClient: YTMusicClientProtocol {
         return playlistId
     }
 
-    func addSongToPlaylist(videoId: String, playlistId: String) async throws {
+    func addSongToPlaylist(videoId: String, playlistId: PlaylistID) async throws {
         try await self.editPlaylist(playlistId, ["action": "ACTION_ADD_VIDEO", "addedVideoId": .string(videoId)])
     }
 
-    func removeSongFromPlaylist(videoId: String, setVideoId: String, playlistId: String) async throws {
+    func removeSongFromPlaylist(videoId: String, setVideoId: String, playlistId: PlaylistID) async throws {
         let action: JSON = ["action": "ACTION_REMOVE_VIDEO", "removedVideoId": .string(videoId), "setVideoId": .string(setVideoId)]
         try await self.editPlaylist(playlistId, action)
     }
 
-    func subscribeToPlaylist(playlistId: String) async throws {
-        try await self.like(playlistId: Self.unprefixed(playlistId), "like/like")
+    func subscribeToPlaylist(playlistId: PlaylistID) async throws {
+        try await self.like(playlistId.rawValue, "like/like")
     }
 
-    func unsubscribeFromPlaylist(playlistId: String) async throws {
-        try await self.like(playlistId: Self.unprefixed(playlistId), "like/removelike")
+    func unsubscribeFromPlaylist(playlistId: PlaylistID) async throws {
+        try await self.like(playlistId.rawValue, "like/removelike")
     }
 
     func subscribeToPodcast(showId: String) async throws {
-        try await self.like(playlistId: PodcastShow.likePlaylistId(showId), "like/like")
+        try await self.like(PodcastShow.likePlaylistId(showId), "like/like")
     }
 
     func unsubscribeFromPodcast(showId: String) async throws {
-        try await self.like(playlistId: PodcastShow.likePlaylistId(showId), "like/removelike")
+        try await self.like(PodcastShow.likePlaylistId(showId), "like/removelike")
     }
 
-    func subscribeToArtist(channelId: String) async throws {
-        try await self.subscription("subscription/subscribe", ["channelIds": [.string(channelId)]])
+    func subscribeToArtist(channelId: ChannelID) async throws {
+        try await self.subscription("subscription/subscribe", ["channelIds": [.string(channelId.rawValue)]])
     }
 
-    func unsubscribeFromArtist(channelId: String) async throws {
-        try await self.subscription("subscription/unsubscribe", ["channelIds": [.string(channelId)]])
+    func unsubscribeFromArtist(channelId: ChannelID) async throws {
+        try await self.subscription("subscription/unsubscribe", ["channelIds": [.string(channelId.rawValue)]])
     }
 
-    private static func unprefixed(_ playlistId: String) -> String {
-        playlistId.hasPrefix("VL") ? String(playlistId.dropFirst(2)) : playlistId
+    private func readingLikes(_ request: () async throws -> JSON) async throws -> JSON {
+        let principal = self.transport.authService.principal
+        let json = try await request()
+        if principal == self.transport.authService.principal {
+            self.didReadLikes?(SongMetadataParser.likes(json))
+        }
+        return json
     }
 
     private func durations(_ videoIds: [String]) async throws -> [String: TimeInterval] {
@@ -279,10 +270,10 @@ final class YTMusicClient: YTMusicClientProtocol {
         return try await self.browse(body, ttl: APICache.TTL.artist)
     }
 
-    private func next(videoId: String?, playlistId: String? = nil, ttl: TimeInterval? = nil) async throws -> JSON {
+    private func next(videoId: String?, playlistId: PlaylistID? = nil, ttl: TimeInterval? = nil) async throws -> JSON {
         var body = Self.nextBody.object
         body["videoId"] = videoId.map(JSON.string)
-        body["playlistId"] = playlistId.map(JSON.string)
+        body["playlistId"] = playlistId.map { .string($0.rawValue) }
         return try await self.transport.request("next", .object(body), ttl: ttl)
     }
 
@@ -291,11 +282,11 @@ final class YTMusicClient: YTMusicClientProtocol {
         self.cache.invalidateMutationCaches()
     }
 
-    private func editPlaylist(_ playlistId: String, _ action: JSON) async throws {
-        try await self.mutate("browse/edit_playlist", ["playlistId": .string(Self.unprefixed(playlistId)), "actions": [action]])
+    private func editPlaylist(_ playlistId: PlaylistID, _ action: JSON) async throws {
+        try await self.mutate("browse/edit_playlist", ["playlistId": .string(playlistId.rawValue), "actions": [action]])
     }
 
-    private func like(playlistId: String, _ endpoint: String) async throws {
+    private func like(_ playlistId: String, _ endpoint: String) async throws {
         try await self.subscription(endpoint, ["target": ["playlistId": .string(playlistId)]])
     }
 

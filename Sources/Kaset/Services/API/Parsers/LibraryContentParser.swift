@@ -27,7 +27,7 @@ enum LibraryContentParser {
         let albums: [Album]
         let artists: [Artist]
         let podcastShows: [PodcastShow]
-        let uploadedSongsPlaylist: Playlist?
+        let uploadedSongs: UploadedSongs?
         let albumsSource: LibraryAlbumsSource
         let artistsSource: LibraryArtistsSource
         let accountScope: String?
@@ -37,7 +37,7 @@ enum LibraryContentParser {
             albums: [Album] = [],
             artists: [Artist],
             podcastShows: [PodcastShow],
-            uploadedSongsPlaylist: Playlist? = nil,
+            uploadedSongs: UploadedSongs? = nil,
             albumsSource: LibraryAlbumsSource = .dedicated,
             artistsSource: LibraryArtistsSource = .dedicated,
             accountScope: String? = nil
@@ -46,14 +46,13 @@ enum LibraryContentParser {
             self.albums = albums
             self.artists = artists
             self.podcastShows = podcastShows
-            self.uploadedSongsPlaylist = uploadedSongsPlaylist
+            self.uploadedSongs = uploadedSongs
             self.albumsSource = albumsSource
             self.artistsSource = artistsSource
             self.accountScope = accountScope
         }
     }
 
-    private static let albumTypeLabels: Set = ["album", "single", "ep"]
     private static let continuationContainers = [
         ("gridContinuation", "items"), ("musicShelfContinuation", "contents"), ("appendContinuationItemsAction", "continuationItems"),
     ]
@@ -73,12 +72,11 @@ enum LibraryContentParser {
     }
 
     static func mergedLibraryPlaylists(dedicated: [Playlist], fallback: [Playlist]) -> [Playlist] {
-        var seen = Set<String>()
-        return (dedicated + fallback).filter { seen.insert(LibraryContentIdentity.playlistKey(for: $0)).inserted }
+        LibraryContentIdentity.deduplicatedPlaylists(dedicated + fallback)
     }
 
     static func mergedLibraryAlbums(dedicated: [Album], fallback: [Album]) -> [Album] {
-        var seen = Set<String>()
+        var seen = Set<AlbumID>()
         return (dedicated + fallback).filter { seen.insert($0.id).inserted }
     }
 
@@ -108,17 +106,11 @@ enum LibraryContentParser {
         return match.flatMap { Self.albumPage($0.0, itemsKey: $0.1) } ?? LibraryAlbumsPage(albums: [], nextPages: [], isRecognized: false)
     }
 
-    static func parseUploadedSongsPlaylist(_ json: JSON) -> Playlist? {
-        let detail = PlaylistParser.parsePlaylistWithContinuation(json, playlistId: Playlist.uploadedSongsBrowseID).detail
-        guard !detail.tracks.isEmpty || (detail.trackCount ?? 0) > 0 else { return nil }
-        return Playlist(
-            id: Playlist.uploadedSongsBrowseID,
-            title: detail.title == "Unknown Playlist" ? "Uploaded Songs" : detail.title,
-            description: nil,
-            thumbnailURL: detail.thumbnailURL ?? detail.tracks.first?.thumbnailURL,
-            trackCount: max(detail.trackCount ?? 0, detail.tracks.count),
-            author: Artist.inline(name: "Uploads", namespace: "library-upload")
-        )
+    static func parseUploadedSongs(_ json: JSON) -> UploadedSongs? {
+        let detail = PlaylistParser.parse(json, id: .uploads).detail
+        guard case var .uploads(uploads) = detail.collection, uploads.trackCount != 0 else { return nil }
+        uploads.thumbnailURL = uploads.thumbnailURL ?? detail.entries.first?.song.thumbnailURL
+        return uploads
     }
 
     private static func albumPage(_ container: JSON, itemsKey: String) -> LibraryAlbumsPage? {
@@ -149,46 +141,43 @@ enum LibraryContentParser {
         let twoRow = data["musicTwoRowItemRenderer"]
         let renderer = twoRow.exists ? twoRow : data["musicResponsiveListItemRenderer"]
         let endpoint = renderer.browseEndpoint
-        guard let browseId = endpoint["browseId"].string else { return nil }
-        let title = (twoRow.exists ? renderer["title"].firstRunText : renderer.flexTitle) ?? "Unknown"
+        guard let title = twoRow.exists ? renderer["title"].firstRunText : renderer.flexTitle else { return nil }
         let runs = twoRow.exists ? renderer["subtitle", "runs"].array : renderer.flexRuns(1)
         let thumbnailURL = renderer.thumbnailURL
-        if browseId.hasPrefix("MPSPP") {
+        switch endpoint.browseTarget {
+        case let .podcastShow(id):
             let author = runs.compactMap { $0["text"].string }.joined().nonEmpty
-            return .podcastShow(PodcastShow(id: browseId, title: title, author: author, description: nil, thumbnailURL: thumbnailURL, episodeCount: nil))
-        }
-        if endpoint.pageType == "MUSIC_PAGE_TYPE_ALBUM" || browseId.hasPrefix("MPRE") || browseId.hasPrefix("OLAK") {
-            return .album(Self.album(id: browseId, title: title, runs: runs, renderer: renderer))
-        }
-        if browseId.hasPrefix("VL") || browseId.hasPrefix("PL") || (twoRow.exists && browseId.hasPrefix("RDCLAK")) {
+            return .podcastShow(PodcastShow(id: id, title: title, author: author, description: nil, thumbnailURL: thumbnailURL, episodeCount: nil))
+        case let .album(id):
+            return .album(Self.album(id: id, title: title, runs: runs, renderer: renderer))
+        case let .playlist(id):
             let author = MusicItemParser.playlistAuthor(runs: runs)
             let canDelete = PlaylistParser.canDelete(renderer)
-            return .playlist(Playlist(id: browseId, title: title, description: nil, thumbnailURL: thumbnailURL, trackCount: nil, author: author, canDelete: canDelete))
+            return .playlist(Playlist(id: id, title: title, description: nil, thumbnailURL: thumbnailURL, trackCount: nil, author: author, canDelete: canDelete))
+        case let .artist(id), let .profile(id):
+            return .artist(Artist(id: id, name: title, thumbnailURL: thumbnailURL, profileKind: Artist.profileKind(forPageType: endpoint.pageType)))
+        case .podcastEpisode, nil:
+            return nil
         }
-        guard Artist.isNavigableId(browseId) else { return nil }
-        return .artist(Artist(id: browseId, name: title, thumbnailURL: thumbnailURL, profileKind: Artist.profileKind(forPageType: endpoint.pageType)))
     }
 
-    private static func album(id: String, title: String, runs: [JSON], renderer: JSON) -> Album {
+    private static func album(id: AlbumID, title: String, runs: [JSON], renderer: JSON) -> Album {
         let texts = runs.compactMap(\.trimmedText).filter { !$0.isEmpty && !["•", "&", ","].contains($0) }
-        var seen = Set<String>()
-        let linked = runs.compactMap { run -> Artist? in
-            let endpoint = run.browseEndpoint
-            guard let name = run.trimmedText, !["", "•", "&", ","].contains(name),
-                  let artistId = endpoint["browseId"].string, Artist.isNavigableId(artistId), seen.insert(artistId).inserted
-            else { return nil }
-            return Artist(id: artistId, name: name, profileKind: Artist.profileKind(forPageType: endpoint.pageType))
-        }
+        let linked = runs.compactMap { run -> Credit? in
+            guard let name = run.trimmedText, !["", "•", "&", ","].contains(name) else { return nil }
+            return run.browseEndpoint.credit(named: name)
+        }.unique
         let year = texts.first(where: ParsingHelpers.isYear)
-        let fallback = texts.last { $0 != year && !Self.albumTypeLabels.contains($0.lowercased()) }
+        let fallback = texts.last { $0 != year && Album.Kind(label: $0) == nil }
         return Album(
             id: id,
             title: title,
-            artists: linked.isEmpty ? fallback.map { [Artist.inline(name: $0, namespace: "library-album-artist")] } ?? [] : linked,
+            artists: linked.isEmpty ? fallback.map { [.text($0)] } ?? [] : linked,
             thumbnailURL: renderer.thumbnailURL,
             year: year,
             trackCount: nil,
-            libraryTargetId: renderer.albumLibraryTargetId
+            libraryTargetId: renderer.albumLibraryTargetId,
+            kind: Album.Kind(pageType: renderer.browseEndpoint.pageType, labels: texts)
         )
     }
 }

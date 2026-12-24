@@ -8,11 +8,13 @@ final class YouTubeVideoOptions {
 
     private(set) var media = YouTubeMediaOptions()
     private(set) var userPinnedQuality: String?
-    private(set) var rating = YouTubeRating.none
-    private(set) var isInWatchLater = false
+    private(set) var rating: YouTubeRating?
+    private(set) var watchLater: YouTubeWatchLaterStatus?
     private(set) var chapters: [YouTubeChapter] = []
 
     @ObservationIgnored var client: (any YouTubeClientProtocol)?
+    @ObservationIgnored var accountScope: () -> String = { Principal.nobody.scopeID }
+    @ObservationIgnored private var knownScope: String?
     @ObservationIgnored private var videoId: String?
     @ObservationIgnored private var mediaVideoId: String?
     @ObservationIgnored private var mediaTask: Task<Void, Never>?
@@ -29,20 +31,37 @@ final class YouTubeVideoOptions {
     }
 
     func reset(videoId: String?) {
+        if videoId != self.videoId {
+            self.forgetAccountState()
+            self.chapters = []
+        }
         self.invalidateMedia()
         self.storyboardTask?.cancel()
         self.videoId = videoId
         self.media = YouTubeMediaOptions()
         self.userPinnedQuality = nil
         self.storyboardTask = nil
-        self.rating = .none
-        self.isInWatchLater = false
-        self.chapters = []
+    }
+
+    func forgetAccountState() {
+        self.rating = nil
+        self.watchLater = nil
+    }
+
+    func followAccount() {
+        let scope = self.accountScope()
+        guard scope != self.knownScope else { return }
+        self.knownScope = scope
+        self.forgetAccountState()
+    }
+
+    func learnRating(_ rating: YouTubeRating?) {
+        self.followAccount()
+        self.rating = self.rating ?? rating
     }
 
     func setChapters(_ chapters: [YouTubeChapter]) {
-        guard let videoId = self.videoId else { return }
-        self.chapters = chapters.filter { $0.videoId == nil || $0.videoId == videoId }
+        self.chapters = chapters.filter { $0.videoId == self.videoId }
     }
 
     func invalidateMedia() {
@@ -94,9 +113,9 @@ final class YouTubeVideoOptions {
         return await task.value
     }
 
-    func selectCaptionTrack(languageCode: String?) {
-        self.media.activeCaptionLanguageCode = languageCode
-        self.controller.setCaptionTrack(languageCode: languageCode)
+    func selectCaptionTrack(_ track: YouTubeCaptionTrack?) {
+        self.media.activeCaptionTrack = track
+        self.controller.setCaptionTrack(track)
         HapticService.toggle()
     }
 
@@ -114,37 +133,41 @@ final class YouTubeVideoOptions {
         HapticService.toggle()
     }
 
-    func toggleLike() async {
-        await self.setRating(self.rating == .like ? .none : .like)
-    }
-
-    func toggleDislike() async {
-        await self.setRating(self.rating == .dislike ? .none : .dislike)
+    func toggleRating(_ rating: YouTubeRating) async {
+        guard let videoId, let client else { return }
+        self.followAccount()
+        let scope = self.knownScope
+        let previous = self.rating
+        let requested = previous == rating ? .neutral : rating
+        self.rating = requested
+        do {
+            try await client.rateVideo(videoId: videoId, rating: requested)
+            HapticService.toggle()
+        } catch {
+            self.logger.error("Failed to rate video: \(error.localizedDescription)")
+            guard self.isShowing(videoId, for: scope), self.rating == requested else { return }
+            self.rating = previous
+        }
     }
 
     func toggleWatchLater() async {
         guard let videoId, let client else { return }
-        let saved = !self.isInWatchLater
-        self.isInWatchLater = saved
+        self.followAccount()
+        let scope = self.knownScope
+        let previous = self.watchLater
+        let requested: YouTubeWatchLaterStatus = previous == .saved ? .notSaved : .saved
+        self.watchLater = requested
         do {
-            try await client.setWatchLater(saved, videoId: videoId)
+            try await client.setWatchLater(requested == .saved, videoId: videoId)
             HapticService.toggle()
         } catch {
             self.logger.error("Failed to edit Watch Later: \(error.localizedDescription)")
-            self.isInWatchLater = !saved
+            guard self.isShowing(videoId, for: scope), self.watchLater == requested else { return }
+            self.watchLater = previous
         }
     }
 
-    private func setRating(_ rating: YouTubeRating) async {
-        guard let videoId, let client else { return }
-        let previous = self.rating
-        self.rating = rating
-        do {
-            try await client.rateVideo(videoId: videoId, rating: rating)
-            HapticService.toggle()
-        } catch {
-            self.logger.error("Failed to rate video: \(error.localizedDescription)")
-            self.rating = previous
-        }
+    private func isShowing(_ videoId: String, for scope: String?) -> Bool {
+        self.videoId == videoId && self.accountScope() == scope
     }
 }

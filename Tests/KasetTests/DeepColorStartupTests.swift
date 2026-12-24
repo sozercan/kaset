@@ -13,7 +13,7 @@ struct DeepColorStartupTests {
         defer { self.harness.tearDown() }
         let player = self.harness.player
         await player.playQueue(PlayerHarness.songs("a", "b"), startingAt: 0)
-        player.session.save(ownerScope: guestOwned ? PersistedPlaybackSession.guestScope : PersistedPlaybackSession.authenticatedScope)
+        player.session.save(owner: guestOwned ? .guest : .signedIn)
 
         let restored = PlayerService()
         restored.webPlayer = FakeMusicWebPlayer()

@@ -4,17 +4,16 @@ import Testing
 
 extension Song: CustomTestStringConvertible {
     public var testDescription: String {
-        let artistsText = artists.isEmpty ? "Unknown Artist" : artistsDisplay
+        let artistsText = displayArtists
         let durationText = durationDisplay
-        return "\"\(title)\" by \(artistsText) (\(durationText))"
+        return "\"\(displayTitle)\" by \(artistsText) (\(durationText))"
     }
 }
 
 extension Playlist: CustomTestStringConvertible {
     public var testDescription: String {
         let countText = trackCountDisplay.isEmpty ? "unknown tracks" : trackCountDisplay
-        let typeText = isAlbum ? "album" : "playlist"
-        return "\"\(title)\" [\(typeText)] (\(countText))"
+        return "\"\(displayTitle)\" (\(countText))"
     }
 }
 
@@ -22,7 +21,7 @@ extension Album: CustomTestStringConvertible {
     public var testDescription: String {
         let artistsText = artistsDisplay.isEmpty ? "Unknown Artist" : artistsDisplay
         let yearText = year.map { " (\($0))" } ?? ""
-        return "\"\(title)\" by \(artistsText)\(yearText)"
+        return "\"\(displayTitle)\" by \(artistsText)\(yearText)"
     }
 }
 
@@ -32,11 +31,10 @@ extension Artist: CustomTestStringConvertible {
     }
 }
 
-extension PlaylistDetail: CustomTestStringConvertible {
+extension TrackCollectionDetail: CustomTestStringConvertible {
     public var testDescription: String {
-        let typeText = self.isAlbum ? "album" : "playlist"
         let trackText = self.tracks.count == 1 ? "1 track" : "\(self.tracks.count) tracks"
-        return "\"\(self.title)\" [\(typeText)] (\(trackText))"
+        return "\"\(self.collection.displayTitle)\" (\(trackText))"
     }
 }
 
@@ -51,6 +49,8 @@ extension HomeSectionItem: CustomTestStringConvertible {
             "Playlist: \(playlist.testDescription)"
         case let .artist(artist):
             artist.testDescription
+        case let .link(link):
+            "Link: \"\(link.title)\""
         }
     }
 }
@@ -107,8 +107,6 @@ extension SearchResultItem: CustomTestStringConvertible {
             "SearchResult[Video]: \(video.testDescription)"
         case let .album(album):
             "SearchResult[Album]: \(album.testDescription)"
-        case let .audiobook(audiobook):
-            "SearchResult[Audiobook]: \(audiobook.testDescription)"
         case let .artist(artist):
             "SearchResult[Artist]: \(artist.testDescription)"
         case let .profile(profile):

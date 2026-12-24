@@ -12,24 +12,27 @@ extension Song {
 
 extension Playlist {
     var shareURL: URL? {
-        musicURL("playlist?list=", self.id, allowed: .urlQueryAllowed)
+        musicURL("playlist?list=", self.id.rawValue, allowed: .urlQueryAllowed)
     }
 }
 
 extension Album {
     var shareURL: URL? {
-        self.hasNavigableId ? musicURL("browse/", self.id, allowed: .urlPathAllowed) : nil
+        if let playlistID = self.id.audioPlaylistID {
+            return musicURL("playlist?list=", playlistID.rawValue, allowed: .urlQueryAllowed)
+        }
+        return self.id.isBrowsable ? musicURL("browse/", self.id.rawValue, allowed: .urlPathAllowed) : nil
     }
 }
 
 extension Artist {
     var shareURL: URL? {
-        self.publicChannelId.flatMap { musicURL("channel/", $0, allowed: .urlPathAllowed) }
+        self.id.isChannel ? musicURL("channel/", self.id.rawValue, allowed: .urlPathAllowed) : nil
     }
 }
 
 extension PodcastShow {
     var shareURL: URL? {
-        self.hasNavigableId ? musicURL("browse/", self.id, allowed: .urlPathAllowed) : nil
+        musicURL("browse/", self.id, allowed: .urlPathAllowed)
     }
 }

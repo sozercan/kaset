@@ -1854,6 +1854,23 @@ swift run api-explorer --youtube action search '{"query":"swift concurrency"}'
 swift run api-explorer --youtube action next '{"videoId":"VIDEO_ID"}'
 ```
 
+#### YouTube card facts by structure (verified 2026-12-23)
+
+Requests carry the user's language, so parsers must not look for English words.
+Guest `next`, `browse` and `search` probes with `--hl` set to `ar`, `da`, `de`,
+`en`, `fi`, `fr`, `id`, `ja`, `ko` and `tr` showed these fields to be stable:
+
+| Fact | Where it is |
+|------|-------------|
+| Channel, views, date (video lockup) | `metadataRows`: row 0 is the channel, row 1 is views then date. A live card's row 1 holds only the viewer count |
+| Views, date (playlist page lockup) | The only row with text; there is no channel row |
+| Duration | Thumbnail badge text, `3:24` or `9.26` (Danish, Finnish, Indonesian) |
+| Live | `badgeStyle == THUMBNAIL_OVERLAY_BADGE_STYLE_LIVE`; the badge text is translated in Arabic |
+| Playlist size | Badge with icon `PLAYLISTS` under `collectionThumbnailViewModel`; `playlistHeaderRenderer.numVideosText` on the page |
+| Mix | Badge icon `MIX`; `browse` on `VL` plus its ID answers "This playlist type is unviewable" |
+| Subscriber count (channel header) | The part of the last metadata row that has an `accessibilityLabel` |
+| The viewer's rating | `likeStatusEntity.likeStatus` in `videoPrimaryInfoRenderer.videoActions`: `LIKE` and `INDIFFERENT` seen signed in; `DISLIKE` not yet observed |
+
 #### YouTube chapter markers (verified 2026-07-07)
 
 Regular YouTube chapter data is exposed by the WEB `next` watch-page response,

@@ -68,10 +68,10 @@ struct KasetCommands: Commands {
         Divider()
         Button(String(localized: "Next")) { self.services.skip(forward: true) }
             .keyboardShortcut(self.shortcut(.rightArrow, .command))
-            .disabled(!self.services.canSkip)
+            .disabled(!self.services.canSkip(forward: true))
         Button(String(localized: "Previous")) { self.services.skip(forward: false) }
             .keyboardShortcut(self.shortcut(.leftArrow, .command))
-            .disabled(!self.services.canSkip)
+            .disabled(!self.services.canSkip(forward: false))
         Divider()
         Button(String(localized: "Volume Up")) { self.services.changeVolume(by: 0.1) }
             .keyboardShortcut(self.shortcut(.upArrow, .command))
@@ -108,10 +108,7 @@ struct KasetCommands: Commands {
         if self.settings.appExperience.includesVideo {
             Divider()
             Toggle(String(localized: "Float on Top"), isOn: self.$settings.keepYouTubeVideoOnTop)
-                .disabled(!YouTubeVideoWindowLevelPolicy.canToggleFloatOnTop(
-                    isFloating: self.services.youtubePlayer.surfaceLocation == .floating,
-                    isFullscreenOrTransitioning: self.services.youtubePlayer.isWindowFullscreen
-                ))
+                .disabled(!self.services.youtubePlayer.canFloatOnTop)
         }
         Divider()
         Picker(String(localized: "Appearance"), selection: self.$settings.appearance) {
@@ -134,7 +131,7 @@ struct KasetCommands: Commands {
 
     private func toggleSource() {
         if self.settings.appSource == .video {
-            self.services.youtubePlayer.prepareForSourceSwitch()
+            self.services.youtubePlayer.parkForMusic()
         }
         withAnimation(.easeInOut(duration: 0.2)) {
             self.settings.appSource = self.settings.appSource == .music ? .video : .music

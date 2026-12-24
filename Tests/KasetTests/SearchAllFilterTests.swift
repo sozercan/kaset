@@ -59,7 +59,7 @@ struct SearchAllFilterTests {
             "album-MPRE-search-0",
             "artist-UC-search-0",
             "profile-UCprofile",
-            "playlist-VL-search-0",
+            "playlist--search-0",
             "podcast-MPSPPLXz2p9test123",
             "episode-episode",
         ])

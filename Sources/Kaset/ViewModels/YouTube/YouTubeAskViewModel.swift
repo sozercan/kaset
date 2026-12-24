@@ -20,17 +20,50 @@ final class YouTubeAskViewModel {
         var id = UUID()
     }
 
+    private enum Phase {
+        case unavailable
+        case offered(YouTubeAskBootstrap)
+        indirect case preparing(from: Phase)
+        case ready(YouTubeAskConversation, error: YouTubeAskPresentationError? = nil)
+        case sending(YouTubeAskConversation)
+        case ended([YouTubeAskMessage], error: YouTubeAskPresentationError)
+
+        var conversation: YouTubeAskConversation? {
+            switch self {
+            case let .ready(conversation, _), let .sending(conversation): conversation
+            case let .preparing(previous): previous.conversation
+            case .unavailable, .offered, .ended: nil
+            }
+        }
+
+        var messages: [YouTubeAskMessage] {
+            switch self {
+            case let .ended(messages, _): messages
+            case let .preparing(previous): previous.messages
+            case .unavailable, .offered, .ready, .sending: self.conversation?.messages ?? []
+            }
+        }
+
+        var hasEnded: Bool {
+            switch self {
+            case .ended: true
+            case let .preparing(previous): previous.hasEnded
+            case .unavailable, .offered, .ready, .sending: false
+            }
+        }
+
+        func failingToRestart(_ error: YouTubeAskPresentationError, endsConversation: Bool) -> Phase {
+            guard let conversation = self.conversation, !endsConversation else { return .ended(self.messages, error: error) }
+            return .ready(conversation, error: error)
+        }
+    }
+
     let videoID: String
     let client: any YouTubeClientProtocol
-    private(set) var isAvailable = false
+    private var phase = Phase.unavailable
     private(set) var isExpanded = false
-    private(set) var activity: Activity = .idle
-    private(set) var conversation: YouTubeAskConversation?
-    private(set) var presentationError: YouTubeAskPresentationError?
-    private(set) var requiresNewChat = false
     private(set) var accessibilityAnnouncement: Announcement?
     var inputText = ""
-    private var bootstrap: YouTubeAskBootstrap?
     @ObservationIgnored private var requestTask: Task<Void, Never>?
 
     init(videoID: String, client: any YouTubeClientProtocol) {
@@ -38,12 +71,35 @@ final class YouTubeAskViewModel {
         self.client = client
     }
 
+    var isAvailable: Bool {
+        if case .unavailable = self.phase {
+            return false
+        }
+        return true
+    }
+
+    var activity: Activity {
+        switch self.phase {
+        case .preparing: .preparing
+        case .sending: .sending
+        case .unavailable, .offered, .ready, .ended: .idle
+        }
+    }
+
+    var presentationError: YouTubeAskPresentationError? {
+        switch self.phase {
+        case let .ready(_, error): error
+        case let .ended(_, error): error
+        case .unavailable, .offered, .preparing, .sending: nil
+        }
+    }
+
     var messages: [YouTubeAskMessage] {
-        self.conversation?.messages ?? []
+        self.phase.messages
     }
 
     var suggestions: [YouTubeAskSuggestion] {
-        self.conversation?.suggestions ?? []
+        self.phase.conversation?.suggestions ?? []
     }
 
     var isBusy: Bool {
@@ -51,15 +107,16 @@ final class YouTubeAskViewModel {
     }
 
     var hasStarted: Bool {
-        self.conversation?.hasStarted == true
+        self.messages.contains { $0.role == .user }
     }
 
     var canStartNewChat: Bool {
-        self.isAvailable && (self.hasStarted || self.requiresNewChat)
+        self.hasStarted || self.phase.hasEnded
     }
 
     var acceptsFreeTextInput: Bool {
-        !self.isBusy && !self.requiresNewChat && self.conversation?.canSubmitFreeText == true
+        guard case let .ready(conversation, _) = self.phase else { return false }
+        return conversation.canSubmitFreeText
     }
 
     var canSubmitInput: Bool {
@@ -68,15 +125,13 @@ final class YouTubeAskViewModel {
 
     func seed(_ bootstrap: YouTubeAskBootstrap?) {
         self.cancelAndDiscard()
-        self.bootstrap = bootstrap
-        self.isAvailable = bootstrap != nil
+        self.phase = bootstrap.map(Phase.offered) ?? .unavailable
     }
 
     func cancelAndDiscard() {
         self.requestTask?.cancel()
         self.requestTask = nil
-        (self.bootstrap, self.conversation, self.presentationError, self.accessibilityAnnouncement) = (nil, nil, nil, nil)
-        (self.isAvailable, self.isExpanded, self.requiresNewChat, self.activity, self.inputText) = (false, false, false, .idle, "")
+        (self.phase, self.isExpanded, self.accessibilityAnnouncement, self.inputText) = (.unavailable, false, nil, "")
     }
 
     func toggleExpanded() {
@@ -86,15 +141,11 @@ final class YouTubeAskViewModel {
     func setExpanded(_ expanded: Bool) {
         guard self.isAvailable else { return }
         self.isExpanded = expanded
-        guard expanded, self.conversation == nil, !self.isBusy, let bootstrap = self.bootstrap else { return }
-        self.run(.preparing) {
+        guard expanded, case let .offered(bootstrap) = self.phase else { return }
+        self.run(.preparing(from: self.phase)) {
             try await self.client.loadAskConversation(from: bootstrap)
-        } onSuccess: { conversation in
-            self.bootstrap = nil
-            self.conversation = conversation
         } onFailure: { error in
-            (self.bootstrap, self.conversation, self.requiresNewChat) = (nil, nil, true)
-            self.presentationError = Self.presentation(error, preparing: true)
+            .ended([], error: Self.presentation(error, preparing: true))
         }
     }
 
@@ -112,61 +163,50 @@ final class YouTubeAskViewModel {
 
     func startNewChat() {
         guard self.canStartNewChat, !self.isBusy else { return }
-        self.run(.preparing) {
+        let previous = self.phase
+        self.run(.preparing(from: previous), announcing: .newChatReady) {
             guard let bootstrap = try await self.client.getWatchPage(videoId: self.videoID).askBootstrap else {
                 throw YouTubeAskClientError.unavailable
             }
             return try await self.client.loadAskConversation(from: bootstrap)
-        } onSuccess: { conversation in
-            (self.bootstrap, self.conversation, self.isAvailable, self.inputText) = (nil, conversation, true, "")
-            self.accessibilityAnnouncement = Announcement(kind: .newChatReady)
         } onFailure: { error in
-            if Self.invalidatesSession(error) {
-                (self.bootstrap, self.requiresNewChat) = (nil, true)
-                self.conversation = self.conversation?.discardingOpaqueState()
-            }
-            self.presentationError = Self.presentation(error, preparing: true)
+            previous.failingToRestart(Self.presentation(error, preparing: true), endsConversation: Self.invalidatesSession(error))
         }
     }
 
     private func beginTurn(_ append: (YouTubeAskConversation) -> YouTubeAskConversation?) -> YouTubeAskConversation? {
-        guard !self.isBusy, !self.requiresNewChat, let pending = self.conversation.flatMap(append) else { return nil }
+        guard case let .ready(conversation, _) = self.phase, let pending = append(conversation) else { return nil }
         self.inputText = ""
-        self.conversation = pending
         return pending
     }
 
     private func send(_ pending: YouTubeAskConversation, _ work: @escaping @MainActor () async throws -> YouTubeAskConversation) {
-        self.run(.sending, work) { conversation in
-            self.conversation = conversation
-            self.accessibilityAnnouncement = Announcement(kind: .responseReady)
-        } onFailure: { error in
-            (self.bootstrap, self.requiresNewChat) = (nil, true)
-            self.conversation = pending.discardingOpaqueState()
-            self.presentationError = Self.presentation(error, preparing: false)
+        self.run(.sending(pending), announcing: .responseReady, work) { error in
+            .ended(pending.messages, error: Self.presentation(error, preparing: false))
         }
     }
 
     private func run(
-        _ activity: Activity,
+        _ phase: Phase,
+        announcing announcement: Announcement.Kind? = nil,
         _ work: @escaping @MainActor () async throws -> YouTubeAskConversation,
-        onSuccess: @escaping @MainActor (YouTubeAskConversation) -> Void,
-        onFailure: @escaping @MainActor (any Error) -> Void
+        onFailure: @escaping @MainActor (any Error) -> Phase
     ) {
         self.requestTask?.cancel()
-        self.presentationError = nil
-        self.activity = activity
+        self.phase = phase
         self.requestTask = Task {
             do {
                 let conversation = try await work()
                 guard !Task.isCancelled else { return }
-                self.requiresNewChat = false
-                onSuccess(conversation)
+                self.phase = .ready(conversation)
+                if announcement == .newChatReady {
+                    self.inputText = ""
+                }
+                self.accessibilityAnnouncement = announcement.map { Announcement(kind: $0) } ?? self.accessibilityAnnouncement
             } catch {
                 guard !Task.isCancelled else { return }
-                onFailure(error is CancellationError ? YouTubeAskClientError.sessionChanged : error)
+                self.phase = onFailure(error is CancellationError ? YouTubeAskClientError.sessionChanged : error)
             }
-            self.activity = .idle
             self.requestTask = nil
         }
     }

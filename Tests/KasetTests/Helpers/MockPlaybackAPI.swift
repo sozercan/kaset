@@ -5,6 +5,8 @@ import Foundation
 final class MockPlaybackAPI {
     let failure: MockFailure
     var songResponses: [String: Song] = [:]
+    var songLikeStatuses: [String: LikeStatus] = [:]
+    var songLibraryStates: [String: SongLibraryState] = [:]
     var getSongDelay: Duration?
     var getSongErrors: [any Error] = []
     var getSongErrorsByCallCount: [Int: any Error] = [:]
@@ -22,12 +24,12 @@ final class MockPlaybackAPI {
     var mixQueueDelay: Duration?
     var mixQueueGate: AsyncGate?
     var mixQueueContinuationGate: AsyncGate?
-    var beforeMixQueueReturn: (@Sendable (String, String?) async -> Void)?
+    var beforeMixQueueReturn: (@Sendable (PlaylistID, String?) async -> Void)?
     var beforeMixQueueContinuationReturn: (@Sendable (String) async -> Void)?
     var getMixQueueCallCount = 0
     var getMixQueueContinuationCallCount = 0
     var lyricsResponses: [String: Lyrics] = [:]
-    var accountsListResponse = AccountsListResponse(googleEmail: "test@gmail.com", accounts: [])
+    var accountsListResponse = AccountsListResponse(googleEmail: "test@gmail.com", accounts: [], selectedAccountID: nil)
     var accountsListStartedGate: AsyncGate?
     var accountsListReleaseGate: AsyncGate?
     var fetchAccountsListCallCount = 0
@@ -44,7 +46,7 @@ final class MockPlaybackAPI {
         self.failure = failure
     }
 
-    func getSong(videoId: String) async throws -> Song {
+    func getSong(videoId: String) async throws -> SongDetails {
         self.getSongVideoIds.append(videoId)
         let callCount = self.getSongVideoIds.count
         await MockFailure.sleep(self.getSongDelay)
@@ -56,8 +58,12 @@ final class MockPlaybackAPI {
             throw self.getSongErrors.removeFirst()
         }
         try self.failure.check()
-        let fallback = Song(id: videoId, title: "Mock Song", artists: [Artist(id: "mock-artist", name: "Mock Artist")], videoId: videoId)
-        return self.songResponses[videoId] ?? fallback
+        let fallback = Song(id: videoId, title: "Mock Song", artists: [.text("Mock Artist")], videoId: videoId)
+        return SongDetails(
+            song: self.songResponses[videoId] ?? fallback,
+            likeStatus: self.songLikeStatuses[videoId],
+            library: self.songLibraryStates[videoId]
+        )
     }
 
     func getRadioQueue(videoId: String) async throws -> [Song] {
@@ -72,7 +78,7 @@ final class MockPlaybackAPI {
         return self.radioQueueSongs[videoId] ?? []
     }
 
-    func getMixQueue(playlistId: String, startVideoId: String?) async throws -> RadioQueueResult {
+    func getMixQueue(playlistId: PlaylistID, startVideoId: String?) async throws -> RadioQueueResult {
         self.getMixQueueCallCount += 1
         await self.mixQueueGate?.wait()
         await MockFailure.sleep(self.mixQueueDelay)

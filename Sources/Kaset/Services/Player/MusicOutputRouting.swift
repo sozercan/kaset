@@ -21,6 +21,12 @@ enum WebPlaybackReason: String {
     }
 }
 
+extension Song {
+    var webPlaybackReason: WebPlaybackReason? {
+        self.isLive ? .live : self.isEpisode ? .podcast : nil
+    }
+}
+
 extension PlayerService {
     var output: any MusicOutput {
         if let nativeAudio {
@@ -106,7 +112,7 @@ extension PlayerService {
     }
 
     func showAirPlayPicker(from view: NSView?) {
-        let startsNative = self.binding.load == nil && self.preferredNativeQuality != nil
+        let startsNative = self.binding.load == nil && self.route(for: self.currentTrack).isNative
         if let view, self.nativeAudio != nil || startsNative, self.nativeAirPlay.showPicker(in: view) {
             return
         }
@@ -124,18 +130,25 @@ extension PlayerService {
         }
         self.webSync.pendingAirPlayPicker = { [webPlayer] in webPlayer.showAirPlayPicker(at: screenPoint) }
         if case let .deferred(resumeAt) = self.binding {
-            self.transport.reload(at: resumeAt, playing: self.intendsPlayback, webReason: .airPlay)
+            self.transport.reload(at: resumeAt, playing: self.intendsPlayback, route: .web(.airPlay))
         } else {
             self.transport.fallbackToWeb(.airPlay)
         }
     }
 
-    var requiredWebPlayback: WebPlaybackReason? {
+    func route(for song: Song?) -> MusicPlaybackRoute {
+        if let reason = self.requiredWebPlayback(for: song) {
+            return .web(reason)
+        }
+        return self.transport.nativeQuality().map { .native(low: $0 == .low) } ?? .web(.preferences)
+    }
+
+    private func requiredWebPlayback(for song: Song?) -> WebPlaybackReason? {
         if self.showVideo {
             return .video
         }
-        if self.currentEpisode != nil {
-            return .podcast
+        if let reason = song?.webPlaybackReason {
+            return reason
         }
         if self.isAirPlayConnected || self.webSync.pendingAirPlayPicker != nil {
             return .airPlay
@@ -146,13 +159,9 @@ extension PlayerService {
         return nil
     }
 
-    var preferredNativeQuality: SettingsManager.PlaybackAudioQuality? {
-        self.requiredWebPlayback == nil ? self.transport.nativeQuality() : nil
-    }
-
-    func route(_ load: MusicWebLoad) {
+    func output(_ load: MusicWebLoad) {
         self.nativeAirPlay.resumesOnWebRoute = false
-        guard load.webReason == nil, let quality = self.transport.nativeQuality() else {
+        guard case let .native(low) = load.route else {
             let load = self.leavingNativeAirPlay(load)
             if self.nativeAirPlay.isConfirmingDisconnect {
                 self.confirmWebDisconnect()
@@ -163,7 +172,6 @@ extension PlayerService {
         }
         self.nativeAirPlay.keepRoute()
         self.nativeAirPlay.keepsWebOutput = false
-        let low = quality == .low
         if self.nativeAudio?.low != low {
             self.transport.stopNativeAudio()
             self.webPlayer.tearDown()
@@ -186,14 +194,12 @@ extension PlayerService {
     }
 
     func audioPreferenceChanged() {
-        let low = self.preferredNativeQuality.map { $0 == .low }
-        guard self.binding.load != nil, self.nativeAudio?.low != low else { return }
-        if self.state == .ended, self.nativeAudio == nil {
-            self.binding = .deferred(resumeAt: 0)
-        } else if low == nil || self.state == .ended {
-            self.transport.fallbackToWeb(self.requiredWebPlayback ?? .preferences)
+        let route = self.route(for: self.currentTrack)
+        guard let load = self.binding.load, !load.route.usesSameEngine(as: route) else { return }
+        if self.state == .ended {
+            self.transport.unloadEnded()
         } else {
-            self.transport.reload(at: self.progress, playing: self.intendsPlayback)
+            self.transport.reload(at: self.progress, playing: self.intendsPlayback, route: route)
         }
     }
 }
@@ -204,14 +210,17 @@ extension MusicTransport {
         self.player.nativeAudio = nil
     }
 
+    func unloadEnded() {
+        self.stopNativeAudio()
+        self.player.binding = .deferred(resumeAt: 0)
+    }
+
     func fallbackToWeb(_ reason: WebPlaybackReason) {
         guard self.player.nativeAudio != nil, let load = self.player.binding.load else { return }
-        let ended = self.player.state == .ended
-        if ended, self.player.webSync.pendingAirPlayPicker == nil {
-            self.stopNativeAudio()
-            self.player.binding = .deferred(resumeAt: 0)
+        guard self.player.state != .ended || self.player.webSync.pendingAirPlayPicker != nil else {
+            self.unloadEnded()
             return
         }
-        self.reload(at: ended ? 0 : self.player.progress, playing: load.wantsPlayback, webReason: reason)
+        self.reload(at: self.player.resumePosition, playing: load.wantsPlayback, route: .web(reason))
     }
 }

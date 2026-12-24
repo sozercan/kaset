@@ -7,11 +7,11 @@ import Testing
 @Suite(.serialized, .tags(.model))
 struct PlayerBarNavigationTests {
     private static let artist = Artist(id: "UC_TEST_ARTIST", name: "Test Artist")
-    private static let albumID = "MPREb_TEST_ALBUM"
-    private static let albumPlaylistID = "OLAK5uy_TEST_ALBUM"
+    private static let albumID: AlbumID = "MPREb_TEST_ALBUM"
+    private static let albumPlaylistID: AlbumID = "OLAK5uy_TEST_ALBUM"
 
-    private static func playlist(id: String, libraryTargetId: String? = nil) -> Playlist {
-        Playlist(id: id, title: "Test Album", description: nil, thumbnailURL: nil, trackCount: nil, libraryTargetId: libraryTargetId)
+    private static func album(id: AlbumID, libraryTargetId: PlaylistID? = nil) -> Album {
+        Album(id: id, title: "Test Album", artists: [], thumbnailURL: nil, year: nil, trackCount: nil, libraryTargetId: libraryTargetId)
     }
 
     @Test("Navigation applied to a NavigationStack reaches its root and pushed pages")
@@ -31,8 +31,8 @@ struct PlayerBarNavigationTests {
 
         let rootAction = try #require(probe.actions["root"])
         let pushedAction = try #require(probe.actions["pushed"])
-        rootAction.openAlbum?(Self.playlist(id: Self.albumID))
-        pushedAction.openArtist?(Self.artist)
+        rootAction.open?(.album(Self.album(id: Self.albumID)))
+        pushedAction.open?(.artist(Self.artist))
         #expect(store.path.count == 3)
     }
 
@@ -58,42 +58,39 @@ struct PlayerBarNavigationTests {
         Self.spin { probe.actions["pushed"] != nil }
 
         let pushedAction = try #require(probe.actions["pushed"])
-        pushedAction.openArtist?(Self.artist)
+        pushedAction.open?(.artist(Self.artist))
         #expect(store.path.count == 2)
     }
 
     @Test("Only album pages report album IDs, including the library alias and the album its tracks name")
     func albumIDsIncludeAliases() {
-        let route = Self.playlist(id: Self.albumID)
-        let aliasDetail = PlaylistDetail(playlist: route, tracks: [], libraryTargetId: Self.albumPlaylistID)
-        #expect(PlayerBarCurrentRoute.albumIDs(for: route, detail: nil) == [Self.albumID])
-        #expect(PlayerBarCurrentRoute.albumIDs(for: route, detail: aliasDetail) == [Self.albumID, Self.albumPlaylistID])
-        #expect(PlayerBarCurrentRoute.albumIDs(for: Self.playlist(id: "PL_TEST"), detail: nil).isEmpty)
+        let route = TrackCollection.album(Self.album(id: Self.albumID))
+        let aliasDetail = TrackCollectionDetail(album: Self.album(id: Self.albumID, libraryTargetId: Self.albumPlaylistID.audioPlaylistID), tracks: [])
+        #expect(PlayerBarCurrentRoute.albumIDs(for: route, detail: nil) == [Self.albumID.rawValue])
+        #expect(PlayerBarCurrentRoute.albumIDs(for: route, detail: aliasDetail) == [Self.albumID.rawValue, Self.albumPlaylistID.rawValue])
+        #expect(PlayerBarCurrentRoute.albumIDs(for: .playlist(TestFixtures.makePlaylist(id: "PL_TEST")), detail: nil).isEmpty)
 
-        let olakRoute = Self.playlist(id: Self.albumPlaylistID)
+        let olakRoute = TrackCollection.album(Self.album(id: Self.albumPlaylistID))
         let album = Album(id: Self.albumID, title: "Test Album", artists: [], thumbnailURL: nil, year: nil, trackCount: nil)
-        let unnamedAlbum = Album(id: UUID().uuidString, title: "Test Album", artists: [], thumbnailURL: nil, year: nil, trackCount: nil)
-        let tracks = [album, unnamedAlbum].enumerated().map { index, album in
-            Song(id: "track-\(index)", title: "Track", artists: [Self.artist], album: album, videoId: "video-\(index)")
-        }
-        let trackDetail = PlaylistDetail(playlist: olakRoute, tracks: tracks, libraryTargetId: Self.albumPlaylistID)
-        #expect(PlayerBarCurrentRoute.albumIDs(for: olakRoute, detail: trackDetail) == [Self.albumPlaylistID, Self.albumID])
+        let tracks = [Song(id: "track", title: "Track", artists: [.artist(Self.artist)], album: album, videoId: "video")]
+        let trackDetail = TrackCollectionDetail(album: Self.album(id: Self.albumPlaylistID, libraryTargetId: Self.albumPlaylistID.audioPlaylistID), tracks: tracks)
+        #expect(PlayerBarCurrentRoute.albumIDs(for: olakRoute, detail: trackDetail) == [Self.albumPlaylistID.rawValue, Self.albumID.rawValue])
     }
 
     @Test("Album and artist targets match the current page through any of their IDs")
     func routeMatching() {
-        let routeIDs: Set = [Self.albumID, Self.albumPlaylistID]
-        #expect(PlayerBarCurrentRoute.isAlbum(Self.playlist(id: Self.albumID), in: routeIDs))
-        #expect(PlayerBarCurrentRoute.isAlbum(Self.playlist(id: Self.albumPlaylistID), in: routeIDs))
-        #expect(PlayerBarCurrentRoute.isAlbum(Self.playlist(id: Self.albumID, libraryTargetId: Self.albumPlaylistID), in: [Self.albumPlaylistID]))
-        #expect(!PlayerBarCurrentRoute.isAlbum(Self.playlist(id: "MPREb_OTHER_ALBUM"), in: routeIDs))
-        #expect(!PlayerBarCurrentRoute.isAlbum(Self.playlist(id: Self.albumID), in: []))
+        let routeIDs: Set = [Self.albumID.rawValue, Self.albumPlaylistID.rawValue]
+        #expect(PlayerBarCurrentRoute.isAlbum(Self.album(id: Self.albumID), in: routeIDs))
+        #expect(PlayerBarCurrentRoute.isAlbum(Self.album(id: Self.albumPlaylistID), in: routeIDs))
+        #expect(PlayerBarCurrentRoute.isAlbum(Self.album(id: Self.albumID, libraryTargetId: Self.albumPlaylistID.audioPlaylistID), in: [Self.albumPlaylistID.rawValue]))
+        #expect(!PlayerBarCurrentRoute.isAlbum(Self.album(id: "MPREb_OTHER_ALBUM"), in: routeIDs))
+        #expect(!PlayerBarCurrentRoute.isAlbum(Self.album(id: Self.albumID), in: []))
 
-        let libraryArtist = Artist(id: "MPLA\(Self.artist.id)", name: Self.artist.name)
-        #expect(PlayerBarCurrentRoute.isArtist(Self.artist, routeArtistID: Self.artist.id))
-        #expect(PlayerBarCurrentRoute.isArtist(libraryArtist, routeArtistID: Self.artist.id))
-        #expect(!PlayerBarCurrentRoute.isArtist(Self.artist, routeArtistID: "UC_OTHER_ARTIST"))
-        #expect(!PlayerBarCurrentRoute.isArtist(Self.artist, routeArtistID: nil))
+        let libraryArtist = Artist(id: ChannelID("MPLA\(Self.artist.id)"), name: Self.artist.name)
+        #expect(PlayerBarCurrentRoute.isCredit(.artist(Self.artist), routeCreditID: Self.artist.id.rawValue))
+        #expect(PlayerBarCurrentRoute.isCredit(.artist(libraryArtist), routeCreditID: Self.artist.id.rawValue))
+        #expect(!PlayerBarCurrentRoute.isCredit(.artist(Self.artist), routeCreditID: "UC_OTHER_ARTIST"))
+        #expect(!PlayerBarCurrentRoute.isCredit(.artist(Self.artist), routeCreditID: nil))
     }
 
     private static func host(_ view: some View, until isReady: () -> Bool) -> NSWindow {

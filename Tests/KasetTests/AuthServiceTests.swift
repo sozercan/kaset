@@ -8,14 +8,14 @@ struct AuthServiceTests {
     struct StartupCase: Sendable {
         let restore: CookieRestoreResult
         let sapisid: String?
-        let expected: AuthService.State
+        let expected: AuthPhase
     }
 
     @Test(arguments: [
-        StartupCase(restore: .ready, sapisid: "mock-sapisid", expected: .loggedIn(sapisid: "mock-sapisid")),
-        StartupCase(restore: .ready, sapisid: nil, expected: .loggedOut),
-        StartupCase(restore: .unavailable, sapisid: "mock-sapisid", expected: .loggedOut),
-        StartupCase(restore: .failed, sapisid: "mock-sapisid", expected: .loggedOut),
+        StartupCase(restore: .ready, sapisid: "mock-sapisid", expected: .signedIn(sapisid: "mock-sapisid", guest: false)),
+        StartupCase(restore: .ready, sapisid: nil, expected: .signedOut(.noSession)),
+        StartupCase(restore: .unavailable, sapisid: "mock-sapisid", expected: .restoreUnavailable),
+        StartupCase(restore: .failed, sapisid: "mock-sapisid", expected: .cleanupRequired(.sessionLost)),
     ])
     func startupResolvesRestoreResult(_ startup: StartupCase) async {
         let webKit = MockWebKitManager()
@@ -25,9 +25,7 @@ struct AuthServiceTests {
 
         await auth.checkLoginStatus()
 
-        #expect(auth.state == startup.expected)
-        #expect(auth.isCookieRestoreUnavailable == (startup.restore == .unavailable))
-        #expect(auth.loginCleanupRequired == (startup.restore == .failed))
+        #expect(auth.phase == startup.expected)
     }
 
     @Test func loginCommitsAndRotatesIdentity() async {
@@ -35,11 +33,11 @@ struct AuthServiceTests {
         let identity = auth.accountIdentityGeneration
 
         auth.startLogin()
-        #expect(auth.state == .loggingIn)
+        #expect(auth.loginAttemptID != nil)
         #expect(await auth.prepareLogin())
         await auth.completeLoginIfReady()
 
-        #expect(auth.state == .loggedIn(sapisid: "candidate-session"))
+        #expect(auth.phase == .signedIn(sapisid: "candidate-session", guest: false))
         #expect(auth.accountIdentityGeneration != identity)
         #expect(webKit.calls == ["beginLogin", "commitLogin"])
     }
@@ -77,14 +75,14 @@ struct AuthServiceTests {
         await completion.value
         await Self.settle(auth)
 
-        #expect(auth.state.isLoggedIn == (interruption == .none))
+        #expect(auth.isSignedIn == (interruption == .none))
         #expect(webKit.calls.contains("commitLogin") == (interruption == .none))
     }
 
     @Test func reauthenticationClearsSessionAndCancelRestoresIt() async {
         let (auth, webKit) = await Self.makeService(sapisid: "mock-sapisid")
         auth.sessionExpired()
-        #expect(auth.needsReauth)
+        #expect(auth.phase == .signedOut(.sessionLost))
 
         auth.startLogin()
         let attempt = auth.loginAttemptID
@@ -94,7 +92,7 @@ struct AuthServiceTests {
 
         #expect(webKit.calls == ["beginLogin(clearing)", "cancelLogin"])
         #expect(auth.loginAttemptID == nil)
-        #expect(auth.needsReauth)
+        #expect(auth.phase == .signedOut(.sessionLost))
     }
 
     @Test func failedCommitRollsBackToPreviousPhase() async {
@@ -106,7 +104,7 @@ struct AuthServiceTests {
         await auth.completeLoginIfReady()
         await Self.settle(auth)
 
-        #expect(auth.state == .loggedOut)
+        #expect(auth.phase == .signedOut(.noSession))
         #expect(webKit.calls == ["beginLogin", "commitLogin", "cancelLogin"])
     }
 
@@ -119,12 +117,11 @@ struct AuthServiceTests {
         #expect(await auth.prepareLogin())
         auth.cancelLoginIfNeeded()
         await Self.settle(auth)
-        #expect(auth.loginCleanupRequired)
+        #expect(auth.phase == .cleanupRequired(.noSession))
 
         webKit.clearAllDataResult = true
         await auth.retryRecovery()
-        #expect(!auth.loginCleanupRequired)
-        #expect(auth.state == .loggedOut)
+        #expect(auth.phase == .signedOut(.noSession))
     }
 
     @Test func unavailableRestoreDefersLogin() async {
@@ -134,8 +131,7 @@ struct AuthServiceTests {
         auth.startLogin()
         #expect(await auth.prepareLogin() == false)
 
-        #expect(auth.isCookieRestoreUnavailable)
-        #expect(auth.loginAttemptID == nil)
+        #expect(auth.phase == .restoreUnavailable)
         #expect(!webKit.calls.contains("beginLogin"))
     }
 
@@ -147,9 +143,7 @@ struct AuthServiceTests {
 
         #expect(await auth.signOut())
 
-        #expect(auth.state == .loggedOut)
-        #expect(auth.didSignOut)
-        #expect(!auth.needsReauth)
+        #expect(auth.phase == .signedOut(.byUser))
         #expect(callsWhenPrepared == ["invalidate"])
         #expect(webKit.calls == ["invalidate", "clearAllData"])
         #expect(APICache.shared.get("auth-test-key", as: String.self) == nil)
@@ -172,7 +166,7 @@ struct AuthServiceTests {
         #expect(await signOut.value)
         await status.value
 
-        #expect(auth.state == .loggedOut)
+        #expect(auth.phase == .signedOut(.byUser))
         #expect(auth.loginAttemptID == nil)
         #expect(!webKit.calls.contains("beginLogin"))
     }
@@ -183,8 +177,7 @@ struct AuthServiceTests {
 
         #expect(await auth.signOut() == false)
 
-        #expect(auth.state == .loggedIn(sapisid: "mock-sapisid"))
-        #expect(!auth.didSignOut)
+        #expect(auth.phase == .signedIn(sapisid: "mock-sapisid", guest: false))
     }
 
     @Test func signOutClearFailureRequiresCleanup() async {
@@ -193,8 +186,13 @@ struct AuthServiceTests {
 
         #expect(await auth.signOut() == false)
 
-        #expect(auth.loginCleanupRequired)
-        #expect(auth.shouldUseCookieFreePlaybackDataStore)
+        #expect(auth.phase == .cleanupRequired(.byUser))
+        #expect(auth.playbackDataStore == .cookieFree)
+
+        webKit.clearAllDataResult = true
+        await auth.retryRecovery()
+        #expect(auth.phase == .signedOut(.byUser))
+        #expect(!auth.isSessionInterrupted && auth.actsAsGuest)
     }
 
     @Test func sessionExpiredOnlyForMatchingIdentity() async {
@@ -202,11 +200,10 @@ struct AuthServiceTests {
         let identity = auth.accountIdentityGeneration
 
         auth.sessionExpired(ifIdentityGenerationMatches: identity &+ 1)
-        #expect(auth.state.isLoggedIn)
+        #expect(auth.isSignedIn)
 
         auth.sessionExpired(ifIdentityGenerationMatches: identity)
-        #expect(auth.state == .loggedOut)
-        #expect(auth.needsReauth)
+        #expect(auth.phase == .signedOut(.sessionLost))
         #expect(auth.accountIdentityGeneration != identity)
     }
 
@@ -216,11 +213,11 @@ struct AuthServiceTests {
         await auth.enterGuestMode()
         #expect(auth.isGuestModeEnabled)
         #expect(!auth.hasPersonalAccount)
-        #expect(auth.shouldUseCookieFreePlaybackDataStore)
+        #expect(auth.playbackDataStore == .cookieFree)
 
         await auth.exitGuestMode()
         #expect(auth.hasPersonalAccount)
-        #expect(auth.state == .loggedIn(sapisid: "mock-sapisid"))
+        #expect(auth.phase == .signedIn(sapisid: "mock-sapisid", guest: false))
     }
 
     private static func makeService(sapisid: String?) async -> (AuthService, MockWebKitManager) {

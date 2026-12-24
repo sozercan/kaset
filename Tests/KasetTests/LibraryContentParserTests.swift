@@ -110,7 +110,7 @@ struct LibraryContentParserTests {
 
     @Test
     func mergesKeepDedicatedOrderAndDropFallbackDuplicates() {
-        let playlist = { (id: String, title: String) in Playlist(id: id, title: title, description: nil, thumbnailURL: nil, trackCount: nil) }
+        let playlist = { (id: PlaylistID, title: String) in Playlist(id: id, title: title, description: nil, thumbnailURL: nil, trackCount: nil) }
         let playlists = Parser.mergedLibraryPlaylists(
             dedicated: [playlist("PLCREATED", "Dedicated"), playlist("VLPLSAVED", "Saved")],
             fallback: [playlist("VLPLCREATED", "Fallback"), playlist("VLLANDINGONLY", "Landing")]

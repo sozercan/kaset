@@ -16,7 +16,7 @@ struct YouTubeParserTests {
         #expect(video.title == "WWDC25: Embracing Swift concurrency | Apple")
         #expect(video.channelName == "Apple Developer")
         #expect(video.channelId == "UCwrVwiJllwhJUKXKmjLcckQ")
-        #expect(video.lengthText == "28:01")
+        #expect(video.duration == 1681)
         #expect(video.thumbnailURL != nil)
 
         let channel = try #require(YouTubeFeedParser.search(Self.fixture("youtube_search_channels")).channels.first)
@@ -26,8 +26,7 @@ struct YouTubeParserTests {
         #expect(channel.subscriberCountText == "20.8M subscribers")
 
         let playlist = try #require(YouTubeFeedParser.search(Self.fixture("youtube_search_playlists")).playlists.first)
-        #expect(playlist.playlistId == "PLXIclLvfETS0GFbNbRpwCgh1CGwO6hLrv")
-        #expect(playlist.firstVideoId == "zW5wpJY1rgQ")
+        #expect(playlist.source == .playlist(.list(id: "PLXIclLvfETS0GFbNbRpwCgh1CGwO6hLrv")))
     }
 
     @Test("Feed fixtures collect grid and card videos; a signed-out home has none")
@@ -41,7 +40,7 @@ struct YouTubeParserTests {
         #expect(grid.channelName == "ESL Counter-Strike")
         #expect(grid.channelId == "UCPq2ETz4aAGo2Z-8JisDPIA")
         #expect(grid.viewCountText == "2.7M views")
-        #expect(gaming.videos.first { $0.videoId == "ibY5qR4CYU8" }?.lengthText == "1:26")
+        #expect(gaming.videos.first { $0.videoId == "ibY5qR4CYU8" }?.duration == 86)
     }
 
     @Test("Home bundles parse untapped chips with tokens and non-empty shelves")
@@ -77,7 +76,7 @@ struct YouTubeParserTests {
 
     @Test("Watch next fixture parses metadata, related videos, description, and comments")
     func watchNext() throws {
-        let data = try WatchNextParser.parse(Self.fixture("youtube_watch_next"))
+        let data = try WatchNextParser.parse(Self.fixture("youtube_watch_next"), videoId: "dQw4w9WgXcQ")
         #expect(data.videoTitle == "Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)")
         #expect(data.viewCountText == "1,781,910,755 views")
         #expect(data.publishedText == "16 years ago")
@@ -85,9 +84,10 @@ struct YouTubeParserTests {
         let related = try #require(data.related.first)
         #expect(related.videoId == "pAMZjmDGFRQ")
         #expect(related.channelName == "Plingoro")
-        #expect(related.lengthText == "17:10")
+        #expect(related.duration == 1030)
         #expect(data.descriptionText?.hasPrefix("The official video for") == true)
         #expect(data.commentsContinuation != nil)
+        #expect(data.rating == .neutral)
     }
 
     @Test("Descriptions prefer the structured panel, then runs, then secondary info")
@@ -100,16 +100,14 @@ struct YouTubeParserTests {
         ]]]]]
         let runs: JSON = ["descriptionBodyText": ["runs": [["text": "00:00 A\n"], ["text": "03:00 B"]]]]
 
-        #expect(WatchNextParser.parse(["engagementPanels": [structured], "contents": secondary]).descriptionText == "Structured")
-        #expect(WatchNextParser.parse(["contents": secondary]).descriptionText == "Secondary")
-        #expect(WatchNextParser.parse(["engagementPanels": [runs]]).descriptionText == "00:00 A\n03:00 B")
+        #expect(WatchNextParser.parse(["engagementPanels": [structured], "contents": secondary], videoId: "a").descriptionText == "Structured")
+        #expect(WatchNextParser.parse(["contents": secondary], videoId: "a").descriptionText == "Secondary")
+        #expect(WatchNextParser.parse(["engagementPanels": [runs]], videoId: "a").descriptionText == "00:00 A\n03:00 B")
     }
 
     @Test("Chapters come from the player bar with macro-marker end bounds, else deduplicated markers")
     func chapters() {
-        let endpoint: JSON = ["watchEndpoint": ["videoId": "video-1"]]
         let canonical = WatchNextParser.chapters([
-            "currentVideoEndpoint": endpoint,
             "playerOverlays": ["playerOverlayRenderer": ["decoratedPlayerBarRenderer": ["decoratedPlayerBarRenderer": ["playerBar": [
                 "multiMarkersPlayerBarRenderer": ["markersMap": [["key": "DESCRIPTION_CHAPTERS", "value": ["chapters": [
                     Self.chapter("Introduction", 0, "intro"), Self.chapter("Single-threaded code", 197, "single"),
@@ -118,14 +116,13 @@ struct YouTubeParserTests {
             "engagementPanels": [Self.markers([
                 Self.marker("Introduction", 0, 197, "video-1"), Self.marker("Single-threaded code", 197, 360, "video-1"),
             ])],
-        ])
+        ], videoId: "video-1")
         let fallback = WatchNextParser.chapters([
-            "currentVideoEndpoint": endpoint,
             "engagementPanels": [Self.markers([
                 Self.marker("Introduction", 0, 197, "video-1"), Self.marker("Introduction", 0, 197, "video-1"),
                 Self.marker("Other", 45, 90, "other-video"), Self.marker("Single-threaded code", 197, 360, "video-1"),
             ])],
-        ])
+        ], videoId: "video-1")
 
         for chapters in [canonical, fallback] {
             #expect(chapters.map(\.title) == ["Introduction", "Single-threaded code"])
@@ -133,11 +130,12 @@ struct YouTubeParserTests {
             #expect(chapters.map(\.endTime) == [197, 360])
             #expect(chapters.first?.thumbnailURL?.absoluteString == "https://example.com/intro-336.jpg")
         }
+        #expect(canonical.allSatisfy { $0.videoId == "video-1" })
         #expect(canonical.first?.timeText == nil)
         #expect(fallback.first?.timeText == "0:00")
         #expect(WatchNextParser.chapters(["frameworkUpdates": ["entityBatchUpdate": ["mutations": [["payload": ["macroMarkersListEntity": [
             "markersList": ["markerType": "MARKER_TYPE_HEATMAP", "markers": [["startMillis": "0", "durationMillis": "1000"]]],
-        ]]]]]]]).isEmpty)
+        ]]]]]]], videoId: "video-1").isEmpty)
     }
 
     private static func thumbnail(_ name: String) -> JSON {
@@ -175,12 +173,17 @@ struct YouTubeParserTests {
         #expect(channel.channel.name == "Google for Developers")
         #expect(channel.channel.thumbnailURL != nil)
         #expect(channel.channel.descriptionSnippet?.isEmpty == false)
+        #expect(channel.channel.subscriberCountText == "2.65M subscribers")
         #expect(!channel.videos.isEmpty)
 
-        let playlist = try YouTubeFeedParser.playlist(Self.fixture("youtube_playlist"), playlistId: "PLsyeobzWxl7poL9JTVyndKe62ieoN-MZ3")
+        let playlist = try YouTubeFeedParser.playlist(Self.fixture("youtube_playlist"), reference: .list(id: "PLsyeobzWxl7poL9JTVyndKe62ieoN-MZ3"))
         #expect(playlist.playlist.title == "Python for Beginners (Full Course) | Programming Tutorial")
-        #expect(!playlist.videos.isEmpty)
-        #expect(playlist.playlist.firstVideoId == playlist.videos.first?.videoId)
+        #expect(playlist.playlist.videoCountText == "125 videos")
+        let first = try #require(playlist.videos.first)
+        #expect(first.channelName == nil)
+        #expect(first.viewCountText == "9.4M views")
+        #expect(first.publishedText == "7 years ago")
+        #expect(first.duration == 66)
     }
 
     @Test("Comments parse entity payloads, toolbar actions, and replies")
@@ -189,7 +192,7 @@ struct YouTubeParserTests {
             "frameworkUpdates": ["entityBatchUpdate": ["mutations": [
                 ["entityKey": "key-c1", "payload": ["commentEntityPayload": [
                     "properties": ["commentId": "c1", "content": ["content": "Nice video"], "publishedTime": "2 days ago"],
-                    "author": ["displayName": "@someone", "channelId": "UCauthor"],
+                    "author": ["displayName": "@someone", "channelId": "UCauthor", "isCurrentUser": true],
                     "toolbar": ["likeCountNotliked": "42"],
                 ]]],
                 ["entityKey": "key-s1", "payload": ["engagementToolbarSurfaceEntityPayload": [
@@ -212,6 +215,7 @@ struct YouTubeParserTests {
         #expect(comment.publishedText == "2 days ago")
         #expect(comment.likeCountText == "42")
         #expect(comment.authorChannelId == "UCauthor")
+        #expect(comment.isMine)
         #expect(comment.actions.like == "like-token")
         #expect(comment.actions.dislike == "dislike-token")
         #expect(comment.repliesContinuation == "replies-token")

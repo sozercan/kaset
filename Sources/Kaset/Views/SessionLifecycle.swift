@@ -28,12 +28,9 @@ struct SessionLifecycle: ViewModifier {
     func body(content: Content) -> some View {
         content
             .modifier(LibrarySync(model: self.model))
-            .onChange(of: self.auth.state) { self.authStateChanged(from: $0, to: $1) }
-            .onChange(of: self.auth.isGuestModeEnabled) { self.guestModeChanged(enabled: $1) }
-            .onChange(of: self.auth.needsReauth) { _, needsReauth in
-                if needsReauth {
-                    self.model.sheet = .login
-                }
+            .onChange(of: self.auth.phase) { self.authChanged(from: $0, to: $1) }
+            .onChange(of: SidebarPinnedItemsManager.shared.owner) {
+                self.model.musicRoute = self.model.musicRoute?.available(in: .shared)
             }
             .onChange(of: self.accounts.currentAccountScopeID) { self.accountScopeChanged(from: $0, to: $1) }
             .onChange(of: self.settings.appExperience) { old, new in
@@ -43,28 +40,38 @@ struct SessionLifecycle: ViewModifier {
             }
     }
 
-    private func authStateChanged(from old: AuthService.State, to new: AuthService.State) {
+    private func authChanged(from old: AuthPhase, to new: AuthPhase) {
         switch new {
         case .initializing:
             break
-        case .loggingIn:
+        case .signingIn:
             self.model.sheet = .login
-        case .loggedOut:
-            self.signedOut(from: old)
-        case .loggedIn:
-            self.signedIn(from: old)
+        case .restoreUnavailable, .cleanupRequired, .signedOut:
+            self.signedOut(from: old, to: new)
+        case let .signedIn(sapisid, guest):
+            if case .signedIn(sapisid, guest: !guest) = old {
+                self.guestModeChanged(enabled: guest)
+            } else {
+                self.signedIn(from: old)
+            }
+        }
+        if new.isSessionInterrupted, !old.isSessionInterrupted {
+            self.model.sheet = .login
         }
     }
 
-    private func signedOut(from old: AuthService.State) {
+    private func signedOut(from old: AuthPhase, to new: AuthPhase) {
+        switch old {
+        case .restoreUnavailable, .cleanupRequired, .signedOut: return
+        case .initializing, .signingIn, .signedIn: break
+        }
         self.model.hasRenderedAuthenticatedContent = false
-        let isReauth = self.auth.needsReauth
-        let refreshesGuestContent = old.isLoggedIn || old.isInitializing || isReauth
+        let refreshesGuestContent = old.isSignedIn || old == .initializing || new.isSessionInterrupted
         if refreshesGuestContent {
             self.resetContent(accountId: nil)
             self.services.podcasts.reset()
         }
-        if !isReauth {
+        if !new.isSessionInterrupted {
             self.model.normalizeGuestSelections()
         }
         if refreshesGuestContent {
@@ -72,9 +79,9 @@ struct SessionLifecycle: ViewModifier {
         }
     }
 
-    private func signedIn(from old: AuthService.State) {
+    private func signedIn(from old: AuthPhase) {
         self.guestRefresh?.cancel()
-        let refreshes = old == .loggingIn || old == .loggedOut
+        let refreshes = !old.isSignedIn && old != .initializing
         if refreshes {
             self.resetContent(accountId: self.accounts.currentAccount?.id)
         }
@@ -85,6 +92,10 @@ struct SessionLifecycle: ViewModifier {
             Task { await self.model.presentWhatsNew() }
         }
         guard refreshes else { return }
+        guard !self.auth.isGuestModeEnabled else {
+            self.refreshGuestContent()
+            return
+        }
         let identity = self.auth.accountIdentityGeneration
         Task {
             guard await self.waitForAccountResolution(identity: identity) else { return }
@@ -93,7 +104,6 @@ struct SessionLifecycle: ViewModifier {
     }
 
     private func guestModeChanged(enabled: Bool) {
-        guard self.auth.state.isLoggedIn else { return }
         self.guestRefresh?.cancel()
         self.services.podcasts.reset()
         if enabled {
@@ -119,12 +129,10 @@ struct SessionLifecycle: ViewModifier {
             LibraryMutationActions.cancelAllPendingLibraryMutations()
             if !self.settings.appExperience.includesMusic {
                 self.player.session.clearPlaybackForSignOut()
-                self.player.session.preservesSavedSessionWhileDisabled = true
                 self.model.rebuildPages(accountId: account?.id)
             }
         }
-        self.model.pages.library.activateAccountScope(new, isPrimary: account?.isPrimary == true)
-        self.player.library.resetTrackStatus()
+        self.model.pages.library.activateAccountScope(new)
         self.model.pages.search.clear()
         self.model.activatePodcasts(for: account?.id)
         if isInitialResolution {
@@ -239,12 +247,6 @@ private struct LibrarySync: ViewModifier {
                 guard !Task.isCancelled else { return }
                 await self.services.podcasts.probe(for: self.accounts.currentAccount?.id, using: self.services.client)
             }
-            .onChange(of: self.likes.lastLikeEventBatch) { _, batch in
-                guard let batch, batch.accountID == self.likes.activeAccountID, let videoId = self.player.currentTrack?.videoId,
-                      let event = batch.events.last(where: { $0.videoId == videoId })
-                else { return }
-                self.player.currentTrackLikeStatus = event.status
-            }
             .onChange(of: self.appIntentsLibrary, initial: true) { _, library in
                 library.map(AppIntentsBridge.shared.updateLibrary)
             }
@@ -256,14 +258,14 @@ private struct LibrarySync: ViewModifier {
             .onChange(of: self.services.podcasts.availability) { self.podcastsAvailabilityChanged(from: $0, to: $1) }
     }
 
-    private var podcastsProbeID: String? {
+    private var podcastsProbeID: Principal? {
         guard self.settings.appExperience.includesMusic, self.auth.hasPersonalAccount, self.accounts.didCompleteAccountResolution
         else { return nil }
-        return "\(self.auth.accountIdentityGeneration):\(self.accounts.currentAccount?.id ?? "primary")"
+        return self.auth.principal
     }
 
     private var appIntentsLibrary: AppIntentsLibrary? {
-        guard !self.auth.state.isInitializing else { return nil }
+        guard self.auth.phase != .initializing else { return nil }
         guard self.settings.appExperience.includesMusic, self.auth.hasPersonalAccount else { return .empty }
         return self.model.pages.appIntentsLibrary
     }

@@ -35,7 +35,10 @@ final class ExtensionCatalogUpdater {
             self.manager.store.removeFolder(folder.relativePath)
             return existing.id
         }
-        return try self.manager.append(ManagedExtension(id: folder.relativePath, name: entry.name, relativePath: folder.relativePath, catalogID: entry.id, version: release.version))
+        let installed = ManagedExtension.Release(version: release.version, relativePath: folder.relativePath)
+        return try self.manager.append(
+            ManagedExtension(id: folder.relativePath, name: entry.name, source: .gitHub(catalogID: entry.id, installed: installed, pending: nil))
+        )
     }
 
     func syncAppStoreCopies() async {
@@ -76,8 +79,8 @@ final class ExtensionCatalogUpdater {
         let before = self.manager.extensions
         await self.syncAppStoreCopies()
         var firstError: (any Error)?
-        for ext in self.manager.extensions where ext.appStoreSource == nil {
-            guard let entry = ext.catalogID.flatMap(ExtensionCatalog.entry(id:)) else { continue }
+        for ext in self.manager.extensions {
+            guard case let .gitHub(catalogID, _, _) = ext.source, let entry = ExtensionCatalog.entry(id: catalogID) else { continue }
             do {
                 try await self.update(ext.id, from: entry)
             } catch {
@@ -106,14 +109,14 @@ final class ExtensionCatalogUpdater {
             guard permissions != nil else { throw ExtensionError.invalidArchive }
             return
         }
-        let appliesNow = !current.isEnabled || current.approvedPermissions.map { $0 == permissions } ?? true
+        let update = ManagedExtension.Release(version: release.version, relativePath: folder.relativePath)
+        let appliesNow = !current.isEnabled || current.approval == .approved(permissions, enabled: true)
         do {
             try self.manager.commit(id) { ext in
                 if appliesNow {
-                    (ext.relativePath, ext.version, ext.pendingUpdate) = (folder.relativePath, release.version, nil)
-                    ext.approvedPermissions = ext.approvedPermissions == permissions ? permissions : nil
+                    ext.install(update, requesting: permissions)
                 } else {
-                    ext.pendingUpdate = ManagedExtension.Update(version: release.version, relativePath: folder.relativePath)
+                    ext.hold(update)
                 }
             }
         } catch {

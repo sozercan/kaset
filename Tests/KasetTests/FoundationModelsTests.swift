@@ -26,7 +26,7 @@ struct FoundationModelsTests {
     @Test("Queue track lines keep the current song inside the visible window")
     func queueTrackLines() {
         guard #available(macOS 26.0, *) else { return }
-        let songs = (1 ... 10).map { Song(id: "v\($0)", title: "Song \($0)", artists: [Artist(id: "a\($0)", name: "Artist \($0)")], videoId: "v\($0)") }
+        let songs = (1 ... 10).map { Song(id: "v\($0)", title: "Song \($0)", artists: [.text("Artist \($0)")], videoId: "v\($0)") }
 
         let lines = CommandBarPrompts.queueTrackLines(from: songs, currentIndex: 7, isPlaying: true, limit: 5)
 
@@ -48,7 +48,7 @@ struct FoundationModelsTests {
             trackList: "", totalTracks: 10, shownTracks: 0, request: "Remove duplicates", version: .optimized26_4AndLater
         )
         let line = FoundationModelsPromptLibrary.playlistTrackLines(
-            from: [Song(id: "v1", title: String(repeating: "T", count: 60), artists: [Artist(id: "a", name: "A")], videoId: "v1")], limit: 1
+            from: [Song(id: "v1", title: String(repeating: "T", count: 60), artists: [.text("A")], videoId: "v1")], limit: 1
         )
 
         #expect(command.count < CommandBarPrompts.commandBarInstructions(version: .legacy26_0To26_3).count)
@@ -59,17 +59,14 @@ struct FoundationModelsTests {
         #expect(line == ["1. \(String(repeating: "T", count: 50)) - A (video ID: v1)"])
     }
 
-    @Test("Playlist changes drop empty or unchanged reordering")
+    @Test("Playlist changes ignore an empty or unchanged order")
     func playlistChanges() {
         guard #available(macOS 26.0, *) else { return }
-        let original = ["v1", "v2", "v3"]
-        let changes = { (order: [String]) in
-            PlaylistChanges(removals: [], reorderedIds: order, reasoning: "").normalized(forOriginalTrackIds: original).reorderedIds
-        }
+        let reorders = { (rows: [Int]) in PlaylistChanges(removals: [], reorderedRows: rows, reasoning: "").reorders }
 
-        #expect(changes([]).isEmpty)
-        #expect(changes(original).isEmpty)
-        #expect(changes(["v3", "v1", "v2"]) == ["v3", "v1", "v2"])
+        #expect(!reorders([]))
+        #expect(!reorders([1, 2, 3]))
+        #expect(reorders([3, 1, 2]))
     }
 
     @Test("Partial queue analysis prefers the summary and otherwise builds from fields")

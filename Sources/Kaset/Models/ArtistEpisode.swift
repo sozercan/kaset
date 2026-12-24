@@ -25,4 +25,16 @@ struct ArtistEpisode: Identifiable, Hashable {
         self.thumbnailURL = thumbnailURL
         self.isLive = isLive
     }
+
+    var playbackSong: Song {
+        Song(
+            id: self.videoId,
+            title: self.title,
+            artists: [],
+            thumbnailURL: self.thumbnailURL,
+            videoId: self.videoId,
+            musicVideoType: .podcastEpisode,
+            isLive: self.isLive
+        )
+    }
 }

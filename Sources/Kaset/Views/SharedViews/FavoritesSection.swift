@@ -5,9 +5,8 @@ struct FavoritesSection: View {
     @Environment(PlayerService.self) private var playerService
     @Environment(FavoritesManager.self) private var favoritesManager
     @State private var draggedItem: FavoriteItem?
-    @State private var navigationPath: NavigationPath?
 
-    var onNavigate: ((any Hashable) -> Void)?
+    var onNavigate: ContextMenuNavigate?
 
     var contentInset: CGFloat = 0
 
@@ -57,21 +56,21 @@ struct FavoritesSection: View {
         case let .song(song):
             Task { await self.playerService.playWithRadio(song: song) }
         case let .album(album):
-            self.onNavigate?(album.detailPlaylist())
+            self.onNavigate?(.album(album))
         case let .playlist(playlist):
-            self.onNavigate?(playlist)
+            self.onNavigate?(.playlist(playlist))
         case let .artist(artist):
-            self.onNavigate?(artist)
+            self.onNavigate?(.artist(artist))
         case let .podcastShow(show):
-            self.onNavigate?(show)
+            self.onNavigate?(.podcast(show))
         }
     }
 
     private func handleDrop(_ droppedItems: [FavoriteItem], on target: FavoriteItem) -> Bool {
         guard self.favoritesManager.canMutate,
               let droppedItem = droppedItems.first,
-              let sourceIndex = favoritesManager.items.firstIndex(of: droppedItem),
-              let targetIndex = favoritesManager.items.firstIndex(of: target),
+              let sourceIndex = favoritesManager.items.firstIndex(where: { $0.contentId == droppedItem.contentId }),
+              let targetIndex = favoritesManager.items.firstIndex(where: { $0.contentId == target.contentId }),
               sourceIndex != targetIndex
         else {
             return false

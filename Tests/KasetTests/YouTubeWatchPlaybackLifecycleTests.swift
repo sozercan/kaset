@@ -8,7 +8,7 @@ struct YouTubeWatchPlaybackLifecycleTests {
     private let controller = MockYouTubeWatchPlaybackController()
     private let client = MockYouTubeClient()
     private let player: YouTubePlayerService
-    private let video = MockYouTubeClient.makeVideo(videoId: "video-a")
+    private let video = YouTubePlayingVideo(MockYouTubeClient.makeVideo(videoId: "video-a"))
 
     init() {
         self.player = YouTubePlayerService(
@@ -20,14 +20,14 @@ struct YouTubeWatchPlaybackLifecycleTests {
     @Test("A timestamped link starts once and the watch page adopts the load")
     func timestampedLink() {
         YouTubeWatchPlaybackLifecycle.openLink(
-            .init(video: self.video, startAt: 90), player: self.player, usesCookieFreeDataStore: true
+            .init(videoId: self.video.videoId, startAt: 90), player: self.player
         )
         self.present()
         #expect(self.controller.loads.map(\.resumeAt) == [90])
         self.player.playback.update(playbackSample(self.video.videoId, progress: 90))
 
         YouTubeWatchPlaybackLifecycle.openLink(
-            .init(video: self.video, startAt: 12), player: self.player, usesCookieFreeDataStore: true
+            .init(videoId: self.video.videoId, startAt: 12), player: self.player
         )
         #expect(self.controller.loads.count == 1)
         #expect(self.player.playback.resumePoint == 12)
@@ -40,7 +40,7 @@ struct YouTubeWatchPlaybackLifecycleTests {
         self.controller.clearLog()
 
         YouTubeWatchPlaybackLifecycle.openLink(
-            .init(video: self.video, startAt: startAt), player: self.player, usesCookieFreeDataStore: false
+            .init(videoId: self.video.videoId, startAt: startAt), player: self.player
         )
 
         #expect(self.player.watchConclusion != nil)
@@ -52,11 +52,11 @@ struct YouTubeWatchPlaybackLifecycleTests {
         self.player.play(video: self.video)
         self.player.playback.update(playbackSample(self.video.videoId, progress: 90))
         self.player.pause()
-        self.player.reloadCurrentVideoForIdentitySwitch()
+        self.player.reloadForBrowserSession()
         self.controller.clearLog()
 
         YouTubeWatchPlaybackLifecycle.openLink(
-            .init(video: self.video, startAt: 120), player: self.player, usesCookieFreeDataStore: false
+            .init(videoId: self.video.videoId, startAt: 120), player: self.player
         )
 
         #expect(self.player.playback.phase == .deferred)
@@ -72,7 +72,7 @@ struct YouTubeWatchPlaybackLifecycleTests {
         self.controller.clearLog()
 
         YouTubeWatchPlaybackLifecycle.openLink(
-            .init(video: self.video, startAt: 30), player: self.player, usesCookieFreeDataStore: false
+            .init(videoId: self.video.videoId, startAt: 30), player: self.player
         )
 
         #expect(self.controller.log == ["recoverySeek(30.0,video-a)", "play"])
@@ -85,7 +85,7 @@ struct YouTubeWatchPlaybackLifecycleTests {
         self.player.setUpNext([next])
 
         YouTubeWatchPlaybackLifecycle.openLink(
-            .init(video: self.video, startAt: 45), player: self.player, usesCookieFreeDataStore: false
+            .init(videoId: self.video.videoId, startAt: 45), player: self.player
         )
 
         #expect(self.controller.loads.last?.resumeAt == 45)
@@ -108,12 +108,12 @@ struct YouTubeWatchPlaybackLifecycleTests {
         #expect(!self.player.isPlaying && !arbiter.routesMediaKeysToVideo)
     }
 
-    private func pendingSkip(cookieFree: Bool = false) async throws -> (AsyncGate, Task<Void, Never>) {
+    private func pendingSkip() async throws -> (AsyncGate, Task<Void, Never>) {
         let gate = AsyncGate()
         self.client.beforeWatchNextReturn = { _ in await gate.wait() }
         self.client.watchNextData.related = [MockYouTubeClient.makeVideo(videoId: "video-b")]
         self.player.youtubeClient = self.client
-        self.player.play(video: self.video, usesCookieFreeDataStore: cookieFree)
+        self.player.play(video: self.video)
         self.player.playback.update(playbackSample(self.video.videoId))
         self.player.popOutToWindow()
         let skip = Task { await self.player.skipForward() }
@@ -133,8 +133,8 @@ struct YouTubeWatchPlaybackLifecycleTests {
         let (_, accounts) = try await harness.verifiedPlayback(webKit: webKit, video: self.player)
         let brand = MockUserAccountData.brandAccountWithSigninURL
         UserDefaults.standard.set(brand.id, forKey: "selectedBrandId")
-        let primary = UserAccount.from(name: "Primary", handle: nil, brandId: nil, thumbnailURL: nil, isSelected: true, signinURL: URL(string: "https://example.com/primary"))
-        harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [primary, brand])
+        let primary = UserAccount.from(name: "Primary", handle: nil, brandId: nil, thumbnailURL: nil, signinURL: URL(string: "https://example.com/primary"))
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [primary, brand], selectedAccountID: primary.id)
         if fallback {
             webKit.switchErrors = [SessionSwitchError.timedOut]
         }
@@ -147,7 +147,7 @@ struct YouTubeWatchPlaybackLifecycleTests {
         await skip.value
         #expect(self.player.currentVideo?.videoId == "video-b")
         #expect(self.client.requestedWatchNextVideoIds == [self.video.videoId])
-        #expect(self.player.surfaceLocation == .floating)
+        #expect(self.player.surface == .floating)
     }
 
     enum BrowserFallback: CaseIterable {
@@ -167,28 +167,28 @@ struct YouTubeWatchPlaybackLifecycleTests {
         let brand = MockUserAccountData.brandAccountWithSigninURL
         let primary = MockUserAccountData.primaryAccount
         UserDefaults.standard.set(brand.id, forKey: "selectedBrandId")
-        harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [brand, MockUserAccountData.minimalAccount])
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [brand, MockUserAccountData.minimalAccount], selectedAccountID: nil)
         await accounts.fetchAccounts()
         await accounts.waitForSessionPin()
         let (gate, skip) = try await self.pendingSkip()
-        let expired = UserAccount.from(name: "Primary", handle: nil, brandId: nil, thumbnailURL: nil, isSelected: true, signinURL: URL(string: "https://example.com/primary"))
+        let expired = UserAccount.from(name: "Primary", handle: nil, brandId: nil, thumbnailURL: nil, signinURL: URL(string: "https://example.com/primary"))
         let profiles = reason == .missingBrand ? [primary] : [reason == .failedPrimary ? expired : primary, brand]
-        harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: profiles)
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: profiles, selectedAccountID: primary.id)
         webKit.switchErrors = [SessionSwitchError.timedOut, SessionSwitchError.timedOut]
         webKit.switchGate = { @MainActor in
             let email = reason == .changedOwner ? "second@example.test" : "first@example.test"
             let refreshed = reason == .unconfirmed ? MockUserAccountData.minimalAccount : primary
             let profiles = reason == .missingPrimary ? [MockUserAccountData.selectedBrandAccount, brand] : [refreshed]
-            harness.client.accountsListResponse = AccountsListResponse(googleEmail: email, accounts: profiles)
+            harness.client.accountsListResponse = AccountsListResponse(googleEmail: email, accounts: profiles, selectedAccountID: reason == .unconfirmed ? nil : profiles.first?.id)
         }
         await accounts.fetchAccounts()
         await accounts.waitForSessionPin()
         #expect(accounts.currentAccount == (reason == .missingPrimary ? brand : accounts.accounts.first(where: \.isPrimary)))
-        #expect(self.player.usesCookieFreeDataStore == (reason == .unconfirmed || reason == .missingPrimary))
+        #expect(harness.player.usesCookieFreeDataStore == (reason == .unconfirmed || reason == .missingPrimary))
         #expect((accounts.currentFavoritesScopeID == nil) == (reason == .changedOwner))
         await gate.open()
         await skip.value
-        #expect(self.player.currentVideo?.videoId == (reason == .changedOwner ? self.video.videoId : "video-b"))
+        #expect(self.player.currentVideo?.videoId == (reason == .changedOwner ? nil : "video-b"))
         #expect(self.client.requestedWatchNextVideoIds == [self.video.videoId])
     }
 
@@ -196,7 +196,7 @@ struct YouTubeWatchPlaybackLifecycleTests {
         case owner, profile, guest
     }
 
-    @Test("An account change cancels the pending skip even when the video is already cookie-free", arguments: AccountChange.allCases)
+    @Test("An account change cancels the pending skip, including from Guest Mode", arguments: AccountChange.allCases)
     func cookieFreeAccountChange(change: AccountChange) async throws {
         let harness = PlayerHarness()
         let saved = UserDefaults.standard.string(forKey: "selectedBrandId")
@@ -207,15 +207,15 @@ struct YouTubeWatchPlaybackLifecycleTests {
         let webKit = MockWebKitManager()
         let (auth, accounts) = try await harness.verifiedPlayback(webKit: webKit, video: self.player)
         let brand = MockUserAccountData.brandAccountWithSigninURL
-        let primary = UserAccount.from(name: "Primary", handle: nil, brandId: nil, thumbnailURL: nil, isSelected: false, signinURL: URL(string: "https://example.com/primary"))
+        let primary = UserAccount.from(name: "Primary", handle: nil, brandId: nil, thumbnailURL: nil, signinURL: URL(string: "https://example.com/primary"))
         UserDefaults.standard.set(brand.id, forKey: "selectedBrandId")
-        harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [brand, primary])
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [brand, primary], selectedAccountID: nil)
         await accounts.fetchAccounts()
         await accounts.waitForSessionPin()
         if change == .guest {
             await auth.enterGuestMode()
         }
-        let (gate, skip) = try await self.pendingSkip(cookieFree: true)
+        let (gate, skip) = try await self.pendingSkip()
         webKit.switchGate = {
             await gate.open()
             await skip.value
@@ -223,14 +223,14 @@ struct YouTubeWatchPlaybackLifecycleTests {
         if change != .owner {
             try await accounts.switchAccount(to: primary)
         } else {
-            harness.client.accountsListResponse = AccountsListResponse(googleEmail: "second@example.test", accounts: [brand, primary])
+            harness.client.accountsListResponse = AccountsListResponse(googleEmail: "second@example.test", accounts: [brand, primary], selectedAccountID: nil)
             await accounts.fetchAccounts()
             await accounts.waitForSessionPin()
         }
         await gate.open()
         await skip.value
-        #expect(self.player.currentVideo == self.video)
-        #expect(self.controller.cookieFreeStores == [true, false])
+        #expect(self.player.currentVideo == (change == .owner ? nil : self.video))
+        #expect(self.controller.cookieFreeStores == (change == .owner ? [false] : change == .guest ? [true, false] : [false, true, false]))
     }
 
     enum PrimaryVerification: CaseIterable {
@@ -250,14 +250,14 @@ struct YouTubeWatchPlaybackLifecycleTests {
         let primary = MockUserAccountData.minimalAccount
         let saved = UserDefaults.standard.string(forKey: "selectedBrandId")
         defer { UserDefaults.standard.set(saved, forKey: "selectedBrandId") }
-        harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [primary])
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [primary], selectedAccountID: nil)
         await accounts.fetchAccounts()
         await accounts.waitForSessionPin()
         let scope = try #require(accounts.currentAccountScopeID)
         let (gate, skip) = try await self.pendingSkip()
         let url = verification == .browser ? nil : URL(string: "https://example.com/primary")
-        let selected = UserAccount.from(name: "Primary", handle: nil, brandId: nil, thumbnailURL: nil, isSelected: true, signinURL: url)
-        harness.client.accountsListResponse = AccountsListResponse(googleEmail: sameOwner ? "first@example.test" : "second@example.test", accounts: [selected])
+        let selected = UserAccount.from(name: "Primary", handle: nil, brandId: nil, thumbnailURL: nil, signinURL: url)
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: sameOwner ? "first@example.test" : "second@example.test", accounts: [selected], selectedAccountID: selected.id)
         if verification == .recovery {
             webKit.switchErrors = [SessionSwitchError.timedOut]
             await #expect(throws: SessionSwitchError.self) { try await accounts.switchAccount(to: primary) }
@@ -269,9 +269,9 @@ struct YouTubeWatchPlaybackLifecycleTests {
         await skip.value
         #expect(accounts.currentAccount == selected)
         #expect((accounts.currentAccountScopeID == scope) == sameOwner)
-        #expect(self.player.currentVideo?.videoId == (sameOwner ? "video-b" : self.video.videoId))
+        #expect(self.player.currentVideo?.videoId == (sameOwner ? "video-b" : nil))
         #expect(self.client.requestedWatchNextVideoIds == [self.video.videoId])
-        #expect(!self.player.usesCookieFreeDataStore)
+        #expect(!harness.player.usesCookieFreeDataStore)
     }
 }
 
@@ -281,8 +281,7 @@ extension YouTubeWatchPlaybackLifecycleTests {
         self.present()
 
         #expect(self.player.currentVideo?.videoId == self.video.videoId)
-        #expect(self.player.surfaceLocation == .inline)
-        #expect(self.player.activeInlineVideoId == self.video.videoId)
+        #expect(self.player.surface == .docked(.watchPage(videoId: self.video.videoId)))
         #expect(self.controller.loads.map(\.videoId) == [self.video.videoId])
     }
 
@@ -293,29 +292,29 @@ extension YouTubeWatchPlaybackLifecycleTests {
 
         self.present()
 
-        #expect(self.player.surfaceLocation == .inline)
-        #expect(self.player.activeInlineVideoId == self.video.videoId)
+        #expect(self.player.surface == .docked(.watchPage(videoId: self.video.videoId)))
         #expect(self.controller.loads.map(\.videoId) == [self.video.videoId])
     }
 
     @Test("Floating playback stops Live sampling and leaves the watch page on its own artwork")
     func floatingColors() async {
-        let next = MockYouTubeClient.makeVideo(videoId: "video-b")
+        let card = MockYouTubeClient.makeVideo(videoId: "video-b")
+        let next = YouTubePlayingVideo(card)
         self.present()
         self.player.playback.update(playbackSample(self.video.videoId))
-        self.player.setUpNext([next])
+        self.player.setUpNext([card])
         #expect(self.player.liveColorVideoId == self.video.videoId)
 
         self.player.popOutToWindow()
         #expect(self.player.liveColorVideoId == nil)
-        self.player.dockInline()
+        self.player.popIn()
         #expect(self.player.liveColorVideoId == self.video.videoId)
         self.player.popOutToWindow()
         await self.player.skipForward()
         #expect(self.player.currentVideo == next)
         #expect(self.player.colorArtwork == self.video.colorArtwork)
 
-        self.player.inlineSurfaceWillDisappear(videoId: self.video.videoId)
+        self.player.pageDidDisappear(.watch(self.video))
         #expect(self.player.colorArtwork == next.colorArtwork)
     }
 
@@ -324,7 +323,7 @@ extension YouTubeWatchPlaybackLifecycleTests {
         let related = MockYouTubeClient.makeVideo(videoId: "video-b")
         let chapter = Self.chapter(videoId: self.video.videoId, title: "Chapter")
         self.player.play(video: self.video)
-        self.player.activeInlineVideo = self.video
+        self.player.pageDidAppear(.watch(self.video))
         self.player.popOutToWindow()
 
         YouTubeWatchPlaybackLifecycle.synchronizeLoadedData(
@@ -333,7 +332,7 @@ extension YouTubeWatchPlaybackLifecycleTests {
             data: WatchNextData(related: [related], chapters: [chapter])
         )
 
-        #expect(self.player.surfaceLocation == .floating)
+        #expect(self.player.surface == .floating)
         #expect(self.player.currentVideo?.videoId == self.video.videoId)
         #expect(self.player.upNext.map(\.videoId) == [related.videoId])
         #expect(self.player.options.chapters == [chapter])
@@ -358,7 +357,7 @@ extension YouTubeWatchPlaybackLifecycleTests {
             )
         )
 
-        #expect(self.player.surfaceLocation == .floating)
+        #expect(self.player.surface == .floating)
         #expect(self.player.upNext.map(\.videoId) == [existingRelated.videoId])
         #expect(self.player.options.chapters == [existingChapter])
         #expect(self.controller.loads.map(\.videoId) == [self.video.videoId])
@@ -368,7 +367,6 @@ extension YouTubeWatchPlaybackLifecycleTests {
         YouTubeWatchPlaybackLifecycle.presentSurface(
             video: self.video,
             player: self.player,
-            usesCookieFreeDataStore: false,
             data: .empty
         )
     }

@@ -116,7 +116,7 @@ struct LibraryViewModelTests {
         #expect(self.viewModel.albums.map(\.id) == ["MPRE-a"])
         #expect(self.viewModel.artists.map(\.id) == ["UC-a"])
 
-        let olakOnly = TestFixtures.makeAlbum(id: "OLAK-a", title: "")
+        let olakOnly = TestFixtures.makeAlbum(id: "OLAK-a", title: nil)
         let second = TestFixtures.makeAlbum(id: "MPRE-b")
         self.respond(albums: [olakOnly, second], albumsSource: .partial)
         await self.viewModel.refresh()
@@ -142,7 +142,7 @@ struct LibraryViewModelTests {
 
     @Test("Changing account scope clears content and optimistic state")
     func accountScopeChangeClears() async {
-        self.viewModel.activateAccountScope("primary", isPrimary: true)
+        self.viewModel.activateAccountScope("primary")
         self.respond(playlists: [TestFixtures.makePlaylist(id: "VLPL1")], scope: "primary")
         await self.viewModel.load()
         self.viewModel.addToLibrary(podcast: TestFixtures.makePodcastShow(id: "show-1"))

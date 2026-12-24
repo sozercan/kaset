@@ -106,6 +106,42 @@ struct CommandExecutorTests {
         #expect(player.queue.map(\.videoId) == songs.map(\.videoId))
     }
 
+    @Test("Shuffling my likes plays the liked songs instead of toggling shuffle")
+    func shuffleLikes() async {
+        let client = MockYTMusicClient()
+        let player = MockPlayerService()
+        client.playlists.playlistDetails["LM"] = TrackCollectionDetail(collection: .playlist(LikedMusicPlaylist.playlist), entries: Self.queue.map { PlaylistEntry($0) })
+        let executor = CommandExecutor(client: client, playerService: player)
+        for command in ["Shuffle my likes", "shuffle my library", "shuffle liked songs"] {
+            #expect(CommandIntentParser.localIntent(for: command) == .shuffleLikedSongs)
+            #expect(CommandIntentParser.fallbackIntent(for: command) == .shuffleLikedSongs)
+        }
+
+        let outcome = await executor.execute(.shuffleLikedSongs, reservation: player.reserveMusicPlaybackIntent())
+
+        #expect(outcome == .done(String(localized: "Shuffling your liked songs")))
+        #expect(Set(player.queue.map(\.videoId)) == ["song-1", "song-2", "song-3"])
+        #expect(!player.shuffleEnabled)
+    }
+
+    @Test("Shuffling my likes includes the songs beyond the first page")
+    func shuffleAllLikes() async {
+        let client = MockYTMusicClient()
+        let player = MockPlayerService()
+        client.playlists.playlistDetails["LM"] = TrackCollectionDetail(collection: .playlist(LikedMusicPlaylist.playlist), entries: Self.queue.map { PlaylistEntry($0) })
+        client.playlists.playlistContinuationTracks["LM"] = [[Self.song("Four", "song-4"), Self.queue[0]], [Self.song("Five", "song-5")]]
+
+        _ = await CommandExecutor(client: client, playerService: player).execute(.shuffleLikedSongs, reservation: player.reserveMusicPlaybackIntent())
+
+        #expect(player.queue.map(\.videoId).sorted() == ["song-1", "song-2", "song-3", "song-4", "song-5"])
+        #expect(client.playlists.getPlaylistContinuationRequiresAuthFlags == [true, true])
+    }
+
+    @Test("Favorites are not liked songs", arguments: ["shuffle my favorites", "shuffle my favourites"])
+    func favoritesAreNotLikes(command: String) {
+        #expect(CommandIntentParser.fallbackIntent(for: command) == .control(.toggleShuffle))
+    }
+
     @Test("A cancelled command cannot claim or exercise playback ownership")
     func cancelledCommandCannotClaimPlayback() async {
         let player = MockPlayerService()
@@ -191,10 +227,10 @@ struct CommandExecutorTests {
     func nestedCategories() async {
         let client = MockYTMusicClient()
         let playlist = Self.playlist(id: "VLRDCLAK5uy_chilled", title: "Chilled")
-        let outer = Self.playlist(id: "outer", title: "Chill", endpoint: MoodCategoryEndpoint(browseId: "FEmusic_moods_and_genres_category", params: "outer"))
-        client.moodsAndGenresResponse = Self.landing(.playlist(outer))
-        client.moodCategoryResponses["outer"] = Self.landing(.playlist(outer), .playlist(playlist))
-        client.playlistDetails[playlist.id] = PlaylistDetail(playlist: playlist, tracks: [Self.song("Soft Focus", "soft-focus")])
+        let outer = Self.category("Chill", params: "outer")
+        client.moodsAndGenresResponse = Self.landing(outer)
+        client.moodCategoryResponses["outer"] = Self.landing(outer, .playlist(playlist))
+        client.playlistDetails[playlist.id] = TrackCollectionDetail(playlist: playlist, tracks: [Self.song("Soft Focus", "soft-focus")])
 
         let songs = await CuratedSongFinder(client: client).moodsAndGenres(matching: ["chill"])
 
@@ -257,14 +293,14 @@ struct CommandExecutorTests {
     }
 
     private static func category(_ title: String, params: String) -> HomeSectionItem {
-        .playlist(self.playlist(id: "FEmusic_moods_and_genres_category_\(params)", title: title))
+        .link(BrowseLink(title: title, endpoint: BrowseEndpoint(browseId: "FEmusic_moods_and_genres_category", params: params)))
     }
 
-    private static func playlist(id: String, title: String, endpoint: MoodCategoryEndpoint? = nil) -> Playlist {
-        Playlist(id: id, title: title, description: nil, thumbnailURL: nil, trackCount: nil, moodCategoryEndpoint: endpoint)
+    private static func playlist(id: PlaylistID, title: String) -> Playlist {
+        Playlist(id: id, title: title, description: nil, thumbnailURL: nil, trackCount: nil)
     }
 
     private static func song(_ title: String, _ videoId: String, artist: String = "Artist") -> Song {
-        Song(id: videoId, title: title, artists: [Artist(id: "artist-\(videoId)", name: artist)], videoId: videoId)
+        Song(id: videoId, title: title, artists: [.text(artist)], videoId: videoId)
     }
 }

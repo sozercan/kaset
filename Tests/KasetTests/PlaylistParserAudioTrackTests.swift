@@ -21,7 +21,7 @@ struct PlaylistParserAudioTrackTests {
     }
 
     private func tracks(_ rows: [JSON]) -> [Song] {
-        PlaylistParser.parsePlaylistWithContinuation(Make.browsePage(sections: [Make.shelf(rows)]), playlistId: "MPREb_album").detail.tracks
+        PlaylistParser.parse(Make.browsePage(sections: [Make.shelf(rows)]), id: .album("MPREb_album")).detail.tracks
     }
 
     @Test
@@ -53,7 +53,7 @@ struct PlaylistParserAudioTrackTests {
     @Test
     func preferredAudioVideoIdSurvivesAlbumQueuePrep() {
         let tracks = self.tracks([Self.renderer("gQlMMD8auMs", credits: "MPTCqCDPprTDkJE")])
-        let album = Album(id: "MPREb_album", title: "BORN PINK", artists: [Artist(id: "artist", name: "BLACKPINK")], thumbnailURL: nil, year: "2022", trackCount: 1)
+        let album = Album(id: "MPREb_album", title: "BORN PINK", artists: [.text("BLACKPINK")], thumbnailURL: nil, year: "2022", trackCount: 1)
         let queued = QueueSongMetadata.albumSongs(tracks, album: album, purpose: .playback(trackCount: 1))
         #expect(queued.map(\.preferredAudioVideoId) == ["qCDPprTDkJE"])
         #expect(Song(id: "a", title: "A", artists: [], videoId: "qCDPprTDkJE").preferredAudioVideoId == "qCDPprTDkJE")

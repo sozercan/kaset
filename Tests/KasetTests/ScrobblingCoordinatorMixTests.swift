@@ -101,7 +101,7 @@ struct ScrobblingCoordinatorMixTests {
         await harness.waitUntil { !harness.service.nowPlayingTracks.isEmpty }
         #expect(harness.service.nowPlayingTracks.map(\.title) == ["mix"])
         #expect(harness.queuedTitles.isEmpty)
-        harness.player.currentTrack = nil
+        harness.player.nowPlay(nil)
         harness.coordinator.pollPlayerState()
         #expect(harness.queuedTitles == expected)
     }

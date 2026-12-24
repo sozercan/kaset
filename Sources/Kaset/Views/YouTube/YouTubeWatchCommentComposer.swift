@@ -2,6 +2,7 @@ import SwiftUI
 
 struct YouTubeWatchCommentComposer: View {
     let comments: YouTubeCommentsModel
+    let author: YouTubeCommentAuthor
     let hasPersonalAccount: Bool
 
     @State private var draft = ""
@@ -47,7 +48,7 @@ struct YouTubeWatchCommentComposer: View {
     private func submit() {
         let draft = self.draft
         Task {
-            if await self.comments.post(text: draft) {
+            if await self.comments.post(text: draft, author: self.author) {
                 self.draft = ""
             }
         }
