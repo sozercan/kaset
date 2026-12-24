@@ -28,7 +28,6 @@ final class NativeMusicPlayback: MusicOutput {
     private(set) var prepared: NativeNextTrack?
     private var lastMovement = ContinuousClock.now
     private var lastPosition: TimeInterval = 0
-    private var reported: (token: String, play: UUID)?
 
     init(player: PlayerService, low: Bool, resolve: @escaping Resolver) {
         self.player = player
@@ -293,15 +292,11 @@ extension NativeMusicPlayback {
     }
 
     private func report(_ load: MusicWebLoad) {
-        guard let player, player.state != .ended, self.reported?.token != load.token || self.reported?.play != player.playID else { return }
-        let begin = player.transport.reportPlay
+        guard let player, player.state != .ended else { return }
         let play = player.playID
-        self.reported = (load.token, play)
-        Task { [weak self, tick = self.reportTick] in
-            await NativePlayReporter.run(load.videoId, tick: tick, begin: begin) {
-                guard let self, self.isCurrent(load), let player = self.player, player.playID == play, player.state != .ended else { return nil }
-                return player.progress
-            }
+        player.transport.playReports.start(play, for: load, tick: self.reportTick) { [weak player] in
+            guard let player, player.playID == play, player.nativeAudio != nil, player.state != .ended else { return nil }
+            return player.progress
         }
     }
 

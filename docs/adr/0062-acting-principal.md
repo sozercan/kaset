@@ -39,8 +39,10 @@ that channel.
 A saved queue belongs to a guest, to a Google user identified by the ADR-0030 owner ID, or to a signed-in user
 who is not identified yet. When a login ends, a queue without an identified user stops matching any later login.
 When the next account list identifies the owner, the same user keeps the queue and another user's sign-in clears
-it. A different email in the account list during one login is also a different user. The persisted key and its
-earlier values still decode.
+it. A different email in the account list during one login is also a different user, and later responses without
+an email still mean that user. Music that replaces a kept queue before the new login is identified belongs to the
+new login. Ownership changes are saved even while Music is turned off. The persisted key and its earlier values
+still decode.
 
 ### Playback cookies
 

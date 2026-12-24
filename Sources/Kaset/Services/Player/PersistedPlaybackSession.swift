@@ -13,7 +13,7 @@ struct PersistedPlaybackSession: Codable, Hashable {
     var currentVideoId: String?
     var progress: TimeInterval
     var duration: TimeInterval
-    let owner: QueueOwner?
+    var owner: QueueOwner?
     var shuffleMode: MusicShuffleMode?
     var preShuffleQueue: [Song] = []
     var preShuffleEntrySources: [QueueEntry.Source] = []

@@ -185,6 +185,7 @@ final class PlaylistDetailViewModel {
     }
 
     private func fetchInitial() async {
+        let accountID = self.likeStatusManager.activeAccountID
         do {
             if self.isLikedMusic {
                 self.likeStatusManager.beginLikedMusicLoad()
@@ -198,6 +199,10 @@ final class PlaylistDetailViewModel {
                 token = nil
             }
             try Task.checkCancellation()
+            guard self.belongsToActiveAccount(accountID) else {
+                self.loaded = .idle
+                return
+            }
             detail = PlaylistDetailComposer.mergingOriginalMetadata(into: detail, original: self.collection)
             if self.isLikedMusic {
                 detail.entries = PlaylistDetailComposer.uniqueByVideoId(detail.entries)
@@ -212,7 +217,12 @@ final class PlaylistDetailViewModel {
         }
     }
 
+    private func belongsToActiveAccount(_ accountID: String) -> Bool {
+        !self.isLikedMusic || self.likeStatusManager.activeAccountID == accountID
+    }
+
     private func fetchPage(_ token: String, requiresAuth: Bool) async {
+        let accountID = self.likeStatusManager.activeAccountID
         defer {
             if case let .loadingMore(detail) = self.loaded {
                 self.loaded = .loaded(detail)
@@ -220,7 +230,7 @@ final class PlaylistDetailViewModel {
         }
         do {
             let response = try await self.client.getPlaylistContinuation(token: token, requiresAuth: requiresAuth)
-            guard self.continuationToken == token, var current = self.loaded.value else { return }
+            guard self.belongsToActiveAccount(accountID), self.continuationToken == token, var current = self.loaded.value else { return }
             self.seenTokens.insert(token)
             current.entries = current.entries.adding(response.entries)
             if self.isLikedMusic {

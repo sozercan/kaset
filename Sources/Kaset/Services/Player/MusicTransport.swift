@@ -12,7 +12,7 @@ final class MusicTransport {
     var nativeQuality: () -> SettingsManager.PlaybackAudioQuality? = { nil }
     var nativeTransition: () -> NativeTrackTransition = { .gapless }
     var resolveAudio: NativeMusicPlayback.Resolver = YTMusicClient.guestAudioStream
-    var reportPlay: NativePlayReporter.Begin = { _ in nil }
+    let playReports = NativePlayReports()
     private var backStack: [UUID] = []
     private var metadataTask: Task<Void, Never>?
     private(set) var playNextIntent: MusicPlaybackIntent?
@@ -126,8 +126,8 @@ final class MusicTransport {
 
     func syncVideoRecording() {
         let player = self.player
-        if player.showVideo, player.nativeAudio != nil {
-            self.fallbackToWeb(.video)
+        if player.nativeAudio != nil, let reason = player.showVideo ? .video : player.currentTrack?.webPlaybackReason {
+            self.fallbackToWeb(reason)
             return
         }
         guard let track = player.currentTrack, let load = player.binding.load, load.videoId != self.webVideoId(for: track),
@@ -137,7 +137,7 @@ final class MusicTransport {
             self.unloadEnded()
             return
         }
-        self.reload(at: player.progress, playing: load.wantsPlayback)
+        self.reload(at: player.resumePosition, playing: load.wantsPlayback)
     }
 
     func clearBackStack() {
@@ -241,6 +241,7 @@ extension MusicTransport {
 
     func previous() async {
         let player = self.player
+        guard player.canSkipBackward else { return }
         let intent = player.beginMusicPlaybackIntent()
         guard player.progress <= 3 else {
             await self.seek(to: 0)
@@ -273,6 +274,9 @@ extension MusicTransport {
     func markEnded() {
         let player = self.player
         player.binding = player.binding.settingPlayback(false)
+        if case .deferred = player.binding {
+            player.binding = .deferred(resumeAt: 0)
+        }
         player.state = .ended
         player.progress = player.duration
         player.output.pause()
@@ -313,7 +317,7 @@ private extension MusicTransport {
             return
         }
         let playing = (fromUser && self.playNextIntent == intent) || player.binding.wantsPlayback
-        if player.nativeAudio != nil, entry.id == source {
+        if entry.id == source, player.nativeAudio != nil || player.binding.isLoaded {
             self.restartInPlace(playing: playing)
         } else {
             if let current = player.nowPlaying?.queuedID {

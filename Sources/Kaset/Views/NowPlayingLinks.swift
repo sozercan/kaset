@@ -20,6 +20,10 @@ struct NowPlayingLinks: Equatable {
         track.artists.lazy.compactMap { Self.trimmed($0.name) }.first
     }
 
+    static func canSearch(for track: Song) -> Bool {
+        !track.isEpisode && self.primaryArtistName(of: track) != nil
+    }
+
     static func resolveArtist(for track: Song, client: any YTMusicClientProtocol) async -> Credit? {
         guard !track.isEpisode, let name = primaryArtistName(of: track),
               let response = try? await client.search(name, filter: .artists)
@@ -28,7 +32,7 @@ struct NowPlayingLinks: Equatable {
     }
 
     static func resolveAlbum(for track: Song, client: any YTMusicClientProtocol) async -> Album? {
-        guard let artistName = primaryArtistName(of: track) else { return nil }
+        guard !track.isEpisode, let artistName = primaryArtistName(of: track) else { return nil }
         if let title = track.album?.title,
            let response = try? await client.search("\(title) \(artistName)", filter: .albums),
            let album = response.albums.first(where: { album in

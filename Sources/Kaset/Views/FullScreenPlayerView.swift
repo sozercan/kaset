@@ -122,7 +122,7 @@ struct FullScreenPlayerView: View {
                         .foregroundStyle(.artwork(.secondary, else: .white.opacity(0.6)))
                 }
                 .buttonStyle(.plain)
-                .disabled(track == nil)
+                .disabled(track.map { $0.isEpisode && $0.artists.linked == nil } ?? true)
                 .pointerStyle(.link)
             }
             .lineLimit(1)

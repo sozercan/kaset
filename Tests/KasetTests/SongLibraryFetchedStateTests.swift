@@ -68,6 +68,24 @@ extension LibraryMutationSerialTests {
             #expect(playerService.songLikeStatusManager.library(for: song.videoId) == saved)
         }
 
+        @Test("A save that finishes after the channel changed leaves the new channel's library state alone")
+        func saveFinishingOnAnotherChannel() async throws {
+            let playerService = self.makeLibraryPlayer()
+            let song = Song(id: "crossing", title: "Crossing", artists: [], videoId: "crossing")
+            await playerService.playQueue([song], startingAt: 0)
+            self.mockClient.songLibraryStates[song.videoId] = SongLibraryState(tokens: FeedbackTokens(add: "mock-add", remove: "mock-remove"))
+            let addition = playerService.library.addToLibrary(song: song)
+            try #require(await eventually { !self.mockClient.appliedEditSongLibraryStatusTokens.isEmpty })
+            self.mockClient.songLibraryStates[song.videoId] = SongLibraryState(isSaved: true)
+
+            try #require(playerService.authService).publish(.selected(.brand("222"), .verified))
+            playerService.songLikeStatusManager.setActiveAccountID("222")
+            await addition.value
+
+            #expect(playerService.songLikeStatusManager.library(for: song.videoId) == nil)
+            #expect(!playerService.library.hasPendingMutations)
+        }
+
         @Test("Adding a song known to be saved sends no edit when the response says nothing about the library")
         func addingSavedSongWithoutLibraryFactsSendsNoEdit() async {
             let playerService = self.makeLibraryPlayer()

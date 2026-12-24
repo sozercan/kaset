@@ -131,4 +131,19 @@ struct PrincipalWriteTests {
         #expect(!auth.canWrite && !harness.player.library.canPerformAccountMutation)
         #expect(auth.principal != .nobody)
     }
+
+    @Test("Removing a search is not sent once the channel has changed")
+    func searchRemovalAcrossChannels() async throws {
+        let server = InnerTubeServer { _ in (200, ["PSUGGEST_TOKEN": "mock-token"]) }
+        let (client, auth) = try await Self.videoClient(server.session)
+        auth.publish(.selected(.primary, .reported))
+        try await client.removeSearchHistoryEntry(query: "first")
+        let sent = server.requests.count
+        let removal = Task { try await client.removeSearchHistoryEntry(query: "second") }
+        await Task.yield()
+        auth.publish(.selected(.brand("222"), .verified))
+        await #expect(throws: (any Error).self) { try await removal.value }
+        #expect(server.requests.count == sent)
+        #expect(server.requests.last?.query["delq"] == "first")
+    }
 }

@@ -121,4 +121,20 @@ struct SongLikeStatusManagerTests {
         #expect(self.client.getSongVideoIds == ["v1"])
         #expect(self.manager.likedMusicTracks(from: []).map(\.title) == ["Full Title"])
     }
+
+    @Test("Switching accounts drops every queued rating, not only the newest")
+    func accountSwitchCancelsQueuedRatings() async {
+        let gate = AsyncGate()
+        self.manager.setActiveAccountID("a")
+        self.client.beforeRateSongReturn = { _, _ in await gate.wait() }
+        let ratings = [LikeStatus.like, .dislike, .indifferent].map { self.manager.enqueueRating(self.song("v1"), status: $0) }
+        #expect(await eventually { self.client.rateSongCalled })
+        self.manager.setActiveAccountID("b")
+        await gate.open()
+        for rating in ratings {
+            _ = await rating.value
+        }
+        #expect(self.client.rateSongRatings == [.like])
+        #expect(self.manager.status(for: "v1") == nil)
+    }
 }

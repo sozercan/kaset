@@ -3,6 +3,7 @@ import SwiftUI
 struct LibraryView: View {
     @State private var viewModel: LibraryViewModel
     @Environment(PlayerService.self) private var playerService
+    @Environment(AuthService.self) private var authService
     @State private var networkMonitor = NetworkMonitor.shared
 
     @Binding var path: NavigationPath
@@ -196,7 +197,7 @@ struct LibraryView: View {
         if let menuItem = item.menuItem {
             ItemContextMenu(item: menuItem, client: self.viewModel.client, navigate: { self.path.append($0) })
         }
-        if case let .playlist(playlist) = item, playlist.canDelete {
+        if case let .playlist(playlist) = item, playlist.canDelete, self.authService.canWrite {
             Divider()
             Button(role: .destructive) {
                 SongActionsHelper.confirmDeletePlaylist(playlist, client: self.viewModel.client, playerService: self.playerService)
@@ -212,5 +213,6 @@ struct LibraryView: View {
     let client = YTMusicClient(authService: authService, webKitManager: .shared)
     LibraryView(viewModel: LibraryViewModel(client: client), path: .constant(NavigationPath()))
         .environment(PlayerService())
+        .environment(authService)
         .environment(FavoritesManager.shared)
 }

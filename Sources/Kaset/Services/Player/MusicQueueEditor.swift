@@ -15,8 +15,11 @@ final class MusicQueueEditor {
         let ended: Bool
 
         var isLive: Bool {
-            guard case let .standalone(entry) = self.playing else { return false }
-            return entry.song.isLive
+            switch self.playing {
+            case let .queued(id): self.queue.entry(id: id)?.song.isLive ?? false
+            case let .standalone(entry): entry.song.isLive
+            case nil: false
+            }
         }
     }
 

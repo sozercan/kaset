@@ -23,6 +23,7 @@ final class PlaybackSessionStore {
     private var keySuffix = ""
     private var lastSavedSignature: Data?
     private var pendingSave: Task<Void, Never>?
+    private var retained: (owner: QueueOwner?, entryIDs: Set<UUID>)?
     private unowned let player: PlayerService
 
     init(player: PlayerService) {
@@ -77,6 +78,7 @@ final class PlaybackSessionStore {
         let player = self.player
         let (queue, currentID) = self.persistableQueue()
         guard !queue.isEmpty else { return nil }
+        self.releaseReplacedOwner()
         let owner = self.preservesRestoredOwnership ? self.owner ?? .signedIn : override ?? self.playbackOwner
         let duration = player.duration > 0 ? player.duration : player.currentTrack?.duration ?? 0
         self.owner = owner
@@ -101,6 +103,7 @@ final class PlaybackSessionStore {
             if let session = try? JSONDecoder().decode(PersistedPlaybackSession.self, from: data), let queue = session.restoredQueue() {
                 self.owner = session.owner
                 self.apply(queue, progress: session.progress, duration: session.duration)
+                self.retained = (session.owner, self.entryIDs)
                 let mode = session.shuffleMode ?? self.player.shuffleMode
                 self.player.shuffleMode = SmartShuffle.resolvedMode(mode, smartShuffleEnabled: self.player.smartShuffleConfig().isEnabled)
                 self.scheduleSmartFillIfNeeded()
@@ -247,23 +250,29 @@ final class PlaybackSessionStore {
 
 extension PlaybackSessionStore {
     func claim(for ownerID: String?) -> Bool {
-        if case let .user(previous) = self.owner, previous != ownerID {
+        let previous = self.retained?.owner ?? self.owner
+        self.releaseReplacedOwner()
+        self.retained = nil
+        if case let .user(current) = self.owner, current != ownerID {
             self.clearPlaybackForSignOut()
             self.owner = ownerID.map(QueueOwner.user)
             return false
         }
         if let ownerID, self.owner != .guest, self.owner != .user(ownerID) {
             self.owner = .user(ownerID)
-            if self.player.currentTrack != nil {
-                self.saveSoon()
-            }
+            self.persistOwner()
         }
-        return true
+        guard case let .user(previousID) = previous else { return true }
+        return previousID == ownerID
     }
 
     func loginEnded() {
-        guard self.owner == .signedIn || self.owner == nil else { return }
-        self.owner = self.player.authService?.actsAsGuest == false ? .user(UUID().uuidString) : nil
+        self.releaseReplacedOwner()
+        if self.owner == .signedIn || self.owner == nil {
+            self.owner = self.player.authService?.actsAsGuest == false ? .user(UUID().uuidString) : nil
+        }
+        self.retained = (self.owner, self.entryIDs)
+        self.persistOwner()
     }
 }
 
@@ -279,6 +288,32 @@ private extension PlaybackSessionStore {
             return auth?.principal.channel?.ownerID.map(QueueOwner.user) ?? .signedIn
         }
         return owner
+    }
+
+    var entryIDs: Set<UUID> {
+        Set(self.persistableQueue().0.entries.map(\.id))
+    }
+
+    func releaseReplacedOwner() {
+        guard let retained, self.owner != .guest else { return }
+        let current = self.entryIDs
+        guard !current.isEmpty, current.isDisjoint(with: retained.entryIDs) else { return }
+        self.owner = nil
+    }
+
+    func persistOwner() {
+        guard let owner else { return }
+        guard self.entryIDs.isEmpty else {
+            self.saveSoon()
+            return
+        }
+        guard let data = self.defaults.data(forKey: self.key(Key.session)),
+              var session = try? JSONDecoder().decode(PersistedPlaybackSession.self, from: data),
+              session.owner == .signedIn || session.owner == nil
+        else { return }
+        session.owner = owner
+        guard let encoded = session.encoded() else { return }
+        self.write(session, encoded)
     }
 
     func persistableQueue() -> (PlaybackQueue, UUID?) {
@@ -330,6 +365,7 @@ private extension PlaybackSessionStore {
 
     func clearForBoundary() {
         self.owner = nil
+        self.retained = nil
         self.clearSaved()
         self.clearPlayback()
     }

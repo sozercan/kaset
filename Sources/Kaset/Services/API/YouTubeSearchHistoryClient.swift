@@ -42,13 +42,14 @@ final class YouTubeSearchHistoryClient {
     }
 
     func remove(_ query: String) async throws {
-        guard try self.api.authService.requireChannel().channel?.isPrimary == true else { throw YTMusicError.notAuthenticated }
+        let principal = try self.api.authService.requireChannel()
+        guard principal.channel?.isPrimary == true else { throw YTMusicError.notAuthenticated }
         let token = if let cached = self.currentToken {
             cached.value
         } else {
             try await self.freshToken()
         }
-        _ = try await self.get("/complete/deleteitems", query: [("client", "youtube"), ("delq", query), ("tok", token)])
+        _ = try await self.get("/complete/deleteitems", query: [("client", "youtube"), ("delq", query), ("tok", token)], as: principal)
     }
 
     private var isAvailable: Bool {
@@ -86,7 +87,7 @@ final class YouTubeSearchHistoryClient {
         return try YouTubeSearchHistoryParser.queries(fromSuggestResponse: data)
     }
 
-    private func get(_ path: String, query: [(String, String)]) async throws -> Data {
+    private func get(_ path: String, query: [(String, String)], as principal: Principal? = nil) async throws -> Data {
         let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_.~"))
         let queryString = query.map { "\($0)=\($1.addingPercentEncoding(withAllowedCharacters: allowed) ?? "")" }.joined(separator: "&")
         guard let url = URL(string: YouTubeAPISession.origin + path + (query.isEmpty ? "" : "?" + queryString)) else {
@@ -97,6 +98,7 @@ final class YouTubeSearchHistoryClient {
             throw YTMusicError.notAuthenticated
         }
         try self.api.validate(identity)
+        guard principal == nil || principal == self.api.authService.principal else { throw CancellationError() }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalAndRemoteCacheData)
         request.httpShouldHandleCookies = false
         request.setValue(cookie, forHTTPHeaderField: "Cookie")

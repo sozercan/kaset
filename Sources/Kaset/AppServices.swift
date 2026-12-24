@@ -35,7 +35,7 @@ struct AppServices {
         let accounts = self.accounts
         realClient.didReadLikes = { SongLikeStatusManager.shared.fill($0) }
         self.player.transport.resolveAudio = { videoID, low in try await realClient.audioStream(videoID: videoID, low: low) }
-        self.player.transport.reportPlay = { [weak accounts, auth = self.auth] videoID in
+        self.player.transport.playReports.begin = { [weak accounts, auth = self.auth] videoID in
             let principal = auth.principal
             guard principal != .nobody else { return nil }
             await accounts?.waitForSessionPin()
@@ -87,6 +87,7 @@ struct AppServices {
             youtubePlayer?.stop()
         }
         accounts.playbackEvents.onBrowserIdentityChange = { [weak player, weak youtubePlayer] change, continuity in
+            youtubePlayer?.options.followAccount()
             guard let player else { return }
             let leaves = change.to == .unconfirmed
             if leaves {

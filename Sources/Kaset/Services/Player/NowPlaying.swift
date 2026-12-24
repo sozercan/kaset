@@ -23,6 +23,7 @@ enum NowPlaying: Equatable {
     func isSameItem(as other: NowPlaying) -> Bool {
         if case let .standalone(lhs) = self, case let .standalone(rhs) = other {
             return lhs.song.videoId == rhs.song.videoId
+                && (lhs.song.isEpisode || !rhs.song.isEpisode) && (lhs.song.isLive || !rhs.song.isLive)
         }
         return self == other
     }
@@ -40,7 +41,7 @@ enum NowPlaying: Equatable {
 
 extension PlayerService {
     var resumePosition: TimeInterval {
-        self.state == .ended ? 0 : self.progress
+        self.state == .ended || self.isCurrentItemLive ? 0 : self.progress
     }
 
     var playingEntry: QueueEntry? {

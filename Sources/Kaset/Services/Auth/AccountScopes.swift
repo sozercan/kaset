@@ -75,6 +75,8 @@ struct AccountScopes {
     private var ownerID: String?
     private var verifiedOwnerID: String?
     private(set) var provenOwnerID: String?
+    private(set) var changedUser = false
+    private var observedEmailAlias: String?
     private(set) var unownedLocalData = UnownedLocalData()
     private var ownerIDByAlias: [String: String] = [:]
     private var accountIDsByOwner: [String: Set<String>] = [:]
@@ -121,6 +123,8 @@ struct AccountScopes {
         self.ownerID = nil
         self.verifiedOwnerID = nil
         self.provenOwnerID = nil
+        self.changedUser = false
+        self.observedEmailAlias = nil
         self.favoritesScopes = [:]
         self.contentScopes = [:]
     }
@@ -136,11 +140,12 @@ struct AccountScopes {
         } else {
             self.favoritesScopes = [:]
         }
-        let emailAlias = Self.emailAliasID(response.googleEmail)
-        self.provenOwnerID = emailAlias == nil
+        self.changedUser = self.isAnotherUser(response)
+        self.observedEmailAlias = Self.emailAliasID(response.googleEmail) ?? self.observedEmailAlias
+        self.provenOwnerID = self.observedEmailAlias == nil
             ? self.ownerID(signedInWith: sapisid)
-            : emailAlias.flatMap { self.ownerIDByAlias[$0] }.flatMap(self.activatableOwnerID)
-        let existing = self.contentScopes
+            : self.observedEmailAlias.flatMap { self.ownerIDByAlias[$0] }.flatMap(self.activatableOwnerID)
+        let existing = self.changedUser ? [:] : self.contentScopes
         let scopes = response.accounts.map { account in
             (account.id, ContentScope.next(after: existing[account.id], durable: self.favoritesScopes[account.id], conflict: conflict, accountID: account.id))
         }
@@ -148,7 +153,9 @@ struct AccountScopes {
     }
 
     func requiresBoundary(response: AccountsListResponse, sapisid: String?, currentAccountID: String?, nextAccountID: String?) -> Bool {
-        guard let currentAccountID, currentAccountID == nextAccountID, let scope = self.contentScopes[currentAccountID] else { return true }
+        guard let currentAccountID, currentAccountID == nextAccountID, let scope = self.contentScopes[currentAccountID],
+              !self.isAnotherUser(response)
+        else { return true }
         if case .provisional(_, conflict: true) = scope {
             return true
         }
@@ -157,6 +164,11 @@ struct AccountScopes {
               let authOwner = self.ownerIDByAlias[authAlias]
         else { return false }
         return self.hasEmailAlias(authOwner) && self.ownerIDByAlias[emailAlias] != authOwner
+    }
+
+    private func isAnotherUser(_ response: AccountsListResponse) -> Bool {
+        guard let observedEmailAlias, let emailAlias = Self.emailAliasID(response.googleEmail) else { return false }
+        return emailAlias != observedEmailAlias
     }
 
     private mutating func resolveOwnerID(response: AccountsListResponse, sapisid: String?, conflict: inout Bool) -> String? {

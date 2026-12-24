@@ -177,4 +177,66 @@ struct ChannelResolutionTests {
             #expect(SongLikeStatusManager.shared.activeAccountID == second.scopeID)
         }
     }
+
+    @Test("Music started by the next login before it is identified stays with that login")
+    func queueStartedByNextLogin() async throws {
+        try await Self.withServices { services in
+            let player = services.harness.player
+            services.respond(as: "first@example.test")
+            await services.resolve()
+            await player.playQueue(PlayerHarness.songs("a", "b"), startingAt: 0)
+            services.auth.sessionExpired()
+
+            services.harness.client.shouldThrowError = URLError(.timedOut)
+            services.auth.completeLogin(sapisid: "mock-second")
+            try #require(await eventually { services.accounts.accountResolutionFailed })
+            await player.playQueue(PlayerHarness.songs("c"), startingAt: 0)
+            player.session.save()
+            #expect(player.session.owner == .signedIn)
+
+            services.harness.client.shouldThrowError = nil
+            services.respond(as: "second@example.test")
+            await services.accounts.fetchAccounts()
+            #expect(player.queue.map(\.videoId) == ["c"])
+            #expect(try player.session.owner == .user(#require(services.auth.principal.channel?.ownerID)))
+        }
+    }
+
+    @Test("A login that turns out to be another Google user does not keep the first one's queue or scope")
+    func userChangesWithinLogin() async throws {
+        try await Self.withServices { services in
+            let player = services.harness.player
+            services.respond(as: "first@example.test")
+            await services.resolve()
+            let first = try #require(services.auth.principal.channel)
+            await player.playQueue(PlayerHarness.songs("a"), startingAt: 0)
+
+            for email in ["second@example.test", nil] {
+                services.respond(as: email)
+                await services.accounts.fetchAccounts()
+                let next = try #require(services.auth.principal.channel)
+                #expect(player.queue.isEmpty)
+                #expect(next.scopeID != first.scopeID && next.ownerID != first.ownerID)
+            }
+        }
+    }
+
+    @Test("A saved queue is claimed even while Music is turned off")
+    func claimWithoutRestoring() async throws {
+        try await Self.withServices { services in
+            let writer = services.harness.player
+            await writer.playQueue(PlayerHarness.songs("a"), startingAt: 0)
+            writer.session.save(owner: .signedIn)
+
+            let videoOnly = services.harness.restored()
+            videoOnly.session.loadOwnerScopeWithoutRestoring()
+            #expect(videoOnly.session.claim(for: "first"))
+
+            let relaunched = services.harness.restored()
+            #expect(relaunched.session.restore())
+            #expect(relaunched.session.owner == .user("first"))
+            #expect(!relaunched.session.claim(for: "second"))
+            #expect(relaunched.queue.isEmpty)
+        }
+    }
 }

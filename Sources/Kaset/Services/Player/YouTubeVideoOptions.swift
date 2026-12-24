@@ -13,6 +13,8 @@ final class YouTubeVideoOptions {
     private(set) var chapters: [YouTubeChapter] = []
 
     @ObservationIgnored var client: (any YouTubeClientProtocol)?
+    @ObservationIgnored var accountScope: () -> String = { Principal.nobody.scopeID }
+    @ObservationIgnored private var knownScope: String?
     @ObservationIgnored private var videoId: String?
     @ObservationIgnored private var mediaVideoId: String?
     @ObservationIgnored private var mediaTask: Task<Void, Never>?
@@ -46,7 +48,15 @@ final class YouTubeVideoOptions {
         self.watchLater = nil
     }
 
+    func followAccount() {
+        let scope = self.accountScope()
+        guard scope != self.knownScope else { return }
+        self.knownScope = scope
+        self.forgetAccountState()
+    }
+
     func learnRating(_ rating: YouTubeRating?) {
+        self.followAccount()
         self.rating = self.rating ?? rating
     }
 
@@ -125,6 +135,8 @@ final class YouTubeVideoOptions {
 
     func toggleRating(_ rating: YouTubeRating) async {
         guard let videoId, let client else { return }
+        self.followAccount()
+        let scope = self.knownScope
         let previous = self.rating
         let requested = previous == rating ? .neutral : rating
         self.rating = requested
@@ -133,12 +145,15 @@ final class YouTubeVideoOptions {
             HapticService.toggle()
         } catch {
             self.logger.error("Failed to rate video: \(error.localizedDescription)")
+            guard self.isShowing(videoId, for: scope), self.rating == requested else { return }
             self.rating = previous
         }
     }
 
     func toggleWatchLater() async {
         guard let videoId, let client else { return }
+        self.followAccount()
+        let scope = self.knownScope
         let previous = self.watchLater
         let requested: YouTubeWatchLaterStatus = previous == .saved ? .notSaved : .saved
         self.watchLater = requested
@@ -147,7 +162,12 @@ final class YouTubeVideoOptions {
             HapticService.toggle()
         } catch {
             self.logger.error("Failed to edit Watch Later: \(error.localizedDescription)")
+            guard self.isShowing(videoId, for: scope), self.watchLater == requested else { return }
             self.watchLater = previous
         }
+    }
+
+    private func isShowing(_ videoId: String, for scope: String?) -> Bool {
+        self.videoId == videoId && self.accountScope() == scope
     }
 }

@@ -29,7 +29,7 @@ final class SongLikeStatusManager {
         let id: UUID
         let song: Song
         var confirmed: LikeStatus?
-        let task: Task<LikeStatus, Never>
+        let tasks: [Task<LikeStatus, Never>]
     }
 
     static let shared = SongLikeStatusManager()
@@ -111,8 +111,8 @@ final class SongLikeStatusManager {
         let id = UUID()
         let confirmed = previous.map(\.confirmed) ?? self.status(for: song)
         self.apply(status, to: song)
-        let task = Task { await self.send(song, status, id: id, client: client, after: previous?.task) }
-        self.pending[videoId] = PendingRating(id: id, song: song, confirmed: confirmed, task: task)
+        let task = Task { await self.send(song, status, id: id, client: client, after: previous?.tasks.last) }
+        self.pending[videoId] = PendingRating(id: id, song: song, confirmed: confirmed, tasks: (previous?.tasks ?? []) + [task])
         self.latestRatingIDs[videoId] = id
         return task
     }
@@ -126,7 +126,7 @@ final class SongLikeStatusManager {
     }
 
     func clearCache() {
-        self.pending.values.forEach { $0.task.cancel() }
+        self.pending.values.flatMap(\.tasks).forEach { $0.cancel() }
         self.pending.removeAll()
         self.statuses.removeAll()
         self.libraryStates.removeAll()

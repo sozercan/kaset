@@ -47,6 +47,14 @@ enum MusicWebBinding: Equatable {
         }
     }
 
+    var isLoaded: Bool {
+        if case .loaded = self {
+            true
+        } else {
+            false
+        }
+    }
+
     var wantsPlayback: Bool {
         self.load?.wantsPlayback ?? false
     }

@@ -69,7 +69,7 @@ struct MusicDetail: View {
     private func pinned(_ item: SidebarPinnedItem) -> some View {
         NavigationStack(path: self.$model.musicPath) {
             PlaylistDetailScreen(viewModel: PlaylistDetailViewModel(collection: item.collection, client: self.client))
-                .id(item.contentId)
+                .id([item.contentId, self.pinnedItems.owner.storageID])
                 .musicDestinations(client: self.client)
         }
         .playerBarMusicNavigation(path: self.$model.musicPath)

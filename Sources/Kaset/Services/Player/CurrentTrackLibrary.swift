@@ -210,10 +210,14 @@ private extension CurrentTrackLibrary {
         self.manager.setLibrary(confirmedState, for: videoId)
         try? await Task.sleep(for: .milliseconds(500))
         guard self.latestMutation[key]?.id == id else { return }
+        guard self.key(videoId) == key else {
+            self.latestMutation[key] = nil
+            return
+        }
         let fetched = self.player.currentTrack?.videoId == videoId ? await self.fetchSongMetadata(videoId: videoId) : nil
         guard self.latestMutation[key]?.id == id else { return }
         self.latestMutation[key] = nil
-        if let library = fetched?.library, library.isSaved == confirmedState.isSaved {
+        if self.key(videoId) == key, let library = fetched?.library, library.isSaved == confirmedState.isSaved {
             self.manager.setLibrary(library, for: videoId)
         }
     }

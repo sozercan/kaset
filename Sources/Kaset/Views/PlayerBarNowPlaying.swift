@@ -40,7 +40,7 @@ struct PlayerBarNowPlaying: View {
                 self.songMenu(for: track)
             }
         }
-        .task(id: self.track?.videoId) { await self.prefetchLinks() }
+        .task(id: NowPlayingLinks(track: self.track)) { await self.prefetchLinks() }
         .task(id: self.pending) { await self.openPending() }
         .onChange(of: self.playerService.artistNavigationRequest) { _, request in
             guard let request, self.playerService.presentation.consumeArtistNavigationRequest(request) else { return }
@@ -146,7 +146,7 @@ struct PlayerBarNowPlaying: View {
     private func canOpen(_ kind: NowPlayingLinks.Kind) -> Bool {
         guard let track = self.track, self.isNavigable, !self.isOnRoute(kind) else { return false }
         let known = kind == .artist ? self.links.credit != nil : self.links.album != nil
-        return known || (NowPlayingLinks.primaryArtistName(of: track) != nil && self.playerService.ytMusicClient != nil)
+        return known || (NowPlayingLinks.canSearch(for: track) && self.playerService.ytMusicClient != nil)
     }
 
     private var isNavigable: Bool {
@@ -182,7 +182,7 @@ struct PlayerBarNowPlaying: View {
         var links = NowPlayingLinks(track: self.track)
         self.links = links
         guard let track = self.track, let client = self.playerService.ytMusicClient,
-              NowPlayingLinks.primaryArtistName(of: track) != nil
+              NowPlayingLinks.canSearch(for: track)
         else { return }
         if links.credit == nil, self.isNavigable {
             links.credit = await NowPlayingLinks.resolveArtist(for: track, client: client)

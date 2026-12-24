@@ -140,13 +140,13 @@ struct PlaylistDetailHeader: View {
 
     @ViewBuilder
     private func accountActions(showsTitles: Bool) -> some View {
-        if let item = SidebarPinnedItem.from(self.detail.collection) {
-            let isPinned = self.sidebarPinnedItemsManager?.isPinned(item) ?? false
+        if let pins = self.sidebarPinnedItemsManager, pins.isWritable, let item = SidebarPinnedItem.from(self.detail.collection) {
+            let isPinned = pins.isPinned(item)
             self.button(
                 isPinned ? String(localized: "In Sidebar") : String(localized: "Add to Sidebar"),
                 isPinned ? "checkmark.circle.fill" : "sidebar.left",
                 showsTitle: showsTitles
-            ) { self.sidebarPinnedItemsManager?.toggle(item) }
+            ) { pins.toggle(item) }
                 .help(isPinned ? String(localized: "Remove from Sidebar") : String(localized: "Add to Sidebar"))
         }
         if self.showsLibraryButton {

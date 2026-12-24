@@ -16,6 +16,7 @@ struct PlaybackQueueTests {
     func editsFollowCurrentEntry() throws {
         var queue = Self.queue(["a", "b", "c"], current: 1)
         let current = try #require(queue.current)
+        queue.start(current.id)
 
         queue.insertNext([Self.entry("n")])
         #expect(queue.songs.map(\.videoId) == ["a", "b", "n", "c"])
@@ -43,6 +44,21 @@ struct PlaybackQueueTests {
         queue.remove { _ in true }
         #expect(queue.current == nil)
         #expect(queue.upcomingCount == 0)
+    }
+
+    @Test("Reordering entries that are still waiting plays them in the new order", arguments: [
+        ("d", "b", ["a", "d", "b", "c"], "d"), ("b", nil, ["a", "c", "d", "b"], "c"),
+        ("b", "a", ["b", "a", "c", "d"], "c"), ("a", nil, ["b", "c", "d", "a"], "b"),
+    ])
+    func movingWaitingEntries(moved: String, target: String?, order: [String], next: String) throws {
+        var queue = Self.queue(["a", "b", "c", "d"], current: 1)
+        let id = { (videoId: String) in queue.entries.first { $0.song.videoId == videoId }?.id }
+        let source = try #require(id(moved))
+        let destination = target.flatMap(id)
+        let didMove = queue.move(source, before: destination)
+        #expect(didMove)
+        #expect(queue.songs.map(\.videoId) == order)
+        #expect(queue.entry(following: .standalone(TestFixtures.makeSong(id: "x")), wrapping: false)?.song.videoId == next)
     }
 
     @Test("Advancing wraps only when requested")

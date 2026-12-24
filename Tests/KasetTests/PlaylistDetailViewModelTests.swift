@@ -191,4 +191,21 @@ struct PlaylistDetailViewModelTests {
         #expect(viewModel.playlistDetail?.tracks.map(\.videoId) == ["new", "b"])
         #expect(viewModel.playlistDetail?.collection.trackCount == 2)
     }
+
+    @Test("Liked Music requested by another account is neither shown nor recorded")
+    func likedMusicAcrossAccounts() async {
+        let viewModel = self.viewModel(LikedMusicPlaylist.playlist.id, tracks: [self.song("a")], pages: [[self.song("b")]])
+        let likes = self.likes
+        self.client.playlists.beforeGetPlaylistReturn = { _ in await likes.setActiveAccountID("other") }
+        await viewModel.load()
+        #expect(viewModel.loadingState == .idle)
+        #expect(likes.statuses.isEmpty)
+
+        await viewModel.ensureLoaded()
+        #expect(viewModel.loadingState == .loaded)
+        self.client.playlists.beforePlaylistContinuationReturn = { _ in await likes.setActiveAccountID("third") }
+        await viewModel.loadMore()
+        #expect(likes.statuses.isEmpty)
+        #expect(viewModel.playlistDetail?.tracks.map(\.videoId) == ["a"])
+    }
 }

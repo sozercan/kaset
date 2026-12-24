@@ -39,7 +39,8 @@ with the session. Wherever they were started:
 
 - Episodes and live streams play through WebKit.
 - An episode is not scrobbled or announced as a song. A mix published as an episode still scrobbles its tracks.
-- A live stream restores without a position.
+- A live stream restores and reloads without a position.
+- An item whose kind is learned while native audio plays it moves to WebKit.
 
 Playing an episode from an artist page still replaces the queue.
 
@@ -50,7 +51,8 @@ only prepares an entry that would also play natively.
 
 `PlayerService.playID` changes when transport starts an item, restarts it, or leaves the ended state. Reloads,
 fallbacks, and switches between the audio and video recordings keep it. Scrobbling and native play reports count
-per play ID. Seeking back within one play is still counted by its playback history.
+per play ID. A native report stays open across native reloads and is retried only if it could not be opened.
+Seeking back within one play is still counted by its playback history.
 
 Track notifications keep comparing songs, because repeating a song is not news.
 

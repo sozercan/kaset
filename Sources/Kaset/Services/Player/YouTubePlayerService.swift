@@ -64,6 +64,7 @@ final class YouTubePlayerService {
         self.options = YouTubeVideoOptions(controller: controller)
         self.playback = YouTubeVideoPlayback(controller: controller, options: self.options, loadingTimeout: playbackLoadingTimeout)
         self.shouldPopOutOnNavigateAway = shouldPopOutOnNavigateAway
+        self.options.accountScope = { [weak self] in (self?.authService?.principal ?? .nobody).scopeID }
         self.playback.willStart = { [weak self] in self?.playbackWillStart?() }
         self.playback.onVideoChange = { [weak self] in
             guard let self else { return }

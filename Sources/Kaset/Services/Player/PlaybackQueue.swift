@@ -125,7 +125,15 @@ struct PlaybackQueue: Equatable {
         let destination = targetID.flatMap { target in updated.firstIndex { $0.id == target } } ?? updated.endIndex
         updated.insert(moved, at: destination)
         guard updated != self.entries else { return false }
-        self.replaceEntries(updated)
+        guard !self.hasStartedCurrent else {
+            self.replaceEntries(updated)
+            return true
+        }
+        let targetIndex = targetID.flatMap(self.index(of:)) ?? self.entries.endIndex
+        let boundary = self.currentIndex - (source < self.currentIndex ? 1 : 0) + (targetIndex < self.currentIndex ? 1 : 0)
+        self.entries = updated
+        self.hasStartedCurrent = boundary >= updated.count
+        self.currentIndex = Self.clamped(boundary, count: updated.count)
         return true
     }
 

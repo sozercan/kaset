@@ -197,6 +197,84 @@ struct NowPlayingTests {
         var episode = podcastEpisode
         episode.artists = [.text("Show")]
         #expect(await NowPlayingLinks.resolveArtist(for: episode, client: self.harness.client) == nil)
+        #expect(await NowPlayingLinks.resolveAlbum(for: episode, client: self.harness.client) == nil)
+        #expect(!NowPlayingLinks.canSearch(for: episode))
+        #expect(NowPlayingLinks.canSearch(for: TestFixtures.makeSong()))
         #expect(!self.harness.client.searchCalled)
+    }
+
+    @Test("Starting an ID as an episode replaces the song it was taken for, and not the other way around")
+    func episodeReplacesUnresolvedItem() async {
+        defer { self.harness.tearDown() }
+        await self.player.play(videoId: "ep")
+        self.harness.confirm("ep")
+        await self.player.play(song: podcastEpisode)
+        #expect(self.player.currentTrack?.isEpisode == true)
+        #expect(self.harness.web.loads.count == 2)
+        self.harness.confirm("ep")
+        await self.player.play(videoId: "ep")
+        #expect(self.player.currentTrack?.isEpisode == true)
+        #expect(self.harness.web.loads.count == 2)
+    }
+
+    @Test("An item found to be an episode while native audio plays it moves to WebKit")
+    func resolvedEpisodeLeavesNativeAudio() async {
+        defer {
+            self.player.transport.stop()
+            self.harness.tearDown()
+        }
+        self.player.transport.nativeQuality = { .auto }
+        self.player.transport.resolveAudio = { _, _ in
+            try await Task.sleep(for: .seconds(10))
+            throw URLError(.cancelled)
+        }
+        self.harness.client.playback.songResponses["ep"] = podcastEpisode
+        await self.player.play(videoId: "ep")
+        #expect(self.player.nativeAudio != nil)
+        #expect(await eventually { self.harness.load?.route == .web(.podcast) })
+        #expect(self.player.nativeAudio == nil)
+    }
+
+    @Test("Ending a restored item that was never loaded replays it from the start")
+    func replayAfterDeferredEnd() async {
+        defer { self.harness.tearDown() }
+        await self.player.play(song: TestFixtures.makeSong(id: "a", duration: 200))
+        self.player.progress = 40
+        self.player.session.save()
+        let restored = self.harness.restored()
+        restored.session.restore()
+        await restored.seek(to: 200)
+        #expect(restored.state == .ended)
+        await restored.resume()
+        #expect(restored.binding.load?.startAt == 0)
+    }
+
+    @Test("Repeat All with one entry starts a new play from the beginning")
+    func repeatAllSingleEntry() async {
+        defer { self.harness.tearDown() }
+        await self.player.playQueue(PlayerHarness.songs("a"), startingAt: 0)
+        self.harness.confirm(progress: 199)
+        self.player.repeatMode = .all
+        let first = self.player.playID
+        await self.player.transport.trackEnded()
+        #expect(self.player.playID != first)
+        #expect(self.player.progress == 0)
+        #expect(self.harness.web.calls.suffix(2) == [.seek(0), .play])
+        #expect(self.harness.web.loads.count == 1)
+    }
+
+    @Test("A queued live stream has no position to return to")
+    func liveStreamPosition() async {
+        defer { self.harness.tearDown() }
+        await self.player.playQueue([liveEpisode.playbackSong] + PlayerHarness.songs("a"), startingAt: 0)
+        self.harness.confirm("live", progress: 500, duration: 900)
+        #expect(self.player.resumePosition == 0)
+        await self.player.previous()
+        #expect(!self.harness.web.calls.contains(.seek(0)))
+        self.player.queueEditor.recordUndo()
+        await self.player.playQueue(PlayerHarness.songs("b"), startingAt: 0)
+        await self.player.queueEditor.undoQueue(intent: self.player.beginMusicPlaybackIntent())
+        #expect(self.harness.load?.videoId == "live")
+        #expect(self.harness.load?.startAt == 0)
     }
 }

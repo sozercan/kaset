@@ -252,7 +252,7 @@ private extension AccountService {
     func load(_ response: AccountsListResponse, identity: UInt64, selecting account: UserAccount?) -> Bool {
         let previousScope = self.currentAccountScopeID
         self.selection.load(response, identity: identity, sapisid: self.authService.sapisid, selecting: account)
-        self.playbackEvents.onOwnerIdentified?(self.selection.ownerID)
+        self.playbackEvents.ownerIdentified(self.selection.ownerID, isNewUser: self.selection.changedUser)
         return previousScope != nil && previousScope != self.currentAccountScopeID
     }
 

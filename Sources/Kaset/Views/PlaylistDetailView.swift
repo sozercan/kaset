@@ -50,10 +50,10 @@ struct PlaylistDetailView: View {
         }
         .sheet(isPresented: self.$showRefineSheet) {
             if let detail = self.viewModel.playlistDetail {
-                RefinePlaylistSheet(entries: detail.entries, canApplyRemovals: detail.collection.canDelete) { removals in
+                RefinePlaylistSheet(entries: detail.entries, canApplyRemovals: self.canEdit(detail)) { removals in
                     await Self.applyPlaylistRefinementRemovals(
                         removals,
-                        canEdit: detail.collection.canDelete,
+                        canEdit: self.canEdit(detail),
                         viewModel: self.viewModel,
                         libraryViewModel: self.libraryViewModel
                     )
@@ -61,6 +61,10 @@ struct PlaylistDetailView: View {
                 .withoutDeepColor()
             }
         }
+    }
+
+    private func canEdit(_ detail: TrackCollectionDetail) -> Bool {
+        detail.collection.canDelete && self.authService.canWrite
     }
 
     static func applyPlaylistRefinementRemovals(
@@ -119,7 +123,7 @@ struct PlaylistDetailView: View {
         let isAlbum = detail.collection.album != nil
         let credits = detail.collection.artists
         let albumArtists = isAlbum ? credits.filter { $0.linkID != nil }.map(\.name) : []
-        let canRemove = !self.viewModel.isRemovingTrack && detail.collection.canDelete
+        let canRemove = !self.viewModel.isRemovingTrack && self.canEdit(detail)
         ForEach(Array(detail.entries.enumerated()), id: \.offset) { index, entry in
             let track = entry.song
             let artists = track.artists.isEmpty ? credits : track.artists.unique

@@ -105,7 +105,7 @@ struct Sidebar: View {
                 case let .success(playlist):
                     let item = SidebarPinnedItem.from(playlist)
                     self.pinnedItems.add(item)
-                    self.model.select(.pinned(item))
+                    self.model.select(self.pinnedItems.isPinned(item) ? .pinned(item) : .item(.library))
                 case let .failure(failure):
                     SongActionsHelper.presentPlaylistCreationError(failure)
                 }

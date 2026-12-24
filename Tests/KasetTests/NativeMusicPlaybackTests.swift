@@ -50,7 +50,7 @@ struct NativeMusicPlaybackTests {
         let url = try TestFixtures.makeSilentAudio(seconds: 10)
         var flushes: [PlayReport.Flush] = []
         self.player.transport.resolveAudio = { _, _ in TestFixtures.audioStream(url) }
-        self.player.transport.reportPlay = { _ in PlayReport(schedule: [1], interval: 1) { flushes.append($0) } }
+        self.player.transport.playReports.begin = { _ in PlayReport(schedule: [1], interval: 1) { flushes.append($0) } }
         await self.player.play(videoId: "a")
         #expect(await eventually(timeout: .seconds(6)) { flushes.contains { !$0.final && $0.to > $0.from } })
         self.player.transport.stop()

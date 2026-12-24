@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import Kaset
 
@@ -67,5 +68,28 @@ struct NativePlayReporterTests {
         #expect(flushes.last?.final == true)
         #expect(flushes.dropLast().allSatisfy { !$0.final && $0.to > $0.from })
         #expect(flushes.count > 1)
+    }
+
+    @Test("A play is reported once across reloads, and again only if its report could not be opened", arguments: [true, false])
+    func reportAcrossReloads(opens: Bool) async {
+        let reports = NativePlayReports()
+        var begun = 0
+        var closed = 0
+        reports.begin = { _ in
+            begun += 1
+            return opens ? PlayReport(schedule: [1], interval: 1) { closed += $0.final ? 1 : 0 } : nil
+        }
+        let play = UUID()
+        let loads = (0 ..< 2).map { _ in MusicWebLoad(videoId: "a", startAt: 0, wantsPlayback: true, route: .native(low: false)) }
+        for load in [loads[0], loads[0], loads[1]] {
+            var remaining = 3
+            reports.start(play, for: load, tick: .milliseconds(1)) {
+                remaining -= 1
+                return remaining > 0 ? 1 : nil
+            }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        #expect(begun == (opens ? 1 : 2))
+        #expect(closed == (opens ? 1 : 0))
     }
 }

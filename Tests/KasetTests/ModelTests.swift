@@ -136,6 +136,9 @@ struct ModelTests {
         #expect(song.title == nil)
         #expect(song.artists.isEmpty)
         #expect(QueueSongMetadata.needsEnrichment(song))
+
+        let real = #"{"id": "v", "title": "Loading...", "artists": [{"id": "UC1", "name": "Artist"}], "videoId": "v"}"#
+        #expect(try JSONDecoder().decode(Song.self, from: Data(real.utf8)).title == "Loading...")
     }
 
     @Test("Legacy playlist payloads with a string author decode to an text credit")

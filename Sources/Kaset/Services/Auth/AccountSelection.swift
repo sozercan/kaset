@@ -69,6 +69,10 @@ struct AccountSelection {
         self.scopes.provenOwnerID
     }
 
+    var changedUser: Bool {
+        self.scopes.changedUser
+    }
+
     func publish(to auth: AuthService) {
         auth.publish(self.published)
         let principal = auth.principal

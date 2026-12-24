@@ -112,7 +112,7 @@ struct NativeTrackTransitionTests {
         var plays = 0
         var closed = 0
         self.configure(.gapless, url: url)
-        self.player.transport.reportPlay = { _ in
+        self.player.transport.playReports.begin = { _ in
             plays += 1
             return PlayReport(schedule: [1], interval: 1) { closed += $0.final ? 1 : 0 }
         }
@@ -133,7 +133,7 @@ struct NativeTrackTransitionTests {
         var closed = 0
         self.configure(.gapless, url: url)
         self.player.repeatMode = .one
-        self.player.transport.reportPlay = { _ in
+        self.player.transport.playReports.begin = { _ in
             plays += 1
             return PlayReport(schedule: [1], interval: 1) { closed += $0.final ? 1 : 0 }
         }

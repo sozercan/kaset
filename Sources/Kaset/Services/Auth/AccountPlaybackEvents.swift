@@ -10,6 +10,13 @@ final class AccountPlaybackEvents {
     private var playingAs: Principal?
     private var identity = BrowserIdentity.unconfirmed
 
+    func ownerIdentified(_ ownerID: String?, isNewUser: Bool) {
+        if isNewUser {
+            self.onLoginEnded?()
+        }
+        self.onOwnerIdentified?(ownerID)
+    }
+
     func browserIdentityChanged(to identity: BrowserIdentity, for principal: Principal, changesChannel: Bool) {
         let interrupts = changesChannel || self.playingAs.map(principal.continues) == false
         if identity != .unconfirmed || interrupts {

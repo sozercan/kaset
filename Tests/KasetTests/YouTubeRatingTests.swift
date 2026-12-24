@@ -78,4 +78,38 @@ struct YouTubeRatingTests {
         self.player.playback.recoverAfterProcessTermination()
         #expect(self.player.options.rating == .like)
     }
+
+    @Test("The same user's other channel does not see the previous channel's state")
+    func channelSwitchForgetsState() async {
+        let auth = AuthService(webKitManager: MockWebKitManager())
+        auth.signIn()
+        self.player.authService = auth
+        self.load(.like)
+        await self.player.options.toggleWatchLater()
+        auth.publish(.selected(.brand("222"), .verified))
+        self.load(.neutral)
+        #expect(self.player.options.rating == .neutral)
+        #expect(self.player.options.watchLater == nil)
+    }
+
+    @Test("A failed choice does not roll back the next video or a newer choice", arguments: [true, false])
+    func staleRollback(movesOn: Bool) async throws {
+        self.load(.dislike)
+        let gate = AsyncGate()
+        self.client.gate = { call in
+            guard call == "rate(a,like)" else { return }
+            await gate.wait()
+        }
+        self.client.errors["rate(a,like)"] = URLError(.notConnectedToInternet)
+        let rating = Task { await self.player.options.toggleRating(.like) }
+        try #require(await eventually { !self.client.calls.isEmpty })
+        if movesOn {
+            self.player.play(video: YouTubePlayingVideo(videoId: "b"))
+        } else {
+            await self.player.options.toggleRating(.like)
+        }
+        await gate.open()
+        await rating.value
+        #expect(self.player.options.rating == (movesOn ? nil : .neutral))
+    }
 }

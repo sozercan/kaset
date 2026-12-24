@@ -82,8 +82,10 @@ extension Song {
     init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.id = try container.decode(String.self, forKey: .id)
-        self.title = try container.decodeIfPresent(String.self, forKey: .title).flatMap { ["", "Loading..."].contains($0) ? nil : $0 }
-        self.artists = try container.decode([Credit].self, forKey: .artists).filter { $0 != .text("") && $0 != .text("Unknown Artist") }
+        let artists = try container.decode([Credit].self, forKey: .artists).filter { $0 != .text("") && $0 != .text("Unknown Artist") }
+        let placeholders = artists.isEmpty ? ["", "Loading..."] : [""]
+        self.title = try container.decodeIfPresent(String.self, forKey: .title).flatMap { placeholders.contains($0) ? nil : $0 }
+        self.artists = artists
         self.album = try container.decodeIfPresent(Album.self, forKey: .album).flatMap { $0.id.isBrowsable ? $0 : nil }
         self.duration = try container.decodeIfPresent(TimeInterval.self, forKey: .duration)
         self.thumbnailURL = try container.decodeIfPresent(URL.self, forKey: .thumbnailURL)
