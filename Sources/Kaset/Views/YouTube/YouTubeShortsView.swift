@@ -27,6 +27,7 @@ struct YouTubeShortsView: View {
         .task(id: ObjectIdentifier(self.loader)) {
             self.currentShortId = nil
             await self.loader.load()
+            guard !Task.isCancelled else { return }
             if self.currentShortId == nil, let first = self.shorts.first {
                 self.currentShortId = first.videoId
                 self.play(shortId: first.videoId)
