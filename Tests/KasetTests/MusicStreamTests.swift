@@ -175,6 +175,23 @@ extension MusicStreamTests {
         #expect(MusicStream.rendition("#EXT-X-MEDIA:URI=\"https://example.org/a\",TYPE=AUDIO,GROUP-ID=\"234\"", low: false, track: nil) == nil)
     }
 
+    @Test("A denied playlist is a refusal, not a missing stream", arguments: [401, 403])
+    func deniedPlaylist(status: Int) async {
+        let session = MockURLProtocol.makeMockSession { request in
+            let url = try #require(request.url)
+            let isPlayer = request.httpMethod == "POST"
+            let response = try #require(HTTPURLResponse(url: url, statusCode: isPlayer ? 200 : status, httpVersion: nil, headerFields: nil))
+            let format: JSON = ["mimeType": Self.mime, "url": "https://example.googlevideo.com/file", "bitrate": 130]
+            var body = Self.response([format], manifest: "https://manifest.googlevideo.com/variants").object
+            body["videoDetails"] = ["videoId": "song", "isLiveContent": false]
+            return try (response, isPlayer ? JSON.object(body).data() : Data())
+        }
+        defer { MockURLProtocol.reset(session: session) }
+        let guest = MusicStream.Guest(session: session)
+        await #expect(throws: MusicStream.Failure.refused) { try await guest.resolve(videoID: "song", low: false) }
+        await #expect(throws: MusicStream.Failure.refused) { try await guest.resolveVideo(videoID: "song") }
+    }
+
     @Test("Native video uses the whole manifest, limited to the original audio when a video is dubbed")
     func video() throws {
         let manifest = try #require(URL(string: "https://manifest.googlevideo.com/variants"))

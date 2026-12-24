@@ -47,11 +47,7 @@ package extension MusicStream {
 
         private func load(_ videoID: String, low: Bool, visitor: String?) async throws -> Selection {
             let (data, response) = try await self.session.data(for: MusicStream.request(videoID: videoID, visitor: visitor))
-            let status = (response as? HTTPURLResponse)?.statusCode
-            if status == 401 || status == 403 {
-                throw Failure.refused
-            }
-            guard status == 200 else { throw Failure.unavailable }
+            guard try Self.accepts(response) else { throw Failure.unavailable }
             let result = try JSONDecoder().decode(Response.self, from: data)
             if let issued = result.responseContext?.visitorData {
                 self.visitor.withLock { $0 = issued }
@@ -63,8 +59,13 @@ package extension MusicStream {
             var request = URLRequest(url: manifest)
             request.setValue(MusicStream.agent, forHTTPHeaderField: "User-Agent")
             let (data, response) = try await self.session.data(for: request)
-            guard (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
-            return String(bytes: data, encoding: .utf8)
+            return try Self.accepts(response) ? String(bytes: data, encoding: .utf8) : nil
+        }
+
+        private static func accepts(_ response: URLResponse) throws -> Bool {
+            let status = (response as? HTTPURLResponse)?.statusCode
+            guard status != 401, status != 403 else { throw Failure.refused }
+            return status == 200
         }
     }
 
