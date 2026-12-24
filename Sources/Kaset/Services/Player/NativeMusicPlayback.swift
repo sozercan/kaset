@@ -294,9 +294,11 @@ extension NativeMusicPlayback {
     private func report(_ load: MusicWebLoad) {
         guard let player, player.state != .ended else { return }
         let play = player.playID
+        var heard = player.progress
         player.transport.playReports.start(play, for: load, tick: self.reportTick) { [weak player] in
-            guard let player, player.playID == play, player.nativeAudio != nil, player.state != .ended else { return nil }
-            return player.progress
+            guard let player, player.playID == play, player.state != .ended else { return nil }
+            heard = player.nativeAudio == nil ? heard : player.progress
+            return heard
         }
     }
 
