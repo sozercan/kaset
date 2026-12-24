@@ -91,6 +91,8 @@ struct NativeAirPlayTests {
         defer { self.harness.tearDown(removing: self.url) }
         await self.player.playQueue(PlayerHarness.songs("a", "b"), startingAt: 0)
         try #require(await eventually(timeout: .seconds(5)) { self.player.nativeAudio?.prepared?.incoming != nil })
+        #expect(self.player.nativeAudio?.engine.allowsExternalPlayback == false)
+        #expect(self.player.nativeAudio?.prepared?.incoming?.allowsExternalPlayback == false)
         try self.connect()
         #expect(self.player.nativeAudio?.next?.transition == .gapless)
         try #require(await eventually(timeout: .seconds(5)) { self.player.nativeAudio?.prepared != nil })

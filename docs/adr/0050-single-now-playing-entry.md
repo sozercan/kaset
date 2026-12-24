@@ -43,6 +43,8 @@ actions and observed page state:
   Whenever the music page has a track loaded, WebKit's card is the single Kaset entry, and Kaset's
   own player stays a media-key target. A loading track keeps an existing entry without publishing
   a new one.
+- Native music has no WebKit card, so Kaset publishes a tagged entry with the title, artist, timeline
+  and artwork. The artwork is added once it has loaded.
 - YouTube video keeps its tagged minimal entry, which is the video's only entry.
 - Kaset clears Now Playing metadata only when it carries Kaset's service-identifier tag, so
   switching from a video claim back to music state-only removes Kaset's own entry and never
