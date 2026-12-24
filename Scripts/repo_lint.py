@@ -88,7 +88,7 @@ def agent_text_errors(sizes):
     if total > AGENT_TEXT_BUDGET:
         yield (
             f"{', '.join(sorted(counted))}: {total} bytes of agent instructions exceed {AGENT_TEXT_BUDGET}; "
-            "turn the rule into a check, or raise the budget with evidence as in ADR-0062"
+            "turn the rule into a check, or raise the budget with evidence as in ADR-0063"
         )
 
 

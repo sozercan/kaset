@@ -1,3 +1,4 @@
+import AppKit
 import MediaPlayer
 
 struct NowPlayingTimeline: Equatable {
@@ -10,7 +11,7 @@ struct NowPlayingTimeline: Equatable {
 protocol NowPlayingInfoPublishing: AnyObject {
     var playbackState: MPNowPlayingPlaybackState { get set }
     var hasNativeClaim: Bool { get }
-    func publishNativeClaim(title: String, artist: String, timeline: NowPlayingTimeline?)
+    func publishNativeClaim(title: String, artist: String, timeline: NowPlayingTimeline?, artwork: NSImage?)
     func clearNowPlayingInfo()
 }
 
@@ -21,13 +22,16 @@ extension MPNowPlayingInfoCenter: NowPlayingInfoPublishing {
         self.nowPlayingInfo?[MPNowPlayingInfoPropertyServiceIdentifier] as? String == Self.nativeClaimServiceIdentifier
     }
 
-    func publishNativeClaim(title: String, artist: String, timeline: NowPlayingTimeline? = nil) {
+    func publishNativeClaim(title: String, artist: String, timeline: NowPlayingTimeline? = nil, artwork: NSImage? = nil) {
         var info: [String: NSObject] = [
             MPMediaItemPropertyTitle: title as NSString,
             MPNowPlayingInfoPropertyServiceIdentifier: Self.nativeClaimServiceIdentifier as NSString,
         ]
         if !artist.isEmpty {
             info[MPMediaItemPropertyArtist] = artist as NSString
+        }
+        if let artwork {
+            info[MPMediaItemPropertyArtwork] = Self.mediaItemArtwork(artwork)
         }
         if let timeline {
             if timeline.duration.isFinite, timeline.duration > 0 {
@@ -39,6 +43,10 @@ extension MPNowPlayingInfoCenter: NowPlayingInfoPublishing {
             info[MPNowPlayingInfoPropertyPlaybackRate] = NSNumber(value: timeline.rate)
         }
         self.nowPlayingInfo = info
+    }
+
+    nonisolated static func mediaItemArtwork(_ image: NSImage) -> MPMediaItemArtwork {
+        MPMediaItemArtwork(boundsSize: image.size) { _ in image }
     }
 
     func clearNowPlayingInfo() {

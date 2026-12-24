@@ -1,4 +1,4 @@
-# ADR-0062: Agent instructions have to earn their place
+# ADR-0063: Agent instructions have to earn their place
 
 ## Status
 
@@ -44,7 +44,7 @@ checkout, or the upstream repository.
 and cost no context until opened, so a loss for B does not delete them. User documentation is the same in every condition.
 The autoreview line is a standing maintainer choice that the tasks switch off.
 
-Tree digests (A, B, C): `ac5bcf8418e6770b`, `c404844f1e94963f`, `0356366b02d5cae7`, ``. Prompt and probe digest: `79710b766c07baf7`.
+Tree digests (A, B, C): `ac5bcf8418e6770b`, `c404844f1e94963f`, `0356366b02d5cae7`. Prompt and probe digest: `79710b766c07baf7`.
 
 **Amendment, before any grading.** The first six finished runs, and three that were still running, were discarded without being
 graded. Their workspaces sat in a directory where the CLI does not load `CLAUDE.md`, so no condition had its root text in context.
@@ -81,8 +81,8 @@ could never help. Neither task covered DRM playback, packaging, or timing bugs. 
 
 ## Consequences
 
-- The deleted guides stay readable in [the last revision that had them](https://github.com/sozercan/kaset/tree/894b37484179f0a91abf6f22157893bd5a60a5ef/docs), including the
-  [API discovery record](https://github.com/sozercan/kaset/blob/894b37484179f0a91abf6f22157893bd5a60a5ef/docs/api-discovery.md).
+- The deleted guides stay readable in [the last revision that had them](https://github.com/sozercan/kaset/tree/56d56a2ca153c7891e1b02d3dc9e203ef7f7d87c/docs), including the
+  [API discovery record](https://github.com/sozercan/kaset/blob/56d56a2ca153c7891e1b02d3dc9e203ef7f7d87c/docs/api-discovery.md).
 - API shapes have to be probed again with `swift run api-explorer`, which the undocumented responses required anyway.
 - Two recurring defects still have no check: a response without any content replaces what is on screen, and playback of an album
   under one ID misses a pin saved under its other ID.
