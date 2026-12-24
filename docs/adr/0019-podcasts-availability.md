@@ -2,7 +2,7 @@
 
 ## Status
 
-Implemented, amended 2026-08-29 and by [ADR-0062](0062-acting-principal.md)
+Implemented, amended 2026-08-29 and by [ADR-0066](0066-acting-principal.md)
 
 ## Context
 
@@ -39,7 +39,7 @@ through the SwiftUI environment. The probe runs after the initial account is
 resolved but does not gate main-window rendering. Authenticated rendering waits
 up to 2 seconds for account resolution, then fails open while the account request
 continues. Reads then use a separate `unresolved` scope and writes are refused
-([ADR-0062](0062-acting-principal.md)). State is **in-memory only** and every
+([ADR-0066](0066-acting-principal.md)). State is **in-memory only** and every
 cold launch re-probes from scratch.
 
 Discovery availability is independent of playback identity. A podcast show

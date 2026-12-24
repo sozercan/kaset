@@ -1,4 +1,4 @@
-# ADR-0062: Act as one resolved principal
+# ADR-0066: Act as one resolved principal
 
 ## Status
 

@@ -116,7 +116,7 @@ Manages authentication state. One `AuthPhase` enum (`initializing`, `restoreUnav
 | `.signingIn` | Login sheet presented |
 | `.signedIn` | Valid `__Secure-3PAPISID` cookie found, with or without Guest Mode |
 
-`principal` says who requests act as: nobody, an unresolved or failed login, or one channel. Reads fail open; writes require a channel. `playbackDataStore` says which cookies playback may use. See [ADR-0062](adr/0062-acting-principal.md).
+`principal` says who requests act as: nobody, an unresolved or failed login, or one channel. Reads fail open; writes require a channel. `playbackDataStore` says which cookies playback may use. See [ADR-0066](adr/0066-acting-principal.md).
 
 **Key Methods**:
 - `checkLoginStatus()` — Checks cookies for valid session

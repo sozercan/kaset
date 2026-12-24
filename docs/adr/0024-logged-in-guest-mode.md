@@ -58,7 +58,7 @@ session, rather than as logout.
   and signed-in guest. Code that needs account-backed behavior should use
   `hasPersonalAccount`; code that only needs to know whether cookies exist can
   use `isSignedIn`. Mutations also need a resolved channel, `canWrite`
-  ([ADR-0062](0062-acting-principal.md)).
+  ([ADR-0066](0066-acting-principal.md)).
 - Cache invalidation on Guest Mode transitions is intentionally broad. It avoids
   personalized-data leaks at the cost of refetching public/personal surfaces
   after mode switches.

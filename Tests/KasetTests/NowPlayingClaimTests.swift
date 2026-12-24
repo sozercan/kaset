@@ -1,3 +1,4 @@
+import AppKit
 import MediaPlayer
 import Testing
 @testable import Kaset
@@ -170,6 +171,54 @@ struct NowPlayingClaimTests {
         #expect(center.timeline == nil)
     }
 
+    @Test("Artwork reaches the system once it loads, and a video replaces it")
+    func artwork() async {
+        let center = MPNowPlayingInfoCenter.default()
+        let original = center.nowPlayingInfo
+        defer { center.nowPlayingInfo = original }
+        let image = NSImage(size: NSSize(width: 60, height: 60))
+        let timeline = NowPlayingTimeline(duration: 90, elapsed: 3, rate: 1)
+        let bare = NowPlayingManager.NowPlayingClaim.claim(title: "Song", artist: "Artist", playbackState: .playing, timeline: timeline)
+        let covered = NowPlayingManager.NowPlayingClaim.claim(title: "Song", artist: "Artist", playbackState: .playing, timeline: timeline, artwork: image)
+        #expect(!covered.continuesPlayback(from: bare, after: .zero))
+        #expect(covered.continuesPlayback(from: covered, after: .zero))
+
+        let ownership = NowPlayingManager.apply(covered, to: center, ownership: .none)
+        let rendered = await Task.detached {
+            let published = MPNowPlayingInfoCenter.default().nowPlayingInfo?[MPMediaItemPropertyArtwork] as? MPMediaItemArtwork
+            return published?.image(at: CGSize(width: 60, height: 60)) != nil
+        }.value
+        #expect(rendered)
+        _ = NowPlayingManager.apply(Self.pausedClaim, to: center, ownership: ownership)
+        #expect(center.nowPlayingInfo?[MPMediaItemPropertyArtwork] == nil)
+    }
+
+    @Test("Artwork belongs to its own track and falls back when the larger cover is missing")
+    func artworkLoading() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let artwork = NowPlayingArtwork(cache: ImageCache(directory: directory))
+        let cover = directory.appending(path: "cover.tiff")
+        let bitmap = try #require(NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: 8, pixelsHigh: 8, bitsPerSample: 8, samplesPerPixel: 4,
+            hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+        ))
+        try #require(bitmap.tiffRepresentation).write(to: cover)
+        var songs = PlayerHarness.songs("a", "b")
+        songs[0].thumbnailURL = cover
+        artwork.load(for: songs[0])
+        #expect(await eventually { artwork.image(for: songs[0]) != nil })
+        #expect(artwork.image(for: songs[1]) == nil)
+        #expect(artwork.image(for: nil) == nil)
+
+        songs[0].thumbnailURL = URL(string: "https://lh3.googleusercontent.com/mock=w120-h120-l90-rj")
+        #expect(NowPlayingArtwork.urls(for: songs[0]).map(\.absoluteString) == [
+            "https://lh3.googleusercontent.com/mock=w600-h600-l90-rj",
+            "https://lh3.googleusercontent.com/mock=w120-h120-l90-rj",
+            "https://i.ytimg.com/vi/a/hqdefault.jpg",
+        ])
+    }
+
     private static func musicClaim(elapsed: Double, duration: Double = 90, rate: Double = 1) -> NowPlayingManager.NowPlayingClaim {
         .claim(title: "Song", artist: "Artist", playbackState: .playing, timeline: .init(duration: duration, elapsed: elapsed, rate: rate))
     }
@@ -180,21 +229,24 @@ private final class FakeNowPlayingCenter: NowPlayingInfoPublishing {
     var playbackState: MPNowPlayingPlaybackState = .unknown
     var claim: (title: String, artist: String)?
     var timeline: NowPlayingTimeline?
+    var artwork: NSImage?
     var foreignInfo = false
 
     var hasNativeClaim: Bool {
         self.claim != nil
     }
 
-    func publishNativeClaim(title: String, artist: String, timeline: NowPlayingTimeline?) {
+    func publishNativeClaim(title: String, artist: String, timeline: NowPlayingTimeline?, artwork: NSImage?) {
         self.foreignInfo = false
         self.claim = (title, artist)
         self.timeline = timeline
+        self.artwork = artwork
     }
 
     func clearNowPlayingInfo() {
         self.claim = nil
         self.timeline = nil
+        self.artwork = nil
         self.foreignInfo = false
     }
 }

@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted, amended by [ADR-0062](0062-acting-principal.md)
+Accepted, amended by [ADR-0066](0066-acting-principal.md)
 
 ## Context
 
@@ -35,7 +35,7 @@ current track throughout recovery. Resolving storage restarts startup even when
 authentication remains logged out. Saves and data-store reloads preserve the
 restored queue's guest or personal ownership until startup cleanup decides which
 session to retain. A queue that belongs to a Google user survives only that
-user signing back in (ADR-0062). Legacy sessions without an ownership marker
+user signing back in (ADR-0066). Legacy sessions without an ownership marker
 remain private.
 Explicit sign-out clears either kind of queue.
 

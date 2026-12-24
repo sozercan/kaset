@@ -311,7 +311,7 @@ extension SingletonPlayerWebView: WKNavigationDelegate {
     }
 
     func webView(_: WKWebView, didCommit _: WKNavigation?) {
-        self.player?.isAirPlayConnected = false
+        self.player?.webAirPlayChanged(isConnected: false)
     }
 
     func webView(_ webView: WKWebView, didFinish _: WKNavigation?) {
