@@ -5,6 +5,11 @@ import Testing
 @Suite("Playlist shuffle playback", .serialized, .tags(.service), .timeLimit(.minutes(1)))
 @MainActor
 struct PlaylistShufflePlaybackTests {
+    @MainActor
+    private final class EditedQueue {
+        var ids: [UUID] = []
+    }
+
     private let harness = PlayerHarness()
     private let playlist = TestFixtures.makePlaylist(id: "VLPL-shuffle")
 
@@ -70,6 +75,27 @@ struct PlaylistShufflePlaybackTests {
         #expect(Set(queued) == Set((first + later).map(\.videoId)))
         #expect(self.harness.load?.videoId == queued.first)
         #expect(!Set(queued.prefix(30)).isDisjoint(with: later.map(\.videoId)))
+    }
+
+    @Test("A queue changed while songs load keeps its order, with the later songs shuffled in after it")
+    func keepsQueueEditsMadeWhileLoading() async {
+        defer { self.harness.tearDown() }
+        let later = self.songs(10 ..< 50)
+        let viewModel = await self.loadedViewModel(first: self.songs(0 ..< 10), pages: [later])
+        let player = self.player
+        let edited = EditedQueue()
+        self.harness.client.beforePlaylistContinuationReturn = { @MainActor _ in
+            player.queueEditor.insertNextInQueue([TestFixtures.makeSong(id: "requested")])
+            edited.ids = player.queueEntries.map(\.id)
+        }
+
+        await self.shuffle(viewModel)
+
+        #expect(self.player.queue[safe: 1]?.videoId == "requested")
+        #expect(Array(self.player.queueEntries.map(\.id).prefix(11)) == edited.ids)
+        let added = self.player.queue.dropFirst(11).map(\.videoId)
+        #expect(Set(added) == Set(later.map(\.videoId)))
+        #expect(added != later.map(\.videoId))
     }
 
     @Test("Shuffle Play skips unavailable songs and does nothing when none can play")
