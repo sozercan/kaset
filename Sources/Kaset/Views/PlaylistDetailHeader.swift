@@ -7,6 +7,7 @@ struct PlaylistDetailHeader: View {
     let client: any YTMusicClientProtocol
     let playableTracks: [Song]
     let onPlay: () -> Void
+    let onShuffle: () -> Void
     let onRefine: () -> Void
 
     @State private var isUpdatingLibrary = false
@@ -120,6 +121,10 @@ struct PlaylistDetailHeader: View {
         let tracks = self.playableTracks
         self.button(String(localized: "Play"), "play.fill", showsTitle: showsPlayTitle, minWidth: showsPlayTitle ? 96 : nil, isProminent: true, action: self.onPlay)
             .disabled(tracks.isEmpty)
+        if !self.detail.isAlbum {
+            self.button(String(localized: "Shuffle"), "shuffle", showsTitle: showsPlayTitle, action: self.onShuffle)
+                .disabled(tracks.isEmpty)
+        }
         self.button(String(localized: "Play Next"), "text.insert", showsTitle: showsTitles) {
             self.playerService.queueEditor.insertNextInQueue(tracks)
         }

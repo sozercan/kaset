@@ -89,14 +89,14 @@ final class MusicQueueLoader {
         }
     }
 
-    func endQueueLoading(_ token: UUID) async {
+    func endQueueLoading(_ token: UUID, reshuffling: Bool = true) async {
         guard self.isCurrentQueueLoad(token), self.isQueueLoading else { return }
         self.isQueueLoading = false
         self.resetSmartShuffle()
         let owner = self.player.queueEntryIDOwningCurrentPlayback
         self.player.queueEditor.commit(recordingUndo: false) { queue in
             queue = queue.strippingSuggestions(keeping: owner)
-            if self.player.shuffleEnabled {
+            if reshuffling, self.player.shuffleEnabled {
                 queue.shuffle(rememberingOrder: false)
             }
         }
@@ -219,6 +219,7 @@ final class MusicQueueLoader {
     func fillSmartWindow() async {
         let player = self.player
         guard player.shuffleMode == .smart, player.ytMusicClient != nil, !self.isQueueLoading,
+              !player.playbackQueue.excludesSuggestions,
               player.smartShuffleConfig().isEnabled
         else { return }
         if let smartTask {

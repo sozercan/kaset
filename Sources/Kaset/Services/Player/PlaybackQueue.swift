@@ -9,6 +9,7 @@ struct PlaybackQueue: Equatable {
     private(set) var entries: [QueueEntry]
     private(set) var currentIndex: Int
     var order: Order
+    var excludesSuggestions = false
 
     init(entries: [QueueEntry] = [], currentIndex: Int = 0, order: Order = .natural) {
         self.entries = entries
@@ -141,6 +142,11 @@ struct PlaybackQueue: Equatable {
         let first = rest.remove(at: self.currentIndex)
         self.entries = [first] + rest.shuffled()
         self.currentIndex = 0
+    }
+
+    mutating func shuffleUpcoming() {
+        let played = self.entries.prefix(self.currentIndex + 1)
+        self.entries = played + self.entries.dropFirst(played.count).shuffled()
     }
 
     mutating func unshuffle() {

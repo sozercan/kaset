@@ -51,6 +51,35 @@ enum PlaylistPlaybackActions {
         }
     }
 
+    @discardableResult
+    static func shuffleLoadedPlaylist(
+        _ viewModel: PlaylistDetailViewModel,
+        playerService: PlayerService,
+        playableTracks: @escaping @MainActor (PlaylistDetail) -> [Song]
+    ) -> Task<Void, Never> {
+        let initial = viewModel.playlistDetail.map(playableTracks)?.shuffled() ?? []
+        let hasMore = viewModel.hasMore
+        let intent = playerService.beginMusicPlaybackIntent()
+        return Task {
+            guard let installed = playerService.queueLoader.installQueue(
+                initial, startingAt: 0, deferringSmartShuffleFill: hasMore, intent: intent
+            ) else { return }
+            playerService.playbackQueue.excludesSuggestions = true
+            guard let token = await playerService.queueLoader.startInstalledQueue(installed) else { return }
+            let started = playerService.queueEntries.map(\.id)
+            await viewModel.loadAllRemaining()
+            await viewModel.waitForTrackRemovalToFinish()
+            guard playerService.queueLoader.isCurrentQueueLoad(token) else { return }
+            let all = viewModel.playlistDetail.map(playableTracks) ?? []
+            let isQueueUnedited = playerService.queueEntries.map(\.id) == started
+            playerService.queueLoader.appendOriginalTracks(self.remainingTracks(after: initial, in: all).shuffled())
+            if isQueueUnedited {
+                playerService.queueEditor.commit(recordingUndo: false) { $0.shuffleUpcoming() }
+            }
+            await playerService.queueLoader.endQueueLoading(token, reshuffling: false)
+        }
+    }
+
     static func isRadioPlaylist(_ playlistId: String) -> Bool {
         playlistId.contains("RDCLAK") || playlistId.hasPrefix("RD")
     }

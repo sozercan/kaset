@@ -143,6 +143,11 @@ struct PlaylistDetailView: View {
                     onPlay: {
                         self.playAndLoadFullPlaylist(detail.tracks, startingAt: detail.tracks.firstIndex(where: \.isPlayable) ?? 0, detail: detail)
                     },
+                    onShuffle: {
+                        PlaylistPlaybackActions.shuffleLoadedPlaylist(self.viewModel, playerService: self.playerService) {
+                            self.playableTracks($0.tracks, detail: $0)
+                        }
+                    },
                     onRefine: { self.showRefineSheet = true }
                 )
                 .padding(.bottom, 28)
