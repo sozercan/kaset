@@ -33,6 +33,18 @@ struct PlaylistShufflePlaybackTests {
         await PlaylistPlaybackActions.shuffleLoadedPlaylist(viewModel, playerService: self.player) { $0.tracks.filter(\.isPlayable) }.value
     }
 
+    private var hasSuggestions: Bool {
+        self.player.queueEntries.contains { $0.source == .suggested }
+    }
+
+    private func enableSmartShuffle(suggestingFor songs: [Song]) {
+        self.player.smartShuffleConfig = { SmartShuffle.Config(isEnabled: true, suggestEveryN: 2, burst: 1, suggestionsAhead: 3) }
+        self.player.shuffleMode = .smart
+        for song in songs {
+            self.harness.client.radioQueueSongs[song.videoId] = [TestFixtures.makeSong(id: "suggested-\(song.videoId)")]
+        }
+    }
+
     @Test("Shuffle Play starts on the first song of the shuffled order")
     func startsOnShuffledFirstSong() async {
         defer { self.harness.tearDown() }
@@ -96,6 +108,98 @@ struct PlaylistShufflePlaybackTests {
         let added = self.player.queue.dropFirst(11).map(\.videoId)
         #expect(Set(added) == Set(later.map(\.videoId)))
         #expect(added != later.map(\.videoId))
+    }
+
+    @Test("With shuffle on, songs already played while the rest load stay behind the current one")
+    func keepsPlayedSongsWhenShuffleIsOn() async {
+        defer { self.harness.tearDown() }
+        self.player.shuffleMode = .on
+        let later = self.songs(10 ..< 50)
+        let viewModel = await self.loadedViewModel(first: self.songs(0 ..< 10), pages: [later])
+        let player = self.player
+        let played = EditedQueue()
+        self.harness.client.beforePlaylistContinuationReturn = { @MainActor _ in
+            await player.next()
+            await player.next()
+            played.ids = player.queueEntries.prefix(3).map(\.id)
+        }
+
+        await self.shuffle(viewModel)
+
+        #expect(self.player.currentIndex == 2)
+        #expect(Array(self.player.queueEntries.prefix(3).map(\.id)) == played.ids)
+        #expect(self.player.queue.count == 50)
+        #expect(!Set(self.player.queue[3 ..< 10].map(\.videoId)).isSubset(of: self.songs(0 ..< 10).map(\.videoId)))
+    }
+
+    @Test("With shuffle on, Play Next while songs load stays next")
+    func keepsPlayNextWhenShuffleIsOn() async {
+        defer { self.harness.tearDown() }
+        self.player.shuffleMode = .on
+        let viewModel = await self.loadedViewModel(first: self.songs(0 ..< 10), pages: [self.songs(10 ..< 50)])
+        let player = self.player
+        let edited = EditedQueue()
+        self.harness.client.beforePlaylistContinuationReturn = { @MainActor _ in
+            player.queueEditor.insertNextInQueue([TestFixtures.makeSong(id: "requested")])
+            edited.ids = player.queueEntries.map(\.id)
+        }
+
+        await self.shuffle(viewModel)
+
+        #expect(self.player.queue[safe: 1]?.videoId == "requested")
+        #expect(Array(self.player.queueEntries.map(\.id).prefix(11)) == edited.ids)
+        #expect(self.player.queue.count == 51)
+    }
+
+    @Test("Smart Shuffle adds nothing to a Shuffle Play queue until it is turned on again", arguments: [false, true])
+    func excludesSmartShuffleSuggestions(hasLaterPage: Bool) async {
+        defer { self.harness.tearDown() }
+        self.enableSmartShuffle(suggestingFor: self.songs(0 ..< 20))
+        let viewModel = await self.loadedViewModel(first: self.songs(0 ..< 10), pages: hasLaterPage ? [self.songs(10 ..< 20)] : [])
+
+        await self.shuffle(viewModel)
+        #expect(!self.hasSuggestions)
+        #expect(self.player.shuffleMode == .smart)
+
+        await self.player.next()
+        await self.player.queueLoader.fillSmartWindow()
+        #expect(!self.hasSuggestions)
+
+        self.player.queueEditor.setShuffleMode(.off)
+        self.player.queueEditor.setShuffleMode(.smart)
+        await self.player.queueLoader.fillSmartWindow()
+        #expect(self.hasSuggestions)
+    }
+
+    @Test("Playing something else after Shuffle Play brings Smart Shuffle suggestions back")
+    func suggestionsReturnForNextQueue() async {
+        defer { self.harness.tearDown() }
+        let songs = self.songs(0 ..< 10)
+        self.enableSmartShuffle(suggestingFor: songs)
+        await self.shuffle(self.loadedViewModel(first: songs))
+        #expect(!self.hasSuggestions)
+
+        await self.player.playQueue(songs, startingAt: 0)
+        #expect(self.hasSuggestions)
+    }
+
+    @Test("A restored Shuffle Play queue still excludes suggestions")
+    func restoredQueueExcludesSuggestions() async throws {
+        defer { self.harness.tearDown() }
+        let songs = self.songs(0 ..< 10)
+        self.enableSmartShuffle(suggestingFor: songs)
+        await self.shuffle(self.loadedViewModel(first: songs))
+        let saved = PersistedPlaybackSession(
+            queue: self.player.playbackQueue, currentID: self.player.playbackQueue.current?.id, clock: (0, 200),
+            currentVideoId: nil, ownerScope: PersistedPlaybackSession.authenticatedScope, shuffleMode: .smart
+        )
+
+        let data = try JSONEncoder().encode(saved)
+        self.player.playbackQueue = try #require(try JSONDecoder().decode(PersistedPlaybackSession.self, from: data).restoredQueue())
+        await self.player.queueLoader.fillSmartWindow()
+
+        #expect(self.player.queue.count == 10)
+        #expect(!self.hasSuggestions)
     }
 
     @Test("Shuffle Play skips unavailable songs and does nothing when none can play")

@@ -9,6 +9,7 @@ struct PlaybackQueue: Equatable {
     private(set) var entries: [QueueEntry]
     private(set) var currentIndex: Int
     var order: Order
+    var excludesSuggestions = false
 
     init(entries: [QueueEntry] = [], currentIndex: Int = 0, order: Order = .natural) {
         self.entries = entries

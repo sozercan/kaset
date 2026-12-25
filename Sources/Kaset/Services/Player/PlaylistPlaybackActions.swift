@@ -61,9 +61,11 @@ enum PlaylistPlaybackActions {
         let hasMore = viewModel.hasMore
         let intent = playerService.beginMusicPlaybackIntent()
         return Task {
-            guard let token = await playerService.playQueue(
+            guard let installed = playerService.queueLoader.installQueue(
                 initial, startingAt: 0, deferringSmartShuffleFill: hasMore, intent: intent
             ) else { return }
+            playerService.playbackQueue.excludesSuggestions = true
+            guard let token = await playerService.queueLoader.startInstalledQueue(installed) else { return }
             let started = playerService.queueEntries.map(\.id)
             await viewModel.loadAllRemaining()
             await viewModel.waitForTrackRemovalToFinish()
@@ -71,10 +73,10 @@ enum PlaylistPlaybackActions {
             let all = viewModel.playlistDetail.map(playableTracks) ?? []
             let isQueueUnedited = playerService.queueEntries.map(\.id) == started
             playerService.queueLoader.appendOriginalTracks(self.remainingTracks(after: initial, in: all).shuffled())
-            if isQueueUnedited, !playerService.shuffleEnabled {
+            if isQueueUnedited {
                 playerService.queueEditor.commit(recordingUndo: false) { $0.shuffleUpcoming() }
             }
-            await playerService.queueLoader.endQueueLoading(token)
+            await playerService.queueLoader.endQueueLoading(token, reshuffling: false)
         }
     }
 

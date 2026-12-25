@@ -580,6 +580,10 @@ inserts up to `burst` entries marked `QueueEntry.source = .suggested`. Because r
 has no continuation token, the window tops up by re-seeding from later originals
 rather than paginating. Leaving smart mode strips not-yet-played suggestions.
 
+A queue started with a playlist's Shuffle button sets `PlaybackQueue.excludesSuggestions`,
+so it stays limited to that playlist even in `smart` mode. The flag is saved with the
+session and cleared when the shuffle mode changes or another queue starts.
+
 | Setting (`SettingsManager`) | Range / default | Purpose |
 |------------------------------|-----------------|---------|
 | `smartShuffleEnabled` | `Bool`, `true` | Whether the player-bar control can cycle into smart |
