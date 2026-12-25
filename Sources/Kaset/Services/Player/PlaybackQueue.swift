@@ -143,6 +143,11 @@ struct PlaybackQueue: Equatable {
         self.currentIndex = 0
     }
 
+    mutating func shuffleUpcoming() {
+        let played = self.entries.prefix(self.currentIndex + 1)
+        self.entries = played + self.entries.dropFirst(played.count).shuffled()
+    }
+
     mutating func unshuffle() {
         guard case let .shuffled(original) = self.order else { return }
         let live = Dictionary(self.entries.map { ($0.id, $0) }) { first, _ in first }
