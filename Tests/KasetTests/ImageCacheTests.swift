@@ -39,7 +39,8 @@ final class ImageCacheTests {
         let cache = try self.cache { requests.increment()
             return (200, 0)
         }
-        try Self.pngData().write(to: cache.fileURL(for: Self.url))
+        let existingFile = self.directory.appending(path: "ea25768cca83b6b839010afae849c6ad417219afe06ceb6cdc9bccf51ce79ec6")
+        try Self.pngData().write(to: existingFile)
         #expect(await cache.image(for: Self.url, targetSize: CGSize(width: 40, height: 40)) != nil)
         #expect(await cache.image(for: Self.url) != nil)
         #expect(requests.isEmpty)
@@ -57,6 +58,8 @@ final class ImageCacheTests {
             try Data(count: 100).write(to: file)
             try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: TimeInterval(index))], ofItemAtPath: file.path)
         }
+        ImageCache.trim(self.directory, to: 400)
+        #expect(files.allSatisfy { FileManager.default.fileExists(atPath: $0.path) })
         ImageCache.trim(self.directory, to: 250)
         #expect(files.map { FileManager.default.fileExists(atPath: $0.path) } == [false, false, true, true])
     }
