@@ -18,6 +18,7 @@ final class MusicQueueLoader {
     private(set) var isApplyingSmartShuffle = false
     @ObservationIgnored var mix: Mix?
     @ObservationIgnored private(set) var isQueueLoading = false
+    @ObservationIgnored private var pendingAdvance: (source: UUID, intent: MusicPlaybackIntent)?
     @ObservationIgnored private unowned let player: PlayerService
     @ObservationIgnored private var mixTask: Task<Bool, Never>?
     @ObservationIgnored private var smartTask: Task<Void, Never>?
@@ -33,7 +34,18 @@ final class MusicQueueLoader {
         self.mixTask = nil
         self.mix = nil
         self.isQueueLoading = false
+        self.cancelPendingAdvance()
         self.resetSmartShuffle()
+    }
+
+    func cancelPendingAdvance() {
+        self.pendingAdvance = nil
+    }
+
+    func endQueue(continuingWhenSongsArrive continues: Bool) {
+        let source = self.player.queueEntryIDOwningCurrentPlayback
+        self.player.transport.markEnded()
+        self.pendingAdvance = continues && self.isQueueLoading ? source.map { ($0, self.player.currentMusicPlaybackIntent) } : nil
     }
 
     func resetSmartShuffle() {
@@ -87,11 +99,13 @@ final class MusicQueueLoader {
         if !self.isQueueLoading {
             self.player.session.saveSoon()
         }
+        self.continueEndedQueue()
     }
 
     func endQueueLoading(_ token: UUID) async {
         guard self.isCurrentQueueLoad(token), self.isQueueLoading else { return }
         self.isQueueLoading = false
+        self.cancelPendingAdvance()
         self.resetSmartShuffle()
         let owner = self.player.queueEntryIDOwningCurrentPlayback
         self.player.queueEditor.commit(recordingUndo: false) { queue in
@@ -237,6 +251,16 @@ final class MusicQueueLoader {
 }
 
 private extension MusicQueueLoader {
+    func continueEndedQueue() {
+        guard let pending = self.pendingAdvance else { return }
+        self.cancelPendingAdvance()
+        guard self.player.state == .ended, !self.player.binding.wantsPlayback,
+              self.player.acceptsMusicPlaybackIntent(pending.intent), self.player.playingEntryID == pending.source,
+              let next = self.player.playbackQueue.entry(after: pending.source, wrapping: false)
+        else { return }
+        self.player.transport.adopt(next, .resume(at: 0))
+    }
+
     func beginContext(_ queue: PlaybackQueue) {
         self.player.queueEditor.recordUndo()
         self.player.transport.clearBackStack()

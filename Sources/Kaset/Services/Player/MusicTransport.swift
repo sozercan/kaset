@@ -163,6 +163,7 @@ final class MusicTransport {
     func pause() {
         let player = self.player
         self.playNextIntent = nil
+        player.queueLoader.cancelPendingAdvance()
         player.nativeAirPlay.resumesOnWebRoute = false
         player.binding = player.binding.settingPlayback(false)
         if player.state != .ended, player.state != .idle {
@@ -308,11 +309,11 @@ private extension MusicTransport {
             target = player.playbackQueue.entry(after: source, wrapping: player.repeatMode == .all)
         }
         guard !Task.isCancelled, player.acceptsMusicPlaybackIntent(intent), player.playingEntryID == source else { return }
+        let playing = (fromUser && self.playNextIntent == intent) || player.binding.wantsPlayback
         guard let entry = target else {
-            self.markEnded()
+            player.queueLoader.endQueue(continuingWhenSongsArrive: playing)
             return
         }
-        let playing = (fromUser && self.playNextIntent == intent) || player.binding.wantsPlayback
         if player.nativeAudio != nil, entry.id == player.playingEntryID {
             self.restartInPlace(playing: playing)
         } else {

@@ -102,4 +102,139 @@ struct MusicQueueLoaderTests {
         await self.player.playQueue(PlayerHarness.songs("x"), startingAt: 0)
         #expect(!self.player.queueLoader.isCurrentQueueLoad(token))
     }
+
+    private func endWhileLoading(_ songs: [Song] = PlayerHarness.songs("a", "b")) async throws -> UUID {
+        let token = try #require(await self.player.playQueue(
+            songs, startingAt: songs.count - 1, deferringSmartShuffleFill: true, intent: self.player.beginMusicPlaybackIntent()
+        ))
+        self.harness.confirm()
+        self.harness.end()
+        try #require(await eventually { self.player.state == .ended })
+        return token
+    }
+
+    @Test("A queue that runs out while more songs load continues with the first one to arrive")
+    func continuesWhenSongsArrive() async throws {
+        defer { self.harness.tearDown() }
+        let token = try await self.endWhileLoading()
+
+        self.player.queueLoader.appendOriginalTracks(PlayerHarness.songs("c", "d"))
+        #expect(self.player.currentTrack?.videoId == "c")
+        #expect(self.harness.load?.videoId == "c")
+        #expect(self.player.binding.wantsPlayback)
+
+        await self.player.queueLoader.endQueueLoading(token)
+        #expect(self.player.currentTrack?.videoId == "c")
+        await self.player.previous()
+        #expect(self.player.currentTrack?.videoId == "b")
+    }
+
+    @Test("Next on the last loaded song continues once more songs arrive")
+    func nextContinuesWhenSongsArrive() async throws {
+        defer { self.harness.tearDown() }
+        _ = try #require(await self.player.playQueue(
+            PlayerHarness.songs("a"), startingAt: 0, deferringSmartShuffleFill: true, intent: self.player.beginMusicPlaybackIntent()
+        ))
+        self.harness.confirm()
+        await self.player.next()
+        #expect(self.player.state == .ended)
+
+        self.player.queueLoader.appendOriginalTracks(PlayerHarness.songs("b"))
+        #expect(self.harness.load?.videoId == "b")
+        #expect(self.player.binding.wantsPlayback)
+    }
+
+    @Test("A playlist whose first page ends early continues into the next page")
+    func playlistContinuesIntoNextPage() async {
+        defer { self.harness.tearDown() }
+        let harness = self.harness
+        let playlist = TestFixtures.makePlaylist(id: "VLPL-continue")
+        harness.client.playlistDetails[playlist.id] = PlaylistDetail(playlist: playlist, tracks: PlayerHarness.songs("a"), duration: nil)
+        harness.client.playlistContinuationTracks[playlist.id] = [PlayerHarness.songs("b", "c")]
+        harness.client.beforePlaylistContinuationReturn = { @MainActor _ in
+            harness.confirm()
+            harness.end()
+            #expect(await eventually { harness.player.state == .ended })
+        }
+
+        await PlaylistPlaybackActions.playPlaylist(playlist, client: harness.client, playerService: harness.player).value
+
+        #expect(self.player.queue.map(\.videoId) == ["a", "b", "c"])
+        #expect(self.harness.load?.videoId == "b")
+        #expect(self.player.binding.wantsPlayback)
+    }
+
+    @Test("Native playback that runs out while songs load continues with the next one")
+    func nativePlaybackContinues() async throws {
+        let url = try TestFixtures.makeSilentAudio(seconds: 1)
+        defer { self.harness.tearDown(removing: url) }
+        self.player.volume = 0
+        self.player.transport.nativeQuality = { .auto }
+        self.player.transport.resolveAudio = { _, _ in TestFixtures.audioStream(url) }
+        _ = try #require(await self.player.playQueue(
+            PlayerHarness.songs("a"), startingAt: 0, deferringSmartShuffleFill: true, intent: self.player.beginMusicPlaybackIntent()
+        ))
+        try #require(self.player.nativeAudio != nil)
+        try #require(await eventually(timeout: .seconds(5)) { self.player.state == .ended })
+
+        self.player.queueLoader.appendOriginalTracks(PlayerHarness.songs("b"))
+        #expect(self.player.currentTrack?.videoId == "b")
+        #expect(await eventually(timeout: .seconds(5)) { self.player.isPlaying && self.player.progress > 0 })
+        #expect(self.harness.web.loads.isEmpty)
+    }
+
+    enum Interruption: CaseIterable {
+        case pause, replay, replayThenPause, seekBack, stop, sleep
+    }
+
+    @Test("Songs that arrive after the user takes over an ended queue do not start playing", arguments: Interruption.allCases)
+    func respectsInterruption(_ interruption: Interruption) async throws {
+        defer { self.harness.tearDown() }
+        _ = try await self.endWhileLoading()
+        switch interruption {
+        case .pause: self.player.transport.pause()
+        case .replay: self.player.transport.resume()
+        case .replayThenPause:
+            self.player.transport.resume()
+            self.player.transport.pause()
+        case .seekBack: await self.player.transport.seek(to: 10)
+        case .stop: self.player.transport.stop()
+        case .sleep: self.player.beginMusicPlaybackIntent()
+        }
+        let track = self.player.currentTrack?.videoId
+        let isPlaying = self.player.binding.wantsPlayback
+
+        self.player.queueLoader.appendOriginalTracks(PlayerHarness.songs("c"))
+
+        #expect(self.player.currentTrack?.videoId == track)
+        #expect(self.player.binding.wantsPlayback == isPlaying)
+        #expect(self.harness.web.loads.allSatisfy { $0.videoId == "b" })
+    }
+
+    @Test("Reaching the end while paused does not start songs that arrive later")
+    func staysStoppedWhenPausedAtEnd() async throws {
+        defer { self.harness.tearDown() }
+        _ = try #require(await self.player.playQueue(
+            PlayerHarness.songs("a"), startingAt: 0, deferringSmartShuffleFill: true, intent: self.player.beginMusicPlaybackIntent()
+        ))
+        self.harness.confirm()
+        self.player.transport.pause()
+        await self.player.transport.seek(to: 200)
+        #expect(self.player.state == .ended)
+
+        self.player.queueLoader.appendOriginalTracks(PlayerHarness.songs("b"))
+        #expect(self.player.currentTrack?.videoId == "a")
+        #expect(!self.player.binding.wantsPlayback)
+    }
+
+    @Test("A queue that finishes loading without more songs stays ended")
+    func staysEndedWithoutMoreSongs() async throws {
+        defer { self.harness.tearDown() }
+        let token = try await self.endWhileLoading()
+        self.player.queueLoader.appendOriginalTracks([])
+        await self.player.queueLoader.endQueueLoading(token)
+        self.player.queueLoader.appendOriginalTracks(PlayerHarness.songs("c"))
+        #expect(self.player.state == .ended)
+        #expect(self.player.currentTrack?.videoId == "b")
+    }
 }
