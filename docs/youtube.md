@@ -216,12 +216,15 @@ account actions. The user scripts are:
    - `SEEK_RESULT` after a resume or recovery seek lands or gives up
    It also enforces the Kaset volume target (`window.__kasetTargetVolume`)
    and disables YouTube's autonav toggle so Kaset stays in control.
-4. **Extraction** (document end): hides all page chrome with an ancestor-chain
-   visibility approach (same pattern as the music video mode, see
-   [video.md](video.md)): everything is `visibility: hidden` except the
-   `.kaset-visible` chain from `#movie_player video` to the root, enforced
-   per-frame while active. Defines `window.__kasetExtractVideo()` so
-   `didFinish` can re-run it on cached loads.
+4. **Extraction** installs a `loadeddata` listener at document start. A ready
+   frame from the requested watch video can appear while the page is still
+   loading. Pending seeks, ad signals and unverified media wait for the
+   normal document-end pass. Extraction marks the video and its ancestors
+   with `.kaset-visible`, keeping the rest of the page hidden (see
+   [video.md](video.md)). Document end and `didFinish` refresh the same
+   chain without hiding it first. DOM changes schedule at most one check
+   per animation frame. Only a changed chain or a missing marker requires
+   updating classes and reconnecting the attribute observer.
 
 Captions and quality are driven through the `movie_player` API
 (`getOption('captions','tracklist')`, `setPlaybackQualityRange`), fetched

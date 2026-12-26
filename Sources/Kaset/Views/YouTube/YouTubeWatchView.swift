@@ -147,7 +147,7 @@ struct YouTubeWatchView: View {
     }
 
     private var askPlayerOffsetMilliseconds: Int64 {
-        guard self.isCurrentVideo else { return 0 }
+        guard self.viewModel.ask.isExpanded, self.isCurrentVideo else { return 0 }
         return YouTubeAskPlayerOffset.milliseconds(for: self.youtubePlayer.progress)
     }
 

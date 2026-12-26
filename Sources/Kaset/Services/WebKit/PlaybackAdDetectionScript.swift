@@ -1,5 +1,5 @@
 enum PlaybackAdDetectionScript {
-    nonisolated static var detection: String {
+    nonisolated static var playerSignals: String {
         """
         function adPlayerAPIs() {
             const moviePlayer = document.getElementById('movie_player');
@@ -27,7 +27,12 @@ enum PlaybackAdDetectionScript {
             }
             return false;
         }
+        """
+    }
 
+    nonisolated static var detection: String {
+        """
+        \(playerSignals)
         function isAdShowing() {
             const isAd = hasAdPlayerSignal();
             let contentVideoId = '';
