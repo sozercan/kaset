@@ -44,7 +44,9 @@ final class MusicQueueLoader {
 
     func endQueue(continuingWhenSongsArrive continues: Bool) {
         let source = self.player.queueEntryIDOwningCurrentPlayback
+        let hadEnded = self.player.state == .ended
         self.player.transport.markEnded()
+        guard continues || !hadEnded else { return }
         self.pendingAdvance = continues && self.isQueueLoading ? source.map { ($0, self.player.currentMusicPlaybackIntent) } : nil
     }
 

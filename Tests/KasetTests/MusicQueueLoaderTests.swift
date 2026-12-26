@@ -129,6 +129,41 @@ struct MusicQueueLoaderTests {
         #expect(self.player.currentTrack?.videoId == "b")
     }
 
+    enum RepeatedEnd: CaseIterable {
+        case autoplay, trackEnded
+    }
+
+    @Test("A repeated end signal does not stop the queue from continuing", arguments: RepeatedEnd.allCases)
+    func repeatedEndKeepsContinuing(_ signal: RepeatedEnd) async throws {
+        defer { self.harness.tearDown() }
+        _ = try await self.endWhileLoading()
+        self.harness.web.reset()
+        switch signal {
+        case .autoplay: self.harness.confirm("autoplay")
+        case .trackEnded: self.harness.end()
+        }
+        try #require(await eventually { self.harness.web.calls.contains(.pause) })
+        #expect(self.player.state == .ended)
+
+        self.player.queueLoader.appendOriginalTracks(PlayerHarness.songs("c"))
+        #expect(self.harness.load?.videoId == "c")
+        #expect(self.player.binding.wantsPlayback)
+    }
+
+    @Test("Seeking a replayed song to its end while paused does not start songs that arrive later")
+    func seekingBackThenToEndStaysStopped() async throws {
+        defer { self.harness.tearDown() }
+        _ = try await self.endWhileLoading()
+        await self.player.transport.seek(to: 10)
+        #expect(self.player.state != .ended)
+        await self.player.transport.seek(to: 200)
+        #expect(self.player.state == .ended)
+
+        self.player.queueLoader.appendOriginalTracks(PlayerHarness.songs("c"))
+        #expect(self.player.currentTrack?.videoId == "b")
+        #expect(!self.player.binding.wantsPlayback)
+    }
+
     @Test("Next on the last loaded song continues once more songs arrive")
     func nextContinuesWhenSongsArrive() async throws {
         defer { self.harness.tearDown() }
