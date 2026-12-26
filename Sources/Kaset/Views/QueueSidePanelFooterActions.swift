@@ -12,7 +12,7 @@ struct QueueFooterIconButton: View {
     var body: some View {
         Button(action: self.action) {
             Image(systemName: self.systemImage)
-                .font(.system(size: 12, weight: .medium))
+                .windowFont(size: 12, weight: .medium)
                 .foregroundStyle(self.tint)
                 .frame(width: 20, height: 20)
         }

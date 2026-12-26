@@ -18,7 +18,7 @@ struct LoadMoreFooter: View {
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
                     Text(self.loadingTitle)
-                        .font(.callout)
+                        .windowFont(.callout)
                         .foregroundStyle(.artworkSecondary)
                 }
             } else {

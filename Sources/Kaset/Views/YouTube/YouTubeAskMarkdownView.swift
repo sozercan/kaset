@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct YouTubeAskMarkdownView: View {
+    @Environment(\.mainWindowScale) private var scale
     let markdown: String
 
     var body: some View {
@@ -38,7 +39,8 @@ struct YouTubeAskMarkdownView: View {
         case let .codeBlock(code):
             ScrollView(.horizontal) {
                 Text(verbatim: code)
-                    .font(.system(.caption, design: .monospaced))
+                    .windowFont(.caption)
+                    .fontDesign(.monospaced)
                     .fixedSize(horizontal: true, vertical: false)
             }
             .padding(10)
@@ -75,7 +77,7 @@ struct YouTubeAskMarkdownView: View {
 
     private func markdownText(_ text: String) -> some View {
         Text(YouTubeAskMarkdown.inlineAttributedString(text))
-            .font(.callout)
+            .windowFont(.callout)
             .lineSpacing(2)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -84,11 +86,11 @@ struct YouTubeAskMarkdownView: View {
     private func headingFont(level: Int) -> Font {
         switch level {
         case 1:
-            .title3.weight(.bold)
+            self.scale.font(.title3, weight: .bold)
         case 2:
-            .headline.weight(.bold)
+            self.scale.font(.headline, weight: .bold)
         default:
-            .callout.weight(.semibold)
+            self.scale.font(.callout, weight: .semibold)
         }
     }
 }

@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct CollapsibleSidebarSection<Rows: View, Accessory: View>: View {
+    @Environment(\.mainWindowScale) private var scale
     let section: SidebarSection
     @ViewBuilder let rows: () -> Rows
     @ViewBuilder let accessory: () -> Accessory
@@ -29,18 +30,18 @@ struct CollapsibleSidebarSection<Rows: View, Accessory: View>: View {
         Button(action: self.toggle) {
             HStack(spacing: SidebarMetrics.gap) {
                 Image(systemName: "chevron.down")
-                    .font(.system(size: 8, weight: .semibold))
+                    .windowFont(size: 8, weight: .semibold)
                     .rotationEffect(.degrees(self.isCollapsed ? -90 : 0))
                     .flipsForRightToLeftLayoutDirection(true)
                     .frame(width: 12)
                     .accessibilityHidden(true)
                 Text(self.section.title)
-                    .font(.system(size: 11, weight: .medium))
+                    .windowFont(size: 11, weight: .medium)
                     .lineLimit(1)
                 Spacer(minLength: SidebarMetrics.gap)
             }
             .padding(.leading, SidebarMetrics.gap)
-            .frame(minHeight: 24)
+            .frame(minHeight: self.scale.scaled(24))
             .contentShape(Rectangle())
         }
         .buttonStyle(SidebarPressStyle())
@@ -71,7 +72,7 @@ struct SidebarHeaderIcon: View {
 
     var body: some View {
         Image(systemName: self.systemImage)
-            .font(.system(size: 11, weight: .medium))
+            .windowFont(size: 11, weight: .medium)
             .foregroundStyle(self.isHovering ? .artworkPrimary : .artworkSecondary)
             .frame(width: 26, height: 24)
             .contentShape(Rectangle())

@@ -35,7 +35,7 @@ struct ArtistEpisodesListView: View {
                             LiveBadge()
                         }
                         Text(episode.title)
-                            .font(.system(size: 14, weight: .medium))
+                            .windowFont(size: 14, weight: .medium)
                             .foregroundStyle(.primary)
                             .lineLimit(2)
                     }
@@ -46,7 +46,7 @@ struct ArtistEpisodesListView: View {
                         Text(description).lineLimit(3)
                     }
                 }
-                .font(.system(size: 12))
+                .windowFont(size: 12)
                 .foregroundStyle(.artworkSecondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -62,7 +62,7 @@ struct ArtistEpisodesListView: View {
         } placeholder: {
             Rectangle()
                 .fill(.quaternary)
-                .overlay { Image(systemName: "play.rectangle").font(.largeTitle).foregroundStyle(.artworkSecondary) }
+                .overlay { Image(systemName: "play.rectangle").windowFont(.largeTitle).foregroundStyle(.artworkSecondary) }
         }
         .frame(width: 160, height: 90)
         .clipShape(.rect(cornerRadius: 6))

@@ -114,10 +114,25 @@ struct KasetCommands: Commands {
                 ))
         }
         Divider()
+        self.zoomControls
+        Divider()
         Picker(String(localized: "Appearance"), selection: self.$settings.appearance) {
             ForEach(AppAppearance.allCases) { Text($0.displayName).tag($0) }
         }
         .pickerStyle(.menu)
+    }
+
+    @ViewBuilder private var zoomControls: some View {
+        let scale = self.settings.mainWindowScale
+        Button(String(localized: "Zoom In")) { self.settings.mainWindowScale = scale.bigger ?? scale }
+            .keyboardShortcut("+", modifiers: .command)
+            .disabled(scale.bigger == nil)
+        Button(String(localized: "Zoom Out")) { self.settings.mainWindowScale = scale.smaller ?? scale }
+            .keyboardShortcut("-", modifiers: .command)
+            .disabled(scale.smaller == nil)
+        Button(String(localized: "Actual Size")) { self.settings.mainWindowScale = .standard }
+            .keyboardShortcut("0", modifiers: [.command, .option])
+            .disabled(scale == .standard)
     }
 
     private var repeatTitle: String {

@@ -1,3 +1,4 @@
+"Actual Size" = "Gerçek Boyut";
 "Ad" = "Reklam";
 "Advertisement" = "Reklam";
 
@@ -269,6 +270,7 @@
 "Loudness" = "Yüksek Ses";
 "Lounge" = "Lounge";
 "Lyrics" = "Şarkı Sözleri";
+"Main Window Scale" = "Ana Pencere Ölçeği";
 "Media Keys" = "Medya Tuşları";
 "Mini Player" = "Mini oynatıcı";
 "Minimize" = "Küçült";
@@ -762,3 +764,5 @@
 "Low" = "Düşük";
 "Normal" = "Normal";
 "High" = "Yüksek";
+"Zoom In" = "Büyüt";
+"Zoom Out" = "Küçült";

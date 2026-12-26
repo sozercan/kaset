@@ -22,12 +22,12 @@ struct PlaylistDetailHeader: View {
             self.artwork
             VStack(alignment: .leading, spacing: 0) {
                 Text(self.detail.title)
-                    .font(.largeTitle)
+                    .windowFont(.largeTitle)
                     .fontWeight(.bold)
                     .lineLimit(2)
                 self.authorView
                 Text(self.metadataText)
-                    .font(.body)
+                    .windowFont(.body)
                     .fontWeight(.semibold)
                     .foregroundStyle(.artworkSecondary)
                     .padding(.top, 6)
@@ -52,7 +52,7 @@ struct PlaylistDetailHeader: View {
                 .fill(.quaternary)
                 .overlay {
                     Image(systemName: "music.note.list")
-                        .font(.system(size: 40))
+                        .windowFont(size: 40)
                         .foregroundStyle(.artworkSecondary)
                 }
         }
@@ -75,10 +75,10 @@ struct PlaylistDetailHeader: View {
                         }
                         .buttonStyle(.plain)
                     } else {
-                        Text(artist.name).font(.largeTitle).foregroundStyle(.artworkSecondary)
+                        Text(artist.name).windowFont(.largeTitle).foregroundStyle(.artworkSecondary)
                     }
                     if index < artists.count - 1 {
-                        Text(verbatim: ", ").font(.largeTitle).foregroundStyle(separatorStyle)
+                        Text(verbatim: ", ").windowFont(.largeTitle).foregroundStyle(separatorStyle)
                     }
                 }
             }

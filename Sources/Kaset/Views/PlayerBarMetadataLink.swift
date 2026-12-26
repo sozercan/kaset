@@ -7,22 +7,23 @@ struct PlayerBarMetadataButton: View {
     var accessibilityIdentifier: String?
     let action: () -> Void
 
+    @Environment(\.mainWindowScale) private var scale
     @State private var isHovering = false
 
     var body: some View {
         Button(action: self.action) {
-            HStack(spacing: 4) {
+            HStack(spacing: self.scale.scaled(4)) {
                 Text(self.text)
-                    .font(.system(size: 12))
+                    .windowFont(size: 12)
                     .lineLimit(1)
                 if self.isLoading {
                     ProgressView()
                         .controlSize(.small)
                         .scaleEffect(0.42)
-                        .frame(width: 8, height: 8)
+                        .frame(width: self.scale.scaled(8), height: self.scale.scaled(8))
                 }
             }
-            .frame(maxWidth: .infinity, minHeight: 12, maxHeight: 12, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: self.scale.scaled(12), maxHeight: self.scale.scaled(12), alignment: .leading)
             .foregroundStyle(self.isHovering && self.isEnabled ? .artworkPrimary : .artworkSecondary)
             .padding(.vertical, 6)
             .contentShape(.rect)

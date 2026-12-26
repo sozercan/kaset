@@ -81,6 +81,7 @@ struct PlayerControlLabel: View {
     var size: CGFloat = 16
 
     @Environment(\.playerControlStyle) private var style
+    @Environment(\.mainWindowScale) private var scale
     @Environment(\.deepColorTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
     @State private var isHovering = false
@@ -119,14 +120,14 @@ struct PlayerControlLabel: View {
 
     private var glyph: some View {
         Image(systemName: self.symbol)
-            .font(.system(size: self.size, weight: self.style.weight))
+            .windowFont(size: self.size, weight: self.style.weight)
             .foregroundStyle(self.style.foreground(isActive: self.isActive, theme: self.theme))
             .overlay(alignment: .topTrailing) {
                 if let badge = self.badge {
                     Image(systemName: badge)
-                        .font(.system(size: 8, weight: .bold))
+                        .windowFont(size: 8, weight: .bold)
                         .foregroundStyle(.artworkAccent)
-                        .offset(x: 5, y: -5)
+                        .offset(x: self.scale.scaled(5), y: -self.scale.scaled(5))
                 }
             }
             .opacity(self.isDimmed ? 0.5 : 1)

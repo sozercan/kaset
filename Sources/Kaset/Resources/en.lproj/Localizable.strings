@@ -1,3 +1,4 @@
+"Actual Size" = "Actual Size";
 "Ad" = "Ad";
 "Advertisement" = "Advertisement";
 
@@ -42,6 +43,7 @@
 "Appearance" = "Appearance";
 "App Appearance" = "App Appearance";
 "Choose light or dark mode for Kaset, or match the macOS setting" = "Choose light or dark mode for Kaset, or match the macOS setting";
+"Main Window Scale" = "Main Window Scale";
 "Match System" = "Match System";
 "Light Mode" = "Light Mode";
 "Dark Mode" = "Dark Mode";
@@ -138,3 +140,5 @@
 "Low" = "Low";
 "Normal" = "Normal";
 "High" = "High";
+"Zoom In" = "Zoom In";
+"Zoom Out" = "Zoom Out";

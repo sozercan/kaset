@@ -8,7 +8,7 @@ struct ArtistShelfHeader: View {
     var body: some View {
         HStack {
             Text(LocalizedStringKey(self.title))
-                .font(.title2)
+                .windowFont(.title2)
                 .fontWeight(.bold)
             Spacer()
             if let more {
@@ -21,7 +21,7 @@ struct ArtistShelfHeader: View {
 
     @ViewBuilder
     private func seeAll(_ more: ShelfMoreEndpoint) -> some View {
-        let label = Text(String(localized: "See all")).font(.subheadline)
+        let label = Text(String(localized: "See all")).windowFont(.subheadline)
         switch more.pageType {
         case .playlist:
             NavigationLink(value: Playlist(

@@ -22,6 +22,19 @@ Mute is still available from the Playback menu and AppleScript, but Kaset intent
 
 Playback shortcuts are source-aware where both sources implement an equivalent action: play/pause, skip, seek, and volume route to regular YouTube when a YouTube video was the last active playback source. Shuffle, repeat, queue, and lyrics remain YouTube Music concepts.
 
+## Main window scale
+
+| Shortcut | Action |
+| -------- | ------ |
+| `⌘+` | Zoom in |
+| `⌘−` | Zoom out |
+| `⌥⌘0` | Restore actual size (100%) |
+| `⌘0` | Show the main window |
+
+Choose **Settings → General → Appearance → Main Window Scale** or use the View menu.
+The setting applies to both Music and YouTube in 10% steps from 80% to 130%.
+Kaset remembers the scale between launches. Detached windows keep their own sizes.
+
 ## Navigation
 
 | Shortcut | Action           |

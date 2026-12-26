@@ -22,7 +22,7 @@ struct NowPlayingQueueView: View {
     private var header: some View {
         HStack(alignment: .firstTextBaseline) {
             Text(String(localized: "Up Next"))
-                .font(.system(size: self.isCompact ? 13 : 20, weight: .bold))
+                .windowFont(size: self.isCompact ? 13 : 20, weight: .bold)
                 .foregroundStyle(.white)
 
             Spacer()
@@ -32,7 +32,7 @@ struct NowPlayingQueueView: View {
                     self.playerService.clearQueue()
                 } label: {
                     Text(String(localized: "Clear"))
-                        .font(.system(size: 12, weight: .semibold))
+                        .windowFont(size: 12, weight: .semibold)
                         .foregroundStyle(.white.opacity(0.85))
                         .padding(.horizontal, 12)
                         .padding(.vertical, 5)
@@ -48,11 +48,11 @@ struct NowPlayingQueueView: View {
     private var emptyState: some View {
         VStack(spacing: 8) {
             Text(String(localized: "No Queue"))
-                .font(.headline)
+                .windowFont(.headline)
                 .foregroundStyle(.white.opacity(0.8))
 
             Text(String(localized: "Play songs from a playlist or album to build your queue."))
-                .font(.subheadline)
+                .windowFont(.subheadline)
                 .foregroundStyle(.white.opacity(0.5))
                 .multilineTextAlignment(.center)
         }
@@ -151,7 +151,7 @@ struct NowPlayingQueueRow: View {
 
                 if !self.isCompact, let duration = self.entry.song.duration {
                     Text(duration.playbackClock)
-                        .font(.system(size: 12))
+                        .windowFont(size: 12)
                         .monospacedDigit()
                         .foregroundStyle(.white.opacity(0.45))
                 }
@@ -190,20 +190,20 @@ struct NowPlayingQueueRow: View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 6) {
                 Text(self.entry.song.title)
-                    .font(.system(size: self.isCompact ? 12 : 13, weight: .semibold))
+                    .windowFont(size: self.isCompact ? 12 : 13, weight: .semibold)
                     .foregroundStyle(.white)
                 if self.entry.song.isExplicit {
                     ExplicitBadge()
                 }
                 if self.entry.source == .suggested {
                     Image(systemName: "sparkles")
-                        .font(.system(size: self.isCompact ? 9 : 10, weight: .semibold))
+                        .windowFont(size: self.isCompact ? 9 : 10, weight: .semibold)
                         .foregroundStyle(.artworkAccent)
                         .accessibilityLabel(String(localized: "Suggested"))
                 }
             }
             Text(self.artistName)
-                .font(.system(size: self.isCompact ? 11 : 12))
+                .windowFont(size: self.isCompact ? 11 : 12)
                 .foregroundStyle(.white.opacity(0.6))
         }
         .lineLimit(1)
@@ -220,7 +220,7 @@ struct NowPlayingQueueRow: View {
                             .frame(height: self.isCompact ? 12 : 14)
                     } else {
                         Image(systemName: "waveform")
-                            .font(.system(size: self.isCompact ? 12 : 14, weight: .semibold))
+                            .windowFont(size: self.isCompact ? 12 : 14, weight: .semibold)
                             .foregroundStyle(.white)
                     }
                 }

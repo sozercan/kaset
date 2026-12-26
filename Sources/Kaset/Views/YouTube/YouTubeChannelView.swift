@@ -33,17 +33,17 @@ struct YouTubeChannelView: View {
             YouTubeChannelAvatar(url: channel.thumbnailURL, size: 80)
             VStack(alignment: .leading, spacing: 4) {
                 Text(channel.name)
-                    .font(.title.bold())
+                    .windowFont(.title, weight: .bold)
                     .lineLimit(1)
                 let meta = [channel.handle, channel.subscriberCountText].compactMap(\.self)
                 if !meta.isEmpty {
                     Text(meta.joined(separator: " · "))
-                        .font(.callout)
+                        .windowFont(.callout)
                         .foregroundStyle(.artworkSecondary)
                 }
                 if let description = channel.descriptionSnippet, !description.isEmpty {
                     Text(description)
-                        .font(.callout)
+                        .windowFont(.callout)
                         .foregroundStyle(.artworkTertiary)
                         .lineLimit(2)
                 }

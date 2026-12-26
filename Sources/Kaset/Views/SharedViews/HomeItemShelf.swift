@@ -15,7 +15,7 @@ struct HomeItemShelfSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(self.section.title)
-                .font(.title2)
+                .windowFont(.title2)
                 .fontWeight(.bold)
                 .padding(.horizontal, self.contentInset)
             HomeItemShelf(section: self.section, contentInset: self.contentInset, actions: self.actions)
@@ -53,7 +53,7 @@ private struct HomeItemShelf: NSViewRepresentable {
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, nsView _: HomeItemShelfView, context _: Context) -> CGSize? {
-        CGSize(width: proposal.width ?? 0, height: HomeItemCell.height)
+        CGSize(width: proposal.width ?? 0, height: self.environment.mainWindowScale.scaled(HomeItemCell.height))
     }
 
     static func dismantleNSView(_ view: HomeItemShelfView, coordinator _: ()) {

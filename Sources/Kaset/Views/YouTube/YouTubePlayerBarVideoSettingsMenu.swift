@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct YouTubePlayerBarVideoSettingsMenu: View {
+    @Environment(\.mainWindowScale) private var scale
     @Environment(YouTubePlayerService.self) private var youtubePlayer
 
     var body: some View {
@@ -32,8 +33,8 @@ struct YouTubePlayerBarVideoSettingsMenu: View {
             }
         } icon: {
             Image(systemName: "gearshape")
-                .font(.system(size: 16, weight: .regular))
-                .frame(width: 16, height: 16)
+                .windowFont(size: 16, weight: .regular)
+                .frame(width: self.scale.scaled(16), height: self.scale.scaled(16))
                 .foregroundStyle(.artworkPrimary)
         }
         .disabled(media.qualityLevels.isEmpty && media.audioTracks.count < 2)

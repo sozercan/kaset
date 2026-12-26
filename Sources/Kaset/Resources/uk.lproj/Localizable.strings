@@ -1,3 +1,4 @@
+"Actual Size" = "Дійсний розмір";
 "Ad" = "Реклама";
 "Advertisement" = "Реклама";
 
@@ -269,6 +270,7 @@
 "Loudness" = "Loudness";
 "Lounge" = "Lounge";
 "Lyrics" = "Текст пісні";
+"Main Window Scale" = "Масштаб головного вікна";
 "Media Keys" = "Мультимедійні клавіші";
 "Mini Player" = "Мініпрогравач";
 "Minimize" = "Згорнути";
@@ -762,3 +764,5 @@
 "Low" = "Низька";
 "Normal" = "Звичайна";
 "High" = "Висока";
+"Zoom In" = "Збільшити";
+"Zoom Out" = "Зменшити";

@@ -143,7 +143,7 @@ private struct ShortPage: View {
     private var infoOverlay: some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(self.short.title)
-                .font(.system(size: 13, weight: .semibold))
+                .windowFont(size: 13, weight: .semibold)
                 .foregroundStyle(.white)
                 .lineLimit(2)
 
@@ -152,7 +152,7 @@ private struct ShortPage: View {
                 .joined(separator: " · ")
             if !detail.isEmpty {
                 Text(detail)
-                    .font(.system(size: 11))
+                    .windowFont(size: 11)
                     .foregroundStyle(.white.opacity(0.8))
                     .lineLimit(1)
             }

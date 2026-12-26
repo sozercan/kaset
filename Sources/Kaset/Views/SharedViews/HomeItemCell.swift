@@ -3,8 +3,8 @@ import SwiftUI
 
 @MainActor
 final class HomeItemCell: NSView {
-    static let artworkHeight: CGFloat = 160
-    static let height: CGFloat = 220
+    nonisolated static let artworkHeight: CGFloat = 160
+    nonisolated static let height: CGFloat = 220
     static let cornerRadius: CGFloat = 8
     static let likeButtonSize: CGFloat = 22
     static let activationKeyCodes: Set<UInt16> = [36, 76, 49]
@@ -69,7 +69,7 @@ final class HomeItemCell: NSView {
     func configure(_ card: HomeItemCard) {
         let previous = self.card
         self.card = card
-        if previous?.isRightToLeft != card.isRightToLeft {
+        if previous?.isRightToLeft != card.isRightToLeft || previous?.scale != card.scale {
             self.needsLayout = true
             self.needsDisplay = true
             self.noteFocusRingMaskChanged()
@@ -77,6 +77,9 @@ final class HomeItemCell: NSView {
         guard let previous, previous.hasSameContent(as: card) else {
             self.reload(sameItem: previous?.item.id == card.item.id)
             return
+        }
+        if previous.scale != card.scale {
+            self.artwork.load(card, animated: false)
         }
         if previous.caption != card.caption || previous.heading != card.heading {
             self.overlays.fadeNextText()
@@ -98,7 +101,7 @@ final class HomeItemCell: NSView {
         } else if self.isHovered {
             self.updatePlayOverlay()
         }
-        self.artwork.load(card.item, animated: !card.environment.accessibilityReduceMotion)
+        self.artwork.load(card, animated: !card.environment.accessibilityReduceMotion)
         self.updateOverlays()
         self.needsLayout = true
         self.needsDisplay = true
@@ -109,7 +112,7 @@ final class HomeItemCell: NSView {
         super.layout()
         guard let card else { return }
         HomeItemCardArt.withoutActions {
-            self.artwork.layout(in: NSRect(x: 0, y: 0, width: card.width, height: Self.artworkHeight), scale: self.scale)
+            self.artwork.layout(in: NSRect(origin: .zero, size: card.artworkSize), scale: self.scale)
             self.overlays.layout(card: card, likeFrame: self.likeControlFrame)
         }
         self.updateOverlays()
@@ -187,7 +190,7 @@ final class HomeItemCell: NSView {
         let overlay = self.playOverlay ?? NSHostingView(rootView: root)
         overlay.rootView = root
         overlay.sizingOptions = []
-        overlay.frame = NSRect(x: self.width / 2 - 24, y: Self.artworkHeight / 2 - 24, width: 48, height: 48)
+        overlay.frame = NSRect(x: self.width / 2 - 24, y: card.artworkHeight / 2 - 24, width: 48, height: 48)
         if overlay.superview == nil {
             self.addSubview(overlay)
         }
@@ -227,7 +230,7 @@ final class HomeItemCell: NSView {
         if self.isLikeFocused, let likeButtonFrame {
             return likeButtonFrame
         }
-        return NSRect(x: 0, y: 0, width: self.width, height: Self.artworkHeight)
+        return NSRect(origin: .zero, size: self.card?.artworkSize ?? .zero)
     }
 
     override func drawFocusRingMask() {

@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct QueueRow: View {
+    @Environment(\.mainWindowScale) private var scale
     let entry: QueueEntry
     let index: Int
     let isCurrent: Bool
@@ -12,18 +13,18 @@ struct QueueRow: View {
     var body: some View {
         let song = self.entry.song
         HStack(spacing: 12) {
-            self.indicator.frame(width: 24)
-            SongThumbnailView(song: song, size: 40, cornerRadius: 4)
+            self.indicator.frame(width: self.scale.scaled(24))
+            SongThumbnailView(song: song, size: self.scale.scaled(40), cornerRadius: 4)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(song.title)
-                        .font(.system(size: 13, weight: self.isCurrent ? .semibold : .regular))
+                        .windowFont(size: 13, weight: self.isCurrent ? .semibold : .regular)
                     if song.isExplicit {
                         ExplicitBadge()
                     }
                 }
                 Text(song.artistsDisplay.isEmpty ? String(localized: "Unknown Artist") : song.artistsDisplay)
-                    .font(.system(size: 11))
+                    .windowFont(size: 11)
                     .foregroundStyle(.artworkSecondary)
             }
             .lineLimit(1)
@@ -31,7 +32,7 @@ struct QueueRow: View {
             LikeButton(song: song, isRowHovered: self.isHovering, allowsActions: self.authService.hasPersonalAccount, isNestedInButton: false)
             if let duration = song.duration {
                 Text(duration.playbackClock)
-                    .font(.system(size: 11))
+                    .windowFont(size: 11)
                     .foregroundStyle(.artworkTertiary)
             }
         }
@@ -61,17 +62,17 @@ struct QueueRow: View {
                     .frame(height: 12)
             } else {
                 Image(systemName: "waveform")
-                    .font(.system(size: 12, weight: .medium))
+                    .windowFont(size: 12, weight: .medium)
                     .foregroundStyle(.tertiary)
             }
         } else if self.entry.source == .suggested {
             Image(systemName: "sparkles")
-                .font(.system(size: 12, weight: .semibold))
+                .windowFont(size: 12, weight: .semibold)
                 .foregroundStyle(.artworkAccent)
                 .accessibilityLabel(Text(String(localized: "Suggested")))
         } else {
             Text("\(self.index + 1)")
-                .font(.system(size: 12))
+                .windowFont(size: 12)
                 .foregroundStyle(.artworkTertiary)
         }
     }

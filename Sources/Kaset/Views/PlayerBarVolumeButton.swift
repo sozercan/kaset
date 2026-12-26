@@ -30,7 +30,7 @@ struct PlayerBarVolumeButton: View {
         return CompatGlassContainer(spacing: 0) {
             VStack(spacing: 10) {
                 Image(systemName: PlayerControl.volumeSymbol(self.playerService.volume))
-                    .font(.system(size: 15))
+                    .windowFont(size: 15)
                     .frame(width: 16, height: 16)
                     .foregroundStyle(.artworkPrimary)
                 PlayerBarVerticalSlider(

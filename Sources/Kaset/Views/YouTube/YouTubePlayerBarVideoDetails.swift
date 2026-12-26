@@ -7,13 +7,14 @@ struct YouTubePlayerBarVideoDetails<CustomizationMenu: View>: View {
     let showsDislike: Bool
     @ViewBuilder let customizationMenu: () -> CustomizationMenu
 
+    @Environment(\.mainWindowScale) private var scale
     @Environment(YouTubePlayerService.self) private var youtubePlayer
     @Environment(YouTubeViewModelStore.self) private var youtubeStore: YouTubeViewModelStore?
     @Environment(\.deepColorTheme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: self.scale.scaled(8)) {
             YouTubePlayerBarArtwork(video: self.youtubePlayer.currentVideo)
 
             if !self.usesCompactDetails {
@@ -21,7 +22,7 @@ struct YouTubePlayerBarVideoDetails<CustomizationMenu: View>: View {
             }
 
             if self.showsLike || self.showsDislike {
-                HStack(spacing: 6) {
+                HStack(spacing: self.scale.scaled(6)) {
                     if self.showsLike {
                         YouTubePlayerBarRatingButton(rating: .like)
                     }
@@ -34,24 +35,24 @@ struct YouTubePlayerBarVideoDetails<CustomizationMenu: View>: View {
                 }
             }
         }
-        .padding(.leading, 14)
+        .padding(.leading, self.scale.scaled(14))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
 
     private var titleAndChannel: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: self.scale.scaled(4)) {
             PlayerBarMarqueeText(
                 text: self.title,
-                font: .systemFont(ofSize: 13, weight: self.theme == nil ? .regular : .semibold),
+                font: .systemFont(ofSize: self.scale.scaled(13), weight: self.theme == nil ? .regular : .semibold),
                 color: self.theme?.accent.nsColor ?? .labelColor,
-                height: 13,
+                height: self.scale.scaled(13),
                 reduceMotion: self.reduceMotion
             )
             .id(self.titleIdentity)
 
             if self.chapterPreviewMarker?.title != nil {
                 Spacer()
-                    .frame(height: 11)
+                    .frame(height: self.scale.scaled(11))
             } else {
                 PlayerBarMetadataButton(
                     text: self.youtubePlayer.currentVideo?.channelName ?? String(localized: "YouTube"),
@@ -60,7 +61,7 @@ struct YouTubePlayerBarVideoDetails<CustomizationMenu: View>: View {
                 )
             }
         }
-        .frame(maxWidth: .infinity, minHeight: 29, maxHeight: 29, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: self.scale.scaled(29), maxHeight: self.scale.scaled(29), alignment: .leading)
     }
 
     private var titleIdentity: String {

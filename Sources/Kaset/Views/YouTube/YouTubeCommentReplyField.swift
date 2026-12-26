@@ -20,7 +20,7 @@ struct YouTubeCommentReplyField: View {
 
             Button(action: self.onCancel) {
                 Text("Cancel")
-                    .font(.system(size: 11, weight: .semibold))
+                    .windowFont(size: 11, weight: .semibold)
                     .foregroundStyle(.artworkSecondary)
                     .padding(.horizontal, 8)
                     .frame(height: 30)
@@ -49,7 +49,7 @@ struct YouTubeCommentReplyField: View {
     private var textField: some View {
         TextField(String(localized: "Add a reply…"), text: self.$draft, selection: self.$selection, axis: .vertical)
             .textFieldStyle(.plain)
-            .font(.system(size: 12))
+            .windowFont(size: 12)
             .lineLimit(1 ... 6)
             .focused(self.$isFocused)
             .padding(.horizontal, 12)
