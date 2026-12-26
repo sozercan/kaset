@@ -4,7 +4,7 @@ import WebKit
 struct YouTubeWatchSurfaceView: NSViewRepresentable {
     @Environment(YouTubePlayerService.self) private var youtubePlayer
 
-    var expectedVideoId: String?
+    let slot: YouTubeSurfaceSlot
 
     func makeNSView(context _: Context) -> YouTubeWatchContainerView {
         let container = YouTubeWatchContainerView()
@@ -13,30 +13,20 @@ struct YouTubeWatchSurfaceView: NSViewRepresentable {
     }
 
     func updateNSView(_ nsView: YouTubeWatchContainerView, context _: Context) {
-        YouTubeWatchWebView.shared.ensureInHierarchy(
-            container: nsView,
-            expectedVideoId: self.expectedVideoId,
-            selectedVideoId: self.youtubePlayer.currentVideo?.videoId
-        )
+        guard self.slot.holds(self.youtubePlayer.surface) else { return }
+        YouTubeWatchWebView.shared.ensureInHierarchy(container: nsView)
     }
 }
 
-@MainActor
-enum YouTubeWatchSurfaceAttachment {
-    @discardableResult
-    static func claim(
-        surface: NSView,
-        in container: NSView,
-        expectedVideoId: String?,
-        currentVideoId: String?
-    ) -> Bool {
-        if let expectedVideoId, expectedVideoId != currentVideoId {
-            return false
+enum YouTubeSurfaceSlot: Equatable {
+    case page(YouTubeSurfaceHost)
+    case window
+
+    func holds(_ surface: YouTubeSurface) -> Bool {
+        switch self {
+        case let .page(host): surface.host == host
+        case .window: surface.isInWindow
         }
-        guard surface.superview !== container else { return true }
-        surface.removeFromSuperview()
-        container.addSubview(surface)
-        return true
     }
 }
 

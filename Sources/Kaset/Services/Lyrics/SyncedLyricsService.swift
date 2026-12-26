@@ -17,9 +17,9 @@ final class SyncedLyricsService {
     func load(_ track: Song, client: any YTMusicClientProtocol) async {
         let request = UUID()
         self.request = request
-        if SettingsManager.shared.syncedLyricsEnabled {
+        if SettingsManager.shared.syncedLyricsEnabled, let title = track.title {
             let info = LyricsSearchInfo(
-                title: track.title,
+                title: title,
                 artist: track.artistsDisplay,
                 album: track.album?.title,
                 duration: track.duration,

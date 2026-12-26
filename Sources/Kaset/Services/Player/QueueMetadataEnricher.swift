@@ -51,7 +51,7 @@ final class QueueMetadataEnricher {
             if let response {
                 self.player.playbackQueue.updateSong(id: entry.id) { song in
                     guard song.videoId == entry.song.videoId, QueueSongMetadata.needsEnrichment(song) else { return song }
-                    return QueueSongMetadata.merging(current: song, response: response, includesAccountMetadata: false)
+                    return QueueSongMetadata.merging(current: song, response: response.song)
                 }
             }
             if entries.count > 1 {

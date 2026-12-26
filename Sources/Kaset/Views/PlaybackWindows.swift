@@ -28,19 +28,7 @@ struct PlaybackWindows: ViewModifier {
                 EqualizerService.shared.retryStartIfEnabled()
                 self.services.arbiter.musicDidStartPlaying()
             }
-            .onChange(of: self.youtube.surfaceLocation) { _, location in
-                if location == .floating {
-                    YouTubeVideoWindowController.shared.show(youtubePlayerService: self.youtube, authService: self.services.auth)
-                } else {
-                    YouTubeVideoWindowController.shared.close()
-                }
-            }
-            .onChange(of: self.youtube.popInRequest) { _, request in
-                guard request != nil else { return }
-                guard self.settings.appExperience.includesVideo else { return self.youtube.consumePopInRequest() }
-                self.settings.appSource = .video
-                self.showMainWindow()
-            }
+            .onChange(of: self.youtube.surface) { self.surfaceChanged(from: $0, to: $1) }
             .onChange(of: self.player.showVideo) { _, showVideo in
                 self.player.transport.syncVideoRecording()
                 if showVideo {
@@ -59,6 +47,18 @@ struct PlaybackWindows: ViewModifier {
             .onChange(of: self.player.miniPlayerPanel) { MiniPlayerWindowController.shared.syncWindowState() }
             .onChange(of: self.settings.keepMiniPlayerOnTop) { MiniPlayerWindowController.shared.syncWindowState() }
             .onChange(of: self.settings.keepYouTubeVideoOnTop) { YouTubeVideoWindowController.shared.syncWindowState() }
+    }
+
+    private func surfaceChanged(from previous: YouTubeSurface, to surface: YouTubeSurface) {
+        guard !surface.isInWindow else {
+            YouTubeVideoWindowController.shared.show(youtubePlayerService: self.youtube, authService: self.services.auth)
+            return
+        }
+        YouTubeVideoWindowController.shared.close()
+        if previous.isInWindow, surface.host != nil {
+            self.settings.appSource = .video
+            self.showMainWindow()
+        }
     }
 
     private func experienceChanged(_ experience: AppExperience) {

@@ -30,44 +30,19 @@ enum MusicFeedRoot {
 
 struct MusicFeedView: View {
     let root: MusicFeedRoot
+    @Binding var path: NavigationPath
     @State private var viewModel: PagedViewModel<HomeSection>
 
-    init(_ root: MusicFeedRoot, viewModel: PagedViewModel<HomeSection>) {
+    init(_ root: MusicFeedRoot, viewModel: PagedViewModel<HomeSection>, path: Binding<NavigationPath>) {
         self.root = root
+        self._path = path
         self._viewModel = State(initialValue: viewModel)
     }
 
     var body: some View {
-        MusicRootStack(item: self.root.navigationItem, title: self.root.navigationItem.rawValue, client: self.viewModel.client) { navigate in
+        MusicRootStack(title: self.root.navigationItem.rawValue, client: self.viewModel.client, path: self.$path) { navigate in
             HomeSectionsPage(kind: .feed(self.root), viewModel: self.viewModel, navigate: navigate)
         }
-        .task {
-            if self.viewModel.loadingState == .idle {
-                await self.viewModel.load()
-            }
-        }
-    }
-}
-
-struct MoodCategoryDetailView: View {
-    @State private var viewModel: PagedViewModel<HomeSection>
-    @Environment(\.playerBarNavigationAction) private var navigation
-
-    init(viewModel: PagedViewModel<HomeSection>) {
-        self._viewModel = State(initialValue: viewModel)
-    }
-
-    var body: some View {
-        HomeSectionsPage(kind: .moodCategory(title: self.viewModel.title), viewModel: self.viewModel) { value in
-            if let artist = value as? Artist {
-                self.navigation.openArtist?(artist)
-            } else if let playlist = value as? Playlist {
-                self.navigation.openAlbum?(playlist)
-            }
-        }
-        .deepColorText()
-        .navigationTitle(self.viewModel.title)
-        .playerBarInset(hiddenOn: self.viewModel.loadingState)
         .task {
             if self.viewModel.loadingState == .idle {
                 await self.viewModel.load()

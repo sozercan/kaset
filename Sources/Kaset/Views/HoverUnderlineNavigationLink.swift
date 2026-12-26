@@ -1,7 +1,7 @@
 import SwiftUI
 
-struct HoverUnderlineNavigationLink<Value: Hashable>: View {
-    let value: Value
+struct HoverUnderlineNavigationLink: View {
+    let value: MusicDestination
     let title: String
     var font: Font = .subheadline
 

@@ -11,8 +11,3 @@ struct MusicPlaybackReservation: Equatable {
     let queueEntryID: UUID?
     let videoID: String?
 }
-
-struct MusicAccountMutationOwner: Hashable {
-    let accountID: String
-    let session: UUID
-}

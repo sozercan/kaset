@@ -26,7 +26,7 @@ struct CommandBarParseResult: Equatable {
     @Guide(description: "Essential search subject for play, queue, or search actions. Keep only the key content words, not filler or command words. Empty for pure playback controls.")
     var subject: String
 
-    @Guide(description: "Shuffle scope when action is shuffle: queue, library, likes, or empty if unspecified.")
+    @Guide(description: "Shuffle scope when action is shuffle: queue, likes for the liked songs or library, or empty if unspecified.")
     var shuffleScope: String
 
     @Guide(description: "Artist or band name only. Empty if not specified.")
@@ -53,7 +53,7 @@ struct CommandBarParseResult: Equatable {
         case .queue: .queue(MusicQueryResolver.resolve(self, command: command))
         case .search: .search(self.searchText(for: command))
         case .inspectQueue: .inspectQueue
-        case .shuffle: .control(self.shuffleScope == "queue" ? .shuffleQueue : .toggleShuffle)
+        case .shuffle: CommandIntentParser.shuffleIntent(for: self.shuffleScope)
         case .clearQueue: .control(.clearQueue)
         case .like: .control(.like)
         case .dislike: .control(.dislike)

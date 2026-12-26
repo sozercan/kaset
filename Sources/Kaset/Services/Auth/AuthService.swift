@@ -5,11 +5,8 @@ import Observation
 @Observable
 @dynamicMemberLookup
 final class AuthService {
-    typealias State = AuthState
-
     enum SessionChange {
         case signedOut, enteredGuestMode
-        case dataStoreChanged(cookieFree: Bool)
     }
 
     private(set) var phase: AuthPhase {
@@ -17,10 +14,6 @@ final class AuthService {
             self.onPhaseChange?(oldValue)
             if self.phase.isGuestModeEnabled, oldValue.hasPersonalAccount {
                 self.onSessionChange?(.enteredGuestMode)
-            } else if self.phase.loginCleanupRequired, !oldValue.loginCleanupRequired {
-                self.onSessionChange?(.dataStoreChanged(cookieFree: true))
-            } else if self.phase.hasPersonalAccount, !oldValue.hasPersonalAccount, oldValue != .initializing {
-                self.onSessionChange?(.dataStoreChanged(cookieFree: false))
             }
         }
     }
@@ -28,13 +21,13 @@ final class AuthService {
     @ObservationIgnored var onPhaseChange: (@MainActor (AuthPhase) -> Void)?
     @ObservationIgnored var onSessionChange: (@MainActor (SessionChange) -> Void)?
     private(set) var accountIdentityGeneration: UInt64 = 0
-    private(set) var didSignOut = false
+    private(set) var channelSelection = ChannelSelection.unresolved
     private let statusCheck = SingleFlight<Void>()
     private let signOutFlight = SingleFlight<Bool>()
     private let loginCompletion = SingleFlight<Void>()
     @ObservationIgnored private var guestTransition: Task<Void, Never>?
     @ObservationIgnored private var loginRollback: Task<Void, Never>?
-    @ObservationIgnored private var boundary: AccountBoundary?
+    @ObservationIgnored var boundary: AccountBoundary?
     @ObservationIgnored var signOutPreparation: (@MainActor () async -> Void)?
     private let webKitManager: any WebKitManagerProtocol
     private let logger = DiagnosticsLogger.auth
@@ -48,16 +41,41 @@ final class AuthService {
         self.phase[keyPath: keyPath]
     }
 
-    var startupState: State? {
-        self.isCookieRestoreUnavailable || self.statusCheck.isRunning ? nil : self.state
+    var principal: Principal {
+        guard self.hasPersonalAccount else { return .nobody }
+        let login = self.accountIdentityGeneration
+        return switch self.channelSelection {
+        case .unresolved: .unresolved(login: login)
+        case .failed: .failed(login: login)
+        case let .selected(channel, _): .channel(channel, login: login)
+        }
     }
 
-    func setAccountBoundaryHandlers(
-        willBegin: @escaping @MainActor () -> Void,
-        didEnd: @escaping @MainActor () -> Void,
-        drain: @escaping @MainActor () async -> Void
-    ) {
-        self.boundary = AccountBoundary(willBegin: willBegin, didEnd: didEnd, drain: drain)
+    var verifiedPrincipal: Principal? {
+        self.principal.channel != nil && self.channelSelection.browserIdentity == .verified ? self.principal : nil
+    }
+
+    var playbackDataStore: PlaybackDataStore {
+        self.hasPersonalAccount && self.channelSelection.browserIdentity != .unconfirmed ? .shared : .cookieFree
+    }
+
+    var canWrite: Bool {
+        self.principal.channel != nil
+    }
+
+    func requireChannel() throws -> Principal {
+        guard self.hasPersonalAccount else { throw YTMusicError.notAuthenticated }
+        guard self.principal.channel != nil else { throw YTMusicError.accountUnresolved }
+        return self.principal
+    }
+
+    func publish(_ selection: ChannelSelection) {
+        guard self.channelSelection != selection else { return }
+        self.channelSelection = selection
+    }
+
+    var startupPhase: AuthPhase? {
+        self.settled == .restoreUnavailable || self.statusCheck.isRunning ? nil : self.phase
     }
 
     func checkLoginStatus() async {
@@ -74,12 +92,19 @@ final class AuthService {
         }
     }
 
-    func checkLoginStatusForStartup(expectedState: State) async -> Bool {
-        guard !Task.isCancelled, self.startupState == expectedState else { return false }
-        if expectedState == .initializing {
+    func confirmStartup(from phase: AuthPhase) async -> Bool {
+        guard !Task.isCancelled, self.startupPhase == phase else { return false }
+        switch phase {
+        case .initializing:
             await self.checkLoginStatus()
+            return false
+        case .signingIn, .restoreUnavailable:
+            return false
+        case .cleanupRequired, .signedOut:
+            return true
+        case .signedIn:
+            return !self.signOutFlight.isRunning
         }
-        return expectedState == .loggedOut || (expectedState.isLoggedIn && !self.signOutFlight.isRunning)
     }
 
     func startLogin() {
@@ -91,9 +116,11 @@ final class AuthService {
 
     func prepareLogin() async -> Bool {
         await self.loginRollback?.value
-        guard case let .signingIn(attempt, from) = self.phase,
-              from != .restoreUnavailable, !self.loginCleanupRequired
-        else { return false }
+        guard case let .signingIn(attempt, from) = self.phase else { return false }
+        switch from {
+        case .restoreUnavailable, .cleanupRequired: return false
+        case .initializing, .signedOut, .signingIn, .signedIn: break
+        }
         switch await self.webKitManager.waitForInitialCookieRestore() {
         case .ready:
             break
@@ -105,12 +132,12 @@ final class AuthService {
         case .failed:
             guard await self.webKitManager.clearAllData() else {
                 if self.loginAttemptID == attempt {
-                    self.phase = .cleanupRequired(reauth: from.needsReauth)
+                    self.phase = .cleanupRequired(Self.reason(leaving: from))
                 }
                 return false
             }
         }
-        guard self.loginAttemptID == attempt, await self.webKitManager.beginLogin(clearingSession: from.needsReauth) else {
+        guard self.loginAttemptID == attempt, await self.webKitManager.beginLogin(clearingSession: from.isSessionInterrupted) else {
             self.cancelLoginIfNeeded(attempt: attempt)
             return false
         }
@@ -124,8 +151,8 @@ final class AuthService {
     }
 
     func completeLoginIfReady() async {
-        guard case let .signingIn(attempt, from) = self.phase else { return }
-        await self.loginCompletion.run { await self.completeLogin(attempt: attempt, from: from) }
+        guard case let .signingIn(attempt, _) = self.phase else { return }
+        await self.loginCompletion.run { await self.completeLogin(attempt: attempt) }
     }
 
     func cancelLoginIfNeeded(attempt: UUID? = nil) {
@@ -135,9 +162,9 @@ final class AuthService {
         self.phase = from
         self.loginRollback = Task {
             if await !self.webKitManager.cancelLogin(), self.phase == from {
-                let reauth = from.needsReauth || self.sapisid != nil
+                let reason = Self.reason(leaving: from)
                 let cleared = await self.webKitManager.clearAllData()
-                self.applyIdentity(cleared ? .signedOut(reauth: reauth) : .cleanupRequired(reauth: reauth))
+                self.applyIdentity(cleared ? .signedOut(reason) : .cleanupRequired(reason))
             }
             self.loginRollback = nil
             if self.phase == .initializing {
@@ -151,10 +178,10 @@ final class AuthService {
         case .restoreUnavailable:
             self.phase = .restoreUnavailable
             await self.checkLoginStatus()
-        case let .cleanupRequired(reauth):
-            self.phase = .cleanupRequired(reauth: reauth)
-            if await self.webKitManager.clearAllData(), self.phase == .cleanupRequired(reauth: reauth) {
-                self.phase = .signedOut(reauth: reauth)
+        case let .cleanupRequired(reason):
+            self.phase = .cleanupRequired(reason)
+            if await self.webKitManager.clearAllData(), self.phase == .cleanupRequired(reason) {
+                self.phase = .signedOut(reason)
             }
         case .initializing, .signedOut, .signingIn, .signedIn:
             return
@@ -186,11 +213,11 @@ final class AuthService {
     }
 
     func enterGuestMode() async {
-        await self.transitionGuestMode(to: true, activeAccountID: nil)
+        await self.transitionGuestMode(to: true)
     }
 
-    func exitGuestMode(activeAccountID: String? = nil) async {
-        await self.transitionGuestMode(to: false, activeAccountID: activeAccountID)
+    func exitGuestMode() async {
+        await self.transitionGuestMode(to: false)
     }
 
     func cancelPendingGuestModeTransition() {
@@ -201,12 +228,16 @@ final class AuthService {
         func completeLogin(sapisid: String) {
             guard !self.signOutFlight.isRunning else { return }
             self.statusCheck.cancel()
-            self.publishLogin(sapisid: sapisid, from: self.phase.settled)
+            self.publishLogin(sapisid: sapisid)
         }
     #endif
 }
 
 private extension AuthService {
+    static func reason(leaving phase: AuthPhase) -> SignOutReason {
+        phase.signOutReason ?? (phase == .initializing ? .noSession : .sessionLost)
+    }
+
     func resolveStatus() async {
         let restore = AuthPhase.uiTest == nil ? await self.webKitManager.waitForInitialCookieRestore() : .ready
         let sapisid = restore == .ready ? await self.webKitManager.getSAPISID() : nil
@@ -218,13 +249,13 @@ private extension AuthService {
         }
         await self.boundary?.drained()
         guard !Task.isCancelled else { return }
-        if next == .signedOut(reauth: false) {
+        if next == .signedOut(.noSession) {
             self.onSessionChange?(.signedOut)
         }
         self.applyIdentity(next)
     }
 
-    func completeLogin(attempt: UUID, from: AuthPhase) async {
+    func completeLogin(attempt: UUID) async {
         guard await self.webKitManager.readyLoginSession() != nil, self.loginAttemptID == attempt else { return }
         self.boundary?.willBegin()
         defer { self.boundary?.didEnd() }
@@ -235,16 +266,12 @@ private extension AuthService {
             self.cancelLoginIfNeeded(attempt: attempt)
             return
         }
-        self.publishLogin(sapisid: sapisid, from: from)
+        self.publishLogin(sapisid: sapisid)
         self.logger.info("Login completed successfully")
     }
 
-    func publishLogin(sapisid: String, from: AuthPhase) {
+    func publishLogin(sapisid: String) {
         self.guestTransition?.cancel()
-        if case .signedIn(_, guest: true) = from {
-            SongLikeStatusManager.shared.setActiveAccountID(nil)
-            FavoritesManager.shared.exitGuestMode()
-        }
         self.applyIdentity(.signedIn(sapisid: sapisid, guest: false))
     }
 
@@ -256,21 +283,20 @@ private extension AuthService {
         self.cancelLoginIfNeeded()
         self.boundary?.willBegin()
         defer { self.boundary?.didEnd() }
-        self.didSignOut = true
         self.onSessionChange?(.signedOut)
-        self.applyIdentity(.signedOut(reauth: false))
+        self.applyIdentity(.signedOut(.byUser))
         await self.boundary?.drain()
         await self.signOutPreparation?()
         let cleared = await self.webKitManager.clearAllData()
         self.clearResponseCaches()
-        if !cleared, self.phase == .signedOut(reauth: false) {
+        if !cleared, self.phase == .signedOut(.byUser) {
             self.logger.error("Signed out, but saved sign-in data could not be removed")
-            self.phase = .cleanupRequired(reauth: false)
+            self.phase = .cleanupRequired(.byUser)
         }
         return cleared
     }
 
-    func transitionGuestMode(to guest: Bool, activeAccountID: String?) async {
+    func transitionGuestMode(to guest: Bool) async {
         guard let sapisid = self.sapisid, self.phase == .signedIn(sapisid: sapisid, guest: !guest) else { return }
         self.guestTransition?.cancel()
         let task = Task {
@@ -280,12 +306,6 @@ private extension AuthService {
             guard !Task.isCancelled, self.phase == .signedIn(sapisid: sapisid, guest: !guest) else { return }
             self.logger.info("\(guest ? "Entering" : "Leaving") guest mode")
             self.clearResponseCaches()
-            SongLikeStatusManager.shared.setActiveAccountID(guest ? SongLikeStatusManager.guestAccountID : activeAccountID)
-            if guest {
-                FavoritesManager.shared.enterGuestMode()
-            } else {
-                FavoritesManager.shared.exitGuestMode()
-            }
             self.phase = .signedIn(sapisid: sapisid, guest: guest)
         }
         self.guestTransition = task
@@ -294,6 +314,7 @@ private extension AuthService {
 
     func applyIdentity(_ next: AuthPhase) {
         self.accountIdentityGeneration = UInt64.random(in: 1 ... .max)
+        self.channelSelection = .unresolved
         self.phase = next
         self.clearResponseCaches()
     }

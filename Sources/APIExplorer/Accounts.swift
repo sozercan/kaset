@@ -47,6 +47,10 @@ struct AccountDiscovery: Equatable {
         let index: Int
         let detail: String
         var handle: String?
+
+        var loginLabel: String {
+            self.index == 0 ? "[Default Google login]" : "[Google login \(self.index)]"
+        }
     }
 
     var accounts: [Entry] = []
@@ -155,9 +159,9 @@ enum Accounts {
         } else {
             print("📋 Found \(outcome.accounts.count) account(s):\n")
             for account in outcome.accounts {
-                print("  \(account.index): \(account.detail)\(account.handle.map { " (\($0))" } ?? "")\(account.index == 0 ? " [Primary]" : " [Brand Account]")")
+                print("  \(account.index): \(account.detail)\(account.handle.map { " (\($0))" } ?? "") \(account.loginLabel)")
             }
-            print("\n💡 Use --authuser N to make requests as a specific account")
+            print("\n💡 Use --authuser N to make requests as a specific Google login; use 'brandaccounts' to list its channels")
             print("   Example: swift run api-explorer browse FEmusic_liked_playlists --authuser 1")
         }
         for (entries, title) in [(outcome.unknown, "❓ Unrecognized responses"), (outcome.transient, "⚠️ Transient failures")] where !entries.isEmpty {

@@ -40,7 +40,7 @@ final class NotificationService {
     }
 
     private func observe() {
-        if let track = self.playerService.currentTrack, track.title != "Loading...",
+        if let track = self.playerService.currentTrack, track.title != nil,
            self.playerService.isPlaying, track.id != self.lastNotifiedTrackId
         {
             self.lastNotifiedTrackId = track.id
@@ -48,7 +48,7 @@ final class NotificationService {
             self.postTask = Task { await self.post(track) }
         }
         withObservationTracking {
-            _ = (self.playerService.currentTrack, self.playerService.state, self.playerService.progress)
+            _ = (self.playerService.currentTrack, self.playerService.state)
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in self?.observe() }
         }
@@ -66,8 +66,8 @@ final class NotificationService {
         guard self.isCurrent(track) else { return }
 
         let content = UNMutableNotificationContent()
-        content.title = track.title
-        content.body = track.artistsDisplay.isEmpty ? "Unknown Artist" : track.artistsDisplay
+        content.title = track.displayTitle
+        content.body = track.displayArtists
         content.sound = nil
         content.attachments = self.attachments(from: artworkFile)
 

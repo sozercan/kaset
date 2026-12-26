@@ -25,6 +25,7 @@ Sources/
       ├── Utilities/    → Helpers (DiagnosticsLogger, extensions)
       └── Views/        → SwiftUI views (MainWindow, Sidebar, PlayerBar, YouTube views, etc.)
   ├── APIExplorer/      → API explorer CLI tool
+  ├── MusicCatalog/     → Which kind of music item a label, link or video type names, shared by the app and the explorer
   └── YouTubeAskCore/   → Foundation-only Ask wire decoding, strict parsing, sanitization, and request construction
 Tests/                  → Unit tests (`KasetTests/` and isolated `YouTubeAskCoreTests/`)
 docs/                   → Documentation
@@ -105,13 +106,17 @@ final class WebKitManager: WebKitManagerProtocol {
 
 **File**: `Sources/Kaset/Services/Auth/AuthService.swift`
 
-Manages authentication state. One `AuthPhase` enum (`initializing`, `restoreUnavailable`, `cleanupRequired`, `signedOut`, `signingIn`, `signedIn`) is the source of truth; `state` projects it for views:
+Manages authentication state. One `AuthPhase` enum (`initializing`, `restoreUnavailable`, `cleanupRequired`, `signedOut`, `signingIn`, `signedIn`) is the source of truth, and views switch on it:
 
-| State | Description |
+| Phase | Description |
 |-------|-------------|
-| `.loggedOut` | No valid session |
-| `.loggingIn` | Login sheet presented |
-| `.loggedIn` | Valid `__Secure-3PAPISID` cookie found |
+| `.initializing` | Saved cookies not checked yet |
+| `.restoreUnavailable` | Saved sign-in data could not be read |
+| `.cleanupRequired(reason)`, `.signedOut(reason)` | No session. The reason is `noSession`, `byUser`, or `sessionLost` |
+| `.signingIn` | Login sheet presented |
+| `.signedIn` | Valid `__Secure-3PAPISID` cookie found, with or without Guest Mode |
+
+`principal` says who requests act as: nobody, an unresolved or failed login, or one channel. Reads fail open; writes require a channel. `playbackDataStore` says which cookies playback may use. See [ADR-0066](adr/0066-acting-principal.md).
 
 **Key Methods**:
 - `checkLoginStatus()` — Checks cookies for valid session
@@ -137,7 +142,7 @@ Makes authenticated requests to YouTube Music's internal API:
 - `getLibraryPlaylists()` → User's playlists
 - `getLibraryContent()` → User's playlists, saved albums, followed artists, podcasts, and uploads
 - `getLikedSongs()` → User's liked songs (with pagination via `getLikedSongsContinuation()`)
-- `getPlaylist(id:)` → Playlist details (with pagination via `getPlaylistContinuation()`)
+- `getCollection(_:)` → A playlist, album, or uploads with its rows (with pagination via `getPlaylistContinuation()`)
 - `getPlaylistAllTracks(playlistId:)` → All tracks via queue API (for radio playlists)
 - `getArtist(id:)` → Artist details with songs and albums
 - `getLyrics(videoId:)` → Lyrics for a track (two-step: next → browse)
@@ -170,7 +175,7 @@ Makes authenticated requests to regular YouTube's internal InnerTube API. It del
 - `getWatchPage(videoId:)` → The same watch data plus an optional strictly parsed Ask bootstrap from one `next` request
 - `loadAskConversation(from:)`, `continueAskConversation(_:selecting:)` → Initial Ask panel and exact server-issued chip continuations through `get_panel`
 - `getComments(continuation:)`, `postComment(...)`, `performCommentAction(...)` → Watch-page comments
-- `getChannel(channelId:)`, `getPlaylist(playlistId:)`, `getDestinationFeed(_:)`, `getShorts()` → Browse surfaces
+- `getChannel(channelId:)`, `getPlaylist(_:)`, `getDestinationFeed(_:)`, `getShorts()` → Browse surfaces
 - `getSubscriptionsFeed()`, `getSubscribedChannels()`, `getHistory(forceRefresh:)`, `getUserPlaylists()` → Signed-in YouTube surfaces
 - `rateVideo(...)`, `setSubscribed(...)`, `addToWatchLater(...)`, `removeFromWatchLater(...)` → Mutations
 
@@ -283,12 +288,14 @@ protocol MusicWebPlaying: AnyObject {
 
 Control regular YouTube video playback through a separate singleton watch WebView. The WebView loads `www.youtube.com/watch?v={videoId}`, extracts the video surface for inline/floating presentation, and reports playback state, captions, quality, ad state, and timing back to Swift.
 
-`YouTubePlayerService.surfaceLocation` tracks where the extracted video currently lives:
+`YouTubePlayerService.surface` tracks where the extracted video currently lives ([ADR-0063](adr/0063-youtube-surface-and-playback-identity.md)):
 
 | Surface | Description |
 |---------|-------------|
-| `.inline` | Docked in `YouTubeWatchView` |
-| `.floating` | Hosted by `YouTubeVideoWindowController` |
+| `.docked(host)` | On a watch page or in the Shorts pager |
+| `.parked(host)` | On a watch page while Music is on screen |
+| `.floating` | In the `YouTubeVideoWindowController` window |
+| `.fullView` | In that window, full screen from a page |
 | `.none` | No active YouTube playback surface |
 
 ### PlaybackArbiter
@@ -404,7 +411,7 @@ Manages user preferences persisted via `UserDefaults`:
 | `autoAdvanceShorts` | `Bool` | `true` | Move the Shorts pager to the next short when the playing one ends |
 | `showYouTubeControlsOnVideo` | `Bool` | `false` | Overlay the YouTube player bar on the docked watch-page video (auto-hiding while playing) instead of the bottom bar; other YouTube pages except Shorts drop the bottom bar |
 
-**Music LaunchPage Options**: Home, Explore, Charts, Moods & Genres, New Releases, Liked Music, Playlists, Last Used
+**Music LaunchPage Options**: Home, Explore, Charts, Moods & Genres, New Releases, Liked Music, Playlists, and Last Used, which opens the sidebar item that was selected last
 
 ### EqualizerService
 
@@ -602,7 +609,7 @@ App Launch
     ▼                                                  ▼
 ┌─────────────────┐                          ┌─────────────────┐
 │ Show LoginSheet │                          │ AuthService     │
-│ (WKWebView)     │                          │ .loggedIn       │
+│ (WKWebView)     │                          │ .signedIn       │
 └─────────────────┘                          └─────────────────┘
     │
     │ User signs in → cookies set
@@ -746,6 +753,7 @@ Unified error type for the app:
 |-------|-------------|
 | `.authExpired` | Session invalid (401/403) |
 | `.notAuthenticated` | No valid session |
+| `.accountUnresolved` | A write was refused because the acting channel is not known |
 | `.networkError` | Connection failed |
 | `.parseError` | JSON decoding failed |
 | `.apiError` | API returned error with code |
@@ -755,10 +763,9 @@ Unified error type for the app:
 ### Error Flow
 
 1. API returns 401/403 → `YTMusicClient` throws `.authExpired`
-2. `AuthService.sessionExpired()` called → state becomes `.loggedOut`
-3. `AuthService.needsReauth` set to `true`
-4. `MainWindow` observes and presents `LoginSheet`
-5. User re-authenticates → sheet dismissed, view reloads
+2. `AuthService.sessionExpired()` called → phase becomes `.signedOut(.sessionLost)`
+3. `SessionLifecycle` observes and presents `LoginSheet`
+4. User re-authenticates → sheet dismissed, view reloads
 
 ## Logging
 

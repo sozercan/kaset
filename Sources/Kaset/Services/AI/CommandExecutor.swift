@@ -37,7 +37,7 @@ struct CommandExecutor {
             HapticService.playback()
             return await self.add(query, limit: 20, ownership: ownership) { songs, label in
                 await self.playerService.playQueue(songs, startingAt: 0, deferringSmartShuffleFill: false, intent: playbackIntent)
-                return self.isCurrent(ownership) ? .done("Playing \(label ?? "\"\(songs[0].title)\"")") : .ignored
+                return self.isCurrent(ownership) ? .done("Playing \(label ?? "\"\(songs[0].displayTitle)\"")") : .ignored
             }
         case let (.queue(query), _):
             HapticService.success()
@@ -45,7 +45,10 @@ struct CommandExecutor {
             return await self.add(query, limit: 10, ownership: ownership) { songs, label in
                 await self.enqueue(songs, label: label, ownership: ownership)
             }
-        case (.play, _):
+        case let (.shuffleLikedSongs, .playback(playbackIntent)):
+            HapticService.playback()
+            return await self.shuffleLikedSongs(intent: playbackIntent, ownership: ownership)
+        case (.play, _), (.shuffleLikedSongs, _):
             return .ignored
         }
     }
@@ -59,7 +62,7 @@ struct CommandExecutor {
         let index = min(max(activeIndex, 0), queue.count - 1)
         let current = queue[index]
         let intro = self.playerService.isPlaying ? "Now playing" : "Currently on"
-        let summary = "\(intro) \"\(current.title)\" by \(Self.artist(of: current))."
+        let summary = "\(intro) \"\(current.displayTitle)\" by \(Self.artist(of: current))."
         let upcoming = Array(queue[(index + 1)...])
         if !upcoming.isEmpty {
             return "\(summary) Up next: \(Self.preview(upcoming))"
@@ -76,7 +79,7 @@ struct CommandExecutor {
             return self.playerService.acceptsMusicPlaybackReservation(reservation) ? .unowned : nil
         case .search, .inspectQueue:
             return .unowned
-        case .control, .play, .queue:
+        case .control, .play, .queue, .shuffleLikedSongs:
             return self.playerService.claimMusicPlaybackIntent(reservation).map(Ownership.playback)
         }
     }
@@ -139,6 +142,30 @@ struct CommandExecutor {
         }
     }
 
+    private func shuffleLikedSongs(intent: MusicPlaybackIntent, ownership: Ownership) async -> Outcome {
+        let songs = await self.likedSongs()
+        guard self.isCurrent(ownership) else { return .ignored }
+        guard !songs.isEmpty else { return .failed(String(localized: "Couldn't load your liked songs")) }
+        await self.playerService.playQueue(songs.shuffled(), startingAt: 0, deferringSmartShuffleFill: false, intent: intent)
+        return self.isCurrent(ownership) ? .done(String(localized: "Shuffling your liked songs")) : .ignored
+    }
+
+    private func likedSongs() async -> [Song] {
+        guard let response = try? await self.client.getCollection(.playlist(.likedMusic)) else { return [] }
+        let requiresAuth = response.detail.collection.requiresPersonalAccountForContinuations
+        var songs = response.detail.tracks
+        var token = response.continuationToken
+        var seenTokens: Set<String> = []
+        while let current = token, seenTokens.insert(current).inserted, !Task.isCancelled,
+              let page = try? await self.client.getPlaylistContinuation(token: current, requiresAuth: requiresAuth)
+        {
+            songs += page.entries.map(\.song)
+            token = page.continuationToken
+        }
+        var seenVideos: Set<String> = []
+        return songs.filter { $0.isPlayable && seenVideos.insert($0.videoId).inserted }
+    }
+
     private func enqueue(_ songs: [Song], label: String?, ownership: Ownership) async -> Outcome {
         guard self.playerService.queue.isEmpty else {
             self.playerService.appendToQueue(songs)
@@ -147,7 +174,7 @@ struct CommandExecutor {
         guard case let .playback(intent) = ownership else { return .ignored }
         await self.playerService.playQueue(songs, startingAt: 0, deferringSmartShuffleFill: false, intent: intent)
         guard self.isCurrent(ownership) else { return .ignored }
-        return .done("Playing \(label ?? "\"\(songs[0].title)\" and \(songs.count - 1) more")")
+        return .done("Playing \(label ?? "\"\(songs[0].displayTitle)\" and \(songs.count - 1) more")")
     }
 
     private func find(_ query: MusicIntent.Query, limit: Int) async throws -> Found {
@@ -171,11 +198,11 @@ struct CommandExecutor {
     }
 
     private static func artist(of song: Song) -> String {
-        song.artistsDisplay.isEmpty ? "Unknown Artist" : song.artistsDisplay
+        song.displayArtists
     }
 
     private static func preview(_ songs: [Song]) -> String {
-        let shown = songs.prefix(3).map { "\"\($0.title)\" by \(self.artist(of: $0))" }.joined(separator: ", ")
+        let shown = songs.prefix(3).map { "\"\($0.displayTitle)\" by \(self.artist(of: $0))" }.joined(separator: ", ")
         return songs.count > 3 ? "\(shown), and \(songs.count - 3) more." : "\(shown)."
     }
 }

@@ -48,7 +48,7 @@ Kaset also recognizes common `music.youtube.com` URLs:
 | `https://music.youtube.com/playlist?list=PLAYLIST_ID` | Music playlist |
 | `https://music.youtube.com/browse/MPRE...` / `OLAK...` | Music album |
 | `https://music.youtube.com/channel/UC...` | Music artist |
-| `https://music.youtube.com/browse/MPLAUC...` | Library artist |
+| `https://music.youtube.com/browse/MPLAUC...` | Music artist, by its library link |
 
 ## Regular YouTube Links
 

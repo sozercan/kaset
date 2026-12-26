@@ -66,7 +66,7 @@ enum YouTubeWatchObserverScript {
                 type: 'STATE_UPDATE',
                 isPlaying: !video.paused && !video.ended,
                 progress: video.currentTime || 0,
-                duration: video.duration && isFinite(video.duration) ? video.duration : 0,
+                duration: video.duration && isFinite(video.duration) ? video.duration : null,
                 hasReadyMedia: ready,
                 hasMediaError: !!video.error,
                 videoId: currentVideoId(),

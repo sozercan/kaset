@@ -81,15 +81,16 @@ final class MusicWebSync {
 
     private func recoverWebPlayback() {
         let player = self.player
-        let reason = player.binding.load?.webReason ?? player.requiredWebPlayback
-            ?? (player.transport.nativeQuality() == nil ? .preferences : .recovery)
-        player.transport.reload(at: player.progress, playing: player.intendsPlayback, webReason: reason)
+        let route = player.binding.load?.route ?? player.route(for: player.currentTrack)
+        player.transport.reload(
+            at: player.resumePosition, playing: player.intendsPlayback, route: route.isNative ? .web(.recovery) : route
+        )
     }
 
     func navigationFailed() {
         guard self.player.nativeAudio == nil, self.player.binding.load != nil else { return }
         self.resetLoad()
-        self.player.binding = .deferred(resumeAt: self.player.progress)
+        self.player.binding = .deferred(resumeAt: self.player.resumePosition)
         if self.player.state != .ended {
             self.player.state = .paused
         }
@@ -244,10 +245,10 @@ final class MusicWebSync {
 
     func expectedNextEntry() -> QueueEntry? {
         let player = self.player
-        guard player.nativeAudio != nil || player.preferredNativeQuality == nil,
-              player.repeatMode != .one,
+        guard player.repeatMode != .one,
               let entry = player.playbackQueue.entry(after: player.queueEntryIDOwningCurrentPlayback, wrapping: player.repeatMode == .all),
-              entry.id != player.playingEntryID, player.nativeAudio != nil || entry.song.videoId != player.currentTrack?.videoId
+              entry.id != player.nowPlaying?.id, player.route(for: entry.song).isNative == (player.nativeAudio != nil),
+              player.nativeAudio != nil || !player.transport.hasLoadedRecording(of: entry.song)
         else { return nil }
         return entry
     }

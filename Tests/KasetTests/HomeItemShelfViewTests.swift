@@ -9,9 +9,9 @@ struct HomeItemShelfViewTests {
     @Test("Same-ID rating metadata refreshes the glyph and accessibility action")
     func refreshesRatingMetadata() throws {
         let authService = AuthService(webKitManager: MockWebKitManager())
-        authService.completeLogin(sapisid: "mock-token")
+        authService.signIn(sapisid: "mock-token")
         let id = UUID().uuidString
-        var song = Song(id: id, title: "Track", artists: [], videoId: id, likeStatus: .indifferent)
+        let song = Song(id: id, title: "Track", artists: [], videoId: id)
         let shelf = HomeItemShelfView(contentInset: 20)
         defer { shelf.removeObservers() }
         shelf.apply(Self.configuration(items: [.song(song)], authService: authService))
@@ -19,7 +19,7 @@ struct HomeItemShelfViewTests {
         #expect(cell.likeButtonFrame == nil)
 
         for status in [LikeStatus.like, .indifferent] {
-            song.likeStatus = status
+            SongLikeStatusManager.shared.setStatus(status, for: id)
             shelf.apply(Self.configuration(items: [.song(song)], authService: authService))
             #expect(shelf.cells.first === cell)
             #expect((cell.likeButtonFrame != nil) == (status == .like))
@@ -305,7 +305,7 @@ private struct CaptionThemeShelf: View {
         HomeItemShelfSection(
             section: HomeSection(id: "shelf", title: "Shelf", items: self.items),
             contentInset: 20,
-            actions: HomeItemShelfActions(activate: { _ = $0 }, playPlaylist: { _ in nil }, contextMenu: nil)
+            actions: HomeItemShelfActions(activate: { _ = $0 }, playPlaylist: { _ in nil }, contextMenu: { _ in nil })
         )
         .environment(\.deepColorTheme, self.model.theme)
     }

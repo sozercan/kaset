@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted
+Accepted. [ADR-0066](0066-acting-principal.md) also uses these owners for saved queues, sidebar pins, and local
+YouTube searches.
 
 ## Context
 

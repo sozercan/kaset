@@ -9,8 +9,8 @@ struct LiveVideoMesh: View {
     var body: some View {
         let videoId = self.player.liveColorVideoId
         let sample = self.prepared.flatMap { source -> VideoColorSample? in
-            guard source.videoId == videoId else { return nil }
-            return VideoColorSample(videoId: source.videoId, sheet: source.sheet, progress: self.player.progress, duration: self.player.duration)
+            guard source.videoId == videoId, let duration = self.player.duration else { return nil }
+            return VideoColorSample(videoId: source.videoId, sheet: source.sheet, progress: self.player.progress, duration: duration)
         }
         DeepColorMesh(theme: self.theme, isFlowing: false, frame: self.loaded?.videoId == videoId ? self.loaded?.palette : nil)
             .equatable()
@@ -37,10 +37,9 @@ struct LiveVideoMesh: View {
 
 extension YouTubePlayerService {
     var liveColorVideoId: String? {
-        guard self.surfaceLocation == .inline, let video = self.currentVideo, video.videoId == self.activeInlineVideoId,
-              self.playback.phase == .live, !self.isShowingAd, !self.playback.isLive,
-              !video.isLive, !video.isShort else { return nil }
-        return video.videoId
+        guard case let .docked(.watchPage(videoId)) = self.surface, self.stage.page?.isHosting(self.surface) == true,
+              self.playback.phase == .live, !self.isShowingAd, !self.isLive else { return nil }
+        return videoId
     }
 }
 

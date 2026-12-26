@@ -16,12 +16,12 @@ struct PendingPlaylistPlaybackTests {
         )
         let loadedPlaylist = TestFixtures.makePlaylist(
             id: routePlaylist.id,
-            title: routePlaylist.title,
+            title: "Owned Playlist",
             canDelete: true
         )
         let initial = Song(id: "initial", title: "Initial", artists: [], videoId: "initial")
         let continuation = Song(id: "continuation", title: "Continuation", artists: [], videoId: "continuation")
-        self.mockClient.playlistDetails[routePlaylist.id] = PlaylistDetail(
+        self.mockClient.playlistDetails[routePlaylist.id] = TrackCollectionDetail(
             playlist: loadedPlaylist,
             tracks: [initial],
             duration: nil
@@ -43,7 +43,7 @@ struct PendingPlaylistPlaybackTests {
     func pendingPlaylistPlaybackDiscardedAfterGuestPrivacyBoundary() async {
         let playlist = TestFixtures.makePlaylist(id: "VL-delayed-playlist", title: "Delayed Playlist")
         self.mockClient.getPlaylistDelay = .milliseconds(150)
-        self.mockClient.playlistDetails[playlist.id] = PlaylistDetail(
+        self.mockClient.playlistDetails[playlist.id] = TrackCollectionDetail(
             playlist: playlist,
             tracks: [Song(id: "initial", title: "Initial", artists: [], videoId: "initial")],
             duration: nil
@@ -69,7 +69,7 @@ struct PendingPlaylistPlaybackTests {
         let requestStarted = AsyncGate()
         let releaseRequest = AsyncGate()
         let staleSong = Song(id: "stale", title: "Stale", artists: [], videoId: "stale")
-        self.mockClient.playlistDetails[playlist.id] = PlaylistDetail(
+        self.mockClient.playlistDetails[playlist.id] = TrackCollectionDetail(
             playlist: playlist,
             tracks: [staleSong],
             duration: nil
@@ -108,7 +108,7 @@ struct PendingPlaylistPlaybackTests {
         let playlist = TestFixtures.makePlaylist(id: "VL-duplicates", title: "Duplicates")
         let first = Song(id: "repeat-1", title: "Repeat", artists: [], videoId: "repeat")
         let duplicate = Song(id: "repeat-2", title: "Repeat Again", artists: [], videoId: "repeat")
-        self.mockClient.playlistDetails[playlist.id] = PlaylistDetail(
+        self.mockClient.playlistDetails[playlist.id] = TrackCollectionDetail(
             playlist: playlist,
             tracks: [first],
             duration: nil

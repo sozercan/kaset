@@ -2,12 +2,6 @@ import Foundation
 
 @MainActor
 final class MusicTransport {
-    struct Item: Equatable {
-        let song: Song
-        let entryID: UUID?
-        let episode: ArtistEpisode?
-    }
-
     enum Handoff {
         case web(token: String)
         case resume(at: TimeInterval)
@@ -18,7 +12,7 @@ final class MusicTransport {
     var nativeQuality: () -> SettingsManager.PlaybackAudioQuality? = { nil }
     var nativeTransition: () -> NativeTrackTransition = { .gapless }
     var resolveAudio: NativeMusicPlayback.Resolver = YTMusicClient.guestAudioStream
-    var reportPlay: NativePlayReporter.Begin = { _ in nil }
+    let playReports = NativePlayReports()
     private var backStack: [UUID] = []
     private var metadataTask: Task<Void, Never>?
     private(set) var playNextIntent: MusicPlaybackIntent?
@@ -29,14 +23,16 @@ final class MusicTransport {
 
     func play(videoId: String) async {
         self.player.beginMusicPlaybackIntent()
-        self.start(Item(song: .placeholder(videoId: videoId), entryID: nil, episode: nil))
+        self.start(.standalone(.unresolved(videoId: videoId)))
     }
 
     func play(song: Song) async {
         self.player.beginMusicPlaybackIntent()
-        let current = self.player.playbackQueue.current
-        let ownsEntry = current?.song.id == song.id && current?.song.videoId == song.videoId
-        self.start(Item(song: song, entryID: ownsEntry ? current?.id : nil, episode: nil))
+        if let current = self.player.playbackQueue.current, current.song.videoId == song.videoId {
+            self.start(.queued(current.id))
+        } else {
+            self.start(.standalone(song))
+        }
     }
 
     func playEpisode(_ episode: ArtistEpisode, intent: MusicPlaybackIntent) async {
@@ -45,24 +41,18 @@ final class MusicTransport {
         self.player.playbackQueue = PlaybackQueue()
         self.player.renewQueueContext()
         self.backStack.removeAll()
-        let song = Song(
-            id: episode.videoId, title: episode.title, artists: [], album: nil,
-            duration: nil, thumbnailURL: episode.thumbnailURL, videoId: episode.videoId
-        )
-        self.start(Item(song: song, entryID: nil, episode: episode))
+        self.start(.standalone(episode.playbackSong))
     }
 
     func playEntry(_ id: UUID?, intent: MusicPlaybackIntent) async {
-        guard self.player.acceptsMusicPlaybackIntent(intent), let id, let entry = self.player.playbackQueue.entry(id: id) else { return }
-        self.start(Item(song: entry.song, entryID: id, episode: nil))
+        guard self.player.acceptsMusicPlaybackIntent(intent), let id, self.player.playbackQueue.entry(id: id) != nil else { return }
+        self.start(.queued(id))
         await self.player.queueLoader.queueDidAdvance(intent: intent)
     }
 
-    func start(_ item: Item, at startAt: TimeInterval? = nil, playing: Bool = true) {
+    func start(_ item: NowPlaying, at startAt: TimeInterval? = nil, playing: Bool = true) {
         let player = self.player
-        if case .loaded = player.binding, player.currentTrack?.videoId == item.song.videoId,
-           player.playingEntryID == item.entryID, player.currentEpisode == item.episode
-        {
+        if case .loaded = player.binding, player.nowPlaying?.isSameItem(as: item) == true {
             if let startAt {
                 self.seekLoaded(to: startAt)
             }
@@ -78,13 +68,13 @@ final class MusicTransport {
     }
 
     func adopt(_ entry: QueueEntry, _ handoff: Handoff) {
-        guard let current = self.player.playingEntryID else { return }
+        guard let current = self.player.nowPlaying?.queuedID else { return }
         self.backStack.append(current)
-        let item = Item(song: entry.song, entryID: entry.id, episode: nil)
+        let item = NowPlaying.queued(entry.id)
         switch handoff {
         case let .web(token):
             self.begin(item)
-            self.player.binding = .loaded(MusicWebLoad(videoId: entry.song.videoId, startAt: 0, wantsPlayback: true, token: token))
+            self.player.binding = .loaded(MusicWebLoad(videoId: entry.song.videoId, startAt: 0, wantsPlayback: true, route: self.player.route(for: entry.song), token: token))
             self.player.state = .playing
             self.afterTrackChange()
         case let .resume(position):
@@ -95,46 +85,59 @@ final class MusicTransport {
         Task { [player = self.player] in await player.queueLoader.queueDidAdvance(intent: player.currentMusicPlaybackIntent) }
     }
 
-    func present(_ item: Item, progress: TimeInterval, duration: TimeInterval, ended: Bool) {
+    func present(_ item: NowPlaying, progress: TimeInterval, duration: TimeInterval, ended: Bool) {
         let player = self.player
         self.stopNativeAudio()
         self.begin(item)
-        player.duration = max(duration, item.song.duration ?? 0)
+        player.duration = max(duration, player.duration)
         player.progress = player.duration > 0 ? min(max(progress, 0), player.duration) : max(progress, 0)
-        player.binding = .deferred(resumeAt: player.progress)
         player.state = ended ? .ended : .paused
-        player.nowPlayingTracklistProvider?.update(track: item.song, duration: duration)
+        player.binding = .deferred(resumeAt: player.resumePosition)
+        player.nowPlayingTracklistProvider?.update(track: player.currentTrack, duration: duration)
         player.output.pause()
         self.afterTrackChange()
     }
 
-    func reload(at position: TimeInterval, playing: Bool, webReason: WebPlaybackReason? = nil) {
+    func reload(at position: TimeInterval, playing: Bool, route: MusicPlaybackRoute? = nil) {
         let player = self.player
         guard let track = player.currentTrack else { return }
-        var load = MusicWebLoad(videoId: self.webVideoId(for: track), startAt: position, wantsPlayback: playing)
-        load.webReason = webReason ?? player.requiredWebPlayback
+        if player.state == .ended {
+            player.renewPlay()
+        }
+        let load = MusicWebLoad(
+            videoId: self.webVideoId(for: track), startAt: position, wantsPlayback: playing, route: route ?? player.route(for: track)
+        )
         player.binding = .loading(load)
         player.progress = position
         player.state = playing ? .loading : .paused
         player.webSync.resetLoad()
-        player.route(load)
+        player.output(load)
         self.afterTrackChange()
+    }
+
+    func webVideoId(for song: Song) -> String {
+        self.player.showVideo ? song.videoCounterpartId ?? song.videoId : song.videoId
+    }
+
+    func hasLoadedRecording(of song: Song) -> Bool {
+        guard let loaded = self.player.binding.load?.videoId else { return false }
+        return song.videoId == loaded || self.webVideoId(for: song) == loaded
     }
 
     func syncVideoRecording() {
         let player = self.player
-        if player.showVideo, player.nativeAudio != nil {
-            self.fallbackToWeb(.video)
+        if player.nativeAudio != nil, let reason = player.showVideo ? .video : player.currentTrack?.webPlaybackReason {
+            self.fallbackToWeb(reason)
             return
         }
         guard let track = player.currentTrack, let load = player.binding.load, load.videoId != self.webVideoId(for: track),
               load.videoId == track.videoId || load.videoId == track.videoCounterpartId
         else { return }
         guard player.state != .ended else {
-            player.binding = .deferred(resumeAt: 0)
+            self.unloadEnded()
             return
         }
-        self.reload(at: player.progress, playing: player.intendsPlayback)
+        self.reload(at: player.resumePosition, playing: player.intendsPlayback)
     }
 
     func clearBackStack() {
@@ -147,11 +150,12 @@ final class MusicTransport {
         case .idle:
             return
         case let .deferred(resumeAt):
-            self.reload(at: player.state == .ended ? 0 : resumeAt, playing: true)
+            self.reload(at: resumeAt, playing: true)
         case .loading:
             player.requestPlaybackWhileLoading()
         case .loaded:
             if player.state == .ended {
+                player.renewPlay()
                 player.output.seek(to: 0)
                 player.progress = 0
             }
@@ -191,6 +195,7 @@ final class MusicTransport {
         case .deferred:
             player.binding = .deferred(resumeAt: time)
             if player.state == .ended {
+                player.renewPlay()
                 player.state = .paused
             }
         case var .loading(load):
@@ -228,15 +233,15 @@ extension MusicTransport {
         self.playNextIntent = intent
         defer { self.playNextIntent = self.playNextIntent == intent ? nil : self.playNextIntent }
         if player.playbackQueue.isEmpty {
-            guard player.currentEpisode == nil, let track = player.currentTrack,
-                  await player.queueLoader.loadRadio(seed: track, intent: intent) else { return }
+            guard case let .standalone(seed) = player.nowPlaying, !seed.song.isEpisode,
+                  await player.queueLoader.loadRadio(seed: seed, intent: intent) else { return }
         }
-        guard player.queueEntryIDOwningCurrentPlayback != nil || player.hasNoLoadedMusicPlayback else { return }
         await self.advanceInQueue(intent: intent, fromUser: true)
     }
 
     func previous() async {
         let player = self.player
+        guard player.canSkipBackward else { return }
         let intent = player.beginMusicPlaybackIntent()
         guard player.progress <= 3 else {
             await self.seek(to: 0)
@@ -248,12 +253,11 @@ extension MusicTransport {
                 return
             }
         }
-        let index = player.activePlaybackQueueIndex ?? player.currentIndex
-        guard player.queueEntryIDOwningCurrentPlayback != nil, let entry = player.queueEntries[safe: index - 1] else {
+        guard let index = player.activePlaybackQueueIndex, let entry = player.queueEntries[safe: index - 1] else {
             await self.seek(to: 0)
             return
         }
-        self.start(Item(song: entry.song, entryID: entry.id, episode: nil))
+        self.start(.queued(entry.id))
     }
 
     func trackEnded() async {
@@ -270,6 +274,9 @@ extension MusicTransport {
     func markEnded() {
         let player = self.player
         player.binding = player.binding.settingPlayback(false)
+        if case .deferred = player.binding {
+            player.binding = .deferred(resumeAt: 0)
+        }
         player.state = .ended
         player.progress = player.duration
         player.output.pause()
@@ -284,16 +291,13 @@ extension MusicTransport {
         player.output.pause()
         player.binding = .idle
         player.state = .idle
-        player.currentTrack = nil
-        player.currentEpisode = nil
-        player.playingEntryID = nil
+        player.beginPlay(of: nil)
         player.progress = 0
         player.duration = 0
         player.isShowingAd = false
         player.webSync.pendingAirPlayPicker = nil
         player.webSync.resetLoad()
         player.lyricsTimeline.resetPlayback()
-        player.library.trackDidChange(nil)
         player.nowPlayingTracklistProvider?.update(track: nil, duration: 0)
     }
 }
@@ -301,33 +305,37 @@ extension MusicTransport {
 private extension MusicTransport {
     func advanceInQueue(intent: MusicPlaybackIntent, fromUser: Bool) async {
         let player = self.player
-        let source = player.playingEntryID
-        var target = player.hasNoLoadedMusicPlayback ? player.playbackQueue.current : player.playbackQueue.entry(after: source, wrapping: player.repeatMode == .all)
+        let source = player.nowPlaying?.id
+        var target = self.nextEntry()
         if target == nil {
             _ = await player.queueLoader.fetchMixContinuation(intent: intent)
-            target = player.playbackQueue.entry(after: source, wrapping: player.repeatMode == .all)
+            target = self.nextEntry()
         }
-        guard !Task.isCancelled, player.acceptsMusicPlaybackIntent(intent), player.playingEntryID == source else { return }
+        guard !Task.isCancelled, player.acceptsMusicPlaybackIntent(intent), player.nowPlaying?.id == source else { return }
         guard let entry = target else {
             self.markEnded()
             return
         }
         let playing = (fromUser && self.playNextIntent == intent) || player.binding.wantsPlayback
-        if player.nativeAudio != nil, entry.id == player.playingEntryID {
+        if entry.id == source, player.nativeAudio != nil || player.binding.isLoaded {
             self.restartInPlace(playing: playing)
         } else {
-            if let current = player.playingEntryID {
+            if let current = player.nowPlaying?.queuedID {
                 self.backStack.append(current)
             }
-            self.start(Item(song: entry.song, entryID: entry.id, episode: nil), playing: playing)
+            self.start(.queued(entry.id), playing: playing)
         }
         await player.queueLoader.queueDidAdvance(intent: intent)
     }
 
+    func nextEntry() -> QueueEntry? {
+        self.player.playbackQueue.entry(following: self.player.nowPlaying, wrapping: self.player.repeatMode == .all)
+    }
+
     func restartInPlace(playing: Bool) {
         let player = self.player
+        player.renewPlay()
         player.progress = 0
-        player.nativeAudio?.endReport()
         if player.nativeAudio != nil, case var .loading(load) = player.binding {
             load.startAt = 0
             player.binding = .loading(load).settingPlayback(playing)
@@ -356,33 +364,26 @@ private extension MusicTransport {
         self.player.progress = time
         self.player.lyricsTimeline.seek(to: time)
         if self.player.state == .ended {
+            self.player.renewPlay()
             self.player.state = .paused
         }
     }
 
-    func begin(_ item: Item) {
+    func begin(_ item: NowPlaying) {
         let player = self.player
         player.webSync.pendingAirPlayPicker = nil
-        player.currentTrack = item.song
-        player.currentEpisode = item.episode
-        player.playingEntryID = item.entryID
-        if let id = item.entryID, let index = player.playbackQueue.index(of: id) {
-            player.playbackQueue.select(index)
+        if let id = item.queuedID ?? player.nowPlaying?.queuedID {
+            player.playbackQueue.start(id)
         }
+        player.beginPlay(of: item)
         player.progress = 0
-        player.duration = item.song.duration ?? 0
+        player.duration = player.currentTrack?.duration ?? 0
         player.isShowingAd = false
         player.currentLyricsLineIndex = nil
         player.currentLyricsDisplayTimeMs = nil
         player.lyricsTimeline.resetPlayback()
-        player.updateVideoAvailability(hasVideo: item.song.hasVideoContent)
-        player.library.trackDidChange(item.song)
         player.presentation.trackDidChange()
-        player.nowPlayingTracklistProvider?.update(track: item.song, duration: 0)
-    }
-
-    func webVideoId(for song: Song) -> String {
-        self.player.showVideo ? song.videoCounterpartId ?? song.videoId : song.videoId
+        player.nowPlayingTracklistProvider?.update(track: player.currentTrack, duration: 0)
     }
 
     func afterTrackChange() {

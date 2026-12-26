@@ -40,7 +40,6 @@
 "Apple Intelligence is ready to use" = "ذكاء Apple جاهز للاستخدام";
 "Apply Changes" = "تطبيق التغييرات";
 "Artist" = "فنان";
-"Artist not found" = "الفنان غير موجود";
 "Artists" = "فنانون";
 "Ask AI (⌘K)" = "اسأل الذكاء الاصطناعي (⌘K)";
 "Ask anything about music..." = "اسأل أي شيء عن الموسيقى...";
@@ -358,7 +357,6 @@
 "Player Controls" = "عناصر التحكم في المشغّل";
 "Playing" = "قيد التشغيل";
 "Playlist" = "قائمة تشغيل";
-"Playlist not found" = "قائمة التشغيل غير موجودة";
 "Playlists" = "قوائم التشغيل";
 "Playlists you create or save appear here." = "تظهر هنا قوائم التشغيل التي تنشئها أو تحفظها.";
 "Please check your internet connection and try again." = "يرجى التحقق من اتصالك بالإنترنت والمحاولة مرة أخرى.";
@@ -505,9 +503,7 @@
 "Try Again" = "حاول مرة أخرى";
 "Try commands like:" = "جرّب أوامر مثل:";
 "Try searching for something else" = "حاول البحث عن شيء آخر";
-"Unable to load artist" = "تعذّر تحميل الفنان";
 "Unable to load content" = "تعذّر تحميل المحتوى";
-"Unable to load playlist" = "تعذّر تحميل قائمة التشغيل";
 "Unavailable" = "غير متاح";
 "Undo" = "تراجع";
 "Undo the last queue change." = "تراجع عن آخر تغيير في قائمة الانتظار.";
@@ -762,3 +758,11 @@
 "Low" = "منخفضة";
 "Normal" = "عادية";
 "High" = "عالية";
+"Single" = "أغنية منفردة";
+"EP" = "EP";
+"Unknown Song" = "أغنية غير معروفة";
+"Unknown Album" = "ألبوم غير معروف";
+"Unknown Playlist" = "قائمة تشغيل غير معروفة";
+"Featured" = "مميّز";
+"Couldn't load your liked songs" = "تعذّر تحميل الأغاني التي أعجبتك";
+"Shuffling your liked songs" = "يتم الآن تشغيل الأغاني التي أعجبتك عشوائيًا";

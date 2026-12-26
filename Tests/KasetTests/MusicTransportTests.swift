@@ -120,7 +120,7 @@ struct MusicTransportTests {
         #expect(self.player.state == .loading)
 
         self.harness.confirm(progress: 12)
-        #expect(self.player.binding == .loaded(load ?? MusicWebLoad(videoId: "", startAt: 0, wantsPlayback: false)))
+        #expect(self.player.binding == .loaded(load ?? MusicWebLoad(videoId: "", startAt: 0, wantsPlayback: false, route: .web(.preferences))))
         #expect(self.player.state == .playing)
         #expect(self.player.progress == 12)
     }
@@ -139,17 +139,17 @@ struct MusicTransportTests {
         await self.player.play(videoId: "a")
         let track = try #require(self.player.currentTrack)
         let loading = NowPlayingTimeline(duration: 0, elapsed: 0, rate: 0)
-        #expect(NowPlayingManager.desiredClaim(for: self.player, activeVideo: nil) == .claim(title: track.title, artist: track.artistsDisplay, playbackState: .playing, timeline: loading))
+        #expect(NowPlayingManager.desiredClaim(for: self.player, activeVideo: nil) == .claim(title: track.playerTitle, artist: track.artistsDisplay, playbackState: .playing, timeline: loading))
         self.player.state = .playing
         self.player.updatePlaybackState(isPlaying: false, progress: 3, duration: 10, observedVideoId: "a", isBuffering: true)
         #expect(self.player.state == .buffering)
         let stalled = NowPlayingTimeline(duration: 10, elapsed: 3, rate: 0)
-        #expect(NowPlayingManager.desiredClaim(for: self.player, activeVideo: nil) == .claim(title: track.title, artist: track.artistsDisplay, playbackState: .playing, timeline: stalled))
+        #expect(NowPlayingManager.desiredClaim(for: self.player, activeVideo: nil) == .claim(title: track.playerTitle, artist: track.artistsDisplay, playbackState: .playing, timeline: stalled))
         #expect(PlayerControl.playPause(self.player).symbol == "pause.fill")
         await self.player.playPause()
         #expect(self.player.state == .paused)
         #expect(!self.player.binding.wantsPlayback)
-        #expect(NowPlayingManager.desiredClaim(for: self.player, activeVideo: nil) == .claim(title: track.title, artist: track.artistsDisplay, playbackState: .paused, timeline: stalled))
+        #expect(NowPlayingManager.desiredClaim(for: self.player, activeVideo: nil) == .claim(title: track.playerTitle, artist: track.artistsDisplay, playbackState: .paused, timeline: stalled))
         #expect(PlayerControl.playPause(self.player).symbol == "play.fill")
     }
 
@@ -356,7 +356,8 @@ extension MusicTransportTests {
         let episode = ArtistEpisode(videoId: "ep1", title: "Episode")
         await self.player.playEpisode(episode)
         #expect(self.player.queue.isEmpty)
-        #expect(self.player.currentEpisode == episode)
+        #expect(self.player.currentTrack == episode.playbackSong)
+        #expect(self.player.queueEntryIDOwningCurrentPlayback == nil)
         #expect(self.harness.load?.videoId == "ep1")
     }
 

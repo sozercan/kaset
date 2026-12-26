@@ -6,13 +6,12 @@ import Observation
 final class LibraryViewModel {
     typealias Content = LibraryContentParser.LibraryContent
 
-    private(set) var loadingState: LoadingState = .idle
     private(set) var currentAccountScope: String?
     private(set) var needsReloadOnActivation = false
-    private var content: Content?
-    private var playlistOverlay = OptimisticOverlay<Playlist> { [LibraryContentIdentity.playlistKey(for: $0.id)] }
+    private var library = Loadable<Content>.idle
+    private var playlistOverlay = OptimisticOverlay<Playlist> { [$0.id.rawValue] }
     private var albumOverlay = OptimisticOverlay<Album>(identity: LibraryContentIdentity.albumKeys)
-    private var artistOverlay = OptimisticOverlay<Artist> { [LibraryContentIdentity.artistKey(for: $0.id)] }
+    private var artistOverlay = OptimisticOverlay<Artist> { [$0.id.rawValue] }
     private var podcastOverlay = OptimisticOverlay<PodcastShow> { [$0.id] }
     @ObservationIgnored private var loadTask: Task<Void, Never>?
 
@@ -23,6 +22,14 @@ final class LibraryViewModel {
         if registerForLibraryMutations {
             LibraryMutationBroadcaster.shared.register(self)
         }
+    }
+
+    var loadingState: LoadingState {
+        self.library.state
+    }
+
+    private var content: Content? {
+        self.library.value
     }
 
     var playlists: [Playlist] {
@@ -41,39 +48,34 @@ final class LibraryViewModel {
         self.podcastOverlay.apply(to: self.content?.podcastShows ?? [])
     }
 
-    var uploadedSongsPlaylist: Playlist? {
-        self.content?.uploadedSongsPlaylist
+    var uploadedSongs: UploadedSongs? {
+        self.content?.uploadedSongs
     }
 
-    func activateAccountScope(_ accountScope: String?, isPrimary: Bool = false) {
+    func activateAccountScope(_ accountScope: String?) {
         guard self.currentAccountScope != accountScope else { return }
-        let clearsState = self.currentAccountScope != nil
-            || (accountScope != nil && !isPrimary && accountScope != "primary")
         self.currentAccountScope = accountScope
-        guard clearsState else { return }
         self.loadTask?.cancel()
         self.loadTask = nil
-        self.resetContent()
-        self.loadingState = .idle
+        self.library = .idle
+        self.discardChanges()
     }
 
-    func isInLibrary(playlistId: String) -> Bool {
-        let keys: Set = [LibraryContentIdentity.playlistKey(for: playlistId)]
-        switch self.playlistOverlay.membership(of: keys) {
-        case .added: return true
-        case .removed: return false
-        case nil: return (self.content?.playlists ?? []).contains { LibraryContentIdentity.playlistKey(for: $0.id) == keys.first }
+    func isInLibrary(playlistId: PlaylistID) -> Bool {
+        switch self.playlistOverlay.membership(of: [playlistId.rawValue]) {
+        case .added: true
+        case .removed: false
+        case nil: (self.content?.playlists ?? []).contains { $0.id == playlistId }
         }
     }
 
-    func isInLibrary(albumId: String, targetPlaylistId: String? = nil) -> Bool {
-        let keys = Set([albumId, targetPlaylistId].compactMap(\.self))
+    func isInLibrary(albumId: AlbumID, targetPlaylistId: PlaylistID? = nil) -> Bool {
+        let keys = Set([albumId.rawValue, targetPlaylistId?.rawValue].compactMap(\.self))
         return self.albums.contains { !LibraryContentIdentity.albumKeys(for: $0).isDisjoint(with: keys) }
     }
 
-    func isInLibrary(artistId: String) -> Bool {
-        let key = LibraryContentIdentity.artistKey(for: artistId)
-        return self.artists.contains { LibraryContentIdentity.artistKey(for: $0.id) == key }
+    func isInLibrary(artistId: ChannelID) -> Bool {
+        self.artists.contains { $0.id == artistId }
     }
 
     func isInLibrary(podcastId: String) -> Bool {
@@ -84,32 +86,32 @@ final class LibraryViewModel {
         self.playlistOverlay.add(playlist)
     }
 
-    func removeFromLibrary(playlistId: String) {
-        self.playlistOverlay.remove([LibraryContentIdentity.playlistKey(for: playlistId)])
+    func removeFromLibrary(playlistId: PlaylistID) {
+        self.playlistOverlay.remove([playlistId.rawValue])
     }
 
-    func discardOptimisticPlaylist(playlistId: String) {
-        self.playlistOverlay.discard([LibraryContentIdentity.playlistKey(for: playlistId)])
+    func discardOptimisticPlaylist(playlistId: PlaylistID) {
+        self.playlistOverlay.discard([playlistId.rawValue])
     }
 
     func addToLibrary(album: Album) {
         self.albumOverlay.add(album)
     }
 
-    func removeFromLibrary(albumId: String, targetPlaylistId: String? = nil) {
-        self.albumOverlay.remove(Set([albumId, targetPlaylistId].compactMap(\.self)))
+    func removeFromLibrary(albumId: AlbumID, targetPlaylistId: PlaylistID? = nil) {
+        self.albumOverlay.remove(Set([albumId.rawValue, targetPlaylistId?.rawValue].compactMap(\.self)))
     }
 
-    func addToLibrary(artist: Artist, libraryArtistId: String? = nil) {
-        self.artistOverlay.add(LibraryContentIdentity.canonicalArtist(artist, libraryArtistID: libraryArtistId))
+    func addToLibrary(artist: Artist) {
+        self.artistOverlay.add(artist)
     }
 
-    func removeFromLibrary(artistId: String) {
-        self.artistOverlay.remove([LibraryContentIdentity.artistKey(for: artistId)])
+    func removeFromLibrary(artistId: ChannelID) {
+        self.artistOverlay.remove([artistId.rawValue])
     }
 
-    func discardOptimisticArtist(artistId: String) {
-        self.artistOverlay.discard([LibraryContentIdentity.artistKey(for: artistId)])
+    func discardOptimisticArtist(artistId: ChannelID) {
+        self.artistOverlay.discard([artistId.rawValue])
     }
 
     func addToLibrary(podcast: PodcastShow) {
@@ -144,7 +146,7 @@ final class LibraryViewModel {
     }
 
     private func startLoad() async {
-        self.loadingState = self.content == nil ? .loading : .loadingMore
+        self.library = self.content.map(Loadable.loadingMore) ?? .loading
         let task = Task { await self.fetch() }
         self.loadTask = task
         await task.value
@@ -158,32 +160,32 @@ final class LibraryViewModel {
             let incoming = try await self.client.getLibraryContent()
             try Task.checkCancellation()
             self.apply(incoming)
-            self.loadingState = .loaded
         } catch {
             guard !Task.isCancelled else { return }
             DiagnosticsLogger.api.error("Failed to load library: \(error.localizedDescription)")
-            self.loadingState = self.content == nil ? .error(LoadingError(from: error)) : .loaded
+            self.library = self.content.map(Loadable.loaded) ?? .failed(LoadingError(from: error))
         }
     }
 
     private func apply(_ incoming: Content) {
-        if let scope = self.content?.accountScope, let incomingScope = incoming.accountScope, scope != incomingScope {
-            self.resetContent()
+        var previous = self.content
+        if let scope = previous?.accountScope, let incomingScope = incoming.accountScope, scope != incomingScope {
+            previous = nil
+            self.discardChanges()
         }
-        let previous = self.content
         let artists = LibraryContentIdentity.deduplicatedArtists(incoming.artists)
         let keepsArtists = incoming.artistsSource == .landingFallback && !(previous?.artists.isEmpty ?? true)
         let albums = Self.resolvedAlbums(incoming, previous: previous)
-        self.content = Content(
+        self.library = .loaded(Content(
             playlists: LibraryContentIdentity.deduplicatedPlaylists(incoming.playlists),
             albums: albums.albums,
             artists: keepsArtists ? previous?.artists ?? [] : artists,
             podcastShows: incoming.podcastShows,
-            uploadedSongsPlaylist: incoming.uploadedSongsPlaylist,
+            uploadedSongs: incoming.uploadedSongs,
             albumsSource: albums.source,
             artistsSource: incoming.artistsSource,
             accountScope: incoming.accountScope
-        )
+        ))
         self.playlistOverlay.confirm(against: incoming.playlists)
         self.podcastOverlay.confirm(against: incoming.podcastShows)
         if incoming.albumsSource == .dedicated {
@@ -212,8 +214,7 @@ final class LibraryViewModel {
         }
     }
 
-    private func resetContent() {
-        self.content = nil
+    private func discardChanges() {
         self.playlistOverlay.discardAll()
         self.albumOverlay.discardAll()
         self.artistOverlay.discardAll()

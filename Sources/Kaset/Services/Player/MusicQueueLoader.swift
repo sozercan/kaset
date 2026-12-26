@@ -56,6 +56,7 @@ final class MusicQueueLoader {
         if self.player.shuffleEnabled {
             queue.shuffle(rememberingOrder: true)
         }
+        queue.current.map { queue.start($0.id) }
         self.beginContext(queue)
         self.isQueueLoading = deferringSmartShuffleFill
         return InstalledQueue(intent: intent, context: self.player.queueContext, isDeferred: deferringSmartShuffleFill)
@@ -121,21 +122,19 @@ final class MusicQueueLoader {
         }
     }
 
-    func loadRadio(seed: Song, intent: MusicPlaybackIntent) async -> Bool {
+    func loadRadio(seed: QueueEntry, intent: MusicPlaybackIntent) async -> Bool {
         let context = self.player.queueContext
-        let related = await self.fetchRadio(seed.videoId, excluding: [])
+        let related = await self.fetchRadio(seed.song.videoId, excluding: [])
         guard !related.isEmpty, context == self.player.queueContext,
-              self.player.acceptsMusicPlaybackIntent(intent), self.player.currentTrack?.videoId == seed.videoId,
+              self.player.acceptsMusicPlaybackIntent(intent), self.player.nowPlaying?.id == seed.id,
               self.player.playbackQueue.isEmpty
         else { return false }
-        let seedEntry = QueueEntry(song: seed)
         self.player.queueEditor.commit { queue in
-            queue = PlaybackQueue(entries: [seedEntry] + related)
+            queue = PlaybackQueue(entries: [seed] + related)
             if self.player.shuffleEnabled {
                 queue.shuffle(rememberingOrder: true)
             }
         }
-        self.player.playingEntryID = seedEntry.id
         return true
     }
 
@@ -172,7 +171,7 @@ final class MusicQueueLoader {
         }
     }
 
-    func playWithMix(playlistId: String, startVideoId: String?, intent: MusicPlaybackIntent) async {
+    func playWithMix(playlistId: PlaylistID, startVideoId: String?, intent: MusicPlaybackIntent) async {
         guard self.player.acceptsMusicPlaybackIntent(intent), let client = self.player.ytMusicClient,
               let result = try? await client.getMixQueue(playlistId: playlistId, startVideoId: startVideoId),
               !result.songs.isEmpty, self.player.acceptsMusicPlaybackIntent(intent)
@@ -247,7 +246,7 @@ private extension MusicQueueLoader {
 
     func startCurrentEntry() {
         if let entry = self.player.playbackQueue.current {
-            self.player.transport.start(MusicTransport.Item(song: entry.song, entryID: entry.id, episode: nil))
+            self.player.transport.start(.queued(entry.id))
         }
         self.player.queueEditor.didMutate()
     }

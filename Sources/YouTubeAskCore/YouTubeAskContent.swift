@@ -5,7 +5,7 @@ struct YouTubeAskContent {
 
     var continuations: [String] = []
     var suggestions: [YouTubeAskParsedSuggestion] = []
-    var freeTextCommands: [YouTubeAskOpaqueCommand] = []
+    var freeTextCommands: [YouTubeAskFreeTextCommand] = []
     var messages: [YouTubeAskParsedMessage] = []
 
     mutating func collectBootstrap(in value: YouTubeAskJSONValue, insideUserQuery: Bool) throws {
@@ -50,20 +50,20 @@ struct YouTubeAskContent {
     }
 
     static func deduplicated(_ suggestions: [YouTubeAskParsedSuggestion]) throws -> [YouTubeAskParsedSuggestion] {
-        var commandsByLabel: [String: YouTubeAskOpaqueCommand] = [:]
+        var commandsByLabel: [String: YouTubeAskContinuationCommand] = [:]
         return try suggestions.filter { suggestion in
             guard let existing = commandsByLabel[suggestion.label] else {
                 commandsByLabel[suggestion.label] = suggestion.command
                 return true
             }
-            guard existing.continuation == suggestion.command.continuation else {
+            guard existing == suggestion.command else {
                 throw YouTubeAskCoreError.malformedChip
             }
             return false
         }
     }
 
-    static func unambiguous(_ commands: [YouTubeAskOpaqueCommand]) throws -> YouTubeAskOpaqueCommand? {
+    static func unambiguous(_ commands: [YouTubeAskFreeTextCommand]) throws -> YouTubeAskFreeTextCommand? {
         guard commands.allSatisfy({ $0 == commands.first }) else { throw YouTubeAskCoreError.ambiguousBootstrap }
         return commands.first
     }
@@ -97,7 +97,7 @@ struct YouTubeAskContent {
             guard let label = YouTubeAskVisibleTextSanitizer.sanitizeChipLabel(text) else {
                 throw YouTubeAskCoreError.malformedChip
             }
-            return YouTubeAskParsedSuggestion(label: label.text, command: YouTubeAskOpaqueCommand(continuation))
+            return YouTubeAskParsedSuggestion(label: label.text, command: YouTubeAskContinuationCommand(continuation))
         }
     }
 
@@ -110,7 +110,7 @@ struct YouTubeAskContent {
         return YouTubeAskParsedMessage(text: message.text, wasTruncated: message.wasTruncated)
     }
 
-    private static func freeTextCommand(_ value: YouTubeAskJSONValue) throws -> YouTubeAskOpaqueCommand {
+    private static func freeTextCommand(_ value: YouTubeAskJSONValue) throws -> YouTubeAskFreeTextCommand {
         guard let innertube = value.exactly(["innertubeCommand"])?["innertubeCommand"]?
             .exactly(["clickTrackingParams", "continuationCommand"]),
             let clickTracking = innertube["clickTrackingParams"]?.commandToken,
@@ -118,6 +118,6 @@ struct YouTubeAskContent {
             continuation["request"]?.stringValue == getPanelRequest,
             let token = continuation["token"]?.commandToken
         else { throw YouTubeAskCoreError.malformedChip }
-        return YouTubeAskOpaqueCommand(continuation: token, clickTrackingParams: clickTracking)
+        return YouTubeAskFreeTextCommand(continuation: token, clickTrackingParams: clickTracking)
     }
 }

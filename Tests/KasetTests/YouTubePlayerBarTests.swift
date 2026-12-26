@@ -5,39 +5,6 @@ import Testing
 @Suite("YouTube player bar", .tags(.model))
 @MainActor
 struct YouTubePlayerBarTests {
-    @Test("Float on Top control appears for a windowed floating surface")
-    func floatOnTopControlAppearsForWindowedFloatingSurface() {
-        #expect(YouTubePlayerBar.shouldShowFloatOnTopControl(
-            isDetachedWindow: true,
-            surfaceLocation: .floating,
-            isFullscreenOrTransitioning: false
-        ))
-    }
-
-    @Test("Float on Top control stays hidden outside a windowed floating surface")
-    func floatOnTopControlStaysHiddenOutsideWindowedFloatingSurface() {
-        #expect(!YouTubePlayerBar.shouldShowFloatOnTopControl(
-            isDetachedWindow: true,
-            surfaceLocation: .none,
-            isFullscreenOrTransitioning: false
-        ))
-        #expect(!YouTubePlayerBar.shouldShowFloatOnTopControl(
-            isDetachedWindow: true,
-            surfaceLocation: .inline,
-            isFullscreenOrTransitioning: false
-        ))
-        #expect(!YouTubePlayerBar.shouldShowFloatOnTopControl(
-            isDetachedWindow: true,
-            surfaceLocation: .floating,
-            isFullscreenOrTransitioning: true
-        ))
-        #expect(!YouTubePlayerBar.shouldShowFloatOnTopControl(
-            isDetachedWindow: false,
-            surfaceLocation: .floating,
-            isFullscreenOrTransitioning: false
-        ))
-    }
-
     @Test("Float on Top control width extends the details-hiding breakpoint")
     func floatOnTopControlWidthExtendsDetailsHidingBreakpoint() {
         let standardBreakpoint = YouTubePlayerBar.hiddenVideoDetailsBreakpoint(
@@ -95,7 +62,7 @@ struct YouTubePlayerBarTests {
             self.chapter(title: "Closing", start: 180),
         ]
 
-        let segments = YouTubeChapterProgress.segments(chapters: chapters, duration: 300)
+        let segments = YouTubeChapterProgress.segments(chapters: YouTubeChapter.timeline(chapters), duration: 300)
         #expect(segments.count == 3)
 
         let opening = try #require(segments.first)
@@ -130,7 +97,7 @@ struct YouTubePlayerBarTests {
             self.chapter(title: "Past duration", start: 100, end: 500),
         ]
 
-        let segments = YouTubeChapterProgress.segments(chapters: chapters, duration: 240)
+        let segments = YouTubeChapterProgress.segments(chapters: YouTubeChapter.timeline(chapters), duration: 240)
         #expect(segments.count == 2)
 
         let first = try #require(segments.first)
@@ -144,21 +111,18 @@ struct YouTubePlayerBarTests {
         #expect(second.rangeText == "1:40 – 4:00")
     }
 
-    @Test("Invalid starts and duplicate boundaries are omitted and valid spans are reindexed")
+    @Test("Chapters past the end and duplicate boundaries are omitted and valid spans are reindexed")
     func invalidChaptersAreOmittedAndSegmentsAreReindexed() {
         let chapters = [
             self.chapter(title: "Intro", start: 0, end: 80),
             self.chapter(title: "Recovered end", start: 80, end: 80),
             self.chapter(title: "Final", start: 180),
             self.chapter(title: "Final", start: 180),
-            self.chapter(title: "Negative", start: -1, end: 20),
-            self.chapter(title: "Not a number", start: .nan, end: 20),
-            self.chapter(title: "Infinite", start: .infinity, end: nil),
             self.chapter(title: "At duration", start: 300, end: nil),
             self.chapter(title: "Past duration", start: 450, end: nil),
         ]
 
-        let segments = YouTubeChapterProgress.segments(chapters: chapters, duration: 300)
+        let segments = YouTubeChapterProgress.segments(chapters: YouTubeChapter.timeline(chapters), duration: 300)
 
         #expect(segments.count == 3)
         #expect(segments.map(\.index) == [0, 1, 2])

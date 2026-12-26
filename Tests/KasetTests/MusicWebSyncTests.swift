@@ -120,7 +120,7 @@ struct MusicWebSyncTests {
     func deferredBindingSuppressesPlayback() async {
         defer { self.harness.tearDown() }
         self.player.playbackQueue = PlaybackQueue(songs: PlayerHarness.songs("a"))
-        self.player.currentTrack = self.player.queue.first
+        self.player.nowPlay(self.player.queue.first)
         self.player.binding = .deferred(resumeAt: 42)
 
         self.harness.send(["type": "STATE_UPDATE", "token": "home", "videoId": "x", "isPlaying": true])
@@ -145,7 +145,7 @@ struct MusicWebSyncTests {
         self.player.webSync.contentProcessTerminated()
         #expect(self.harness.load?.token != token)
         #expect(self.harness.load?.videoId == (advance ? "b" : "a"))
-        #expect(self.harness.load?.webReason == .preferences)
+        #expect(self.harness.load?.route == .web(.preferences))
     }
 
     @Test("Navigation failure defers the track and a crashed page reloads it")
@@ -241,6 +241,40 @@ extension MusicWebSyncTests {
         self.harness.confirm(playing: resume)
         self.harness.confirm(playing: resume)
         #expect(self.harness.web.calls.filter { $0 == .airPlayPicker }.count == 1)
+    }
+
+    @Test("A song followed by its own video moves on when it ends instead of waiting for the page")
+    func ownVideoNext() async {
+        defer { self.harness.tearDown() }
+        var song = TestFixtures.makeSong(id: "a", duration: 200)
+        song.videoCounterpartId = "a-video"
+        self.player.webSync.handoffTimeout = .seconds(60)
+        await self.player.playQueue([song] + PlayerHarness.songs("a-video", "b"), startingAt: 0)
+        self.harness.confirm()
+        self.player.showVideo = true
+        self.player.transport.syncVideoRecording()
+        #expect(self.harness.load?.videoId == "a-video")
+        self.harness.confirm()
+        self.player.webSync.syncInjection()
+        #expect(self.harness.web.calls.allSatisfy { $0 != .inject(videoId: "a-video", after: "a-video") })
+
+        self.harness.end()
+
+        #expect(await eventually { self.player.currentIndex == 1 && self.harness.web.loads.count == 3 })
+    }
+
+    @Test("A page that crashes after the song ended reloads it from the start")
+    func crashAfterEnd() async {
+        defer { self.harness.tearDown() }
+        await self.startConfirmed("a")
+        self.harness.confirm(progress: 199)
+        self.harness.end()
+        #expect(await eventually { self.player.state == .ended })
+
+        self.player.webSync.contentProcessTerminated()
+
+        #expect(self.harness.load?.startAt == 0)
+        #expect(self.harness.load?.wantsPlayback == false)
     }
 
     @Test("Changing songs cancels an interrupted AirPlay request")

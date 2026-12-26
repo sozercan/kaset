@@ -238,8 +238,7 @@ extension MusicStreamTests {
     func playReport() async throws {
         let server = InnerTubeServer { _ in (200, ["playbackTracking": Self.tracking]) }
         let client = try await server.client(authenticated: true)
-        client.transport.accountVerified = { true }
-        client.brandIdProvider = { "test-brand" }
+        client.transport.authService.publish(.selected(.brand("test-brand"), .verified))
         let report = try #require(await client.playReport(videoID: "song") { 20802 })
         #expect(report.schedule == [10, 20, 30] && report.interval == 40)
         await report.send(PlayReport.Flush(from: 1.5, to: 11.25, elapsed: 10, final: false))
@@ -262,20 +261,19 @@ extension MusicStreamTests {
         let foreign: JSON = ["videostatsPlaybackUrl": ["baseUrl": "https://example.org/api/stats/playback"]]
         let server = InnerTubeServer { request in (200, ["playbackTracking": request.body["videoId"].string == "foreign" ? foreign : Self.tracking]) }
         #expect(try await server.client().playReport(videoID: "song") { 20802 } == nil)
-        let client = try await server.client(authenticated: true)
-        client.transport.accountVerified = { true }
+        let client = try await server.client(authenticated: true, identity: .verified)
         await #expect(throws: YTMusicError.self) { try await client.playReport(videoID: "foreign") { 20802 } }
         #expect(server.requests.map(\.endpoint) == ["player"])
         await #expect(throws: CancellationError.self) {
             try await client.playReport(videoID: "song") {
-                client.accountScopeProvider = { "different-account" }
+                client.transport.authService.publish(.selected(.brand("different-account"), .verified))
                 return 20802
             }
         }
         #expect(server.requests.map(\.endpoint) == ["player"])
-        client.accountScopeProvider = nil
+        client.transport.authService.publish(.selected(.primary, .verified))
         let report = try #require(await client.playReport(videoID: "song") { 20802 })
-        client.transport.accountVerified = { false }
+        client.transport.authService.publish(.selected(.primary, .unconfirmed))
         await report.send(PlayReport.Flush(from: 0, to: 10, elapsed: 10, final: false))
         #expect(try await client.playReport(videoID: "song") { 20802 } == nil)
         #expect(server.requests.map(\.endpoint) == ["player", "player", "/api/stats/playback"])
@@ -284,8 +282,7 @@ extension MusicStreamTests {
     @Test("A denied player or stats request does not expire a working Music session", arguments: [401, 403])
     func playbackDenied(status: Int) async throws {
         let server = InnerTubeServer { _ in (status, [:]) }
-        let client = try await server.client(authenticated: true)
-        client.transport.accountVerified = { true }
+        let client = try await server.client(authenticated: true, identity: .verified)
         let account = try #require(client.transport.playbackAccount)
         do {
             _ = try await client.playReport(videoID: "song") { 20802 }
@@ -295,8 +292,7 @@ extension MusicStreamTests {
         }
         #expect(server.requests.count == 1)
         let stats = InnerTubeServer { $0.endpoint == "player" ? (200, ["playbackTracking": Self.tracking]) : (status, [:]) }
-        let listener = try await stats.client(authenticated: true)
-        listener.transport.accountVerified = { true }
+        let listener = try await stats.client(authenticated: true, identity: .verified)
         do {
             _ = try await listener.playReport(videoID: "song") { 20802 }
             Issue.record("Expected a rejected stats request")

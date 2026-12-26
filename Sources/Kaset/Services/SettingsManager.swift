@@ -16,7 +16,7 @@ final class SettingsManager {
         case showYouTubeControlsOnVideo, swipeToGoBackEnabled, hiddenPlayerBarControls, hiddenYouTubePlayerBarControls
         case deepColorMatchEnabled, matchesHomeBackground, animatesBackground, backgroundStyle, progressiveBlurEnabled
         case useLegacyMacOS15UI, transitionStyle, crossfadeSeconds
-        case collapsedSidebarSections
+        case collapsedSidebarSections, lastUsedPage
 
         var name: String {
             self == .useLegacyMacOS15UI ? "settings.debug.\(rawValue)" : "settings.\(rawValue)"
@@ -107,6 +107,11 @@ final class SettingsManager {
 
     var defaultLaunchPage: LaunchPage {
         didSet { self.save(self.defaultLaunchPage.rawValue, .defaultLaunchPage) }
+    }
+
+    var lastUsedPage: NavigationItem {
+        get { Loader(defaults: self.defaults).raw(.lastUsedPage, .home) }
+        set { self.save(newValue.rawValue, .lastUsedPage) }
     }
 
     var mediaControlStyle: MediaControlStyle {
@@ -254,7 +259,7 @@ final class SettingsManager {
     }
 
     var launchNavigationItem: NavigationItem {
-        self.defaultLaunchPage.navigationItem
+        self.defaultLaunchPage.navigationItem ?? self.lastUsedPage
     }
 
     func isServiceEnabled(_ serviceName: String) -> Bool {

@@ -3,6 +3,7 @@ import Foundation
 enum YTMusicError: LocalizedError {
     case authExpired
     case notAuthenticated
+    case accountUnresolved
     case networkError(underlying: Error)
     case parseError(message: String)
     case apiError(message: String, code: Int?)
@@ -16,6 +17,8 @@ enum YTMusicError: LocalizedError {
             return "Your session has expired. Please sign in again."
         case .notAuthenticated:
             return "You're not signed in. Please sign in to continue."
+        case .accountUnresolved:
+            return String(localized: "Failed to load accounts")
         case let .networkError(underlying):
             return "Network error: \(underlying.localizedDescription)"
         case let .parseError(message):
@@ -38,7 +41,7 @@ enum YTMusicError: LocalizedError {
         switch self {
         case .authExpired, .notAuthenticated:
             "Sign in to your YouTube Music account."
-        case .networkError:
+        case .networkError, .accountUnresolved:
             "Check your internet connection and try again."
         case .parseError, .apiError:
             "Try again. If the problem persists, the service may be temporarily unavailable."
@@ -62,7 +65,7 @@ enum YTMusicError: LocalizedError {
 
     var isRetryable: Bool {
         switch self {
-        case .authExpired, .notAuthenticated:
+        case .authExpired, .notAuthenticated, .accountUnresolved:
             return false
         case .networkError:
             return true
@@ -86,7 +89,7 @@ enum YTMusicError: LocalizedError {
         switch self {
         case .authExpired, .notAuthenticated:
             "Authentication Required"
-        case .networkError:
+        case .networkError, .accountUnresolved:
             "Connection Error"
         case .apiError:
             "Server Error"
@@ -107,6 +110,8 @@ enum YTMusicError: LocalizedError {
             "Your session has expired. Please sign in again."
         case .notAuthenticated:
             "Please sign in to access this content."
+        case .accountUnresolved:
+            String(localized: "Failed to load accounts")
         case .networkError:
             "Unable to connect. Please check your internet connection."
         case let .apiError(_, code):

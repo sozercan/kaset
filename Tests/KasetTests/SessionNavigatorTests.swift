@@ -34,16 +34,16 @@ struct SessionNavigatorTests {
         browser.bind(player: player, webKitManager: manager)
         player.webPlayer = browser
         AppServices.bindPlayback(auth: auth, accounts: accounts, player: player, youtubePlayer: video)
-        #expect(player.session.usesCookieFreeDataStore)
+        #expect(player.usesCookieFreeDataStore)
         await auth.checkLoginStatus()
         try #require(auth.hasPersonalAccount)
         player.transport.nativeQuality = { .auto }
         player.transport.resolveAudio = { _, _ in throw YTMusicError.notAuthenticated }
-        player.transport.start(.init(song: TestFixtures.makeSong(id: "a"), entryID: nil, episode: nil), at: 12)
+        player.transport.start(.standalone(TestFixtures.makeSong(id: "a")), at: 12)
         try #require(await eventually { !sharedLoads.isEmpty })
         #expect(sharedLoads == [false])
         harness.confirm(progress: 12)
-        video.play(video: MockYouTubeClient.makeVideo())
+        video.play(video: .init(MockYouTubeClient.makeVideo()))
         #expect(controller.cookieFreeStores == [true])
         try await Self.retryColdStart(harness, accounts: accounts, webKit: webKit, profiles: brandAvailable ? [primary, Self.brand] : [primary])
         #expect(accounts.verifiedAccountId == (brandAvailable ? Self.brand.id : nil))
@@ -56,11 +56,11 @@ struct SessionNavigatorTests {
         harness.client.shouldThrowError = URLError(.timedOut)
         await accounts.fetchAccounts()
         try #require(accounts.accountResolutionFailed)
-        #expect(harness.player.session.usesCookieFreeDataStore)
+        #expect(harness.player.usesCookieFreeDataStore)
         harness.client.shouldThrowError = nil
-        harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: profiles)
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: profiles, selectedAccountID: "primary")
         webKit.switchGate = { @MainActor in
-            #expect(harness.player.session.usesCookieFreeDataStore)
+            #expect(harness.player.usesCookieFreeDataStore)
         }
         await accounts.fetchAccounts()
         await accounts.waitForSessionPin()
@@ -78,7 +78,7 @@ struct SessionNavigatorTests {
         let (_, accounts) = try await harness.verifiedPlayback(webKit: webKit)
         let primary = MockUserAccountData.primaryAccount
         UserDefaults.standard.set(primary.id, forKey: "selectedBrandId")
-        harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [primary, Self.brand])
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [primary, Self.brand], selectedAccountID: primary.id)
         await accounts.fetchAccounts()
         await accounts.waitForSessionPin()
         let started = AsyncGate()
@@ -89,12 +89,17 @@ struct SessionNavigatorTests {
         await started.wait()
         await #expect(throws: Never.self) { try await accounts.switchAccount(to: Self.brand) }
         let navigations = webKit.switchedBrandIds
-        let sequence = accounts.verifiedIdentitySequence
+        var changes = 0
+        let forward = accounts.playbackEvents.onBrowserIdentityChange
+        accounts.playbackEvents.onBrowserIdentityChange = { change, continuity in
+            changes += 1
+            forward?(change, continuity)
+        }
         await release.open()
         await refresh.value
         await accounts.waitForSessionPin()
         #expect(accounts.verifiedAccountId == Self.brand.id)
-        #expect(accounts.verifiedIdentitySequence == sequence)
+        #expect(changes == 0)
         #expect(webKit.switchedBrandIds == navigations)
     }
 
@@ -110,7 +115,7 @@ struct SessionNavigatorTests {
         let (_, accounts) = try await harness.verifiedPlayback(webKit: webKit)
         let primary = MockUserAccountData.primaryAccount
         UserDefaults.standard.set(primary.id, forKey: "selectedBrandId")
-        harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [primary, Self.brand])
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [primary, Self.brand], selectedAccountID: primary.id)
         await accounts.fetchAccounts()
         await accounts.waitForSessionPin()
         let started = AsyncGate()
@@ -121,15 +126,15 @@ struct SessionNavigatorTests {
         }
         let switchTask = Task { try await accounts.switchAccount(to: Self.brand) }
         await started.wait()
-        #expect(harness.player.session.usesCookieFreeDataStore)
+        #expect(harness.player.usesCookieFreeDataStore)
         if !confirmed {
-            harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [MockUserAccountData.minimalAccount])
+            harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [MockUserAccountData.minimalAccount], selectedAccountID: nil)
         }
         try await accounts.switchAccount(to: primary)
         await #expect(throws: CancellationError.self) { try await switchTask.value }
         #expect(accounts.currentAccount == primary)
         #expect(accounts.verifiedAccountId == nil)
-        #expect(harness.player.session.usesCookieFreeDataStore == !confirmed)
+        #expect(harness.player.usesCookieFreeDataStore == !confirmed)
     }
 
     enum PrimaryLookup: CaseIterable {
@@ -149,31 +154,31 @@ struct SessionNavigatorTests {
         let primary = MockUserAccountData.primaryAccount
         UserDefaults.standard.set(Self.brand.id, forKey: "selectedBrandId")
         let fallback = UserAccount.from(
-            name: primary.name, handle: primary.handle, brandId: nil, thumbnailURL: nil, isSelected: false,
+            name: primary.name, handle: primary.handle, brandId: nil, thumbnailURL: nil,
             signinURL: expiredURL ? URL(string: "https://example.com/primary") : nil
         )
-        harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [fallback, Self.brand])
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [fallback, Self.brand], selectedAccountID: nil)
         webKit.switchErrors = [SessionSwitchError.timedOut, SessionSwitchError.timedOut]
         auth.completeLogin(sapisid: "mock-rotated")
         try #require(await eventually { accounts.currentAccount?.isPrimary == true })
         await accounts.waitForSessionPin()
-        try #require(harness.player.session.usesCookieFreeDataStore)
+        try #require(harness.player.usesCookieFreeDataStore)
         let confirmed = lookup == .confirmed
         let fresh = confirmed ? primary : MockUserAccountData.minimalAccount
-        harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: lookup == .missing ? [Self.brand] : [fresh, Self.brand])
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: lookup == .missing ? [Self.brand] : [fresh, Self.brand], selectedAccountID: confirmed ? primary.id : nil)
         harness.client.shouldThrowError = lookup == .timedOut ? URLError(.timedOut) : nil
         let navigations = webKit.switchedBrandIds
         try await accounts.switchAccount(to: primary)
         #expect(webKit.switchedBrandIds == navigations)
         #expect(accounts.verifiedAccountId == nil)
-        #expect(harness.player.session.usesCookieFreeDataStore == !confirmed)
+        #expect(harness.player.usesCookieFreeDataStore == !confirmed)
         webKit.switchErrors = []
         harness.client.shouldThrowError = nil
-        harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [fresh, Self.brand])
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [fresh, Self.brand], selectedAccountID: confirmed ? primary.id : nil)
         await accounts.fetchAccounts()
         await accounts.waitForSessionPin()
         #expect(accounts.currentAccount?.id == (confirmed ? primary.id : Self.brand.id))
-        #expect(!harness.player.session.usesCookieFreeDataStore)
+        #expect(!harness.player.usesCookieFreeDataStore)
     }
 }
 
@@ -181,15 +186,14 @@ extension SessionNavigatorTests {
     @Test("An omitted selection keeps a verified Brand ahead of the first profile")
     func omittedSelection() async throws {
         let selected = UserAccount.from(
-            name: Self.brand.name, handle: Self.brand.handle, brandId: Self.brand.brandId, thumbnailURL: nil,
-            isSelected: true, signinURL: Self.brand.signinURL
+            name: Self.brand.name, handle: Self.brand.handle, brandId: Self.brand.brandId, thumbnailURL: nil, signinURL: Self.brand.signinURL
         )
         let primary = MockUserAccountData.minimalAccount
-        let services = await AccountServiceTests.makeServices(accounts: [primary, selected])
+        let services = await AccountServiceTests.makeServices(accounts: [primary, selected], selected: selected.id)
         defer { UserDefaults.standard.removeObject(forKey: "selectedBrandId") }
         await services.fetchAndPin()
         try #require(services.account.verifiedAccountId == Self.brand.id)
-        services.client.accountsListResponse = AccountsListResponse(googleEmail: "test@example.test", accounts: [primary, Self.brand])
+        services.client.accountsListResponse = AccountsListResponse(googleEmail: "test@example.test", accounts: [primary, Self.brand], selectedAccountID: nil)
         await services.fetchAndPin()
         #expect(services.account.currentAccount == Self.brand)
         #expect(services.account.verifiedAccountId == Self.brand.id)
@@ -202,9 +206,9 @@ extension SessionNavigatorTests {
         let services = await AccountServiceTests.makeServices(accounts: [primary])
         defer { UserDefaults.standard.removeObject(forKey: "selectedBrandId") }
         await services.fetchAndPin()
-        services.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [])
+        services.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [], selectedAccountID: nil)
         await #expect(throws: CancellationError.self) { try await services.account.switchAccount(to: primary) }
-        #expect(services.auth.needsReauth)
+        #expect(services.auth.phase == .signedOut(.sessionLost))
         #expect(services.account.currentAccount == nil)
     }
 
@@ -218,43 +222,40 @@ extension SessionNavigatorTests {
         let services = await AccountServiceTests.makeServices(accounts: [primary])
         defer { UserDefaults.standard.removeObject(forKey: "selectedBrandId") }
         var shared = false
-        services.account.onBrowserSessionReady = { _ in shared = true }
-        services.account.onVerificationLost = { _ in shared = false }
+        services.account.playbackEvents.onBrowserIdentityChange = { change, _ in shared = change.to != .unconfirmed }
         await services.fetchAndPin()
         try #require(shared)
         let unconfirmed = UserAccount.from(
-            name: primary.name, handle: primary.handle, brandId: nil, thumbnailURL: nil,
-            isSelected: false, signinURL: URL(string: "https://example.com/old")
+            name: primary.name, handle: primary.handle, brandId: nil, thumbnailURL: nil, signinURL: URL(string: "https://example.com/old")
         )
-        services.client.accountsListResponse = AccountsListResponse(googleEmail: "test@example.test", accounts: [unconfirmed])
+        services.client.accountsListResponse = AccountsListResponse(googleEmail: "test@example.test", accounts: [unconfirmed], selectedAccountID: nil)
         services.webKit.switchErrors = [SessionSwitchError.timedOut]
         services.webKit.switchGate = { @MainActor [client = services.client] in
             #expect(!shared)
             let refreshed = recovery == .confirmed ? primary : MockUserAccountData.minimalAccount
-            client.accountsListResponse = AccountsListResponse(googleEmail: "test@example.test", accounts: recovery == .empty ? [] : [refreshed])
+            client.accountsListResponse = AccountsListResponse(googleEmail: "test@example.test", accounts: recovery == .empty ? [] : [refreshed], selectedAccountID: recovery == .confirmed ? primary.id : nil)
         }
         await services.fetchAndPin()
         #expect(services.webKit.switchedBrandIds == [nil])
         #expect(services.account.verifiedAccountId == nil)
         #expect(shared == (recovery == .confirmed))
-        #expect(services.auth.needsReauth == (recovery == .empty))
+        #expect((services.auth.phase == .signedOut(.sessionLost)) == (recovery == .empty))
     }
 
     @Test("A selected saved Brand takes precedence over an unselected primary after a failed pin", arguments: [false, true])
     func freshSelectedBrand(verified: Bool) async {
         let primary = MockUserAccountData.minimalAccount
-        let services = await AccountServiceTests.makeServices(accounts: [primary, Self.brand])
+        let services = await AccountServiceTests.makeServices(accounts: [primary, Self.brand], selected: nil)
         UserDefaults.standard.set(Self.brand.id, forKey: "selectedBrandId")
         defer { UserDefaults.standard.removeObject(forKey: "selectedBrandId") }
         let fresh = UserAccount.from(
-            name: Self.brand.name, handle: Self.brand.handle, brandId: Self.brand.brandId, thumbnailURL: nil,
-            isSelected: true, signinURL: URL(string: "https://example.com/new")
+            name: Self.brand.name, handle: Self.brand.handle, brandId: Self.brand.brandId, thumbnailURL: nil, signinURL: URL(string: "https://example.com/new")
         )
         var ready = 0
-        services.account.onBrowserSessionReady = { _ in ready += 1 }
+        services.account.playbackEvents.onBrowserIdentityChange = { change, _ in ready += change.to == .reported ? 1 : 0 }
         services.webKit.switchErrors = [SessionSwitchError.timedOut, verified ? nil : SessionSwitchError.timedOut]
         services.webKit.switchGate = { @MainActor [client = services.client] in
-            client.accountsListResponse = AccountsListResponse(googleEmail: "test@example.test", accounts: [primary, fresh])
+            client.accountsListResponse = AccountsListResponse(googleEmail: "test@example.test", accounts: [primary, fresh], selectedAccountID: fresh.id)
         }
         await services.fetchAndPin()
         #expect(services.account.currentAccount?.id == Self.brand.id)
@@ -265,22 +266,22 @@ extension SessionNavigatorTests {
 
     @Test("Failed primary reselection never replays the cached sign-in URL when recovery cannot refresh it", arguments: [false, true])
     func failedPrimaryReselection(timedOut: Bool) async throws {
-        let cached = UserAccount.from(name: "Primary", handle: nil, brandId: nil, thumbnailURL: nil, isSelected: true, signinURL: URL(string: "https://example.com/old"))
-        let fresh = UserAccount.from(name: "Primary", handle: nil, brandId: nil, thumbnailURL: nil, isSelected: true, signinURL: URL(string: "https://example.com/new"))
+        let cached = UserAccount.from(name: "Primary", handle: nil, brandId: nil, thumbnailURL: nil, signinURL: URL(string: "https://example.com/old"))
+        let fresh = UserAccount.from(name: "Primary", handle: nil, brandId: nil, thumbnailURL: nil, signinURL: URL(string: "https://example.com/new"))
         let webKit = MockWebKitManager()
         let auth = AuthService(webKitManager: webKit)
         auth.completeLogin(sapisid: "mock-session")
         let client = MockYTMusicClient()
         let accounts = AccountService(ytMusicClient: client, authService: auth, webKitManager: webKit)
-        client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [cached])
+        client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [cached], selectedAccountID: cached.id)
         webKit.switchErrors = [SessionSwitchError.timedOut, SessionSwitchError.timedOut]
         await accounts.fetchAccounts()
         await accounts.waitForSessionPin()
         try #require(accounts.verifiedAccountId == nil)
-        client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [fresh])
+        client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [fresh], selectedAccountID: fresh.id)
         webKit.switchGate = { @MainActor in
             client.shouldThrowError = timedOut ? URLError(.timedOut) : nil
-            client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [MockUserAccountData.selectedBrandAccount])
+            client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [MockUserAccountData.selectedBrandAccount], selectedAccountID: MockUserAccountData.selectedBrandAccount.id)
         }
 
         await #expect(throws: SessionSwitchError.self) { try await accounts.switchAccount(to: cached) }
@@ -297,11 +298,11 @@ extension SessionNavigatorTests {
         let client = MockYTMusicClient()
         let accounts = AccountService(ytMusicClient: client, authService: auth, webKitManager: webKit)
         let primary = MockUserAccountData.primaryAccount
-        let missingURL = UserAccount.from(name: "Other", handle: nil, brandId: "other", thumbnailURL: nil, isSelected: false)
+        let missingURL = UserAccount.from(name: "Other", handle: nil, brandId: "other", thumbnailURL: nil)
         let saved = UserDefaults.standard.string(forKey: "selectedBrandId")
         defer { UserDefaults.standard.set(saved, forKey: "selectedBrandId") }
         UserDefaults.standard.set(primary.id, forKey: "selectedBrandId")
-        client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [primary, Self.brand, missingURL])
+        client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [primary, Self.brand, missingURL], selectedAccountID: primary.id)
         await accounts.fetchAccounts()
         await accounts.waitForSessionPin()
         let started = AsyncGate()
@@ -313,8 +314,8 @@ extension SessionNavigatorTests {
                 #expect(Task.isCancelled)
             }
         } else {
-            let refreshed = UserAccount.from(name: "Primary", handle: nil, brandId: nil, thumbnailURL: nil, isSelected: true, signinURL: URL(string: "https://example.com/primary"))
-            client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [refreshed, Self.brand])
+            let refreshed = UserAccount.from(name: "Primary", handle: nil, brandId: nil, thumbnailURL: nil, signinURL: URL(string: "https://example.com/primary"))
+            client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [refreshed, Self.brand], selectedAccountID: refreshed.id)
             client.accountsListStartedGate = started
             client.accountsListReleaseGate = release
         }

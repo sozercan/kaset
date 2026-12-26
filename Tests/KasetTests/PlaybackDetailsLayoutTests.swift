@@ -13,8 +13,7 @@ struct PlaybackDetailsLayoutTests {
             AppLocalization.setLanguage(originalLanguage.languageCode)
             harness.tearDown()
         }
-        var load = MusicWebLoad(videoId: "test", startAt: 0, wantsPlayback: false)
-        load.webReason = .noAAC
+        let load = MusicWebLoad(videoId: "test", startAt: 0, wantsPlayback: false, route: .web(.noAAC))
         harness.player.binding = .loaded(load)
 
         func size(_ language: String) throws -> CGSize {

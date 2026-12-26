@@ -4,23 +4,22 @@ import Foundation
 final class MockUITestYTMusicClient: YTMusicClientProtocol {
     private typealias Fixtures = UITestMusicFixtures
 
-    var activeAccountIdProvider: (() -> String?)?
+    var activeBrandIDProvider: (() -> String?)?
     private let homeSections = Fixtures.homeSections()
     private let searchResults = UITestSearchFixtures.load() ?? Fixtures.defaultSearchResults()
     private let playlists = Fixtures.playlists()
 
     private var activeAccountPlaylists: [Playlist] {
-        guard let accountId = self.activeAccountIdProvider?(), accountId != "primary", !accountId.isEmpty else {
+        guard let brandID = self.activeBrandIDProvider?() else {
             return self.playlists
         }
-        let author = Artist.inline(name: "Brand Account", namespace: "playlist-author")
         return [Playlist(
-            id: "brand-playlist-\(accountId)",
-            title: "Brand Playlist \(accountId)",
+            id: "brand-playlist-\(brandID)",
+            title: "Brand Playlist \(brandID)",
             description: "Account-specific mock playlist",
             thumbnailURL: nil,
             trackCount: 8,
-            author: author
+            author: .text("Brand Account")
         )]
     }
 
@@ -30,7 +29,7 @@ final class MockUITestYTMusicClient: YTMusicClientProtocol {
         switch feed {
         case .home, .explore:
             return Page(items: self.homeSections)
-        case .moodCategory:
+        case .page:
             let items = Fixtures.songs("Mood", seed: "category", range: 0 ..< 10, artists: 3).map(HomeSectionItem.song)
             return Page(items: [HomeSection(id: "mood-section", title: "Top Songs", items: items)])
         default:
@@ -86,54 +85,54 @@ final class MockUITestYTMusicClient: YTMusicClientProtocol {
         )
     }
 
-    func getPlaylist(id: String) async throws -> PlaylistTracksResponse {
+    func getCollection(_ id: TrackCollectionID) async throws -> TrackCollectionResponse {
         await Self.pause()
-        let album = Fixtures.libraryAlbums().first { $0.id == id }
-        let playlist = album.map {
-            Playlist(
-                id: $0.id,
-                title: $0.title,
-                description: "A mock saved album",
-                thumbnailURL: $0.thumbnailURL,
-                trackCount: $0.trackCount,
-                author: $0.artistsDisplay.isEmpty ? nil : Artist.inline(name: $0.artistsDisplay, namespace: "mock-library-album-artist")
-            )
-        } ?? (self.activeAccountPlaylists + self.playlists).first { $0.id == id }
-            ?? Playlist(
+        let detail = TrackCollectionDetail(collection: self.collection(id), entries: Fixtures.defaultSongs(count: 10).map { PlaylistEntry($0) }, duration: "30 minutes")
+        return TrackCollectionResponse(detail: detail, continuationToken: nil)
+    }
+
+    private func collection(_ id: TrackCollectionID) -> TrackCollection {
+        switch id {
+        case let .playlist(id):
+            .playlist((self.activeAccountPlaylists + self.playlists).first { $0.id == id } ?? Playlist(
                 id: id,
                 title: "Test Playlist",
                 description: "A test playlist",
                 thumbnailURL: nil,
                 trackCount: 10,
-                author: Artist.inline(name: "Test User", namespace: "playlist-author")
-            )
-        let targetId = album?.libraryTargetId ?? (id.hasPrefix("OLAK") ? id : nil)
-            ?? (id.hasPrefix("MPRE") ? Fixtures.libraryTargetId(forAlbumId: id) : nil)
-        let detail = PlaylistDetail(
-            playlist: playlist,
-            tracks: Fixtures.defaultSongs(count: 10),
-            duration: "30 minutes",
-            libraryTargetId: targetId
-        )
-        return PlaylistTracksResponse(detail: detail, continuationToken: nil)
+                author: .text("Test User")
+            ))
+        case let .album(id):
+            .album(Fixtures.libraryAlbums().first { $0.id == id } ?? Album(
+                id: id,
+                title: "Test Album",
+                artists: [],
+                thumbnailURL: nil,
+                year: nil,
+                trackCount: 10,
+                libraryTargetId: id.audioPlaylistID ?? Fixtures.libraryTargetId(forAlbumId: id)
+            ))
+        case .uploads:
+            .uploads(UploadedSongs(trackCount: 10))
+        }
     }
 
     func getPlaylistContinuation(token _: String, requiresAuth _: Bool) async throws -> PlaylistContinuationResponse {
-        PlaylistContinuationResponse(tracks: [], continuationToken: nil)
+        PlaylistContinuationResponse(entries: [], continuationToken: nil)
     }
 
-    func getPlaylistAllTracks(playlistId _: String) async throws -> [Song] {
+    func getPlaylistAllTracks(playlistId _: PlaylistID) async throws -> [Song] {
         await Self.pause()
         return Fixtures.defaultSongs(count: 50)
     }
 
-    func getArtist(id: String) async throws -> ArtistDetail {
+    func getArtist(_ artist: Artist) async throws -> ArtistDetail {
         await Self.pause()
         return ArtistDetail(
-            artist: Artist(id: id, name: "Test Artist", thumbnailURL: nil),
+            artist: Artist(id: artist.id, name: "Test Artist", thumbnailURL: nil),
             description: "A mock artist for UI testing",
             songs: Fixtures.defaultSongs(count: 5),
-            orderedSections: [ArtistDetailSection(title: "Albums", content: .albums(Fixtures.defaultAlbums(count: 3)))],
+            sections: [ArtistDetailSection(title: "Albums", content: .albums(Fixtures.defaultAlbums(count: 3)))],
             thumbnailURL: nil
         )
     }
@@ -161,23 +160,23 @@ final class MockUITestYTMusicClient: YTMusicClientProtocol {
         await Task.yield()
     }
 
-    func subscribeToPlaylist(playlistId _: String) async throws {
+    func subscribeToPlaylist(playlistId _: PlaylistID) async throws {
         await Task.yield()
     }
 
-    func unsubscribeFromPlaylist(playlistId _: String) async throws {
+    func unsubscribeFromPlaylist(playlistId _: PlaylistID) async throws {
         await Task.yield()
     }
 
-    func deletePlaylist(playlistId _: String) async throws {
+    func deletePlaylist(playlistId _: PlaylistID) async throws {
         await Task.yield()
     }
 
-    func addSongToPlaylist(videoId _: String, playlistId _: String) async throws {
+    func addSongToPlaylist(videoId _: String, playlistId _: PlaylistID) async throws {
         await Task.yield()
     }
 
-    func removeSongFromPlaylist(videoId _: String, setVideoId _: String, playlistId _: String) async throws {
+    func removeSongFromPlaylist(videoId _: String, setVideoId _: String, playlistId _: PlaylistID) async throws {
         await Task.yield()
     }
 
@@ -189,11 +188,11 @@ final class MockUITestYTMusicClient: YTMusicClientProtocol {
         await Task.yield()
     }
 
-    func subscribeToArtist(channelId _: String) async throws {
+    func subscribeToArtist(channelId _: ChannelID) async throws {
         await Task.yield()
     }
 
-    func unsubscribeFromArtist(channelId _: String) async throws {
+    func unsubscribeFromArtist(channelId _: ChannelID) async throws {
         await Task.yield()
     }
 
@@ -201,7 +200,7 @@ final class MockUITestYTMusicClient: YTMusicClientProtocol {
         let options = self.playlists.map {
             AddToPlaylistOption(
                 playlistId: $0.id,
-                title: $0.title,
+                title: $0.displayTitle,
                 subtitle: $0.author?.name,
                 thumbnailURL: $0.thumbnailURL,
                 isSelected: false,
@@ -211,7 +210,7 @@ final class MockUITestYTMusicClient: YTMusicClientProtocol {
         return AddToPlaylistMenu(title: "Add to playlist", options: options, canCreatePlaylist: false)
     }
 
-    func createPlaylist(title _: String, description _: String?, privacyStatus _: PlaylistPrivacyStatus, videoIds _: [String]) async throws -> String {
+    func createPlaylist(title _: String, description _: String?, privacyStatus _: PlaylistPrivacyStatus, videoIds _: [String]) async throws -> PlaylistID {
         "PLMOCKCREATED"
     }
 
@@ -225,9 +224,9 @@ final class MockUITestYTMusicClient: YTMusicClientProtocol {
         return .unavailable
     }
 
-    func getSong(videoId: String) async throws -> Song {
+    func getSong(videoId: String) async throws -> SongDetails {
         await Self.pause()
-        return Song(id: videoId, title: "Mock Song", artists: [Artist(id: "mock-artist", name: "Mock Artist")], videoId: videoId)
+        return SongDetails(song: Song(id: videoId, title: "Mock Song", artists: [.text("Mock Artist")], videoId: videoId))
     }
 
     func getRadioQueue(videoId: String) async throws -> [Song] {
@@ -235,9 +234,9 @@ final class MockUITestYTMusicClient: YTMusicClientProtocol {
         return Fixtures.songs("Radio", seed: videoId, range: 0 ..< 25)
     }
 
-    func getMixQueue(playlistId: String, startVideoId _: String?) async throws -> RadioQueueResult {
+    func getMixQueue(playlistId: PlaylistID, startVideoId _: String?) async throws -> RadioQueueResult {
         await Self.pause()
-        return RadioQueueResult(songs: Fixtures.songs("Mix", seed: playlistId, range: 0 ..< 50), continuationToken: "mock-continuation-token")
+        return RadioQueueResult(songs: Fixtures.songs("Mix", seed: playlistId.rawValue, range: 0 ..< 50), continuationToken: "mock-continuation-token")
     }
 
     func getMixQueueContinuation(continuationToken _: String) async throws -> RadioQueueResult {
@@ -248,7 +247,7 @@ final class MockUITestYTMusicClient: YTMusicClientProtocol {
     func fetchAccountsList(allowGuestMode _: Bool) async throws -> AccountsListResponse {
         let slow = UITestConfig.environmentValue(for: UITestConfig.mockAccountLoadingDelayKey) == "true"
         await Self.pause(.milliseconds(slow ? 800 : 100))
-        return AccountsListResponse(googleEmail: "test@example.com", accounts: Fixtures.accounts())
+        return Fixtures.accountsList()
     }
 
     private static func pause(_ duration: Duration = .milliseconds(100)) async {

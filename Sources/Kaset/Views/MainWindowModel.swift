@@ -3,6 +3,15 @@ import SwiftUI
 enum MusicRoute: Hashable {
     case item(NavigationItem)
     case pinned(SidebarPinnedItem)
+
+    @MainActor
+    func available(in pins: SidebarPinnedItemsManager) -> MusicRoute {
+        if case let .pinned(item) = self, !pins.isPinned(item) {
+            .item(.home)
+        } else {
+            self
+        }
+    }
 }
 
 enum MainWindowSheet: Identifiable {
@@ -26,7 +35,10 @@ final class MainWindowModel {
     var musicRoute: MusicRoute? {
         didSet {
             if oldValue != self.musicRoute {
-                self.pinnedPath = NavigationPath()
+                self.musicPath = NavigationPath()
+                if case let .item(item) = self.musicRoute {
+                    SettingsManager.shared.lastUsedPage = item
+                }
             }
         }
     }
@@ -35,9 +47,8 @@ final class MainWindowModel {
     var sheet: MainWindowSheet?
     var isCommandBarPresented = false
     var searchFocusTrigger = false
-    var reselectGenerations: [NavigationItem: Int] = [:]
     var likedMusicPath = NavigationPath()
-    var pinnedPath = NavigationPath()
+    var musicPath = NavigationPath()
     var isStartupComplete = false
     var hasRenderedAuthenticatedContent = false
 
@@ -46,14 +57,6 @@ final class MainWindowModel {
         self.pages = MusicPages(client: services.client)
         self.youtube = YouTubeViewModelStore(client: services.youtubeClient)
         self.musicRoute = .item(SettingsManager.shared.launchNavigationItem)
-    }
-
-    var selectedItem: NavigationItem? {
-        get {
-            guard case let .item(item) = self.musicRoute else { return nil }
-            return item
-        }
-        set { self.musicRoute = newValue.map(MusicRoute.item) }
     }
 
     private var source: AppSource {
@@ -70,11 +73,9 @@ final class MainWindowModel {
             self.musicRoute = route
             return
         }
-        switch route {
-        case let .item(item):
-            self.reselect(item)
-        case .pinned:
-            self.pinnedPath = NavigationPath()
+        self.popToRoot()
+        if route == .item(.search) {
+            self.focusSearchSoon()
         }
     }
 
@@ -91,11 +92,8 @@ final class MainWindowModel {
             self.videoRoute = .search
             return
         }
-        guard self.musicRoute != .item(.search) else {
-            self.reselect(.search)
-            return
-        }
         self.musicRoute = .item(.search)
+        self.popToRoot()
         self.focusSearchSoon()
     }
 
@@ -134,10 +132,10 @@ final class MainWindowModel {
         let pages = MusicPages(client: self.services.client)
         let accounts = self.services.accounts
         pages.podcasts.configure(availabilityService: self.services.podcasts, accountId: accountId)
-        pages.library.activateAccountScope(accounts.currentAccountScopeID, isPrimary: accounts.currentAccount?.isPrimary == true)
+        pages.library.activateAccountScope(accounts.currentAccountScopeID)
         self.pages = pages
         self.likedMusicPath = NavigationPath()
-        self.pinnedPath = NavigationPath()
+        self.musicPath = NavigationPath()
     }
 
     func rebuildForLanguageChange() {
@@ -168,10 +166,11 @@ final class MainWindowModel {
         self.sheet = nil
     }
 
-    private func reselect(_ item: NavigationItem) {
-        self.reselectGenerations[item, default: 0] += 1
-        if item == .search {
-            self.focusSearchSoon()
+    private func popToRoot() {
+        if self.musicRoute == .item(.likedMusic) {
+            self.likedMusicPath = NavigationPath()
+        } else {
+            self.musicPath = NavigationPath()
         }
     }
 
@@ -184,7 +183,6 @@ final class MainWindowModel {
 }
 
 extension EnvironmentValues {
-    @Entry var sidebarNavigationReselectGenerations: Binding<[NavigationItem: Int]> = .constant([:])
     @Entry var usesLegacyMacOS15UI = false
     @Entry var libraryViewModel: LibraryViewModel?
     @Entry var onPlaylistDeleted: (() -> Void)?

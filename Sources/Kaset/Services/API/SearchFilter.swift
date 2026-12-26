@@ -41,7 +41,7 @@ enum SearchFilter: String, CaseIterable, Identifiable, Sendable {
 
     func matches(_ item: SearchResultItem) -> Bool {
         switch (self, item) {
-        case (.all, _), (.songs, .song), (.videos, .video), (.albums, .album), (.albums, .audiobook),
+        case (.all, _), (.songs, .song), (.videos, .video), (.albums, .album),
              (.artists, .artist), (.profiles, .profile), (.podcasts, .podcastShow), (.episodes, .podcastEpisode),
              (.featuredPlaylists, .playlist), (.communityPlaylists, .playlist), (.playlists, .playlist):
             true

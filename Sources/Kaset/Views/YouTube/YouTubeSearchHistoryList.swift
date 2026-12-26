@@ -3,7 +3,7 @@ import SwiftUI
 struct YouTubeSearchHistoryList: View {
     @Environment(\.themedTopFadeHeight) private var topInset
     let viewModel: YouTubeSearchViewModel
-    let selectEntry: (String) -> Void
+    let selectEntry: (YouTubeSearchQuery) -> Void
 
     private static let manageHistoryURL = URL(string: "https://myactivity.google.com/product/youtube")
 
@@ -34,7 +34,7 @@ struct YouTubeSearchHistoryList: View {
             .buttonStyle(.borderless)
             .accessibilityIdentifier(AccessibilityID.YouTubeContent.clearRecentSearches)
         }
-        ForEach(self.viewModel.visibleRecentSearches, id: \.self) { entry in
+        ForEach(self.viewModel.visibleRecentSearches, id: \.text) { entry in
             self.row(entry, systemImage: "clock.arrow.circlepath") {
                 self.viewModel.removeRecentSearch(entry)
             }
@@ -56,7 +56,7 @@ struct YouTubeSearchHistoryList: View {
             }
         }
         .padding(.top, self.viewModel.visibleRecentSearches.isEmpty ? 0 : 12)
-        ForEach(self.viewModel.visibleAccountSearchHistory, id: \.self) { entry in
+        ForEach(self.viewModel.visibleAccountSearchHistory, id: \.text) { entry in
             self.row(entry, systemImage: "magnifyingglass") {
                 Task {
                     await self.viewModel.removeAccountSearchHistoryEntry(entry)
@@ -79,7 +79,7 @@ struct YouTubeSearchHistoryList: View {
         .padding(.bottom, 4)
     }
 
-    private func row(_ entry: String, systemImage: String, remove: @escaping () -> Void) -> some View {
+    private func row(_ entry: YouTubeSearchQuery, systemImage: String, remove: @escaping () -> Void) -> some View {
         HStack(spacing: 6) {
             Button {
                 self.selectEntry(entry)
@@ -88,7 +88,7 @@ struct YouTubeSearchHistoryList: View {
                     Image(systemName: systemImage)
                         .foregroundStyle(.artworkSecondary)
                         .frame(width: 18)
-                    Text(entry)
+                    Text(entry.text)
                         .lineLimit(1)
                         .truncationMode(.tail)
                     Spacer(minLength: 0)
@@ -107,7 +107,7 @@ struct YouTubeSearchHistoryList: View {
             }
             .buttonStyle(.plain)
             .help(String(localized: "Remove from search history"))
-            .accessibilityLabel(String(localized: "Remove “\(entry)” from search history"))
+            .accessibilityLabel(String(localized: "Remove “\(entry.text)” from search history"))
         }
     }
 }

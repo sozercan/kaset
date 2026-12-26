@@ -189,7 +189,7 @@ struct NowPlayingQueueRow: View {
     private var titles: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 6) {
-                Text(self.entry.song.title)
+                Text(self.entry.song.playerTitle)
                     .font(.system(size: self.isCompact ? 12 : 13, weight: .semibold))
                     .foregroundStyle(.white)
                 if self.entry.song.isExplicit {
@@ -243,6 +243,6 @@ struct NowPlayingQueueRow: View {
     }
 
     private var artistName: String {
-        self.entry.song.artistsDisplay.isEmpty ? String(localized: "Unknown Artist") : self.entry.song.artistsDisplay
+        self.entry.song.displayArtists
     }
 }

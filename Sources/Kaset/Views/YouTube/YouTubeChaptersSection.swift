@@ -3,7 +3,7 @@ import SwiftUI
 struct YouTubeChaptersSection: View {
     let chapters: [YouTubeChapter]
     let isActiveChapter: (YouTubeChapter) -> Bool
-    let canSeekToChapter: (YouTubeChapter) -> Bool
+    let canSeek: Bool
     let seekToChapter: (YouTubeChapter) -> Void
 
     @State private var isExpanded: Bool
@@ -11,13 +11,13 @@ struct YouTubeChaptersSection: View {
     init(
         chapters: [YouTubeChapter],
         isActiveChapter: @escaping (YouTubeChapter) -> Bool,
-        canSeekToChapter: @escaping (YouTubeChapter) -> Bool,
+        canSeek: Bool,
         seekToChapter: @escaping (YouTubeChapter) -> Void,
         initiallyExpanded: Bool = true
     ) {
         self.chapters = chapters
         self.isActiveChapter = isActiveChapter
-        self.canSeekToChapter = canSeekToChapter
+        self.canSeek = canSeek
         self.seekToChapter = seekToChapter
         self._isExpanded = State(initialValue: initiallyExpanded)
     }
@@ -72,7 +72,7 @@ struct YouTubeChaptersSection: View {
                     .accessibilityLabel(
                         String(localized: "Jump to chapter: \(chapter.title)")
                     )
-                    .disabled(!self.canSeekToChapter(chapter))
+                    .disabled(!self.canSeek)
                 }
             }
             .padding(.vertical, 2)

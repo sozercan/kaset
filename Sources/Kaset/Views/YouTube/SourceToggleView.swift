@@ -67,7 +67,7 @@ struct SourceToggleView: View {
         else { return }
 
         if source == .music {
-            self.youtubePlayer.prepareForSourceSwitch()
+            self.youtubePlayer.parkForMusic()
         }
         withAnimation(self.reduceMotion ? nil : .smooth(duration: 0.3)) {
             self.settings.appSource = source

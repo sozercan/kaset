@@ -9,3 +9,17 @@ struct AccountFailure: Equatable {
         lhs.id == rhs.id
     }
 }
+
+extension AccountService {
+    var lastError: (any Error)? {
+        self.failure?.error
+    }
+
+    var lastErrorWasFetch: Bool {
+        self.failure?.isFetch ?? false
+    }
+
+    var errorSequence: UUID? {
+        self.failure?.id
+    }
+}

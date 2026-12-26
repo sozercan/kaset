@@ -3,9 +3,9 @@ import Foundation
 enum URLHandler {
     enum ParsedContent: Equatable {
         case song(videoId: String)
-        case playlist(id: String)
-        case album(id: String)
-        case artist(id: String)
+        case playlist(id: PlaylistID)
+        case album(id: AlbumID)
+        case artist(id: ChannelID)
         case youtubeVideo(videoId: String, startAt: Double? = nil)
     }
 
@@ -31,9 +31,9 @@ enum URLHandler {
             guard let url = query["url"].flatMap(URL.init(string:)), ["http", "https"].contains(url.scheme?.lowercased()) else { return nil }
             return self.parse(url)
         case "play": return query["v"].map { .song(videoId: $0) }
-        case "playlist": return query["list"].map { .playlist(id: $0) }
-        case "album": return query["id"].map { .album(id: $0) }
-        case "artist": return query["id"].map { .artist(id: $0) }
+        case "playlist": return query["list"].map { .playlist(id: PlaylistID($0)) }
+        case "album": return query["id"].map { .album(id: AlbumID($0)) }
+        case "artist": return query["id"].map { .artist(id: ChannelID($0)) }
         default: return nil
         }
     }
@@ -44,19 +44,18 @@ enum URLHandler {
             return .song(videoId: videoId)
         }
         if lowercasedPath.hasPrefix("/playlist"), let listId = query["list"] {
-            return .playlist(id: listId)
+            let albumID = AlbumID(listId)
+            return albumID.audioPlaylistID == nil ? .playlist(id: PlaylistID(listId)) : .album(id: albumID)
         }
         if let channelId = self.suffix(of: path, after: "/channel/") {
-            return .artist(id: channelId)
+            return .artist(id: ChannelID(channelId))
         }
-        guard let browseId = self.suffix(of: path, after: "/browse/") else { return nil }
-        if browseId.hasPrefix("VLPL") {
-            return .playlist(id: String(browseId.dropFirst(2)))
+        switch self.suffix(of: path, after: "/browse/").flatMap({ BrowseTarget(browseId: $0) }) {
+        case let .playlist(id): return .playlist(id: id)
+        case let .album(id): return .album(id: id)
+        case let .artist(id), let .profile(id): return .artist(id: id)
+        case .podcastShow, .podcastEpisode, nil: return nil
         }
-        if !browseId.hasPrefix("MPRE"), !browseId.hasPrefix("OLAK"), Artist.isNavigableId(browseId) {
-            return .artist(id: browseId)
-        }
-        return .album(id: browseId)
     }
 
     private static func suffix(of path: String, after prefix: String) -> String? {

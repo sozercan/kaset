@@ -34,7 +34,7 @@ enum UITestSearchFixtures {
         case "songs": self.song(json).map(SearchResultItem.song)
         case "videos": self.song(json, defaultType: .omv).map(SearchResultItem.video)
         case "albums": self.album(json).map(SearchResultItem.album)
-        case "audiobooks": self.album(json).map(SearchResultItem.audiobook)
+        case "audiobooks": self.album(json, kind: .audiobook).map(SearchResultItem.album)
         case "artists": self.artist(json, kind: .artist).map(SearchResultItem.artist)
         case "profiles": self.artist(json, kind: .profile).map(SearchResultItem.profile)
         case "playlists": self.playlist(json).map(SearchResultItem.playlist)
@@ -54,20 +54,18 @@ enum UITestSearchFixtures {
 
     private static func song(_ json: JSON, defaultType: MusicVideoType? = nil) -> Song? {
         guard let id = json["id"].string, let title = json["title"].string, let videoId = json["videoId"].string else { return nil }
-        let names = Self.artistNames(json)
-        let artists = names.enumerated().map { Artist(id: "mock-search-artist-\($0.offset)", name: $0.element) }
-        let albumArtist = Artist.inline(name: names.first ?? "Unknown", namespace: "mock-search-album")
+        let artists = Self.artistNames(json).map(Credit.text)
         let album = json["album"].object.isEmpty
             ? json["albumId"].string.flatMap { albumId in
                 json["albumTitle"].string.map {
-                    Album(id: albumId, title: $0, artists: [albumArtist], thumbnailURL: nil, year: nil, trackCount: nil)
+                    Album(id: AlbumID(albumId), title: $0, artists: Array(artists.prefix(1)), thumbnailURL: nil, year: nil, trackCount: nil)
                 }
             }
             : Self.album(json["album"])
         return Song(
             id: id,
             title: title,
-            artists: artists.isEmpty ? [Artist(id: "mock", name: "Unknown")] : artists,
+            artists: artists.isEmpty ? [.text("Unknown")] : artists,
             album: album,
             duration: json["duration"].double,
             thumbnailURL: Self.url(json["thumbnailURL"]),
@@ -79,33 +77,34 @@ enum UITestSearchFixtures {
         )
     }
 
-    private static func album(_ json: JSON) -> Album? {
+    private static func album(_ json: JSON, kind: Album.Kind? = nil) -> Album? {
         guard let id = json["id"].string, let title = json["title"].string else { return nil }
-        let artists = Self.artistNames(json).map { Artist.inline(name: $0, namespace: "mock-search-album") }
+        let artists = Self.artistNames(json).map(Credit.text)
         return Album(
-            id: id,
+            id: AlbumID(id),
             title: title,
             artists: artists,
             thumbnailURL: Self.url(json["thumbnailURL"]),
             year: json["year"].string,
-            trackCount: json["trackCount"].int
+            trackCount: json["trackCount"].int,
+            kind: kind ?? json["kind"].string.flatMap(Album.Kind.init(rawValue:))
         )
     }
 
     private static func artist(_ json: JSON, kind: ArtistProfileKind) -> Artist? {
         guard let id = json["id"].string, let name = json["name"].string ?? json["title"].string else { return nil }
-        return Artist(id: id, name: name, thumbnailURL: Self.url(json["thumbnailURL"]), subtitle: json["subtitle"].string, profileKind: kind)
+        return Artist(id: ChannelID(id), name: name, thumbnailURL: Self.url(json["thumbnailURL"]), subtitle: json["subtitle"].string, profileKind: kind)
     }
 
     private static func playlist(_ json: JSON) -> Playlist? {
         guard let id = json["id"].string, let title = json["title"].string else { return nil }
         return Playlist(
-            id: id,
+            id: PlaylistID(id),
             title: title,
             description: json["description"].string,
             thumbnailURL: Self.url(json["thumbnailURL"]),
             trackCount: json["trackCount"].int,
-            author: json["author"].string.map { Artist.inline(name: $0, namespace: "mock-search-playlist-author") },
+            author: json["author"].string.map { .text($0) },
             canDelete: json["canDelete"].bool ?? false
         )
     }

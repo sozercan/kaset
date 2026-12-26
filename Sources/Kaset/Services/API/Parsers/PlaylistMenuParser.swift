@@ -6,18 +6,18 @@ enum PlaylistMenuParser {
 
     static func parseAddToPlaylistMenu(_ json: JSON) -> AddToPlaylistMenu {
         let renderer = json.first("addToPlaylistRenderer") ?? json
-        var seen = Set<String>()
+        var seen = Set<PlaylistID>()
         let options = Self.options(renderer).filter { seen.insert($0.playlistId).inserted }
         return AddToPlaylistMenu(title: renderer["title"].displayText, options: options, canCreatePlaylist: !renderer.all("createPlaylistEndpoint").isEmpty)
     }
 
-    static func parseCreatedPlaylistId(_ json: JSON) -> String? {
+    static func parseCreatedPlaylistId(_ json: JSON) -> PlaylistID? {
         let actions = json["actions"].array
         let candidates = [json["playlistId"]]
             + actions.map { $0["addToToastAction", "item", "notificationTextRenderer", "navigationEndpoint", "browseEndpoint", "playlistId"] }
             + actions.map { $0["navigationEndpoint", "browseEndpoint", "playlistId"] }
             + [json["command", "browseEndpoint", "playlistId"], json["command", "playlistId"]]
-        return candidates.lazy.compactMap { Self.trimmedId($0.string) }.first ?? Self.playlistId(json)
+        return candidates.lazy.compactMap { Self.trimmedId($0.string).map(PlaylistID.init) }.first ?? Self.playlistId(json)
     }
 
     private static func options(_ node: JSON) -> [AddToPlaylistOption] {
@@ -26,12 +26,11 @@ enum PlaylistMenuParser {
     }
 
     private static func option(_ data: JSON) -> AddToPlaylistOption? {
-        guard let playlistId = Self.playlistId(data) else { return nil }
+        guard data.all("createPlaylistEndpoint").isEmpty, let playlistId = Self.playlistId(data) else { return nil }
         let title = Self.titleKeys.lazy.compactMap { data[$0].displayText }.first
             ?? data["flexColumns"].firstDisplayText
             ?? data["runs"].firstDisplayText
-            ?? "Unknown Playlist"
-        guard title != "Create new playlist", title != "New playlist" else { return nil }
+        guard let title else { return nil }
         let subtitle = data["subtitle"].displayText ?? data["secondaryText"].displayText
         return AddToPlaylistOption(
             playlistId: playlistId,
@@ -43,12 +42,12 @@ enum PlaylistMenuParser {
         )
     }
 
-    private static func playlistId(_ node: JSON) -> String? {
+    private static func playlistId(_ node: JSON) -> PlaylistID? {
         if let id = trimmedId(node["playlistId"].string) {
-            return id
+            return PlaylistID(id)
         }
-        if let browseId = Self.trimmedId(node["browseId"].string), browseId.hasPrefix("VL") || browseId.hasPrefix("PL") {
-            return browseId
+        if let target = Self.trimmedId(node["browseId"].string).flatMap({ BrowseTarget(browseId: $0) }), let id = target.playlist {
+            return id
         }
         return (Array(node.object.values) + node.array).lazy.compactMap(Self.playlistId).first
     }

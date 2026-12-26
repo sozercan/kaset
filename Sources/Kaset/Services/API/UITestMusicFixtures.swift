@@ -47,7 +47,7 @@ enum UITestMusicFixtures {
     private static let searchVideo = Song(
         id: "search-video-result",
         title: "Search Video",
-        artists: [Artist(id: "UCSearchVideoArtist", name: "Video Artist")],
+        artists: [.artist(Artist(id: "UCSearchVideoArtist", name: "Video Artist"))],
         thumbnailURL: nil,
         videoId: "search-video-result",
         videoAvailability: .available,
@@ -57,10 +57,11 @@ enum UITestMusicFixtures {
     private static let searchAudiobook = Album(
         id: "MPREbMockAudiobook",
         title: "Search Audiobook",
-        artists: [Artist.inline(name: "Audiobook Author", namespace: "mock-search-audiobook")],
+        artists: [.text("Audiobook Author")],
         thumbnailURL: nil,
         year: "2026",
-        trackCount: 18
+        trackCount: 18,
+        kind: .audiobook
     )
 
     static func defaultSearchResults() -> SearchResponse {
@@ -79,7 +80,7 @@ enum UITestMusicFixtures {
         items.append(contentsOf: songs.dropFirst().map(SearchResultItem.song))
         items.append(.video(Self.searchVideo))
         items.append(contentsOf: albums.dropFirst().map(SearchResultItem.album))
-        items.append(.audiobook(Self.searchAudiobook))
+        items.append(.album(Self.searchAudiobook))
         items.append(.artist(Artist(id: "artist-2", name: "Search Artist 2", thumbnailURL: nil)))
         items.append(.profile(Artist(
             id: "UCMockSearchProfile",
@@ -103,7 +104,7 @@ enum UITestMusicFixtures {
                 description: "A great playlist",
                 thumbnailURL: nil,
                 trackCount: 10 + index * 5,
-                author: Artist.inline(name: "Test User", namespace: "playlist-author")
+                author: .text("Test User")
             )
         }
     }
@@ -113,7 +114,7 @@ enum UITestMusicFixtures {
             Song(
                 id: "song-\(index)",
                 title: "Test Song \(index + 1)",
-                artists: [Artist(id: "artist-\(index % 3)", name: "Artist \(index % 3 + 1)")],
+                artists: [.text("Artist \(index % 3 + 1)")],
                 album: Album(
                     id: "album-\(index % 5)",
                     title: "Album \(index % 5 + 1)",
@@ -134,7 +135,7 @@ enum UITestMusicFixtures {
             Album(
                 id: "album-\(index)",
                 title: "Test Album \(index + 1)",
-                artists: [Artist(id: "artist-\(index)", name: "Album Artist \(index + 1)")],
+                artists: [.text("Album Artist \(index + 1)")],
                 thumbnailURL: nil,
                 year: "2024",
                 trackCount: 10 + index
@@ -147,8 +148,7 @@ enum UITestMusicFixtures {
             guard let id = section["id"].string, let title = section["title"].string else { return nil }
             let items = section["items"].array.compactMap { item -> HomeSectionItem? in
                 guard let id = item["id"].string, let title = item["title"].string, let videoId = item["videoId"].string else { return nil }
-                let artist = Artist(id: "mock-artist", name: item["artist"].string ?? "Unknown Artist")
-                return .song(Song(id: id, title: title, artists: [artist], videoId: videoId))
+                return .song(Song(id: id, title: title, artists: [.text(item["artist"].string ?? "Unknown Artist")], videoId: videoId))
             }
             return HomeSection(id: id, title: title, items: items)
         }
@@ -159,42 +159,43 @@ enum UITestMusicFixtures {
         let configured = Self.environmentArray(UITestConfig.mockPlaylistsKey).compactMap { playlist -> Playlist? in
             guard let id = playlist["id"].string, let title = playlist["title"].string else { return nil }
             return Playlist(
-                id: id,
+                id: PlaylistID(id),
                 title: title,
                 description: nil,
                 thumbnailURL: nil,
                 trackCount: playlist["trackCount"].int,
-                author: playlist["author"].string.map { Artist.inline(name: $0, namespace: "playlist-author") }
+                author: playlist["author"].string.map { .text($0) }
             )
         }
         return configured.isEmpty ? Self.defaultPlaylists() : configured
     }
 
-    static func accounts() -> [UserAccount] {
-        let configured = Self.environmentArray(UITestConfig.mockAccountsKey).compactMap { account -> UserAccount? in
-            guard let id = account["id"].string, let name = account["name"].string, let isSelected = account["isSelected"].bool else {
-                return nil
-            }
+    static func accountsList() -> AccountsListResponse {
+        let configured = Self.environmentArray(UITestConfig.mockAccountsKey)
+        let selected = configured.first { $0["isSelected"].bool == true }?["id"].string
+        let accounts = configured.compactMap { account -> UserAccount? in
+            guard let id = account["id"].string, let name = account["name"].string else { return nil }
             return UserAccount(
                 id: id,
                 name: name,
                 handle: account["handle"].string,
                 brandId: account["brandId"].string,
-                thumbnailURL: account["thumbnailURL"].string.flatMap(URL.init(string:)),
-                isSelected: isSelected
+                thumbnailURL: account["thumbnailURL"].string.flatMap(URL.init(string:))
             )
         }
-        let primary = UserAccount(id: "primary", name: "Test User", handle: "@testuser", brandId: nil, thumbnailURL: nil, isSelected: true)
-        return configured.isEmpty ? [primary] : configured
+        let primary = UserAccount(id: "primary", name: "Test User", handle: "@testuser", brandId: nil, thumbnailURL: nil)
+        return AccountsListResponse(
+            googleEmail: "test@example.com", accounts: accounts.isEmpty ? [primary] : accounts, selectedAccountID: accounts.isEmpty ? primary.id : selected
+        )
     }
 
     static func libraryAlbums() -> [Album] {
         (1 ... 4).map { ordinal in
-            let browseId = "MPREbMockLibraryAlbum\(ordinal)"
+            let browseId: AlbumID = "MPREbMockLibraryAlbum\(ordinal)"
             return Album(
                 id: browseId,
                 title: "Test Album \(ordinal)",
-                artists: [Artist(id: "UCMockLibraryAlbumArtist\(ordinal)", name: "Album Artist \(ordinal)")],
+                artists: [.artist(Artist(id: "UCMockLibraryAlbumArtist\(ordinal)", name: "Album Artist \(ordinal)"))],
                 thumbnailURL: nil,
                 year: "2024",
                 trackCount: 9 + ordinal,
@@ -203,8 +204,8 @@ enum UITestMusicFixtures {
         }
     }
 
-    static func libraryTargetId(forAlbumId albumId: String) -> String {
-        "OLAK5uy_l\(albumId.dropFirst(4))"
+    static func libraryTargetId(forAlbumId albumId: AlbumID) -> PlaylistID {
+        "OLAK5uy_l\(albumId.rawValue.dropFirst(4))"
     }
 
     static func songs(_ kind: String, seed: String, range: Range<Int>, artists: Int = 5) -> [Song] {
@@ -212,7 +213,7 @@ enum UITestMusicFixtures {
             Song(
                 id: "\(kind.lowercased())-\(seed)-\(index)",
                 title: "\(kind) Song \(index + 1)",
-                artists: [Artist(id: "\(kind.lowercased())-artist-\(index % artists)", name: "\(kind) Artist \(index % artists + 1)")],
+                artists: [.text("\(kind) Artist \(index % artists + 1)")],
                 duration: TimeInterval(180 + index * 5),
                 videoId: "\(kind.lowercased())-video-\(seed)-\(index)"
             )

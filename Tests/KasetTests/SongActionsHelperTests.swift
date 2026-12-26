@@ -18,33 +18,22 @@ struct SongActionsHelperTests {
     func addToLibraryDoesNotToggleSavedSong() async {
         let playerService = PlayerService()
         let authService = AuthService(webKitManager: MockWebKitManager())
-        authService.completeLogin(sapisid: "REDACTED")
+        authService.signIn(sapisid: "REDACTED")
         playerService.setAuthService(authService)
         playerService.setYTMusicClient(self.mockClient)
         let song = Song(
             id: "already-saved",
             title: "Already Saved",
             artists: [],
-            videoId: "already-saved",
-            libraryMembership: .saved,
-            feedbackTokens: FeedbackTokens(add: nil, remove: "mock-token")
+            videoId: "already-saved"
         )
-        self.mockClient.songResponses[song.videoId] = song
+        self.mockClient.songLibraryStates[song.videoId] = SongLibraryState(isSaved: true, tokens: FeedbackTokens(add: nil, remove: "mock-token"))
 
         await playerService.library.addToLibrary(song: song).value
         try? await Task.sleep(for: .milliseconds(25))
 
         #expect(playerService.currentTrack == nil)
         #expect(!self.mockClient.editSongLibraryStatusCalled)
-    }
-
-    @Test("canQuickPlayPlaylist rejects mood category browse IDs")
-    func canQuickPlayPlaylistRejectsMoodCategories() {
-        let playlist = TestFixtures.makePlaylist(id: "VL-test-playlist")
-        let moodCategory = TestFixtures.makePlaylist(id: "FEmusic_moods_and_genres_category_test")
-
-        #expect(SongActionsHelper.canQuickPlayPlaylist(playlist))
-        #expect(!SongActionsHelper.canQuickPlayPlaylist(moodCategory))
     }
 
     @Test("playPlaylist filters unavailable initial and continuation tracks before queueing")
@@ -55,7 +44,7 @@ struct SongActionsHelperTests {
         }
         let playable = song("playable", true)
         let playableContinuation = song("playable-continuation", true)
-        self.mockClient.playlistDetails[playlist.id] = PlaylistDetail(
+        self.mockClient.playlistDetails[playlist.id] = TrackCollectionDetail(
             playlist: playlist,
             tracks: [song("unavailable-first", false), playable],
             duration: nil
@@ -98,7 +87,7 @@ struct SongActionsHelperTests {
             artists: [],
             videoId: "continuation"
         )
-        self.mockClient.playlistDetails[playlist.id] = PlaylistDetail(
+        self.mockClient.playlistDetails[playlist.id] = TrackCollectionDetail(
             playlist: playlist,
             tracks: [initial],
             duration: nil
@@ -142,7 +131,7 @@ struct SongActionsHelperTests {
             artists: [],
             videoId: "replacement"
         )
-        self.mockClient.playlistDetails[playlist.id] = PlaylistDetail(
+        self.mockClient.playlistDetails[playlist.id] = TrackCollectionDetail(
             playlist: playlist,
             tracks: [initial],
             duration: nil

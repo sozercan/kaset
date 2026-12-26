@@ -108,9 +108,7 @@ struct YouTubeAskPanelView: View {
         if self.viewModel.presentationError != nil || self.viewModel.isBusy {
             return .close
         }
-        if !self.viewModel.requiresNewChat,
-           let suggestionID = self.viewModel.suggestions.first?.id
-        {
+        if let suggestionID = self.viewModel.suggestions.first?.id {
             return .suggestion(suggestionID)
         }
         if self.viewModel.canStartNewChat {
@@ -123,18 +121,13 @@ struct YouTubeAskPanelView: View {
         if self.viewModel.presentationError != nil || self.viewModel.activity != .idle {
             return .status
         }
-        if !self.viewModel.hasStarted,
-           !self.viewModel.requiresNewChat,
-           let suggestionID = self.viewModel.suggestions.first?.id
-        {
+        if !self.viewModel.hasStarted, let suggestionID = self.viewModel.suggestions.first?.id {
             return .suggestion(suggestionID)
         }
         if let messageID = self.viewModel.messages.last?.id {
             return .message(messageID)
         }
-        if !self.viewModel.requiresNewChat,
-           let suggestionID = self.viewModel.suggestions.first?.id
-        {
+        if let suggestionID = self.viewModel.suggestions.first?.id {
             return .suggestion(suggestionID)
         }
         if self.viewModel.canStartNewChat {

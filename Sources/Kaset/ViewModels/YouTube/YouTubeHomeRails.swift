@@ -9,7 +9,7 @@ enum YouTubeHomeRails {
     static func continueWatching(_ client: any YouTubeClientProtocol, forceRefresh: Bool) async throws -> YouTubeHomeSection? {
         let history = try await client.getFeed(.history, forceRefresh: forceRefresh).items
         let resumable = YouTubeFeedParser.unique(history.filter { video in
-            video.watchedPercent.map((1 ... 95).contains) == true && !video.isShort && !video.isLive
+            video.watchedPercent.map((1 ... 95).contains) == true && !video.isLive
         }).prefix(20)
         guard !resumable.isEmpty else { return nil }
         return YouTubeHomeSection(

@@ -23,8 +23,8 @@ final class MockYouTubeWatchPlaybackController: YouTubeWatchPlaybackControlling 
         self.log.removeAll()
     }
 
-    func prepare(webKitManager _: WebKitManager, playerService _: YouTubePlayerService, usesCookieFreeDataStore: Bool) {
-        self.cookieFreeStores.append(usesCookieFreeDataStore)
+    func prepare(webKitManager _: WebKitManager, playerService _: YouTubePlayerService, dataStore: PlaybackDataStore) {
+        self.cookieFreeStores.append(dataStore == .cookieFree)
         self.log.append("prepare")
     }
 
@@ -75,8 +75,8 @@ final class MockYouTubeWatchPlaybackController: YouTubeWatchPlaybackControlling 
         return self.replies.isEmpty ? self.options : self.replies.removeFirst()
     }
 
-    func setCaptionTrack(languageCode: String?) {
-        self.selections.append("caption:\(languageCode ?? "off")")
+    func setCaptionTrack(_ track: YouTubeCaptionTrack?) {
+        self.selections.append("caption:\(track?.id ?? "off")")
     }
 
     func setQualityLevel(_ level: String) {

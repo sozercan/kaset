@@ -6,7 +6,7 @@ struct PlaylistTrackRow<Menu: View>: View {
     let index: Int
     let isAlbum: Bool
     let subtitle: String?
-    let artists: [Artist]
+    let artists: [Credit]
     var showsArtists = true
     let allowsLikeActions: Bool
     let onPlay: () -> Void
@@ -83,7 +83,7 @@ struct PlaylistTrackRow<Menu: View>: View {
     private var titleColumn: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 6) {
-                Text(self.track.title)
+                Text(self.track.displayTitle)
                     .font(.system(size: 14))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
@@ -94,7 +94,7 @@ struct PlaylistTrackRow<Menu: View>: View {
             }
             .allowsHitTesting(false)
             if self.showsArtists, let subtitle = self.subtitle {
-                if self.artists.contains(where: \.hasNavigableId) {
+                if self.artists.linked != nil {
                     self.artistLinksView
                 } else {
                     Text(subtitle)
@@ -122,9 +122,9 @@ struct PlaylistTrackRow<Menu: View>: View {
     private var playbackAccessibilityLabel: String {
         guard let subtitle = self.subtitle?.trimmingCharacters(in: .whitespacesAndNewlines),
               !subtitle.isEmpty
-        else { return self.track.title }
+        else { return self.track.displayTitle }
 
-        return "\(self.track.title), \(subtitle)"
+        return "\(self.track.displayTitle), \(subtitle)"
     }
 
     @ViewBuilder
@@ -132,9 +132,9 @@ struct PlaylistTrackRow<Menu: View>: View {
         let artists = self.artists
         HStack(spacing: 0) {
             ForEach(Array(artists.enumerated()), id: \.offset) { index, artist in
-                if artist.hasNavigableId {
+                if let destination = artist.destination {
                     HoverUnderlineNavigationLink(
-                        value: artist,
+                        value: destination,
                         title: artist.name,
                         font: .system(size: 12)
                     )

@@ -7,7 +7,7 @@ protocol YouTubeClientProtocol: Sendable {
     func getHomeTopicFeed(continuation: String, forceRefresh: Bool) async throws -> Page<YouTubeVideo>
     func getFeed(_ feed: YouTubeBrowseFeed, forceRefresh: Bool) async throws -> Page<YouTubeVideo>
     func getFeedContinuation(continuation: String) async throws -> Page<YouTubeVideo>
-    func getShorts() async throws -> [YouTubeVideo]
+    func getShorts() async throws -> [YouTubeShort]
     func search(query: String, filter: YouTubeSearchFilter) async throws -> YouTubeSearchResponse
     func getSearchContinuation(continuation: String) async throws -> YouTubeSearchResponse
     func getWatchNext(videoId: String) async throws -> WatchNextData
@@ -22,13 +22,13 @@ protocol YouTubeClientProtocol: Sendable {
     func postCommentReply(text: String, createReplyParams: String) async throws
     func performCommentAction(_ action: String) async throws
     func getChannel(channelId: String) async throws -> YouTubeChannelDetail
-    func getPlaylist(playlistId: String) async throws -> YouTubePlaylistDetail
+    func getPlaylist(_ reference: YouTubePlaylistReference) async throws -> YouTubePlaylistDetail
     func getSubscribedChannels() async throws -> [YouTubeChannel]
     func getUserPlaylists() async throws -> [YouTubePlaylist]
     func rateVideo(videoId: String, rating: YouTubeRating) async throws
     func setSubscribed(_ subscribed: Bool, channelId: String) async throws
     func setWatchLater(_ saved: Bool, videoId: String) async throws
     func sendFeedback(token: String) async throws
-    func getSearchHistory() async throws -> [String]
+    func getSearchHistory() async throws -> [YouTubeSearchQuery]
     func removeSearchHistoryEntry(query: String) async throws
 }

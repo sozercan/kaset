@@ -132,11 +132,10 @@ struct AccountRowView: View {
             name: "John Doe",
             handle: "@johndoe",
             brandId: nil,
-            thumbnailURL: URL(string: "https://example.com/avatar.jpg"),
-            isSelected: true
+            thumbnailURL: URL(string: "https://example.com/avatar.jpg")
         ),
-        UserAccount(id: "brand123", name: "Music Channel", handle: "@musicchannel", brandId: "brand123", thumbnailURL: nil, isSelected: false),
-        UserAccount(id: "nohandle", name: "No Handle User", handle: nil, brandId: nil, thumbnailURL: nil, isSelected: false),
+        UserAccount(id: "brand123", name: "Music Channel", handle: "@musicchannel", brandId: "brand123", thumbnailURL: nil),
+        UserAccount(id: "nohandle", name: "No Handle User", handle: nil, brandId: nil, thumbnailURL: nil),
     ]
 
     VStack(spacing: 4) {

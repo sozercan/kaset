@@ -5,12 +5,15 @@ public struct AccountsListResponse: Sendable {
 
     public let accounts: [UserAccount]
 
+    public let selectedAccountID: String?
+
     public var selectedAccount: UserAccount? {
-        self.accounts.first(where: \.isSelected)
+        self.accounts.first { $0.id == self.selectedAccountID }
     }
 
-    public init(googleEmail: String?, accounts: [UserAccount]) {
+    public init(googleEmail: String?, accounts: [UserAccount], selectedAccountID: String?) {
         self.googleEmail = googleEmail
         self.accounts = accounts
+        self.selectedAccountID = selectedAccountID
     }
 }

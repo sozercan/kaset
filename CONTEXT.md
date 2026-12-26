@@ -12,9 +12,33 @@ Kaset's YouTube Music surface: songs, albums, artists, playlists, podcasts, lyri
 
 Kaset's regular YouTube surface: recommendations, search, subscriptions, Shorts, channels, playlists, Watch Later, history, comments, and video playback through `YouTubeWatchWebView`. Data fetching belongs to `YouTubeClient` and YouTube-specific parsers under `Services/API/Parsers/YouTube/`.
 
+## Playing Video
+
+The regular YouTube video the player has loaded: a video ID, plus whatever title, channel and artwork are known so far from the card, the player page or the watch page. It is not a feed card. Whether it is live is what the player reports now, not a badge seen in a listing.
+
+## Surface Host
+
+The page that holds the one extracted YouTube video: a watch page or the Shorts pager. The surface is docked on a host, parked on a watch page while Music is on screen, floating in its own window, or in full view. A video popped back in docks on the page on screen that can show it, or on a new watch page.
+
 ## Playback Arbiter
 
 The coordinator that keeps YouTube Music and regular YouTube from playing over each other. It pauses music when a YouTube video starts, pauses YouTube video when music starts, and lets media-key handling follow whichever source played most recently.
+
+## Principal
+
+Who Kaset acts as right now: nobody, a login whose channel is not known yet, a login whose channel lookup failed, or one channel. Reads may continue while the channel is unknown. Writes need a channel.
+
+## Channel
+
+One YouTube identity of a Google user: the primary channel or a brand channel. Channel IDs are only unique within one Google user, so anything stored per channel also includes the owner.
+
+## Owner
+
+The Google user behind the channels, identified by a local UUID that Kaset links to hashed credentials and email. An owner is proven only after the account list confirms the email. Favorites, sidebar pins, local YouTube searches, and saved queues belong to an owner or to the guest.
+
+## Sign-Out Reason
+
+Why there is no session: none was found, the user signed out, or the session was lost. After a lost session the user's data waits for them to sign back in. Otherwise the user is a guest.
 
 ## Library
 
@@ -35,6 +59,30 @@ The rules that merge optimistic local Library mutations with eventually-consiste
 ## Library Mutation Orchestration
 
 The workflows that apply a user-requested Library change to YouTube Music, invalidate stale Library response caches, update visible Library state optimistically, and schedule reconciliation when backend snapshots lag behind the accepted mutation.
+
+## Track Collection
+
+Something with a list of songs: a playlist, an album, or the user's uploads. Liked Music and radio are playlists with their own rules. A tile that only opens a page of shelves is a link, not a collection.
+
+## Playlist Entry
+
+One row of a playlist. The same song can be in several rows, so removing and refining act on rows.
+
+## Credit
+
+The name shown for who made something. It is plain text, a link to an artist, or a link to a podcast show. Plain text has no page to open.
+
+## Account Facts
+
+What the signed-in channel has done with a song: its like, whether it is in the Library, and the tokens to change that. They belong to the channel, never to the song.
+
+## Playing Item
+
+The one thing the music player has loaded: an entry of the queue, or a song, episode, or live stream played outside it. An item keeps its identity when it leaves the queue or returns to it.
+
+## Play
+
+One listen, from when an item starts until it ends, is restarted, or is replaced. Reloading the player or switching between audio and video does not start a new play. Scrobbles count per play.
 
 ## Queue Song Metadata
 

@@ -19,7 +19,7 @@ final class SingletonPlayerWebView: NSObject, MusicWebPlaying {
     private weak var webKitManager: WebKitManager?
     private weak var player: PlayerService?
     private weak var container: NSView?
-    private var usesCookieFreeDataStore = false
+    private var dataStore = PlaybackDataStore.shared
     private var activeLoad: MusicWebLoad?
     private var isDocumentLive = false
     private var isNavigating = false
@@ -43,17 +43,15 @@ final class SingletonPlayerWebView: NSObject, MusicWebPlaying {
 
     private func getWebView() -> WKWebView? {
         guard let player, let webKitManager else { return nil }
-        let usesCookieFreeDataStore = player.session.usesCookieFreeDataStore
-        if let webView, self.usesCookieFreeDataStore == usesCookieFreeDataStore {
+        let dataStore = player.authService?.playbackDataStore ?? .shared
+        if let webView, self.dataStore == dataStore {
             return webView
         }
         let previousContainer = self.container
         let previousMode = self.displayMode
         self.tearDown()
-        self.usesCookieFreeDataStore = usesCookieFreeDataStore
-        let configuration = webKitManager.createWebViewConfiguration(
-            websiteDataStore: usesCookieFreeDataStore ? .nonPersistent() : nil
-        )
+        self.dataStore = dataStore
+        let configuration = webKitManager.createWebViewConfiguration(websiteDataStore: dataStore.website)
         configuration.userContentController.add(self, name: Self.bridgeName)
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = self
@@ -106,8 +104,8 @@ final class SingletonPlayerWebView: NSObject, MusicWebPlaying {
         self.container = nil
     }
 
-    func rebuildForAuthDataStoreChange(usesCookieFreeDataStore: Bool) {
-        guard self.webView != nil, self.usesCookieFreeDataStore != usesCookieFreeDataStore else { return }
+    func rebuild(for dataStore: PlaybackDataStore) {
+        guard self.webView != nil, self.dataStore != dataStore else { return }
         _ = self.getWebView()
     }
 

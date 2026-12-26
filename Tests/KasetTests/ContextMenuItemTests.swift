@@ -19,8 +19,7 @@ struct ContextMenuItemTests {
             playbackProgress: 0,
             isPlayed: false
         )
-        guard case .audiobook = ContextMenuItem(SearchResultItem.audiobook(album)),
-              case .song = ContextMenuItem(SearchResultItem.video(TestFixtures.makeSong())),
+        guard case .song = ContextMenuItem(SearchResultItem.video(TestFixtures.makeSong())),
               case .artist = ContextMenuItem(SearchResultItem.profile(TestFixtures.makeArtist())),
               case .album = ContextMenuItem(HomeSectionItem.album(album)),
               case .podcastShow = ContextMenuItem(FavoriteItem.from(TestFixtures.makePodcastShow()))
@@ -28,7 +27,6 @@ struct ContextMenuItemTests {
             Issue.record("Unexpected menu item kind")
             return
         }
-        #expect(ContextMenuItem.audiobook(album).favorite?.contentId == album.id)
         #expect(ContextMenuItem.episode(episode).favorite == nil)
         #expect(ContextMenuItem.album(album).shareURL == album.shareURL)
     }

@@ -1,7 +1,7 @@
 import Foundation
 
 enum WatchNextParser {
-    static func parse(_ json: JSON) -> WatchNextData {
+    static func parse(_ json: JSON, videoId: String) -> WatchNextData {
         let results = json["contents"]["twoColumnWatchNextResults"]
         let contents = results["results"]["results"]["contents"].array
         let primary = contents.lazy.map { $0["videoPrimaryInfoRenderer"] }.first(where: \.exists) ?? .null
@@ -13,44 +13,47 @@ enum WatchNextParser {
             publishedText: YouTubeItemParser.text(primary["relativeDateText"]),
             channel: self.channel(secondary["owner"]["videoOwnerRenderer"]),
             related: YouTubeFeedParser.collect(results["secondaryResults"]).page.items,
-            chapters: self.chapters(json),
+            chapters: self.chapters(json, videoId: videoId),
             descriptionText: self.description(json["engagementPanels"]) ?? secondaryDescription,
             isSubscribed: secondary["subscribeButton"]["subscribeButtonRenderer"]["subscribed"].bool ?? false,
+            rating: self.rating(primary["videoActions"]),
             commentsContinuation: json.all("itemSectionRenderer")
                 .first { $0["sectionIdentifier"].string == "comment-item-section" }
                 .flatMap { $0.all("continuationCommand").lazy.compactMap { $0["token"].string }.first }
         )
     }
 
-    static func chapters(_ json: JSON) -> [YouTubeChapter] {
-        let videoId = json["currentVideoEndpoint"]["watchEndpoint"]["videoId"].string.flatMap { $0.isEmpty ? nil : $0 }
+    private static func rating(_ actions: JSON) -> YouTubeRating? {
+        YouTubeRating(likeStatus: actions.first("likeStatusEntity")?["likeStatus"].string)
+    }
+
+    static func chapters(_ json: JSON, videoId: String) -> [YouTubeChapter] {
         let canonical = self.deduplicated(json.all("chapterRenderer").compactMap { renderer -> YouTubeChapter? in
             guard let title = YouTubeItemParser.text(renderer["title"]), let start = renderer["timeRangeStartMillis"].int else { return nil }
             return YouTubeChapter(videoId: videoId, title: title, startTime: TimeInterval(start) / 1000, thumbnailURL: YouTubeItemParser.thumbnail(renderer["thumbnail"]))
         })
         let markers = self.deduplicated(json.all("macroMarkersListItemRenderer").compactMap { self.marker($0, videoId: videoId) })
-        guard !canonical.isEmpty else { return markers }
-        let bounds = Dictionary(markers.compactMap { marker in marker.endTime.map { (self.key(marker), $0) } }) { first, _ in first }
-        return canonical.map { chapter in
+        guard !canonical.isEmpty else { return YouTubeChapter.timeline(markers) }
+        let bounds = Dictionary(markers.compactMap { marker in marker.endTime.map { (marker.id, $0) } }) { first, _ in first }
+        return YouTubeChapter.timeline(canonical.map { chapter in
             var chapter = chapter
-            chapter.endTime = chapter.endTime ?? bounds[self.key(chapter)]
+            chapter.endTime = bounds[chapter.id]
             return chapter
-        }
+        })
     }
 
-    private static func marker(_ renderer: JSON, videoId: String?) -> YouTubeChapter? {
+    private static func marker(_ renderer: JSON, videoId: String) -> YouTubeChapter? {
         guard let title = YouTubeItemParser.text(renderer["title"]) else { return nil }
         let repeatCommand = renderer["repeatButton"].first("repeatChapterCommand") ?? .null
         let watch = renderer["onTap"]["watchEndpoint"]
-        let endpointVideoId = watch["videoId"].string
-        if let videoId, let endpointVideoId, endpointVideoId != videoId {
+        if let endpointVideoId = watch["videoId"].string, endpointVideoId != videoId {
             return nil
         }
         let timeText = YouTubeItemParser.text(renderer["timeDescription"])
         guard let start = repeatCommand["startTimeMs"].int ?? watch["startTimeSeconds"].int.map({ $0 * 1000 }) ?? timeText.flatMap(self.milliseconds)
         else { return nil }
         return YouTubeChapter(
-            videoId: endpointVideoId ?? videoId,
+            videoId: videoId,
             title: title,
             startTime: TimeInterval(start) / 1000,
             endTime: repeatCommand["endTimeMs"].int.map { TimeInterval($0) / 1000 },
@@ -66,21 +69,11 @@ enum WatchNextParser {
     }
 
     private static func deduplicated(_ chapters: [YouTubeChapter]) -> [YouTubeChapter] {
-        var result: [String: YouTubeChapter] = [:]
-        for chapter in chapters {
-            if let existing = result[self.key(chapter)] {
-                if existing.endTime == nil, chapter.endTime != nil {
-                    result[self.key(chapter)]?.endTime = chapter.endTime
-                }
-            } else {
-                result[self.key(chapter)] = chapter
-            }
-        }
-        return result.values.sorted { ($0.startTime, $0.title) < ($1.startTime, $1.title) }
-    }
-
-    private static func key(_ chapter: YouTubeChapter) -> String {
-        "\(chapter.videoId ?? "")|\(Int((chapter.startTime * 1000).rounded()))|\(chapter.title)"
+        Array(Dictionary(chapters.map { ($0.id, $0) }) { first, second in
+            var chapter = first
+            chapter.endTime = first.endTime ?? second.endTime
+            return chapter
+        }.values)
     }
 
     private static func description(_ panels: JSON) -> String? {

@@ -27,7 +27,7 @@ struct SearchResponseParserTests {
             "video-official-source-video",
             "podcast-MPSPPfixture-show",
             "episode-fixture-episode-video",
-            "playlist-VLfixture-playlist",
+            "playlist-fixture-playlist",
         ])
         #expect(response.videos.first?.title == "Official Source Video")
         #expect(!response.allItems.contains { $0.videoId == "menu-only-video" })
@@ -77,7 +77,7 @@ struct SearchResponseParserTests {
         #expect(response.continuationToken == "sanitized-next-page-token")
     }
 
-    @Test("Audiobook page types remain semantically distinct from albums")
+    @Test("Audiobook page types parse as audiobook releases")
     func audiobookPageTypeParses() {
         let endpoint: JSON = ["browseEndpoint": ["browseId": "MPREb_audiobook", "browseEndpointContextSupportedConfigs": [
             "browseEndpointContextMusicConfig": ["pageType": "MUSIC_PAGE_TYPE_AUDIOBOOK"],
@@ -90,10 +90,10 @@ struct SearchResponseParserTests {
 
         let response = SearchResponseParser.parse(data)
 
-        #expect(response.allItems.map(\.id) == ["audiobook-MPREb_audiobook"])
-        #expect(response.audiobooks.map(\.title) == ["Fixture Audiobook"])
-        #expect(response.audiobooks.map(\.artistsDisplay) == ["Fixture Narrator"])
-        #expect(response.albums.isEmpty)
+        #expect(response.allItems.map(\.id) == ["album-MPREb_audiobook"])
+        #expect(response.albums.map(\.title) == ["Fixture Audiobook"])
+        #expect(response.albums.map(\.artistsDisplay) == ["Fixture Narrator"])
+        #expect(response.albums.map(\.kind) == [.audiobook])
     }
 
     @Test("Top Result watch destinations parse from title, onTap, and thumbnail overlay")

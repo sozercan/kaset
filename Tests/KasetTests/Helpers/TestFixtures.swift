@@ -26,13 +26,13 @@ enum TestFixtures {
         id: String = "test-video-id",
         title: String = "Test Song",
         artistName: String = "Test Artist",
-        artistId: String = "UC123",
+        artistId: ChannelID = "UC123",
         duration: TimeInterval? = 180
     ) -> Song {
         Song(
             id: id,
             title: title,
-            artists: [Artist(id: artistId, name: artistName)],
+            artists: [.artist(Artist(id: artistId, name: artistName))],
             album: nil,
             duration: duration,
             thumbnailURL: URL(string: "https://example.com/thumb.jpg"),
@@ -52,16 +52,16 @@ enum TestFixtures {
     }
 
     static func makeAlbum(
-        id: String = "MPRE-test-album",
-        title: String = "Test Album",
+        id: AlbumID = "MPRE-test-album",
+        title: String? = "Test Album",
         artistName: String = "Test Artist",
         year: String? = "2024",
-        libraryTargetId: String? = nil
+        libraryTargetId: PlaylistID? = nil
     ) -> Album {
         Album(
             id: id,
             title: title,
-            artists: artistName.isEmpty ? [] : [Artist(id: "UC123", name: artistName)],
+            artists: artistName.isEmpty ? [] : [.artist(Artist(id: "UC123", name: artistName))],
             thumbnailURL: URL(string: "https://example.com/album.jpg"),
             year: year,
             trackCount: 12,
@@ -70,7 +70,7 @@ enum TestFixtures {
     }
 
     static func makeArtist(
-        id: String = "UC123",
+        id: ChannelID = "UC123",
         name: String = "Test Artist",
         profileKind: ArtistProfileKind = .unknown
     ) -> Artist {
@@ -83,9 +83,9 @@ enum TestFixtures {
     }
 
     static func makePlaylist(
-        id: String = "VL-test-playlist",
+        id: PlaylistID = "VL-test-playlist",
         title: String = "Test Playlist",
-        author: Artist? = Artist.inline(name: "Test User", namespace: "playlist-author"),
+        author: Credit? = .text("Test User"),
         canDelete: Bool = false
     ) -> Playlist {
         Playlist(
@@ -101,15 +101,13 @@ enum TestFixtures {
 
     static func makePlaylistDetail(
         playlist: Playlist? = nil,
-        trackCount: Int = 10,
-        libraryTargetId: String? = nil
-    ) -> PlaylistDetail {
+        trackCount: Int = 10
+    ) -> TrackCollectionDetail {
         let pl = playlist ?? self.makePlaylist()
-        return PlaylistDetail(
+        return TrackCollectionDetail(
             playlist: pl,
             tracks: self.makeSongs(count: trackCount),
-            duration: "\(trackCount * 3) minutes",
-            libraryTargetId: libraryTargetId
+            duration: "\(trackCount * 3) minutes"
         )
     }
 
@@ -124,10 +122,10 @@ enum TestFixtures {
     ) -> ArtistDetail {
         let a = artist ?? self.makeArtist()
         let playlists = (0 ..< playlistCount).map { index in
-            self.makePlaylist(id: "VL-artist-\(index)", title: "Artist Playlist \(index)", author: Artist.inline(name: a.name, namespace: "playlist-author"))
+            self.makePlaylist(id: "VL-artist-\(index)", title: "Artist Playlist \(index)", author: .text(a.name))
         }
         let featuredOnSectionPlaylists = (0 ..< featuredOnPlaylistCount).map { index in
-            self.makePlaylist(id: "VL-featured-\(index)", title: "Featured Playlist \(index)", author: Artist.inline(name: "Various Artists", namespace: "playlist-author"))
+            self.makePlaylist(id: "VL-featured-\(index)", title: "Featured Playlist \(index)", author: .text("Various Artists"))
         }
         let albums = (0 ..< albumCount).map { index in
             self.makeAlbum(id: "MPRE-\(index)", title: "Album \(index)")
@@ -136,7 +134,7 @@ enum TestFixtures {
             artist: a,
             description: "A test artist description",
             songs: self.makeSongs(count: songCount),
-            orderedSections: [
+            sections: [
                 albums.isEmpty ? nil : ArtistDetailSection(
                     title: "Albums",
                     content: .albums(albums)

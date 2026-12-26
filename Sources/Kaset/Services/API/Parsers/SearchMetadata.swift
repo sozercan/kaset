@@ -1,4 +1,5 @@
 import Foundation
+import MusicCatalog
 
 enum SearchMetadata {
     private static let unitSeconds: [TimeInterval: Set<String>] = [
@@ -83,7 +84,7 @@ enum SearchMetadata {
     }
 
     static func isNonArtist(_ text: String) -> Bool {
-        SearchContentKind(label: text) != nil
+        MusicItemKind(label: text) != nil
             || ParsingHelpers.parseDuration(text) != nil
             || ParsingHelpers.hasLocalizedCountUnit(text)
             || self.nonArtistPatterns.contains { text.range(of: $0, options: [.regularExpression, .caseInsensitive]) != nil }

@@ -51,8 +51,8 @@ struct SpotlightLibraryIndexerTests {
 
     private func makeLibrary(playlistIDs: [String], albumIDs: [String] = []) -> AppIntentsLibrary {
         AppIntentsLibrary(
-            playlists: playlistIDs.map { TestFixtures.makePlaylist(id: $0, title: $0) },
-            albums: albumIDs.map { TestFixtures.makeAlbum(id: $0, title: $0) }
+            playlists: playlistIDs.map { TestFixtures.makePlaylist(id: PlaylistID($0), title: $0) },
+            albums: albumIDs.map { TestFixtures.makeAlbum(id: AlbumID($0), title: $0) }
         )
     }
 
@@ -83,22 +83,6 @@ struct SpotlightLibraryIndexerTests {
         await indexer.waitForPendingUpdate()
 
         #expect(await index.replacements.count == 1)
-    }
-
-    @Test("Uploads and albums without a playable ID are not indexed")
-    func indexesOnlyPlayableItems() async {
-        let index = RecordingIndex()
-        let indexer = SpotlightLibraryIndexer(index: index, debounce: .milliseconds(10))
-
-        indexer.update(self.makeLibrary(
-            playlistIDs: [Playlist.uploadedSongsBrowseID, "PL-kept"],
-            albumIDs: ["MPREb_kept", UUID().uuidString]
-        ))
-        await indexer.waitForPendingUpdate()
-
-        let replacement = await index.replacements.first
-        #expect(replacement?.playlists == ["PL-kept"])
-        #expect(replacement?.albums == ["MPREb_kept"])
     }
 
     @Test("Signing out clears the index")
@@ -158,7 +142,7 @@ struct AppIntentsEntityTests {
         let song = Song(
             id: "song-id",
             title: "Get Lucky",
-            artists: [Artist(id: "UC1", name: "Daft Punk"), Artist(id: "UC2", name: "Pharrell Williams")],
+            artists: [.artist(Artist(id: "UC1", name: "Daft Punk")), .artist(Artist(id: "UC2", name: "Pharrell Williams"))],
             album: TestFixtures.makeAlbum(title: "Random Access Memories"),
             thumbnailURL: URL(string: "https://example.com/art.jpg"),
             videoId: "video-id"

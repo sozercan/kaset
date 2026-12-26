@@ -14,6 +14,30 @@ struct PlayReport {
 }
 
 @MainActor
+final class NativePlayReports {
+    var begin: NativePlayReporter.Begin = { _ in nil }
+    private var play: UUID?
+    private var loadToken: String?
+    private var isOpen = false
+
+    func start(_ play: UUID, for load: MusicWebLoad, tick: Duration, sample: @escaping NativePlayReporter.Sample) {
+        guard self.play != play || (!self.isOpen && self.loadToken != load.token) else { return }
+        self.play = play
+        self.loadToken = load.token
+        self.isOpen = true
+        Task { [begin = self.begin] in
+            await NativePlayReporter.run(load.videoId, tick: tick, begin: { videoID in
+                let report = await begin(videoID)
+                if report == nil, self.play == play {
+                    self.isOpen = false
+                }
+                return report
+            }, sample: sample)
+        }
+    }
+}
+
+@MainActor
 struct NativePlayReporter {
     typealias Begin = @MainActor (String) async -> PlayReport?
     typealias Sample = @MainActor () -> Double?

@@ -105,23 +105,27 @@ struct PagedViewModelTests {
         #expect(self.client.sectionsCalls.map(\.forceRefresh) == [true, false])
     }
 
-    @Test("Explore hides the Charts shelf on every page")
-    func exploreDropsCharts() async {
-        self.client.sectionResponses[.explore] = Page(items: [self.section("Charts"), self.section("New")], next: "c1")
-        self.client.sectionContinuations["c1"] = Page(items: [self.section("charts"), self.section("Moods")])
+    @Test("Explore hides the page shortcuts the sidebar already has, on every page")
+    func exploreDropsPageShortcuts() async {
+        let shortcuts = HomeSection(id: "shortcuts", title: "Featured", items: [.link(BrowseLink(title: "Charts", endpoint: BrowseEndpoint(browseId: "FEmusic_charts")))])
+        let moods = HomeSection(id: "moods", title: "Moods", items: [
+            .link(BrowseLink(title: "Chill", endpoint: BrowseEndpoint(browseId: "FEmusic_moods_and_genres_category", params: "chill"))),
+        ])
+        self.client.sectionResponses[.explore] = Page(items: [shortcuts, self.section("Charts")], next: "c1")
+        self.client.sectionContinuations["c1"] = Page(items: [shortcuts, moods])
         let viewModel = PagedViewModel(feed: .explore, client: self.client)
 
         await viewModel.load()
         await viewModel.loadMore()
 
-        #expect(viewModel.items.map(\.title) == ["New", "Moods"])
+        #expect(viewModel.items.map(\.title) == ["Charts", "Moods"])
     }
 
-    @Test("Mood category loads the category browse endpoint under its title")
-    func moodCategory() async {
+    @Test("A browse link loads its endpoint under its title")
+    func browseLink() async {
         self.client.moodCategoryResponses["chill"] = HomeResponse(sections: [self.section("Chill mix")])
-        let category = MoodCategory(browseId: "FEmusic_moods_and_genres_category", params: "chill", title: "Chill")
-        let viewModel = PagedViewModel(category: category, client: self.client)
+        let link = BrowseLink(title: "Chill", endpoint: BrowseEndpoint(browseId: "FEmusic_moods_and_genres_category", params: "chill"))
+        let viewModel = PagedViewModel(link: link, client: self.client)
 
         await viewModel.load()
 

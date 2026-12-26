@@ -31,7 +31,7 @@ struct SearchResultRow: View {
                     self.labels
                     Spacer()
                     if let song {
-                        LikeButton(song: song, isRowHovered: isHovered, allowsActions: self.authService.hasPersonalAccount)
+                        LikeButton(song: song, isRowHovered: isHovered, allowsActions: self.authService.canWrite)
                     }
                     if self.item.videoId != nil {
                         Image(systemName: "play.circle")
@@ -80,8 +80,7 @@ struct SearchResultRow: View {
         switch self.item {
         case .song: "music.note"
         case .video: "play.rectangle"
-        case .album: "square.stack"
-        case .audiobook: "books.vertical"
+        case let .album(album): album.systemImage
         case .artist: "person"
         case .profile: "person.crop.circle"
         case .playlist: "music.note.list"

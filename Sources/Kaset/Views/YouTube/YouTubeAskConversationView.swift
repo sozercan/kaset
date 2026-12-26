@@ -12,7 +12,7 @@ struct YouTubeAskConversationView: View {
 
             self.status
 
-            if !self.viewModel.suggestions.isEmpty, !self.viewModel.requiresNewChat {
+            if !self.viewModel.suggestions.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Try asking:")
                         .font(.caption)

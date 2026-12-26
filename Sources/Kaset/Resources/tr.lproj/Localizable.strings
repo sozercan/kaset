@@ -40,7 +40,6 @@
 "Apple Intelligence is ready to use" = "Apple Intelligence kullanıma hazır";
 "Apply Changes" = "Değişiklikleri Uygula";
 "Artist" = "Sanatçı";
-"Artist not found" = "Sanatçı bulunamadı";
 "Artists" = "Sanatçılar";
 "Ask AI (⌘K)" = "Yapay Zekaya Sor (⌘K)";
 "Ask anything about music..." = "Müzik hakkında istediğinizi sorun...";
@@ -358,7 +357,6 @@
 "Player Controls" = "Oynatıcı Kontrolleri";
 "Playing" = "Çalıyor";
 "Playlist" = "Çalma Listesi";
-"Playlist not found" = "Çalma listesi bulunamadı";
 "Playlists" = "Çalma Listeleri";
 "Playlists you create or save appear here." = "Oluşturduğunuz veya kaydettiğiniz oynatma listeleri burada görünür.";
 "Please check your internet connection and try again." = "Lütfen internet bağlantınızı kontrol edip tekrar deneyin.";
@@ -505,9 +503,7 @@
 "Try Again" = "Tekrar Dene";
 "Try commands like:" = "Şunun gibi komutlar deneyin:";
 "Try searching for something else" = "Başka bir şey aramayı deneyin";
-"Unable to load artist" = "Sanatçı yüklenemedi";
 "Unable to load content" = "İçerik yüklenemedi";
-"Unable to load playlist" = "Çalma listesi yüklenemedi";
 "Unavailable" = "Kullanılamıyor";
 "Undo" = "Geri Al";
 "Undo the last queue change." = "Son kuyruk değişikliğini geri al.";
@@ -762,3 +758,11 @@
 "Low" = "Düşük";
 "Normal" = "Normal";
 "High" = "Yüksek";
+"Single" = "Single";
+"EP" = "EP";
+"Unknown Song" = "Bilinmeyen Şarkı";
+"Unknown Album" = "Bilinmeyen Albüm";
+"Unknown Playlist" = "Bilinmeyen Çalma Listesi";
+"Featured" = "Öne Çıkanlar";
+"Couldn't load your liked songs" = "Beğendiğin şarkılar yüklenemedi";
+"Shuffling your liked songs" = "Beğendiğin şarkılar karışık çalınıyor";

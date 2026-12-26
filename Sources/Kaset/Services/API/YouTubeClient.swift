@@ -6,21 +6,6 @@ final class YouTubeClient: YouTubeClientProtocol {
     private let searchHistory: YouTubeSearchHistoryClient
     let ask: YouTubeAskClient
 
-    var brandIdProvider: (() -> String?)? {
-        get { self.api.brandIdProvider }
-        set { self.api.brandIdProvider = newValue }
-    }
-
-    var accountCacheIdentityProvider: (() -> String?)? {
-        get { self.api.accountCacheIdentityProvider }
-        set { self.api.accountCacheIdentityProvider = newValue }
-    }
-
-    var askAccountBindingProvider: (() -> YouTubeAskAccountBinding?)? {
-        get { self.ask.accountBindingProvider }
-        set { self.ask.accountBindingProvider = newValue }
-    }
-
     init(
         authService: AuthService,
         webKitManager: WebKitManager = .shared,
@@ -67,10 +52,10 @@ final class YouTubeClient: YouTubeClientProtocol {
         try await YouTubeFeedParser.continuation(self.api.json("browse", body: ["continuation": .string(continuation)])).page
     }
 
-    func getShorts() async throws -> [YouTubeVideo] {
+    func getShorts() async throws -> [YouTubeShort] {
         let home = try await self.getHomeBundle(forceRefresh: false)
         guard home.shorts.isEmpty else { return home.shorts }
-        var shorts: [YouTubeVideo] = []
+        var shorts: [YouTubeShort] = []
         for destination in [YouTubeDestination.news, .sports, .gaming, .learning, .live] where shorts.count < 30 {
             let body: JSON = ["browseId": .string(destination.browseId)]
             guard let json = try? await self.api.json("browse", body: body, ttl: APICache.TTL.home) else { continue }
@@ -92,13 +77,13 @@ final class YouTubeClient: YouTubeClientProtocol {
     }
 
     func getWatchNext(videoId: String) async throws -> WatchNextData {
-        try await WatchNextParser.parse(self.api.json("next", body: ["videoId": .string(videoId)]))
+        try await WatchNextParser.parse(self.api.json("next", body: ["videoId": .string(videoId)]), videoId: videoId)
     }
 
     func getWatchPage(videoId: String) async throws -> YouTubeWatchPage {
         let askBinding = self.ask.binding(videoID: videoId)
         let (data, auth) = try await self.api.fetch("next", body: ["videoId": .string(videoId)])
-        let watch = try await WatchNextParser.parse(YouTubeAPISession.decode(data))
+        let watch = try await WatchNextParser.parse(YouTubeAPISession.decode(data), videoId: videoId)
         let bootstrap = try await self.ask.bootstrap(askBinding, data: data, generation: auth.generation)
         return YouTubeWatchPage(data: watch, askBootstrap: bootstrap)
     }
@@ -141,10 +126,9 @@ final class YouTubeClient: YouTubeClientProtocol {
         return detail
     }
 
-    func getPlaylist(playlistId: String) async throws -> YouTubePlaylistDetail {
-        let id = playlistId.hasPrefix("VL") ? String(playlistId.dropFirst(2)) : playlistId
-        let json = try await self.api.json("browse", body: ["browseId": .string("VL\(id)")], ttl: APICache.TTL.playlist)
-        return YouTubeFeedParser.playlist(json, playlistId: id)
+    func getPlaylist(_ reference: YouTubePlaylistReference) async throws -> YouTubePlaylistDetail {
+        let json = try await self.api.json("browse", body: ["browseId": .string(reference.browseId)], ttl: APICache.TTL.playlist)
+        return YouTubeFeedParser.playlist(json, reference: reference)
     }
 
     func getSubscribedChannels() async throws -> [YouTubeChannel] {
@@ -168,7 +152,7 @@ final class YouTubeClient: YouTubeClientProtocol {
         let action: JSON = saved
             ? ["addedVideoId": .string(videoId), "action": "ACTION_ADD_VIDEO"]
             : ["removedVideoId": .string(videoId), "action": "ACTION_REMOVE_VIDEO_BY_VIDEO_ID"]
-        _ = try await self.api.mutate("browse/edit_playlist", body: ["playlistId": "WL", "actions": [action]])
+        _ = try await self.api.mutate("browse/edit_playlist", body: ["playlistId": .string(YouTubePlaylistReference.watchLater.playlistId), "actions": [action]])
     }
 
     func sendFeedback(token: String) async throws {
@@ -179,7 +163,7 @@ final class YouTubeClient: YouTubeClientProtocol {
         }
     }
 
-    func getSearchHistory() async throws -> [String] {
+    func getSearchHistory() async throws -> [YouTubeSearchQuery] {
         try await self.searchHistory.history()
     }
 

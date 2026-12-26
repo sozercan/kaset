@@ -13,8 +13,6 @@ public struct UserAccount: Identifiable, Equatable, Sendable, Hashable {
 
     public let thumbnailURL: URL?
 
-    public let isSelected: Bool
-
     public var isPrimary: Bool {
         self.brandId == nil
     }
@@ -23,17 +21,12 @@ public struct UserAccount: Identifiable, Equatable, Sendable, Hashable {
         self.isPrimary ? "Personal" : "Brand"
     }
 
-    var cacheIdentity: String {
-        [self.id, self.handle ?? "", self.name].joined(separator: "\u{1F}")
-    }
-
     public init(
         id: String,
         name: String,
         handle: String?,
         brandId: String?,
         thumbnailURL: URL?,
-        isSelected: Bool,
         signinURL: URL? = nil
     ) {
         self.id = id
@@ -41,7 +34,6 @@ public struct UserAccount: Identifiable, Equatable, Sendable, Hashable {
         self.handle = handle
         self.brandId = brandId
         self.thumbnailURL = thumbnailURL
-        self.isSelected = isSelected
         self.signinURL = signinURL
     }
 
@@ -50,7 +42,6 @@ public struct UserAccount: Identifiable, Equatable, Sendable, Hashable {
         handle: String?,
         brandId: String?,
         thumbnailURL: URL?,
-        isSelected: Bool,
         signinURL: URL? = nil
     ) -> UserAccount {
         let accountId = brandId ?? "primary"
@@ -60,7 +51,6 @@ public struct UserAccount: Identifiable, Equatable, Sendable, Hashable {
             handle: handle,
             brandId: brandId,
             thumbnailURL: thumbnailURL,
-            isSelected: isSelected,
             signinURL: signinURL
         )
     }

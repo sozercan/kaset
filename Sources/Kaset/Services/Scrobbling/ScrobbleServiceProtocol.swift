@@ -37,12 +37,13 @@ struct ScrobbleTrack: Codable, Identifiable, Equatable {
         self.videoId = videoId
     }
 
-    init(from song: Song, timestamp: Date) {
+    init?(song: Song, duration: TimeInterval?, timestamp: Date) {
+        guard let title = song.title, !song.artists.isEmpty else { return nil }
         self.init(
-            title: song.title,
+            title: title,
             artist: song.artistsDisplay,
             album: song.album?.title,
-            duration: song.duration,
+            duration: duration,
             timestamp: timestamp,
             videoId: song.videoId
         )

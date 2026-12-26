@@ -7,7 +7,7 @@ enum MusicFeed: Hashable, Sendable {
     case moodsAndGenres
     case newReleases
     case history
-    case moodCategory(browseId: String, params: String?)
+    case page(BrowseEndpoint)
 
     var body: JSON {
         switch self {
@@ -17,8 +17,8 @@ enum MusicFeed: Hashable, Sendable {
         case .moodsAndGenres: ["browseId": "FEmusic_moods_and_genres"]
         case .newReleases: ["browseId": "FEmusic_new_releases"]
         case .history: ["browseId": "FEmusic_history"]
-        case let .moodCategory(browseId, params):
-            params.map { ["browseId": .string(browseId), "params": .string($0)] } ?? ["browseId": .string(browseId)]
+        case let .page(endpoint):
+            endpoint.params.map { ["browseId": .string(endpoint.browseId), "params": .string($0)] } ?? ["browseId": .string(endpoint.browseId)]
         }
     }
 }

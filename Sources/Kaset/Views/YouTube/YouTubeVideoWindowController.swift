@@ -18,15 +18,12 @@ final class YouTubeVideoWindowController {
     private var window: NSWindow?
     private weak var youtubePlayerService: YouTubePlayerService?
     private var isClosing = false
-    private var isPoppingOutToFullView = false
     private var resizeGuard: YouTubeVideoWindowResizeGuard?
-    private var fullscreenIntent = YouTubeVideoWindowFullscreenIntentState()
     private var fullViewSourceFrame: NSRect?
-    private var usesTransientFullViewFrame = false
 
     func show(youtubePlayerService: YouTubePlayerService, authService: AuthService) {
         self.youtubePlayerService = youtubePlayerService
-        let title = youtubePlayerService.currentVideo?.title ?? "YouTube"
+        let title = youtubePlayerService.currentVideo?.displayTitle ?? "YouTube"
 
         if let existingWindow = self.window {
             self.isClosing = false
@@ -43,8 +40,6 @@ final class YouTubeVideoWindowController {
         let window = self.makeWindow(contentView: NSHostingView(rootView: contentView), title: title)
 
         if let sourceFrame = self.fullViewSourceFrame {
-            self.fullViewSourceFrame = nil
-            self.usesTransientFullViewFrame = true
             window.setFrame(sourceFrame, display: false)
         } else {
             self.applySavedFrame(to: window)
@@ -117,26 +112,24 @@ final class YouTubeVideoWindowController {
     }
 
     @objc private func windowDidExitFullScreen(_ notification: Notification) {
-        let returnsInline = self.fullscreenIntent.consumeReturnInlineOnExit()
-        if let window = notification.object as? NSWindow {
-            if !returnsInline {
-                self.leaveTransientFullViewFrame(window)
-            }
-            if !self.usesTransientFullViewFrame {
-                self.applyFrameAutosaveTransition(.didExitFullScreen, to: window)
-            }
-            self.applyDesiredWindowedLevel(to: window)
-        }
         self.youtubePlayerService?.windowFullscreenPhase = .windowed
-        if returnsInline {
-            self.youtubePlayerService?.requestPopIn()
+        guard self.youtubePlayerService?.surface != .fullView else {
+            self.youtubePlayerService?.popIn()
+            return
+        }
+        if let window = notification.object as? NSWindow {
+            self.applyFrameAutosaveTransition(.didExitFullScreen, to: window)
+            self.applyDesiredWindowedLevel(to: window)
         }
     }
 
     private func handleFailedFullscreenEntry(_ window: NSWindow) {
-        self.leaveTransientFullViewFrame(window)
+        if self.youtubePlayerService?.surface == .fullView {
+            self.fullViewSourceFrame = nil
+            self.applySavedFrame(to: window)
+            self.youtubePlayerService?.popOutToWindow()
+        }
         self.applyFrameAutosaveTransition(.didFailToEnterFullScreen, to: window)
-        self.fullscreenIntent.cancelReturnInlineOnExit()
         self.applyDesiredWindowedLevel(to: window)
         self.youtubePlayerService?.windowFullscreenPhase = .windowed
     }
@@ -164,12 +157,6 @@ final class YouTubeVideoWindowController {
         }
     }
 
-    private func leaveTransientFullViewFrame(_ window: NSWindow) {
-        guard self.usesTransientFullViewFrame else { return }
-        self.usesTransientFullViewFrame = false
-        self.applySavedFrame(to: window)
-    }
-
     private func applyFrameAutosaveTransition(
         _ transition: YouTubeVideoWindowFrameAutosaveState.Transition,
         to window: NSWindow
@@ -182,34 +169,27 @@ final class YouTubeVideoWindowController {
         window.setFrameAutosaveName(state.currentName)
     }
 
-    func toggleFullscreen(returnInlineOnExit: Bool = false) {
-        guard let window = self.window else { return }
-        if window.styleMask.contains(.fullScreen) {
-            self.youtubePlayerService?.windowFullscreenPhase = .exiting
-        } else {
-            self.youtubePlayerService?.windowFullscreenPhase = .entering
-            if returnInlineOnExit {
-                self.fullscreenIntent.requestReturnInlineOnExit()
-            }
+    private func toggleFullscreen(for player: YouTubePlayerService) {
+        guard let window = self.window else {
+            player.windowFullscreenPhase = .windowed
+            return
         }
+        player.windowFullscreenPhase = window.styleMask.contains(.fullScreen) ? .exiting : .entering
         window.toggleFullScreen(nil)
     }
 
     func toggleFullView(for player: YouTubePlayerService) {
-        guard !self.isPoppingOutToFullView,
-              !player.windowFullscreenPhase.isTransitioning
-        else { return }
-        if player.surfaceLocation == .inline {
-            self.fullViewSourceFrame = Self.inlineVideoScreenFrame()
-            player.popOutToWindow()
-            self.isPoppingOutToFullView = true
-            Task { @MainActor in
-                try? await Task.sleep(for: .milliseconds(250))
-                self.isPoppingOutToFullView = false
-                self.toggleFullscreen(returnInlineOnExit: true)
-            }
-        } else {
-            self.toggleFullscreen()
+        guard !player.windowFullscreenPhase.isTransitioning else { return }
+        guard case .docked = player.surface else {
+            self.toggleFullscreen(for: player)
+            return
+        }
+        self.fullViewSourceFrame = Self.inlineVideoScreenFrame()
+        player.enterFullView()
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(250))
+            guard player.surface == .fullView else { return }
+            self.toggleFullscreen(for: player)
         }
     }
 
@@ -229,7 +209,7 @@ final class YouTubeVideoWindowController {
     }
 
     private func saveFrameIfRestorable(_ window: NSWindow) {
-        guard !window.styleMask.contains(.fullScreen), !self.usesTransientFullViewFrame else { return }
+        guard !window.styleMask.contains(.fullScreen), self.fullViewSourceFrame == nil else { return }
         window.saveFrame(usingName: Self.frameAutosaveKey)
     }
 
@@ -244,16 +224,14 @@ final class YouTubeVideoWindowController {
         let service = self.youtubePlayerService
         self.performCleanup()
 
-        if service?.surfaceLocation == .floating {
+        if service?.surface.isInWindow == true {
             service?.stop()
         }
     }
 
     private func performCleanup() {
         self.youtubePlayerService?.windowFullscreenPhase = .windowed
-        self.fullscreenIntent.cancelReturnInlineOnExit()
         self.fullViewSourceFrame = nil
-        self.usesTransientFullViewFrame = false
         if let window = self.window {
             NotificationCenter.default.removeObserver(self, name: nil, object: window)
         }

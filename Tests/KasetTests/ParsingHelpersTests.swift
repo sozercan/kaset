@@ -29,8 +29,6 @@ struct ParsingHelpersTests {
         #expect(!ParsingHelpers.isYear("12345"))
         #expect(ParsingHelpers.normalizeURL("//example.com/a.jpg") == "https://example.com/a.jpg")
         #expect(ParsingHelpers.normalizeURL("https://example.com/a.jpg") == "https://example.com/a.jpg")
-        #expect(ParsingHelpers.isChartSection("Top 100 Songs"))
-        #expect(!ParsingHelpers.isChartSection("Quick picks"))
         #expect(ParsingHelpers.stableId(title: "a", components: "b") == ParsingHelpers.stableId(title: "a", components: "b"))
         #expect(ParsingHelpers.stableId(title: "a", components: "b") != ParsingHelpers.stableId(title: "a", components: "c"))
     }
@@ -52,12 +50,12 @@ struct ParsingHelpersTests {
         let song = try #require(MusicItemParser.song(responsive: row))
 
         #expect(song.title == "Billie Jean")
-        #expect(song.artists.map(\.id) == ["UC123"])
+        #expect(song.artists.map(\.linkID) == ["UC123"])
         #expect(song.album?.id == "MPRE456")
         #expect(song.duration == 295)
         #expect(song.isExplicit == true)
         #expect(song.isPlayable == false)
-        #expect(song.playlistSetVideoId == "set-direct")
+        #expect(row.playlistSetVideoId == "set-direct")
         #expect(MusicItemParser.song(responsive: Self.row([[["text": "No video"]]])) == nil)
     }
 
@@ -77,12 +75,12 @@ struct ParsingHelpersTests {
         #expect(MusicItemParser.flexArtists(linked).map(\.name) == ["311"])
 
         let library = Self.row([[["text": "T"]], [Self.link("Library Artist", "MPLAUClibrary")]])
-        #expect(MusicItemParser.flexArtists(library).map(\.id) == ["MPLAUClibrary"])
+        #expect(MusicItemParser.flexArtists(library).map(\.linkID) == ["UClibrary"])
 
         let uploaded = Self.row([[["text": "T"]], [["text": "Upload Artist"], ["text": " • "], ["text": "Upload Album"]]])
         let artists = MusicItemParser.flexArtists(uploaded)
         #expect(artists.map(\.name) == ["Upload Artist"])
-        #expect(artists.allSatisfy { !$0.hasNavigableId })
+        #expect(artists.linked == nil)
 
         let video = Self.row([[["text": "T"]], [["text": "Video"], ["text": " · "], ["text": "Fixture Creator"]]])
         #expect(MusicItemParser.flexArtists(video).map(\.name) == ["Fixture Creator"])

@@ -34,6 +34,23 @@ struct SyncedLyricsServiceTests {
         LyricsSearchInfo(title: "Song", artist: "Artist", album: nil, duration: 180, videoId: videoId)
     }
 
+    @Test("Synced lyrics are only searched once the title is known")
+    func waitsForTitle() async {
+        let previous = SettingsManager.shared.syncedLyricsEnabled
+        SettingsManager.shared.syncedLyricsEnabled = true
+        defer { SettingsManager.shared.syncedLyricsEnabled = previous }
+        let provider = Provider("LRCLib", .synced(Self.synced))
+        let service = SyncedLyricsService(providers: [provider])
+        let client = MockYTMusicClient()
+
+        await service.load(.unresolved(videoId: "video"), client: client)
+        #expect(provider.calls.isEmpty)
+
+        await service.load(TestFixtures.makeSong(id: "video"), client: client)
+        #expect(provider.calls.count == 1)
+        #expect(service.currentLyrics == .synced(Self.synced))
+    }
+
     @Test("Prefers synced lyrics, then YTMusic plain lyrics, then provider order")
     func ranking() async {
         let plainArrived = AsyncGate()

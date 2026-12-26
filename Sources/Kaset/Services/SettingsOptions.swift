@@ -12,19 +12,20 @@ extension SettingsManager {
             switch self {
             case .playlists: String(localized: "Playlists")
             case .lastUsed: String(localized: "Last Used")
-            default: self.navigationItem.displayName
+            default: self.navigationItem?.displayName ?? self.rawValue
             }
         }
 
-        var navigationItem: NavigationItem {
+        var navigationItem: NavigationItem? {
             switch self {
-            case .home, .lastUsed: .home
+            case .home: .home
             case .explore: .explore
             case .charts: .charts
             case .moodsAndGenres: .moodsAndGenres
             case .newReleases: .newReleases
             case .likedMusic: .likedMusic
             case .playlists: .library
+            case .lastUsed: nil
             }
         }
     }

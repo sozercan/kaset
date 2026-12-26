@@ -25,9 +25,8 @@ final class ExtensionsManager {
             self.extensions = loaded
             self.save(loaded.map { ext in
                 var ext = ext
-                ext.isEnabled = ext.isEnabled && ext.approvedPermissions != nil
                 if let pending = ext.pendingUpdate, store.existingFolderURL(pending.relativePath) == nil {
-                    ext.pendingUpdate = nil
+                    ext.hold(nil)
                 }
                 return ext
             })
@@ -49,7 +48,7 @@ final class ExtensionsManager {
     }
 
     func resolvedURLs() -> [(id: String, url: URL)] {
-        self.extensions.filter { $0.isEnabled && $0.approvedPermissions != nil }.compactMap { ext in self.resourceURL(for: ext).map { (ext.id, $0) } }
+        self.extensions.filter(\.isEnabled).compactMap { ext in self.resourceURL(for: ext).map { (ext.id, $0) } }
     }
 
     func permissionReview(id: String) async throws -> ExtensionPermissionReview {
@@ -70,25 +69,20 @@ final class ExtensionsManager {
                 self.revokeApproval(id: review.id)
                 throw ExtensionError.accessChanged
             }
-            try self.commit(review.id) {
-                $0.approvedPermissions = review.permissions
-                $0.isEnabled = true
-            }
+            try self.commit(review.id) { $0.approval = .approved(review.permissions, enabled: true) }
             return
         }
         let current = try await self.updatePermissionReview(id: review.id)
         guard let ext = self.installed(id: review.id), let pending = ext.pendingUpdate, pending.version == version else { throw ExtensionError.unavailable }
         guard current.permissions == review.permissions else {
-            if (try? self.commit(review.id) { $0.pendingUpdate = nil }) != nil {
+            if (try? self.commit(review.id) { $0.hold(nil) }) != nil {
                 self.store.removeFolder(pending.relativePath)
             }
             throw ExtensionError.accessChanged
         }
         try self.commit(review.id) {
-            $0.relativePath = pending.relativePath
-            $0.version = pending.version
-            $0.pendingUpdate = nil
-            $0.approvedPermissions = review.permissions
+            $0.approval = .approved(review.permissions, enabled: ext.isEnabled)
+            $0.install(pending, requesting: review.permissions)
         }
         if ext.isEnabled {
             self.updatedThisSession.insert(review.id)
@@ -96,28 +90,32 @@ final class ExtensionsManager {
     }
 
     func allowsLoading(_ permissions: ExtensionPermissions, id: String) -> Bool {
-        guard let ext = self.installed(id: id), ext.isEnabled else { return false }
-        guard ext.approvedPermissions == permissions else {
+        switch self.installed(id: id)?.approval {
+        case .approved(permissions, enabled: true):
+            return true
+        case .approved(_, enabled: true):
             self.revokeApproval(id: id)
             return false
+        case .approved, .needsReview, nil:
+            return false
         }
-        return true
     }
 
     func disableExtension(id: String) {
-        self.change(id) { $0.isEnabled = false }
+        self.change(id) { $0.setEnabled(false) }
     }
 
     @discardableResult
     func addExtension(at url: URL) async throws -> String {
         let folder = try await self.store.importFolder(at: url)
-        return try self.append(ManagedExtension(id: folder.relativePath, name: folder.name.hasPrefix("__MSG_") ? url.lastPathComponent : folder.name, relativePath: folder.relativePath))
+        let name = folder.name.hasPrefix("__MSG_") ? url.lastPathComponent : folder.name
+        return try self.append(ManagedExtension(id: folder.relativePath, name: name, source: .folder(relativePath: folder.relativePath)))
     }
 
     @discardableResult
     func addAppStoreCopy(of entry: ExtensionCatalogEntry, at url: URL) throws -> String {
         let folder = try ExtensionFolder(relativePath: "", url: url)
-        let ext = ManagedExtension(id: UUID().uuidString, name: entry.name, relativePath: "", catalogID: entry.id, version: folder.version, appStoreSource: entry.appStore)
+        let ext = ManagedExtension(id: UUID().uuidString, name: entry.name, source: .appStore(entry.appStore, catalogID: entry.id, version: folder.version))
         self.appStoreResources[entry.appStore] = .some(url)
         return try self.append(ext)
     }
@@ -125,12 +123,14 @@ final class ExtensionsManager {
     func refreshAppStoreCopies(_ found: [AppStoreExtensionSource: URL?], markingUpdates: Bool) {
         self.appStoreResources.merge(found) { $1 }
         self.save(self.extensions.map { ext in
-            guard let source = ext.appStoreSource, case let url?? = found[source], let folder = try? ExtensionFolder(relativePath: "", url: url) else { return ext }
+            guard case let .appStore(source, catalogID, _) = ext.source, case let url?? = found[source],
+                  let folder = try? ExtensionFolder(relativePath: "", url: url)
+            else { return ext }
             if markingUpdates, ext.isEnabled, ext.version != folder.version {
                 self.updatedThisSession.insert(ext.id)
             }
             var ext = ext
-            ext.version = folder.version
+            ext.source = .appStore(source, catalogID: catalogID, version: folder.version)
             return ext
         })
     }
@@ -150,7 +150,7 @@ final class ExtensionsManager {
         do {
             try self.persist(self.extensions + [ext])
         } catch {
-            self.store.removeFolder(ext.relativePath)
+            ext.folders.forEach(self.store.removeFolder)
             throw error
         }
         return ext.id
@@ -164,20 +164,23 @@ final class ExtensionsManager {
     }
 
     private func resourceURL(for ext: ManagedExtension) -> URL? {
-        guard let source = ext.appStoreSource else { return self.store.existingFolderURL(ext.relativePath) }
-        if let cached = self.appStoreResources[source] {
-            return cached
+        switch ext.source {
+        case let .folder(relativePath):
+            return self.store.existingFolderURL(relativePath)
+        case let .gitHub(_, installed, _):
+            return self.store.existingFolderURL(installed.relativePath)
+        case let .appStore(source, _, _):
+            if let cached = self.appStoreResources[source] {
+                return cached
+            }
+            let url = self.appStore.resourcesURL(for: source)
+            self.appStoreResources[source] = .some(url)
+            return url
         }
-        let url = self.appStore.resourcesURL(for: source)
-        self.appStoreResources[source] = .some(url)
-        return url
     }
 
     private func revokeApproval(id: String) {
-        self.change(id) {
-            $0.approvedPermissions = nil
-            $0.isEnabled = false
-        }
+        self.change(id) { $0.approval = .needsReview }
     }
 
     private func persist(_ list: [ManagedExtension]) throws {

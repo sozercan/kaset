@@ -40,7 +40,6 @@
 "Apple Intelligence is ready to use" = "Apple Intelligence siap digunakan";
 "Apply Changes" = "Terapkan Perubahan";
 "Artist" = "Artis";
-"Artist not found" = "Artis tidak ditemukan";
 "Artists" = "Artis";
 "Ask AI (⌘K)" = "Tanya AI (⌘K)";
 "Ask anything about music..." = "Tanya apa saja tentang musik...";
@@ -358,7 +357,6 @@
 "Player Controls" = "Kontrol Pemutar";
 "Playing" = "Memutar";
 "Playlist" = "Daftar putar";
-"Playlist not found" = "Daftar putar tidak ditemukan";
 "Playlists" = "Daftar putar";
 "Playlists you create or save appear here." = "Playlist yang Anda buat atau simpan akan muncul di sini.";
 "Please check your internet connection and try again." = "Periksa koneksi internet Anda dan coba lagi.";
@@ -505,9 +503,7 @@
 "Try Again" = "Coba Lagi";
 "Try commands like:" = "Coba perintah seperti:";
 "Try searching for something else" = "Coba cari hal lain";
-"Unable to load artist" = "Tidak dapat memuat artis";
 "Unable to load content" = "Tidak dapat memuat konten";
-"Unable to load playlist" = "Tidak dapat memuat daftar putar";
 "Unavailable" = "Tidak tersedia";
 "Undo" = "Batalkan";
 "Undo the last queue change." = "Batalkan perubahan antrean terakhir.";
@@ -762,3 +758,11 @@
 "Low" = "Rendah";
 "Normal" = "Normal";
 "High" = "Tinggi";
+"Single" = "Single";
+"EP" = "EP";
+"Unknown Song" = "Lagu Tidak Dikenal";
+"Unknown Album" = "Album Tidak Dikenal";
+"Unknown Playlist" = "Playlist Tidak Dikenal";
+"Featured" = "Unggulan";
+"Couldn't load your liked songs" = "Tidak dapat memuat lagu yang Anda sukai";
+"Shuffling your liked songs" = "Mengacak lagu yang Anda sukai";

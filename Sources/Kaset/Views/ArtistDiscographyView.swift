@@ -12,9 +12,9 @@ struct ArtistDiscographyView: View {
             ScrollView {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 16)], spacing: 20) {
                     ForEach(albums) { album in
-                        NavigationLink(value: album.detailPlaylist()) {
+                        NavigationLink(value: MusicDestination.album(album)) {
                             MediaCard(
-                                title: album.title,
+                                title: album.displayTitle,
                                 subtitle: album.year,
                                 thumbnailURL: album.thumbnailURL,
                                 placeholder: "square.stack",

@@ -20,7 +20,6 @@ struct HomeItemCellTests {
     func videoSongsRenderWide() {
         #expect(HomeItemCard.width(for: .song(Self.song())) == 160)
         #expect(HomeItemCard.width(for: .song(Self.song(musicVideoType: .atv))) == 160)
-        #expect(HomeItemCard.width(for: .song(Self.song(artists: "1.2M views"))) == 284)
         #expect(HomeItemCard.width(for: .album(Album(id: "al", title: "Album", artists: [], thumbnailURL: nil, year: nil, trackCount: nil))) == 160)
         let video = Self.song(musicVideoType: .omv)
         let urls = HomeItemArtworkLayers.thumbnailURLs(for: .song(video))
@@ -195,7 +194,7 @@ struct HomeItemCellTests {
     }
 
     private static func song(id: String = "v1", title: String = "Song", artists: String = "Artist", musicVideoType: MusicVideoType? = nil, isExplicit: Bool = false) -> Song {
-        Song(id: id, title: title, artists: [Artist(id: "a1", name: artists)], videoId: id, musicVideoType: musicVideoType, isExplicit: isExplicit)
+        Song(id: id, title: title, artists: [.text(artists)], videoId: id, musicVideoType: musicVideoType, isExplicit: isExplicit)
     }
 
     private static func card(

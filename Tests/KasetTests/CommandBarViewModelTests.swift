@@ -169,7 +169,7 @@ struct CommandBarViewModelTests {
         let player = recorder.player
         player.queue = ["Dreams|Fleetwood Mac", "Pink + White|Frank Ocean", "Night Drive|Chromatics"].map { entry in
             let parts = entry.split(separator: "|").map(String.init)
-            return Song(id: parts[0], title: parts[0], artists: [Artist(id: parts[1], name: parts[1])], videoId: parts[0])
+            return Song(id: parts[0], title: parts[0], artists: [.text(parts[1])], videoId: parts[0])
         }
         player.currentTrack = player.queue[0]
         player.state = .playing

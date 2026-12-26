@@ -31,7 +31,7 @@ struct ScrobblingCoordinatorTests {
         harness.play(seconds: 60, isPlaying: false)
         harness.seek(to: 150)
         harness.play(seconds: 40)
-        harness.player.currentTrack = nil
+        harness.player.nowPlay(nil)
         harness.coordinator.pollPlayerState()
         #expect(harness.queuedTitles.isEmpty)
     }
@@ -56,8 +56,7 @@ struct ScrobblingCoordinatorTests {
         harness.seek(to: 0)
         await harness.waitUntil { harness.service.nowPlayingTracks.count == 2 }
         harness.play(seconds: 3, isPlaying: false)
-        harness.player.currentTrack = ScrobbleHarness.song("next", duration: 200)
-        harness.player.recordPlaybackStateObservation(videoId: "next")
+        harness.player.nowPlay(ScrobbleHarness.song("next", duration: 200))
         harness.play(seconds: 3, isPlaying: false)
         try await Task.sleep(for: .milliseconds(50))
         #expect(harness.service.nowPlayingTracks.map(\.title) == ["song", "song"])
@@ -80,29 +79,49 @@ struct ScrobblingCoordinatorTests {
         }
     }
 
-    @Test("Ignores samples observed for another video")
-    func staleSamplesIgnored() throws {
+    @Test("Two plays of one song are not added together")
+    func consecutivePlaysOfOneSong() throws {
         let harness = try ScrobbleHarness()
-        harness.start(ScrobbleHarness.song("song", duration: 200))
-        harness.player.recordPlaybackStateObservation(videoId: "previous")
-        harness.play(seconds: 150)
+        for _ in 0 ..< 2 {
+            harness.start(ScrobbleHarness.song("song", duration: 300))
+            harness.play(seconds: 80)
+        }
         #expect(harness.queuedTitles.isEmpty)
+        harness.play(seconds: 70)
+        #expect(harness.queuedTitles == ["song"])
     }
 
-    @Test("Metadata change on the same video starts a new play after a fresh sample")
-    func metadataChange() async throws {
+    @Test("A corrected title does not split a play")
+    func metadataChange() throws {
         let harness = try ScrobbleHarness()
         harness.start(ScrobbleHarness.song("video", title: "First", duration: 200))
-        harness.play(seconds: 120)
-        harness.player.currentTrack = ScrobbleHarness.song("video", title: "Second", duration: 200)
-        harness.play(seconds: 5)
+        harness.play(seconds: 60)
+        harness.player.updateCurrentTrack { _ in ScrobbleHarness.song("video", title: "Second", duration: 200) }
+        harness.play(seconds: 60)
+        #expect(harness.queuedTitles == ["Second"])
+    }
+
+    @Test("Podcast episodes are not scrobbled or announced as songs")
+    func episodesAreNotSongs() async throws {
+        let harness = try ScrobbleHarness()
+        var episode = ScrobbleHarness.song("episode", duration: 200)
+        episode.musicVideoType = .podcastEpisode
+        harness.start(episode)
+        harness.play(seconds: 150)
         try await Task.sleep(for: .milliseconds(20))
-        #expect(harness.service.nowPlayingTracks.map(\.title) == ["First"])
-        harness.player.recordPlaybackStateObservation(videoId: "video")
-        harness.play(seconds: 105)
-        await harness.waitUntil { harness.service.nowPlayingTracks.count == 2 }
-        #expect(harness.queuedTitles == ["First", "Second"])
-        #expect(harness.service.nowPlayingTracks.map(\.title) == ["First", "Second"])
+        #expect(harness.queuedTitles.isEmpty)
+        #expect(harness.service.nowPlayingTracks.isEmpty)
+    }
+
+    @Test("A play waits for its title and artist and keeps the time already played")
+    func metadataArrives() throws {
+        let harness = try ScrobbleHarness()
+        harness.start(.unresolved(videoId: "video"), playerDuration: 200)
+        harness.play(seconds: 120)
+        #expect(harness.queuedTitles.isEmpty)
+        harness.player.updateCurrentTrack { _ in ScrobbleHarness.song("video", title: "Resolved", duration: 200) }
+        harness.play(seconds: 1)
+        #expect(harness.queuedTitles == ["Resolved"])
     }
 
     @Test("Flushes queued scrobbles to eligible services after the flush delay")

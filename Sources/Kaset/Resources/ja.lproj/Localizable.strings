@@ -39,7 +39,6 @@
 "Apple Intelligence is ready to use" = "Apple Intelligence を利用できます";
 "Apply Changes" = "変更を適用";
 "Artist" = "アーティスト";
-"Artist not found" = "アーティストが見つかりません";
 "Artists" = "アーティスト";
 "Ask AI (⌘K)" = "AI に質問（⌘K）";
 "Ask Gemini" = "Gemini に質問";
@@ -363,7 +362,6 @@
 "Player Controls" = "プレイヤーのコントロール";
 "Playing" = "再生中";
 "Playlist" = "プレイリスト";
-"Playlist not found" = "プレイリストが見つかりません";
 "Playlists" = "プレイリスト";
 "Playlists you create or save appear here." = "作成または保存したプレイリストがここに表示されます。";
 "Please check your internet connection and try again." = "インターネット接続を確認して、もう一度お試しください。";
@@ -517,9 +515,7 @@
 "Try asking:" = "次のように質問してみてください：";
 "Try commands like:" = "次のようなコマンドを試してください：";
 "Try searching for something else" = "別のキーワードで検索してみてください";
-"Unable to load artist" = "アーティストを読み込めません";
 "Unable to load content" = "コンテンツを読み込めません";
-"Unable to load playlist" = "プレイリストを読み込めません";
 "Unavailable" = "利用不可";
 "Unavailable while Reduce Transparency is on in System Settings" = "システム設定で「透明度を下げる」がオンの間は利用できません";
 "Undo" = "元に戻す";
@@ -760,3 +756,11 @@
 "Low" = "低音質";
 "Normal" = "標準";
 "High" = "高音質";
+"Single" = "シングル";
+"EP" = "EP";
+"Unknown Song" = "不明な曲";
+"Unknown Album" = "不明なアルバム";
+"Unknown Playlist" = "不明なプレイリスト";
+"Featured" = "注目";
+"Couldn't load your liked songs" = "高く評価した曲を読み込めませんでした";
+"Shuffling your liked songs" = "高く評価した曲をシャッフル再生しています";

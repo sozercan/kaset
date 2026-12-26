@@ -60,7 +60,7 @@ enum AskAudit {
         return bootstrap
     }
 
-    private static func panel(_ api: InnerTube, command: YouTubeAskOpaqueCommand?, credentials: Credentials?) async throws {
+    private static func panel(_ api: InnerTube, command: YouTubeAskContinuationCommand?, credentials: Credentials?) async throws {
         guard let command else { return print("   No server-issued Ask panel continuation was available.") }
         let body = try JSON(data: YouTubeAskRequestBuilder.makePanelBootstrapBody(command: command)).object
         let response = try await api.send("get_panel", body, auth: credentials)

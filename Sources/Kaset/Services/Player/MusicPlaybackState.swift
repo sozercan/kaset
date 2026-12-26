@@ -7,7 +7,6 @@ enum MusicPlaybackState: Equatable {
     case paused
     case buffering
     case ended
-    case error(String)
 
     var isPlaying: Bool {
         self == .playing

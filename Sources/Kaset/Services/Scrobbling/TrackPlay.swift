@@ -11,6 +11,7 @@ struct TrackPlay {
         case pending
         case provisional
         case regular
+        case episode
         case mix(MixTracklist)
     }
 
@@ -21,10 +22,9 @@ struct TrackPlay {
 
     static let mixMinimumDuration: TimeInterval = 600
 
-    let id = UUID()
+    let id: UUID
     var song: Song
     var history: PlaybackHistory
-    var requiredObservation: Int?
     var playerDuration: TimeInterval?
     var detection = Detection.idle
     var enqueued: Set<String> = []
@@ -51,32 +51,30 @@ struct TrackPlay {
         return (self.playerDuration ?? 0) > Self.mixMinimumDuration || self.graceElapsed
     }
 
-    func matches(_ track: Song) -> Bool {
-        track.videoId == self.song.videoId
-            && track.title == self.song.title
-            && track.artistsDisplay == self.song.artistsDisplay
+    var wholeItem: Kind {
+        self.song.isEpisode ? .episode : .regular
     }
 
     func kind(hasParser: Bool, finalizing: Bool) -> Kind {
-        guard hasParser else { return .regular }
+        guard hasParser else { return self.wholeItem }
         if let songDuration, songDuration <= Self.mixMinimumDuration {
-            return .regular
+            return self.wholeItem
         }
         guard case let .parsed(result) = self.detection else { return .pending }
-        guard let tracklist = result else { return .regular }
+        guard let tracklist = result else { return self.wholeItem }
         let provesMix = (tracklist.knownDurationLowerBound ?? 0) > Self.mixMinimumDuration
         if self.songDuration != nil || (self.playerDuration ?? 0) > Self.mixMinimumDuration || provesMix {
             return .mix(tracklist)
         }
         if finalizing {
-            return self.playerDuration == nil ? .mix(tracklist) : .regular
+            return self.playerDuration == nil ? .mix(tracklist) : self.wholeItem
         }
-        return self.graceElapsed ? .provisional : .pending
+        return self.graceElapsed && !self.song.isEpisode ? .provisional : .pending
     }
 
     func scrobbles(for kind: Kind, thresholds: ScrobbleThresholds) -> [String: ScrobbleTrack] {
         switch kind {
-        case .pending, .provisional:
+        case .pending, .provisional, .episode:
             return [:]
         case .regular:
             let plays = self.history.plays(duration: self.videoDuration, thresholds: thresholds)
@@ -84,7 +82,7 @@ struct TrackPlay {
             for (index, play) in plays.enumerated()
                 where thresholds.isMet(playTime: play.playTime, duration: self.videoDuration)
             {
-                result["track-\(index)@\(play.start.timeIntervalSince1970)"] = self.scrobble(at: play.start)
+                result["track-\(index)@\(play.start.timeIntervalSince1970)"] = ScrobbleTrack(song: self.song, duration: self.videoDuration, timestamp: play.start)
             }
             return result
         case let .mix(tracklist):
@@ -100,18 +98,19 @@ struct TrackPlay {
 
     func announcement(for kind: Kind, progress: TimeInterval, thresholds: ScrobbleThresholds) -> Announcement? {
         switch kind {
-        case .pending:
+        case .pending, .episode:
             return nil
         case .provisional, .regular:
             let plays = self.history.plays(duration: self.videoDuration, thresholds: thresholds)
             let start = plays.last?.start ?? self.history.startedAt
-            return Announcement(key: "track-\(plays.count)", track: ScrobbleTrack(from: self.song, timestamp: start))
+            return ScrobbleTrack(song: self.song, duration: self.songDuration, timestamp: start)
+                .map { Announcement(key: "track-\(plays.count)", track: $0) }
         case let .mix(tracklist):
             guard let entry = tracklist.entry(at: progress),
                   let credits = self.mixCredits(tracklist, thresholds: thresholds).first(where: { $0.entry.id == entry.id })
             else { return nil }
             let start = credits.current?.start ?? Date()
-            return Announcement(key: "\(entry.id)-\(credits.replayCount)", track: self.scrobble(credits, at: start))
+            return self.scrobble(credits, at: start).map { Announcement(key: "\(entry.id)-\(credits.replayCount)", track: $0) }
         }
     }
 
@@ -126,21 +125,11 @@ struct TrackPlay {
         )
     }
 
-    private func scrobble(at start: Date) -> ScrobbleTrack {
-        ScrobbleTrack(
-            title: self.song.title,
-            artist: self.song.artistsDisplay,
-            album: self.song.album?.title,
-            duration: self.videoDuration,
-            timestamp: start,
-            videoId: self.song.videoId
-        )
-    }
-
-    private func scrobble(_ credits: MixCredits, at start: Date) -> ScrobbleTrack {
-        ScrobbleTrack(
+    private func scrobble(_ credits: MixCredits, at start: Date) -> ScrobbleTrack? {
+        guard let artist = credits.entry.artist ?? self.song.artistsDisplay.nonEmpty else { return nil }
+        return ScrobbleTrack(
             title: credits.entry.title,
-            artist: credits.entry.artist ?? self.song.artistsDisplay,
+            artist: artist,
             duration: credits.duration,
             timestamp: start,
             videoId: self.song.videoId

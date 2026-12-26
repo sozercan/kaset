@@ -31,8 +31,7 @@ struct ExtensionStore {
     }
 
     func folderURL(_ relativePath: String) -> URL? {
-        guard !relativePath.isEmpty else { return nil }
-        return self.directory?.appendingPathComponent(relativePath, isDirectory: true)
+        self.directory?.appendingPathComponent(relativePath, isDirectory: true)
     }
 
     func existingFolderURL(_ relativePath: String) -> URL? {

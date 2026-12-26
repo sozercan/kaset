@@ -58,7 +58,7 @@ final class NowPlayingManager {
         switch state {
         case .playing: return .stateOnly(.playing)
         case .buffering, .loading: return .handsOff
-        case .idle, .paused, .ended, .error: return hasTrack ? .stateOnly(.paused) : .release
+        case .idle, .paused, .ended: return hasTrack ? .stateOnly(.paused) : .release
         }
     }
 
@@ -104,7 +104,7 @@ final class NowPlayingManager {
     }
 
     static func hasTransportTarget(player: PlayerService, routesToYouTubeVideo: Bool) -> Bool {
-        routesToYouTubeVideo || !player.hasNoLoadedMusicPlayback || !player.queueEntries.isEmpty
+        routesToYouTubeVideo || player.nowPlaying != nil || !player.queueEntries.isEmpty
     }
 
     func configure(playerService: PlayerService) {
@@ -148,13 +148,13 @@ final class NowPlayingManager {
     private var activeVideoClaim: ActiveVideoClaim? {
         guard self.routesToVideo, let youtube = self.youtubePlayerService, let video = youtube.currentVideo else { return nil }
         let state: NativeClaimPlaybackState = youtube.isPlaying || youtube.isPlaybackLoading ? .playing : .paused
-        return ActiveVideoClaim(title: video.title, artist: video.channelName ?? "", playbackState: state)
+        return ActiveVideoClaim(title: video.displayTitle, artist: video.channelName ?? "", playbackState: state)
     }
 
     static func desiredClaim(for player: PlayerService, activeVideo: ActiveVideoClaim?, artwork: NSImage? = nil) -> NowPlayingClaim {
         if activeVideo == nil, player.nativeAudio != nil, let track = player.currentTrack {
             let timeline = NowPlayingTimeline(duration: player.duration, elapsed: player.progress, rate: player.isPlaying ? 1 : 0)
-            return .claim(title: track.title, artist: track.artistsDisplay, playbackState: player.binding.wantsPlayback ? .playing : .paused, timeline: timeline, artwork: artwork)
+            return .claim(title: track.playerTitle, artist: track.artistsDisplay, playbackState: player.binding.wantsPlayback ? .playing : .paused, timeline: timeline, artwork: artwork)
         }
         return Self.desiredClaim(state: player.state, hasTrack: player.currentTrack != nil, activeVideo: activeVideo)
     }
@@ -257,7 +257,7 @@ final class NowPlayingManager {
     }
 
     private static func skip(_ interval: TimeInterval, _ direction: RemoteMusicCommandDirection, player: PlayerService) async {
-        guard interval.isFinite, !player.isShowingAd, !player.hasNoLoadedMusicPlayback || !player.queueEntries.isEmpty else { return }
+        guard interval.isFinite, !player.isShowingAd, player.nowPlaying != nil || !player.queueEntries.isEmpty else { return }
         await player.seek(to: max(0, player.progress + (direction == .forward ? interval : -interval)))
     }
 

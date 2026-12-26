@@ -3,74 +3,39 @@ import SwiftUI
 struct LibraryView: View {
     @State private var viewModel: LibraryViewModel
     @Environment(PlayerService.self) private var playerService
-    @Environment(\.usesLegacyMacOS15UI) private var usesLegacyMacOS15UI
+    @Environment(AuthService.self) private var authService
     @State private var networkMonitor = NetworkMonitor.shared
 
-    @State private var navigationPath = NavigationPath()
+    @Binding var path: NavigationPath
     @State private var selectedFilter: LibraryFilter = .all
 
     private let libraryItemSize: CGFloat = 160
     private let libraryItemSpacing: CGFloat = 18
     private let libraryItemCardHeight: CGFloat = 222
 
-    init(viewModel: LibraryViewModel) {
+    init(viewModel: LibraryViewModel, path: Binding<NavigationPath>) {
+        self._path = path
         _viewModel = State(initialValue: viewModel)
     }
 
     var body: some View {
-        NavigationStack(path: self.$navigationPath) {
+        MusicRootStack(title: "Library", client: self.viewModel.client, path: self.$path) { _ in
             self.rootContent
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .deepColorText()
-                .localizedNavigationTitle("Library")
-                .swipeBackNavigationDestination(for: Playlist.self) { playlist in
-                    self.playlistDestination(playlist)
-                        .environment(\.libraryViewModel, self.viewModel)
-                }
-                .swipeBackNavigationDestination(for: Artist.self) { artist in
-                    ArtistDetailView(
-                        artist: artist,
-                        viewModel: ArtistDetailViewModel(
-                            artist: artist,
-                            client: self.viewModel.client,
-                            libraryViewModel: self.viewModel
-                        )
-                    )
-                }
-                .swipeBackNavigationDestination(for: TopSongsDestination.self) { destination in
-                    TopSongsView(
-                        viewModel: PagedViewModel(
-                            topSongs: destination,
-                            client: self.viewModel.client
-                        )
-                    )
-                }
-                .swipeBackNavigationDestination(for: PodcastShow.self) { show in
-                    PodcastShowView(show: show, client: self.viewModel.client)
-                }
-                .playerBarMusicNavigation(path: self.$navigationPath)
         }
-        .playerBarMusicNavigation(path: self.$navigationPath)
         .environment(\.libraryViewModel, self.viewModel)
-        .playerBarSafeArea {
-            PlayerBar()
-                .playerBarMusicNavigation(path: self.$navigationPath)
-        }
         .task {
             if self.viewModel.loadingState == .idle {
                 await self.viewModel.load()
             }
             await self.viewModel.reloadIfNeededOnActivation()
         }
-        .task(id: "\(self.navigationPath.count)-\(self.viewModel.needsReloadOnActivation)") {
-            guard self.navigationPath.isEmpty else { return }
+        .task(id: "\(self.path.count)-\(self.viewModel.needsReloadOnActivation)") {
+            guard self.path.isEmpty else { return }
             await self.viewModel.reloadIfNeededOnActivation()
         }
         .refreshable {
             await self.viewModel.refresh()
         }
-        .popsNavigationStackOnSidebarReselect(path: self.$navigationPath, for: .library)
-        .navigationSwipeBack(path: self.$navigationPath)
     }
 
     @ViewBuilder
@@ -93,16 +58,6 @@ struct LibraryView: View {
                     Task { await self.viewModel.refresh() }
                 }
             }
-        }
-    }
-
-    @ViewBuilder
-    private func playlistDestination(_ playlist: Playlist) -> some View {
-        let detailViewModel = PlaylistDetailViewModel(playlist: playlist, client: self.viewModel.client)
-        if !self.usesLegacyMacOS15UI, #available(macOS 26.0, *) {
-            PlaylistDetailView(playlist: playlist, viewModel: detailViewModel)
-        } else {
-            SimplePlaylistDetailView(playlist: playlist, viewModel: detailViewModel)
         }
     }
 
@@ -150,7 +105,7 @@ struct LibraryView: View {
     }
 
     private var filteredItems: [LibraryItem] {
-        let uploads = self.viewModel.uploadedSongsPlaylist.map { [LibraryItem.uploadedSongs($0)] } ?? []
+        let uploads = self.viewModel.uploadedSongs.map { [LibraryItem.uploadedSongs($0)] } ?? []
         let playlists = self.viewModel.playlists.map(LibraryItem.playlist)
         let albums = self.viewModel.albums.map(LibraryItem.album)
         let artists = self.viewModel.artists.map(LibraryItem.artist)
@@ -203,7 +158,7 @@ struct LibraryView: View {
         }
         let shape = isArtist ? AnyShape(Circle()) : AnyShape(.rect(cornerRadius: 8))
         return Button {
-            self.navigationPath.append(item.navigationValue)
+            self.path.append(item.destination)
         } label: {
             VStack(alignment: isArtist ? .center : .leading, spacing: 8) {
                 CachedAsyncImage(url: item.thumbnailURL) { image in
@@ -240,9 +195,9 @@ struct LibraryView: View {
     @ViewBuilder
     private func cardMenu(_ item: LibraryItem) -> some View {
         if let menuItem = item.menuItem {
-            ItemContextMenu(item: menuItem, client: self.viewModel.client, navigate: { self.navigationPath.append($0) })
+            ItemContextMenu(item: menuItem, client: self.viewModel.client, navigate: { self.path.append($0) })
         }
-        if case let .playlist(playlist) = item, playlist.canDelete {
+        if case let .playlist(playlist) = item, playlist.canDelete, self.authService.canWrite {
             Divider()
             Button(role: .destructive) {
                 SongActionsHelper.confirmDeletePlaylist(playlist, client: self.viewModel.client, playerService: self.playerService)
@@ -256,7 +211,8 @@ struct LibraryView: View {
 #Preview {
     let authService = AuthService()
     let client = YTMusicClient(authService: authService, webKitManager: .shared)
-    LibraryView(viewModel: LibraryViewModel(client: client))
+    LibraryView(viewModel: LibraryViewModel(client: client), path: .constant(NavigationPath()))
         .environment(PlayerService())
+        .environment(authService)
         .environment(FavoritesManager.shared)
 }

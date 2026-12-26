@@ -45,11 +45,11 @@ final class ScriptCommandsTests {
     @Test("Player info reports state, the current track, and each repeat mode")
     func playerInfo() async throws {
         let player = await self.player()
-        player.currentTrack = Song(
-            id: "test-id", title: "Test Song", artists: [Artist(id: "artist-1", name: "Test Artist")],
+        player.nowPlay(Song(
+            id: "test-id", title: "Test Song", artists: [.text("Test Artist")],
             album: Album(id: "album-1", title: "Test Album", artists: [], thumbnailURL: nil, year: nil, trackCount: nil),
             duration: 180, thumbnailURL: nil, videoId: "test-video-id"
-        )
+        ))
         let info = try self.json(GetPlayerInfoCommand())
         #expect(["isPlaying", "isPaused", "volume", "shuffling", "repeating", "muted", "likeStatus"].allSatisfy { info[$0].exists })
         #expect(info["currentTrack", "name"].string == "Test Song" && info["currentTrack", "artist"].string == "Test Artist")
@@ -87,7 +87,7 @@ final class ScriptCommandsTests {
         let player = await self.player()
         #expect(try self.json(GetPlayQueueCommand())["tracks"].array.isEmpty)
         await player.playQueue([
-            Song(id: "song-1", title: "Song 1", artists: [Artist(id: "art-1", name: "Artist 1")],
+            Song(id: "song-1", title: "Song 1", artists: [.text("Artist 1")],
                  album: Album(id: "alb-1", title: "Album 1", artists: [], thumbnailURL: nil, year: nil, trackCount: nil),
                  duration: 120, thumbnailURL: URL(string: "https://example.com/song1.jpg"), videoId: "vid-1"),
             Song(id: "mv", title: "Song 2", artists: [], videoId: "mv", audioTrackVideoId: "atv"),
@@ -106,14 +106,11 @@ final class ScriptCommandsTests {
 
     @Test("Album playback paths report the audio recording ID", arguments: [false, true])
     func albumAudioVideoID(usesDetailView: Bool) async throws {
-        let album = Album(id: "MPREb_J7wVS5GlYZK", title: "BORN PINK", artists: [Artist(id: "artist", name: "BLACKPINK")], thumbnailURL: nil, year: "2022", trackCount: 1)
+        let album = Album(id: "MPREb_J7wVS5GlYZK", title: "BORN PINK", artists: [.text("BLACKPINK")], thumbnailURL: nil, year: "2022", trackCount: 1)
         let row = Song(id: "gQlMMD8auMs", title: "Pink Venom", artists: [], videoId: "gQlMMD8auMs", musicVideoType: .omv, audioTrackVideoId: "qCDPprTDkJE")
         var queued = QueueSongMetadata.albumSongs([row], album: album, purpose: .playback(trackCount: 1))
         if usesDetailView {
-            guard #available(macOS 26.0, *) else { return }
-            let playlist = TestFixtures.makePlaylist(id: album.id, title: album.title)
-            let view = PlaylistDetailView(playlist: playlist, viewModel: PlaylistDetailViewModel(playlist: playlist, client: MockYTMusicClient()))
-            queued = view.playableTracks([row], fallbackArtist: nil, fallbackAlbum: album)
+            queued = QueueSongMetadata.playableSongs([row], in: .album(album))
         }
         let player = await self.player()
         await player.playQueue(queued, startingAt: 0)
@@ -160,7 +157,7 @@ final class ScriptCommandsTests {
         let player = await self.player(["old"])
         self.run(PlayVideosCommand(), [" v1", "v2", "v3\n"] as NSArray, ["startingAt": 2 as NSNumber])
         #expect(await self.waitUntil { player.queue.map(\.videoId) == ["v1", "v2", "v3"] && player.currentTrack?.videoId == "v2" })
-        #expect(player.currentIndex == 1 && player.queue.allSatisfy { $0.id == $0.videoId && $0.title == "Loading..." })
+        #expect(player.currentIndex == 1 && player.queue.allSatisfy { $0.id == $0.videoId && $0.title == nil })
 
         self.run(PlayVideosCommand(), "solo" as NSString)
         #expect(await self.waitUntil { player.queue.map(\.videoId) == ["solo"] && player.currentTrack?.videoId == "solo" })
@@ -216,7 +213,7 @@ final class ScriptCommandsTests {
         self.run(AddToQueueCommand(), ["v1", "v2"] as NSArray, ["next": true as NSNumber])
         self.run(AddToQueueCommand(), ["v3"] as NSArray)
         #expect(player.queue.map(\.videoId) == ["a", "b", "v1", "v2", "c", "v3"])
-        #expect(player.currentIndex == 1 && player.currentTrack?.videoId == "b" && player.queue.last?.title == "Loading...")
+        #expect(player.currentIndex == 1 && player.currentTrack?.videoId == "b" && player.queue.last?.videoId != "b" && player.queue.last?.title == nil)
     }
 
     @Test("Add to queue on an idle queue does not start playback, and play starts it at the first video")
@@ -332,7 +329,7 @@ extension ScriptCommandsTests {
     private func youtubePlayer() -> YouTubePlayerService {
         let service = YouTubePlayerService(playbackController: MockYouTubeWatchPlaybackController(), shouldPopOutOnNavigateAway: { false })
         YouTubePlayerService.shared = service
-        service.play(video: MockYouTubeClient.makeVideo(videoId: "content", title: "Content"))
+        service.play(video: .init(MockYouTubeClient.makeVideo(videoId: "content", title: "Content")))
         return service
     }
 }

@@ -280,7 +280,7 @@ struct DeepColorServiceTests {
 
     @Test("YouTube uses the supplied thumbnail first and can color direct video links")
     func videoArtwork() throws {
-        var video = YouTubeVideo(videoId: "example", title: "Example")
+        var video = YouTubePlayingVideo(videoId: "example")
         let fallback = try #require(URL(string: "https://i.ytimg.com/vi/example/mqdefault.jpg"))
         #expect(video.colorArtwork == [fallback])
         video.thumbnailURL = Self.first
@@ -289,7 +289,7 @@ struct DeepColorServiceTests {
 
     @Test("Playlists try the cover once and fall back to a thumbnail derived from the video ID")
     func playlistArtwork() throws {
-        var playlist = YouTubePlaylist(playlistId: "playlist", title: "Playlist")
+        var playlist = YouTubePlaylist(source: .playlist(.list(id: "playlist")), title: "Playlist")
         var video = YouTubeVideo(videoId: "example", title: "Example")
         let fallback = try #require(URL(string: "https://i.ytimg.com/vi/example/mqdefault.jpg"))
         #expect(YouTubePlaylistDetail(playlist: playlist, videos: [video]).colorArtwork == [fallback])

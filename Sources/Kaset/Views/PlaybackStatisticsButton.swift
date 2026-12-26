@@ -58,8 +58,8 @@ struct PlaybackDetails: View {
                         self.row("Track Transitions", String(localized: next.transition.style.label))
                     }
                 }
-            } else {
-                self.row("Why WebKit?", String(localized: .init(self.reason)))
+            } else if case let .web(reason) = self.player.binding.load?.route {
+                self.row("Why WebKit?", String(localized: .init(self.name(of: reason))))
             }
         }
         .multilineTextAlignment(.trailing)
@@ -68,9 +68,8 @@ struct PlaybackDetails: View {
         .frame(width: 320)
     }
 
-    private var reason: String {
-        let reason = self.player.binding.load?.webReason ?? self.player.requiredWebPlayback ?? .preferences
-        return reason == .preferences && EqualizerService.shared.settings.isEnabled ? "Equalizer" : reason.rawValue
+    private func name(of reason: WebPlaybackReason) -> String {
+        reason == .preferences && EqualizerService.shared.settings.isEnabled ? "Equalizer" : reason.rawValue
     }
 
     private func row(_ title: String.LocalizationValue, _ value: String) -> some View {

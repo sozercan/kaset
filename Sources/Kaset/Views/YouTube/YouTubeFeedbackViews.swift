@@ -7,7 +7,7 @@ struct YouTubeFeedbackContextMenu: ViewModifier {
     let send: (YouTubeFeedbackAction) -> Void
 
     func body(content: Content) -> some View {
-        if self.video.feedbackActions.isEmpty || !self.authService.hasPersonalAccount {
+        if self.video.feedbackActions.isEmpty || !self.authService.canWrite {
             content
         } else {
             content.contextMenu {

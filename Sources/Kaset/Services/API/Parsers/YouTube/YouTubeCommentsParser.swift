@@ -88,7 +88,8 @@ enum YouTubeCommentsParser {
             text: text,
             publishedText: properties["publishedTime"].string,
             likeCountText: payload["toolbar"]["likeCountNotliked"].string,
-            authorChannelId: author["channelId"].string
+            authorChannelId: author["channelId"].string,
+            isMine: author["isCurrentUser"].bool == true
         )
     }
 

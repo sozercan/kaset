@@ -44,22 +44,6 @@ struct YouTubeVideoWindowLevelPolicyTests {
         #expect(!YouTubeVideoWindowFullscreenPhase.settled(isFullScreen: true).isTransitioning)
     }
 
-    @Test("Float on Top controls require a windowed floating surface")
-    func controlAvailability() {
-        #expect(YouTubeVideoWindowLevelPolicy.canToggleFloatOnTop(
-            isFloating: true,
-            isFullscreenOrTransitioning: false
-        ))
-        #expect(!YouTubeVideoWindowLevelPolicy.canToggleFloatOnTop(
-            isFloating: false,
-            isFullscreenOrTransitioning: false
-        ))
-        #expect(!YouTubeVideoWindowLevelPolicy.canToggleFloatOnTop(
-            isFloating: true,
-            isFullscreenOrTransitioning: true
-        ))
-    }
-
     @Test("Collection behavior preserves normal-window Mission Control and cycling behavior")
     func collectionBehaviorPreservesNormalWindowParticipation() {
         let behavior = YouTubeVideoWindowLevelPolicy.collectionBehavior(preserving: [

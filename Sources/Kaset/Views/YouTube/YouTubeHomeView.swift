@@ -87,7 +87,7 @@ struct YouTubeHomeView: View {
                 .font(.title2)
                 .fontWeight(.bold)
         } itemContent: { video in
-            NavigationLink(value: YouTubeRoute.watch(video)) {
+            NavigationLink(value: YouTubeRoute.watch(.init(video))) {
                 VideoCard(video: video)
                     .frame(width: 284)
             }
@@ -109,7 +109,7 @@ struct YouTubeHomeView: View {
 
             LazyVGrid(columns: YouTubeVideoGrid.columns, spacing: 20) {
                 ForEach(self.viewModel.videos) { video in
-                    NavigationLink(value: YouTubeRoute.watch(video)) {
+                    NavigationLink(value: YouTubeRoute.watch(.init(video))) {
                         VideoCard(video: video)
                     }
                     .buttonStyle(.interactiveCard)

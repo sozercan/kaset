@@ -74,16 +74,44 @@ struct YouTubeAskViewModelTests {
 
         try viewModel.selectSuggestion(id: #require(viewModel.suggestions.first?.id))
         await Self.settle(viewModel)
-        #expect(viewModel.requiresNewChat)
+        #expect(viewModel.messages.map(\.text) == ["Summarize"])
+        #expect(viewModel.canStartNewChat)
         #expect(viewModel.presentationError != nil)
         #expect(viewModel.suggestions.isEmpty)
 
         self.client.watchPages = [YouTubeWatchPage(data: .empty, askBootstrap: YouTubeAskFixtures.bootstrap(["Fresh"]))]
         viewModel.startNewChat()
         await Self.settle(viewModel)
-        #expect(!viewModel.requiresNewChat)
+        #expect(viewModel.messages.isEmpty)
+        #expect(!viewModel.canStartNewChat)
         #expect(viewModel.suggestions.map(\.text) == ["Fresh"])
         #expect(viewModel.accessibilityAnnouncement?.kind == .newChatReady)
+    }
+
+    @Test("A new chat that cannot be prepared keeps the current one, unless the session behind it is gone")
+    func failedNewChat() async throws {
+        let viewModel = await self.expanded(freeText: true)
+        self.client.askConversation = YouTubeAskFixtures.conversation(["Next"], messages: [YouTubeAskMessage(role: .user, text: "Summarize")], freeText: true)
+        try viewModel.selectSuggestion(id: #require(viewModel.suggestions.first?.id))
+        await Self.settle(viewModel)
+
+        self.client.errors["watchPage"] = YouTubeAskClientError.unavailable
+        viewModel.startNewChat()
+        #expect(viewModel.activity == .preparing)
+        #expect(viewModel.messages.map(\.text) == ["Summarize"])
+        #expect(!viewModel.acceptsFreeTextInput)
+        await Self.settle(viewModel)
+        #expect(viewModel.presentationError == .preparation)
+        #expect(viewModel.suggestions.map(\.text) == ["Next"])
+        #expect(viewModel.acceptsFreeTextInput)
+
+        self.client.errors["watchPage"] = YouTubeAskClientError.sessionChanged
+        viewModel.startNewChat()
+        await Self.settle(viewModel)
+        #expect(viewModel.messages.map(\.text) == ["Summarize"])
+        #expect(viewModel.suggestions.isEmpty)
+        #expect(!viewModel.acceptsFreeTextInput)
+        #expect(viewModel.canStartNewChat)
     }
 
     @Test("Cancel and discard clears all state")
@@ -93,6 +121,6 @@ struct YouTubeAskViewModelTests {
 
         #expect(!viewModel.isAvailable)
         #expect(!viewModel.isExpanded)
-        #expect(viewModel.conversation == nil)
+        #expect(viewModel.suggestions.isEmpty)
     }
 }

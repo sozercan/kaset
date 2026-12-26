@@ -8,6 +8,55 @@ enum LoadingState {
     case error(LoadingError)
 }
 
+enum Loadable<Value> {
+    case idle
+    case loading
+    case loaded(Value)
+    case loadingMore(Value)
+    case failed(LoadingError)
+
+    var value: Value? {
+        switch self {
+        case let .loaded(value), let .loadingMore(value): value
+        case .idle, .loading, .failed: nil
+        }
+    }
+
+    var state: LoadingState {
+        switch self {
+        case .idle: .idle
+        case .loading: .loading
+        case .loaded: .loaded
+        case .loadingMore: .loadingMore
+        case let .failed(error): .error(error)
+        }
+    }
+
+    init(failure error: any Error) {
+        self = error is CancellationError ? .idle : .failed(LoadingError(from: error))
+    }
+
+    func map<Mapped>(_ transform: (Value) -> Mapped) -> Loadable<Mapped> {
+        switch self {
+        case .idle: .idle
+        case .loading: .loading
+        case let .loaded(value): .loaded(transform(value))
+        case let .loadingMore(value): .loadingMore(transform(value))
+        case let .failed(error): .failed(error)
+        }
+    }
+
+    mutating func update(_ change: (inout Value) -> Void) {
+        self = self.map { value in
+            var changed = value
+            change(&changed)
+            return changed
+        }
+    }
+}
+
+extension Loadable: Sendable where Value: Sendable {}
+
 struct LoadingError {
     let title: String
     let message: String

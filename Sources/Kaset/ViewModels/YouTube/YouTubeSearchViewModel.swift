@@ -5,7 +5,7 @@ import Observation
 @Observable
 final class YouTubeSearchViewModel {
     private struct Context: Equatable {
-        let query: String
+        let query: YouTubeSearchQuery
         let filter: YouTubeSearchFilter
     }
 
@@ -17,8 +17,7 @@ final class YouTubeSearchViewModel {
 
     private(set) var loadingState: LoadingState = .idle
     private(set) var results: YouTubeSearchResponse = .empty
-    private(set) var recentSearches: [String]
-    private(set) var accountSearchHistory: [String] = []
+    private(set) var accountSearchHistory: [YouTubeSearchQuery] = []
     private(set) var isLoadingAccountSearchHistory = false
     private(set) var searchHistoryFailure: UUID?
     var query = "" {
@@ -38,31 +37,31 @@ final class YouTubeSearchViewModel {
     @ObservationIgnored private var searchTask: (context: Context, task: Task<Void, Never>)?
     @ObservationIgnored private var pageTask: Task<Void, Never>?
     @ObservationIgnored private var historyTask: Task<HistoryLoad, Never>?
-    @ObservationIgnored private var pendingRemovals: [String] = []
+    @ObservationIgnored private var pendingRemovals: [YouTubeSearchQuery] = []
     @ObservationIgnored private var historyLoadedAt: Date?
     private var resultsContext: Context?
     let client: any YouTubeClientProtocol
     private let historyStore: YouTubeSearchHistoryStore
 
-    init(client: any YouTubeClientProtocol, historyStore: YouTubeSearchHistoryStore = YouTubeSearchHistoryStore()) {
+    init(client: any YouTubeClientProtocol, historyStore: YouTubeSearchHistoryStore = .shared) {
         self.client = client
         self.historyStore = historyStore
-        self.recentSearches = historyStore.entries
     }
 
-    var visibleRecentSearches: [String] {
+    var recentSearches: [YouTubeSearchQuery] {
+        self.historyStore.entries
+    }
+
+    var visibleRecentSearches: [YouTubeSearchQuery] {
         self.matchingQuery(self.recentSearches)
     }
 
-    var visibleAccountSearchHistory: [String] {
-        self.matchingQuery(self.accountSearchHistory.filter { entry in
-            !self.recentSearches.contains { YouTubeSearchHistoryStore.matches($0, entry) }
-        })
+    var visibleAccountSearchHistory: [YouTubeSearchQuery] {
+        self.matchingQuery(self.accountSearchHistory.filter { !self.recentSearches.contains($0) })
     }
 
     private var context: Context? {
-        let query = self.query.trimmingCharacters(in: .whitespacesAndNewlines)
-        return query.isEmpty ? nil : Context(query: query, filter: self.selectedFilter)
+        YouTubeSearchQuery(self.query).map { Context(query: $0, filter: self.selectedFilter) }
     }
 
     func search() async {
@@ -71,13 +70,12 @@ final class YouTubeSearchViewModel {
             return
         }
         self.historyStore.record(context.query)
-        self.recentSearches = self.historyStore.entries
         self.historyLoadedAt = nil
         await self.start(context).value
     }
 
-    func search(historyEntry: String) async {
-        self.query = historyEntry
+    func search(historyEntry: YouTubeSearchQuery) async {
+        self.query = historyEntry.text
         await self.search()
     }
 
@@ -108,14 +106,12 @@ final class YouTubeSearchViewModel {
         self.markAccountSearchHistoryStale()
     }
 
-    func removeRecentSearch(_ entry: String) {
+    func removeRecentSearch(_ entry: YouTubeSearchQuery) {
         self.historyStore.remove(entry)
-        self.recentSearches = self.historyStore.entries
     }
 
     func clearRecentSearches() {
         self.historyStore.clear()
-        self.recentSearches = []
     }
 
     @discardableResult
@@ -130,16 +126,15 @@ final class YouTubeSearchViewModel {
         self.historyLoadedAt = nil
     }
 
-    func removeAccountSearchHistoryEntry(_ entry: String) async {
-        guard let accountEntry = self.accountSearchHistory.first(where: { YouTubeSearchHistoryStore.matches($0, entry) }) else { return }
-        let matches: (String) -> Bool = { YouTubeSearchHistoryStore.matches($0, accountEntry) }
-        let index = self.accountSearchHistory.firstIndex(where: matches) ?? 0
+    func removeAccountSearchHistoryEntry(_ entry: YouTubeSearchQuery) async {
+        guard let index = self.accountSearchHistory.firstIndex(of: entry) else { return }
+        let accountEntry = self.accountSearchHistory[index]
         self.historyTask?.cancel()
         self.historyTask = nil
-        self.accountSearchHistory.removeAll(where: matches)
+        self.accountSearchHistory.removeAll { $0 == accountEntry }
         self.pendingRemovals.append(accountEntry)
         do {
-            try await self.client.removeSearchHistoryEntry(query: accountEntry)
+            try await self.client.removeSearchHistoryEntry(query: accountEntry.text)
             self.pendingRemovals.removeAll { $0 == accountEntry }
         } catch {
             self.pendingRemovals.removeAll { $0 == accountEntry }
@@ -152,7 +147,7 @@ final class YouTubeSearchViewModel {
             return
         }
         switch await self.loadHistory(force: true) {
-        case .loaded where self.accountSearchHistory.contains(where: matches):
+        case .loaded where self.accountSearchHistory.contains(accountEntry):
             self.searchHistoryFailure = UUID()
         case .loaded:
             break
@@ -164,8 +159,8 @@ final class YouTubeSearchViewModel {
         }
     }
 
-    private func restore(_ entry: String, at index: Int) {
-        if !self.accountSearchHistory.contains(where: { YouTubeSearchHistoryStore.matches($0, entry) }) {
+    private func restore(_ entry: YouTubeSearchQuery, at index: Int) {
+        if !self.accountSearchHistory.contains(entry) {
             self.accountSearchHistory.insert(entry, at: min(index, self.accountSearchHistory.count))
         }
         self.searchHistoryFailure = UUID()
@@ -192,9 +187,7 @@ final class YouTubeSearchViewModel {
         do {
             let history = try await self.client.getSearchHistory()
             guard !Task.isCancelled else { return .superseded }
-            self.accountSearchHistory = history.filter { entry in
-                !self.pendingRemovals.contains { YouTubeSearchHistoryStore.matches($0, entry) }
-            }
+            self.accountSearchHistory = history.filter { !self.pendingRemovals.contains($0) }
             self.historyLoadedAt = Date()
             result = .loaded
         } catch is CancellationError {
@@ -218,7 +211,7 @@ final class YouTubeSearchViewModel {
         self.loadingState = .loading
         let task = Task {
             do {
-                let results = try await self.client.search(query: context.query, filter: context.filter)
+                let results = try await self.client.search(query: context.query.text, filter: context.filter)
                 guard !Task.isCancelled else { return }
                 (self.results, self.resultsContext, self.loadingState) = (results, context, .loaded)
             } catch {
@@ -233,8 +226,7 @@ final class YouTubeSearchViewModel {
     }
 
     private func queryChanged(from oldValue: String) {
-        let old = oldValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard old != self.context?.query ?? "" else { return }
+        guard YouTubeSearchQuery(oldValue) != self.context?.query else { return }
         self.cancelInFlight()
         if self.context == nil || self.resultsContext?.query != self.context?.query {
             self.reset()
@@ -253,8 +245,8 @@ final class YouTubeSearchViewModel {
         (self.results, self.resultsContext, self.loadingState) = (.empty, nil, .idle)
     }
 
-    private func matchingQuery(_ entries: [String]) -> [String] {
-        let typed = self.query.trimmingCharacters(in: .whitespacesAndNewlines)
-        return typed.isEmpty ? entries : entries.filter { $0.localizedCaseInsensitiveContains(typed) }
+    private func matchingQuery(_ entries: [YouTubeSearchQuery]) -> [YouTubeSearchQuery] {
+        guard let typed = YouTubeSearchQuery(self.query) else { return entries }
+        return entries.filter { $0.text.localizedCaseInsensitiveContains(typed.text) }
     }
 }

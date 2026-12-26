@@ -9,10 +9,7 @@ struct PlayerBarTransport: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            if case let .error(message) = self.playerService.state {
-                self.errorView(message: message)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if self.playerService.isShowingAd {
+            if self.playerService.isShowingAd {
                 PlayerBarAdIndicator()
                     .padding(.top, 18)
             } else {
@@ -64,29 +61,6 @@ struct PlayerBarTransport: View {
 
     private func isVisible(_ control: PlayerBarControl) -> Bool {
         !self.settings.hiddenPlayerBarControls.contains(control)
-    }
-
-    private func errorView(message: String) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .foregroundStyle(.orange)
-                .font(.system(size: 14))
-            Text(message)
-                .font(.system(size: 12))
-                .lineLimit(1)
-                .foregroundStyle(.artworkSecondary)
-            Button {
-                guard let track = self.playerService.currentTrack else { return }
-                Task { await self.playerService.play(song: track) }
-            } label: {
-                Text("Retry", comment: "Button to retry failed playback")
-                    .font(.system(size: 11, weight: .medium))
-            }
-            .buttonStyle(.plain)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .background(.quaternary, in: .capsule)
-        }
     }
 }
 

@@ -31,7 +31,7 @@ package enum YouTubeAskParser {
         if isAmbiguous, canonical == nil {
             throw YouTubeAskCoreError.ambiguousBootstrap
         }
-        let panelCommand = isAmbiguous ? nil : continuations.first.map(YouTubeAskOpaqueCommand.init)
+        let panelCommand = isAmbiguous ? nil : continuations.first.map(YouTubeAskContinuationCommand.init)
         guard canonical != nil || panelCommand != nil else { return nil }
         return YouTubeAskParsedBootstrap(
             panelCommand: panelCommand,

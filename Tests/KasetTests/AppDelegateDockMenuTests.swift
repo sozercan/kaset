@@ -7,19 +7,21 @@ import Testing
 struct AppDelegateDockMenuTests {
     init() {
         SongLikeStatusManager.shared.clearCache()
-        SongLikeStatusManager.shared.setActiveAccountID(nil)
+        SongLikeStatusManager.shared.setActiveAccountID(Principal.nobody.scopeID)
     }
 
     private func delegate(signedIn: Bool = true, status: LikeStatus? = nil) -> (AppDelegate, PlayerService) {
         let player = PlayerService()
+        player.setYTMusicClient(MockYTMusicClient())
         if signedIn {
             let auth = AuthService(webKitManager: MockWebKitManager())
-            auth.completeLogin(sapisid: "test-sapisid")
+            auth.signIn(sapisid: "test-sapisid")
             player.setAuthService(auth)
         }
         if let status {
-            player.currentTrack = TestFixtures.makeSong(id: "v1")
-            player.currentTrackLikeStatus = status
+            player.setSongLikeStatusManager(SongLikeStatusManager())
+            player.nowPlay(TestFixtures.makeSong(id: "v1"))
+            player.songLikeStatusManager.setStatus(status, for: "v1")
         }
         let delegate = AppDelegate()
         delegate.playerService = player

@@ -21,13 +21,13 @@ struct YouTubeVideoPlaybackTests {
     }
 
     private func start(_ id: String = "a", progress: Double = 10, playing: Bool = true) {
-        self.sut.play(video: MockYouTubeClient.makeVideo(videoId: id))
+        self.sut.play(video: .init(MockYouTubeClient.makeVideo(videoId: id)))
         self.playback.update(playbackSample(id, playing: playing, progress: progress))
     }
 
     @Test("Pausing an in-flight load defers it and resume reloads at the requested start")
     func pauseDuringLoadDefers() {
-        self.sut.play(video: MockYouTubeClient.makeVideo(videoId: "a"), startAt: 30)
+        self.sut.play(video: .init(MockYouTubeClient.makeVideo(videoId: "a")), startAt: 30)
         self.controller.cancelsLoad = true
         self.sut.pause()
         #expect(self.playback.phase == .deferred)
@@ -52,7 +52,7 @@ struct YouTubeVideoPlaybackTests {
     @Test("An identity switch reloads a playing video at its content position")
     func identitySwitchWhilePlaying() {
         self.start(progress: 42)
-        self.sut.reloadCurrentVideoForIdentitySwitch()
+        self.sut.reloadForBrowserSession()
         #expect(self.controller.loads.last?.resumeAt == 42)
         #expect(self.sut.isPlaybackLoading)
     }
@@ -74,7 +74,7 @@ struct YouTubeVideoPlaybackTests {
         let primary = MockUserAccountData.primaryAccount
         let brand = MockUserAccountData.brandAccountWithSigninURL
         UserDefaults.standard.set(primary.id, forKey: "selectedBrandId")
-        harness.client.accountsListResponse = AccountsListResponse(googleEmail: nil, accounts: [primary, brand])
+        harness.client.accountsListResponse = AccountsListResponse(googleEmail: "first@example.test", accounts: [primary, brand], selectedAccountID: primary.id)
         if !confirmingProfile {
             await accounts.fetchAccounts()
             await accounts.waitForSessionPin()
@@ -103,7 +103,7 @@ struct YouTubeVideoPlaybackTests {
     func identitySwitchWhilePaused() {
         self.start(progress: 42)
         self.sut.pause()
-        self.sut.reloadCurrentVideoForIdentitySwitch()
+        self.sut.reloadForBrowserSession()
         #expect(self.playback.phase == .deferred)
         #expect(self.controller.loads.count == 1)
 
@@ -113,7 +113,7 @@ struct YouTubeVideoPlaybackTests {
 
         self.playback.update(playbackSample("a"))
         self.playback.update(playbackSample("a", playing: false, progress: 60))
-        self.sut.reloadCurrentVideoForIdentitySwitch()
+        self.sut.reloadForBrowserSession()
         #expect(self.playback.phase == .deferred)
         self.playback.update(playbackSample("a"))
         #expect(self.controller.loads.last?.resumeAt == 60)
@@ -199,9 +199,13 @@ struct YouTubeVideoPlaybackTests {
 extension YouTubeVideoPlaybackTests {
     @Test("A deferred seek survives late samples until the new document loads", arguments: [35.0, 100.0], [false, true])
     func seekAfterStoreChange(target: Double, changeStore: Bool) {
+        let auth = AuthService(webKitManager: MockWebKitManager())
+        auth.signIn()
+        self.sut.authService = auth
         self.start(progress: 42)
         self.sut.pause()
-        self.sut.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: changeStore)
+        auth.publish(.selected(.primary, changeStore ? .unconfirmed : .reported))
+        self.sut.reloadForBrowserSession()
         #expect(self.controller.cookieFreeStores == [false, changeStore])
         #expect(self.controller.loads.count == 1)
         self.controller.clearLog()
@@ -274,7 +278,7 @@ extension YouTubeVideoPlaybackTests {
 
         self.playback.update(playbackSample("b", playing: false))
         self.sut.pause()
-        self.sut.reloadCurrentVideoForIdentitySwitch()
+        self.sut.reloadForBrowserSession()
         self.playback.update(playbackSample("c", playing: false))
         #expect(self.sut.currentVideo?.videoId == "c")
         #expect(self.playback.phase == .deferred)
@@ -297,7 +301,7 @@ extension YouTubeVideoPlaybackTests {
         if pauseAfterEnd {
             self.sut.pause()
         }
-        self.sut.reloadCurrentVideoForIdentitySwitch()
+        self.sut.reloadForBrowserSession()
         self.playback.update(playbackSample("b", playing: false, progress: 24))
         #expect(self.sut.currentVideo?.videoId == "b")
         #expect(self.playback.phase == .deferred)
@@ -327,7 +331,7 @@ extension YouTubeVideoPlaybackTests {
 
     @Test("A load that never becomes ready is cancelled and deferred after the timeout")
     func loadingTimeoutDefers() async throws {
-        self.sut.play(video: MockYouTubeClient.makeVideo(videoId: "a"))
+        self.sut.play(video: .init(MockYouTubeClient.makeVideo(videoId: "a")))
         try await waitUntil { self.playback.phase == .deferred }
         #expect(self.controller.count("cancelLoad") == 1)
         self.playback.update(playbackSample("a", playing: false))
@@ -336,7 +340,7 @@ extension YouTubeVideoPlaybackTests {
 
     @Test("Media options wait for content while a preroll ad plays first")
     func mediaOptionsWaitForPrerollAd() async throws {
-        self.sut.play(video: MockYouTubeClient.makeVideo(videoId: "a"))
+        self.sut.play(video: .init(MockYouTubeClient.makeVideo(videoId: "a")))
         self.playback.update(playbackSample("a", configure: { $0.isAd = true }))
         self.playback.update(playbackSample("a", progress: 12, configure: { $0.isAd = true }))
         await Task.yield()
@@ -365,9 +369,9 @@ extension YouTubeVideoPlaybackTests {
             $0.isLive = true
             $0.boundVideoId = "old"
         }))
-        #expect(self.sut.currentVideo?.isLive == false)
+        #expect(!self.sut.isLive)
         self.playback.update(playbackSample("a", configure: { $0.isLive = true }))
-        #expect(self.sut.currentVideo?.isLive == true)
+        #expect(self.sut.isLive)
     }
 }
 

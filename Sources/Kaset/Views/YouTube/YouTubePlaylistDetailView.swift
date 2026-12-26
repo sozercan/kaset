@@ -3,8 +3,8 @@ import SwiftUI
 struct YouTubePlaylistDetailView: View {
     @State private var loader: YouTubeLoader<YouTubePlaylistDetail>
 
-    init(playlistId: String, client: any YouTubeClientProtocol) {
-        self._loader = State(initialValue: YouTubeLoader { try await client.getPlaylist(playlistId: playlistId) })
+    init(reference: YouTubePlaylistReference, client: any YouTubeClientProtocol) {
+        self._loader = State(initialValue: YouTubeLoader { try await client.getPlaylist(reference) })
     }
 
     var body: some View {

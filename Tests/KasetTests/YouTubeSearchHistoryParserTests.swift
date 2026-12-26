@@ -16,7 +16,7 @@ struct YouTubeSearchHistoryParserTests {
 
         let queries = try YouTubeSearchHistoryParser.queries(fromSuggestResponse: Data(body.utf8))
 
-        #expect(queries == ["first query", "second query", "older query"])
+        #expect(queries.map(\.text) == ["first query", "second query", "older query"])
     }
 
     @Test("Unexpected bodies are rejected, unlike an empty history")

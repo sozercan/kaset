@@ -9,6 +9,7 @@ struct WatchNextData {
     var chapters: [YouTubeChapter] = []
     var descriptionText: String?
     var isSubscribed = false
+    var rating: YouTubeRating?
     var commentsContinuation: String?
 
     static let empty = WatchNextData()

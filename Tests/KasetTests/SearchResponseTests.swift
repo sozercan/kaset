@@ -14,7 +14,7 @@ struct SearchResponseTests {
     }
 
     private static let url = URL(string: "https://example.com/thumb.jpg")
-    private static let artists = [Artist(id: "a1", name: "Artist A"), Artist(id: "a2", name: "Artist B")]
+    private static let artists = [Credit.text("Artist A"), .text("Artist B")]
 
     private static let episode = PodcastEpisode(
         id: "episode",
@@ -34,11 +34,13 @@ struct SearchResponseTests {
     func resultMetadata() {
         let song = Song(id: "s1", title: "Song", artists: Self.artists, thumbnailURL: Self.url, videoId: "s1")
         let album = Album(id: "al1", title: "Album", artists: Self.artists, thumbnailURL: Self.url, year: nil, trackCount: nil)
-        let author = Artist.inline(name: "Playlist Author", namespace: "playlist-author")
+        var audiobook = album
+        audiobook.kind = .audiobook
+        let author = Credit.text("Playlist Author")
         let cases = [
             Expectation(item: .song(song), id: "song-s1", title: "Song", subtitle: "Artist A, Artist B", type: "Song", videoId: "s1"),
             Expectation(item: .album(album), id: "album-al1", title: "Album", subtitle: "Artist A, Artist B", type: "Album"),
-            Expectation(item: .audiobook(album), id: "audiobook-al1", title: "Album", subtitle: "Artist A, Artist B", type: String(localized: "Audiobook")),
+            Expectation(item: .album(audiobook), id: "album-al1", title: "Album", subtitle: "Artist A, Artist B", type: String(localized: "Audiobook")),
             Expectation(item: .artist(Artist(id: "ar1", name: "Artist", thumbnailURL: Self.url)), id: "artist-ar1", title: "Artist", type: "Artist"),
             Expectation(
                 item: .playlist(Playlist(id: "p1", title: "Playlist", description: nil, thumbnailURL: Self.url, trackCount: nil, author: author)),
@@ -84,14 +86,14 @@ struct SearchResponseTests {
     @Test("Responses preserve server ranking and project each kind")
     func orderedSearchResponsePreservesRanking() {
         #expect(SearchResponse.empty.isEmpty && SearchResponse.empty.allItems.isEmpty)
-        let audiobook = Album(id: "MPREb_audiobook", title: "Audiobook", artists: [], thumbnailURL: nil, year: nil, trackCount: nil)
+        let audiobook = Album(id: "MPREb_audiobook", title: "Audiobook", artists: [], thumbnailURL: nil, year: nil, trackCount: nil, kind: .audiobook)
         let items: [SearchResultItem] = [
             .profile(Artist(id: "UCprofile", name: "Profile", profileKind: .profile)),
             .video(Song(id: "video", title: "Video", artists: [], videoId: "video", musicVideoType: .ugc)),
             .podcastEpisode(Self.episode),
             .artist(Artist(id: "UCartist", name: "Artist", profileKind: .artist)),
             .song(Song(id: "song", title: "Song", artists: [], videoId: "song")),
-            .audiobook(audiobook),
+            .album(audiobook),
         ]
         let response = SearchResponse(items: items, continuationToken: "next")
         #expect(!response.isEmpty)
@@ -101,8 +103,7 @@ struct SearchResponseTests {
         #expect(response.artists.map(\.id) == ["UCartist"])
         #expect(response.profiles.map(\.id) == ["UCprofile"])
         #expect(response.podcastEpisodes.map(\.id) == ["episode"])
-        #expect(response.audiobooks.map(\.id) == ["MPREb_audiobook"])
-        #expect(response.albums.isEmpty)
+        #expect(response.albums.map(\.kind) == [.audiobook])
         #expect(response.continuationToken == "next")
     }
 }

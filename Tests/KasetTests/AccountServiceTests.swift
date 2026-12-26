@@ -21,7 +21,7 @@ final class AccountServiceTests {
     private static let primary = MockUserAccountData.primaryAccount
     private static let brand = MockUserAccountData.brandAccountWithSigninURL
     private static let secondBrand = UserAccount.from(
-        name: "Second Brand", handle: "@secondbrand", brandId: "222222222222222222222", thumbnailURL: nil, isSelected: false,
+        name: "Second Brand", handle: "@secondbrand", brandId: "222222222222222222222", thumbnailURL: nil,
         signinURL: URL(string: "https://www.youtube.com/signin?pageid=222222222222222222222&authuser=0&next=%2F")
     )
 
@@ -38,8 +38,7 @@ final class AccountServiceTests {
         #expect(services.account.currentAccount == Self.primary)
         #expect(services.account.hasBrandAccounts)
         #expect(services.account.didCompleteAccountResolution)
-        #expect(services.account.currentAccountScopeID != nil)
-        #expect(SongLikeStatusManager.shared.activeAccountID == Self.primary.id)
+        #expect(SongLikeStatusManager.shared.activeAccountID == services.account.currentAccountScopeID)
     }
 
     @Test func emptyAccountListExpiresSession() async {
@@ -47,7 +46,7 @@ final class AccountServiceTests {
 
         await services.account.fetchAccounts()
 
-        #expect(services.auth.needsReauth)
+        #expect(services.auth.phase == .signedOut(.sessionLost))
         #expect(!services.account.didCompleteAccountResolution)
     }
 
@@ -113,7 +112,7 @@ final class AccountServiceTests {
         let services = await Self.makeServices(accounts: [Self.primary, Self.brand])
         await services.fetchAndPin()
         var restoredAt: Int?
-        services.account.onBrowserSessionReady = { [client = services.client] _ in restoredAt = restoredAt ?? client.fetchAccountsListCallCount }
+        services.account.playbackEvents.onBrowserIdentityChange = { [client = services.client] change, _ in restoredAt = change.to == .reported ? restoredAt ?? client.fetchAccountsListCallCount : restoredAt }
         services.webKit.switchErrors = [SessionSwitchError.timedOut]
         await #expect(throws: SessionSwitchError.self) { try await services.account.switchAccount(to: Self.brand) }
 
@@ -128,8 +127,8 @@ final class AccountServiceTests {
         let services = await Self.makeServices(accounts: [primary, Self.brand])
         await services.fetchAndPin()
         let signinURL = try #require(URL(string: "https://www.youtube.com/signin?authuser=0&next=%2F"))
-        let refreshed = UserAccount.from(name: "Renamed User", handle: primary.handle, brandId: nil, thumbnailURL: primary.thumbnailURL, isSelected: true, signinURL: signinURL)
-        services.client.accountsListResponse = AccountsListResponse(googleEmail: "test@example.test", accounts: [refreshed, Self.brand])
+        let refreshed = UserAccount.from(name: "Renamed User", handle: primary.handle, brandId: nil, thumbnailURL: primary.thumbnailURL, signinURL: signinURL)
+        services.client.accountsListResponse = AccountsListResponse(googleEmail: "test@example.test", accounts: [refreshed, Self.brand], selectedAccountID: refreshed.id)
 
         try await services.account.switchAccount(to: primary)
 
@@ -183,11 +182,12 @@ final class AccountServiceTests {
 
         let older = Task { try await services.account.switchAccount(to: Self.brand) }
         #expect(await eventually { services.webKit.switchedBrandIds.contains(Self.brand.brandId) })
-        let sequence = services.account.verifiedIdentitySequence
+        var losses = 0
+        services.account.playbackEvents.onBrowserIdentityChange = { change, _ in losses += change.to == .unconfirmed ? 1 : 0 }
         let releaseNewer = AsyncGate()
         services.webKit.switchGate = { await releaseNewer.wait() }
         let newer = Task { try await services.account.switchAccount(to: Self.secondBrand) }
-        try await waitUntil { services.account.verifiedIdentitySequence != sequence }
+        try await waitUntil { losses > 0 }
         await release.open()
         await #expect(throws: CancellationError.self) { try await older.value }
         #expect(services.account.isLoading)
@@ -216,17 +216,17 @@ final class AccountServiceTests {
         let contentScope = try #require(services.account.currentAccountScopeID)
         #expect(services.account.currentFavoritesScopeID == nil)
 
-        services.client.accountsListResponse = AccountsListResponse(googleEmail: "owner@example.test", accounts: [Self.primary])
+        services.client.accountsListResponse = AccountsListResponse(googleEmail: "owner@example.test", accounts: [Self.primary], selectedAccountID: Self.primary.id)
         await services.account.fetchAccounts()
         let ownerScope = try #require(services.account.currentFavoritesScopeID)
         #expect(services.account.currentAccountScopeID == contentScope)
 
-        services.client.accountsListResponse = AccountsListResponse(googleEmail: "different@example.test", accounts: [Self.primary])
+        services.client.accountsListResponse = AccountsListResponse(googleEmail: "different@example.test", accounts: [Self.primary], selectedAccountID: Self.primary.id)
         await services.account.fetchAccounts()
         #expect(services.account.currentFavoritesScopeID == nil)
         #expect(services.account.currentAccountScopeID != contentScope)
 
-        services.client.accountsListResponse = AccountsListResponse(googleEmail: "owner@example.test", accounts: [Self.primary])
+        services.client.accountsListResponse = AccountsListResponse(googleEmail: "owner@example.test", accounts: [Self.primary], selectedAccountID: Self.primary.id)
         await services.account.fetchAccounts()
         #expect(services.account.currentFavoritesScopeID == ownerScope)
     }
@@ -249,14 +249,14 @@ final class AccountServiceTests {
         return gate
     }
 
-    static func makeServices(accounts: [UserAccount], email: String? = "test@example.test") async -> Services {
+    static func makeServices(accounts: [UserAccount], email: String? = "test@example.test", selected: String? = "primary") async -> Services {
         UserDefaults.standard.removeObject(forKey: "selectedBrandId")
         let webKit = MockWebKitManager()
         webKit.sapisidValue = "mock-sapisid"
         let auth = AuthService(webKitManager: webKit)
         await auth.checkLoginStatus()
         let client = MockYTMusicClient()
-        client.accountsListResponse = AccountsListResponse(googleEmail: email, accounts: accounts)
+        client.accountsListResponse = AccountsListResponse(googleEmail: email, accounts: accounts, selectedAccountID: selected)
         let account = AccountService(ytMusicClient: client, authService: auth, webKitManager: webKit)
         SongLikeStatusManager.shared.clearCache()
         return Services(account: account, auth: auth, client: client, webKit: webKit)
@@ -271,12 +271,12 @@ extension AccountServiceTests {
         await services.fetchAndPin()
         try #require(services.account.verifiedAccountId == Self.brand.id)
         var losses = 0
-        services.account.onVerificationLost = { _ in losses += 1 }
+        services.account.playbackEvents.onBrowserIdentityChange = { change, _ in losses += change.to == .unconfirmed ? 1 : 0 }
         await services.account.fetchAccounts()
         #expect(losses == 0)
         services.client.accountsListResponse = otherProfileSelected
-            ? AccountsListResponse(googleEmail: "test@example.test", accounts: [Self.primary, Self.brand])
-            : AccountsListResponse(googleEmail: "different@example.test", accounts: [Self.brand])
+            ? AccountsListResponse(googleEmail: "test@example.test", accounts: [Self.primary, Self.brand], selectedAccountID: Self.primary.id)
+            : AccountsListResponse(googleEmail: "different@example.test", accounts: [Self.brand], selectedAccountID: nil)
         await services.fetchAndPin()
         #expect(losses == 1 && services.account.verifiedAccountId == Self.brand.id)
         #expect(services.webKit.switchedBrandIds == [Self.brand.brandId, Self.brand.brandId])
@@ -290,7 +290,7 @@ extension AccountServiceTests {
             let switching = Task { try await services.account.switchAccount(to: Self.secondBrand) }
             #expect(await eventually { services.webKit.switchedBrandIds.contains(Self.secondBrand.brandId) })
             #expect(services.account.verifiedAccountId == nil)
-            #expect(player.session.usesCookieFreeDataStore)
+            #expect(player.usesCookieFreeDataStore)
             #expect(audio.engine.items().isEmpty)
             #expect(incoming?.items().isEmpty != false)
             #expect(audio.prepared == nil)
@@ -301,7 +301,7 @@ extension AccountServiceTests {
             }
             await release.open()
             try await switching.value
-            #expect(!player.session.usesCookieFreeDataStore)
+            #expect(!player.usesCookieFreeDataStore)
             #expect(player.currentTrack?.videoId == "a")
             if paused {
                 #expect(player.binding == .deferred(resumeAt: 3))
@@ -317,7 +317,7 @@ extension AccountServiceTests {
         try await Self.withAccountPlayback(.gapless) { services, player, audio in
             try #require(await eventually { player.progress > 0 })
             let position = player.progress
-            let entry = player.playingEntryID
+            let entry = player.nowPlaying?.queuedID
 
             services.auth.sessionExpired()
             #expect(services.account.verifiedAccountId == nil)
@@ -332,7 +332,7 @@ extension AccountServiceTests {
             try #require(services.auth.hasPersonalAccount)
             try #require(await eventually { services.account.verifiedAccountId == Self.brand.id })
             #expect(await eventually { player.isPlaying && player.progress > position && player.nativeAudio?.stream?.requiresAccount == true })
-            #expect(player.playingEntryID == entry)
+            #expect(player.nowPlaying?.queuedID == entry)
         }
     }
 

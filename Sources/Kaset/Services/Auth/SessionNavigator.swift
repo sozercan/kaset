@@ -54,6 +54,11 @@ final class SessionNavigator {
         }
     }
 
+    func stop() async {
+        self.cancel()
+        await self.waitForCancellation()
+    }
+
     func cancel() {
         self.navigation?.cancel()
     }

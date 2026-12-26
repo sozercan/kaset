@@ -13,7 +13,7 @@ final class PodcastsAvailabilityService {
     private enum AccountScope: Equatable {
         case unconfigured
         case loggedOut
-        case account(String)
+        case account(String?)
     }
 
     private(set) var availability: Availability = .unknown
@@ -21,7 +21,7 @@ final class PodcastsAvailabilityService {
     @ObservationIgnored private var probeTask: Task<Availability?, Never>?
 
     func activateAccount(_ accountId: String?) {
-        let scope = AccountScope.account(accountId ?? "primary")
+        let scope = AccountScope.account(accountId)
         guard self.accountScope != scope else { return }
         self.accountScope = scope
         self.cancelProbe()
@@ -65,7 +65,7 @@ final class PodcastsAvailabilityService {
     }
 
     private func apply(_ availability: Availability, for accountId: String?) {
-        let scope = AccountScope.account(accountId ?? "primary")
+        let scope = AccountScope.account(accountId)
         switch self.accountScope {
         case .loggedOut:
             return

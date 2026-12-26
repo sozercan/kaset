@@ -220,8 +220,9 @@ and use deterministic Kaset navigation:
   jumping backward.
 - `previous()` uses the queue stack / restart-threshold behavior and does not
   blindly inherit YouTube Music's ambient previous item.
-- Standalone artist episodes remain outside Kaset's local queue and ignore
-  queue-navigation fallthrough.
+- An item played outside the queue stays outside it. Next continues with the
+  queue if there is one; see
+  [ADR-0064](adr/0064-now-playing-and-play-occurrence.md).
 
 Native **Up Next** injection is used for natural track-end auto-advance, not for
 manual Next button presses.

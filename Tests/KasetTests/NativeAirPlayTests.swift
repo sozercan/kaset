@@ -76,11 +76,11 @@ struct NativeAirPlayTests {
     func connectBeforePlayback() throws {
         defer { self.harness.tearDown(removing: self.url) }
         let song = try #require(PlayerHarness.songs("a").first)
-        self.player.transport.present(.init(song: song, entryID: nil, episode: nil), progress: 0, duration: 10, ended: false)
+        self.player.transport.present(.standalone(song), progress: 0, duration: 10, ended: false)
         try self.connect()
         #expect(self.player.nativeAudio == nil)
         #expect(self.player.isAirPlaying)
-        self.player.transport.reload(at: 0, playing: true, webReason: .podcast)
+        self.player.transport.reload(at: 0, playing: true, route: .web(.podcast))
         #expect(!self.player.isAirPlaying)
         #expect(self.harness.web.loads.last?.wantsPlayback == false)
         #expect(self.player.webSync.pendingAirPlayPicker != nil)
@@ -114,7 +114,7 @@ struct NativeAirPlayTests {
         }
         self.player.transport.fallbackToWeb(.stalled)
         let load = try #require(self.harness.web.loads.first)
-        #expect(load.webReason == .stalled)
+        #expect(load.route == .web(.stalled))
         #expect(!load.wantsPlayback)
         #expect(!self.player.binding.wantsPlayback)
         #expect(self.player.state == .paused)
@@ -191,7 +191,7 @@ struct NativeAirPlayTests {
             await self.player.resume()
             self.harness.confirm(playing: true)
         }
-        self.player.transport.reload(at: 0, playing: true, webReason: .podcast)
+        self.player.transport.reload(at: 0, playing: true, route: .web(.podcast))
         #expect(self.harness.web.loads.last?.wantsPlayback == playsLocally)
         #expect((self.player.webSync.pendingAirPlayPicker == nil) == playsLocally)
     }
@@ -217,7 +217,7 @@ struct NativeAirPlayTests {
         self.player.nativeAirPlay.disconnectGrace = .milliseconds(50)
         self.player.webSync.handle(.airPlay(isConnected: true))
         self.player.webSync.handle(.airPlay(isConnected: false))
-        self.player.transport.reload(at: 0, playing: true, webReason: .podcast)
+        self.player.transport.reload(at: 0, playing: true, route: .web(.podcast))
         try await Task.sleep(for: .milliseconds(200))
         #expect(self.player.nativeAirPlay.isConnected)
         self.harness.confirm(playing: false)
@@ -236,7 +236,7 @@ struct NativeAirPlayTests {
         self.harness.confirm(playing: true)
         self.player.webSync.handle(.airPlay(isConnected: false))
         self.harness.confirm(playing: true)
-        self.player.transport.reload(at: 0, playing: true, webReason: .podcast)
+        self.player.transport.reload(at: 0, playing: true, route: .web(.podcast))
         #expect(self.harness.web.loads.last?.wantsPlayback == false)
         #expect(self.player.webSync.pendingAirPlayPicker != nil)
     }

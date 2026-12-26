@@ -1,32 +1,54 @@
 import Foundation
+import MusicCatalog
 
 struct Album: Identifiable, Codable, Hashable {
-    let id: String
-    let title: String
-    let artists: [Artist]
-    let thumbnailURL: URL?
-    let year: String?
-    let trackCount: Int?
-    var libraryTargetId: String?
+    let id: AlbumID
+    var title: String?
+    var artists: [Credit]
+    var thumbnailURL: URL?
+    var year: String?
+    var trackCount: Int?
+    var libraryTargetId: PlaylistID?
+    var kind: Kind?
 
-    var artistsDisplay: String {
-        self.artists.map(\.name).joined(separator: ", ")
+    typealias Kind = MusicReleaseKind
+
+    var displayTitle: String {
+        self.title ?? String(localized: "Unknown Album")
     }
 
-    var hasNavigableId: Bool {
-        !self.id.contains("-") && (self.id.hasPrefix("MPRE") || self.id.hasPrefix("OLAK"))
+    var artistsDisplay: String {
+        self.artists.displayText
+    }
+
+    var kindLabel: String {
+        switch self.kind {
+        case .album, nil: String(localized: "Album")
+        case .single: String(localized: "Single")
+        case .ep: String(localized: "EP")
+        case .audiobook: String(localized: "Audiobook")
+        }
+    }
+
+    var systemImage: String {
+        switch self.kind {
+        case .album, .ep, nil: "square.stack"
+        case .single: "music.note"
+        case .audiobook: "books.vertical"
+        }
     }
 }
 
 extension Album {
     init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.id = try container.decode(String.self, forKey: .id)
-        self.title = try container.decode(String.self, forKey: .title)
-        self.artists = try container.decodeIfPresent([Artist].self, forKey: .artists) ?? []
+        self.id = try container.decode(AlbumID.self, forKey: .id)
+        self.title = try container.decodeIfPresent(String.self, forKey: .title)
+        self.artists = try container.decodeIfPresent([Credit].self, forKey: .artists) ?? []
         self.thumbnailURL = try container.decodeIfPresent(URL.self, forKey: .thumbnailURL)
         self.year = try container.decodeIfPresent(String.self, forKey: .year)
         self.trackCount = try container.decodeIfPresent(Int.self, forKey: .trackCount)
-        self.libraryTargetId = try container.decodeIfPresent(String.self, forKey: .libraryTargetId)
+        self.libraryTargetId = try container.decodeIfPresent(PlaylistID.self, forKey: .libraryTargetId)
+        self.kind = try container.decodeIfPresent(String.self, forKey: .kind).flatMap(Kind.init(rawValue:))
     }
 }

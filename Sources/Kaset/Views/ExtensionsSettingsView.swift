@@ -161,8 +161,7 @@ struct ExtensionsSettingsView: View {
 
     private func status(of ext: ManagedExtension) -> String {
         guard !self.manager.isAppStoreAppMissing(ext) else { return String(localized: "App Store app not found") }
-        let status = ext.needsReview ? String(localized: "Review Required") : String(localized: ext.isEnabled ? "Enabled" : "Disabled")
-        return [status, ext.version, ext.appStoreSource == nil ? nil : "App Store"].compactMap(\.self).joined(separator: " · ")
+        return [ext.approval.title, ext.version, ext.appStoreSource == nil ? nil : "App Store"].compactMap(\.self).joined(separator: " · ")
     }
 
     private func toggle(_ ext: ManagedExtension) async {

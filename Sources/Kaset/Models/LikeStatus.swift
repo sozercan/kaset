@@ -6,7 +6,7 @@ enum LikeStatus: String, Codable, Equatable {
     case indifferent = "INDIFFERENT"
 }
 
-struct FeedbackTokens: Codable, Hashable {
+struct FeedbackTokens: Equatable {
     let add: String?
     let remove: String?
 }

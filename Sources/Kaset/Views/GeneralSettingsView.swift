@@ -53,7 +53,7 @@ struct GeneralSettingsView: View {
 
     private var accountSection: some View {
         Section(String(localized: "Account")) {
-            let isLoggedIn = self.authService.state.isLoggedIn
+            let isLoggedIn = self.authService.isSignedIn
             Self.row(String(localized: "Account"), isLoggedIn ? String(localized: "Signed in to YouTube") : String(localized: "Not signed in"), headline: true) {
                 if isLoggedIn {
                     Button(String(localized: "Sign Out")) { self.signOut() }

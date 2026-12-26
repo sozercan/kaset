@@ -40,7 +40,6 @@
 "Apple Intelligence is ready to use" = "O Apple Intelligence está pronto a utilizar";
 "Apply Changes" = "Aplicar alterações";
 "Artist" = "Artista";
-"Artist not found" = "Artista não encontrado";
 "Artists" = "Artistas";
 "Ask AI (⌘K)" = "Perguntar à IA (⌘K)";
 "Ask anything about music..." = "Pergunte qualquer coisa sobre música…";
@@ -358,7 +357,6 @@
 "Player Controls" = "Controlos do leitor";
 "Playing" = "A reproduzir";
 "Playlist" = "Lista de reprodução";
-"Playlist not found" = "Lista de reprodução não encontrada";
 "Playlists" = "Listas de reprodução";
 "Playlists you create or save appear here." = "As listas de reprodução que criar ou guardar aparecem aqui.";
 "Please check your internet connection and try again." = "Verifique a ligação à Internet e tente novamente.";
@@ -505,9 +503,7 @@
 "Try Again" = "Tentar novamente";
 "Try commands like:" = "Experimente comandos como:";
 "Try searching for something else" = "Tente pesquisar outra coisa";
-"Unable to load artist" = "Não foi possível carregar o artista";
 "Unable to load content" = "Não foi possível carregar o conteúdo";
-"Unable to load playlist" = "Não foi possível carregar a lista de reprodução";
 "Unavailable" = "Indisponível";
 "Undo" = "Anular";
 "Undo the last queue change." = "Anule a última alteração da fila.";
@@ -762,3 +758,11 @@
 "Low" = "Baixa";
 "Normal" = "Normal";
 "High" = "Alta";
+"Single" = "Single";
+"EP" = "EP";
+"Unknown Song" = "Música desconhecida";
+"Unknown Album" = "Álbum desconhecido";
+"Unknown Playlist" = "Playlist desconhecida";
+"Featured" = "Destaques";
+"Couldn't load your liked songs" = "Não foi possível carregar suas músicas curtidas";
+"Shuffling your liked songs" = "Tocando suas músicas curtidas em ordem aleatória";

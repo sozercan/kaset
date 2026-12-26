@@ -67,11 +67,7 @@ final class MixTracklistParser {
     }
 
     private static func chapterTracklist(_ chapters: [YouTubeChapter], videoId: String) -> MixTracklist? {
-        let entries = chapters.enumerated().map { index, chapter in
-            let nextStart = chapters.indices.contains(index + 1) ? chapters[index + 1].startTime : nil
-            let endTime = nextStart.map { next in chapter.endTime.map { min($0, next) } ?? next } ?? chapter.endTime
-            return MixTrackEntry(fromChapterTitle: chapter.title, startTime: chapter.startTime, endTime: endTime)
-        }
+        let entries = chapters.map { MixTrackEntry(fromChapterTitle: $0.title, startTime: $0.startTime, endTime: $0.endTime) }
         let tracklist = MixTracklist(videoId: videoId, entries: entries, source: .chapters)
         return tracklist.isMix ? tracklist : nil
     }

@@ -12,9 +12,7 @@ struct CommandBarView: View {
         client: any YTMusicClientProtocol,
         playerService: PlayerService,
         isPresented: Binding<Bool>,
-        navigationSelection: Binding<NavigationItem?>,
-        searchFocusTrigger: Binding<Bool>,
-        sidebarNavigationReselectGenerations: Binding<[NavigationItem: Int]> = .constant([:]),
+        openSearch: @escaping () -> Void,
         searchViewModel: SearchViewModel? = nil
     ) {
         self.playerService = playerService
@@ -22,20 +20,13 @@ struct CommandBarView: View {
             executor: CommandExecutor(client: client, playerService: playerService),
             searchRouter: { query in
                 let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
-                if navigationSelection.wrappedValue == .search {
-                    sidebarNavigationReselectGenerations.wrappedValue[.search, default: 0] += 1
-                }
-                navigationSelection.wrappedValue = .search
                 searchViewModel?.selectedFilter = .all
                 searchViewModel?.query = query
                 if !query.isEmpty {
                     searchViewModel?.searchImmediately()
                 }
                 isPresented.wrappedValue = false
-                Task { @MainActor in
-                    try? await Task.sleep(for: .milliseconds(100))
-                    searchFocusTrigger.wrappedValue = true
-                }
+                openSearch()
             },
             dismissAction: {
                 isPresented.wrappedValue = false
@@ -174,7 +165,7 @@ struct CommandBarView: View {
         }
         return (
             String(localized: "Try commands like:"),
-            [["Play something chill", "Play top hits", "Shuffle my library"], ["Play upbeat music", "Workout playlist", "Something to focus"]]
+            [["Play something chill", "Play top hits", "Shuffle my likes"], ["Play upbeat music", "Workout playlist", "Something to focus"]]
         )
     }
 }
@@ -200,8 +191,6 @@ private struct SuggestionChip: View {
 @available(macOS 26.0, *)
 #Preview {
     @Previewable @State var isPresented = true
-    @Previewable @State var navigationSelection: NavigationItem?
-    @Previewable @State var searchFocusTrigger = false
     let playerService = PlayerService()
     let authService = AuthService()
     let client = YTMusicClient(authService: authService, webKitManager: .shared)
@@ -209,8 +198,7 @@ private struct SuggestionChip: View {
         client: client,
         playerService: playerService,
         isPresented: $isPresented,
-        navigationSelection: $navigationSelection,
-        searchFocusTrigger: $searchFocusTrigger
+        openSearch: { isPresented = false }
     )
     .padding(40)
     .frame(width: 600, height: 300)

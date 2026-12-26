@@ -1,62 +1,32 @@
 import AppKit
 import Testing
+import WebKit
 @testable import Kaset
 
 @MainActor
 struct YouTubeWatchSurfaceOwnershipTests {
-    @Test("A late outgoing Shorts host cannot reclaim the selected surface")
-    func lateOutgoingShortsHostCannotReclaimSelectedSurface() {
-        let surface = NSView()
-        let firstContainer = NSView()
-        let secondContainer = NSView()
+    @Test("Only the page or window the surface belongs to may attach it")
+    func slotHoldsSurface() {
+        let shorts = YouTubeSurface.docked(.shorts(videoId: "b"))
+        #expect(YouTubeSurfaceSlot.page(.shorts(videoId: "b")).holds(shorts))
+        #expect(!YouTubeSurfaceSlot.page(.shorts(videoId: "a")).holds(shorts))
+        #expect(!YouTubeSurfaceSlot.page(.watchPage(videoId: "b")).holds(shorts))
+        #expect(!YouTubeSurfaceSlot.window.holds(shorts))
 
-        #expect(YouTubeWatchSurfaceAttachment.claim(
-            surface: surface,
-            in: firstContainer,
-            expectedVideoId: "short-a",
-            currentVideoId: "short-a"
-        ))
-        #expect(YouTubeWatchSurfaceAttachment.claim(
-            surface: surface,
-            in: secondContainer,
-            expectedVideoId: "short-b",
-            currentVideoId: "short-b"
-        ))
-        #expect(!YouTubeWatchSurfaceAttachment.claim(
-            surface: surface,
-            in: firstContainer,
-            expectedVideoId: "short-a",
-            currentVideoId: "short-b"
-        ))
-        #expect(!YouTubeWatchSurfaceAttachment.claim(
-            surface: surface,
-            in: firstContainer,
-            expectedVideoId: "short-a",
-            currentVideoId: nil
-        ))
-
-        #expect(surface.superview === secondContainer)
-        #expect(!firstContainer.subviews.contains { $0 === surface })
+        #expect(YouTubeSurfaceSlot.window.holds(.floating) && YouTubeSurfaceSlot.window.holds(.fullView))
+        #expect(!YouTubeSurfaceSlot.page(.shorts(videoId: "a")).holds(.none))
     }
 
-    @Test("Unscoped watch and floating hosts retain existing handoff behavior")
-    func unscopedHostsCanClaimSurface() {
-        let surface = NSView()
-        let watchContainer = NSView()
-        let floatingContainer = NSView()
+    @Test("Attaching the surface moves it out of its previous container")
+    func attachingMovesSurface() {
+        let webView = WKWebView()
+        let controller = YouTubeWatchWebView.makeTestInstance(webView: webView)
+        let page = NSView()
+        let window = NSView()
+        controller.ensureInHierarchy(container: page)
+        controller.ensureInHierarchy(container: window)
 
-        #expect(YouTubeWatchSurfaceAttachment.claim(
-            surface: surface,
-            in: watchContainer,
-            expectedVideoId: nil,
-            currentVideoId: nil
-        ))
-        #expect(YouTubeWatchSurfaceAttachment.claim(
-            surface: surface,
-            in: floatingContainer,
-            expectedVideoId: nil,
-            currentVideoId: "current-video"
-        ))
-        #expect(surface.superview === floatingContainer)
+        #expect(webView.superview === window)
+        #expect(page.subviews.isEmpty)
     }
 }

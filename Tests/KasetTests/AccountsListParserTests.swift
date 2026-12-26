@@ -20,11 +20,11 @@ struct AccountsListParserTests {
         #expect(result.googleEmail == "test@example.com")
         #expect(result.accounts.map(\.id) == ["primary", "111111111111111111111"])
         let primary = result.accounts[0]
-        #expect(primary.isPrimary && primary.isSelected && primary.typeLabel == "Personal")
+        #expect(primary.isPrimary && primary.typeLabel == "Personal")
         #expect(primary.handle == "@testuser")
         #expect(primary.thumbnailURL?.absoluteString == "https://example.com/avatar.jpg")
         let brand = result.accounts[1]
-        #expect(!brand.isPrimary && !brand.isSelected && brand.typeLabel == "Brand")
+        #expect(!brand.isPrimary && brand.typeLabel == "Brand")
         #expect(brand.signinURL?.host == "www.youtube.com")
         #expect(brand.signinURL?.query?.contains("pageid=111111111111111111111") == true)
         #expect(result.selectedAccount == primary)
@@ -41,7 +41,7 @@ struct AccountsListParserTests {
         #expect(result.accounts[0].handle == nil)
         #expect(result.accounts[0].thumbnailURL == nil)
         #expect(result.accounts[0].signinURL == nil)
-        #expect(result.accounts[0].isSelected == false)
+        #expect(result.selectedAccountID == nil && result.selectedAccount == nil)
     }
 
     @Test(arguments: [

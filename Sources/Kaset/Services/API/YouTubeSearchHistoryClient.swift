@@ -5,7 +5,7 @@ final class YouTubeSearchHistoryClient {
     private struct Token {
         let value: String
         let fetchedAt: Date
-        let identity: UInt64
+        let principal: Principal
         var hasReturnedHistory = false
     }
 
@@ -25,7 +25,7 @@ final class YouTubeSearchHistoryClient {
         self.token = nil
     }
 
-    func history() async throws -> [String] {
+    func history() async throws -> [YouTubeSearchQuery] {
         guard self.isAvailable else { return [] }
         if let cached = self.currentToken {
             let queries = try await self.fetch(token: cached.value)
@@ -42,43 +42,44 @@ final class YouTubeSearchHistoryClient {
     }
 
     func remove(_ query: String) async throws {
-        guard self.isAvailable else { throw YTMusicError.notAuthenticated }
+        let principal = try self.api.authService.requireChannel()
+        guard principal.channel?.isPrimary == true else { throw YTMusicError.notAuthenticated }
         let token = if let cached = self.currentToken {
             cached.value
         } else {
             try await self.freshToken()
         }
-        _ = try await self.get("/complete/deleteitems", query: [("client", "youtube"), ("delq", query), ("tok", token)])
+        _ = try await self.get("/complete/deleteitems", query: [("client", "youtube"), ("delq", query), ("tok", token)], as: principal)
     }
 
     private var isAvailable: Bool {
-        self.api.authService.hasPersonalAccount && self.api.brandIdProvider?() == nil
+        self.api.authService.principal.channel?.isPrimary == true
     }
 
     private var currentToken: Token? {
-        guard let token, token.identity == self.api.authService.accountIdentityGeneration,
+        guard let token, token.principal == self.api.authService.principal,
               Date().timeIntervalSince(token.fetchedAt) < 600
         else { return nil }
         return token
     }
 
-    private func note(_ queries: [String], token: String) {
+    private func note(_ queries: [YouTubeSearchQuery], token: String) {
         guard !queries.isEmpty, self.token?.value == token else { return }
         self.token?.hasReturnedHistory = true
     }
 
     private func freshToken() async throws -> String {
-        let identity = self.api.authService.accountIdentityGeneration
+        let principal = self.api.authService.principal
         let html = try await String(data: self.get("/account", query: []), encoding: .utf8)
         guard let value = html.flatMap(YouTubeSearchHistoryParser.suggestToken(fromHTML:)) else {
             throw YTMusicError.apiError(message: "Missing search history token", code: nil)
         }
-        guard identity == self.api.authService.accountIdentityGeneration else { throw CancellationError() }
-        self.token = Token(value: value, fetchedAt: Date(), identity: identity)
+        guard principal == self.api.authService.principal else { throw CancellationError() }
+        self.token = Token(value: value, fetchedAt: Date(), principal: principal)
         return value
     }
 
-    private func fetch(token: String) async throws -> [String] {
+    private func fetch(token: String) async throws -> [YouTubeSearchQuery] {
         let data = try await self.get("/complete/search", query: [
             ("ds", "yt"), ("hl", SettingsManager.shared.contentLanguage.apiLanguageCode), ("client", "youtube"),
             ("gs_ri", "youtube"), ("tok", token), ("q", ""), ("cp", "0"),
@@ -86,7 +87,7 @@ final class YouTubeSearchHistoryClient {
         return try YouTubeSearchHistoryParser.queries(fromSuggestResponse: data)
     }
 
-    private func get(_ path: String, query: [(String, String)]) async throws -> Data {
+    private func get(_ path: String, query: [(String, String)], as principal: Principal? = nil) async throws -> Data {
         let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_.~"))
         let queryString = query.map { "\($0)=\($1.addingPercentEncoding(withAllowedCharacters: allowed) ?? "")" }.joined(separator: "&")
         guard let url = URL(string: YouTubeAPISession.origin + path + (query.isEmpty ? "" : "?" + queryString)) else {
@@ -97,6 +98,7 @@ final class YouTubeSearchHistoryClient {
             throw YTMusicError.notAuthenticated
         }
         try self.api.validate(identity)
+        guard principal == nil || principal == self.api.authService.principal else { throw CancellationError() }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalAndRemoteCacheData)
         request.httpShouldHandleCookies = false
         request.setValue(cookie, forHTTPHeaderField: "Cookie")

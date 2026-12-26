@@ -38,6 +38,46 @@ struct VideoRowView: View {
     }
 }
 
+struct ShortRowView: View {
+    let short: YouTubeShort
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            CachedAsyncImage(url: self.short.thumbnailURL, targetSize: CGSize(width: 90, height: 160)) { image in
+                image
+                    .resizable()
+                    .scaledToFill()
+            } placeholder: {
+                Rectangle()
+                    .fill(.quaternary)
+            }
+            .frame(width: 90, height: 160)
+            .clipShape(.rect(cornerRadius: 8))
+            .frame(width: 160)
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(self.short.title)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.artworkPrimary)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+
+                let meta = [self.short.channelName, self.short.viewCountText].compactMap(\.self)
+                if !meta.isEmpty {
+                    Text(meta.joined(separator: " · "))
+                        .font(.system(size: 11))
+                        .foregroundStyle(.artworkSecondary)
+                        .lineLimit(1)
+                }
+            }
+
+            Spacer(minLength: 0)
+        }
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+}
+
 struct ChannelRowView: View {
     let channel: YouTubeChannel
 

@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct YouTubeWatchPoppedOutPlaceholder: View {
-    let dockInline: () -> Void
+    let popIn: () -> Void
 
     var body: some View {
         Rectangle()
@@ -15,7 +15,7 @@ struct YouTubeWatchPoppedOutPlaceholder: View {
                     Text("This video is playing in the pop-out player.", comment: "Watch view placeholder while popped out")
                         .font(.callout)
                         .foregroundStyle(.white.opacity(0.7))
-                    Button(action: self.dockInline) {
+                    Button(action: self.popIn) {
                         Text("Move Video Here", comment: "Button that docks the popped-out video back inline")
                             .font(.system(size: 12, weight: .semibold))
                     }

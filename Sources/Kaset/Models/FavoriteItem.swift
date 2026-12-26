@@ -1,8 +1,8 @@
 import CoreTransferable
 import Foundation
 
-struct FavoriteItem: Identifiable, Codable {
-    enum ItemType: Codable {
+struct FavoriteItem: Identifiable, Codable, Hashable {
+    enum ItemType: Codable, Hashable {
         case song(Song)
         case album(Album)
         case playlist(Playlist)
@@ -42,9 +42,9 @@ struct FavoriteItem: Identifiable, Codable {
 
     var title: String {
         switch self.itemType {
-        case let .song(song): song.title
-        case let .album(album): album.title
-        case let .playlist(playlist): playlist.title
+        case let .song(song): song.displayTitle
+        case let .album(album): album.displayTitle
+        case let .playlist(playlist): playlist.displayTitle
         case let .artist(artist): artist.name
         case let .podcastShow(show): show.title
         }
@@ -55,8 +55,8 @@ struct FavoriteItem: Identifiable, Codable {
         case let .song(song): song.artistsDisplay
         case let .album(album): album.artistsDisplay
         case let .playlist(playlist): playlist.author?.name ?? playlist.trackCountDisplay
-        case .artist: "Artist"
-        case let .podcastShow(show): show.author ?? "Podcast"
+        case .artist: String(localized: "Artist")
+        case let .podcastShow(show): show.author ?? String(localized: "Podcast")
         }
     }
 
@@ -73,31 +73,21 @@ struct FavoriteItem: Identifiable, Codable {
     var contentId: String {
         switch self.itemType {
         case let .song(song): song.videoId
-        case let .album(album): album.id
-        case let .playlist(playlist): playlist.id
-        case let .artist(artist): artist.id
+        case let .album(album): album.id.rawValue
+        case let .playlist(playlist): playlist.id.rawValue
+        case let .artist(artist): artist.id.rawValue
         case let .podcastShow(show): show.id
         }
     }
 
     var typeLabel: String {
         switch self.itemType {
-        case .song: "Song"
-        case .album: "Album"
-        case .playlist: "Playlist"
-        case .artist: "Artist"
-        case .podcastShow: "Podcast"
+        case .song: String(localized: "Song")
+        case let .album(album): album.kindLabel
+        case .playlist: String(localized: "Playlist")
+        case .artist: String(localized: "Artist")
+        case .podcastShow: String(localized: "Podcast")
         }
-    }
-}
-
-extension FavoriteItem: Hashable {
-    static func == (lhs: FavoriteItem, rhs: FavoriteItem) -> Bool {
-        lhs.contentId == rhs.contentId
-    }
-
-    func hash(into hasher: inout Hasher) {
-        hasher.combine(self.contentId)
     }
 }
 

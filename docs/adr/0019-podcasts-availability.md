@@ -2,7 +2,7 @@
 
 ## Status
 
-Implemented, amended 2026-08-29
+Implemented, amended 2026-08-29 and by [ADR-0066](0066-acting-principal.md)
 
 ## Context
 
@@ -37,8 +37,9 @@ Add a `PodcastsAvailabilityService` (`@MainActor @Observable`) that probes
 `FEmusic_podcasts` once per session and exposes the result to the sidebar
 through the SwiftUI environment. The probe runs after the initial account is
 resolved but does not gate main-window rendering. Authenticated rendering waits
-up to 2 seconds for account resolution, then fails open with the primary-account
-scope while the account request continues. State is **in-memory only** and every
+up to 2 seconds for account resolution, then fails open while the account request
+continues. Reads then use a separate `unresolved` scope and writes are refused
+([ADR-0066](0066-acting-principal.md)). State is **in-memory only** and every
 cold launch re-probes from scratch.
 
 Discovery availability is independent of playback identity. A podcast show
@@ -163,8 +164,8 @@ was considered but rejected — see *Alternatives*.
 **Neutral**
 
 - `SettingsManager.LaunchPage` already excludes `.podcasts`, so default-tab
-  logic needed no changes. `lastUsedPage` is typed as `LaunchPage` and
-  cannot become podcasts.
+  logic needed no changes. With **Last Used**, Kaset can start on Podcasts;
+  if the probe finds it unavailable, Home opens instead.
 - Keyboard navigation commands (⌘1/2/3/F/K) and the command bar do not
   reference podcasts.
 

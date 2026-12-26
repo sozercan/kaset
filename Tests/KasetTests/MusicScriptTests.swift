@@ -5,7 +5,7 @@ import Testing
 @Suite("Music page scripts", .tags(.service))
 @MainActor
 struct MusicScriptTests {
-    private static let load = MusicWebLoad(videoId: "v'2\"</script>", startAt: 0, wantsPlayback: true, token: "tok")
+    private static let load = MusicWebLoad(videoId: "v'2\"</script>", startAt: 0, wantsPlayback: true, route: .web(.preferences), token: "tok")
 
     @Test("Every injected script parses")
     func scriptsParse() throws {
@@ -81,7 +81,7 @@ struct MusicScriptTests {
     @Test("The bootstrap pauses page-initiated playback until Kaset wants it")
     func bootstrapBlocksUnwantedPlay() throws {
         let preferences = MusicPageScript.Preferences(volume: 0.4, useNextPrev: false, audioQuality: .auto)
-        let deferred = MusicWebLoad(videoId: "v1", startAt: 0, wantsPlayback: false, token: "tok")
+        let deferred = MusicWebLoad(videoId: "v1", startAt: 0, wantsPlayback: false, route: .web(.preferences), token: "tok")
         let context = try MusicScriptTestContext.make(script: MusicPageScript.bootstrap(load: deferred, preferences: preferences))
         context.evaluateScript("dispatch('play');")
         #expect(context.evaluateScript("video.paused").toBool())

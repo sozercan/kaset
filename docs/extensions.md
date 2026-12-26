@@ -17,13 +17,13 @@ Kaset supports these two extensions directly:
 
 #### From the App Store
 
-If the extension's Mac App Store app is installed on this Mac, it appears under **Installed Extensions** on its own, turned off, the way Safari lists extensions from installed apps. Kaset downloads nothing and copies nothing. The **On the App Store** section has a **View in App Store** button for each one and says **Installed** once Kaset has picked it up. **Get Extensions** opens the App Store's Safari extensions page, the same one Safari's **Browse Extensions** opens. Only these two App Store extensions show up in Kaset automatically; other Safari extensions from the App Store can't be added.
+If the extension's Mac App Store app is installed on this Mac, it appears under **Installed Extensions** on its own, turned off and marked **Review Required**, the way Safari lists extensions from installed apps. Kaset downloads nothing and copies nothing. The **On the App Store** section has a **View in App Store** button for each one and says **Installed** once Kaset has picked it up. **Get Extensions** opens the App Store's Safari extensions page, the same one Safari's **Browse Extensions** opens. Only these two App Store extensions show up in Kaset automatically; other Safari extensions from the App Store can't be added.
 
 1. Turn on the switch next to the extension.
 2. Review the access the extension asks for, then click **Turn On**.
 3. Restart Kaset to load it.
 
-Kaset looks for these apps whenever you open Settings › Extensions or switch back to Kaset, so an app you install while Settings is open shows up when you return. The App Store keeps the extension up to date; Kaset shows its current version and source, for example **Enabled · 6.1.6 · App Store**. To stop using it, turn it off. To remove it from the list, delete the App Store app: the row then says **App Store app not found**, the extension stops loading, and a remove button appears. If an App Store update asks for different access, the extension turns off at the next launch until you turn it on and review it again.
+Kaset looks for these apps whenever you open Settings › Extensions or switch back to Kaset, so an app you install while Settings is open shows up when you return. The App Store keeps the extension up to date; Kaset shows its current version and source, for example **Enabled · 6.1.6 · App Store**. To stop using it, turn it off. To remove it from the list, delete the App Store app: the row then says **App Store app not found**, the extension stops loading, and a remove button appears. If an App Store update asks for different access, the extension turns off at the next launch and its row says **Review Required** until you turn it on and review it again.
 
 #### From GitHub
 

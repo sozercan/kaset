@@ -119,8 +119,8 @@ struct VideoThumbnailView: View {
                 .background(.red.opacity(0.9), in: .rect(cornerRadius: 4))
                 .foregroundStyle(.white)
                 .padding(6)
-        } else if let lengthText = self.video.lengthText {
-            Text(lengthText)
+        } else if let duration = self.video.duration {
+            Text(duration.formattedDuration)
                 .font(.system(size: 10, weight: .semibold).monospacedDigit())
                 .padding(.horizontal, 5)
                 .padding(.vertical, 2)
@@ -137,7 +137,7 @@ struct VideoThumbnailView: View {
             videoId: "preview",
             title: "A Very Interesting Video About Swift Concurrency and Other Things",
             channelName: "Apple Developer",
-            lengthText: "28:01",
+            duration: 1681,
             viewCountText: "29K views",
             publishedText: "1 year ago",
             watchedPercent: 65

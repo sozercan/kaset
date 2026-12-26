@@ -130,6 +130,7 @@ struct CLITests {
         }
         #expect(probed == [0, 1, 2, 3, 4, 5])
         #expect(outcome.accounts == [.init(index: 0, detail: "Primary", handle: "@primary"), .init(index: 4, detail: "Brand", handle: "@brand")])
+        #expect(outcome.accounts.map(\.loginLabel) == ["[Default Google login]", "[Google login 4]"])
         #expect(outcome.transient == [.init(index: 1, detail: "HTTP 408")])
         #expect(outcome.unknown.map(\.index) == [2, 3])
         #expect(AccountSlot(status: 200) == nil && AccountSlot(status: 405) == .unknown("Unexpected HTTP 405"))

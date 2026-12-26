@@ -5,22 +5,7 @@ typealias PlaylistContextMenu = ItemContextMenu
 typealias ArtistContextMenu = ItemContextMenu
 typealias PodcastShowContextMenu = ItemContextMenu
 typealias EpisodeContextMenu = ItemContextMenu
-typealias HomeSectionItemContextMenu = ItemContextMenu
 typealias SearchResultItemContextMenu = ItemContextMenu
-
-extension Album {
-    func detailPlaylist(fallbackThumbnailURL: URL? = nil) -> Playlist {
-        Playlist(
-            id: self.id,
-            title: self.title,
-            description: nil,
-            thumbnailURL: self.thumbnailURL ?? fallbackThumbnailURL,
-            trackCount: self.trackCount,
-            author: self.artistsDisplay.isEmpty ? nil : Artist.inline(name: self.artistsDisplay, namespace: "album-artist"),
-            libraryTargetId: self.libraryTargetId
-        )
-    }
-}
 
 struct ItemContextMenu: View {
     let item: ContextMenuItem
@@ -52,28 +37,26 @@ struct ItemContextMenu: View {
         switch self.item {
         case let .song(song):
             SongContextMenu(song: song, client: self.client, play: self.play, navigate: self.navigate)
-        case let .album(album), let .audiobook(album):
+        case let .album(album):
             self.albumItems(album)
-        case let .playlist(playlist) where playlist.resolvedMoodCategoryEndpoint == nil:
+        case let .playlist(playlist):
             self.playlistItems(playlist)
-        case .playlist:
-            EmptyView()
         case let .artist(artist):
             let isProfile = artist.profileKind == .profile
             self.browseItems(
-                artist,
+                .artist(artist),
                 title: isProfile ? String(localized: "View Profile") : String(localized: "View Artist"),
                 systemImage: isProfile ? "person.crop.circle" : "person"
             )
         case let .podcastShow(show):
-            self.browseItems(show, title: String(localized: "View Podcast"), systemImage: "mic.fill")
+            self.browseItems(.podcast(show), title: String(localized: "View Podcast"), systemImage: "mic.fill")
         case let .episode(episode):
             self.episodeItems(episode)
         }
     }
 
     @ViewBuilder
-    private func browseItems(_ value: some Hashable, title: String, systemImage: String) -> some View {
+    private func browseItems(_ value: MusicDestination, title: String, systemImage: String) -> some View {
         ContextMenuNavigationButton(value: value, title: title, systemImage: systemImage, navigate: self.navigate)
         Divider()
         FavoritesContextMenu(item: self.item)
@@ -92,15 +75,10 @@ struct ItemContextMenu: View {
 
     @ViewBuilder
     private func albumItems(_ album: Album) -> some View {
-        let isAudiobook = if case .audiobook = self.item {
-            true
-        } else {
-            false
-        }
         ContextMenuNavigationButton(
-            value: album.detailPlaylist(),
-            title: isAudiobook ? String(localized: "View Audiobook") : String(localized: "View Album"),
-            systemImage: isAudiobook ? "books.vertical" : "square.stack",
+            value: .album(album),
+            title: album.kind == .audiobook ? String(localized: "View Audiobook") : String(localized: "View Album"),
+            systemImage: album.kind == .audiobook ? "books.vertical" : "square.stack",
             navigate: self.navigate
         )
         Divider()
@@ -123,13 +101,13 @@ struct ItemContextMenu: View {
     @ViewBuilder
     private func playlistItems(_ playlist: Playlist) -> some View {
         ContextMenuNavigationButton(
-            value: playlist,
+            value: .playlist(playlist),
             title: String(localized: "View Playlist"),
             systemImage: "music.note.list",
             navigate: self.navigate
         )
         Divider()
-        if let client, SongActionsHelper.canQuickPlayPlaylist(playlist) {
+        if let client {
             Button {
                 SongActionsHelper.playPlaylist(playlist, client: client, playerService: self.playerService)
             } label: {
@@ -137,7 +115,7 @@ struct ItemContextMenu: View {
             }
             Divider()
         }
-        if let client, self.authService.hasPersonalAccount, playlist.supportsLibraryToggle {
+        if let client, self.authService.canWrite, !playlist.id.isSystemList {
             let isInLibrary = self.libraryViewModel?.isInLibrary(playlistId: playlist.id) ?? false
             Button {
                 self.setPlaylist(playlist, inLibrary: !isInLibrary, client: client)
@@ -159,17 +137,10 @@ struct ItemContextMenu: View {
         QueueContextMenuButtons(song: episode.playbackSong, playerService: self.playerService)
         Divider()
         ShareContextMenu.menuItem(for: self.item)
-        if self.showsViewPodcast, let showBrowseId = episode.showBrowseId, let showTitle = episode.showTitle {
+        if self.showsViewPodcast, let destination = episode.show?.destination {
             Divider()
             ContextMenuNavigationButton(
-                value: PodcastShow(
-                    id: showBrowseId,
-                    title: showTitle,
-                    author: nil,
-                    description: nil,
-                    thumbnailURL: episode.thumbnailURL,
-                    episodeCount: nil
-                ),
+                value: destination,
                 title: String(localized: "View Podcast"),
                 systemImage: "mic.fill",
                 navigate: self.navigate
@@ -180,17 +151,17 @@ struct ItemContextMenu: View {
     private func setPlaylist(_ playlist: Playlist, inLibrary: Bool, client: any YTMusicClientProtocol) {
         guard !self.isUpdatingLibrary else { return }
         self.isUpdatingLibrary = true
-        let owner = self.playerService.library.accountMutationOwner
+        let owner = self.playerService.library.principal
         Task {
             defer { self.isUpdatingLibrary = false }
             do {
                 try await LibraryMutationActions.setPlaylist(playlist, inLibrary: inLibrary, client: client)
-                guard self.playerService.acceptsAccountMutationOwner(owner) else { return }
+                guard self.playerService.library.principal == owner else { return }
                 HapticService.success()
             } catch is CancellationError {
                 return
             } catch {
-                guard self.playerService.acceptsAccountMutationOwner(owner) else { return }
+                guard self.playerService.library.principal == owner else { return }
                 SongActionsHelper.presentLibraryUpdateError(error)
             }
         }
@@ -198,8 +169,8 @@ struct ItemContextMenu: View {
 }
 
 extension ItemContextMenu {
-    init(album: Album, client: any YTMusicClientProtocol, isAudiobook: Bool = false, navigate: ContextMenuNavigate? = nil) {
-        self.init(item: isAudiobook ? ContextMenuItem.audiobook(album) : ContextMenuItem.album(album), client: client, navigate: navigate)
+    init(album: Album, client: any YTMusicClientProtocol, navigate: ContextMenuNavigate? = nil) {
+        self.init(item: ContextMenuItem.album(album), client: client, navigate: navigate)
     }
 
     init(playlist: Playlist, client: any YTMusicClientProtocol, navigate: ContextMenuNavigate? = nil) {
@@ -221,15 +192,6 @@ extension ItemContextMenu {
         navigate: ContextMenuNavigate? = nil
     ) {
         self.init(item: ContextMenuItem.episode(episode), play: play, showsViewPodcast: showsViewPodcast, navigate: navigate)
-    }
-
-    init(
-        item: HomeSectionItem,
-        client: any YTMusicClientProtocol,
-        play: (() -> Void)? = nil,
-        navigate: ContextMenuNavigate? = nil
-    ) {
-        self.init(item: ContextMenuItem(item), client: client, play: play, navigate: navigate)
     }
 
     init(

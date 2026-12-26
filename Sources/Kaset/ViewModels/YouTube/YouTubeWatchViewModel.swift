@@ -6,15 +6,15 @@ import Observation
 final class YouTubeWatchViewModel {
     private(set) var loadingState: LoadingState = .idle
     private(set) var data: WatchNextData = .empty
+    private(set) var video: YouTubePlayingVideo
     private(set) var isSubscribed = false
     private(set) var comments: YouTubeCommentsModel
     let ask: YouTubeAskViewModel
-    let video: YouTubeVideo
     let client: any YouTubeClientProtocol
     @ObservationIgnored private var scope: AnyHashable?
     @ObservationIgnored private var loadTask: Task<Void, Never>?
 
-    init(video: YouTubeVideo, client: any YouTubeClientProtocol) {
+    init(video: YouTubePlayingVideo, client: any YouTubeClientProtocol) {
         self.video = video
         self.client = client
         self.comments = YouTubeCommentsModel(client: client)
@@ -67,6 +67,7 @@ final class YouTubeWatchViewModel {
             let page = try await self.fetchPage()
             guard !Task.isCancelled else { return }
             (self.data, self.isSubscribed) = (page.data, page.data.isSubscribed)
+            self.video.learn(from: page.data)
             self.comments = YouTubeCommentsModel(client: self.client, next: page.data.commentsContinuation)
             self.ask.seed(page.askBootstrap)
             self.loadingState = .loaded
