@@ -109,7 +109,7 @@ private struct ShortPage: View {
     var body: some View {
         Group {
             if self.isActive {
-                YouTubeWatchSurfaceView(expectedVideoId: self.short.videoId)
+                YouTubeWatchSurfaceView(attachment: .inline(videoId: self.short.videoId))
             } else {
                 CachedAsyncImage(
                     url: self.short.thumbnailURL,

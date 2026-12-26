@@ -280,9 +280,12 @@ full player bar and traffic lights as hover chrome over corner-to-corner
 video, and its green button enters fullscreen. Fullscreen entered from
 the inline watch view docks the video back inline when fullscreen exits.
 
-KasetApp observes `surfaceLocation` and opens/closes the floating window;
-`NSView` reparenting (`ensureInHierarchy`) moves the WebView between
-containers without interrupting playback.
+`PlaybackWindows` observes `surfaceLocation` and opens or closes the floating
+window. The receiving container waits until it has a window and a nonempty
+frame before moving the existing WebView. At that point `ensureInHierarchy`
+checks that the container still matches the player's location and, for inline
+views and Shorts, the current video ID. This prevents a late update from a
+closing fullscreen window from taking the WebView back.
 
 ### Float on Top
 

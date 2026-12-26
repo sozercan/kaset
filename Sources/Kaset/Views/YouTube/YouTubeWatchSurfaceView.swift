@@ -4,7 +4,7 @@ import WebKit
 struct YouTubeWatchSurfaceView: NSViewRepresentable {
     @Environment(YouTubePlayerService.self) private var youtubePlayer
 
-    var expectedVideoId: String?
+    let attachment: YouTubeWatchSurfaceAttachment
 
     func makeNSView(context _: Context) -> YouTubeWatchContainerView {
         let container = YouTubeWatchContainerView()
@@ -13,25 +13,28 @@ struct YouTubeWatchSurfaceView: NSViewRepresentable {
     }
 
     func updateNSView(_ nsView: YouTubeWatchContainerView, context _: Context) {
-        YouTubeWatchWebView.shared.ensureInHierarchy(
-            container: nsView,
-            expectedVideoId: self.expectedVideoId,
-            selectedVideoId: self.youtubePlayer.currentVideo?.videoId
-        )
+        nsView.attachment = self.attachment
+        YouTubeWatchWebView.shared.ensureInHierarchy(container: nsView, player: self.youtubePlayer)
+    }
+
+    static func dismantleNSView(_ view: YouTubeWatchContainerView, coordinator _: ()) {
+        view.cancelAttachment()
     }
 }
 
 @MainActor
 enum YouTubeWatchSurfaceAttachment {
+    case inline(videoId: String)
+    case floating
+
     @discardableResult
-    static func claim(
-        surface: NSView,
-        in container: NSView,
-        expectedVideoId: String?,
-        currentVideoId: String?
-    ) -> Bool {
-        if let expectedVideoId, expectedVideoId != currentVideoId {
-            return false
+    func claim(surface: NSView, in container: NSView, player: YouTubePlayerService) -> Bool {
+        guard let video = player.currentVideo else { return false }
+        switch self {
+        case let .inline(videoId):
+            guard player.surfaceLocation == .inline, video.videoId == videoId else { return false }
+        case .floating:
+            guard player.surfaceLocation == .floating else { return false }
         }
         guard surface.superview !== container else { return true }
         surface.removeFromSuperview()
@@ -41,6 +44,9 @@ enum YouTubeWatchSurfaceAttachment {
 }
 
 final class YouTubeWatchContainerView: NSView {
+    var attachment: YouTubeWatchSurfaceAttachment?
+    private var pendingAttachment: ((YouTubeWatchContainerView) -> Void)?
+
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
         self.postsFrameChangedNotifications = true
@@ -53,9 +59,32 @@ final class YouTubeWatchContainerView: NSView {
         fatalError("init(coder:) has not been implemented")
     }
 
+    func attachWhenReady(_ attach: @escaping (YouTubeWatchContainerView) -> Void) {
+        self.pendingAttachment = attach
+        self.attachIfReady()
+    }
+
+    func cancelAttachment() {
+        self.attachment = nil
+        self.pendingAttachment = nil
+    }
+
+    private func attachIfReady() {
+        guard let pendingAttachment, self.window != nil, !self.alignedWebViewFrame().isEmpty else { return }
+        self.pendingAttachment = nil
+        pendingAttachment(self)
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        self.attachIfReady()
+    }
+
     override func layout() {
         super.layout()
+        self.attachIfReady()
         let alignedFrame = self.alignedWebViewFrame()
+        guard !alignedFrame.isEmpty else { return }
         for subview in self.subviews where subview is WKWebView {
             subview.frame = alignedFrame
         }
