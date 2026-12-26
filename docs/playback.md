@@ -498,6 +498,16 @@ if isPlaying && playerService.showMiniPlayer {
 
 **Solution**: Pass `videoId` as parameter to trigger SwiftUI updates
 
+### Playback Pauses Right After a Track Starts
+
+**Cause**: YouTube Music's idle prompt ("Video paused. Continue watching?"). Kaset never sends the
+page keyboard or mouse input, so after a long session the page treats the listener as idle and
+pauses about a second into a track, behind a dialog nobody can see in the hidden WebView.
+
+**Solution**: `PlaybackIdlePromptScript` keeps the page's activity clock (`window._lact`) current
+while media plays and confirms the prompt if it still opens. See
+[ADR-0063](adr/0063-answer-youtube-music-idle-prompt.md).
+
 ### No Playback
 
 **Cause**: User interaction required by YouTube
