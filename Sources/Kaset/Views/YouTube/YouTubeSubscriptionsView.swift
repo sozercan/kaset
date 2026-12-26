@@ -40,7 +40,7 @@ struct YouTubeSubscriptionsView: View {
                         VStack(spacing: 6) {
                             YouTubeChannelAvatar(url: channel.thumbnailURL, size: 56)
                             Text(channel.name)
-                                .font(.system(size: 11))
+                                .windowFont(size: 11)
                                 .foregroundStyle(.artworkPrimary)
                                 .lineLimit(1)
                                 .frame(width: 72)

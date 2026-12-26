@@ -216,12 +216,15 @@ account actions. The user scripts are:
    - `SEEK_RESULT` after a resume or recovery seek lands or gives up
    It also enforces the Kaset volume target (`window.__kasetTargetVolume`)
    and disables YouTube's autonav toggle so Kaset stays in control.
-4. **Extraction** (document end): hides all page chrome with an ancestor-chain
-   visibility approach (same pattern as the music video mode, see
-   [video.md](video.md)): everything is `visibility: hidden` except the
-   `.kaset-visible` chain from `#movie_player video` to the root, enforced
-   per-frame while active. Defines `window.__kasetExtractVideo()` so
-   `didFinish` can re-run it on cached loads.
+4. **Extraction** installs a `loadeddata` listener at document start. A ready
+   frame from the requested watch video can appear while the page is still
+   loading. Pending seeks, ad signals and unverified media wait for the
+   normal document-end pass. Extraction marks the video and its ancestors
+   with `.kaset-visible`, keeping the rest of the page hidden (see
+   [video.md](video.md)). Document end and `didFinish` refresh the same
+   chain without hiding it first. DOM changes schedule at most one check
+   per animation frame. Only a changed chain or a missing marker requires
+   updating classes and reconnecting the attribute observer.
 
 Captions and quality are driven through the `movie_player` API
 (`getOption('captions','tracklist')`, `setPlaybackQualityRange`), fetched
@@ -280,9 +283,12 @@ full player bar and traffic lights as hover chrome over corner-to-corner
 video, and its green button enters fullscreen. Fullscreen entered from
 the inline watch view docks the video back inline when fullscreen exits.
 
-KasetApp observes `surfaceLocation` and opens/closes the floating window;
-`NSView` reparenting (`ensureInHierarchy`) moves the WebView between
-containers without interrupting playback.
+`PlaybackWindows` observes `surfaceLocation` and opens or closes the floating
+window. The receiving container waits until it has a window and a nonempty
+frame before moving the existing WebView. At that point `ensureInHierarchy`
+checks that the container still matches the player's location and, for inline
+views and Shorts, the current video ID. This prevents a late update from a
+closing fullscreen window from taking the WebView back.
 
 ### Float on Top
 

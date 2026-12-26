@@ -8,7 +8,7 @@ struct YouTubeWatchMetadataSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(self.viewModel.data.videoTitle ?? self.video.title)
-                .font(.title2.bold())
+                .windowFont(.title2, weight: .bold)
                 .lineLimit(3)
 
             let meta = [
@@ -17,7 +17,7 @@ struct YouTubeWatchMetadataSection: View {
             ].compactMap(\.self)
             if !meta.isEmpty {
                 Text(meta.joined(separator: " · "))
-                    .font(.callout)
+                    .windowFont(.callout)
                     .foregroundStyle(.artworkSecondary)
             }
 

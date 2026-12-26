@@ -9,12 +9,12 @@ struct PodcastEpisodeCard: View {
             VStack(alignment: .leading, spacing: 8) {
                 self.artwork
                 Text(self.episode.title)
-                    .font(.subheadline)
+                    .windowFont(.subheadline)
                     .fontWeight(.medium)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
                 Text([self.episode.showTitle, self.episode.publishedDate].compactMap(\.self).joined(separator: " • "))
-                    .font(.caption)
+                    .windowFont(.caption)
                     .foregroundStyle(.artworkSecondary)
                     .lineLimit(1)
                 if self.episode.playbackProgress > 0 {
@@ -36,7 +36,7 @@ struct PodcastEpisodeCard: View {
         .overlay(alignment: .bottomTrailing) {
             if let duration = self.episode.formattedDuration {
                 Text(duration)
-                    .font(.caption2)
+                    .windowFont(.caption2)
                     .fontWeight(.medium)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)

@@ -8,7 +8,7 @@ final class YouTubeWatchWebView {
     private(set) var webView: WKWebView?
     private(set) var coordinator: YouTubeWatchCoordinator?
     private weak var webKitManager: WebKitManager?
-    private weak var container: NSView?
+    private weak var container: YouTubeWatchContainerView?
     private var isCookieFree = false
     private let logger = DiagnosticsLogger.player
 
@@ -49,25 +49,22 @@ final class YouTubeWatchWebView {
         self.coordinator = coordinator
         self.webView = webView
         if let previousContainer {
-            self.ensureInHierarchy(container: previousContainer)
+            self.ensureInHierarchy(container: previousContainer, player: playerService)
         }
         return webView
     }
 
-    func ensureInHierarchy(container: NSView, expectedVideoId: String? = nil, selectedVideoId: String? = nil) {
-        guard let webView,
-              YouTubeWatchSurfaceAttachment.claim(
-                  surface: webView,
-                  in: container,
-                  expectedVideoId: expectedVideoId,
-                  currentVideoId: selectedVideoId
-              )
-        else { return }
-        self.container = container
-        self.webKitManager?.extensionHostWebViewDidBecomeActive(webView)
-        webView.translatesAutoresizingMaskIntoConstraints = true
-        webView.frame = container.bounds
-        webView.autoresizingMask = [.width, .height]
+    func ensureInHierarchy(container: YouTubeWatchContainerView, player: YouTubePlayerService) {
+        container.attachWhenReady { [weak self, weak player] target in
+            guard let self, let player, let webView = self.webView, let attachment = target.attachment,
+                  attachment.claim(surface: webView, in: target, player: player)
+            else { return }
+            self.container = target
+            self.webKitManager?.extensionHostWebViewDidBecomeActive(webView)
+            webView.translatesAutoresizingMaskIntoConstraints = true
+            webView.frame = target.alignedWebViewFrame()
+            webView.autoresizingMask = [.width, .height]
+        }
     }
 
     private func evaluate(_ script: String) {

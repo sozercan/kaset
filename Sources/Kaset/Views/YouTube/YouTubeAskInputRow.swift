@@ -10,12 +10,12 @@ struct YouTubeAskInputRow: View {
 
         HStack(spacing: 12) {
             Image(systemName: "sparkles")
-                .font(.system(size: 16))
+                .windowFont(size: 16)
                 .foregroundStyle(.tint)
 
             TextField(String(localized: "Ask anything about this video..."), text: $viewModel.inputText)
                 .textFieldStyle(.plain)
-                .font(.system(size: 16))
+                .windowFont(size: 16)
                 .focused(self.focusedControl, equals: .input)
                 .onSubmit {
                     guard self.viewModel.canSubmitInput else { return }
@@ -61,7 +61,7 @@ struct YouTubeAskInputRow: View {
             self.viewModel.setExpanded(false)
         } label: {
             Image(systemName: "xmark")
-                .font(.system(size: 11, weight: .semibold))
+                .windowFont(size: 11, weight: .semibold)
                 .foregroundStyle(.secondary)
         }
         .buttonStyle(.plain)

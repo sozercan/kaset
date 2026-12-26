@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct YouTubeHomeView: View {
+    @Environment(\.mainWindowScale) private var scale
     let viewModel: YouTubeHomeViewModel
 
     var body: some View {
@@ -84,12 +85,12 @@ struct YouTubeHomeView: View {
             contentInset: DetailContentLayout.horizontalInset
         ) {
             Text(section.title)
-                .font(.title2)
+                .windowFont(.title2)
                 .fontWeight(.bold)
         } itemContent: { video in
             NavigationLink(value: YouTubeRoute.watch(video)) {
                 VideoCard(video: video)
-                    .frame(width: 284)
+                    .frame(width: self.scale.scaled(284))
             }
             .buttonStyle(.interactiveCard)
             .youtubeFeedbackContextMenu(for: video) { action in
@@ -102,12 +103,12 @@ struct YouTubeHomeView: View {
         VStack(alignment: .leading, spacing: 12) {
             if !self.viewModel.sections.isEmpty, !self.viewModel.videos.isEmpty {
                 Text("For you", comment: "YouTube home recommendation grid heading")
-                    .font(.title2)
+                    .windowFont(.title2)
                     .fontWeight(.bold)
                     .padding(.horizontal, DetailContentLayout.horizontalInset)
             }
 
-            LazyVGrid(columns: YouTubeVideoGrid.columns, spacing: 20) {
+            LazyVGrid(columns: YouTubeVideoGrid.columns(for: self.scale), spacing: self.scale.scaled(20)) {
                 ForEach(self.viewModel.videos) { video in
                     NavigationLink(value: YouTubeRoute.watch(video)) {
                         VideoCard(video: video)
@@ -134,7 +135,7 @@ struct YouTubeHomeView: View {
             guard !urls.isEmpty else { return }
             await ImageCache.shared.prefetch(
                 urls: Array(urls),
-                targetSize: CGSize(width: 320, height: 180)
+                targetSize: self.scale.thumbnailSize
             )
         }
     }
@@ -146,21 +147,23 @@ struct YouTubeHomeView: View {
     }
 
     private var firstThumbnailBatchKey: String {
-        self.viewModel.videos.prefix(12).map(\.videoId).joined(separator: ",")
+        "\(self.scale.rawValue)-" + self.viewModel.videos.prefix(12).map(\.videoId).joined(separator: ",")
     }
 
     private var loadingGrid: some View {
         ScrollView {
-            LazyVGrid(columns: YouTubeVideoGrid.columns, spacing: 20) {
+            LazyVGrid(columns: YouTubeVideoGrid.columns(for: self.scale), spacing: self.scale.scaled(20)) {
                 ForEach(0 ..< 12, id: \.self) { _ in
                     VStack(alignment: .leading, spacing: 8) {
                         SkeletonView.rectangle(cornerRadius: 8)
                             .aspectRatio(16 / 9, contentMode: .fit)
                             .frame(maxWidth: .infinity)
                         SkeletonView.rectangle(cornerRadius: 4)
-                            .frame(width: 220, height: 12)
+                            .frame(height: self.scale.scaled(12))
+                            .frame(maxWidth: self.scale.scaled(220))
                         SkeletonView.rectangle(cornerRadius: 4)
-                            .frame(width: 140, height: 10)
+                            .frame(height: self.scale.scaled(10))
+                            .frame(maxWidth: self.scale.scaled(140))
                     }
                 }
             }

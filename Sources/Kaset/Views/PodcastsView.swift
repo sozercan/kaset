@@ -34,7 +34,7 @@ struct PodcastsView: View {
                 ForEach(self.viewModel.items) { section in
                     CarouselShelfSection(accessibilityLabel: section.title, items: section.items, contentInset: DetailContentLayout.horizontalInset) {
                         Text(section.title)
-                            .font(.title2)
+                            .windowFont(.title2)
                             .fontWeight(.bold)
                     } itemContent: { item in
                         self.card(item, navigate: navigate)

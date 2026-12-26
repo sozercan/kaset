@@ -56,13 +56,13 @@ struct SearchView: View {
     private static func placeholder(_ title: String, detail: String) -> some View {
         VStack(spacing: 16) {
             Image(systemName: "magnifyingglass")
-                .font(.system(size: 48))
+                .windowFont(size: 48)
                 .foregroundStyle(.artworkTertiary)
             Text(title)
-                .font(.title3)
+                .windowFont(.title3)
                 .foregroundStyle(.artworkSecondary)
             Text(detail)
-                .font(.subheadline)
+                .windowFont(.subheadline)
                 .foregroundStyle(.artworkTertiary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -93,7 +93,7 @@ struct SearchView: View {
             HStack {
                 ProgressView().controlSize(.small)
                 Text("Loading more...", comment: "Shown while loading more search results")
-                    .font(.subheadline)
+                    .windowFont(.subheadline)
                     .foregroundStyle(.artworkSecondary)
             }
             .frame(maxWidth: .infinity)
@@ -103,7 +103,7 @@ struct SearchView: View {
                 Task { await self.viewModel.loadMore() }
             } label: {
                 Text("Load More", comment: "Button to load more search results")
-                    .font(.subheadline)
+                    .windowFont(.subheadline)
                     .foregroundStyle(.artworkSecondary)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 16)

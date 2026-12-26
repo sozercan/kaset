@@ -7,6 +7,7 @@
 "Account" = "アカウント";
 "Acoustic" = "アコースティック";
 "Active" = "有効";
+"Actual Size" = "実際のサイズ";
 "Ad" = "広告";
 "Add Extension…" = "拡張機能を追加…";
 "Add a WebKit-compatible extension to get started." = "始めるには、WebKit 対応の拡張機能を追加してください。";
@@ -269,6 +270,7 @@
 "Loudness" = "ラウドネス";
 "Lounge" = "ラウンジ";
 "Lyrics" = "歌詞";
+"Main Window Scale" = "メインウインドウの表示倍率";
 "Media Keys" = "メディアキー";
 "Mini Player" = "ミニプレイヤー";
 "Minimize" = "最小化";
@@ -760,3 +762,5 @@
 "Low" = "低音質";
 "Normal" = "標準";
 "High" = "高音質";
+"Zoom In" = "拡大";
+"Zoom Out" = "縮小";

@@ -16,7 +16,7 @@ final class SettingsManager {
         case showYouTubeControlsOnVideo, swipeToGoBackEnabled, hiddenPlayerBarControls, hiddenYouTubePlayerBarControls
         case deepColorMatchEnabled, matchesHomeBackground, animatesBackground, backgroundStyle, progressiveBlurEnabled
         case useLegacyMacOS15UI, transitionStyle, crossfadeSeconds
-        case collapsedSidebarSections
+        case collapsedSidebarSections, mainWindowScale
 
         var name: String {
             self == .useLegacyMacOS15UI ? "settings.debug.\(rawValue)" : "settings.\(rawValue)"
@@ -36,6 +36,10 @@ final class SettingsManager {
             self.save(self.appearance.rawValue, .appearance)
             self.appearance.apply()
         }
+    }
+
+    var mainWindowScale: MainWindowScale {
+        didSet { self.save(self.mainWindowScale.rawValue, .mainWindowScale) }
     }
 
     var appExperience: AppExperience {
@@ -210,9 +214,8 @@ final class SettingsManager {
         let load = Loader(defaults: defaults)
         self.applyLocalization = applyLocalization ?? load.applyLocalization
         self.appearance = load.raw(.appearance, .system)
-        let experience = load.raw(.appExperience, AppExperience.both)
-        self.appExperience = experience
-        self.appSource = load.source(for: experience)
+        self.mainWindowScale = MainWindowScale(rawValue: defaults.integer(forKey: Key.mainWindowScale.name)) ?? .standard
+        (self.appExperience, self.appSource) = load.appMode()
         self.contentLanguage = load.raw(.contentLanguage, .system)
         self.defaultLaunchPage = load.raw(.defaultLaunchPage, .home)
         self.mediaControlStyle = load.raw(.mediaControlStyle, .nextPreviousTrack)
@@ -295,10 +298,11 @@ private struct Loader {
         self.defaults.string(forKey: key.name).flatMap(Value.init(rawValue:)) ?? fallback
     }
 
-    func source(for experience: AppExperience) -> AppSource {
+    func appMode() -> (AppExperience, AppSource) {
+        let experience = self.raw(.appExperience, AppExperience.both)
         let source = experience.resolvedSource(for: self.raw(.appSource, .music))
         self.defaults.set(source.rawValue, forKey: SettingsManager.Key.appSource.name)
-        return source
+        return (experience, source)
     }
 
     func debugFlag(_ key: SettingsManager.Key) -> Bool {

@@ -19,7 +19,7 @@ struct YouTubeWatchThumbnailButton: View {
             .aspectRatio(16 / 9, contentMode: .fit)
             .overlay {
                 Image(systemName: "play.circle.fill")
-                    .font(.system(size: 56))
+                    .windowFont(size: 56)
                     .foregroundStyle(.white.opacity(0.9))
                     .shadow(radius: 8)
             }

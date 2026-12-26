@@ -3,6 +3,7 @@ import SwiftUI
 struct YouTubePlayerBarVolumeButton: View {
     @Binding var showsOverlay: Bool
 
+    @Environment(\.mainWindowScale) private var scale
     @Environment(YouTubePlayerService.self) private var youtubePlayer
     @Environment(\.colorScheme) private var colorScheme
 
@@ -16,8 +17,8 @@ struct YouTubePlayerBarVolumeButton: View {
             accessibilityValue: "\(Int(self.displayedVolume * 100))%",
             icon: {
                 Image(systemName: self.volumeIcon)
-                    .font(.system(size: 15, weight: .regular))
-                    .frame(width: 10, height: 15)
+                    .windowFont(size: 15, weight: .regular)
+                    .frame(width: self.scale.scaled(10), height: self.scale.scaled(15))
                     .foregroundStyle(.artworkPrimary)
                     .contentTransition(.symbolEffect(.replace))
             }
@@ -39,7 +40,7 @@ struct YouTubePlayerBarVolumeButton: View {
         CompatGlassContainer(spacing: 0) {
             VStack(spacing: 10) {
                 Image(systemName: self.volumeIcon)
-                    .font(.system(size: 15, weight: .regular))
+                    .windowFont(size: 15, weight: .regular)
                     .frame(width: 16, height: 16)
                     .foregroundStyle(.artworkPrimary)
 

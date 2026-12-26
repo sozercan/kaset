@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct ArtistDiscographyView: View {
+    @Environment(\.mainWindowScale) private var scale
     @State private var viewModel: PagedViewModel<Album>
 
     init(viewModel: PagedViewModel<Album>) {
@@ -10,7 +11,7 @@ struct ArtistDiscographyView: View {
     var body: some View {
         PagedDetailPage(viewModel: self.viewModel, loadingMessage: String(localized: "Loading discography...")) { albums in
             ScrollView {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 16)], spacing: 20) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: self.scale.scaled(160)), spacing: 16)], spacing: 20) {
                     ForEach(albums) { album in
                         NavigationLink(value: album.detailPlaylist()) {
                             MediaCard(

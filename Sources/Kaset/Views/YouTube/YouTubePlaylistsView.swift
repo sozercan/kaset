@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct YouTubePlaylistsView: View {
+    @Environment(\.mainWindowScale) private var scale
     let loader: YouTubeLoader<[YouTubePlaylist]>
 
     var body: some View {
@@ -14,7 +15,7 @@ struct YouTubePlaylistsView: View {
             isEmpty: \.isEmpty
         ) { playlists in
             ScrollView {
-                LazyVGrid(columns: YouTubeVideoGrid.columns, spacing: 20) {
+                LazyVGrid(columns: YouTubeVideoGrid.columns(for: self.scale), spacing: self.scale.scaled(20)) {
                     ForEach(playlists) { playlist in
                         NavigationLink(value: YouTubeRoute.playlist(playlistId: playlist.playlistId)) {
                             YouTubePlaylistCard(playlist: playlist)

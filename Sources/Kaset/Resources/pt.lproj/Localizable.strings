@@ -1,3 +1,4 @@
+"Actual Size" = "Tamanho real";
 "Ad" = "Anúncio";
 "Advertisement" = "Anúncio";
 
@@ -269,6 +270,7 @@
 "Loudness" = "Loudness";
 "Lounge" = "Lounge";
 "Lyrics" = "Letras";
+"Main Window Scale" = "Escala da janela principal";
 "Media Keys" = "Teclas multimédia";
 "Mini Player" = "Mini player";
 "Minimize" = "Minimizar";
@@ -762,3 +764,5 @@
 "Low" = "Baixa";
 "Normal" = "Normal";
 "High" = "Alta";
+"Zoom In" = "Ampliar";
+"Zoom Out" = "Reduzir";

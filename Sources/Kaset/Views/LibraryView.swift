@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct LibraryView: View {
+    @Environment(\.mainWindowScale) private var scale
     @State private var viewModel: LibraryViewModel
     @Environment(PlayerService.self) private var playerService
     @Environment(\.usesLegacyMacOS15UI) private var usesLegacyMacOS15UI
@@ -9,9 +10,9 @@ struct LibraryView: View {
     @State private var navigationPath = NavigationPath()
     @State private var selectedFilter: LibraryFilter = .all
 
-    private let libraryItemSize: CGFloat = 160
-    private let libraryItemSpacing: CGFloat = 18
-    private let libraryItemCardHeight: CGFloat = 222
+    private var libraryItemSize: CGFloat { self.scale.scaled(160) }
+    private var libraryItemSpacing: CGFloat { self.scale.scaled(18) }
+    private var libraryItemCardHeight: CGFloat { self.scale.scaled(222) }
 
     init(viewModel: LibraryViewModel) {
         _viewModel = State(initialValue: viewModel)
@@ -137,7 +138,7 @@ struct LibraryView: View {
             }
         } label: {
             Text(filter.displayName)
-                .font(.system(size: 13, weight: .medium))
+                .windowFont(size: 13, weight: .medium)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
                 .background {
@@ -171,13 +172,13 @@ struct LibraryView: View {
         if items.isEmpty {
             VStack(spacing: 12) {
                 Image(systemName: self.selectedFilter.icon)
-                    .font(.largeTitle)
+                    .windowFont(.largeTitle)
                     .foregroundStyle(.artworkSecondary)
                 Text(self.selectedFilter.emptyTitle)
-                    .font(.headline)
+                    .windowFont(.headline)
                     .foregroundStyle(.artworkSecondary)
                 Text(self.selectedFilter.emptyMessage)
-                    .font(.subheadline)
+                    .windowFont(.subheadline)
                     .foregroundStyle(.artworkTertiary)
                     .multilineTextAlignment(.center)
             }
@@ -185,7 +186,7 @@ struct LibraryView: View {
             .frame(maxWidth: .infinity)
         } else {
             LazyVGrid(columns: [
-                GridItem(.adaptive(minimum: self.libraryItemSize, maximum: 200), spacing: self.libraryItemSpacing),
+                GridItem(.adaptive(minimum: self.libraryItemSize, maximum: self.scale.scaled(200)), spacing: self.libraryItemSpacing),
             ], spacing: 24) {
                 ForEach(items) { item in
                     self.card(item)
@@ -212,20 +213,20 @@ struct LibraryView: View {
                     shape.fill(.quaternary)
                         .overlay {
                             Image(systemName: item.placeholderIcon)
-                                .font(.largeTitle)
+                                .windowFont(.largeTitle)
                                 .foregroundStyle(.artworkSecondary)
                         }
                 }
                 .frame(width: self.libraryItemSize, height: self.libraryItemSize)
                 .clipShape(shape)
                 Text(item.title)
-                    .font(.system(size: 13, weight: .medium))
+                    .windowFont(size: 13, weight: .medium)
                     .lineLimit(2)
                     .multilineTextAlignment(isArtist ? .center : .leading)
                     .frame(width: self.libraryItemSize, alignment: isArtist ? .top : .topLeading)
                 if let subtitle = item.subtitle {
                     Text(subtitle)
-                        .font(.system(size: 11))
+                        .windowFont(size: 11)
                         .foregroundStyle(.artworkSecondary)
                         .lineLimit(1)
                         .frame(width: self.libraryItemSize, alignment: isArtist ? .center : .leading)

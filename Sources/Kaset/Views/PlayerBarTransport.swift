@@ -1,11 +1,13 @@
 import SwiftUI
 
 struct PlayerBarTransport: View {
+    @Environment(\.mainWindowScale) private var scale
     @Environment(PlayerService.self) private var playerService
-    @Environment(NowPlayingTracklistProvider.self) private var tracklistProvider: NowPlayingTracklistProvider?
+    let segments: [PlayerBarProgressSegment]
 
     @State private var settings = SettingsManager.shared
     @State private var scrub = SeekScrub.idle
+    @State private var controlsWidth: CGFloat = 0
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -14,27 +16,23 @@ struct PlayerBarTransport: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if self.playerService.isShowingAd {
                 PlayerBarAdIndicator()
-                    .padding(.top, 18)
+                    .padding(.top, self.scale.scaled(18))
             } else {
-                PlayerBarMusicTimeline(scrub: self.$scrub, segments: self.segments)
-                    .padding(.top, 18)
+                PlayerBarMusicTimeline(scrub: self.$scrub, segments: self.segments, controlsWidth: self.controlsWidth)
+                    .padding(.top, self.scale.scaled(18))
                     .zIndex(1)
             }
 
             self.buttons
-                .padding(.top, 2)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { self.controlsWidth = $0 }
+                .padding(.top, self.scale.scaled(2))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private var segments: [PlayerBarProgressSegment] {
-        guard !self.playerService.isCurrentItemLive else { return [] }
-        return PlayerBarProgressSegment.mixTracks(self.tracklistProvider?.tracklist, duration: self.playerService.duration)
-    }
-
     private var buttons: some View {
         let player = self.playerService
-        return HStack(spacing: 6) {
+        return HStack(spacing: self.scale.scaled(PlayerBarLayout.buttonSpacing)) {
             if !self.segments.isEmpty, self.isVisible(.mixTracks) {
                 PlayerBarMixTracksMenu(scrub: self.$scrub, segments: self.segments)
             }
@@ -70,9 +68,9 @@ struct PlayerBarTransport: View {
         HStack(spacing: 8) {
             Image(systemName: "exclamationmark.triangle.fill")
                 .foregroundStyle(.orange)
-                .font(.system(size: 14))
+                .windowFont(size: 14)
             Text(message)
-                .font(.system(size: 12))
+                .windowFont(size: 12)
                 .lineLimit(1)
                 .foregroundStyle(.artworkSecondary)
             Button {
@@ -80,7 +78,7 @@ struct PlayerBarTransport: View {
                 Task { await self.playerService.play(song: track) }
             } label: {
                 Text("Retry", comment: "Button to retry failed playback")
-                    .font(.system(size: 11, weight: .medium))
+                    .windowFont(size: 11, weight: .medium)
             }
             .buttonStyle(.plain)
             .padding(.horizontal, 8)
@@ -93,6 +91,7 @@ struct PlayerBarTransport: View {
 private struct PlayerBarMusicTimeline: View {
     @Binding var scrub: SeekScrub
     let segments: [PlayerBarProgressSegment]
+    let controlsWidth: CGFloat
 
     @Environment(PlayerService.self) private var playerService
 
@@ -106,7 +105,8 @@ private struct PlayerBarMusicTimeline: View {
             segments: self.segments,
             isLive: player.isCurrentItemLive,
             canSeek: SeekScrub.canSeek(player),
-            isLoading: player.currentTrack != nil && (player.state == .loading || player.state == .buffering)
+            isLoading: player.currentTrack != nil && (player.state == .loading || player.state == .buffering),
+            controlsWidth: self.controlsWidth
         ) { target in
             Task { await player.seek(to: target) }
         }
@@ -135,7 +135,7 @@ private struct PlayerBarMixTracksMenu: View {
             }
         } icon: {
             Image(systemName: "list.number")
-                .font(.system(size: 16))
+                .windowFont(size: 16)
         }
     }
 

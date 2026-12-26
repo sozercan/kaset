@@ -70,7 +70,7 @@ struct YouTubeSearchResultsList: View {
 
     private func sectionHeader(_ title: String) -> some View {
         Text(title)
-            .font(.title3.bold())
+            .windowFont(.title3, weight: .bold)
             .padding(.top, 8)
     }
 }

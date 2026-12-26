@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct YouTubeWatchView: View {
+    @Environment(\.mainWindowScale) private var scale
     let video: YouTubeVideo
 
     @Environment(AuthService.self) private var authService
@@ -18,6 +19,7 @@ struct YouTubeWatchView: View {
 
     @State private var settings = SettingsManager.shared
     @State private var isVideoControlsRegionOnScreen = true
+    @State private var stacksRelatedVideos = false
     @State private var scrollPosition = ScrollPosition(edge: .top)
 
     private var isCurrentVideo: Bool {
@@ -38,17 +40,18 @@ struct YouTubeWatchView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 self.videoSurface
-                    .onGeometryChange(for: Bool.self) { [bottomInset = self.bottomPlayerBarHeight] proxy in
+                    .onGeometryChange(for: Bool.self) { [bottomInset = self.bottomPlayerBarHeight, scale = self.scale] proxy in
                         YouTubeInlineControlsVisibility.isControlsRegionVisible(
                             videoSize: proxy.size,
                             visibleBounds: proxy.bounds(of: .scrollView),
-                            bottomInset: bottomInset
+                            bottomInset: bottomInset,
+                            scale: scale
                         )
                     } action: { isVisible in
                         self.isVideoControlsRegionOnScreen = isVisible
                     }
 
-                HStack(alignment: .top, spacing: 24) {
+                self.columnLayout {
                     self.mainColumn
                         .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -56,12 +59,17 @@ struct YouTubeWatchView: View {
                         loadingState: self.viewModel.loadingState,
                         related: self.viewModel.data.related
                     )
-                    .frame(width: 360)
+                    .frame(width: self.stacksRelatedVideos ? nil : self.scale.scaled(360))
                 }
                 .foregroundStyle(.artworkPrimary)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 20)
+        }
+        .onGeometryChange(for: Bool.self) { [breakpoint = self.scale.scaled(680)] proxy in
+            proxy.size.width < breakpoint
+        } action: { narrow in
+            self.stacksRelatedVideos = narrow
         }
         .scrollPosition(self.$scrollPosition)
         .modifier(ScrollTopBlur(showsGradient: true))
@@ -99,6 +107,12 @@ struct YouTubeWatchView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .youtubePlayerBarInset(isHidden: self.showsControlsOnVideo)
+    }
+
+    private var columnLayout: AnyLayout {
+        self.stacksRelatedVideos
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 24))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 24))
     }
 
     private var mainColumn: some View {
@@ -147,7 +161,7 @@ struct YouTubeWatchView: View {
     }
 
     private var askPlayerOffsetMilliseconds: Int64 {
-        guard self.isCurrentVideo else { return 0 }
+        guard self.viewModel.ask.isExpanded, self.isCurrentVideo else { return 0 }
         return YouTubeAskPlayerOffset.milliseconds(for: self.youtubePlayer.progress)
     }
 
@@ -163,13 +177,13 @@ struct YouTubeWatchView: View {
     }
 
     private var bottomPlayerBarHeight: CGFloat {
-        self.showsControlsOnVideo ? 0 : YouTubeInlineControlsVisibility.controlsRegionHeight
+        self.showsControlsOnVideo ? 0 : self.scale.scaled(YouTubeInlineControlsVisibility.controlsRegionHeight)
     }
 
     @ViewBuilder
     private var videoSurface: some View {
         if self.presentsLiveSurface {
-            YouTubeWatchSurfaceView()
+            YouTubeWatchSurfaceView(attachment: .inline(videoId: self.video.videoId))
                 .accessibilityIdentifier(AccessibilityID.YouTubeContent.watchSurface)
                 .aspectRatio(16 / 9, contentMode: .fit)
                 .youtubeInlineVideoControls(isEnabled: self.showsControlsOnVideo)

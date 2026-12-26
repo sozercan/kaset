@@ -8,7 +8,7 @@ struct HeaderArtistLinkLabel: View {
 
     var body: some View {
         Text(self.name)
-            .font(.largeTitle)
+            .windowFont(.largeTitle)
             .foregroundStyle(self.foregroundStyle)
             .animation(.easeInOut(duration: 0.15), value: self.isHovering)
             .onHover { hovering in

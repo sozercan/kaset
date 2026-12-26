@@ -3,31 +3,36 @@ import SwiftUI
 struct YouTubePlayerBarArtwork: View {
     let video: YouTubeVideo?
 
+    @Environment(\.mainWindowScale) private var scale
+
     var body: some View {
+        let width = self.scale.scaled(57)
+        let height = self.scale.scaled(32)
+        let radius = self.scale.scaled(6)
         PlayerBarArtworkView(
-            width: 57,
-            height: 32,
-            cornerRadius: 6,
+            width: width,
+            height: height,
+            cornerRadius: radius,
             showsHoverOverlay: false
         ) {
             CachedAsyncImage(
                 url: self.video?.thumbnailURL,
-                targetSize: CGSize(width: 64, height: 36)
+                targetSize: CGSize(width: self.scale.scaled(64), height: self.scale.scaled(36))
             ) { image in
                 image
                     .resizable()
                     .scaledToFill()
             } placeholder: {
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
                     .fill(.quaternary)
                     .overlay {
                         Image(systemName: "play.rectangle")
-                            .font(.system(size: 16))
+                            .windowFont(size: 16)
                             .foregroundStyle(.artworkSecondary)
                     }
             }
-            .frame(width: 57, height: 32)
-            .clipShape(.rect(cornerRadius: 6, style: .continuous))
+            .frame(width: width, height: height)
+            .clipShape(.rect(cornerRadius: radius, style: .continuous))
         }
         .accessibilityHidden(self.video == nil)
     }

@@ -113,7 +113,7 @@ private struct PullToRefreshModifier: ViewModifier {
                 ProgressView().controlSize(.small)
             } else {
                 Image(systemName: "arrow.clockwise")
-                    .font(.system(size: 12, weight: .semibold))
+                    .windowFont(size: 12, weight: .semibold)
                     .foregroundStyle(self.state.isArmed ? .primary : .secondary)
                     .rotationEffect(.degrees(self.state.progress * 180))
             }

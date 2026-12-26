@@ -86,10 +86,14 @@ final class HomeItemShelfView: NSView {
     }
 
     func apply(_ configuration: Configuration) {
-        let structureChanged = configuration.layoutKey != self.configuration.layoutKey
-        if configuration.isRightToLeft != self.configuration.isRightToLeft {
-            self.leadingOffset = 0
+        let scale = configuration.environment.mainWindowScale
+        let previousScale = self.configuration.environment.mainWindowScale
+        let structureChanged = scale != previousScale || configuration.layoutKey != self.configuration.layoutKey
+        if scale != previousScale {
+            self.leadingOffset *= scale.factor / previousScale.factor
+            self.needsLayout = true
         }
+        if configuration.isRightToLeft != self.configuration.isRightToLeft { self.leadingOffset = 0 }
         self.configuration = configuration
         for arrow in [self.leftArrow, self.rightArrow] {
             arrow.configure(shelfLabel: configuration.accessibilityLabel, usesLegacyMaterial: configuration.environment.usesLegacyMacOS15UI)
@@ -142,7 +146,7 @@ final class HomeItemShelfView: NSView {
         super.layout()
         self.scrollView.frame = self.bounds
         let size = HomeItemShelfArrowView.size
-        let y = (min(self.bounds.height, HomeItemCell.artworkHeight) - size) / 2
+        let y = (min(self.bounds.height, self.configuration.environment.mainWindowScale.scaled(HomeItemCell.artworkHeight)) - size) / 2
         self.leftArrow.frame = NSRect(x: self.contentInset + 4, y: y, width: size, height: size)
         self.rightArrow.frame = NSRect(x: self.bounds.width - self.contentInset - 4 - size, y: y, width: size, height: size)
     }
@@ -192,16 +196,19 @@ final class HomeItemShelfView: NSView {
         defer { self.isLayingOutCells = false }
         let clipView = self.scrollView.contentView
         self.viewportWidth = clipView.bounds.width
-        let widths = self.configuration.items.map(HomeItemCard.width(for:))
-        let contentWidth = widths.reduce(0, +) + CGFloat(max(widths.count - 1, 0)) * Self.itemSpacing + 2 * self.contentInset
+        let scale = self.configuration.environment.mainWindowScale
+        let height = scale.scaled(HomeItemCell.height)
+        let spacing = scale.scaled(Self.itemSpacing).rounded()
+        let widths = self.cells.map { $0.card?.width ?? 0 }
+        let contentWidth = widths.reduce(0, +) + CGFloat(max(widths.count - 1, 0)) * spacing + 2 * self.contentInset
         let documentWidth = max(widths.isEmpty ? 0 : contentWidth, self.viewportWidth)
         var position = self.contentInset
         for (cell, width) in zip(self.cells, widths) {
             let x = self.configuration.isRightToLeft ? documentWidth - position - width : position
-            cell.frame = NSRect(x: x, y: 0, width: width, height: HomeItemCell.height)
-            position += width + Self.itemSpacing
+            cell.frame = NSRect(x: x, y: 0, width: width, height: height)
+            position += width + spacing
         }
-        self.documentView.frame = NSRect(x: 0, y: 0, width: documentWidth, height: HomeItemCell.height)
+        self.documentView.frame = NSRect(x: 0, y: 0, width: documentWidth, height: height)
         let maxX = max(0, documentWidth - self.viewportWidth)
         self.leadingOffset = min(max(self.leadingOffset, 0), maxX)
         let x = self.configuration.isRightToLeft ? maxX - self.leadingOffset : self.leadingOffset

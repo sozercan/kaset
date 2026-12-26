@@ -5,6 +5,7 @@ struct SourceToggleView: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.appearsActive) private var appearsActive
+    @Environment(\.mainWindowScale) private var scale
     @Environment(\.sidebarRowSize) private var rowSize
     @Environment(YouTubePlayerService.self) private var youtubePlayer
     @State private var settings = SettingsManager.shared
@@ -37,17 +38,17 @@ struct SourceToggleView: View {
         } label: {
             HStack(spacing: SidebarMetrics.gap) {
                 Image(systemName: source.icon)
-                    .font(.system(size: metrics.iconSize - 2))
+                    .windowFont(size: metrics.iconSize - 2)
                     .foregroundStyle(isSelected && self.appearsActive ? AnyShapeStyle(.artworkAccent) : AnyShapeStyle(.sidebarCaption))
                     .accessibilityHidden(true)
                 Text(source.displayName)
-                    .font(.system(size: metrics.textSize))
+                    .windowFont(size: metrics.textSize)
                     .foregroundStyle(isSelected ? .artworkPrimary : .sidebarCaption)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
             .padding(.horizontal, SidebarMetrics.gap)
-            .frame(maxWidth: .infinity, minHeight: metrics.rowHeight)
+            .frame(maxWidth: .infinity, minHeight: self.scale.scaled(metrics.rowHeight))
             .contentShape(SidebarMetrics.shape)
         }
         .buttonStyle(SidebarPressStyle())

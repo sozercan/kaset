@@ -8,11 +8,11 @@ struct QueueView: View {
             VStack(spacing: 0) {
                 HStack {
                     Text(String(localized: "Up Next"))
-                        .font(.headline)
+                        .windowFont(.headline)
                     Spacer()
                     if self.playerService.queue.count > 1 {
                         Button(String(localized: "Clear")) { self.playerService.clearQueue() }
-                            .font(.subheadline)
+                            .windowFont(.subheadline)
                             .foregroundStyle(.red)
                             .buttonStyle(.plain)
                             .accessibilityIdentifier(AccessibilityID.Queue.clearButton)
@@ -21,7 +21,7 @@ struct QueueView: View {
                         self.playerService.presentation.toggleQueueDisplayMode()
                     } label: {
                         Label(String(localized: "Edit"), systemImage: "square.and.pencil")
-                            .font(.system(size: 12))
+                            .windowFont(size: 12)
                             .foregroundStyle(.artworkSecondary)
                     }
                     .buttonStyle(.plain)

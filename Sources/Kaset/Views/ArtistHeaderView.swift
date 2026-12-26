@@ -13,7 +13,7 @@ struct ArtistHeaderView: View {
             } placeholder: {
                 Rectangle()
                     .fill(.quaternary)
-                    .overlay { Image(systemName: "person.fill").font(.system(size: 40)).foregroundStyle(.artworkSecondary) }
+                    .overlay { Image(systemName: "person.fill").windowFont(size: 40).foregroundStyle(.artworkSecondary) }
             }
             .frame(width: 180, height: 180)
             .clipShape(.circle)
@@ -34,7 +34,7 @@ struct ArtistHeaderView: View {
         case .unknown: EmptyView()
         }
         Text(self.detail.name)
-            .font(.title)
+            .windowFont(.title)
             .fontWeight(.bold)
         if let monthlyAudience = self.detail.monthlyAudience {
             Self.caption(monthlyAudience)
@@ -46,7 +46,7 @@ struct ArtistHeaderView: View {
 
     private static func caption(_ text: String) -> some View {
         Text(text)
-            .font(.subheadline)
+            .windowFont(.subheadline)
             .foregroundStyle(.artworkSecondary)
     }
 

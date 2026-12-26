@@ -6,6 +6,8 @@ import Synchronization
 actor ImageCache {
     static let shared = ImageCache(directory: URL.cachesDirectory.appending(path: "com.kaset.imagecache", directoryHint: .isDirectory))
 
+    private static let hexBytes = (0 ... 255).map { String(format: "%02x", $0) }
+
     private let memory: Mutex<NSCache<NSString, NSImage>>
     private let directory: URL
     private let maxDiskSize: Int64
@@ -73,16 +75,19 @@ actor ImageCache {
     }
 
     nonisolated func fileURL(for url: URL) -> URL {
-        let hash = SHA256.hash(data: Data(url.absoluteString.utf8)).map { String(format: "%02x", $0) }.joined()
+        let hash = SHA256.hash(data: Data(url.absoluteString.utf8)).map { Self.hexBytes[Int($0)] }.joined()
         return self.directory.appending(path: hash)
     }
 
     static func trim(_ directory: URL, to limit: Int64) {
-        var excess = self.files(in: directory).reduce(0) { $0 + $1.size } - limit
-        for file in self.files(in: directory).sorted(by: { $0.date < $1.date }) where excess > 0 {
-            if (try? FileManager.default.removeItem(at: file.url)) != nil {
-                excess -= file.size
-            }
+        var files = self.files(in: directory)
+        var excess = files.reduce(0) { $0 + $1.size } - limit
+        guard excess > 0 else { return }
+        files.sort { $0.date < $1.date }
+        for file in files {
+            guard (try? FileManager.default.removeItem(at: file.url)) != nil else { continue }
+            excess -= file.size
+            if excess <= 0 { break }
         }
     }
 

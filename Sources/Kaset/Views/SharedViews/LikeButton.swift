@@ -16,7 +16,7 @@ struct LikeButton: View {
                 self.likeStatusManager.enqueueRating(self.song, status: isLiked ? .indifferent : .like)
             } label: {
                 Image(systemName: isLiked ? "hand.thumbsup.fill" : "hand.thumbsup")
-                    .font(.system(size: 13))
+                    .windowFont(size: 13)
                     .foregroundStyle(isLiked ? AnyShapeStyle(.artworkAccent) : AnyShapeStyle(.artworkSecondary))
                     .frame(width: 22, height: 22)
                     .contentShape(Rectangle())

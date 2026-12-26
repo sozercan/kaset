@@ -3,10 +3,11 @@ import SwiftUI
 struct YouTubePlayerBar: View {
     private static let fullVideoDetailsWidth: CGFloat = 294
     private static let compactVideoDetailsWidth: CGFloat = 141
-    private static let optionButtonSlotWidth: CGFloat = 28 + 6
+    private static let optionButtonSlotWidth = PlayerBarLayout.iconButtonSize + PlayerBarLayout.buttonSpacing
     private static let baseHiddenVideoDetailsBreakpoint: CGFloat = 614
     private static let hiddenDetailsLeadingInset: CGFloat = 16
 
+    @Environment(\.mainWindowScale) private var scale
     @Environment(AuthService.self) private var authService
     @Environment(YouTubePlayerService.self) private var youtubePlayer
 
@@ -30,13 +31,13 @@ struct YouTubePlayerBar: View {
                 self.barContent(width: proxy.size.width)
             }
             .frame(maxWidth: .infinity)
-            .frame(height: 52)
+            .frame(height: self.barHeight)
             .deepColorText()
             .compatGlass(in: .capsule)
             .compatGlassID("youtubePlayerBar", in: self.playerNamespace)
         }
-        .padding(.horizontal, 16)
-        .padding(.bottom, 8)
+        .padding(.horizontal, self.scale.scaled(16))
+        .padding(.bottom, self.scale.scaled(YouTubeInlineControlsVisibility.bottomPadding))
         .background(alignment: .bottom) {
             PlayerBarUnderlay()
                 .allowsHitTesting(false)
@@ -51,10 +52,17 @@ struct YouTubePlayerBar: View {
         .onChange(of: self.showsVolumeOverlay) { _, isPresented in self.onVolumeOverlayChange?(isPresented) }
     }
 
+    private var barHeight: CGFloat {
+        self.scale.scaled(YouTubeInlineControlsVisibility.barHeight)
+    }
+
     private func barContent(width: CGFloat) -> some View {
-        let usesCompactDetails = width <= PlayerBarLayout.compactDetailsBreakpoint
+        let usesCompactDetails = width <= self.scale.scaled(PlayerBarLayout.compactDetailsBreakpoint)
         let hidesDetails = width <= self.hiddenVideoDetailsBreakpoint
-        return HStack(spacing: 10) {
+        let spacing = self.scale.scaled(10)
+        let optionsWidth = self.scale.scaled(PlayerBarLayout.playbackOptionsWidth(visibleCount: self.visibleOptionCount))
+        let spareWidth = max(0, width - optionsWidth - spacing - self.transportWidth)
+        return HStack(spacing: spacing) {
             if !hidesDetails {
                 YouTubePlayerBarVideoDetails(
                     usesCompactDetails: usesCompactDetails,
@@ -64,16 +72,16 @@ struct YouTubePlayerBar: View {
                 ) {
                     self.customizationMenu
                 }
-                .frame(width: usesCompactDetails ? Self.compactVideoDetailsWidth : Self.fullVideoDetailsWidth, height: 52)
+                .frame(width: self.scale.scaled(usesCompactDetails ? Self.compactVideoDetailsWidth : Self.fullVideoDetailsWidth), height: self.barHeight)
             }
 
             self.progressSection
-                .padding(.leading, hidesDetails ? Self.hiddenDetailsLeadingInset : 0)
+                .padding(.leading, hidesDetails ? min(spareWidth, self.scale.scaled(Self.hiddenDetailsLeadingInset)) : 0)
                 .frame(maxWidth: .infinity)
-                .frame(height: 52)
+                .frame(height: self.barHeight)
 
             self.optionsSection
-                .frame(width: PlayerBarLayout.playbackOptionsWidth(visibleCount: self.visibleOptionCount), height: 52)
+                .frame(width: optionsWidth, height: self.barHeight)
         }
     }
 
@@ -88,11 +96,12 @@ struct YouTubePlayerBar: View {
                         segments: self.canSeek ? YouTubeChapterProgress.segments(chapters: self.youtubePlayer.options.chapters, duration: self.youtubePlayer.duration) : [],
                         isLive: self.isLive,
                         canSeek: self.canSeek,
+                        controlsWidth: self.transportWidth,
                         onMarkerPreviewChange: { self.chapterPreviewMarker = $0 }
                     )
                 }
             }
-            .padding(.top, 18)
+            .padding(.top, self.scale.scaled(18))
             .zIndex(1)
 
             YouTubePlayerBarTransportControls(
@@ -105,7 +114,7 @@ struct YouTubePlayerBar: View {
             .contextMenu {
                 self.customizationMenu
             }
-            .padding(.top, 2)
+            .padding(.top, self.scale.scaled(2))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -171,7 +180,11 @@ struct YouTubePlayerBar: View {
     }
 
     private var hiddenVideoDetailsBreakpoint: CGFloat {
-        Self.hiddenVideoDetailsBreakpoint(showsFloatOnTopControl: self.showsFloatOnTopControl)
+        Self.hiddenVideoDetailsBreakpoint(showsFloatOnTopControl: self.showsFloatOnTopControl, scale: self.scale)
+    }
+
+    private var transportWidth: CGFloat {
+        Self.transportWidth(hiddenControls: self.settings.hiddenYouTubePlayerBarControls, isLive: self.isLive, scale: self.scale)
     }
 }
 
@@ -187,9 +200,14 @@ extension YouTubePlayerBar {
         )
     }
 
-    static func hiddenVideoDetailsBreakpoint(showsFloatOnTopControl: Bool) -> CGFloat {
-        self.baseHiddenVideoDetailsBreakpoint
-            + (showsFloatOnTopControl ? self.optionButtonSlotWidth : 0)
+    static func hiddenVideoDetailsBreakpoint(showsFloatOnTopControl: Bool, scale: MainWindowScale = .standard) -> CGFloat {
+        scale.scaled(self.baseHiddenVideoDetailsBreakpoint + (showsFloatOnTopControl ? self.optionButtonSlotWidth : 0))
+    }
+
+    static func transportWidth(hiddenControls: Set<YouTubePlayerBarControl>, isLive: Bool, scale: MainWindowScale) -> CGFloat {
+        let controls: [YouTubePlayerBarControl] = isLive ? [.volume] : [.seekBackward, .seekForward, .volume]
+        let count = 1 + controls.count { !hiddenControls.contains($0) }
+        return scale.scaled(PlayerBarLayout.buttonGroupWidth(count))
     }
 
     static func visibleOptionCount(

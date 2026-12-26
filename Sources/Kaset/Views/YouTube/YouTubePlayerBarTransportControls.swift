@@ -7,10 +7,11 @@ struct YouTubePlayerBarTransportControls: View {
     let playerNamespace: Namespace.ID
     @Binding var showsVolumeOverlay: Bool
 
+    @Environment(\.mainWindowScale) private var scale
     @Environment(YouTubePlayerService.self) private var youtubePlayer
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: self.scale.scaled(6)) {
             if !self.isLive, !self.hiddenControls.contains(.seekBackward) {
                 self.seekButton(isForward: false)
             }
@@ -24,8 +25,8 @@ struct YouTubePlayerBarTransportControls: View {
                 accessibilityLabel: self.youtubePlayer.isPlaying ? String(localized: "Pause") : String(localized: "Play"),
                 icon: {
                     Image(systemName: self.youtubePlayer.isPlaying ? "pause.fill" : "play.fill")
-                        .font(.system(size: 20, weight: .regular))
-                        .frame(width: 12, height: 20)
+                        .windowFont(size: 20, weight: .regular)
+                        .frame(width: self.scale.scaled(12), height: self.scale.scaled(20))
                         .foregroundStyle(.artworkPrimary)
                         .contentTransition(.symbolEffect(.replace))
                 }
@@ -56,8 +57,8 @@ struct YouTubePlayerBarTransportControls: View {
             accessibilityLabel: isForward ? String(localized: "Forward 30 seconds") : String(localized: "Back 30 seconds"),
             icon: {
                 Image(systemName: isForward ? "goforward.30" : "gobackward.30")
-                    .font(.system(size: 16, weight: .regular))
-                    .frame(width: 16, height: 16)
+                    .windowFont(size: 16, weight: .regular)
+                    .frame(width: self.scale.scaled(16), height: self.scale.scaled(16))
                     .foregroundStyle(.artworkPrimary)
             }
         )

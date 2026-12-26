@@ -60,6 +60,17 @@ struct YouTubeInlineControlsVisibilityTests {
         ))
     }
 
+    @Test("The whole scaled strip must be visible before moving controls onto the video", arguments: MainWindowScale.allCases)
+    func scaledControlsRegion(scale: MainWindowScale) {
+        let video = CGSize(width: 1600, height: 900)
+        let height = scale.scaled(60)
+        let visible = CGRect(x: 0, y: video.height - height, width: video.width, height: height)
+        #expect(YouTubeInlineControlsVisibility.isControlsRegionVisible(videoSize: video, visibleBounds: visible, scale: scale))
+        #expect(!YouTubeInlineControlsVisibility.isControlsRegionVisible(videoSize: video, visibleBounds: visible.offsetBy(dx: 0, dy: 2), scale: scale))
+        let insetBounds = CGRect(x: 0, y: 0, width: video.width, height: video.height - height)
+        #expect(YouTubeInlineControlsVisibility.isControlsRegionVisible(videoSize: video, visibleBounds: insetBounds, bottomInset: height, scale: scale))
+    }
+
     private static func shouldShow(
         isPlaying: Bool = true,
         isRecentlyActive: Bool = false,

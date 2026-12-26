@@ -48,6 +48,18 @@ struct JSONTests {
     }
 
     @Test
+    func recursiveSearchKeepsDirectMatchesBeforeDescendantsAndIncludesNulls() {
+        let nested: JSON = ["token": "child"]
+        let json: JSON = ["alpha": [["token": .null], ["token": "first"]], "token": nested, "zeta": ["token": "last"]]
+        #expect(json.first("token") == nested)
+        #expect(json["alpha"].first("token") == .null)
+        #expect(json.all("token") == [nested, .null, "first", "child", "last"])
+        let missing = json.first("missing")
+        #expect(missing == nil)
+        #expect(json.all("missing").isEmpty)
+    }
+
+    @Test
     func textJoinsRunsAndPrefersSimpleText() {
         #expect(self.json["title"].text == "Hello, world")
         #expect((["simpleText": "Plain"] as JSON).text == "Plain")

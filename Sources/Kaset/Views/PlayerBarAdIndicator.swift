@@ -1,21 +1,23 @@
 import SwiftUI
 
 struct PlayerBarAdIndicator: View {
+    @Environment(\.mainWindowScale) private var scale
+
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: self.scale.scaled(8)) {
             Text("Ad", comment: "Compact badge shown during an advertisement")
-                .font(.system(size: 10, weight: .semibold))
+                .windowFont(size: 10, weight: .semibold)
                 .foregroundStyle(.black)
-                .padding(.horizontal, 6)
-                .padding(.vertical, 1)
+                .padding(.horizontal, self.scale.scaled(6))
+                .padding(.vertical, self.scale.scaled(1))
                 .background(.yellow, in: .capsule)
                 .fixedSize()
 
             Capsule()
                 .fill(.yellow)
-                .frame(height: PlayerBarProgressLane.trackThickness)
+                .frame(height: self.scale.scaled(PlayerBarProgressLane.trackThickness))
         }
-        .frame(height: 30, alignment: .bottom)
+        .frame(height: self.scale.scaled(30), alignment: .bottom)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(String(localized: "Advertisement"))
         .accessibilityIdentifier(AccessibilityID.PlayerBar.adIndicator)

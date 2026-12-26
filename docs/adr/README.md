@@ -97,3 +97,4 @@ What becomes easier or more difficult because of this change?
 | [0060](0060-progressive-blur.md) | Progressive blur with a private filter | Accepted |
 | [0061](0061-sidebar-style.md) | Sidebar style and collapsible sections | Accepted |
 | [0062](0062-native-airplay.md) | AirPlay for native music playback | Accepted |
+| [0063](0063-main-window-scale.md) | Main window scale | Proposed |

@@ -106,6 +106,8 @@ enum YouTubeWatchScripts {
     })();
     """
 
+    static let refreshExtraction = "window.__kasetExtractVideo?.();"
+
     static let extraction = """
     (function() {
         'use strict';
@@ -126,66 +128,80 @@ enum YouTubeWatchScripts {
             html, body, #movie_player, #movie_player *, video { cursor: auto !important; }
             html, body { background: #000 !important; overflow: hidden !important; visibility: visible !important; }
         `;
-        const state = { active: false, observer: null, markedObserver: null, marked: [], frame: null, remaining: 0 };
+        const state = { active: false, observer: null, markedObserver: null, marked: [], frame: null };
         function markAncestors() {
             const video = document.querySelector('#movie_player video') || document.querySelector('video');
-            if (!video) { return; }
             const chain = [];
             for (let node = video; node && node !== document.documentElement; node = node.parentElement) { chain.push(node); }
-            document.querySelectorAll('.kaset-visible').forEach(function(el) {
-                if (chain.indexOf(el) === -1) { el.classList.remove('kaset-visible'); }
+            if (chain.length === state.marked.length
+                && chain.every((el, index) => el === state.marked[index] && el.classList.contains('kaset-visible'))) {
+                return;
+            }
+            state.markedObserver?.disconnect();
+            state.marked.forEach(function(el) {
+                if (!chain.includes(el)) { el.classList.remove('kaset-visible'); }
             });
-            chain.forEach(function(el) { el.classList.add('kaset-visible'); });
-            state.marked = chain;
-            if (!state.markedObserver) { return; }
-            state.markedObserver.disconnect();
             chain.forEach(function(el) {
-                state.markedObserver.observe(el, { attributes: true, attributeFilter: ['class', 'style', 'hidden'] });
+                if (!el.classList.contains('kaset-visible')) { el.classList.add('kaset-visible'); }
+                state.markedObserver?.observe(el, { attributes: true, attributeFilter: ['class'] });
             });
+            state.marked = chain;
         }
-        function enforce(frames) {
-            if (!state.active) { return; }
-            state.remaining = Math.max(state.remaining, frames);
-            if (state.frame !== null) { return; }
+        function schedule() {
+            if (!state.active || state.frame !== null) { return; }
             state.frame = requestAnimationFrame(function() {
                 state.frame = null;
-                if (!state.active) { return; }
-                markAncestors();
-                state.remaining -= 1;
-                if (state.remaining > 0) { enforce(0); }
+                if (state.active) { markAncestors(); }
             });
         }
+        \(PlaybackAdDetectionScript.playerSignals)
+        function onFirstFrame(event) {
+            const video = event.target;
+            if (window.__kasetSeek || !(window.__kasetDocumentGeneration > 0)
+                || window.location.origin !== 'https://\(YouTubeWatchDocument.host)' || window.location.pathname !== '/watch'
+                || video !== document.querySelector('#movie_player video') || !video.currentSrc
+                || video.readyState < 2 || video.error || hasAdPlayerSignal()) { return; }
+            const requested = new URLSearchParams(window.location.search).get('v');
+            try {
+                const data = document.getElementById('movie_player').getVideoData();
+                if (requested && data && (data.video_id || data.videoId) === requested) {
+                    window.__kasetExtractVideo();
+                }
+            } catch (e) {}
+        }
         function stop() {
+            document.removeEventListener('loadeddata', onFirstFrame, true);
             state.active = false;
-            state.remaining = 0;
             [state.observer, state.markedObserver].forEach(function(observer) { if (observer) { observer.disconnect(); } });
             state.observer = null;
             state.markedObserver = null;
+            state.marked.forEach(function(el) { el.classList.remove('kaset-visible'); });
             state.marked = [];
             if (state.frame !== null && typeof cancelAnimationFrame === 'function') { cancelAnimationFrame(state.frame); }
             state.frame = null;
-            document.querySelectorAll('.kaset-visible').forEach(function(el) { el.classList.remove('kaset-visible'); });
         }
         window.__kasetStopYTExtraction = stop;
         window.__kasetExtractVideo = function() {
-            stop();
+            document.removeEventListener('loadeddata', onFirstFrame, true);
             let style = document.getElementById('kaset-yt-video-style');
             if (!style) {
                 style = document.createElement('style');
                 style.id = 'kaset-yt-video-style';
                 document.head.appendChild(style);
             }
-            style.textContent = css;
+            if (style.textContent !== css) { style.textContent = css; }
             state.active = true;
-            if (typeof MutationObserver === 'function' && (document.documentElement || document.body)) {
-                state.observer = new MutationObserver(function() { enforce(6); });
+            if (!state.observer && typeof MutationObserver === 'function' && (document.documentElement || document.body)) {
+                state.observer = new MutationObserver(schedule);
                 state.observer.observe(document.documentElement || document.body, { childList: true, subtree: true });
-                state.markedObserver = new MutationObserver(function() { enforce(1); });
+                state.markedObserver = new MutationObserver(function(records) {
+                    if (records.some(record => !record.target.classList.contains('kaset-visible'))) { schedule(); }
+                });
             }
-            enforce(12);
+            markAncestors();
             return { success: true };
         };
-        window.__kasetExtractVideo();
+        document.addEventListener('loadeddata', onFirstFrame, true);
     })();
     """
 }

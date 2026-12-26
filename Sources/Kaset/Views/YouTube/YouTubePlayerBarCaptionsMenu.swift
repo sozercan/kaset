@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct YouTubePlayerBarCaptionsMenu: View {
+    @Environment(\.mainWindowScale) private var scale
     @Environment(YouTubePlayerService.self) private var youtubePlayer
 
     var body: some View {
@@ -23,8 +24,8 @@ struct YouTubePlayerBarCaptionsMenu: View {
             .labelsHidden()
         } icon: {
             Image(systemName: isActive ? "captions.bubble.fill" : "captions.bubble")
-                .font(.system(size: 16, weight: .regular))
-                .frame(width: 16, height: 16)
+                .windowFont(size: 16, weight: .regular)
+                .frame(width: self.scale.scaled(16), height: self.scale.scaled(16))
                 .foregroundStyle(isActive ? .artworkAccent : .artwork(.primary, else: .primary))
         }
         .disabled(self.youtubePlayer.currentVideo == nil)

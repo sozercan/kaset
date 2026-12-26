@@ -6,7 +6,7 @@ struct SongCoverPlayOverlay: View {
 
     var body: some View {
         Image(systemName: "play.fill")
-            .font(.title2)
+            .windowFont(.title2)
             .foregroundStyle(.primary)
             .offset(x: 2)
             .frame(width: self.size.width, height: self.size.height)
@@ -22,20 +22,20 @@ enum HomeItemCardArt {
         let subtitle: String
         let isExplicit: Bool
         let width: CGFloat
+        let windowScale: MainWindowScale
         let isRightToLeft: Bool
         var heading: NSColor?
         var caption: NSColor?
 
+        var height: CGFloat {
+            self.windowScale.scaled(HomeItemCell.height - HomeItemCell.artworkHeight)
+        }
+
         var key: String {
-            [self.title, self.subtitle, "\(self.isExplicit)", "\(self.width)", "\(self.isRightToLeft)", self.heading?.description ?? "", self.caption?.description ?? ""].joined(separator: "\u{1F}")
+            [self.title, self.subtitle, "\(self.isExplicit)", "\(self.width)", "\(self.windowScale.rawValue)", "\(self.isRightToLeft)", self.heading?.description ?? "", self.caption?.description ?? ""].joined(separator: "\u{1F}")
         }
     }
 
-    private static let titleFont = NSFont.systemFont(ofSize: 13, weight: .medium)
-    private static let subtitleFont = NSFont.systemFont(ofSize: 11)
-    private static let badgeFont = NSFont.systemFont(ofSize: 8, weight: .semibold)
-    private static let rankFont = NSFont.systemFont(ofSize: 32, weight: .bold).fontDescriptor.withDesign(.rounded)
-        .flatMap { NSFont(descriptor: $0, size: 32) } ?? .systemFont(ofSize: 32, weight: .bold)
     private static var symbols: [String: CGImage] = [:]
     private static let textImages: NSCache<NSString, CGImage> = {
         let cache = NSCache<NSString, CGImage>()
@@ -56,7 +56,7 @@ enum HomeItemCardArt {
         }
         var image: CGImage?
         appearance.performAsCurrentDrawingAppearance {
-            let size = NSSize(width: text.width, height: HomeItemCell.height - HomeItemCell.artworkHeight)
+            let size = NSSize(width: text.width, height: text.height)
             let grayscale = text.caption == nil && !Self.mayContainColorGlyphs(text.title + text.subtitle)
             image = self.render(size: size, scale: scale, flipped: true, grayscale: grayscale) { _ in self.draw(text) }
         }
@@ -82,12 +82,14 @@ enum HomeItemCardArt {
         self.symbol(name, style: self.symbolStyle(pointSize: 36, color: NSColor.white.withAlphaComponent(0.8)), canvas: nil, appearance: NSAppearance(named: .aqua), scale: scale)
     }
 
-    static func rankImage(_ rank: Int, isRightToLeft: Bool, scale: CGFloat) -> CGImage? {
+    static func rankImage(_ rank: Int, isRightToLeft: Bool, windowScale: MainWindowScale, scale: CGFloat) -> CGImage? {
+        let base = NSFont.systemFont(ofSize: windowScale.scaled(32), weight: .bold)
+        let rankFont = base.fontDescriptor.withDesign(.rounded).flatMap { NSFont(descriptor: $0, size: base.pointSize) } ?? base
         let shadow = NSShadow()
         shadow.shadowColor = NSColor.windowBackgroundColor.withAlphaComponent(0.8)
         shadow.shadowBlurRadius = 4
         shadow.shadowOffset = NSSize(width: 0, height: -1)
-        let string = NSAttributedString(string: "\(rank)", attributes: [.font: self.rankFont, .foregroundColor: NSColor.labelColor, .shadow: shadow])
+        let string = NSAttributedString(string: "\(rank)", attributes: [.font: rankFont, .foregroundColor: NSColor.labelColor, .shadow: shadow])
         let size = string.size()
         return self.render(size: NSSize(width: ceil(size.width) + 8, height: ceil(size.height) + 8), scale: scale) { _ in
             string.draw(at: NSPoint(x: isRightToLeft ? 8 : 0, y: 4))
@@ -116,15 +118,17 @@ enum HomeItemCardArt {
     }
 
     private static func draw(_ text: Text) {
-        NSGraphicsContext.current?.cgContext.translateBy(x: 0, y: -HomeItemCell.artworkHeight)
-        let top = HomeItemCell.artworkHeight + 8
-        let badgeSize: CGFloat = 12
+        let scale = text.windowScale
+        let titleFont = NSFont.systemFont(ofSize: scale.scaled(13), weight: .medium)
+        let subtitleFont = NSFont.systemFont(ofSize: scale.scaled(11))
+        let top = scale.scaled(8).rounded()
+        let badgeSize = scale.scaled(12)
         let titleWidth = text.width - (text.isExplicit ? badgeSize + 6 : 0)
         let alignment: NSTextAlignment = text.isRightToLeft ? .right : .left
         let title = NSAttributedString(string: text.title, attributes: [
-            .font: self.titleFont, .foregroundColor: text.heading ?? .labelColor, .paragraphStyle: Self.paragraph(.byWordWrapping, alignment),
+            .font: titleFont, .foregroundColor: text.heading ?? .labelColor, .paragraphStyle: Self.paragraph(.byWordWrapping, alignment),
         ])
-        let lineHeight = ceil(self.titleFont.ascender - self.titleFont.descender + self.titleFont.leading)
+        let lineHeight = ceil(titleFont.ascender) - floor(titleFont.descender) + ceil(titleFont.leading)
         let options: NSString.DrawingOptions = [.usesLineFragmentOrigin, .truncatesLastVisibleLine]
         let bounds = title.boundingRect(with: NSSize(width: titleWidth, height: lineHeight * 2), options: options)
         let titleRect = NSRect(x: text.isRightToLeft ? text.width - titleWidth : 0, y: top, width: titleWidth, height: min(ceil(bounds.height), lineHeight * 2))
@@ -136,16 +140,16 @@ enum HomeItemCardArt {
         }
         guard !text.subtitle.isEmpty else { return }
         let subtitle = NSAttributedString(string: text.subtitle, attributes: [
-            .font: self.subtitleFont, .foregroundColor: text.caption ?? .secondaryLabelColor, .paragraphStyle: Self.paragraph(.byTruncatingTail, alignment),
+            .font: subtitleFont, .foregroundColor: text.caption ?? .secondaryLabelColor, .paragraphStyle: Self.paragraph(.byTruncatingTail, alignment),
         ])
-        let height = ceil(self.subtitleFont.ascender - self.subtitleFont.descender) + 2
-        subtitle.draw(with: NSRect(x: 0, y: titleRect.maxY + 4, width: text.width, height: height), options: [.usesLineFragmentOrigin])
+        let height = ceil(subtitleFont.ascender - subtitleFont.descender) + 2
+        subtitle.draw(with: NSRect(x: 0, y: titleRect.maxY + scale.scaled(4).rounded(), width: text.width, height: height), options: [.usesLineFragmentOrigin])
     }
 
     private static func drawBadge(in rect: NSRect, color: NSColor) {
         color.setFill()
         NSBezierPath(roundedRect: rect, xRadius: 2.5, yRadius: 2.5).fill()
-        let letter = NSAttributedString(string: String(localized: "E"), attributes: [.font: self.badgeFont, .foregroundColor: NSColor.windowBackgroundColor])
+        let letter = NSAttributedString(string: String(localized: "E"), attributes: [.font: NSFont.systemFont(ofSize: rect.height * 2 / 3, weight: .semibold), .foregroundColor: NSColor.windowBackgroundColor])
         let size = letter.size()
         letter.draw(at: NSPoint(x: rect.midX - size.width / 2, y: rect.midY - size.height / 2))
     }
@@ -237,10 +241,10 @@ final class HomeItemArtworkLayers {
         self.gradientLayer.colors = colors.map(\.cgColor)
     }
 
-    func load(_ item: HomeSectionItem, animated: Bool) {
+    func load(_ card: HomeItemCard, animated: Bool) {
         self.loadTask?.cancel()
-        let urls = Self.thumbnailURLs(for: item)
-        let targetSize = CGSize(width: HomeItemCard.width(for: item), height: HomeItemCell.artworkHeight)
+        let urls = Self.thumbnailURLs(for: card.item)
+        let targetSize = card.artworkSize
         if let url = urls.first, let cached = ImageCache.shared.cachedImage(for: url, targetSize: targetSize) {
             HomeItemCardArt.withoutActions { self.setImage(cached, animated: false) }
             return

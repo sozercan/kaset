@@ -29,7 +29,7 @@ struct ArtistTopSongsSection: View {
     private var header: some View {
         HStack {
             Text(self.title)
-                .font(.title2)
+                .windowFont(.title2)
                 .fontWeight(.bold)
             Spacer()
             if self.viewModel.hasMoreSongs {
@@ -41,7 +41,7 @@ struct ArtistTopSongsSection: View {
                     songsBrowseId: self.detail.songsBrowseId,
                     songsParams: self.detail.songsParams
                 )) {
-                    Text(String(localized: "See all")).font(.subheadline)
+                    Text(String(localized: "See all")).windowFont(.subheadline)
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(.artworkSystemAccent)
