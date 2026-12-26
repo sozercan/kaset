@@ -17,10 +17,17 @@ final class MiniPlayerWindowController: NSObject, NSWindowDelegate {
         return controller
     }
 
-    func show(playerService: PlayerService, client: any YTMusicClientProtocol, syncedLyricsService: SyncedLyricsService, authService: AuthService) {
+    func show(
+        playerService: PlayerService,
+        youtubePlayerService: YouTubePlayerService,
+        client: any YTMusicClientProtocol,
+        syncedLyricsService: SyncedLyricsService,
+        authService: AuthService
+    ) {
         let content = AnyView(
             MiniPlayerWindow(client: client)
                 .environment(playerService)
+                .environment(youtubePlayerService)
                 .environment(WebKitManager.shared)
                 .environment(authService)
                 .environment(FavoritesManager.shared)

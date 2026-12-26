@@ -94,6 +94,7 @@ struct PlaybackWindows: ViewModifier {
         }
         MiniPlayerWindowController.shared.show(
             playerService: self.player,
+            youtubePlayerService: self.youtube,
             client: self.services.client,
             syncedLyricsService: self.services.syncedLyrics,
             authService: self.services.auth
