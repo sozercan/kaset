@@ -50,6 +50,7 @@ struct OptimisticOverlay<Item> {
     }
 
     mutating func confirm(against backend: [Item]) {
+        guard !self.isEmpty else { return }
         let identity = self.identity
         let present = Set(backend.flatMap(identity))
         for index in self.entries.indices {
@@ -73,6 +74,7 @@ struct OptimisticOverlay<Item> {
     }
 
     func apply(to backend: [Item]) -> [Item] {
+        guard !self.isEmpty else { return backend }
         let removed = self.changes.reduce(into: Set<String>()) { keys, change in
             if case let .removed(removedKeys) = change {
                 keys.formUnion(removedKeys)
