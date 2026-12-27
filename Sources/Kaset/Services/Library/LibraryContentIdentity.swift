@@ -50,43 +50,45 @@ enum LibraryContentIdentity {
     }
 
     static func mergingPartialAlbums(existing: [Album], incoming: [Album]) -> [Album] {
-        guard !incoming.isEmpty else { return existing }
-        var candidates: [String: [Int]] = [:]
+        var positions: [String: IndexSet] = [:]
         for album in incoming {
-            candidates[album.id] = []
-            if let target = album.libraryTargetId {
-                candidates[target] = []
-            }
-        }
-        for index in existing.indices.reversed() {
-            let album = existing[index]
-            candidates[album.id]?.append(index)
-            if let target = album.libraryTargetId {
-                candidates[target]?.append(index)
+            for key in Self.albumKeys(for: album) {
+                positions[key] = []
             }
         }
 
         var merged = existing
-        func firstIndex(for key: String) -> Int? {
-            while let index = candidates[key]?.last {
+        var next = 0
+        func firstIndex(matching keys: Set<String>) -> Int? {
+            if let index = keys.compactMap({ positions[$0]?.first }).min() {
+                return index
+            }
+            while next < merged.count {
+                let index = next
+                next += 1
                 let album = merged[index]
-                if album.id == key || album.libraryTargetId == key { return index }
-                candidates[key]?.removeLast()
+                positions[album.id]?.insert(index)
+                if let target = album.libraryTargetId {
+                    positions[target]?.insert(index)
+                }
+                if keys.contains(album.id) || album.libraryTargetId.map(keys.contains) == true {
+                    return index
+                }
             }
             return nil
         }
 
         for album in incoming {
-            let keys = Self.albumKeys(for: album)
-            let index = keys.compactMap(firstIndex).min() ?? merged.count
-            if index == merged.count {
+            guard let index = firstIndex(matching: Self.albumKeys(for: album)) else {
                 merged.append(album)
-            } else {
-                merged[index] = Self.merged(existing: merged[index], incoming: album)
+                continue
             }
-            for key in keys where candidates[key]?.last != index {
-                candidates[key]?.append(index)
-            }
+            let old = merged[index]
+            let updated = Self.merged(existing: old, incoming: album)
+            merged[index] = updated
+            guard old.id != updated.id || old.libraryTargetId != updated.libraryTargetId else { continue }
+            Self.albumKeys(for: old).forEach { positions[$0]?.remove(index) }
+            Self.albumKeys(for: updated).forEach { positions[$0]?.insert(index) }
         }
         return merged
     }
