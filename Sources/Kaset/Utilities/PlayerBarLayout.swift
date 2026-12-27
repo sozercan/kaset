@@ -23,6 +23,14 @@ enum PlayerBarLayout {
         CGFloat(count) * self.iconButtonSize + CGFloat(count - 1) * self.buttonSpacing
     }
 
+    static func fittedScale(_ scale: MainWindowScale, minimumWidth: CGFloat, availableWidth: CGFloat) -> MainWindowScale {
+        var fitted = scale
+        while fitted.scaled(minimumWidth) > availableWidth, let smaller = fitted.smaller {
+            fitted = smaller
+        }
+        return fitted
+    }
+
     struct MusicRow {
         static let spacing: CGFloat = 10
         private static let transportOptions: [PlayerBarControl] = [.mixTracks, .airPlay, .shuffle, .repeat, .volume, .playbackDetails]
@@ -43,13 +51,9 @@ enum PlayerBarLayout {
             }
             let transportWidth = PlayerBarLayout.buttonGroupWidth(transportCount)
             let minimumWidth = detailsWidth + transportWidth + optionsWidth + 2 * Self.spacing
-            var fitted = scale
-            while fitted.scaled(minimumWidth) > availableWidth, let smaller = fitted.smaller {
-                fitted = smaller
-            }
-            self.scale = fitted
-            self.detailsWidth = fitted.scaled(detailsWidth)
-            self.optionsWidth = fitted.scaled(optionsWidth)
+            self.scale = PlayerBarLayout.fittedScale(scale, minimumWidth: minimumWidth, availableWidth: availableWidth)
+            self.detailsWidth = self.scale.scaled(detailsWidth)
+            self.optionsWidth = self.scale.scaled(optionsWidth)
         }
     }
 }

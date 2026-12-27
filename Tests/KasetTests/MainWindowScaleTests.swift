@@ -80,6 +80,36 @@ struct MainWindowScaleTests {
         #expect(first != second)
     }
 
+    @Test("The episode card follows the artwork width", arguments: MainWindowScale.allCases)
+    func podcastCard(scale: MainWindowScale) {
+        let episode = PodcastEpisode(
+            id: "episode", title: "Title", showTitle: "Show", showBrowseId: nil,
+            description: nil, thumbnailURL: nil, publishedDate: nil, duration: nil,
+            durationSeconds: 120, playbackProgress: 0, isPlayed: false
+        )
+        let card = PodcastEpisodeCard(episode: episode) { Issue.record("Measuring the card triggered playback") }
+            .environment(\.mainWindowScale, scale)
+        let size = NSHostingView(rootView: card).fittingSize
+        #expect(size.width == CGFloat(scale.rawValue * 2))
+        #expect(size.height > scale.scaled(112))
+    }
+
+    @Test("The scaled volume panel stays centered above the button", arguments: MainWindowScale.allCases)
+    func volumePanel(scale: MainWindowScale) {
+        let layout = PlayerBarVolumeLayout(scale: scale)
+        let anchor = CGPoint(x: -120, y: 30)
+        let frame = layout.frame(above: anchor)
+        #expect(abs(frame.midX - anchor.x) < 0.001)
+        #expect(frame.minY == anchor.y)
+        #expect(abs(frame.width - scale.scaled(90)) < 0.001)
+        #expect(abs(frame.height - scale.scaled(198)) < 0.001)
+        let slider = PlayerBarVerticalSlider(value: .constant(0.5), accessibilityLabel: "Volume")
+            .environment(\.mainWindowScale, scale)
+        let size = NSHostingView(rootView: slider).fittingSize
+        #expect(abs(size.width - scale.scaled(28)) < 1)
+        #expect(abs(size.height - scale.scaled(122)) < 1)
+    }
+
     private func render(_ view: some View, backing: CGFloat) throws -> Data {
         let renderer = ImageRenderer(content: view.fixedSize())
         renderer.scale = backing

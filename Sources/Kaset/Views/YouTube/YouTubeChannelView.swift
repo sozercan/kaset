@@ -2,6 +2,7 @@ import SwiftUI
 
 struct YouTubeChannelView: View {
     @State private var loader: YouTubeLoader<YouTubeChannelDetail>
+    @Environment(\.mainWindowScale) private var scale
 
     init(channelId: String, client: any YouTubeClientProtocol) {
         self._loader = State(initialValue: YouTubeLoader { try await client.getChannel(channelId: channelId) })
@@ -30,7 +31,7 @@ struct YouTubeChannelView: View {
 
     private func header(for channel: YouTubeChannel) -> some View {
         HStack(spacing: 16) {
-            YouTubeChannelAvatar(url: channel.thumbnailURL, size: 80)
+            YouTubeChannelAvatar(url: channel.thumbnailURL, size: self.scale.scaled(80))
             VStack(alignment: .leading, spacing: 4) {
                 Text(channel.name)
                     .windowFont(.title, weight: .bold)

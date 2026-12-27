@@ -17,12 +17,17 @@ enum MainWindowScale: Int, CaseIterable, Identifiable {
     func scaled(_ value: CGFloat) -> CGFloat {
         value * CGFloat(self.rawValue) / 100
     }
+
+    func scaled(_ size: CGSize) -> CGSize {
+        CGSize(width: self.scaled(size.width), height: self.scaled(size.height))
+    }
 }
 
 extension EnvironmentValues {
     @Entry var mainWindowScale: MainWindowScale = .standard
 }
 
+@MainActor
 extension MainWindowScale {
     func font(_ style: Font.TextStyle, weight: Font.Weight? = nil) -> Font {
         let font = Font.system(style, weight: weight)

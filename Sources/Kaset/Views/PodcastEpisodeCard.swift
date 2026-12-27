@@ -3,11 +3,13 @@ import SwiftUI
 struct PodcastEpisodeCard: View {
     let episode: PodcastEpisode
     let action: () -> Void
+    @Environment(\.mainWindowScale) private var scale
 
     var body: some View {
+        let size = self.scale.scaled(CGSize(width: 200, height: 112))
         Button(action: self.action) {
             VStack(alignment: .leading, spacing: 8) {
-                self.artwork
+                self.artwork(size: size)
                 Text(self.episode.title)
                     .windowFont(.subheadline)
                     .fontWeight(.medium)
@@ -22,16 +24,16 @@ struct PodcastEpisodeCard: View {
                         .tint(self.episode.isPlayed ? AnyShapeStyle(.secondary) : AnyShapeStyle(.artworkSystemAccent))
                 }
             }
-            .frame(width: 200)
+            .frame(width: size.width)
         }
         .buttonStyle(.plain)
     }
 
-    private var artwork: some View {
-        CachedAsyncImage(url: self.episode.thumbnailURL, targetSize: CGSize(width: 200, height: 112)) { image in
+    private func artwork(size: CGSize) -> some View {
+        CachedAsyncImage(url: self.episode.thumbnailURL, targetSize: size) { image in
             image.resizable().scaledToFill()
         }
-        .frame(width: 200, height: 112)
+        .frame(width: size.width, height: size.height)
         .clipShape(.rect(cornerRadius: 8))
         .overlay(alignment: .bottomTrailing) {
             if let duration = self.episode.formattedDuration {

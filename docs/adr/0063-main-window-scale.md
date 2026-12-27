@@ -19,5 +19,5 @@ Use the same percentage for sidebar limits, adaptive grids, thumbnail requests a
 ## Consequences
 
 - Both sources share the preference. The system title bar, menus, Settings and detached windows keep their native dimensions.
-- The window keeps its existing size limits. Related videos move below the main column at narrow widths. When the full set of music controls would overflow, use the largest step that fits.
+- The window keeps its existing size limits. Related videos move below the main column at narrow widths. When the visible Music or YouTube controls would overflow, use the largest step that fits the player bar.
 - New main-window labels with explicit type sizes should use `windowFont`. Size fixed controls and artwork with `mainWindowScale` from the environment. Let flexible containers reflow naturally.

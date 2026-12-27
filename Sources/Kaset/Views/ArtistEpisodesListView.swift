@@ -3,6 +3,7 @@ import SwiftUI
 struct ArtistEpisodesListView: View {
     @State private var viewModel: PagedViewModel<ArtistEpisode>
     @Environment(PlayerService.self) private var playerService
+    @Environment(\.mainWindowScale) private var scale
 
     init(viewModel: PagedViewModel<ArtistEpisode>) {
         self._viewModel = State(initialValue: viewModel)
@@ -28,7 +29,7 @@ struct ArtistEpisodesListView: View {
             Task { await self.playerService.playEpisode(episode) }
         } label: {
             HStack(alignment: .top, spacing: 12) {
-                Self.thumbnail(episode)
+                self.thumbnail(episode)
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 6) {
                         if episode.isLive {
@@ -56,15 +57,16 @@ struct ArtistEpisodesListView: View {
         .buttonStyle(.plain)
     }
 
-    private static func thumbnail(_ episode: ArtistEpisode) -> some View {
-        CachedAsyncImage(url: episode.thumbnailURL?.highQualityThumbnailURL, targetSize: CGSize(width: 160, height: 90)) { image in
+    private func thumbnail(_ episode: ArtistEpisode) -> some View {
+        let size = self.scale.scaled(CGSize(width: 160, height: 90))
+        return CachedAsyncImage(url: episode.thumbnailURL?.highQualityThumbnailURL, targetSize: size) { image in
             image.resizable().scaledToFill()
         } placeholder: {
             Rectangle()
                 .fill(.quaternary)
                 .overlay { Image(systemName: "play.rectangle").windowFont(.largeTitle).foregroundStyle(.artworkSecondary) }
         }
-        .frame(width: 160, height: 90)
+        .frame(width: size.width, height: size.height)
         .clipShape(.rect(cornerRadius: 6))
     }
 }

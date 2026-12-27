@@ -5,22 +5,27 @@ struct ArtistHeaderView: View {
     let viewModel: ArtistDetailViewModel
     @Environment(PlayerService.self) private var playerService
     @Environment(AuthService.self) private var authService
+    @Environment(\.mainWindowScale) private var scale
 
     var body: some View {
+        let size = self.scale.scaled(CGSize(width: 180, height: 180))
         HStack(alignment: .top, spacing: 20) {
-            CachedAsyncImage(url: self.detail.thumbnailURL?.highQualityThumbnailURL, targetSize: CGSize(width: 180, height: 180)) { image in
+            CachedAsyncImage(url: self.detail.thumbnailURL?.highQualityThumbnailURL, targetSize: size) { image in
                 image.resizable().scaledToFill()
             } placeholder: {
                 Rectangle()
                     .fill(.quaternary)
                     .overlay { Image(systemName: "person.fill").windowFont(size: 40).foregroundStyle(.artworkSecondary) }
             }
-            .frame(width: 180, height: 180)
+            .frame(width: size.width, height: size.height)
             .clipShape(.circle)
             VStack(alignment: .leading, spacing: 8) {
                 self.labels
                 Spacer()
-                self.buttons
+                ViewThatFits(in: .horizontal) {
+                    self.buttons
+                    self.buttons.labelStyle(.iconOnly)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }

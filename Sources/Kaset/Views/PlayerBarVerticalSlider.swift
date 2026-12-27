@@ -9,6 +9,7 @@ struct PlayerBarVerticalSlider: View {
     var onEditingChanged: ((Bool) -> Void)?
     var onValueChanged: ((_ oldValue: Double, _ newValue: Double) -> Void)?
 
+    @Environment(\.mainWindowScale) private var scale
     @Environment(\.colorScheme) private var colorScheme
     @State private var isDragging = false
     @State private var isHovering = false
@@ -18,18 +19,20 @@ struct PlayerBarVerticalSlider: View {
     }
 
     var body: some View {
+        let thumb = self.scale.scaled(self.isDragging ? 14 : (self.isHovering ? 12 : 10))
+        let thickness = self.scale.scaled(PlayerBarProgressLane.trackThickness)
+        let hitOutset = self.scale.scaled(8)
         GeometryReader { proxy in
             let height = proxy.size.height
             let fillHeight = height * CGFloat(min(max(0, self.value), 1))
-            let thumb: CGFloat = self.isDragging ? 14 : (self.isHovering ? 12 : 10)
 
             ZStack(alignment: .bottom) {
                 Capsule()
                     .fill((self.colorScheme == .dark ? Color.white : .black).opacity(self.isDragging || self.isHovering ? 0.28 : 0.18))
-                    .frame(width: PlayerBarProgressLane.trackThickness)
+                    .frame(width: thickness)
                 UnevenRoundedRectangle(bottomLeadingRadius: 999, bottomTrailingRadius: 999)
                     .fill(self.fill)
-                    .frame(width: PlayerBarProgressLane.trackThickness, height: fillHeight)
+                    .frame(width: thickness, height: fillHeight)
                 Circle()
                     .fill(self.fill)
                     .frame(width: thumb, height: thumb)
@@ -37,21 +40,21 @@ struct PlayerBarVerticalSlider: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .animation(.spring(response: 0.24, dampingFraction: 0.72), value: thumb)
-            .padding(8)
+            .padding(hitOutset)
             .contentShape(.rect)
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { drag in
                         self.setEditing(true)
                         guard height > 0 else { return }
-                        self.set(dragY: drag.location.y, height: height)
+                        self.set(Double(1 - (drag.location.y - hitOutset) / height))
                     }
                     .onEnded { _ in self.setEditing(false) }
             )
-            .padding(-8)
+            .padding(-hitOutset)
             .onHover { self.isHovering = $0 }
         }
-        .frame(width: 28, height: 122)
+        .frame(width: self.scale.scaled(28), height: self.scale.scaled(122))
         .accessibilityElement(children: .ignore)
         .playerBarAccessibility(id: self.accessibilityIdentifier, label: self.accessibilityLabel, value: "\(Int(min(max(0, self.value), 1) * 100))%")
         .accessibilityAdjustableAction { direction in
@@ -65,10 +68,6 @@ struct PlayerBarVerticalSlider: View {
         guard self.isDragging != editing else { return }
         self.isDragging = editing
         self.onEditingChanged?(editing)
-    }
-
-    private func set(dragY: CGFloat, height: CGFloat) {
-        self.set(1 - (Double(dragY) - 8) / Double(height))
     }
 
     private func set(_ newValue: Double) {
