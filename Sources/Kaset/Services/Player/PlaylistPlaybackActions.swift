@@ -87,7 +87,8 @@ enum PlaylistPlaybackActions {
 
     static func appendContinuations(_ context: ContinuationContext) async {
         var token = context.continuationToken
-        while let current = token, !Task.isCancelled {
+        var seenTokens: Set<String> = []
+        while let current = token, !Task.isCancelled, seenTokens.insert(current).inserted {
             guard let response = try? await context.client.getPlaylistContinuation(token: current, requiresAuth: context.requiresAuth),
                   !response.tracks.isEmpty,
                   context.playerService.queueLoader.isCurrentQueueLoad(context.loadToken)
