@@ -762,3 +762,12 @@
 "Low" = "منخفضة";
 "Normal" = "عادية";
 "High" = "عالية";
+"1 song" = "أغنية واحدة";
+"Restart Required" = "إعادة التشغيل مطلوبة";
+"Loading %@..." = "جارٍ تحميل %@...";
+"Delete Playlist" = "حذف قائمة التشغيل";
+"Create Playlist" = "إنشاء قائمة تشغيل";
+"Play %@" = "تشغيل %@";
+"Remove %@" = "إزالة %@";
+"Watched %lld%%" = "تمت مشاهدة %lld%%";
+"%@ will take effect after restarting Kaset." = "سيسري %@ بعد إعادة تشغيل Kaset.";

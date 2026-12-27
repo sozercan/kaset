@@ -762,3 +762,12 @@
 "Low" = "Düşük";
 "Normal" = "Normal";
 "High" = "Yüksek";
+"1 song" = "1 şarkı";
+"Restart Required" = "Yeniden başlatma gerekli";
+"Loading %@..." = "%@ yükleniyor...";
+"Delete Playlist" = "Çalma Listesini Sil";
+"Create Playlist" = "Çalma Listesi Oluştur";
+"Play %@" = "%@ çal";
+"Remove %@" = "%@ öğesini kaldır";
+"Watched %lld%%" = "%%%lld izlendi";
+"%@ will take effect after restarting Kaset." = "%@, Kaset yeniden başlatıldıktan sonra geçerli olur.";

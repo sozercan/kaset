@@ -18,7 +18,7 @@ songs, but the video window showed the playing recording, which is the album art
 A signed-in `next` request for a single video returns its row as a
 `playlistPanelVideoWrapperRenderer`. `primaryRenderer` is the requested recording and
 `counterpart[0].counterpartRenderer` is the other one: an `ATV` row lists its `OMV`, and an `OMV`
-row lists its `ATV` (verified 2026-12-11, recorded in `docs/api-discovery.md`).
+row lists its `ATV` (verified 2026-12-11, recorded in [`docs/api-discovery.md`](https://github.com/sozercan/kaset/blob/894b37484179f0a91abf6f22157893bd5a60a5ef/docs/api-discovery.md)).
 
 YouTube Music's own Song/Video toggle switches recordings in the page. Kaset binds playback to the
 video ID it loaded and treats any other ID as drift, so clicking that toggle would be reloaded away.

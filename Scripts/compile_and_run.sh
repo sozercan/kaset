@@ -128,7 +128,7 @@ if [[ "${RUN_LINT}" == "1" ]]; then
 fi
 
 if [[ "${RUN_TESTS}" == "1" ]]; then
-  run_step "swift test" swift test -q
+  run_step "swift test" swift test -q --skip KasetUITests --no-parallel
 fi
 
 run_step "package app (${BUILD_CONFIG})" "${ROOT_DIR}/Scripts/build-app.sh" "${BUILD_CONFIG}"

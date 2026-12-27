@@ -60,4 +60,4 @@ Two architectural questions dominated:
   fixable. `api-explorer --youtube` is the discovery tool.
 - YouTube ads play (no blocking); Premium accounts see none.
 
-See [docs/youtube.md](../youtube.md) for the full architecture.
+See [docs/youtube.md](https://github.com/sozercan/kaset/blob/894b37484179f0a91abf6f22157893bd5a60a5ef/docs/youtube.md) for the full architecture.

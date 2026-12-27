@@ -761,3 +761,12 @@
 "Low" = "低";
 "Normal" = "标准";
 "High" = "高";
+"1 song" = "1 首歌曲";
+"Restart Required" = "需要重启";
+"Loading %@..." = "正在加载 %@...";
+"Delete Playlist" = "删除播放列表";
+"Create Playlist" = "创建播放列表";
+"Play %@" = "播放 %@";
+"Remove %@" = "移除 %@";
+"Watched %lld%%" = "已观看 %lld%%";
+"%@ will take effect after restarting Kaset." = "%@ 将在重启 Kaset 后生效。";

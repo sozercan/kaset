@@ -760,3 +760,12 @@
 "Low" = "低音質";
 "Normal" = "標準";
 "High" = "高音質";
+"1 song" = "1曲";
+"Restart Required" = "再起動が必要です";
+"Loading %@..." = "%@を読み込み中...";
+"Delete Playlist" = "プレイリストを削除";
+"Create Playlist" = "プレイリストを作成";
+"Play %@" = "%@を再生";
+"Remove %@" = "%@を削除";
+"Watched %lld%%" = "%lld%%視聴済み";
+"%@ will take effect after restarting Kaset." = "%@はKasetの再起動後に有効になります。";

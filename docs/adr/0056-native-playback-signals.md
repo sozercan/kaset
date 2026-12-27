@@ -34,7 +34,7 @@ rejects by load token, and WebKit's `pauseAllMediaPlayback(completionHandler:)`.
 - `MusicTransport.begin` sets `currentTrackHasVideo` from `Song.hasVideoContent`:
   `musicVideoType.hasVideoContent` when the type is known, otherwise `Song.hasVideo`. The video
   types (`OMV`, `UGC` and `OFFICIAL_SOURCE_MUSIC`) enable the Video button, as documented in
-  `docs/video.md`, and the button reads only `currentTrackHasVideo`. These are the types for which
+  [`docs/video.md`](https://github.com/sozercan/kaset/blob/894b37484179f0a91abf6f22157893bd5a60a5ef/docs/video.md), and the button reads only `currentTrackHasVideo`. These are the types for which
   YouTube Music's own Song/Video toggle reports `selectedItemHasVideo`; audio tracks (`ATV`) and
   podcast episodes do not.
 - Like status comes from the like-status cache, the song's parsed `likeStatus`, and

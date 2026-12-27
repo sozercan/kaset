@@ -762,3 +762,12 @@
 "Low" = "Faible";
 "Normal" = "Normale";
 "High" = "Élevée";
+"1 song" = "1 morceau";
+"Restart Required" = "Redémarrage nécessaire";
+"Loading %@..." = "Chargement de %@...";
+"Delete Playlist" = "Supprimer la playlist";
+"Create Playlist" = "Créer une playlist";
+"Play %@" = "Lire %@";
+"Remove %@" = "Supprimer %@";
+"Watched %lld%%" = "Regardé à %lld %%";
+"%@ will take effect after restarting Kaset." = "%@ prendra effet après le redémarrage de Kaset.";

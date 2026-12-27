@@ -112,7 +112,7 @@ struct RefinePlaylistSheet: View {
             HStack {
                 Spacer()
                 Button(String(localized: "Cancel")) { self.dismiss() }
-                    .keyboardShortcut(.escape)
+                    .keyboardShortcut(.cancelAction)
                 Button(String(localized: "Refine")) {
                     Task { await self.refine(prompt: self.promptText) }
                 }
@@ -167,7 +167,7 @@ struct RefinePlaylistSheet: View {
                 .disabled(self.isApplying)
                 Spacer()
                 Button(String(localized: "Close")) { self.dismiss() }
-                    .keyboardShortcut(.escape)
+                    .keyboardShortcut(.cancelAction)
                     .disabled(self.isApplying)
                 if self.canApplyRemovals, !removableIds.isEmpty {
                     Button(self.isApplying ? String(localized: "Applying...") : String(localized: "Remove Suggested Tracks")) {

@@ -27,7 +27,7 @@ successful exploratory request does not prove that the profile used by
 `YouTubeClient` is accepted, so activation must be gated by a redacted,
 read-only parity check rather than by inferred or guessed request fields.
 Wire-level observations and the API Explorer workflow remain documented in the
-[API discovery record](../api-discovery.md#youtube-ask-gemini--youchat-investigation-2026-07-27).
+[API discovery record](https://github.com/sozercan/kaset/blob/894b37484179f0a91abf6f22157893bd5a60a5ef/docs/api-discovery.md#youtube-ask-gemini--youchat-investigation-2026-07-27).
 
 ## Decision
 
@@ -98,7 +98,7 @@ Wire-level observations and the API Explorer workflow remain documented in the
    enabled by explicit product direction on July 30, 2026. Compatibility
    configuration remains isolated to Ask requests, and malformed, ineligible, or
    identity-mismatched responses continue to fail closed. The
-   [API discovery record](../api-discovery.md#youtube-ask-gemini--youchat-investigation-2026-07-27)
+   [API discovery record](https://github.com/sozercan/kaset/blob/894b37484179f0a91abf6f22157893bd5a60a5ef/docs/api-discovery.md#youtube-ask-gemini--youchat-investigation-2026-07-27)
    is the sole wire-level source of truth.
 
 ## Consequences

@@ -65,9 +65,13 @@ jobs:
             exit 1
           }
 
+      - name: Check repository rules
+        run: |
+          python3 -m unittest discover -s Scripts -p 'test_*.py'
+          python3 Scripts/repo_lint.py
+
       - name: Check comment ratchet
         env:
           BASE_REVISION: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          python3 -m unittest discover -s Scripts -p test_comment_lint.py
           python3 Scripts/comment_lint.py --base "$BASE_REVISION"

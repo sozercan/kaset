@@ -53,7 +53,7 @@ new issue using the "Prompt Request" issue template instead of a pull request.
 
 <!-- Describe how you tested these changes -->
 
-- [ ] Unit tests pass (`xcodebuild test -only-testing:KasetTests`)
+- [ ] `Scripts/check.sh` passes
 - [ ] Manual testing performed
 - [ ] UI tested on macOS 26+
 
@@ -61,10 +61,7 @@ new issue using the "Prompt Request" issue template instead of a pull request.
 
 <!-- Mark completed items with an 'x' -->
 
-- [ ] My code follows the project's style guidelines
-- [ ] I have run `swiftlint --strict && swiftformat .`
 - [ ] I have added tests that prove my fix/feature works
-- [ ] New and existing unit tests pass locally
 - [ ] I have updated documentation if needed
 - [ ] I have checked for any performance implications
 - [ ] My changes generate no new warnings

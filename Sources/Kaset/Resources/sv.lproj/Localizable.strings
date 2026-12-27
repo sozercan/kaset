@@ -762,3 +762,12 @@
 "Low" = "Låg";
 "Normal" = "Normal";
 "High" = "Hög";
+"1 song" = "1 låt";
+"Restart Required" = "Omstart krävs";
+"Loading %@..." = "Läser in %@...";
+"Delete Playlist" = "Radera spellista";
+"Create Playlist" = "Skapa spellista";
+"Play %@" = "Spela %@";
+"Remove %@" = "Ta bort %@";
+"Watched %lld%%" = "%lld %% har setts";
+"%@ will take effect after restarting Kaset." = "%@ börjar gälla efter att Kaset har startats om.";
