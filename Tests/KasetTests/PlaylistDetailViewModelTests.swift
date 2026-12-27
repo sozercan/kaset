@@ -150,11 +150,16 @@ struct PlaylistDetailViewModelTests {
         var unavailable = self.song("unavailable")
         unavailable.isPlayable = false
         let tracks = Array(repeating: unavailable, count: unavailableCount)
-        let disabled = view.header(PlaylistDetail(playlist: playlist, tracks: tracks))
+        var starts: [Int] = []
+        let disabled = view.header(PlaylistDetail(playlist: playlist, tracks: tracks)) { starts.append($0) }
+        disabled.onPlay()
+        #expect(starts.isEmpty)
         #expect(!disabled.hasPlayableTracks)
         #expect(disabled.playableTracks().isEmpty)
 
-        let enabled = view.header(PlaylistDetail(playlist: playlist, tracks: tracks + [self.song("last")]))
+        let enabled = view.header(PlaylistDetail(playlist: playlist, tracks: tracks + [self.song("last")])) { starts.append($0) }
+        enabled.onPlay()
+        #expect(starts == [unavailableCount])
         #expect(enabled.hasPlayableTracks)
         #expect(enabled.playableTracks().map(\.videoId) == ["last"])
     }
@@ -173,7 +178,10 @@ struct PlaylistDetailViewModelTests {
         var unavailable = self.song("unavailable")
         unavailable.isPlayable = false
         let detail = PlaylistDetail(playlist: playlist, tracks: [unavailable, first, second], libraryTargetId: "target")
-        let header = view.header(detail)
+        var startedAt: Int?
+        let header = view.header(detail) { startedAt = $0 }
+        header.onPlay()
+        #expect(startedAt == 1)
 
         harness.player.appendToQueue(PlayerHarness.songs("a", "b"))
         harness.player.queueEditor.insertNextInQueue(header.playableTracks())

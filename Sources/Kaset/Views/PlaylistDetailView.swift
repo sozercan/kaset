@@ -135,8 +135,10 @@ struct PlaylistDetailView: View {
     private func contentView(_ detail: PlaylistDetail) -> some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
-                self.header(detail)
-                    .padding(.bottom, 28)
+                self.header(detail) { index in
+                    self.playAndLoadFullPlaylist(detail.tracks, startingAt: index, detail: detail)
+                }
+                .padding(.bottom, 28)
                 self.trackRows(detail)
             }
             .padding(.vertical, 24)
@@ -147,7 +149,7 @@ struct PlaylistDetailView: View {
         .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
     }
 
-    func header(_ detail: PlaylistDetail) -> PlaylistDetailHeader {
+    func header(_ detail: PlaylistDetail, play: @escaping (Int) -> Void) -> PlaylistDetailHeader {
         let firstPlayableIndex = detail.tracks.firstIndex(where: \.isPlayable)
         return PlaylistDetailHeader(
             playlist: self.playlist,
@@ -157,7 +159,7 @@ struct PlaylistDetailView: View {
             playableTracks: { self.playableTracks(detail.tracks, detail: detail) },
             onPlay: {
                 guard let firstPlayableIndex else { return }
-                self.playAndLoadFullPlaylist(detail.tracks, startingAt: firstPlayableIndex, detail: detail)
+                play(firstPlayableIndex)
             },
             onRefine: { self.showRefineSheet = true }
         )
