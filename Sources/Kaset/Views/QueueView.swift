@@ -10,7 +10,7 @@ struct QueueView: View {
                     Text(String(localized: "Up Next"))
                         .font(.headline)
                     Spacer()
-                    if self.playerService.queue.count > 1 {
+                    if self.playerService.queueEntries.count > 1 {
                         Button(String(localized: "Clear")) { self.playerService.clearQueue() }
                             .font(.subheadline)
                             .foregroundStyle(.red)
