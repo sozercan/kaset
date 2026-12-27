@@ -150,11 +150,12 @@ struct LibraryView: View {
     }
 
     private var filteredItems: [LibraryItem] {
-        let uploads = self.viewModel.uploadedSongsPlaylist.map { [LibraryItem.uploadedSongs($0)] } ?? []
-        let playlists = self.viewModel.playlists.map(LibraryItem.playlist)
-        let albums = self.viewModel.albums.map(LibraryItem.album)
-        let artists = self.viewModel.artists.map(LibraryItem.artist)
-        let podcasts = self.viewModel.podcastShows.map(LibraryItem.podcast)
+        var uploads: [LibraryItem] { self.viewModel.uploadedSongsPlaylist.map { [.uploadedSongs($0)] } ?? [] }
+        var playlists: [LibraryItem] { self.viewModel.playlists.map(LibraryItem.playlist) }
+        var albums: [LibraryItem] { self.viewModel.albums.map(LibraryItem.album) }
+        var artists: [LibraryItem] { self.viewModel.artists.map(LibraryItem.artist) }
+        var podcasts: [LibraryItem] { self.viewModel.podcastShows.map(LibraryItem.podcast) }
+
         switch self.selectedFilter {
         case .all: return uploads + playlists + albums + artists + podcasts
         case .playlists: return playlists
