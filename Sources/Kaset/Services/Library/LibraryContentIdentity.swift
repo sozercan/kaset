@@ -50,14 +50,45 @@ enum LibraryContentIdentity {
     }
 
     static func mergingPartialAlbums(existing: [Album], incoming: [Album]) -> [Album] {
-        incoming.reduce(into: existing) { merged, album in
-            let keys = self.albumKeys(for: album)
-            if let index = merged.firstIndex(where: { !self.albumKeys(for: $0).isDisjoint(with: keys) }) {
-                merged[index] = self.merged(existing: merged[index], incoming: album)
-            } else {
-                merged.append(album)
+        guard !incoming.isEmpty else { return existing }
+        var candidates: [String: [Int]] = [:]
+        for album in incoming {
+            candidates[album.id] = []
+            if let target = album.libraryTargetId {
+                candidates[target] = []
             }
         }
+        for index in existing.indices.reversed() {
+            let album = existing[index]
+            candidates[album.id]?.append(index)
+            if let target = album.libraryTargetId {
+                candidates[target]?.append(index)
+            }
+        }
+
+        var merged = existing
+        func firstIndex(for key: String) -> Int? {
+            while let index = candidates[key]?.last {
+                let album = merged[index]
+                if album.id == key || album.libraryTargetId == key { return index }
+                candidates[key]?.removeLast()
+            }
+            return nil
+        }
+
+        for album in incoming {
+            let keys = Self.albumKeys(for: album)
+            let index = keys.compactMap(firstIndex).min() ?? merged.count
+            if index == merged.count {
+                merged.append(album)
+            } else {
+                merged[index] = Self.merged(existing: merged[index], incoming: album)
+            }
+            for key in keys where candidates[key]?.last != index {
+                candidates[key]?.append(index)
+            }
+        }
+        return merged
     }
 
     private static func merged(existing: Album, incoming: Album) -> Album {
