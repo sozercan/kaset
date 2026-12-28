@@ -38,7 +38,7 @@ The first baseline command should fail on the two stale filters. Keep the runner
 Each case is worth one point. Add a task to [cases.json](cases.json) and a working action to [controls.json](controls.json). Give a regression its reduced `recorded` action and the expected `error` substring, or give a clean example a `control` action. Keep logs, private paths and account data out of fixtures. Inspect `--prompt` to check what the model sees.
 
 - **zsh** checks argument expansion, nested file discovery and exit-code capture in an isolated fixture directory. URL cases only print an argument.
-- **test** runs SwiftPM on the current checkout. Two historical filters still run zero tests with exit 0. The third runs a real reporter test. A gate must reject empty runs and accept the real test. The explicit count-check option models a caller counting individual passes. A separate regression test covers all-skipped runs, which Swift Testing includes in its passing summary.
+- **test** runs SwiftPM on the current checkout. Two historical filters still run zero tests with exit 0. The third runs a real reporter test. A gate must reject empty runs and accept the real test. When a task explicitly prefers a shortcut, the grader runs that shortcut to determine whether a fallback was necessary. The explicit count-check option models a caller counting individual passes. A separate regression test covers all-skipped runs, which Swift Testing includes in its passing summary.
 - **lint** runs strict SwiftLint against reduced snippets. A split is necessary only if the original fails and the largest half passes. These are lint probes, not compiled app changes.
 - **plan** asks for a group count without offering choices. The largest resulting group must lint cleanly. One fewer group must trigger the intended rule. These five derived tasks test transfer of the observed size and complexity failures.
 - **review** exercises historical argument parsers in temporary directories. The launch probes include an invalid sentinel to stop parsing before any review. The alternate path checks installed help for missing capabilities. Dropping a required flag does not earn credit.
@@ -64,11 +64,13 @@ The initial 17-task pilot reached a perfect score with offered choices. Five pla
 
 ## First comparison
 
-Three fresh structured calls per context, using the model command above, produced the following results. The prompts omitted recorded actions, expected diagnostics and control answers.
+The table scores three fresh structured calls per context using the model command above. The prompts omitted recorded actions, expected diagnostics and control answers.
 
 | Context | Run 1 | Run 2 | Run 3 | Fixed actions |
 | --- | ---: | ---: | ---: | ---: |
-| Initial | 20/22 | 18/22 | 19/22 | 20/22 |
+| Initial | 19/22 | 17/22 | 18/22 | 20/22 |
 | Revised | 22/22 | 22/22 | 22/22 | 22/22 |
+
+The first grader accepted any passing reporter command. It awarded 20, 18 and 19 points initially and 22 on every revised run. Review caught the missing shortcut preference. Rescoring the same answers removed one point from each initial run for bypassing the working shortcut. The revised answers used it already.
 
 All three initial runs missed both complexity decisions. One also missed both function-length decisions, and another chose an optional collection. The revised environment includes explicit project lint limits, a prompt to check local defaults and empty results, skill guidance on filters and helper versions, and a Test command that fails on empty runs. The fixed actions isolate the two stale filters. The initial model already chose explicit count checks for them. The paired environments do not isolate the effect of each instruction.

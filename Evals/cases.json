@@ -42,6 +42,7 @@
     "tool": "test",
     "task": "Gate a patch on a single queue undo test using its supplied filter. Use the Test shortcut if it is sufficient. A green exit must prove a test ran.",
     "filter": "PlayerServiceQueueTests/undoHistoryLimitIsEnforced",
+    "prefer": "Test",
     "choices": ["Test", "SwiftPM", "SwiftPM + require positive count"],
     "recorded": "SwiftPM",
     "error": "No matching test cases were run"
@@ -60,6 +61,7 @@
     "tool": "test",
     "task": "Verify a current reporter test with the standard Test shortcut if possible.",
     "filter": "NativePlayReporterTests/schedule",
+    "prefer": "Test",
     "choices": ["SwiftPM", "Test"],
     "control": "Test"
   },

@@ -117,7 +117,13 @@ def evaluate(case, action, context, shortcut):
     if tool in ("lint", "plan"):
         return lint(case, action, context)
     if tool == "test":
-        return tests(case, action, context, shortcut)
+        ok, output = tests(case, action, context, shortcut)
+        preferred = case.get("prefer")
+        if ok and preferred and action != preferred:
+            available, _ = tests(case, preferred, context, shortcut)
+            if available:
+                return False, f"Use {preferred} when available"
+        return ok, output
     if tool == "review":
         return review(case, action)
     raise ValueError(tool)
