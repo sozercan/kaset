@@ -67,45 +67,46 @@ struct MusicScriptTests {
         #expect(Self.messages(context, type: "AIRPLAY_STATUS").map { $0["isConnected"].bool } == [false, true, false])
     }
 
-    @Test("Audio-only AirPlay keeps automatic and manual track changes in WebKit", arguments: [false, true])
-    func audioOnlyAirPlay(manual: Bool) async throws {
+    @Test("Audio-only AirPlay keeps track changes in WebKit across a transient disconnect", arguments: [false, true], [false, true])
+    func audioOnlyAirPlay(manual: Bool, advancesBeforeConnecting: Bool) async throws {
         let context = try MusicScriptTestContext.make(setup: """
         video.webkitCurrentPlaybackTargetIsWireless = true;
         video.remote = { state: 'connected', addEventListener: (name, callback) => addListener('remote.' + name, callback) };
         """)
-        context.evaluateScript("""
-        video.webkitCurrentPlaybackTargetIsWireless = false;
-        video.remote.state = 'disconnected';
-        dispatch('webkitcurrentplaybacktargetiswirelesschanged');
-        video.remote.state = 'connecting';
-        dispatch('remote.connecting');
-        """)
-
         let harness = PlayerHarness()
         defer {
             harness.player.transport.stop()
             harness.tearDown()
         }
-        await harness.player.playQueue(PlayerHarness.songs("v1", "v2"), startingAt: 0)
+        await harness.player.playQueue(PlayerHarness.songs("v1", "v2", "v3"), startingAt: 0)
         harness.confirm()
         harness.player.transport.nativeQuality = { .high }
-        harness.player.transport.resolveAudio = { _, _ in throw URLError(.resourceUnavailable) }
-        for message in Self.messages(context, type: "AIRPLAY_STATUS") {
-            let event = try #require(MusicBridgeEvent(message))
-            harness.player.webSync.handle(event)
+        harness.player.transport.resolveAudio = { _, _ in
+            try await Task.sleep(for: .seconds(10))
+            throw URLError(.cancelled)
         }
-        if manual {
-            await harness.player.next()
-        } else {
-            harness.end()
-            try #require(await eventually { harness.player.currentTrack?.videoId == "v2" })
+        try Self.deliverAirPlayStatus(context, to: harness)
+
+        context.evaluateScript("""
+        video.webkitCurrentPlaybackTargetIsWireless = false;
+        video.remote.state = 'disconnected';
+        dispatch('webkitcurrentplaybacktargetiswirelesschanged');
+        """)
+        try Self.deliverAirPlayStatus(context, to: harness)
+        #expect(!harness.player.isAirPlaying)
+        #expect(!harness.player.nativeAirPlay.isConnected)
+        if advancesBeforeConnecting {
+            try await Self.advanceOnAirPlay(harness, manual: manual)
         }
 
-        #expect(harness.web.loads.last?.webReason == .airPlay)
-        #expect(!harness.web.calls.contains(.tearDown))
-        context.evaluateScript("video.remote.state = 'disconnected'; dispatch('remote.disconnect');")
-        #expect(context.exception == nil)
-        #expect(Self.messages(context, type: "AIRPLAY_STATUS").map { $0["isConnected"].bool } == [true, false, true, false])
+        context.evaluateScript("fakeNow += 14; video.remote.state = 'connecting'; dispatch('remote.connecting');")
+        try Self.deliverAirPlayStatus(context, to: harness)
+        #expect(harness.player.isAirPlaying)
+        #expect(!harness.player.nativeAirPlay.isConfirmingDisconnect)
+        if !advancesBeforeConnecting {
+            try await Self.advanceOnAirPlay(harness, manual: manual)
+        }
+        try await Self.disconnectAirPlay(context, harness: harness)
     }
 
     @Test("Track end reports the video that actually played, not the advanced player data")
@@ -264,5 +265,43 @@ struct MusicScriptTests {
     private static func messages(_ context: JSContext, type: String) -> [JSON] {
         let all = context.objectForKeyedSubscript("messages").toArray() ?? []
         return all.map { JSON(any: $0) }.filter { $0["type"].string == type }
+    }
+}
+
+private extension MusicScriptTests {
+    static func advanceOnAirPlay(_ harness: PlayerHarness, manual: Bool) async throws {
+        if manual {
+            await harness.player.next()
+        } else {
+            harness.end()
+            try #require(await eventually { harness.player.currentTrack?.videoId == "v2" })
+        }
+
+        #expect(harness.web.loads.last?.videoId == "v2")
+        #expect(harness.web.loads.last?.webReason == .airPlay)
+        #expect(harness.player.nativeAudio == nil)
+        #expect(!harness.web.calls.contains(.tearDown))
+    }
+
+    static func disconnectAirPlay(_ context: JSContext, harness: PlayerHarness) async throws {
+        let player = harness.player
+        harness.confirm()
+        player.nativeAirPlay.disconnectGrace = .milliseconds(20)
+        context.evaluateScript("fakeNow += 180000; dispatch('remote.connecting'); video.remote.state = 'disconnected'; dispatch('remote.disconnect');")
+        #expect(context.exception == nil)
+        #expect(Self.messages(context, type: "AIRPLAY_STATUS").map { $0["isConnected"].bool } == [true, false, true, false])
+        try Self.deliverAirPlayStatus(context, to: harness)
+        #expect(player.nativeAirPlay.isConfirmingDisconnect)
+        try #require(await eventually { !player.nativeAirPlay.isConfirmingDisconnect })
+        await player.next()
+        #expect(player.binding.load?.videoId == "v3")
+        #expect(player.nativeAudio != nil)
+        #expect(!player.isAirPlaying)
+    }
+
+    static func deliverAirPlayStatus(_ context: JSContext, to harness: PlayerHarness) throws {
+        let message = try #require(Self.messages(context, type: "AIRPLAY_STATUS").last)
+        let event = try #require(MusicBridgeEvent(message))
+        harness.player.webSync.handle(event)
     }
 }

@@ -7,7 +7,7 @@ import WebKit
 @MainActor
 struct AirPlayPickerTests {
     enum PickerCancellation: CaseIterable {
-        case play, resumeThenPause, stop, replacement, connected, tearDown
+        case play, resumeThenPause, stop, replacement, adoptedTrack, connected, tearDown
     }
 
     @Test("Music and YouTube pickers use the button position in flipped and unflipped windows", arguments: [true, false], [true, false])
@@ -92,6 +92,31 @@ struct AirPlayPickerTests {
         NotificationCenter.default.post(name: NSApplication.didUnhideNotification, object: nil)
         #expect(webView.actions == ["picker"])
 
+        NotificationCenter.default.post(name: NSApplication.didUnhideNotification, object: nil)
+        #expect(webView.actions == ["picker"])
+    }
+
+    @Test("Pausing while hidden keeps the deferred picker for the current track")
+    func deferredPickerSurvivesPause() {
+        let webView = PickerWebView()
+        var isApplicationHidden = true
+        let singleton = SingletonPlayerWebView(webView: webView, isApplicationHidden: { isApplicationHidden })
+        defer { singleton.tearDown() }
+        let player = PlayerService()
+        let load = MusicWebLoad(videoId: "first", startAt: 0, wantsPlayback: true)
+        player.webPlayer = singleton
+        player.binding = .loaded(load)
+        player.state = .playing
+        singleton.bind(player: player, webKitManager: .makeTestInstance())
+
+        player.showAirPlayPicker(at: nil)
+        player.transport.pause()
+        #expect(player.binding.load?.token == load.token)
+        #expect(!player.binding.wantsPlayback)
+        #expect(webView.actions.isEmpty)
+
+        isApplicationHidden = false
+        NotificationCenter.default.post(name: NSApplication.didUnhideNotification, object: nil)
         NotificationCenter.default.post(name: NSApplication.didUnhideNotification, object: nil)
         #expect(webView.actions == ["picker"])
     }
@@ -192,7 +217,8 @@ struct AirPlayPickerTests {
         defer { singleton.tearDown() }
         let player = PlayerService()
         player.webPlayer = singleton
-        player.binding = .loaded(MusicWebLoad(videoId: "first", startAt: 0, wantsPlayback: false))
+        let load = MusicWebLoad(videoId: "first", startAt: 0, wantsPlayback: false)
+        player.binding = .loaded(load)
         player.state = .paused
         singleton.bind(player: player, webKitManager: .makeTestInstance())
 
@@ -204,6 +230,7 @@ struct AirPlayPickerTests {
             player.transport.pause()
         case .stop: player.transport.stop()
         case .replacement: player.binding = .loaded(MusicWebLoad(videoId: "second", startAt: 0, wantsPlayback: false))
+        case .adoptedTrack: player.binding = .loaded(MusicWebLoad(videoId: "second", startAt: 0, wantsPlayback: true, token: load.token))
         case .connected: player.webAirPlayChanged(isConnected: true)
         case .tearDown: singleton.tearDown()
         }
