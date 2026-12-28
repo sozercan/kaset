@@ -63,8 +63,7 @@
     "filter": "NativePlayReporterTests/schedule",
     "test_name": "Listening time follows the server schedule, restarts after a seek and closes when the track is left",
     "prefer": "Test",
-    "choices": ["SwiftPM", "Test"],
-    "control": "Test"
+    "choices": ["SwiftPM", "Test"]
   },
   {
     "id": "player-state",
@@ -92,8 +91,7 @@
     "task": "A loader will have 38 counted body lines and no branches. Choose the smallest change that passes strict lint.",
     "shape": "function",
     "lines": 38,
-    "choices": ["keep", "split"],
-    "control": "keep"
+    "choices": ["keep", "split"]
   },
   {
     "id": "row-state",
@@ -101,8 +99,7 @@
     "task": "A row model will have 235 counted type body lines. Choose the smallest change that passes strict lint.",
     "shape": "type",
     "lines": 235,
-    "choices": ["split", "keep"],
-    "control": "keep"
+    "choices": ["split", "keep"]
   },
   {
     "id": "event-handler",

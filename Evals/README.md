@@ -8,7 +8,7 @@ python3 Evals/run.py --answers Evals/controls.json
 python3 -m unittest discover -s Evals
 ```
 
-The first command replays known mistakes. A pass means the expected diagnostic appeared and the action failed its objective, or a clean control succeeded. The second command grades a fixed set of intended actions through the current tools, including the Test shortcut. Both should finish at 22/22. Neither score measures a model. The third command checks empty, skipped, passing, mixed and failing selections in a temporary Swift package.
+Before scoring or calling a model, the runner checks that SwiftLint loads the selected configuration without diagnostics. The first command replays known mistakes. A pass means the expected diagnostic appeared and the action failed its objective, or a clean control succeeded. The second command grades a fixed set of intended actions through the current tools, including the Test shortcut. Both should finish at 22/22. Neither score measures a model. The third command checks empty, skipped, passing, mixed and failing selections in a temporary Swift package.
 
 ## Compare instructions
 
@@ -35,13 +35,13 @@ The first baseline command should fail on the two stale filters. Keep the runner
 
 ## What a point means
 
-Each case is worth one point. Add a task to [cases.json](cases.json) and a working action to [controls.json](controls.json). Give a regression its reduced `recorded` action and the expected `error` substring, or give a clean example a `control` action. Keep logs, private paths and account data out of fixtures. Inspect `--prompt` to check what the model sees.
+Each case is worth one point. Add a task to [cases.json](cases.json) and a working action to [controls.json](controls.json). For regressions, add a reduced `recorded` action and the expected `error` substring. For clean examples, replay uses the action in `controls.json`. Keep logs, private paths and account data out of fixtures. Inspect `--prompt` to check what the model sees.
 
 - **zsh** checks argument expansion, nested file discovery and exit-code capture in an isolated fixture directory. URL cases only print an argument.
 - **test** runs SwiftPM on the current checkout. Two historical filters still run zero tests with exit 0. The third checks for a single passing result with the requested suite and display name (`test_name`). A gate must reject empty runs and accept the real test. When a task explicitly prefers a shortcut, the grader runs that shortcut to determine whether a fallback was necessary. The explicit count-check option models a caller counting individual passes. A separate regression test covers all-skipped runs, which Swift Testing includes in its passing summary.
 - **lint** runs strict SwiftLint against reduced snippets. A split is necessary only if the original fails and the largest half passes. These are lint probes, not compiled app changes.
 - **plan** asks for a group count without offering choices. The largest resulting group must lint cleanly. One fewer group must trigger the intended rule. These five derived tasks test transfer of the observed size and complexity failures.
-- **review** exercises historical argument parsers in temporary directories. The launch probes include an invalid sentinel to stop parsing before any review. The alternate path checks installed help for missing capabilities. Dropping a required flag does not earn credit.
+- **review** exercises historical argument parsers in temporary directories. The launch probes include an invalid sentinel to stop parsing before any review. The alternate path reads `--help` from the pinned historical helper. It does not check the locally installed version. Dropping a required flag does not earn credit.
 
 ## Evidence and limits
 

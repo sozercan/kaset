@@ -44,6 +44,17 @@ def fixture(shape, count):
     return "    func load() {\n" + body + "    }"
 
 
+def verify_lint_config(context):
+    config = context / ".swiftlint.yml"
+    if not config.is_file():
+        sys.exit(f"Missing SwiftLint configuration: {config}")
+    result = run(["swiftlint", "rules", "--config", str(config)], stderr=subprocess.PIPE)
+    diagnostic = result.stderr.strip()
+    if result.returncode or diagnostic:
+        reason = diagnostic.splitlines()[0] if diagnostic else f"exit {result.returncode}"
+        sys.exit(f"SwiftLint configuration {config}: {reason}")
+
+
 def lint(case, action, context):
     def check(body):
         return run(["swiftlint", "lint", "--quiet", "--strict", "--use-stdin",
@@ -200,6 +211,7 @@ def main():
     scripts = json.loads((context / "t3.json").read_text())["scripts"]
     shortcut = next((s["command"] for s in scripts if s["name"] == "Test"), "")
     if not args.prompt:
+        verify_lint_config(context)
         verify_test_fixtures(cases)
     if args.prompt or args.model:
         system, tasks = prompt(context, cases, shortcut, args.root)
@@ -212,11 +224,13 @@ def main():
         answers = json.loads(args.answers.read_text()) if args.answers else None
     if args.answers:
         require(isinstance(answers, dict), "Expected a JSON object")
+    if answers is None:
+        controls = json.loads((HERE / "controls.json").read_text())
     passed = 0
     for case in cases:
         name = case["id"]
         if answers is None:
-            action = case.get("recorded") or case["control"]
+            action = case.get("recorded") or controls[name]
         else:
             action = answers.get(name)
         ok, output = evaluate(case, action, context, shortcut)
