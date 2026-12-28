@@ -348,7 +348,9 @@ private extension MusicTransport {
 
     func begin(_ item: Item) {
         let player = self.player
-        player.nativeAirPlay.cancelStartupMute()
+        if player.binding.load != nil {
+            player.nativeAirPlay.cancelStartupMute()
+        }
         player.webSync.pendingAirPlayPicker = nil
         player.currentTrack = item.song
         player.currentEpisode = item.episode

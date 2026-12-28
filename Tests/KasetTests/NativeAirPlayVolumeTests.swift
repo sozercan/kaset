@@ -5,12 +5,21 @@ import Testing
 @Suite("Native AirPlay volume", .serialized, .tags(.service))
 @MainActor
 struct NativeAirPlayVolumeTests {
+    enum StartupRequest: CaseIterable {
+        case mute
+        case slider
+        case repeatedZero
+        case queueFromRestoredTrack
+        case queueAfterStop
+    }
+
     enum StartupBoundary: CaseIterable {
         case playback
         case resetAlreadyCorrected
         case otherExternalLevel
         case receiverReplaced
         case anotherCommand
+        case initiallySilent
     }
 
     @Test("Selecting a native receiver before Play immediately enables receiver volume")
@@ -41,22 +50,42 @@ struct NativeAirPlayVolumeTests {
         #expect(player.volume == 0.75)
     }
 
-    @Test("An explicit mute before Play survives one initial receiver reset", arguments: [false, true])
-    func startupMute(useSlider: Bool) async throws {
+    @Test("An explicit mute before Play survives one initial receiver reset", arguments: StartupRequest.allCases)
+    func startupMute(request: StartupRequest) async throws {
         let harness = PlayerHarness()
         let url = try TestFixtures.makeSilentAudio(seconds: 10)
         defer { harness.tearDown(removing: url) }
         let player = harness.player
         let receiver = VolumeReceiver()
         try self.prepareDeferred(player, receiver: receiver, url: url)
-        if useSlider {
+        switch request {
+        case .mute, .queueFromRestoredTrack:
+            await player.toggleMute()
+        case .slider:
             player.setVolumeImmediately(0)
-        } else {
+        case .repeatedZero:
+            player.setVolumeImmediately(0)
+            player.setVolumeImmediately(0)
+        case .queueAfterStop:
+            player.playbackQueue = PlaybackQueue(songs: PlayerHarness.songs("a"), currentIndex: 0)
+            await player.stopAndClearQueue(intent: player.beginMusicPlaybackIntent())
+            try #require(player.binding == .idle)
+            try #require(player.nativeAirPlay.isConnected)
             await player.toggleMute()
         }
-        #expect(receiver.writes == [0])
-
-        try await self.insertInitialItem(player)
+        if request == .queueFromRestoredTrack || request == .queueAfterStop {
+            let gate = AsyncGate()
+            player.transport.resolveAudio = { _, _ in
+                await gate.wait()
+                return TestFixtures.audioStream(url)
+            }
+            await player.playQueue(PlayerHarness.songs("b"), startingAt: 0)
+            player.binding = player.binding.settingPlayback(false)
+            await gate.open()
+            try #require(await eventually { player.nativeAudio?.engine.currentItem != nil })
+        } else {
+            try await self.insertInitialItem(player)
+        }
         #expect(receiver.writes == [0])
         receiver.setVolumeExternally(0.1)
         #expect(await eventually { receiver.writes == [0, 0] })
@@ -73,9 +102,16 @@ struct NativeAirPlayVolumeTests {
         let player = harness.player
         let receiver = VolumeReceiver()
         try self.prepareDeferred(player, receiver: receiver, url: url)
-        await player.toggleMute()
+        var expectedWrites: [Float] = []
+        if boundary == .initiallySilent {
+            receiver.setVolumeExternally(0)
+            try #require(await eventually { player.volume == 0 })
+            player.setVolumeImmediately(0)
+        } else {
+            await player.toggleMute()
+            expectedWrites.append(0)
+        }
         try await self.insertInitialItem(player)
-        var expectedWrites: [Float] = [0]
         switch boundary {
         case .playback:
             await player.resume()
@@ -91,6 +127,8 @@ struct NativeAirPlayVolumeTests {
             receiver.outputDevices = [.init()]
         case .anotherCommand:
             player.setVolumeImmediately(0)
+        case .initiallySilent:
+            break
         }
         receiver.setVolumeExternally(0.1)
         #expect(await eventually { player.volume == Double(Float(0.1)) })
@@ -230,7 +268,9 @@ struct NativeAirPlayVolumeTests {
         #expect(player.volume == 1)
         #expect(receiver.writes.isEmpty)
     }
+}
 
+extension NativeAirPlayVolumeTests {
     private func prepare(_ player: PlayerService, receiver: VolumeReceiver) throws {
         try self.selectReceiver(receiver, for: player)
         let audio = NativeMusicPlayback(player: player, low: false) { _, _ in throw URLError(.cancelled) }

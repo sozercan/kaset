@@ -41,8 +41,7 @@ extension PlayerService {
     }
 
     fileprivate func adjustAirPlayVolume(_ change: NativeAirPlay.VolumeChange) -> Bool {
-        let deferred = self.nativeAudio == nil && self.isPendingRestoredLoadDeferred
-        return self.airPlayVolumeControl?.adjustVolume(change, preserveMuteOnStartup: deferred) == true
+        self.airPlayVolumeControl?.adjustVolume(change, preserveMuteOnStartup: self.nativeAudio == nil) == true
     }
 
     var isAirPlaying: Bool {

@@ -103,18 +103,21 @@ final class NativeAirPlay {
     }
 
     func adjustVolume(_ change: VolumeChange, preserveMuteOnStartup: Bool) -> Bool {
-        self.cancelStartupMute()
-        guard self.isConnected, let context else { return false }
+        if case .activating = self.startupMute {
+            self.cancelStartupMute()
+        }
         self.refreshReceiverVolume()
-        guard let receiverVolume else { return false }
+        guard let context, let receiverVolume else { return false }
         let target: Float? = switch change {
         case let .set(level): level
         case .toggleMute: receiverVolume.level > 0 ? 0 : receiverVolume.lastAudibleLevel
         }
+        if !preserveMuteOnStartup || target != 0 {
+            self.cancelStartupMute()
+        } else if receiverVolume.level > 0 {
+            self.startupMute = .requested
+        }
         if let target, target != receiverVolume.level {
-            if preserveMuteOnStartup, target == 0 {
-                self.startupMute = .requested
-            }
             OutputContext.setVolume(target, on: context)
             self.refreshReceiverVolume()
         }
