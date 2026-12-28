@@ -199,13 +199,13 @@ final class SingletonPlayerWebView: NSObject, MusicWebPlaying {
             guard let window = notification.object as? NSWindow, window === self.webView?.window else { return }
         }
         guard let picker = self.deferredAirPlayPicker else { return }
+        let load = self.player?.binding.load
         let connectedAfterRequest = !picker.wasAirPlayConnected && self.player?.isAirPlayConnected == true
-        guard self.player?.binding.load == picker.load, !connectedAfterRequest else {
+        if load?.token != picker.load?.token || load?.videoId != picker.load?.videoId || connectedAfterRequest {
             self.deferredAirPlayPicker = nil
-            return
+        } else if !self.shouldDeferAirPlayPicker {
+            self.showAirPlayPicker(at: picker.screenPoint)
         }
-        guard !self.shouldDeferAirPlayPicker else { return }
-        self.showAirPlayPicker(at: picker.screenPoint)
     }
 
     private func navigate(_ webView: WKWebView, to load: MusicWebLoad?) {

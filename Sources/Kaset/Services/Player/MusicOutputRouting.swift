@@ -137,7 +137,8 @@ extension PlayerService {
         if self.currentEpisode != nil {
             return .podcast
         }
-        if self.isAirPlayConnected || self.webSync.pendingAirPlayPicker != nil {
+        let awaitsWebOnlyDisconnect = self.nativeAirPlay.isConfirmingDisconnect && !self.nativeAirPlay.isConnected
+        if self.isAirPlayConnected || self.webSync.pendingAirPlayPicker != nil || awaitsWebOnlyDisconnect {
             return .airPlay
         }
         if self.isShowingAd {
