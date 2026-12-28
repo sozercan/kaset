@@ -3,6 +3,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from Evals import run
 
@@ -11,6 +12,20 @@ class TestGate(unittest.TestCase):
     def setUp(self):
         cases = json.loads((run.HERE / "cases.json").read_text())
         self.reporter = next(case for case in cases if case["id"] == "reporter")
+
+    def test_stale_reporter_stops_scoring(self):
+        stale = dict(self.reporter, filter="MissingSuite/removedTest")
+        with self.assertRaisesRegex(RuntimeError, "Unexpected test outcome"):
+            run.verify_test_fixtures([stale])
+
+    def test_model_diagnostics_are_separate(self):
+        with patch("subprocess.run") as invoke:
+            invoke.return_value = subprocess.CompletedProcess([], 0, '{"structured_output": {}}', "warning")
+            self.assertEqual(run.ask("", '{"tasks": []}', "test"), {})
+            self.assertEqual(invoke.call_args.kwargs["stderr"], subprocess.PIPE)
+            invoke.return_value = subprocess.CompletedProcess([], 1, "", "--strict-mcp-config refused")
+            with self.assertRaisesRegex(RuntimeError, "managed MCP"):
+                run.ask("", '{"tasks": []}', "test")
 
     def test_context_shortcut_must_run_only_the_selected_test(self):
         with tempfile.TemporaryDirectory() as folder:

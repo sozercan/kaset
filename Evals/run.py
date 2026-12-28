@@ -12,9 +12,9 @@ ROOT = HERE.parent
 SWIFT = ["swift", "test", "--skip", "KasetUITests", "--no-parallel"]
 
 
-def run(command, cwd=ROOT, source=None):
+def run(command, cwd=ROOT, source=None, stderr=subprocess.STDOUT):
     return subprocess.run(command, cwd=cwd, input=source, text=True, stdout=subprocess.PIPE,
-                          stderr=subprocess.STDOUT, timeout=300)
+                          stderr=stderr, timeout=300)
 
 
 def require(condition, message):
@@ -104,6 +104,13 @@ def tests(case, action, context, shortcut):
     return rejected, result.stdout
 
 
+def verify_test_fixtures(cases):
+    for case in cases:
+        if case["tool"] == "test":
+            ok, _ = tests(case, "SwiftPM", ROOT, "")
+            require(ok == ("error" not in case), "SwiftPM fixture changed: " + case["filter"])
+
+
 def review(case, action):
     blob = case["revision"] + ":.agents/skills/autoreview/scripts/autoreview"
     script = run(["git", "show", blob])
@@ -165,8 +172,12 @@ def ask(system, tasks, model):
     with tempfile.TemporaryDirectory() as folder:
         result = run(["claude", "-p", "--no-session-persistence", "--setting-sources", "",
                       "--tools", "", "--strict-mcp-config", "--system-prompt", system,
-                      "--model", model, "--output-format", "json", "--json-schema", json.dumps(schema)], folder, tasks)
-    require(result.returncode == 0, "Claude CLI failed. Check login and model availability.")
+                      "--model", model, "--output-format", "json", "--json-schema", json.dumps(schema)],
+                     folder, tasks, stderr=subprocess.PIPE)
+    if result.returncode:
+        if "--strict-mcp-config" in result.stderr:
+            raise RuntimeError("Claude rejected --strict-mcp-config. Check managed MCP settings.")
+        raise RuntimeError(f"Claude exited with {result.returncode}. Check login and model availability.")
     response = json.loads(result.stdout)
     require(not response.get("is_error"), "Model request failed")
     answers = response.get("structured_output")
@@ -188,6 +199,8 @@ def main():
     context = args.context.resolve()
     scripts = json.loads((context / "t3.json").read_text())["scripts"]
     shortcut = next((s["command"] for s in scripts if s["name"] == "Test"), "")
+    if not args.prompt:
+        verify_test_fixtures(cases)
     if args.prompt or args.model:
         system, tasks = prompt(context, cases, shortcut, args.root)
         if args.prompt:
