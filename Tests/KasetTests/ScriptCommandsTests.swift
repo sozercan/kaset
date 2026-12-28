@@ -287,6 +287,13 @@ final class ScriptCommandsTests {
 }
 
 extension ScriptCommandsTests {
+    @Test("Player info reports the nearest whole percentage for receiver levels")
+    func playerInfoVolume() async throws {
+        let player = await self.player()
+        player.localVolume = Double(Float(0.06))
+        #expect(try self.json(GetPlayerInfoCommand())["volume"].int == 6)
+    }
+
     @Test("Player info reports music and video ad state")
     func playerInfoAdState() async throws {
         defer { YouTubePlayerService.shared = nil }

@@ -163,6 +163,7 @@ final class MusicTransport {
     func pause() {
         let player = self.player
         self.playNextIntent = nil
+        player.nativeAirPlay.cancelStartupMute()
         player.nativeAirPlay.resumesOnWebRoute = false
         player.binding = player.binding.settingPlayback(false)
         if player.state != .ended, player.state != .idle {
@@ -203,21 +204,6 @@ final class MusicTransport {
         }
         player.progress = time
         player.session.saveSoon()
-    }
-
-    func setVolume(_ value: Double) {
-        self.player.volume = min(1, max(0, value))
-        self.player.output.setVolume(self.player.volume)
-        self.player.session.savePreferences()
-    }
-
-    func toggleMute() {
-        if self.player.isMuted {
-            self.setVolume(self.player.volumeBeforeMute > 0 ? self.player.volumeBeforeMute : 1)
-        } else {
-            self.player.volumeBeforeMute = self.player.volume > 0 ? self.player.volume : 1
-            self.setVolume(0)
-        }
     }
 }
 
@@ -362,6 +348,7 @@ private extension MusicTransport {
 
     func begin(_ item: Item) {
         let player = self.player
+        player.nativeAirPlay.cancelStartupMute()
         player.webSync.pendingAirPlayPicker = nil
         player.currentTrack = item.song
         player.currentEpisode = item.episode

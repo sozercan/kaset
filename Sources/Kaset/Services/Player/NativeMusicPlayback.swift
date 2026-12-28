@@ -44,13 +44,14 @@ final class NativeMusicPlayback: MusicOutput {
 
     func load(_ load: MusicWebLoad) {
         guard let player else { return }
+        player.nativeAirPlay.beginItemLoad(on: self.engine)
         let promoted = self.takeNext(entryID: player.playingEntryID, videoID: load.videoId)
         let restartFade = promoted?.isFading == true && self.pendingEnd != player.currentMusicPlaybackIntent
         self.cancelTasks()
         if promoted == nil || !load.wantsPlayback || load.startAt > 0 || restartFade {
             self.engine.pause()
         }
-        self.setVolume(player.volume)
+        self.setVolume(player.localVolume)
         self.lastMovement = .now
         self.lastPosition = load.startAt
         self.stream = promoted?.stream
@@ -379,6 +380,7 @@ extension NativeMusicPlayback {
         let status = self.engine.timeControlStatus
         let playing = status == .playing && load.wantsPlayback
         if playing {
+            player.nativeAirPlay.cancelStartupMute()
             self.prepared?.playIfNeeded(remaining: duration - position, duration: duration)
             self.report(load)
         }

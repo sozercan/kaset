@@ -5,6 +5,98 @@ import Testing
 @Suite("Native AirPlay volume", .serialized, .tags(.service))
 @MainActor
 struct NativeAirPlayVolumeTests {
+    enum StartupBoundary: CaseIterable {
+        case playback
+        case resetAlreadyCorrected
+        case otherExternalLevel
+        case receiverReplaced
+        case anotherCommand
+    }
+
+    @Test("Selecting a native receiver before Play immediately enables receiver volume")
+    func preselectedReceiver() async throws {
+        let harness = PlayerHarness()
+        defer { harness.tearDown() }
+        let player = harness.player
+        let receiver = VolumeReceiver()
+        player.transport.nativeQuality = { .high }
+        let song = TestFixtures.makeSong(id: "a")
+        player.transport.present(.init(song: song, entryID: nil, episode: nil), progress: 0, duration: 10, ended: false)
+        try self.selectReceiver(receiver, for: player)
+
+        #expect(player.nativeAudio == nil)
+        #expect(receiver.writes.isEmpty)
+        #expect(player.volume == 0.25)
+        player.setVolumeImmediately(0.5)
+        #expect(receiver.writes == [0.5])
+        await player.toggleMute()
+        #expect(player.isMuted)
+        await player.toggleMute()
+        #expect(player.volume == 0.5)
+        #expect(receiver.writes == [0.5, 0, 0.5])
+        #expect(player.localVolume == 0.75)
+        #expect(player.nativeAudio == nil)
+
+        player.webAirPlayChanged(isConnected: true)
+        #expect(player.volume == 0.75)
+    }
+
+    @Test("An explicit mute before Play survives one initial receiver reset", arguments: [false, true])
+    func startupMute(useSlider: Bool) async throws {
+        let harness = PlayerHarness()
+        let url = try TestFixtures.makeSilentAudio(seconds: 10)
+        defer { harness.tearDown(removing: url) }
+        let player = harness.player
+        let receiver = VolumeReceiver()
+        try self.prepareDeferred(player, receiver: receiver, url: url)
+        if useSlider {
+            player.setVolumeImmediately(0)
+        } else {
+            await player.toggleMute()
+        }
+        #expect(receiver.writes == [0])
+
+        try await self.insertInitialItem(player)
+        #expect(receiver.writes == [0])
+        receiver.setVolumeExternally(0.1)
+        #expect(await eventually { receiver.writes == [0, 0] })
+        #expect(player.volume == 0)
+        await player.toggleMute()
+        #expect(receiver.writes == [0, 0, 0.25])
+    }
+
+    @Test("The receiver keeps an external 10% level after the startup mute window", arguments: StartupBoundary.allCases)
+    func externalVolumeWins(boundary: StartupBoundary) async throws {
+        let harness = PlayerHarness()
+        let url = try TestFixtures.makeSilentAudio(seconds: 10)
+        defer { harness.tearDown(removing: url) }
+        let player = harness.player
+        let receiver = VolumeReceiver()
+        try self.prepareDeferred(player, receiver: receiver, url: url)
+        await player.toggleMute()
+        try await self.insertInitialItem(player)
+        var expectedWrites: [Float] = [0]
+        switch boundary {
+        case .playback:
+            await player.resume()
+            try #require(await eventually { player.isPlaying })
+        case .resetAlreadyCorrected:
+            receiver.setVolumeExternally(0.1)
+            expectedWrites.append(0)
+            try #require(await eventually { receiver.writes == expectedWrites })
+        case .otherExternalLevel:
+            receiver.setVolumeExternally(0.125)
+            try #require(await eventually { player.volume == 0.125 })
+        case .receiverReplaced:
+            receiver.outputDevices = [.init()]
+        case .anotherCommand:
+            player.setVolumeImmediately(0)
+        }
+        receiver.setVolumeExternally(0.1)
+        #expect(await eventually { player.volume == Double(Float(0.1)) })
+        #expect(receiver.writes == expectedWrites)
+    }
+
     @Test("The slider and mute control the selected receiver without changing local volume")
     func receiverVolume() async throws {
         let harness = PlayerHarness()
@@ -31,6 +123,114 @@ struct NativeAirPlayVolumeTests {
         #expect(player.volume == 0.75)
     }
 
+    @Test("Receiver volume changes made outside Kaset are reflected in the controls")
+    func volumeReadback() async throws {
+        let harness = PlayerHarness()
+        defer { harness.tearDown() }
+        let player = harness.player
+        let receiver = VolumeReceiver()
+        try self.prepare(player, receiver: receiver)
+
+        receiver.setVolumeExternally(0.375)
+        try #require(await eventually { player.volume == 0.375 })
+        #expect(receiver.writes.isEmpty)
+        await player.toggleMute()
+        await player.toggleMute()
+        #expect(receiver.writes == [0, 0.375])
+    }
+
+    @Test("A replacement or reconnected receiver has no restore level at zero", arguments: [true, false])
+    func routeChange(replaced: Bool) async throws {
+        let harness = PlayerHarness()
+        defer { harness.tearDown() }
+        let player = harness.player
+        let receiver = VolumeReceiver()
+        try self.prepare(player, receiver: receiver)
+        await player.toggleMute()
+
+        if replaced {
+            receiver.outputDevices = [.init()]
+        } else {
+            let devices = receiver.outputDevices
+            receiver.outputDevices = []
+            player.nativeAirPlay.refresh()
+            #expect(player.volume == 0.75)
+            receiver.outputDevices = devices
+            player.nativeAirPlay.refresh()
+        }
+
+        await player.toggleMute()
+        #expect(receiver.writes == [0])
+        #expect(player.isMuted)
+    }
+
+    @Test("A retained speaker does not supply volume when WebKit loads or plays a track", arguments: [false, true])
+    func webFallback(loaded: Bool) async throws {
+        let harness = PlayerHarness()
+        defer { harness.tearDown() }
+        let player = harness.player
+        let receiver = VolumeReceiver()
+        try self.prepare(player, receiver: receiver)
+        let defaults = UserDefaults.standard
+        let savedVolume = defaults.object(forKey: "playerVolume") as? Double
+        let savedMuteLevel = defaults.object(forKey: "playerVolumeBeforeMute") as? Double
+        await player.toggleMute()
+        #expect(defaults.object(forKey: "playerVolume") as? Double == savedVolume)
+        #expect(defaults.object(forKey: "playerVolumeBeforeMute") as? Double == savedMuteLevel)
+
+        player.transport.nativeQuality = { .high }
+        player.currentTrack = TestFixtures.makeSong(id: "a")
+        player.binding = .loaded(MusicWebLoad(videoId: "a", startAt: 0, wantsPlayback: true))
+        player.transport.fallbackToWeb(.stalled)
+        if loaded {
+            harness.confirm(playing: false)
+        }
+        try #require(player.binding.load?.webReason == .stalled)
+        #expect(player.nativeAudio == nil)
+        #expect(player.nativeAirPlay.isConnected)
+        #expect(player.volume == 0.75)
+        #expect(!player.isMuted)
+
+        player.setVolumeImmediately(0.375)
+        #expect(harness.web.calls.last == .volume(0.375))
+        #expect(receiver.writes == [0])
+    }
+
+    @Test("A stale native engine on another context does not control the selected receiver")
+    func mismatchedEngine() throws {
+        let harness = PlayerHarness()
+        defer { harness.tearDown() }
+        let player = harness.player
+        let receiver = VolumeReceiver()
+        try self.prepare(player, receiver: receiver)
+        player.transport.nativeQuality = { .high }
+        let engine = try #require(player.nativeAudio?.engine)
+        let otherContext = VolumeReceiver()
+        player.nativeAirPlay.contextForPlayer = { $0 === engine ? otherContext : receiver }
+
+        #expect(player.volume == 0.75)
+        player.setVolumeImmediately(0.375)
+        #expect(engine.volume == 0.375)
+        #expect(receiver.writes.isEmpty)
+        #expect(otherContext.writes.isEmpty)
+    }
+
+    @Test("A receiver without volume control uses the local level")
+    func unsupportedReceiver() async throws {
+        let harness = PlayerHarness()
+        defer { harness.tearDown() }
+        let receiver = VolumeReceiver()
+        receiver.canSetVolume = false
+        let player = harness.player
+        try self.prepare(player, receiver: receiver)
+        #expect(player.volume == 0.75)
+        player.localVolume = 0
+        player.volumeBeforeMute = 2
+        await player.toggleMute()
+        #expect(player.volume == 1)
+        #expect(receiver.writes.isEmpty)
+    }
+
     private func prepare(_ player: PlayerService, receiver: VolumeReceiver) throws {
         try self.selectReceiver(receiver, for: player)
         let audio = NativeMusicPlayback(player: player, low: false) { _, _ in throw URLError(.cancelled) }
@@ -38,8 +238,21 @@ struct NativeAirPlayVolumeTests {
         player.nativeAudio = audio
     }
 
+    private func prepareDeferred(_ player: PlayerService, receiver: VolumeReceiver, url: URL) throws {
+        let song = TestFixtures.makeSong(id: "a")
+        player.transport.nativeQuality = { .high }
+        player.transport.resolveAudio = { _, _ in TestFixtures.audioStream(url) }
+        player.transport.present(.init(song: song, entryID: nil, episode: nil), progress: 0, duration: 10, ended: false)
+        try self.selectReceiver(receiver, for: player)
+    }
+
+    private func insertInitialItem(_ player: PlayerService) async throws {
+        player.transport.reload(at: 0, playing: false)
+        try #require(await eventually { player.nativeAudio?.engine.currentItem != nil })
+    }
+
     private func selectReceiver(_ receiver: VolumeReceiver, for player: PlayerService) throws {
-        player.volume = 0.75
+        player.localVolume = 0.75
         let airPlay = player.nativeAirPlay
         airPlay.contextForPlayer = { _ in receiver }
         try #require(airPlay.prepareContext())
@@ -61,6 +274,11 @@ private final class VolumeReceiver: NSObject {
 
     private var level: Float = 0.25
     private(set) var writes: [Float] = []
+
+    func setVolumeExternally(_ level: Float) {
+        self.level = level
+        NotificationCenter.default.post(name: OutputContext.volumeChange, object: self)
+    }
 }
 
 private final class VolumeReceiverDevice: NSObject {

@@ -53,7 +53,7 @@ struct PlayerBarVerticalSlider: View {
         }
         .frame(width: 28, height: 122)
         .accessibilityElement(children: .ignore)
-        .playerBarAccessibility(id: self.accessibilityIdentifier, label: self.accessibilityLabel, value: "\(Int(min(max(0, self.value), 1) * 100))%")
+        .playerBarAccessibility(id: self.accessibilityIdentifier, label: self.accessibilityLabel, value: "\(Int((min(max(0, self.value), 1) * 100).rounded()))%")
         .accessibilityAdjustableAction { direction in
             self.setEditing(true)
             self.set(self.value + (direction == .increment ? 0.05 : -0.05))

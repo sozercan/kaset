@@ -173,7 +173,7 @@ enum ScriptAction: String, CaseIterable, Sendable {
             "isPaused": .bool(player.state == .paused),
             "position": .number(player.progress),
             "duration": .number(player.duration),
-            "volume": .number(Double(Int(player.volume * 100))),
+            "volume": .number((player.volume * 100).rounded()),
             "shuffling": .bool(player.shuffleEnabled),
             "repeating": .string(repeating),
             "muted": .bool(player.isMuted),

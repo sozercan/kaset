@@ -33,7 +33,7 @@ final class SingletonPlayerWebView: NSObject, MusicWebPlaying {
     }
 
     private var preferences: MusicPageScript.Preferences {
-        .init(volume: self.player?.volume ?? 1, useNextPrev: self.useNextPrev, audioQuality: self.audioQuality)
+        .init(volume: self.player?.localVolume ?? 1, useNextPrev: self.useNextPrev, audioQuality: self.audioQuality)
     }
 
     func bind(player: PlayerService, webKitManager: WebKitManager) {

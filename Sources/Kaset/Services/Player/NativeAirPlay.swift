@@ -4,9 +4,29 @@ import Observation
 @MainActor
 @Observable
 final class NativeAirPlay {
+    enum VolumeChange {
+        case set(Float)
+        case toggleMute
+    }
+
+    private struct ReceiverVolume: Equatable {
+        let devices: Set<NSObject>
+        let level: Float
+        let lastAudibleLevel: Float?
+    }
+
+    private enum StartupMute {
+        case requested
+        case activating(AVPlayer)
+    }
+
+    private static let startupResetLevel: Float = 0.1
     private(set) var isConnected = false
+    private var receiverVolume: ReceiverVolume?
+    @ObservationIgnored private var startupMute: StartupMute?
     @ObservationIgnored var onChange: (() -> Void)?
     @ObservationIgnored var hasRoute: (NSObject) -> Bool = OutputContext.hasRoute
+    @ObservationIgnored var contextForPlayer: (AVPlayer) -> NSObject? = OutputContext.of
     @ObservationIgnored private var source: AVPlayer?
     @ObservationIgnored private var picker: AVRoutePickerView?
     @ObservationIgnored private var context: NSObject?
@@ -43,18 +63,22 @@ final class NativeAirPlay {
         let source = AVPlayer()
         let picker = AVRoutePickerView()
         picker.player = source
-        guard let context = OutputContext.of(source) else { return false }
+        guard let context = self.contextForPlayer(source) else { return false }
         self.source = source
         picker.alphaValue = 0
         picker.autoresizingMask = [.width, .height]
         picker.setAccessibilityElement(false)
         self.picker = picker
         self.context = context
-        self.observers = OutputContext.changes.map { name in
+        self.observers = (OutputContext.changes + [OutputContext.volumeChange]).map { name in
             let changes = NotificationCenter.default.notifications(named: name)
             return Task { [weak self] in
                 for await _ in changes {
-                    self?.refresh()
+                    if name == OutputContext.volumeChange {
+                        self?.refreshReceiverVolume()
+                    } else {
+                        self?.refresh()
+                    }
                 }
             }
         }
@@ -65,8 +89,75 @@ final class NativeAirPlay {
 
     func route(_ player: AVPlayer?) {
         player?.allowsExternalPlayback = false
-        guard let context, let player, OutputContext.of(player) != context else { return }
+        guard let context, let player, self.contextForPlayer(player) != context else { return }
         OutputContext.set(context, on: player)
+    }
+
+    var volume: Double? {
+        self.receiverVolume.map { Double($0.level) }
+    }
+
+    func isRouting(_ player: AVPlayer) -> Bool {
+        guard let context else { return false }
+        return self.contextForPlayer(player) === context
+    }
+
+    func adjustVolume(_ change: VolumeChange, preserveMuteOnStartup: Bool) -> Bool {
+        self.cancelStartupMute()
+        guard self.isConnected, let context else { return false }
+        self.refreshReceiverVolume()
+        guard let receiverVolume else { return false }
+        let target: Float? = switch change {
+        case let .set(level): level
+        case .toggleMute: receiverVolume.level > 0 ? 0 : receiverVolume.lastAudibleLevel
+        }
+        if let target, target != receiverVolume.level {
+            if preserveMuteOnStartup, target == 0 {
+                self.startupMute = .requested
+            }
+            OutputContext.setVolume(target, on: context)
+            self.refreshReceiverVolume()
+        }
+        return true
+    }
+
+    func beginItemLoad(on engine: AVPlayer) {
+        if case .requested = self.startupMute, self.isRouting(engine) {
+            self.startupMute = .activating(engine)
+        } else {
+            self.cancelStartupMute()
+        }
+    }
+
+    func cancelStartupMute() {
+        self.startupMute = nil
+    }
+
+    private func refreshReceiverVolume() {
+        guard self.isConnected, let context, var level = OutputContext.volume(of: context) else {
+            self.receiverVolume = nil
+            self.cancelStartupMute()
+            return
+        }
+        let devices = Set(OutputContext.routeDevices(context))
+        guard !devices.isEmpty else {
+            self.receiverVolume = nil
+            self.cancelStartupMute()
+            return
+        }
+        let sameDevices = self.receiverVolume?.devices == devices
+        let startupMute = self.startupMute
+        if level > 0 || !sameDevices {
+            self.cancelStartupMute()
+        }
+        if level == Self.startupResetLevel, sameDevices, self.receiverVolume?.level == 0,
+           case let .activating(engine) = startupMute, engine.currentItem != nil, self.isRouting(engine)
+        {
+            OutputContext.setVolume(0, on: context)
+            level = OutputContext.volume(of: context) ?? level
+        }
+        let previousLevel = sameDevices ? self.receiverVolume?.lastAudibleLevel : nil
+        self.receiverVolume = ReceiverVolume(devices: devices, level: level, lastAudibleLevel: level > 0 ? level : previousLevel)
     }
 
     func webRouteEnded(isConfirmed: @escaping @MainActor () -> Bool) {
@@ -102,9 +193,12 @@ final class NativeAirPlay {
 
     func refresh() {
         let connected = self.context.map(self.hasRoute) ?? false
-        guard connected != self.isConnected else { return }
+        let changed = connected != self.isConnected
         self.isConnected = connected
-        self.onChange?()
+        self.refreshReceiverVolume()
+        if changed {
+            self.onChange?()
+        }
     }
 }
 
@@ -114,8 +208,10 @@ enum OutputContext {
         "AVOutputContextOutputDevicesDidChangeNotification",
     ].map { Notification.Name($0) }
 
+    static let volumeChange = Notification.Name("AVOutputContextVolumeDidChangeNotification")
     private static let getter = NSSelectorFromString("outputContext")
     private static let setter = NSSelectorFromString("setOutputContext:")
+    private static let volumeSetter = NSSelectorFromString("setVolume:")
     private static let audioAndVideo = 1 | 4
 
     static func of(_ player: AVPlayer) -> NSObject? {
@@ -129,12 +225,31 @@ enum OutputContext {
     }
 
     static func hasRoute(_ context: NSObject) -> Bool {
+        !self.routeDevices(context).isEmpty
+    }
+
+    static func routeDevices(_ context: NSObject) -> [NSObject] {
         let group = self.value("outputDevices", of: context) as? [NSObject] ?? []
         let single = self.value("outputDevice", of: context) as? NSObject
-        return (group + [single].compactMap(\.self)).contains { device in
+        return (group + [single].compactMap(\.self)).filter { device in
             let features = self.value("deviceFeatures", of: device) as? Int ?? 0
             return features & self.audioAndVideo != 0
         }
+    }
+
+    static func volume(of context: NSObject) -> Float? {
+        guard self.supportsVolume(context), let level = self.value("volume", of: context) as? NSNumber,
+              (0 ... 1).contains(level.floatValue) else { return nil }
+        return level.floatValue
+    }
+
+    static func setVolume(_ volume: Float, on context: NSObject) {
+        guard self.supportsVolume(context) else { return }
+        context.setValue(NSNumber(value: volume), forKey: "volume")
+    }
+
+    private static func supportsVolume(_ context: NSObject) -> Bool {
+        context.responds(to: self.volumeSetter) && (self.value("canSetVolume", of: context) as? NSNumber)?.boolValue == true
     }
 
     private static func value(_ key: String, of object: NSObject) -> Any? {

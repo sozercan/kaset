@@ -19,7 +19,7 @@ struct NativeMusicPlaybackTests {
             try await Task.sleep(for: .seconds(10))
             throw URLError(.timedOut)
         }
-        self.player.volume = 0
+        self.player.localVolume = 0
     }
 
     private func finish() {

@@ -29,6 +29,22 @@ extension PlayerService {
         return self.webPlayer
     }
 
+    var volume: Double {
+        self.airPlayVolumeControl?.volume ?? self.localVolume
+    }
+
+    private var airPlayVolumeControl: NativeAirPlay? {
+        let airPlay = self.nativeAirPlay
+        guard airPlay.isConnected else { return nil }
+        let eligible = self.nativeAudio.map { airPlay.isRouting($0.engine) } ?? self.canPreselectNativeAirPlay
+        return eligible ? airPlay : nil
+    }
+
+    fileprivate func adjustAirPlayVolume(_ change: NativeAirPlay.VolumeChange) -> Bool {
+        let deferred = self.nativeAudio == nil && self.isPendingRestoredLoadDeferred
+        return self.airPlayVolumeControl?.adjustVolume(change, preserveMuteOnStartup: deferred) == true
+    }
+
     var isAirPlaying: Bool {
         if self.nativeAudio == nil, self.isAirPlayConnected || self.binding.load != nil {
             return self.isAirPlayConnected
@@ -46,6 +62,7 @@ extension PlayerService {
 
     func webAirPlayChanged(isConnected: Bool) {
         if isConnected {
+            self.nativeAirPlay.cancelStartupMute()
             self.nativeAirPlay.keepRoute()
             self.nativeAirPlay.keepsWebOutput = false
         } else if self.isAirPlayConnected {
@@ -105,9 +122,12 @@ extension PlayerService {
         self.nativeAirPlay.resumesOnWebRoute = false
     }
 
+    private var canPreselectNativeAirPlay: Bool {
+        self.binding.load == nil && self.preferredNativeQuality != nil
+    }
+
     func showAirPlayPicker(from view: NSView?) {
-        let startsNative = self.binding.load == nil && self.preferredNativeQuality != nil
-        if let view, self.nativeAudio != nil || startsNative, self.nativeAirPlay.showPicker(in: view) {
+        if let view, self.nativeAudio != nil || self.canPreselectNativeAirPlay, self.nativeAirPlay.showPicker(in: view) {
             return
         }
         self.showAirPlayPicker(at: view.flatMap(\.screenCenter))
@@ -165,7 +185,9 @@ extension PlayerService {
         self.nativeAirPlay.keepsWebOutput = false
         let low = quality == .low
         if self.nativeAudio?.low != low {
-            self.transport.stopNativeAudio()
+            if self.nativeAudio != nil {
+                self.transport.stopNativeAudio()
+            }
             self.webPlayer.tearDown()
             self.nativeAudio = NativeMusicPlayback(player: self, low: low, resolve: self.transport.resolveAudio)
         }
@@ -199,7 +221,32 @@ extension PlayerService {
 }
 
 extension MusicTransport {
+    func setVolume(_ value: Double) {
+        let volume = min(1, max(0, value))
+        guard !self.player.adjustAirPlayVolume(.set(Float(volume))) else { return }
+        self.setLocalVolume(volume)
+    }
+
+    func toggleMute() {
+        let player = self.player
+        guard !player.adjustAirPlayVolume(.toggleMute) else { return }
+        if player.localVolume == 0 {
+            self.setLocalVolume(player.volumeBeforeMute > 0 ? min(1, player.volumeBeforeMute) : 1)
+        } else {
+            player.volumeBeforeMute = player.localVolume > 0 ? player.localVolume : 1
+            self.setLocalVolume(0)
+        }
+    }
+
+    private func setLocalVolume(_ volume: Double) {
+        self.player.nativeAirPlay.cancelStartupMute()
+        self.player.localVolume = volume
+        self.player.output.setVolume(volume)
+        self.player.session.savePreferences()
+    }
+
     func stopNativeAudio() {
+        self.player.nativeAirPlay.cancelStartupMute()
         self.player.nativeAudio?.stop()
         self.player.nativeAudio = nil
     }
