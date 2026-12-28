@@ -163,10 +163,7 @@ final class MusicTransport {
     func pause() {
         let player = self.player
         self.playNextIntent = nil
-        let isPreparingFirstAirPlayItem = player.nativeAudio.map {
-            !$0.hasInstalledItem && player.nativeAirPlay.isRouting($0.engine)
-        } ?? false
-        if !isPreparingFirstAirPlayItem {
+        if !self.isPreparingFirstAirPlayItem {
             player.nativeAirPlay.cancelStartupMute()
         }
         player.nativeAirPlay.resumesOnWebRoute = false
@@ -351,9 +348,14 @@ private extension MusicTransport {
         }
     }
 
+    var isPreparingFirstAirPlayItem: Bool {
+        guard let audio = self.player.nativeAudio else { return false }
+        return !audio.hasInstalledItem && self.player.nativeAirPlay.isRouting(audio.engine)
+    }
+
     func begin(_ item: Item) {
         let player = self.player
-        if player.binding.load != nil {
+        if player.binding.load != nil, !self.isPreparingFirstAirPlayItem {
             player.nativeAirPlay.cancelStartupMute()
         }
         player.webSync.pendingAirPlayPicker = nil
