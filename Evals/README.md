@@ -18,7 +18,7 @@ python3 Evals/run.py --root AGENTS.md --prompt
 python3 Evals/run.py --answers /path/to/answers.json
 ```
 
-Only `--model` calls a model. It uses the signed-in Claude CLI and consumes usage. It runs in a temporary directory with built-in tools and MCP servers disabled, a custom system prompt, and structured output. The first output line is the answer object. Save it to rescore the same decisions after a tool change. A non-perfect score exits 1. A setup or provider failure produces no score.
+Only `--model` calls a model. The Claude CLI inherits your environment and uses its configured credentials. API credentials can incur separate charges even if you also have a subscription. Check the active account with `claude auth status` before a batch. It runs in a temporary directory with built-in tools and MCP servers disabled, a custom system prompt, and structured output. The first output line is the answer object. Save it to rescore the same decisions after a tool change. A non-perfect score exits 1. A setup or provider failure produces no score.
 
 For another model use the `system` and `user` strings from `--prompt`, then pass its JSON object to `--answers`. The runner supplies [system.md](system.md), the selected root file and every project skill under the corresponding skills directory. Kaset links `CLAUDE.md` and `.claude/skills` to the same sources as `AGENTS.md` and `.agents/skills`. The prompt models an agent with those files already loaded. It does not measure automatic skill discovery or recreate a provider's private instructions.
 

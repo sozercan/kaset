@@ -156,7 +156,7 @@ def ask(system, tasks, model):
 def main():
     parser = argparse.ArgumentParser()
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--model", help="Call Claude Code with this model (uses your subscription)")
+    mode.add_argument("--model", help="Call Claude Code with its configured credentials. API charges may apply.")
     mode.add_argument("--answers", type=Path, help="Score a JSON object of choices offline")
     mode.add_argument("--prompt", action="store_true", help="Export model inputs without grades")
     parser.add_argument("--context", type=Path, default=ROOT)
