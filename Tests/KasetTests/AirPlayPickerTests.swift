@@ -96,8 +96,8 @@ struct AirPlayPickerTests {
         #expect(webView.actions == ["picker"])
     }
 
-    @Test("Music picker waits for its own minimized window to return and opens once")
-    func defersMusicPickerUntilHostWindowReturns() throws {
+    @Test("Music picker waits for its own minimized window to return and opens once", arguments: [false, true])
+    func defersMusicPickerUntilHostWindowReturns(isAirPlayConnected: Bool) throws {
         let window = PickerHostWindow(
             contentRect: NSRect(x: 100, y: 200, width: 640, height: 480), styleMask: [.titled], backing: .buffered, defer: false
         )
@@ -113,6 +113,12 @@ struct AirPlayPickerTests {
         window.simulatesMiniaturizedWindow = true
         let singleton = SingletonPlayerWebView(webView: webView, isApplicationHidden: { false })
         defer { singleton.tearDown() }
+        let player = PlayerService()
+        player.webPlayer = singleton
+        player.binding = .loaded(MusicWebLoad(videoId: "first", startAt: 0, wantsPlayback: false))
+        player.state = .paused
+        singleton.bind(player: player, webKitManager: .makeTestInstance())
+        player.webAirPlayChanged(isConnected: isAirPlayConnected)
 
         singleton.showAirPlayPicker(at: nil)
         try #require(webView.actions.isEmpty)

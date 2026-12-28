@@ -9,6 +9,12 @@ final class SingletonPlayerWebView: NSObject, MusicWebPlaying {
         case video
     }
 
+    private struct DeferredAirPlayPicker {
+        let load: MusicWebLoad?
+        let screenPoint: CGPoint?
+        let wasAirPlayConnected: Bool
+    }
+
     static let shared = SingletonPlayerWebView()
     static let bridgeName = "singletonPlayer"
 
@@ -28,7 +34,7 @@ final class SingletonPlayerWebView: NSObject, MusicWebPlaying {
     private var fallbackTask: Task<Void, Never>?
     private var displayTask: Task<Void, Never>?
     private let isApplicationHidden: () -> Bool
-    private var deferredAirPlayPicker: (load: MusicWebLoad?, screenPoint: CGPoint?)?
+    private var deferredAirPlayPicker: DeferredAirPlayPicker?
 
     init(webView: WKWebView? = nil, isApplicationHidden: @escaping () -> Bool = { NSApp?.isHidden ?? false }) {
         self.webView = webView
@@ -167,7 +173,11 @@ final class SingletonPlayerWebView: NSObject, MusicWebPlaying {
         guard let webView else { return }
         let window = webView.window
         if self.isApplicationHidden() || window?.isMiniaturized == true {
-            self.deferredAirPlayPicker = (self.player?.binding.load, screenPoint)
+            self.deferredAirPlayPicker = DeferredAirPlayPicker(
+                load: self.player?.binding.load,
+                screenPoint: screenPoint,
+                wasAirPlayConnected: self.player?.isAirPlayConnected == true
+            )
             return
         }
         var pickerPoint = screenPoint
@@ -193,7 +203,8 @@ final class SingletonPlayerWebView: NSObject, MusicWebPlaying {
     private func restoreDeferredAirPlayPicker() {
         guard let picker = self.deferredAirPlayPicker else { return }
         self.deferredAirPlayPicker = nil
-        guard self.player?.binding.load == picker.load, self.player?.isAirPlayConnected != true else { return }
+        let connectedAfterRequest = !picker.wasAirPlayConnected && self.player?.isAirPlayConnected == true
+        guard self.player?.binding.load == picker.load, !connectedAfterRequest else { return }
         self.showAirPlayPicker(at: picker.screenPoint)
     }
 
