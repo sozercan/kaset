@@ -16,6 +16,7 @@ struct NativeAirPlayVolumeTests {
 
     enum StartupBoundary: CaseIterable {
         case playback
+        case activationExpired
         case resetAlreadyCorrected
         case otherExternalLevel
         case receiverReplaced
@@ -111,6 +112,9 @@ struct NativeAirPlayVolumeTests {
         case .playback:
             await player.resume()
             try #require(await eventually { player.isPlaying })
+        case .activationExpired:
+            try await Task.sleep(for: .seconds(2.1))
+            try #require(!player.binding.wantsPlayback)
         case .resetAlreadyCorrected:
             receiver.setVolumeExternally(0.1)
             expectedWrites.append(0)

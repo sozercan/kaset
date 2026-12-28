@@ -17,7 +17,7 @@ final class NativeAirPlay {
 
     private enum StartupMute {
         case requested
-        case activating(AVPlayer)
+        case activating(AVPlayer, until: ContinuousClock.Instant)
     }
 
     private static let startupResetLevel: Float = 0.1
@@ -126,7 +126,7 @@ final class NativeAirPlay {
 
     func beginItemActivation(on engine: AVPlayer) {
         if case .requested = self.startupMute, self.isRouting(engine) {
-            self.startupMute = .activating(engine)
+            self.startupMute = .activating(engine, until: .now + .seconds(2))
         } else {
             self.cancelStartupMute()
         }
@@ -154,7 +154,8 @@ final class NativeAirPlay {
             self.cancelStartupMute()
         }
         if level == Self.startupResetLevel, sameDevices, self.receiverVolume?.level == 0,
-           case let .activating(engine) = startupMute, engine.currentItem != nil, self.isRouting(engine)
+           case let .activating(engine, deadline) = startupMute, ContinuousClock.now < deadline,
+           engine.currentItem != nil, self.isRouting(engine)
         {
             OutputContext.setVolume(0, on: context)
             level = OutputContext.volume(of: context) ?? level
