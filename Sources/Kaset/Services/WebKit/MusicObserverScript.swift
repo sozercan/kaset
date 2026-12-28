@@ -114,12 +114,25 @@ enum MusicObserverScript {
         }
 
         let airPlayConnected = null;
+        let confirmedAirPlayVideo = null;
+        let airPlayInterruptedAt = null;
         function sendAirPlay() {
             const video = currentVideo();
             const remoteState = video?.remote?.state;
-            const connected = !!video?.webkitCurrentPlaybackTargetIsWireless
-                || remoteState === 'connecting' || remoteState === 'connected';
+            const confirmed = !!video?.webkitCurrentPlaybackTargetIsWireless || remoteState === 'connected';
+            if (confirmed) {
+                confirmedAirPlayVideo = video;
+                airPlayInterruptedAt = null;
+            } else if (confirmedAirPlayVideo !== video) {
+                confirmedAirPlayVideo = null;
+            }
+            const connected = confirmed || (remoteState === 'connecting' && confirmedAirPlayVideo === video
+                && (airPlayConnected || (airPlayInterruptedAt !== null && Date.now() - airPlayInterruptedAt < 5000)));
             if (connected === airPlayConnected) return;
+            if (!connected && confirmedAirPlayVideo) {
+                if (airPlayInterruptedAt === null) airPlayInterruptedAt = Date.now();
+                else confirmedAirPlayVideo = null;
+            }
             airPlayConnected = connected;
             post('AIRPLAY_STATUS', { isConnected: connected });
         }

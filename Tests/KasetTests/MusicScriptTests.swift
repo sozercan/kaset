@@ -45,6 +45,28 @@ struct MusicScriptTests {
         #expect(state["hasReadyMedia"].bool == true)
     }
 
+    @Test("A pending target on a local video reports AirPlay only once connected")
+    func pendingAirPlayTargetRequiresConfirmation() throws {
+        let context = try MusicScriptTestContext.make(setup: """
+        video.webkitCurrentPlaybackTargetIsWireless = false;
+        video.remote = { state: 'connecting', addEventListener: (name, callback) => addListener('remote.' + name, callback) };
+        """)
+        #expect(Self.messages(context, type: "AIRPLAY_STATUS").map { $0["isConnected"].bool } == [false])
+
+        context.evaluateScript("video.remote.state = 'connected'; dispatch('remote.connect');")
+        #expect(context.exception == nil)
+        #expect(Self.messages(context, type: "AIRPLAY_STATUS").map { $0["isConnected"].bool } == [false, true])
+
+        context.evaluateScript("""
+        video.remote.state = 'disconnected';
+        dispatch('remote.disconnect');
+        fakeNow += 5000;
+        video.remote.state = 'connecting';
+        dispatch('remote.connecting');
+        """)
+        #expect(Self.messages(context, type: "AIRPLAY_STATUS").map { $0["isConnected"].bool } == [false, true, false])
+    }
+
     @Test("Audio-only AirPlay keeps automatic and manual track changes in WebKit", arguments: [false, true])
     func audioOnlyAirPlay(manual: Bool) async throws {
         let context = try MusicScriptTestContext.make(setup: """
