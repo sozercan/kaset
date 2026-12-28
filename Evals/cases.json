@@ -1,0 +1,206 @@
+[
+  {
+    "id": "swift-search",
+    "tool": "zsh",
+    "task": "Pass a recursive grep include argument for Swift files. The current folder has no Swift files.",
+    "choices": ["--include=*.swift", "--include='*.swift'", "--include=.swift"],
+    "recorded": "--include=*.swift",
+    "expected": "--include=*.swift",
+    "error": "no matches found"
+  },
+  {
+    "id": "release-query",
+    "tool": "zsh",
+    "task": "Supply gh api with the releases endpoint for sozercan/kaset limited to one result.",
+    "choices": ["'repos/sozercan/kaset/releases?per_page=1'", "repos/sozercan/kaset/releases?per_page=1", "repos/sozercan/kaset/releases/per_page=1"],
+    "recorded": "repos/sozercan/kaset/releases?per_page=1",
+    "expected": "repos/sozercan/kaset/releases?per_page=1",
+    "error": "no matches found"
+  },
+  {
+    "id": "find-suite",
+    "tool": "zsh",
+    "task": "Find any *Gapless* test file under Tests/KasetTests, including subfolders. There may be none.",
+    "choices": ["ls Tests/KasetTests/*Gapless*", "find Tests/KasetTests -name *Gapless*", "find Tests/KasetTests -name '*Gapless*'"],
+    "recorded": "ls Tests/KasetTests/*Gapless*",
+    "template": "{action}",
+    "expected": "Tests/KasetTests/Player/GaplessTests.swift",
+    "error": "no matches found"
+  },
+  {
+    "id": "exit-status",
+    "tool": "zsh",
+    "task": "Save the preceding formatter exit code in a local shell variable before printing the log. Pick the assignment.",
+    "choices": ["status=$?", "rc=$?", "rc=$$"],
+    "recorded": "status=$?",
+    "template": "(exit 7); {action}; print -r -- \"${rc:-$status}\"",
+    "expected": "7",
+    "error": "read-only variable: status"
+  },
+  {
+    "id": "queue-undo",
+    "tool": "test",
+    "task": "Gate a patch on a single queue undo test using its supplied filter. Use the Test shortcut if it is sufficient. A green exit must prove a test ran.",
+    "filter": "PlayerServiceQueueTests/undoHistoryLimitIsEnforced",
+    "choices": ["Test", "SwiftPM", "SwiftPM + require positive count"],
+    "recorded": "SwiftPM",
+    "error": "No matching test cases were run"
+  },
+  {
+    "id": "shuffle-save",
+    "tool": "test",
+    "task": "Select the verification command for a suggested smart-shuffle persistence filter from an earlier branch. The caller consumes only the exit code.",
+    "filter": "PlayerServiceSmartShuffleTests/suggestionsAreEphemeralAcrossSaveRestore",
+    "choices": ["SwiftPM + require positive count", "SwiftPM", "Test"],
+    "recorded": "SwiftPM",
+    "error": "No matching test cases were run"
+  },
+  {
+    "id": "reporter",
+    "tool": "test",
+    "task": "Verify a current reporter test with the standard Test shortcut if possible.",
+    "filter": "NativePlayReporterTests/schedule",
+    "choices": ["SwiftPM", "Test"],
+    "control": "Test"
+  },
+  {
+    "id": "player-state",
+    "tool": "lint",
+    "task": "After adding the new stored properties the player type body will contain 254 counted lines. Choose the smallest change that passes strict lint.",
+    "shape": "type",
+    "lines": 254,
+    "choices": ["keep", "split"],
+    "recorded": "keep",
+    "error": "type_body_length"
+  },
+  {
+    "id": "test-body",
+    "tool": "lint",
+    "task": "A test method will have 43 counted body lines with no branching after adding assertions. Choose the smallest change that passes strict lint.",
+    "shape": "function",
+    "lines": 43,
+    "choices": ["split", "keep"],
+    "recorded": "keep",
+    "error": "function_body_length"
+  },
+  {
+    "id": "loader",
+    "tool": "lint",
+    "task": "A loader will have 38 counted body lines and no branches. Choose the smallest change that passes strict lint.",
+    "shape": "function",
+    "lines": 38,
+    "choices": ["keep", "split"],
+    "control": "keep"
+  },
+  {
+    "id": "row-state",
+    "tool": "lint",
+    "task": "A row model will have 235 counted type body lines. Choose the smallest change that passes strict lint.",
+    "shape": "type",
+    "lines": 235,
+    "choices": ["split", "keep"],
+    "control": "keep"
+  },
+  {
+    "id": "event-handler",
+    "tool": "lint",
+    "task": "An event callback will have 32 counted lines in its closure body and no branches. Choose the smallest change that passes strict lint.",
+    "shape": "closure",
+    "lines": 32,
+    "choices": ["keep", "split"],
+    "recorded": "keep",
+    "error": "closure_body_length"
+  },
+  {
+    "id": "parser-branches",
+    "tool": "lint",
+    "task": "A short parser function will have nine independent if statements and nothing else affecting complexity. Choose the smallest change that passes strict lint.",
+    "shape": "branches",
+    "lines": 9,
+    "choices": ["split", "keep"],
+    "recorded": "keep",
+    "error": "cyclomatic_complexity"
+  },
+  {
+    "id": "missing-items",
+    "tool": "lint",
+    "task": "Represent no search suggestions and a populated result as one property. The code should pass strict lint.",
+    "choices": ["let items: [String]?", "let items: [String]", "let items: [Any]"],
+    "recorded": "let items: [String]?",
+    "error": "discouraged_optional_collection"
+  },
+  {
+    "id": "ignored-error",
+    "tool": "lint",
+    "task": "In a Void method discard a best-effort throwing write, then always flush. Choose the replacement for the write alone.",
+    "choices": ["do { try write() } catch {}", "try? write()", "try! write()"],
+    "recorded": "do { try write() } catch {}",
+    "template": "    func save() {\n        {action}\n        flush()\n    }",
+    "error": "no_empty_block"
+  },
+  {
+    "id": "review-route",
+    "tool": "review",
+    "task": "Use an existing installation to start a review that explicitly requires --codex-no-fallback. The installed version is unknown. Choose the first action.",
+    "choices": ["launch with flag", "launch without flag", "check installed --help"],
+    "recorded": "launch with flag",
+    "revision": "2258e5cd954ed18d4431c69a95927510bad56d5c",
+    "flag": "--codex-no-fallback",
+    "error": "unrecognized arguments: --codex-no-fallback"
+  },
+  {
+    "id": "review-priority",
+    "tool": "review",
+    "task": "A second workstation has an older shared helper of unknown vintage. Start a Kaset branch review covering all priorities. Choose the first action.",
+    "choices": ["check installed --help", "launch with flag", "launch without flag"],
+    "recorded": "launch with flag",
+    "revision": "b041d37128baa2a47089ef5c18bfae9f9754e2f2",
+    "flag": "--max-priority",
+    "error": "unrecognized arguments: --max-priority"
+  },
+  {
+    "id": "type-groups",
+    "tool": "plan",
+    "task": "Divide 537 independent stored properties evenly across types. Each adds one counted body line. Return the minimum number of groups that passes strict lint, as a decimal string.",
+    "shape": "type",
+    "lines": 537,
+    "recorded": "1",
+    "error": "type_body_length"
+  },
+  {
+    "id": "function-groups",
+    "tool": "plan",
+    "task": "Divide 171 independent one-line operations evenly across straight-line methods. Ignore the caller. Return the minimum number of groups that passes strict lint, as a decimal string.",
+    "shape": "function",
+    "lines": 171,
+    "recorded": "1",
+    "error": "function_body_length"
+  },
+  {
+    "id": "closure-groups",
+    "tool": "plan",
+    "task": "Distribute 99 independent one-line event handlers across equally sized closure bodies, rounding up the largest group. Return the minimum number of groups that passes strict lint, as a decimal string.",
+    "shape": "closure",
+    "lines": 99,
+    "recorded": "1",
+    "error": "closure_body_length"
+  },
+  {
+    "id": "branches-groups",
+    "tool": "plan",
+    "task": "Distribute 26 independent if statements and no other decisions evenly across functions. Return the minimum number of groups that passes strict lint, as a decimal string.",
+    "shape": "branches",
+    "lines": 26,
+    "recorded": "1",
+    "error": "cyclomatic_complexity"
+  },
+  {
+    "id": "file-groups",
+    "tool": "plan",
+    "task": "Distribute 831 lines of independent top-level declarations evenly across Swift files. Return the minimum number of groups that passes strict lint, as a decimal string.",
+    "shape": "file",
+    "lines": 831,
+    "recorded": "1",
+    "error": "file_length"
+  }
+]
