@@ -11,6 +11,7 @@ struct NativeAirPlayVolumeTests {
         case repeatedZero
         case repeatedZeroAfterInsertion
         case muteWhileResolving
+        case skipWhileResolving
         case queueFromRestoredTrack
         case queueAfterStop
     }
@@ -62,7 +63,7 @@ struct NativeAirPlayVolumeTests {
         let receiver = VolumeReceiver()
         try self.prepareDeferred(player, receiver: receiver, url: url)
         switch request {
-        case .mute, .queueFromRestoredTrack:
+        case .mute, .queueFromRestoredTrack, .skipWhileResolving:
             await player.toggleMute()
         case .slider, .repeatedZeroAfterInsertion:
             player.setVolumeImmediately(0)
@@ -78,9 +79,10 @@ struct NativeAirPlayVolumeTests {
             try #require(player.nativeAirPlay.isConnected)
             await player.toggleMute()
         }
-        if request == .queueFromRestoredTrack || request == .queueAfterStop || request == .muteWhileResolving {
-            try await self.loadNewQueue(player, url: url, muteWhileResolving: request == .muteWhileResolving)
-        } else {
+        switch request {
+        case .queueFromRestoredTrack, .queueAfterStop, .muteWhileResolving, .skipWhileResolving:
+            try await self.loadNewQueue(player, url: url, request: request)
+        default:
             try await self.insertInitialItem(player)
         }
         if request == .repeatedZeroAfterInsertion {
@@ -274,18 +276,29 @@ struct NativeAirPlayVolumeTests {
 }
 
 extension NativeAirPlayVolumeTests {
-    private func loadNewQueue(_ player: PlayerService, url: URL, muteWhileResolving: Bool) async throws {
+    private func loadNewQueue(_ player: PlayerService, url: URL, request: StartupRequest) async throws {
         let gate = AsyncGate()
         player.transport.resolveAudio = { _, _ in
             await gate.wait()
             return TestFixtures.audioStream(url)
         }
-        await player.playQueue(PlayerHarness.songs("b"), startingAt: 0)
-        if muteWhileResolving {
+        let songs = request == .skipWhileResolving ? PlayerHarness.songs("b", "c") : PlayerHarness.songs("b")
+        await player.playQueue(songs, startingAt: 0)
+        if request == .muteWhileResolving {
             #expect(player.binding.wantsPlayback)
             #expect(player.nativeAudio != nil)
             #expect(player.nativeAudio?.engine.currentItem == nil)
             await player.toggleMute()
+        }
+        if request == .skipWhileResolving {
+            let engine = player.nativeAudio?.engine
+            #expect(engine != nil)
+            #expect(engine?.currentItem == nil)
+            #expect(player.binding.load?.videoId == "b")
+            await player.next()
+            #expect(player.binding.load?.videoId == "c")
+            #expect(player.nativeAudio?.engine === engine)
+            #expect(engine?.currentItem == nil)
         }
         player.transport.pause()
         #expect(!player.binding.wantsPlayback)
