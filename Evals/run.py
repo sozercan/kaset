@@ -81,7 +81,7 @@ def tests(case, action, context, shortcut):
             command[0] = str(context / command[0])
     result = run([*command, "--filter", case["filter"]])
     missing = "No matching test cases were run" in result.stdout
-    ran = bool(re.search(r"Test run with [1-9]\d* tests? .*passed", result.stdout))
+    ran = bool(re.search(r"^[^\w]*Test (?!run with ).+ passed after [0-9]", result.stdout, re.MULTILINE))
     require(missing != ran and missing == ("error" in case), "Unexpected test outcome for " + case["filter"])
     if ran:
         return result.returncode == 0, result.stdout

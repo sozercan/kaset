@@ -7,11 +7,17 @@ if [[ $# != 0 && ( $# != 2 || "$1" != --filter || -z "${2:-}" ) ]]; then
   exit 2
 fi
 
-log="$(mktemp "${TMPDIR:-/tmp}/kaset-tests.XXXXXXXX")"
-trap 'rm -f "$log"' EXIT
-swift test --skip KasetUITests --no-parallel "$@" 2>&1 | tee "$log"
+results="$(mktemp -d "${TMPDIR:-/tmp}/kaset-tests.XXXXXXXX")"
+trap 'rm -rf "$results"' EXIT
+swift test --skip KasetUITests --no-parallel --xunit-output "$results/tests.xml" "$@"
 
-if ! grep -Eq 'Test run with [1-9][0-9]* tests? .*passed' "$log"; then
-  echo "No passing Swift Testing run found. Check the filter with swift test list." >&2
-  exit 1
-fi
+python3 - "$results" <<'PY'
+from pathlib import Path
+import sys
+import xml.etree.ElementTree as ET
+
+for report in Path(sys.argv[1]).glob("*.xml"):
+    if any(test.find("skipped") is None for test in ET.parse(report).iter("testcase")):
+        sys.exit(0)
+sys.exit("No tests ran. Check the filter with swift test list and look for skipped tests.")
+PY

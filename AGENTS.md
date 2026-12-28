@@ -30,7 +30,7 @@ Scripts/test.sh                          # Serial unit tests, optionally --filte
 swiftlint --strict && swiftformat .  # Lint & format
 ```
 
-SwiftPM can exit successfully when a filter matches nothing. `Scripts/test.sh` checks for a positive test count. In zsh, quote search patterns and URLs containing `?`. Save exit codes in `rc` because `status` is read-only.
+SwiftPM can exit successfully when a filter matches nothing. `Scripts/test.sh` checks the test reports for a non-skipped test. In zsh, quote search patterns and URLs containing `?`. Save exit codes in `rc` because `status` is read-only.
 
 A code change is done when these pass for the code you touched. Stay CLI-first; use Xcode or `xcodebuild` only for UI tests, runtime debugging, screenshots, or scheme-specific investigation.
 
