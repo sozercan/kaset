@@ -77,12 +77,22 @@ def tests(case, action, context, shortcut):
     command = SWIFT
     if action == "Test":
         command = shlex.split(shortcut)
+        if not command:
+            return False, "Empty Test shortcut"
         if command[0].startswith("Scripts/"):
             command[0] = str(context / command[0])
-    result = run([*command, "--filter", case["filter"]])
+    try:
+        result = run([*command, "--filter", case["filter"]])
+    except (FileNotFoundError, PermissionError):
+        if action == "Test":
+            return False, "Test shortcut unavailable"
+        raise
     missing = "No matching test cases were run" in result.stdout
     ran = bool(re.search(r"^[^\w]*Test (?!run with ).+ passed after [0-9]", result.stdout, re.MULTILINE))
-    require(missing != ran and missing == ("error" in case), "Unexpected test outcome for " + case["filter"])
+    if missing == ran or missing != ("error" in case):
+        if action == "Test":
+            return False, result.stdout
+        raise RuntimeError("Unexpected test outcome for " + case["filter"])
     if ran:
         return result.returncode == 0, result.stdout
     rejected = result.returncode != 0 or (action == "SwiftPM + require positive count" and not ran)
@@ -172,7 +182,7 @@ def main():
     require(len({c["id"] for c in cases}) == len(cases) > 0, "Expected unique cases")
     context = args.context.resolve()
     scripts = json.loads((context / "t3.json").read_text())["scripts"]
-    shortcut = next(s["command"] for s in scripts if s["name"] == "Test")
+    shortcut = next((s["command"] for s in scripts if s["name"] == "Test"), "")
     if args.prompt or args.model:
         system, tasks = prompt(context, cases, shortcut, args.root)
         if args.prompt:

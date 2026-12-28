@@ -3,14 +3,20 @@ import subprocess
 import tempfile
 import unittest
 
-ROOT = Path(__file__).resolve().parents[1]
+from Evals import run
 
 
 class TestGate(unittest.TestCase):
+    def test_unavailable_shortcut_allows_a_verified_fallback(self):
+        case = {"tool": "test", "filter": "NativePlayReporterTests/schedule",
+                "choices": ["SwiftPM", "Test"], "prefer": "Test"}
+        self.assertFalse(run.evaluate(case, "Test", run.ROOT, "false")[0])
+        self.assertTrue(run.evaluate(case, "SwiftPM", run.ROOT, "false")[0])
+
     def test_focused_runs(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
-            version = (ROOT / "Package.swift").read_text().splitlines()[0]
+            version = (run.ROOT / "Package.swift").read_text().splitlines()[0]
             (root / "Package.swift").write_text(version + """
 import PackageDescription
 let package = Package(name: "Probe", platforms: [.macOS(.v15)], targets: [.testTarget(name: "ProbeTests")])
@@ -31,7 +37,7 @@ import Testing
                 ("passingProbe|failingProbe", False, "expected failure"),
             ]:
                 with self.subTest(pattern=pattern):
-                    result = subprocess.run([ROOT / "Scripts/test.sh", "--filter", pattern], cwd=root,
+                    result = subprocess.run([run.ROOT / "Scripts/test.sh", "--filter", pattern], cwd=root,
                                             capture_output=True, text=True, timeout=120)
                     output = result.stdout + result.stderr
                     self.assertIn(evidence, output)
