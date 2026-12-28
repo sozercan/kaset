@@ -279,7 +279,8 @@ extension NativeAirPlayVolumeTests {
             #expect(player.nativeAudio?.engine.currentItem == nil)
             await player.toggleMute()
         }
-        player.binding = player.binding.settingPlayback(false)
+        player.transport.pause()
+        #expect(!player.binding.wantsPlayback)
         await gate.open()
         try #require(await eventually { player.nativeAudio?.engine.currentItem != nil })
     }

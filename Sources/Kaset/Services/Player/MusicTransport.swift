@@ -163,7 +163,12 @@ final class MusicTransport {
     func pause() {
         let player = self.player
         self.playNextIntent = nil
-        player.nativeAirPlay.cancelStartupMute()
+        let isPreparingFirstAirPlayItem = player.nativeAudio.map {
+            !$0.hasInstalledItem && player.nativeAirPlay.isRouting($0.engine)
+        } ?? false
+        if !isPreparingFirstAirPlayItem {
+            player.nativeAirPlay.cancelStartupMute()
+        }
         player.nativeAirPlay.resumesOnWebRoute = false
         player.binding = player.binding.settingPlayback(false)
         if player.state != .ended, player.state != .idle {
