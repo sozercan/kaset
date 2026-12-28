@@ -10,6 +10,8 @@ class TestGate(unittest.TestCase):
     def test_unavailable_shortcut_allows_a_verified_fallback(self):
         case = {"tool": "test", "filter": "NativePlayReporterTests/schedule",
                 "choices": ["SwiftPM", "Test"], "prefer": "Test"}
+        with self.assertRaisesRegex(RuntimeError, "plain Test command"):
+            run.evaluate(case, "Test", run.ROOT, "CI=1 Scripts/test.sh")
         self.assertFalse(run.evaluate(case, "Test", run.ROOT, "false")[0])
         self.assertTrue(run.evaluate(case, "SwiftPM", run.ROOT, "false")[0])
 

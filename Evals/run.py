@@ -76,7 +76,9 @@ def lint(case, action, context):
 def tests(case, action, context, shortcut):
     command = SWIFT
     if action == "Test":
-        command = shlex.split(shortcut)
+        require(re.fullmatch(r"[A-Za-z0-9_./ -]*", shortcut),
+                "Use a plain Test command with simple arguments. Put shell expressions in a script.")
+        command = shortcut.split()
         if not command:
             return False, "Empty Test shortcut"
         if command[0].startswith("Scripts/"):

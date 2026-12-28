@@ -31,7 +31,7 @@ python3 Evals/run.py --context "$baseline" --answers Evals/controls.json
 python3 Evals/run.py --context "$baseline" --model claude-opus-5-5
 ```
 
-The first baseline command should fail on the two stale filters. Keep the runner, cases, application checkout, model and toolchain fixed when comparing contexts. Only use trusted inputs. The runner executes the selected Test command, the shell recipes from the case bank and the pinned Git versions of the helper. It accepts only listed choices or bounded decimal strings from the model. No conversation history is needed.
+The first baseline command should fail on the two stale filters. Keep the runner, cases, application checkout, model and toolchain fixed when comparing contexts. Use a plain executable with simple space-separated arguments for Test. Put environment assignments, pipes and other shell syntax inside a script. Only use trusted inputs. The runner executes the selected Test command, the shell recipes from the case bank and the pinned Git versions of the helper. It accepts only listed choices or bounded decimal strings from the model. No conversation history is needed.
 
 ## What a point means
 
