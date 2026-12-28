@@ -26,9 +26,11 @@ Kaset is a native macOS client for YouTube Music and YouTube, written in Swift 6
 
 ```bash
 swift build                              # Build
-swift test --skip KasetUITests --no-parallel  # Unit tests, serial like CI (UI tests live in a separate Xcode project)
+Scripts/test.sh                          # Serial unit tests, optionally --filter PATTERN
 swiftlint --strict && swiftformat .  # Lint & format
 ```
+
+SwiftPM can exit successfully when a filter matches nothing. `Scripts/test.sh` checks for a positive test count. In zsh, quote search patterns and URLs containing `?`. Save exit codes in `rc` because `status` is read-only.
 
 A code change is done when these pass for the code you touched. Stay CLI-first; use Xcode or `xcodebuild` only for UI tests, runtime debugging, screenshots, or scheme-specific investigation.
 
@@ -50,14 +52,14 @@ Project rules that differ from standard Swift/SwiftUI conventions and aren't mec
 - Throw `YTMusicError.authExpired` on HTTP 401/403.
 - Use `.task` instead of `.onAppear { Task { } }`.
 
-`swiftlint --strict` enforces the mechanically checkable bans (`print()`, `DispatchQueue`, `NavigationView`, `foregroundColor`, `cornerRadius`, `contentMargins`, untyped JSON, lint suppression, unchecked concurrency, staleness counters) and tight size and complexity budgets, and names the replacement in each message; see `.swiftlint.yml` and [ADR-0055](docs/adr/0055-simplified-architecture.md). There is no baseline: fix every violation. The few Apple-API boundaries that cannot comply are listed by path in the custom rules' `excluded` entries in `.swiftlint.yml`; add to that list only for an API signature you cannot change.
+`swiftlint --strict` treats warnings as errors. Plan for up to 400 lines per file, 250 per type, 40 per function, 30 per closure and cyclomatic complexity of 8. Check `.swiftlint.yml` for the active limits, exclusions and replacements for banned APIs. Fix every violation. Only add a path to a custom rule's exclusions for an Apple API signature you cannot change. See [ADR-0055](docs/adr/0055-simplified-architecture.md).
 
 ## Localization
 
 `Sources/Kaset/Resources/Localizable.xcstrings` is the source of truth. Packaged builds compile the catalog, but SwiftPM/Xcode runtime builds read the checked-in `Sources/Kaset/Resources/*.lproj/Localizable.strings` mirrors, so the two must change together or the build types diverge.
 
 - When adding keys or changing translations, update the catalog first, then the matching `.lproj/Localizable.strings` files in the same change.
-- Run `swift test --skip KasetUITests --filter LocalizationCatalogParityTests` after localization changes.
+- Run `Scripts/test.sh --filter LocalizationCatalogParityTests` after localization changes.
 - Siri phrases for App Shortcuts live in `Sources/Kaset/Resources/AppShortcuts.xcstrings` (no `.lproj` mirror). `Scripts/build-app.sh` fails if it drifts from `KasetShortcuts`, so update it whenever a phrase changes.
 - When adding a locale, also register its `.lproj` in `Package.swift`, add the `SettingsManager.ContentLanguage` case, and extend the localization tests.
 

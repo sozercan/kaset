@@ -20,6 +20,7 @@ description: Structured code review through the shared sozercan/skills installat
 - Windows: use `python`. Symlinks unavailable: `--mode copy` available.
 - Can't install: report the review as unavailable; don't skip it silently.
 
+- On an unfamiliar installation, check the installed helper's `--help` before relying on a flag. If a required option is absent, update the shared installation or report the mismatch. Preserve the requested scope and engine constraints.
 - Run shared `scripts/autoreview` helper with Python 3 from reviewed repository;
   preserve working directory. Follow repository review requirements + canonical skill.
 - Kaset review requirements: the command and settings in `AGENTS.md` under
