@@ -45,6 +45,47 @@ struct MusicScriptTests {
         #expect(state["hasReadyMedia"].bool == true)
     }
 
+    @Test("Audio-only AirPlay keeps automatic and manual track changes in WebKit", arguments: [false, true])
+    func audioOnlyAirPlay(manual: Bool) async throws {
+        let context = try MusicScriptTestContext.make(setup: """
+        video.webkitCurrentPlaybackTargetIsWireless = true;
+        video.remote = { state: 'connected', addEventListener: (name, callback) => addListener('remote.' + name, callback) };
+        """)
+        context.evaluateScript("""
+        video.webkitCurrentPlaybackTargetIsWireless = false;
+        video.remote.state = 'disconnected';
+        dispatch('webkitcurrentplaybacktargetiswirelesschanged');
+        video.remote.state = 'connecting';
+        dispatch('remote.connecting');
+        """)
+
+        let harness = PlayerHarness()
+        defer {
+            harness.player.transport.stop()
+            harness.tearDown()
+        }
+        await harness.player.playQueue(PlayerHarness.songs("v1", "v2"), startingAt: 0)
+        harness.confirm()
+        harness.player.transport.nativeQuality = { .high }
+        harness.player.transport.resolveAudio = { _, _ in throw URLError(.resourceUnavailable) }
+        for message in Self.messages(context, type: "AIRPLAY_STATUS") {
+            let event = try #require(MusicBridgeEvent(message))
+            harness.player.webSync.handle(event)
+        }
+        if manual {
+            await harness.player.next()
+        } else {
+            harness.end()
+            try #require(await eventually { harness.player.currentTrack?.videoId == "v2" })
+        }
+
+        #expect(harness.web.loads.last?.webReason == .airPlay)
+        #expect(!harness.web.calls.contains(.tearDown))
+        context.evaluateScript("video.remote.state = 'disconnected'; dispatch('remote.disconnect');")
+        #expect(context.exception == nil)
+        #expect(Self.messages(context, type: "AIRPLAY_STATUS").map { $0["isConnected"].bool } == [true, false, true, false])
+    }
+
     @Test("Track end reports the video that actually played, not the advanced player data")
     func trackEndedUsesBoundIdentity() throws {
         let context = try MusicScriptTestContext.make()
