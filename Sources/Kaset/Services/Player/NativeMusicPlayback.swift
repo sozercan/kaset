@@ -12,6 +12,7 @@ final class NativeMusicPlayback: MusicOutput {
 
     private(set) var stream: NativeAudioStream?
     private(set) var engine = AVQueuePlayer()
+    @ObservationIgnored private(set) var hasInstalledItem = false
     private var readiness: NSKeyValueObservation?
     private weak var player: PlayerService?
     private let resolve: Resolver
@@ -44,7 +45,6 @@ final class NativeMusicPlayback: MusicOutput {
 
     func load(_ load: MusicWebLoad) {
         guard let player else { return }
-        player.nativeAirPlay.beginItemLoad(on: self.engine)
         let promoted = self.takeNext(entryID: player.playingEntryID, videoID: load.videoId)
         let restartFade = promoted?.isFading == true && self.pendingEnd != player.currentMusicPlaybackIntent
         self.cancelTasks()
@@ -71,6 +71,8 @@ final class NativeMusicPlayback: MusicOutput {
                 guard !Task.isCancelled, let self, self.isCurrent(load) else { return }
                 self.stream = stream
                 let item = AVPlayerItem(url: stream.url)
+                self.player?.nativeAirPlay.beginItemActivation(on: self.engine)
+                self.hasInstalledItem = true
                 self.engine.insert(item, after: nil)
                 self.monitor(item, load: load)
             } catch {

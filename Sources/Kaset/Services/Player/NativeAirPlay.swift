@@ -124,7 +124,7 @@ final class NativeAirPlay {
         return true
     }
 
-    func beginItemLoad(on engine: AVPlayer) {
+    func beginItemActivation(on engine: AVPlayer) {
         if case .requested = self.startupMute, self.isRouting(engine) {
             self.startupMute = .activating(engine)
         } else {

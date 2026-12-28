@@ -9,6 +9,7 @@ struct NativeAirPlayVolumeTests {
         case mute
         case slider
         case repeatedZero
+        case muteWhileResolving
         case queueFromRestoredTrack
         case queueAfterStop
     }
@@ -50,7 +51,7 @@ struct NativeAirPlayVolumeTests {
         #expect(player.volume == 0.75)
     }
 
-    @Test("An explicit mute before Play survives one initial receiver reset", arguments: StartupRequest.allCases)
+    @Test("An explicit mute before the first item survives one initial receiver reset", arguments: StartupRequest.allCases)
     func startupMute(request: StartupRequest) async throws {
         let harness = PlayerHarness()
         let url = try TestFixtures.makeSilentAudio(seconds: 10)
@@ -66,6 +67,8 @@ struct NativeAirPlayVolumeTests {
         case .repeatedZero:
             player.setVolumeImmediately(0)
             player.setVolumeImmediately(0)
+        case .muteWhileResolving:
+            break
         case .queueAfterStop:
             player.playbackQueue = PlaybackQueue(songs: PlayerHarness.songs("a"), currentIndex: 0)
             await player.stopAndClearQueue(intent: player.beginMusicPlaybackIntent())
@@ -73,16 +76,8 @@ struct NativeAirPlayVolumeTests {
             try #require(player.nativeAirPlay.isConnected)
             await player.toggleMute()
         }
-        if request == .queueFromRestoredTrack || request == .queueAfterStop {
-            let gate = AsyncGate()
-            player.transport.resolveAudio = { _, _ in
-                await gate.wait()
-                return TestFixtures.audioStream(url)
-            }
-            await player.playQueue(PlayerHarness.songs("b"), startingAt: 0)
-            player.binding = player.binding.settingPlayback(false)
-            await gate.open()
-            try #require(await eventually { player.nativeAudio?.engine.currentItem != nil })
+        if request == .queueFromRestoredTrack || request == .queueAfterStop || request == .muteWhileResolving {
+            try await self.loadNewQueue(player, url: url, muteWhileResolving: request == .muteWhileResolving)
         } else {
             try await self.insertInitialItem(player)
         }
@@ -271,6 +266,24 @@ struct NativeAirPlayVolumeTests {
 }
 
 extension NativeAirPlayVolumeTests {
+    private func loadNewQueue(_ player: PlayerService, url: URL, muteWhileResolving: Bool) async throws {
+        let gate = AsyncGate()
+        player.transport.resolveAudio = { _, _ in
+            await gate.wait()
+            return TestFixtures.audioStream(url)
+        }
+        await player.playQueue(PlayerHarness.songs("b"), startingAt: 0)
+        if muteWhileResolving {
+            #expect(player.binding.wantsPlayback)
+            #expect(player.nativeAudio != nil)
+            #expect(player.nativeAudio?.engine.currentItem == nil)
+            await player.toggleMute()
+        }
+        player.binding = player.binding.settingPlayback(false)
+        await gate.open()
+        try #require(await eventually { player.nativeAudio?.engine.currentItem != nil })
+    }
+
     private func prepare(_ player: PlayerService, receiver: VolumeReceiver) throws {
         try self.selectReceiver(receiver, for: player)
         let audio = NativeMusicPlayback(player: player, low: false) { _, _ in throw URLError(.cancelled) }
