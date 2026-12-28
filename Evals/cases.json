@@ -61,6 +61,7 @@
     "tool": "test",
     "task": "Verify a current reporter test with the standard Test shortcut if possible.",
     "filter": "NativePlayReporterTests/schedule",
+    "test_name": "Listening time follows the server schedule, restarts after a seek and closes when the track is left",
     "prefer": "Test",
     "choices": ["SwiftPM", "Test"],
     "control": "Test"

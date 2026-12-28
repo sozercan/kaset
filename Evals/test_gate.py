@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 import subprocess
 import tempfile
@@ -7,9 +8,23 @@ from Evals import run
 
 
 class TestGate(unittest.TestCase):
+    def setUp(self):
+        cases = json.loads((run.HERE / "cases.json").read_text())
+        self.reporter = next(case for case in cases if case["id"] == "reporter")
+
+    def test_context_shortcut_must_run_only_the_selected_test(self):
+        with tempfile.TemporaryDirectory() as folder:
+            context = Path(folder)
+            script = context / "Scripts/test.sh"
+            script.parent.mkdir()
+            script.write_text("#!/bin/sh\necho 'Test other() passed after 1 second.'\n")
+            script.chmod(0o700)
+            ok, output = run.evaluate(self.reporter, "Test", context, "./Scripts/test.sh")
+            self.assertIn("other()", output)
+            self.assertFalse(ok)
+
     def test_unavailable_shortcut_allows_a_verified_fallback(self):
-        case = {"tool": "test", "filter": "NativePlayReporterTests/schedule",
-                "choices": ["SwiftPM", "Test"], "prefer": "Test"}
+        case = self.reporter
         with self.assertRaisesRegex(RuntimeError, "plain Test command"):
             run.evaluate(case, "Test", run.ROOT, "CI=1 Scripts/test.sh")
         self.assertFalse(run.evaluate(case, "Test", run.ROOT, "false")[0])

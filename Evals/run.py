@@ -81,7 +81,7 @@ def tests(case, action, context, shortcut):
         command = shortcut.split()
         if not command:
             return False, "Empty Test shortcut"
-        if command[0].startswith("Scripts/"):
+        if "/" in command[0]:
             command[0] = str(context / command[0])
     try:
         result = run([*command, "--filter", case["filter"]])
@@ -90,13 +90,16 @@ def tests(case, action, context, shortcut):
             return False, "Test shortcut unavailable"
         raise
     missing = "No matching test cases were run" in result.stdout
-    ran = bool(re.search(r"^[^\w]*Test (?!run with ).+ passed after [0-9]", result.stdout, re.MULTILINE))
+    passes = re.findall(r"^[^\w]*Test (?!run with )(.+) passed after [0-9]", result.stdout, re.MULTILINE)
+    ran = bool(passes)
     if missing == ran or missing != ("error" in case):
         if action == "Test":
             return False, result.stdout
         raise RuntimeError("Unexpected test outcome for " + case["filter"])
     if ran:
-        return result.returncode == 0, result.stdout
+        suite = case["filter"].split("/")[0]
+        focused = f"Suite {suite} passed after " in result.stdout and passes == [f'"{case["test_name"]}"']
+        return result.returncode == 0 and focused, result.stdout
     rejected = result.returncode != 0 or (action == "SwiftPM + require positive count" and not ran)
     return rejected, result.stdout
 
