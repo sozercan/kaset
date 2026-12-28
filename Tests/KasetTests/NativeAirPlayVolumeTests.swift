@@ -9,6 +9,7 @@ struct NativeAirPlayVolumeTests {
         case mute
         case slider
         case repeatedZero
+        case repeatedZeroAfterInsertion
         case muteWhileResolving
         case queueFromRestoredTrack
         case queueAfterStop
@@ -63,7 +64,7 @@ struct NativeAirPlayVolumeTests {
         switch request {
         case .mute, .queueFromRestoredTrack:
             await player.toggleMute()
-        case .slider:
+        case .slider, .repeatedZeroAfterInsertion:
             player.setVolumeImmediately(0)
         case .repeatedZero:
             player.setVolumeImmediately(0)
@@ -82,6 +83,9 @@ struct NativeAirPlayVolumeTests {
         } else {
             try await self.insertInitialItem(player)
         }
+        if request == .repeatedZeroAfterInsertion {
+            player.setVolumeImmediately(0)
+        }
         #expect(receiver.writes == [0])
         receiver.setVolumeExternally(0.1)
         #expect(await eventually { receiver.writes == [0, 0] })
@@ -98,14 +102,13 @@ struct NativeAirPlayVolumeTests {
         let player = harness.player
         let receiver = VolumeReceiver()
         try self.prepareDeferred(player, receiver: receiver, url: url)
-        var expectedWrites: [Float] = []
+        var expectedWrites: [Float] = boundary == .initiallySilent ? [] : [0]
         if boundary == .initiallySilent {
             receiver.setVolumeExternally(0)
             try #require(await eventually { player.volume == 0 })
             player.setVolumeImmediately(0)
         } else {
             await player.toggleMute()
-            expectedWrites.append(0)
         }
         try await self.insertInitialItem(player)
         switch boundary {
@@ -125,7 +128,8 @@ struct NativeAirPlayVolumeTests {
         case .receiverReplaced:
             receiver.outputDevices = [.init()]
         case .anotherCommand:
-            player.setVolumeImmediately(0)
+            player.setVolumeImmediately(0.5)
+            expectedWrites.append(0.5)
         case .initiallySilent:
             break
         }
