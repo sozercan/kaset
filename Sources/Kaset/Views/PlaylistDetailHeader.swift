@@ -5,7 +5,8 @@ struct PlaylistDetailHeader: View {
     let playlist: Playlist
     let detail: PlaylistDetail
     let client: any YTMusicClientProtocol
-    let playableTracks: [Song]
+    let hasPlayableTracks: Bool
+    let playableTracks: () -> [Song]
     let onPlay: () -> Void
     let onRefine: () -> Void
 
@@ -68,7 +69,7 @@ struct PlaylistDetailHeader: View {
         let separatorStyle = self.detail.isAlbum ? AnyShapeStyle(.artworkAccent) : AnyShapeStyle(.artworkSecondary)
         if !artists.isEmpty {
             HStack(spacing: 0) {
-                ForEach(Array(artists.enumerated()), id: \.offset) { index, artist in
+                ForEach(artists.enumerated(), id: \.offset) { index, artist in
                     if artist.hasNavigableId {
                         NavigationLink(value: artist) {
                             HeaderArtistLinkLabel(name: artist.name, usesAccent: self.detail.isAlbum)
@@ -101,6 +102,7 @@ struct PlaylistDetailHeader: View {
     private func actions(showsPlayTitle: Bool, showsTitles: Bool) -> some View {
         HStack(spacing: 16) {
             self.playbackActions(showsPlayTitle: showsPlayTitle, showsTitles: showsTitles)
+                .disabled(!self.hasPlayableTracks)
             if self.authService.hasPersonalAccount {
                 self.accountActions(showsTitles: showsTitles)
             }
@@ -117,17 +119,13 @@ struct PlaylistDetailHeader: View {
 
     @ViewBuilder
     private func playbackActions(showsPlayTitle: Bool, showsTitles: Bool) -> some View {
-        let tracks = self.playableTracks
         self.button(String(localized: "Play"), "play.fill", showsTitle: showsPlayTitle, minWidth: showsPlayTitle ? 96 : nil, isProminent: true, action: self.onPlay)
-            .disabled(tracks.isEmpty)
         self.button(String(localized: "Play Next"), "text.insert", showsTitle: showsTitles) {
-            self.playerService.queueEditor.insertNextInQueue(tracks)
+            self.playerService.queueEditor.insertNextInQueue(self.playableTracks())
         }
-        .disabled(tracks.isEmpty)
         self.button(String(localized: "Add to Queue"), "text.append", showsTitle: showsTitles) {
-            self.playerService.appendToQueue(tracks)
+            self.playerService.appendToQueue(self.playableTracks())
         }
-        .disabled(tracks.isEmpty)
     }
 
     @ViewBuilder

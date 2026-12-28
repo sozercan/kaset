@@ -31,7 +31,7 @@ struct QueueFooterActions: View {
 
     var body: some View {
         let player = self.playerService
-        let hasQueue = !player.queue.isEmpty
+        let hasQueue = !player.queueEntries.isEmpty
         HStack(spacing: 0) {
             self.history
             Spacer(minLength: 16)
@@ -67,7 +67,7 @@ struct QueueFooterActions: View {
                 ? String(localized: "Saving queue as playlist…")
                 : String(localized: "Save the current queue as a new private playlist."),
             accessibilityLabel: String(localized: "Save to Playlist"),
-            isEnabled: self.authService.hasPersonalAccount && !self.playerService.queue.isEmpty
+            isEnabled: self.authService.hasPersonalAccount && !self.playerService.queueEntries.isEmpty
                 && !self.isSavingPlaylist && self.playerService.ytMusicClient != nil,
             action: self.promptForPlaylistTitle
         )
