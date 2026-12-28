@@ -4,7 +4,7 @@ import Observation
 @MainActor
 @Observable
 final class NativeAirPlay {
-    enum VolumeChange {
+    enum VolumeChange: Equatable {
         case set(Float)
         case toggleMute
     }
@@ -103,7 +103,7 @@ final class NativeAirPlay {
     }
 
     func adjustVolume(_ change: VolumeChange, preserveMuteOnStartup: Bool) -> Bool {
-        if case .activating = self.startupMute {
+        if case .activating = self.startupMute, change != .set(0) {
             self.cancelStartupMute()
         }
         self.refreshReceiverVolume()
@@ -112,9 +112,9 @@ final class NativeAirPlay {
         case let .set(level): level
         case .toggleMute: receiverVolume.level > 0 ? 0 : receiverVolume.lastAudibleLevel
         }
-        if !preserveMuteOnStartup || target != 0 {
+        if target != 0 {
             self.cancelStartupMute()
-        } else if receiverVolume.level > 0 {
+        } else if preserveMuteOnStartup, receiverVolume.level > 0 {
             self.startupMute = .requested
         }
         if let target, target != receiverVolume.level {
