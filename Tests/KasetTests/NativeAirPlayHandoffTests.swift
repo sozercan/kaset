@@ -107,6 +107,31 @@ extension NativeAirPlayTests {
         #expect(self.player.nativeAirPlay.isConfirmingDisconnect)
     }
 
+    @Test("Resume uses native playback after a failed track load on a disconnected web-only speaker")
+    func resumeAfterWebOnlyDisconnectAndFailedLoad() async throws {
+        defer { self.harness.tearDown(removing: self.url) }
+        self.player.transport.nativeQuality = { nil }
+        await self.player.playQueue(PlayerHarness.songs("a", "b"), startingAt: 0)
+        self.harness.confirm()
+        self.player.transport.nativeQuality = { .high }
+        self.player.nativeAirPlay.disconnectGrace = .milliseconds(50)
+        self.player.webSync.handle(.airPlay(isConnected: true))
+        self.player.webSync.handle(.airPlay(isConnected: false))
+        try #require(!self.player.nativeAirPlay.isConnected)
+
+        await self.player.next()
+        try #require(self.harness.web.loads.last?.videoId == "b")
+        try #require(self.harness.web.loads.last?.webReason == .airPlay)
+        self.player.webSync.navigationFailed()
+        try #require(self.player.binding == .deferred(resumeAt: 0))
+
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(!self.player.nativeAirPlay.isConfirmingDisconnect)
+        await self.player.resume()
+        #expect(self.player.nativeAudio != nil)
+        #expect(self.harness.web.loads.count == 2)
+    }
+
     @Test("Without a speaker, a web fallback keeps playing")
     func fallbackWithoutSpeaker() async throws {
         defer { self.harness.tearDown(removing: self.url) }
