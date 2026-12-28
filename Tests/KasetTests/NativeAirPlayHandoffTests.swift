@@ -107,11 +107,11 @@ extension NativeAirPlayTests {
         #expect(self.player.nativeAirPlay.isConfirmingDisconnect)
     }
 
-    @Test("Resume uses native playback after a failed track load on a disconnected web-only speaker")
-    func resumeAfterWebOnlyDisconnectAndFailedLoad() async throws {
+    @Test("Native playback is available after an unfinished load on a disconnected web-only speaker", arguments: [true, false])
+    func retriesAfterWebOnlyDisconnect(navigationFails: Bool) async throws {
         defer { self.harness.tearDown(removing: self.url) }
         self.player.transport.nativeQuality = { nil }
-        await self.player.playQueue(PlayerHarness.songs("a", "b"), startingAt: 0)
+        await self.player.playQueue(PlayerHarness.songs("a", "b", "c"), startingAt: 0)
         self.harness.confirm()
         self.player.transport.nativeQuality = { .high }
         self.player.nativeAirPlay.disconnectGrace = .milliseconds(50)
@@ -120,14 +120,25 @@ extension NativeAirPlayTests {
         try #require(!self.player.nativeAirPlay.isConnected)
 
         await self.player.next()
-        try #require(self.harness.web.loads.last?.videoId == "b")
-        try #require(self.harness.web.loads.last?.webReason == .airPlay)
-        self.player.webSync.navigationFailed()
-        try #require(self.player.binding == .deferred(resumeAt: 0))
+        let load = try #require(self.harness.web.loads.last)
+        try #require(load.videoId == "b")
+        try #require(load.webReason == .airPlay)
+        if navigationFails {
+            self.player.webSync.navigationFailed()
+            try #require(self.player.binding == .deferred(resumeAt: 0))
+        } else {
+            self.harness.send(["type": "STATE_UPDATE", "videoId": "b", "hasReadyMedia": .bool(false)])
+            try #require(self.player.binding == .loading(load))
+        }
 
         try await Task.sleep(for: .milliseconds(200))
         #expect(!self.player.nativeAirPlay.isConfirmingDisconnect)
-        await self.player.resume()
+        if navigationFails {
+            await self.player.resume()
+        } else {
+            await self.player.next()
+        }
+        #expect(self.player.binding.load?.videoId == (navigationFails ? "b" : "c"))
         #expect(self.player.nativeAudio != nil)
         #expect(self.harness.web.loads.count == 2)
     }
