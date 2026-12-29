@@ -295,7 +295,7 @@ func parseHomeResponse() {
 
 YouTube Ask has two test layers:
 
-1. `YouTubeAskCoreTests` proves the Foundation-only boundary: bounded JSON,
+1. `YouTubeAskCoreTests` covers the Foundation-only core: bounded JSON,
    XSSI, NDJSON, and length-prefixed decoding; strict YouChat ancestry and chip
    extraction; decoy and unsupported-decorator rejection; exact
    `onClick.listMutationCommand` user-turn/loading callback acceptance without
@@ -304,7 +304,7 @@ YouTube Ask has two test layers:
    list-mutation response parsing; server-order preservation; visible-text
    sanitization; native Markdown block parsing with non-interactive links; exact
    direct-chip request bodies;
-   and redacted opaque-command behavior.
+   and redacted opaque-command behavior. A SwiftLint rule enforces the imports.
 2. `KasetTests` covers `YouTubeClient` and view-model integration: one shared
    watch `next` request, signed-in primary-account gating, exact `get_panel`
    URL/body, forbidden-field absence, monotonic message IDs, no cache or retry,
@@ -403,9 +403,10 @@ For lower-level network testing:
 
 ```swift
 // Tests/KasetTests/Helpers/MockURLProtocol.swift
-MockURLProtocol.requestHandler = { request in
+let session = MockURLProtocol.makeMockSession { request in
     let data = try TestFixtures.json("artist_lofi_girl").data()
-    let response = HTTPURLResponse(url: request.url!, statusCode: 200, ...)
+    let url = try #require(request.url)
+    let response = try #require(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil))
     return (response, data)
 }
 ```

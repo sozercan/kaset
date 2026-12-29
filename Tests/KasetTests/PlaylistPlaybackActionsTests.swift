@@ -16,13 +16,13 @@ struct PlaylistPlaybackActionsTests {
     ] as [String?])
     func playlistContinuationCompletion(lastToken: String?) async {
         let playlist = TestFixtures.makePlaylist(id: "VL-pages")
-        let initial = TestFixtures.makeSong(id: "initial")
-        let repeated = TestFixtures.makeSong(id: "repeat")
-        self.mockClient.playlistDetails[playlist.id] = PlaylistDetail(playlist: playlist, tracks: [repeated, initial])
-        self.mockClient.playlistContinuationTracks[playlist.id] = [[repeated]]
+        let initial = TestFixtures.makeSong(id: "initial", title: "Initial")
+        let repeated = ["First", "Second", "Third"].map { TestFixtures.makeSong(id: "repeat", title: $0) }
+        self.mockClient.playlistDetails[playlist.id] = PlaylistDetail(playlist: playlist, tracks: [repeated[0], initial])
+        self.mockClient.playlistContinuationTracks[playlist.id] = [[repeated[1]]]
         self.mockClient.forcedPlaylistContinuationResponses = [
-            PlaylistContinuationResponse(tracks: [repeated], continuationToken: "second"),
-            PlaylistContinuationResponse(tracks: [repeated], continuationToken: lastToken),
+            PlaylistContinuationResponse(tracks: [repeated[1]], continuationToken: "second"),
+            PlaylistContinuationResponse(tracks: [repeated[2]], continuationToken: lastToken),
         ]
         let player = PlayerService()
 
@@ -30,6 +30,7 @@ struct PlaylistPlaybackActionsTests {
 
         #expect(self.mockClient.getPlaylistContinuationTokens == ["mock-playlist-continuation|VL-pages|0", "second"])
         #expect(player.queue.map(\.videoId) == ["repeat", "initial", "repeat", "repeat"])
+        #expect(player.queue.map(\.title) == ["First", "Initial", "Second", "Third"])
         #expect(!player.queueLoader.isQueueLoading)
     }
 

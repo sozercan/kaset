@@ -163,7 +163,7 @@ struct SearchResponseParserTests {
     func laterFlexColumnsContributeMetadata() {
         let columns = ["Third Column Album", "Album", "2026"].map { InnerTubeFixtures.runs($0) }
         let row = InnerTubeFixtures.responsiveRow(endpoint: ["browseEndpoint": ["browseId": "MPREthird-column"]], columns: columns)
-        let response = SearchResponseParser.parse(SearchPages.page([InnerTubeFixtures.shelf([row], key: "itemSectionRenderer")]))
+        let response = SearchResponseParser.parse(SearchPages.page([row]))
 
         #expect(response.albums.first?.year == "2026")
     }

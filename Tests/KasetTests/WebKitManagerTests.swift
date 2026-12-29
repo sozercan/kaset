@@ -32,6 +32,7 @@ struct WebKitManagerTests {
     func createWebViewConfiguration() {
         let configuration = self.webKitManager.createWebViewConfiguration()
         #expect(configuration.websiteDataStore === self.webKitManager.dataStore)
+        #expect(!configuration.websiteDataStore.isPersistent)
     }
 
     @Test("Extension host registers playback WebViews as extension-visible tabs")
