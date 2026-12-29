@@ -1,13 +1,24 @@
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
 import unittest
 
-from comment_lint import comments, language
+from comment_lint import ACTION_RELEASE_ANNOTATION, comments, language
 
 
 CHECKER = Path(__file__).with_name("comment_lint.py").resolve()
+
+
+class WorkflowTests(unittest.TestCase):
+    def test_pinned_actions_have_release_annotations(self):
+        workflows = CHECKER.parents[1] / ".github/workflows"
+        for path in workflows.glob("*.y*ml"):
+            for number, line in enumerate(path.read_text().splitlines(), 1):
+                if re.match(r"^\s*(?:-\s+)?uses:\s+\S+@[0-9a-f]{40}\b", line):
+                    with self.subTest(workflow=path.name, line=number):
+                        self.assertIsNotNone(ACTION_RELEASE_ANNOTATION.fullmatch(line.rstrip()))
 
 
 class CommentLexerTests(unittest.TestCase):

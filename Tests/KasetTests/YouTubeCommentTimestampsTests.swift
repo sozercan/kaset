@@ -46,6 +46,8 @@ struct YouTubeCommentTimestampsTests {
 
     @Test("Times at or past the end of the video are not linked")
     func respectsVideoDuration() {
+        #expect(Self.times("0:00", duration: 0).isEmpty)
+        #expect(Self.times("0:00", duration: 0.25) == [0])
         #expect(Self.times("1:00 2:00 13:45", duration: 120) == [60])
         #expect(Self.times("1:00 2:00 13:45", duration: nil) == [60, 120, 825])
     }

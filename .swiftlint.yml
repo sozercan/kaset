@@ -199,3 +199,34 @@ custom_rules:
     excluded_match_kinds:
       - comment
       - doccomment
+
+  swift_testing_only:
+    name: "Swift Testing unit tests"
+    included: '(^|/)Tests/'
+    excluded: '(^|/)Tests/KasetUITests/'
+    regex: '\bimport\s+XCTest\b'
+    excluded_match_kinds: [comment, doccomment, string]
+    message: "Use Swift Testing. The unit runner disables XCTest discovery."
+    severity: error
+
+  lifecycle_task:
+    name: "View task lifetime"
+    regex: '\.onAppear\s*\{\s*Task\s*(?:\(|\{)'
+    excluded_match_kinds: [comment, doccomment, string]
+    message: "Use .task so SwiftUI can cancel the work when the view disappears."
+    severity: error
+
+  glass_compatibility:
+    name: "Compatible glass backgrounds"
+    excluded: '(^|/)Sources/Kaset/Utilities/LiquidGlassCompat\.swift$'
+    regex: '\.background\s*\(\s*\.ultraThinMaterial\b'
+    excluded_match_kinds: [comment, doccomment, string]
+    message: "Use the compatibility helpers in LiquidGlassCompat.swift."
+    severity: error
+
+  observable_isolation:
+    name: "Observable main actor"
+    regex: '(?m)(?<!@MainActor\n)(?<!@MainActor\r\n)^[ \t]*@Observable\b(?!\s+@MainActor\b)'
+    excluded_match_kinds: [comment, doccomment, string]
+    message: "Place @MainActor next to @Observable on the declaration."
+    severity: error

@@ -59,7 +59,7 @@ jobs:
         run: rm -rf ~/Library/Caches/org.swift.swiftpm/artifacts
 
       - name: Run unit tests
-        run: swift test -q --skip KasetUITests --no-parallel
+        run: Scripts/test.sh
 
       - name: Determine version from tag
         id: version
