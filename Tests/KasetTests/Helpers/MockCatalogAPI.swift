@@ -58,10 +58,6 @@ final class MockCatalogAPI {
         !self.getArtistSongsBrowseIds.isEmpty
     }
 
-    var searchCalled: Bool {
-        !self.searchQueries.isEmpty
-    }
-
     var resetSessionStateForAccountSwitchCalled: Bool {
         self.resetSessionStateForAccountSwitchCallCount > 0
     }

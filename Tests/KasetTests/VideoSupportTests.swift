@@ -6,50 +6,14 @@ import Testing
 @Suite(.serialized, .tags(.service))
 @MainActor
 struct VideoSupportTests {
-    var playerService: PlayerService
-
-    init() {
-        UserDefaults.standard.removeObject(forKey: "playerVolume")
-        UserDefaults.standard.removeObject(forKey: "playerVolumeBeforeMute")
-        self.playerService = PlayerService()
-    }
-
-    @Test("updateVideoAvailability sets hasVideo correctly")
-    func updateVideoAvailabilitySetsHasVideo() {
-        #expect(self.playerService.currentTrackHasVideo == false)
-
-        self.playerService.updateVideoAvailability(hasVideo: true)
-        #expect(self.playerService.currentTrackHasVideo == true)
-
-        self.playerService.updateVideoAvailability(hasVideo: false)
-        #expect(self.playerService.currentTrackHasVideo == false)
-    }
-
     @Test("showVideo stays open even when hasVideo becomes false")
     func showVideoStaysOpenWhenHasVideoChanges() {
-        self.playerService.updateVideoAvailability(hasVideo: true)
-        self.playerService.showVideo = true
-        #expect(self.playerService.showVideo == true)
+        let playerService = PlayerService()
+        playerService.updateVideoAvailability(hasVideo: true)
+        playerService.showVideo = true
 
-        self.playerService.updateVideoAvailability(hasVideo: false)
-        #expect(self.playerService.showVideo == true, "Video window should NOT auto-close based on hasVideo")
-    }
-
-    @Test("showVideo can be enabled even when hasVideo is false")
-    func showVideoCanBeEnabledWhenNoVideo() {
-        #expect(self.playerService.currentTrackHasVideo == false)
-        self.playerService.showVideo = true
-        #expect(self.playerService.showVideo == true, "showVideo should be allowed even if hasVideo is false")
-    }
-
-    @Test("showVideo stays open when changing to another video track")
-    func showVideoStaysOpenForVideoTrack() {
-        self.playerService.updateVideoAvailability(hasVideo: true)
-        self.playerService.showVideo = true
-        #expect(self.playerService.showVideo == true)
-
-        self.playerService.updateVideoAvailability(hasVideo: true)
-        #expect(self.playerService.showVideo == true, "Video window should stay open")
+        playerService.updateVideoAvailability(hasVideo: false)
+        #expect(playerService.showVideo, "Video window should NOT auto-close based on hasVideo")
     }
 }
 

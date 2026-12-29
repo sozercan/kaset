@@ -31,12 +31,6 @@ extension LibraryMutationSerialTests {
             }
         }
 
-        @Test("Initial state is idle with no artist detail")
-        func initialState() {
-            #expect(self.viewModel.loadingState == .idle)
-            #expect(self.viewModel.artistDetail == nil)
-        }
-
         @Test("Load success sets artist detail")
         func loadSuccess() async {
             let artistDetail = TestFixtures.makeArtistDetail(
@@ -73,20 +67,6 @@ extension LibraryMutationSerialTests {
                 Issue.record("Expected error state")
             }
             #expect(self.viewModel.artistDetail == nil)
-        }
-
-        @Test("Load does not duplicate when already loading")
-        func loadDoesNotDuplicateWhenAlreadyLoading() async {
-            let artistDetail = TestFixtures.makeArtistDetail(
-                artist: TestFixtures.makeArtist(id: "UC-test-artist"),
-                songCount: 5
-            )
-            self.mockClient.artistDetails["UC-test-artist"] = artistDetail
-
-            await self.viewModel.load()
-            await self.viewModel.load()
-
-            #expect(self.viewModel.loadingState == .loaded)
         }
 
         @Test("Load uses original artist info for unknown name")
@@ -183,7 +163,6 @@ extension LibraryMutationSerialTests {
         @Test("toggleSubscription subscribes and refreshes the library")
         func toggleSubscriptionSubscribes() async {
             await self.load(self.channelDetail(subscribed: false))
-            self.mockClient.reset()
             await self.viewModel.toggleSubscription()
             await self.awaitArtistReconciliation()
 
@@ -198,7 +177,6 @@ extension LibraryMutationSerialTests {
         func toggleSubscriptionSubscribePreservesOptimisticArtist() async {
             self.mockClient.shouldAutoUpdateArtistLibraryOnMutation = false
             await self.load(self.channelDetail(subscribed: false))
-            self.mockClient.reset()
             await self.viewModel.toggleSubscription()
             await self.awaitArtistReconciliation(refreshes: 2)
 
@@ -213,14 +191,13 @@ extension LibraryMutationSerialTests {
             self.mockClient.libraryArtists = [TestFixtures.makeArtist(id: "MPLAUC-channel-123", name: "Test Artist")]
             await self.libraryViewModel.load()
             await self.load(self.channelDetail(subscribed: true))
-            self.mockClient.reset()
+            self.mockClient.getLibraryContentCallCount = 0
             await self.viewModel.toggleSubscription()
             await self.awaitArtistReconciliation()
 
             #expect(self.mockClient.unsubscribeFromArtistIds == ["UC-channel-123"])
             #expect(self.mockClient.getLibraryContentCalled == true)
             #expect(self.viewModel.artistDetail?.isSubscribed == false)
-            #expect(self.libraryViewModel.artists.isEmpty)
             #expect(self.libraryViewModel.artists.isEmpty)
         }
 

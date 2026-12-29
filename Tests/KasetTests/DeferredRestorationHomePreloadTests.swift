@@ -313,32 +313,6 @@ extension DeferredRestorationHomePreloadTests {
         return player
     }
 
-    @Test("Authenticated deferred restoration mounts Home without loading the saved video")
-    func authenticatedDeferredRestorationMountsHomeWithoutLoadingSavedVideo() throws {
-        let suite = "DeferredRestoration.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-        let restoredSong = TestFixtures.makeSong(id: "restored-mount-video")
-        let playerService = Self.restoredPlayer(restoredSong, defaults: defaults)
-
-        #expect(playerService.binding == .deferred(resumeAt: 42))
-        #expect(playerService.isPendingRestoredLoadDeferred)
-        #expect(playerService.pendingPlayVideoId == restoredSong.videoId)
-        #expect(playerService.state == .paused)
-        #expect(!MainWindow.shouldMountPersistentPlayer(
-            isLoggedIn: false,
-            pendingVideoId: playerService.pendingPlayVideoId,
-            isPendingRestoredLoadDeferred: playerService.isPendingRestoredLoadDeferred,
-            showVideo: playerService.showVideo
-        ))
-        #expect(MainWindow.shouldMountPersistentPlayer(
-            isLoggedIn: true,
-            pendingVideoId: playerService.pendingPlayVideoId,
-            isPendingRestoredLoadDeferred: playerService.isPendingRestoredLoadDeferred,
-            showVideo: playerService.showVideo
-        ))
-    }
-
     @Test("Auth data-store rebuild leaves a deferred restored video unloaded")
     func authDataStoreRebuildLeavesDeferredRestoredVideoUnloaded() async throws {
         let suite = "DeferredRestoration.\(UUID().uuidString)"

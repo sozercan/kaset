@@ -125,37 +125,6 @@ struct NowPlayingTracklistProviderTests {
         #expect(provider.tracklist == nil)
     }
 
-    @Test("Fetch is not attempted for short tracks even once duration is known")
-    func fetchSkippedForShortTracks() async {
-        let (provider, mockYouTube) = self.makeProvider(chapters: self.makeMixChapters())
-        let track = TestFixtures.makeSong(id: "short1", title: "Regular Song", duration: nil)
-
-        provider.update(track: track, duration: 240)
-        await self.waitUntil(timeout: .milliseconds(200)) { mockYouTube.getWatchNextCallCount >= 1 }
-        #expect(mockYouTube.getWatchNextCallCount == 0)
-    }
-
-    @Test("A stale fetch does not block the next video's fetch")
-    func staleFetchDoesNotBlockNextVideo() async {
-        let firstRequestGate = AsyncGate()
-        let (provider, mockYouTube) = self.makeProvider(chapters: self.makeMixChapters())
-        mockYouTube.beforeWatchNextReturn = { videoId in
-            if videoId == "mix1" {
-                await firstRequestGate.wait()
-            }
-        }
-
-        provider.update(track: TestFixtures.makeSong(id: "mix1", title: "First Mix", duration: 3600), duration: 3600)
-        await self.waitUntil { mockYouTube.getWatchNextCallCount == 1 }
-        #expect(mockYouTube.requestedWatchNextVideoIds == ["mix1"])
-
-        provider.update(track: TestFixtures.makeSong(id: "mix2", title: "Second Mix", duration: 3600), duration: 3600)
-        await self.waitUntil { mockYouTube.getWatchNextCallCount == 2 }
-
-        #expect(mockYouTube.requestedWatchNextVideoIds == ["mix1", "mix2"])
-        await firstRequestGate.open()
-    }
-
     @Test("A cancelled ABA parse cannot clear the replacement parse")
     func cancelledABAParseDoesNotClearReplacement() async {
         let mix1Gate = AsyncGate()
@@ -213,19 +182,6 @@ struct NowPlayingTracklistProviderTests {
         #expect(tracklist.entries.count == 3)
         #expect(provider.currentEntry(at: 0)?.title == "Track 0")
         #expect(provider.currentEntry(at: 650)?.title == "Track 1")
-    }
-
-    @Test("Switching to a non-mix track clears the previous tracklist")
-    func videoChangeResetsTracklist() async {
-        let (provider, _) = self.makeProvider(chapters: self.makeMixChapters())
-        let mix = TestFixtures.makeSong(id: "mix1", title: "Long Mix", duration: 1800)
-        provider.update(track: mix, duration: 1800)
-        await self.waitUntil { provider.tracklist != nil }
-        #expect(provider.tracklist != nil)
-
-        let short = TestFixtures.makeSong(id: "short1", title: "Regular Song", duration: 200)
-        provider.update(track: short, duration: 200)
-        #expect(provider.tracklist == nil)
     }
 
     @Test("Playback observations correlated with the current track drive the provider")

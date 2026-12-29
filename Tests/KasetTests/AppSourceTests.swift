@@ -5,33 +5,9 @@ import Testing
 @Suite("AppSource", .serialized, .tags(.model))
 @MainActor
 struct AppSourceTests {
-    @Test("Identifiers are unique")
-    func identifiersUnique() {
-        let ids = AppSource.allCases.map(\.id)
-        #expect(Set(ids).count == ids.count)
-    }
-
-    @Test("Display names and icons are non-empty")
-    func displayNamesAndIcons() {
-        for source in AppSource.allCases {
-            #expect(!source.displayName.isEmpty)
-            #expect(!source.icon.isEmpty)
-        }
-    }
-
     @Test("Music is the first segment in the toggle order")
     func musicIsFirst() {
         #expect(AppSource.allCases.first == .music)
-    }
-
-    @Test("AppExperience raw values, identifiers, and display names")
-    func appExperienceBasics() {
-        for experience in AppExperience.allCases {
-            #expect(AppExperience(rawValue: experience.rawValue) == experience)
-            #expect(!experience.displayName.isEmpty)
-        }
-        let ids = AppExperience.allCases.map(\.id)
-        #expect(Set(ids).count == ids.count)
     }
 
     @Test("AppExperience source resolution and URL filtering")

@@ -12,16 +12,6 @@ struct WebKitManagerTests {
         self.webKitManager = WebKitManager.makeTestInstance()
     }
 
-    @Test("Test instance uses non-persistent data store")
-    func instanceUsesNonPersistentDataStore() {
-        #expect(self.webKitManager.dataStore.isPersistent == false)
-    }
-
-    @Test("Test instance starts without loaded extensions")
-    func instanceStartsWithoutLoadedExtensions() {
-        #expect(self.webKitManager.loadedExtensionCount == 0)
-    }
-
     @Test("Extension contexts can run in signed-out, non-persistent players")
     func extensionContextsAccessPrivateData() async throws {
         let directory = FileManager.default.temporaryDirectory

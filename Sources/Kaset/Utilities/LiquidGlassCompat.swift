@@ -120,7 +120,7 @@ private struct CompatGlassProminentButtonModifier: ViewModifier {
 struct CompatGlassContainer<Content: View>: View {
     @Environment(\.usesLegacyMacOS15UI) private var usesLegacyMacOS15UI
 
-    var spacing: CGFloat = 0
+    let spacing: CGFloat
     @ViewBuilder var content: () -> Content
 
     var body: some View {

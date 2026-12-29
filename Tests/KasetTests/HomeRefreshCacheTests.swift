@@ -123,29 +123,17 @@ struct HomeRefreshCacheTests {
         return (response, data)
     }
 
-    nonisolated static func requestBody(from request: URLRequest) throws -> JSON {
-        try JSON(data: InnerTubeServer.body(request))
-    }
-
-    nonisolated static func youtubeHomePayload(title: String, continuation: String? = nil) -> JSON {
+    nonisolated static func youtubeHomePayload(title: String) -> JSON {
         let video: JSON = ["richItemRenderer": ["content": ["videoRenderer": ["videoId": "video", "title": InnerTubeFixtures.runs("Video")]]]]
         let shelf: JSON = ["richSectionRenderer": ["content": ["richShelfRenderer": ["title": InnerTubeFixtures.runs(title), "contents": [video]]]]]
-        let contents = [shelf] + (continuation.map { [InnerTubeFixtures.continuationItem($0)] } ?? [])
-        let grid: JSON = ["richGridRenderer": ["contents": .array(contents)]]
+        let grid: JSON = ["richGridRenderer": ["contents": [shelf]]]
         return ["contents": ["twoColumnBrowseResultsRenderer": ["tabs": [["tabRenderer": ["content": grid]]]]]]
-    }
-
-    nonisolated static func youtubeHomeContinuationPayload(continuation: String? = nil) throws -> Data {
-        try self.appendPayload(continuation.map { [InnerTubeFixtures.continuationItem($0)] } ?? [])
     }
 
     nonisolated static func youtubeTopicPayload(videoID: String) throws -> Data {
         let renderer: JSON = ["videoRenderer": ["videoId": .string(videoID), "title": InnerTubeFixtures.runs("Video \(videoID)")]]
-        return try Self.appendPayload([["richItemRenderer": ["content": renderer]]])
-    }
-
-    nonisolated static func appendPayload(_ items: [JSON]) throws -> Data {
-        try JSON.object(["onResponseReceivedActions": [["appendContinuationItemsAction": ["continuationItems": .array(items)]]]]).data()
+        let item: JSON = ["richItemRenderer": ["content": renderer]]
+        return try JSON.object(["onResponseReceivedActions": [["appendContinuationItemsAction": ["continuationItems": [item]]]]]).data()
     }
 }
 

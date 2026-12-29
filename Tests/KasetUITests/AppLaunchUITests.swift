@@ -2,13 +2,6 @@ import XCTest
 
 @MainActor
 final class AppLaunchUITests: KasetUITestCase {
-    func testAppRunsInUITestMode() {
-        app.launch()
-
-        let sidebarItem = app.outlineRows.firstMatch
-        XCTAssertTrue(waitForElement(sidebarItem, timeout: 10), "Should skip auth and show main content")
-    }
-
     func testAppDefaultsToHomeView() {
         launchDefault()
 

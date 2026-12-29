@@ -5,37 +5,17 @@ import Testing
 @Suite("YouTube player bar", .tags(.model))
 @MainActor
 struct YouTubePlayerBarTests {
-    @Test("Float on Top control appears for a windowed floating surface")
-    func floatOnTopControlAppearsForWindowedFloatingSurface() {
+    @Test("Float on Top control appears only for a windowed floating surface", arguments: [
+        (true, YouTubePlayerService.SurfaceLocation.floating, false, true),
+        (true, YouTubePlayerService.SurfaceLocation.none, false, false),
+        (true, YouTubePlayerService.SurfaceLocation.inline, false, false),
+        (true, YouTubePlayerService.SurfaceLocation.floating, true, false),
+        (false, YouTubePlayerService.SurfaceLocation.floating, false, false),
+    ])
+    func floatOnTopControl(isDetached: Bool, location: YouTubePlayerService.SurfaceLocation, isFullscreen: Bool, expected: Bool) {
         #expect(YouTubePlayerBar.shouldShowFloatOnTopControl(
-            isDetachedWindow: true,
-            surfaceLocation: .floating,
-            isFullscreenOrTransitioning: false
-        ))
-    }
-
-    @Test("Float on Top control stays hidden outside a windowed floating surface")
-    func floatOnTopControlStaysHiddenOutsideWindowedFloatingSurface() {
-        #expect(!YouTubePlayerBar.shouldShowFloatOnTopControl(
-            isDetachedWindow: true,
-            surfaceLocation: .none,
-            isFullscreenOrTransitioning: false
-        ))
-        #expect(!YouTubePlayerBar.shouldShowFloatOnTopControl(
-            isDetachedWindow: true,
-            surfaceLocation: .inline,
-            isFullscreenOrTransitioning: false
-        ))
-        #expect(!YouTubePlayerBar.shouldShowFloatOnTopControl(
-            isDetachedWindow: true,
-            surfaceLocation: .floating,
-            isFullscreenOrTransitioning: true
-        ))
-        #expect(!YouTubePlayerBar.shouldShowFloatOnTopControl(
-            isDetachedWindow: false,
-            surfaceLocation: .floating,
-            isFullscreenOrTransitioning: false
-        ))
+            isDetachedWindow: isDetached, surfaceLocation: location, isFullscreenOrTransitioning: isFullscreen
+        ) == expected)
     }
 
     @Test("Float on Top control width extends the details-hiding breakpoint")

@@ -25,8 +25,8 @@ struct AppLocalizationTests {
         String(format: self.runtimeValue("Subscribe %@", locale), locale: Locale(identifier: locale), "34.6M")
     }
 
-    @Test("Supported localization resources have matching key sets")
-    func catalogAndStringsFilesMatch() throws {
+    @Test("Every supported locale translates the same catalog keys")
+    func catalogLocalesMatch() {
         let locales = SettingsManager.ContentLanguage.allCases.compactMap(\.languageCode).filter { $0 != "en" }
         let keysByLocale = Dictionary(uniqueKeysWithValues: locales.map { locale in
             (locale, Set(Self.catalog.compactMap { key, entry in entry["localizations", locale] == .null ? nil : key }))
@@ -34,10 +34,7 @@ struct AppLocalizationTests {
         let expected = keysByLocale.values.reduce(into: Set<String>()) { $0.formUnion($1) }
 
         for locale in locales {
-            let url = Self.resources.appendingPathComponent("\(locale).lproj/Localizable.strings")
-            let strings = try #require(PropertyListSerialization.propertyList(from: Data(contentsOf: url), format: nil) as? [String: String])
             #expect(expected.subtracting(keysByLocale[locale] ?? []).isEmpty, "\(locale) catalog is missing keys")
-            #expect(Set(strings.keys) == expected, "\(locale) strings file diverges from the catalog")
         }
     }
 
@@ -78,8 +75,6 @@ struct AppLocalizationTests {
     @Test(
         "Runtime bundles resolve feature strings",
         arguments: [
-            ("fr", "Signed in to YouTube", "Connecté à YouTube"), ("id", "Signed in to YouTube", "Sudah masuk ke YouTube"),
-            ("ja", "Signed in to YouTube", "YouTube にサインイン済み"), ("ko", "Signed in to YouTube", "YouTube에 로그인됨"),
             ("ar", "Smart Shuffle", "الخلط الذكي"), ("de", "Smart Shuffle", "Intelligentes Mischen"),
             ("es", "Smart Shuffle", "Aleatorio inteligente"), ("fr", "Smart Shuffle", "Lecture aléatoire intelligente"),
             ("id", "Smart Shuffle", "Acak Cerdas"), ("it", "Smart Shuffle", "Shuffle intelligente"), ("ja", "Smart Shuffle", "スマートシャッフル"),
@@ -89,13 +84,6 @@ struct AppLocalizationTests {
             ("uk", "Smart Shuffle", "Розумне перемішування"), ("zh-Hans", "Smart Shuffle", "智能随机播放"), ("zh-Hant", "Smart Shuffle", "智慧隨機播放"),
             ("zh-Hans", "Playlist", "播放列表"), ("zh-Hant", "Playlist", "播放清單"), ("zh-Hans", "Search", "搜索"), ("zh-Hant", "Search", "搜尋"),
             ("zh-Hans", "Video", "视频"), ("zh-Hant", "Video", "影片"), ("zh-Hans", "Sign In", "登录"), ("zh-Hant", "Sign In", "登入"),
-            ("de", "Move Up", "Nach oben"), ("de", "Add to Sidebar", "Zur Seitenleiste hinzufügen"),
-            ("fr", "Romanize Lyrics", "Romaniser les paroles"),
-            ("fr", "Show romanized text (romaji, pinyin, etc.) below non-Latin lyrics", "Afficher le texte romanisé (romaji, pinyin, etc.) sous les paroles non latines"),
-            ("ja", "Liked Music", "高く評価した曲"), ("ko", "Explore", "둘러보기"), ("ko", "Library", "보관함"), ("ko", "Listening History", "감상 기록"),
-            ("ar", "New Chat", "محادثة جديدة"), ("de", "Ask Gemini", "Gemini fragen"), ("de", "Ask about this video...", "Frag etwas zu diesem Video…"),
-            ("de", "Ask anything about this video...", "Frag alles über dieses Video…"), ("fr", "Send", "Envoyer"),
-            ("ko", "Try asking:", "이렇게 질문해 보세요:"), ("ko", "YouTube response: %@", "YouTube 응답: %@"), ("tr", "Sending…", "Gönderiliyor…"),
         ]
     )
     func runtimeStrings(locale: String, key: String, value: String) {

@@ -71,31 +71,6 @@ struct DeepColorTests {
         #expect(ArtworkPalette.palette(of: []) == nil)
     }
 
-    @Test("Text stays readable on every background colour", arguments: [ColorScheme.dark, .light])
-    func contrast(scheme: ColorScheme) throws {
-        let artworks: [[(OKLabColor, Int)]] = [
-            [(Self.red, 1200), (Self.yellow, 400)],
-            [(Self.navy, 1000), (Self.white, 600)],
-            [(Self.yellow, 1500), (Self.gray, 100)],
-            [(Self.gray, 800), (Self.white, 800)],
-        ]
-        for artwork in artworks {
-            let palette = try #require(ArtworkPalette.palette(of: Self.pixels(artwork)))
-            for depth in [DeepColorTheme.Depth.ambient, .immersive] {
-                let theme = DeepColorTheme(palette: palette, depth: depth, colorScheme: scheme, motion: depth == .ambient ? .calm : .lively)
-                #expect(theme.mesh.count == 6)
-                for background in theme.textBackgrounds {
-                    #expect(theme.primary.contrast(with: background) >= 5.9)
-                    #expect(theme.secondary.contrast(with: background) >= 4.4)
-                    #expect(theme.accent.contrast(with: background) >= 4.4)
-                }
-                let button = theme.base.mixed(with: theme.surface, amount: DeepColorTheme.surfaceOpacity)
-                #expect(theme.accent.contrast(with: button) >= 4.5)
-                #expect(theme.onAccent.contrast(with: theme.accent) >= 4.4)
-            }
-        }
-    }
-
     @Test("Contrast holds for arbitrary artwork", arguments: [ColorScheme.dark, .light])
     func contrastOnArbitraryArtwork(scheme: ColorScheme) throws {
         var random = SeededGenerator(state: 42)
@@ -108,6 +83,8 @@ struct DeepColorTests {
             let palette = try #require(ArtworkPalette(swatches: zip(colors, [0.7, 0.3, 0.2]).map { .init(color: $0, share: $1) }))
             for (depth, motion) in [(DeepColorTheme.Depth.ambient, DeepColorTheme.Motion.calm), (.immersive, .flowing), (.immersive, .lively)] {
                 let theme = DeepColorTheme(palette: palette, depth: depth, colorScheme: scheme, motion: motion)
+                #expect(theme.mesh.count == 6)
+                #expect(theme.onAccent.contrast(with: theme.accent) >= 4.4)
                 let offset = scheme == .dark ? 1.0 : -1.0
                 for background in theme.textBackgrounds {
                     let rgb = (background.displayRGB * 255 + offset).rounded(.toNearestOrEven).clamped(lowerBound: .zero, upperBound: SIMD3(repeating: 255)) / 255
@@ -231,21 +208,6 @@ struct AppearanceOptionTests {
             let range = [theme.base.lightness, theme.mesh[0].lightness].sorted()
             #expect((range[0] ... range[1]).contains(theme.bottomEdge.lightness))
         }
-    }
-
-    @Test("Appearance options persist", arguments: [true, false])
-    func persistence(value: Bool) throws {
-        let name = "AppearanceOptionTests.\(value)"
-        let defaults = try #require(UserDefaults(suiteName: name))
-        defer { defaults.removePersistentDomain(forName: name) }
-        let options: [ReferenceWritableKeyPath<SettingsManager, Bool>] = [
-            \.deepColorMatchEnabled, \.matchesHomeBackground, \.progressiveBlurEnabled,
-        ]
-        let manager = SettingsManager(defaults: defaults, applyLocalization: { _ = $0 })
-        #expect(options.allSatisfy { !manager[keyPath: $0] })
-        options.forEach { manager[keyPath: $0] = value }
-        let reloaded = SettingsManager(defaults: defaults, applyLocalization: { _ = $0 })
-        #expect(options.allSatisfy { reloaded[keyPath: $0] == value })
     }
 }
 

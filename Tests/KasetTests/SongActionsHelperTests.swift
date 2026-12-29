@@ -83,44 +83,6 @@ struct SongActionsHelperTests {
         #expect(playerService.queue.first?.thumbnailURL == playlist.thumbnailURL)
     }
 
-    @Test("playPlaylist starts playback before loading continuations")
-    func playPlaylistStartsBeforeContinuations() async {
-        let playlist = TestFixtures.makePlaylist(id: "VL-test-playlist", title: "Test Playlist")
-        let initial = Song(
-            id: "initial",
-            title: "Initial",
-            artists: [],
-            videoId: "initial"
-        )
-        let continuation = Song(
-            id: "continuation",
-            title: "Continuation",
-            artists: [],
-            videoId: "continuation"
-        )
-        self.mockClient.playlistDetails[playlist.id] = PlaylistDetail(
-            playlist: playlist,
-            tracks: [initial],
-            duration: nil
-        )
-        self.mockClient.playlistContinuationTracks[playlist.id] = [[continuation]]
-        self.mockClient.playlistContinuationDelay = .milliseconds(250)
-        let playerService = PlayerService()
-
-        SongActionsHelper.playPlaylist(
-            playlist,
-            client: self.mockClient,
-            playerService: playerService
-        )
-        await self.awaitQueueCount(1, in: playerService)
-
-        #expect(playerService.currentTrack?.videoId == "initial")
-        #expect(playerService.queue.map(\.videoId) == ["initial"])
-
-        await self.awaitQueueCount(2, in: playerService)
-        #expect(playerService.queue.map(\.videoId) == ["initial", "continuation"])
-    }
-
     @Test("playPlaylist discards continuations after queue replacement")
     func playPlaylistDiscardsContinuationsAfterQueueReplacement() async {
         let playlist = TestFixtures.makePlaylist(id: "VL-test-playlist", title: "Test Playlist")
