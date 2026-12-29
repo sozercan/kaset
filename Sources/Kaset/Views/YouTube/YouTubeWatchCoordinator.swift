@@ -126,6 +126,7 @@ final class YouTubeWatchCoordinator: NSObject, WKNavigationDelegate, WKScriptMes
             }
             decisionHandler(.allow)
         case .cancel:
+            self.logger.error("Watch navigation refused for host: \(url?.host ?? "none", privacy: .public)")
             decisionHandler(.cancel)
         case let .rebind(request):
             decisionHandler(.cancel)
@@ -165,6 +166,7 @@ final class YouTubeWatchCoordinator: NSObject, WKNavigationDelegate, WKScriptMes
             return
         }
         self.document?.commit(url: webView.url)
+        self.playerService.playback.interstitialChanged(isShown: self.document?.stage == .intermediary)
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation?) {

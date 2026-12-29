@@ -18,6 +18,8 @@ enum WebPlaybackDocumentGeneration {
     static let urlQueryKey = "kasetDocumentGeneration"
     private static let trustedRedirectHosts: Set<String> = [
         "accounts.google.com",
+        "accounts.google.com.br",
+        "accounts.youtube.com",
         "consent.google.com",
         "consent.youtube.com",
     ]
