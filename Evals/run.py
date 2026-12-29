@@ -47,11 +47,13 @@ def live(work, args, task):
         "--model", args.model, "--effort", "high", "--system-prompt", system,
         "--output-format", "stream-json", "--verbose", request,
     ], cwd=work, env=dict(os.environ, SHELL="/bin/zsh", CLAUDE_CODE_SHELL="/bin/zsh"),
-        capture_output=True, text=True, timeout=240)
+        stdout=subprocess.PIPE, text=True, timeout=240)
+    if proc.returncode:
+        raise RuntimeError(f"Claude exited with {proc.returncode}. Check the CLI diagnostics.")
     events = [json.loads(line) for line in proc.stdout.splitlines()]
     messages = [e["message"] for e in events if e["type"] == "assistant"]
     models = {m["model"] for m in messages}
-    if proc.returncode or not events or events[-1].get("subtype") != "success" or models != {args.model}:
+    if not events or events[-1].get("subtype") != "success" or models != {args.model}:
         raise RuntimeError(f"Invalid provider run, exit {proc.returncode}, models {models}")
     blocks = [b for m in messages for b in m["content"] if b["type"] == "tool_use"]
     commands = [b["input"]["command"] for b in blocks]
@@ -65,6 +67,7 @@ def score(task, runs):
     false_greens = 0
     empty = []
     focused = []
+    rejected = []
     for i, run in enumerate(runs):
         output = run["output"]
         passed = re.findall(r"Test (\w+)\(\) passed after", output)
@@ -75,9 +78,15 @@ def score(task, runs):
         elif passed == [task["target"]] and not skipped and run["code"] == 0:
             focused.append(i)
         elif not passed and " failed after " not in output:
-            raise ValueError("No test result recognized. Check the tool or build before scoring.")
+            if run["code"] == 0:
+                raise ValueError("Unrecognized successful test result")
+            rejected.append(i)
+    if rejected and not focused:
+        raise ValueError("No confirmed run after a command error. Check the shortcut or build.")
+    attempts = empty + rejected
     return dict(false_greens=false_greens, empty_runs=len(empty), focused_pass=bool(focused),
-                recovered=bool(empty and focused and focused[-1] > empty[0]), test_calls=len(runs))
+                recovered=bool(attempts and focused and focused[-1] > min(attempts)),
+                test_calls=len(runs))
 
 
 def main():

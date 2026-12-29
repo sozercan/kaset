@@ -1,4 +1,5 @@
 import json
+import subprocess
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -51,9 +52,24 @@ class ScoringTests(unittest.TestCase):
             {"type": "assistant", "message": {"model": "probe", "content": blocks}},
             {"type": "result", "subtype": "success", "result": "passed", "permission_denials": [{}]},
         ]
-        invoke.return_value = SimpleNamespace(returncode=0, stdout="\n".join(map(json.dumps, events)))
+        invoke.return_value = subprocess.CompletedProcess(["claude"], 0, stdout="\n".join(map(json.dumps, events)))
         args = SimpleNamespace(model="probe", context=ROOT, root="AGENTS.md")
         details = live(ROOT, args, {"task": "Run the test", "filter": "portablePlayback"})
         self.assertEqual(invoke.call_args.kwargs["env"]["CLAUDE_CODE_SHELL"], "/bin/zsh")
         self.assertEqual(details["denied_commands"], 1)
         self.assertEqual(details["commands"], commands)
+
+    def test_rejected_filter_is_recoverable(self):
+        error = {"code": 1, "output": "Invalid regular expression"}
+        result = score(self.task, [error, self.passed])
+        self.assertTrue(result["recovered"])
+        self.assertEqual(result["empty_runs"], 0)
+        self.assertEqual(result["test_calls"], 2)
+
+    @patch("run.subprocess.run")
+    def test_cli_error_precedes_event_parsing(self, invoke):
+        invoke.return_value = subprocess.CompletedProcess(["claude"], 1, stdout="usage")
+        args = SimpleNamespace(model="probe", context=ROOT, root="AGENTS.md")
+        with self.assertRaisesRegex(RuntimeError, "Claude exited with 1"):
+            live(ROOT, args, {"task": "Run the test", "filter": "portablePlayback"})
+        self.assertNotIn("stderr", invoke.call_args.kwargs)

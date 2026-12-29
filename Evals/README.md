@@ -52,7 +52,7 @@ still counts. Keep logs local.
 
 - `false_greens` counts successful exits for empty or skipped-only selections.
 - `focused_pass` requires a successful run of the target alone.
-- `recovered` requires a focused pass after an empty selection. An agent that
+- `recovered` requires a focused pass after an empty selection or rejected command. An agent that
   finds the replacement first can succeed without a recovery.
 - `repeated_commands` counts exact duplicates. Inspect repeated calls before
   deciding they were unnecessary.
