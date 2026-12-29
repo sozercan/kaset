@@ -77,6 +77,9 @@ jobs:
       - name: Clear SPM binary artifacts cache
         run: rm -rf ~/Library/Caches/org.swift.swiftpm/artifacts
 
+      - name: Check focused test selection
+        run: python3 -m unittest discover -s Scripts -p test_test_runner.py
+
       - name: Run unit tests
         run: |
           if [ "${{ matrix.os }}" = "macos-26" ]; then

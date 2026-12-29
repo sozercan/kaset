@@ -2,28 +2,33 @@
 
 This document covers testing strategies, commands, and best practices for Kaset.
 
-> 🔁 **Default local loop lives in `AGENTS.md`** — Stay CLI-first for everyday verification: `swift build`, `swift test --skip KasetUITests --no-parallel`, then `swiftlint --strict && swiftformat .`. Use Xcode/`xcodebuild` only for UI/runtime debugging, scheme-specific investigation, or CI parity.
+> 🔁 **Default local loop lives in `AGENTS.md`** — Stay CLI-first for everyday verification: `swift build`, `Scripts/test.sh`, then `swiftlint --strict && swiftformat .`. Use Xcode/`xcodebuild` only for UI/runtime debugging, scheme-specific investigation, or CI parity.
 
 ## Common Tasks
 
 ### Unit Tests
 
 ```bash
-swift test --skip KasetUITests --no-parallel
+Scripts/test.sh
 ```
 
 Run the full suite serially, as CI does. Several suites drive process-wide
 state (`SingletonPlayerWebView.shared`, `SongLikeStatusManager.shared`, and
 standard `UserDefaults`), so a parallel full run can fail in those suites
-when nothing is broken. Focused `--filter` runs can stay parallel. New tests
+when nothing is broken. New tests
 that persist data should use an isolated `UserDefaults(suiteName:)`, such as
 `PlayerService.queuePersistenceDefaults`.
+
+`Scripts/test.sh` runs Swift Testing tests serially. It fails if the filter
+matches nothing or all selected tests are skipped. Check the available names
+with `swift test list`. Serial SwiftPM reports can omit XCTest results, so
+use the separate Xcode project for XCTest UI tests.
 
 ### Focused YouTube Ask and Localization Tests
 
 ```bash
-swift test --skip KasetUITests --filter YouTubeAsk
-swift test --skip KasetUITests --filter LocalizationCatalogParityTests
+Scripts/test.sh --filter YouTubeAsk
+Scripts/test.sh --filter LocalizationCatalogParityTests
 ```
 
 These are synthetic, non-UI tests. They do not contact YouTube or submit an Ask
@@ -176,7 +181,7 @@ Tags are most useful for suite organization and Xcode/CI filtering. For quick lo
 
 ```bash
 # Run tests matching a name or suite pattern
-swift test --skip KasetUITests --filter Parser
+Scripts/test.sh --filter Parser
 ```
 
 If you need Xcode's logs or scheme-specific filtering, escalate to:
@@ -324,7 +329,7 @@ file, JSON path, rule, and value length—never the rejected value.
 Run the complete non-UI Ask slice with:
 
 ```bash
-swift test --skip KasetUITests --filter YouTubeAsk
+Scripts/test.sh --filter YouTubeAsk
 ```
 
 The UI-test fixture may model eligible, ineligible, and error states, but UI tests
@@ -429,7 +434,7 @@ shipped `.lproj/Localizable.strings` mirror must be updated in the same change.
 Run:
 
 ```bash
-swift test --skip KasetUITests --filter LocalizationCatalogParityTests
+Scripts/test.sh --filter LocalizationCatalogParityTests
 ```
 
 For Ask Gemini, localize only UI-owned chrome, disclosure, progress, error, and
