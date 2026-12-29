@@ -81,10 +81,10 @@ struct PlaylistPlaybackSupersessionTests {
         #expect(playerService.currentTrack?.videoId == playlistSong.videoId)
     }
 
-    @Test("Manual Next supersedes a pending playlist request")
-    func manualNextSupersedesPendingPlaylistRequest() async {
+    @Test("Manual Next and Previous supersede a pending playlist request", arguments: [(0, 1), (1, 0)])
+    func manualSkipSupersedesPendingPlaylistRequest(start: Int, target: Int) async {
         let gate = AsyncGate()
-        let playlist = TestFixtures.makePlaylist(id: "VL-pending-next", title: "Pending")
+        let playlist = TestFixtures.makePlaylist(id: "VL-pending-skip", title: "Pending")
         let requestedSong = TestFixtures.makeSong(id: "requested-song")
         let currentQueue = TestFixtures.makeSongs(count: 3)
         self.mockClient.getPlaylistGate = gate
@@ -94,7 +94,7 @@ struct PlaylistPlaybackSupersessionTests {
             duration: nil
         )
         let playerService = PlayerService()
-        await playerService.playQueue(currentQueue, startingAt: 0)
+        await playerService.playQueue(currentQueue, startingAt: start)
 
         let pendingTask = PlaylistPlaybackActions.playPlaylist(
             playlist,
@@ -103,44 +103,17 @@ struct PlaylistPlaybackSupersessionTests {
         )
         await self.waitUntilPlaylistRequestStarts(id: playlist.id)
 
-        await playerService.next()
+        if target > start {
+            await playerService.next()
+        } else {
+            await playerService.previous()
+        }
         await gate.open()
         await pendingTask.value
 
         #expect(playerService.queue.map(\.videoId) == currentQueue.map(\.videoId))
-        #expect(playerService.currentIndex == 1)
-        #expect(playerService.currentTrack?.videoId == currentQueue[1].videoId)
-    }
-
-    @Test("Manual Previous supersedes a pending playlist request")
-    func manualPreviousSupersedesPendingPlaylistRequest() async {
-        let gate = AsyncGate()
-        let playlist = TestFixtures.makePlaylist(id: "VL-pending-previous", title: "Pending")
-        let requestedSong = TestFixtures.makeSong(id: "requested-song")
-        let currentQueue = TestFixtures.makeSongs(count: 3)
-        self.mockClient.getPlaylistGate = gate
-        self.mockClient.playlistDetails[playlist.id] = PlaylistDetail(
-            playlist: playlist,
-            tracks: [requestedSong],
-            duration: nil
-        )
-        let playerService = PlayerService()
-        await playerService.playQueue(currentQueue, startingAt: 1)
-
-        let pendingTask = PlaylistPlaybackActions.playPlaylist(
-            playlist,
-            client: self.mockClient,
-            playerService: playerService
-        )
-        await self.waitUntilPlaylistRequestStarts(id: playlist.id)
-
-        await playerService.previous()
-        await gate.open()
-        await pendingTask.value
-
-        #expect(playerService.queue.map(\.videoId) == currentQueue.map(\.videoId))
-        #expect(playerService.currentIndex == 0)
-        #expect(playerService.currentTrack?.videoId == currentQueue[0].videoId)
+        #expect(playerService.currentIndex == target)
+        #expect(playerService.currentTrack?.videoId == currentQueue[target].videoId)
     }
 
     func awaitQueueCount(_ expectedCount: Int, in playerService: PlayerService) async {

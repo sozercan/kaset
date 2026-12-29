@@ -103,30 +103,6 @@ struct PendingPlaylistPlaybackTests {
         #expect(playerService.currentTrack?.videoId == replacement.videoId)
     }
 
-    @Test("Playlist continuations preserve authored duplicate songs")
-    func playlistContinuationsPreserveAuthoredDuplicates() async {
-        let playlist = TestFixtures.makePlaylist(id: "VL-duplicates", title: "Duplicates")
-        let first = Song(id: "repeat-1", title: "Repeat", artists: [], videoId: "repeat")
-        let duplicate = Song(id: "repeat-2", title: "Repeat Again", artists: [], videoId: "repeat")
-        self.mockClient.playlistDetails[playlist.id] = PlaylistDetail(
-            playlist: playlist,
-            tracks: [first],
-            duration: nil
-        )
-        self.mockClient.playlistContinuationTracks[playlist.id] = [[duplicate]]
-        let playerService = PlayerService()
-
-        PlaylistPlaybackActions.playPlaylist(
-            playlist,
-            client: self.mockClient,
-            playerService: playerService
-        )
-        await self.awaitQueueCount(2, in: playerService)
-
-        #expect(playerService.queue.map(\.videoId) == ["repeat", "repeat"])
-        #expect(playerService.queue.map(\.title) == ["Repeat", "Repeat Again"])
-    }
-
     func awaitQueueCount(_ expectedCount: Int, in playerService: PlayerService) async {
         let clock = ContinuousClock()
         let deadline = clock.now.advanced(by: .seconds(1))

@@ -18,7 +18,7 @@ struct PlaylistPlaybackActionsTests {
         let playlist = TestFixtures.makePlaylist(id: "VL-pages")
         let initial = TestFixtures.makeSong(id: "initial")
         let repeated = TestFixtures.makeSong(id: "repeat")
-        self.mockClient.playlistDetails[playlist.id] = PlaylistDetail(playlist: playlist, tracks: [initial])
+        self.mockClient.playlistDetails[playlist.id] = PlaylistDetail(playlist: playlist, tracks: [repeated, initial])
         self.mockClient.playlistContinuationTracks[playlist.id] = [[repeated]]
         self.mockClient.forcedPlaylistContinuationResponses = [
             PlaylistContinuationResponse(tracks: [repeated], continuationToken: "second"),
@@ -29,7 +29,7 @@ struct PlaylistPlaybackActionsTests {
         await PlaylistPlaybackActions.playPlaylist(playlist, client: self.mockClient, playerService: player).value
 
         #expect(self.mockClient.getPlaylistContinuationTokens == ["mock-playlist-continuation|VL-pages|0", "second"])
-        #expect(player.queue.map(\.videoId) == ["initial", "repeat", "repeat"])
+        #expect(player.queue.map(\.videoId) == ["repeat", "initial", "repeat", "repeat"])
         #expect(!player.queueLoader.isQueueLoading)
     }
 
@@ -119,35 +119,15 @@ struct PlaylistPlaybackActionsTests {
         #expect(songs.first?.audioTrackVideoId == "audio-playable")
     }
 
-    @Test("Remaining playlist tracks tolerate removal from the initially queued prefix")
-    func remainingTracksTolerateInitialRemoval() {
-        let initial = [
-            TestFixtures.makeSong(id: "a"),
-            TestFixtures.makeSong(id: "b"),
-        ]
-        let full = [
-            TestFixtures.makeSong(id: "b"),
-            TestFixtures.makeSong(id: "c"),
-            TestFixtures.makeSong(id: "d"),
-        ]
+    @Test("Remaining playlist tracks tolerate a removed prefix and keep authored duplicates", arguments: [
+        (["a", "b"], ["b", "c", "d"], ["c", "d"]),
+        (["duplicate"], ["duplicate", "duplicate", "tail"], ["duplicate", "tail"]),
+    ])
+    func remainingTracks(initial: [String], full: [String], expected: [String]) {
+        let songs = { (ids: [String]) in ids.map { TestFixtures.makeSong(id: $0) } }
+        let remaining = PlaylistPlaybackActions.remainingTracks(after: songs(initial), in: songs(full))
 
-        let remaining = PlaylistPlaybackActions.remainingTracks(after: initial, in: full)
-
-        #expect(remaining.map(\.videoId) == ["c", "d"])
-    }
-
-    @Test("Remaining playlist tracks preserve authored duplicates")
-    func remainingTracksPreserveDuplicates() {
-        let initial = [TestFixtures.makeSong(id: "duplicate")]
-        let full = [
-            TestFixtures.makeSong(id: "duplicate"),
-            TestFixtures.makeSong(id: "duplicate"),
-            TestFixtures.makeSong(id: "tail"),
-        ]
-
-        let remaining = PlaylistPlaybackActions.remainingTracks(after: initial, in: full)
-
-        #expect(remaining.map(\.videoId) == ["duplicate", "tail"])
+        #expect(remaining.map(\.videoId) == expected)
     }
 
     @Test("Remaining playlist tracks distinguish duplicate occurrences")
