@@ -4,8 +4,6 @@ import Foundation
 @MainActor
 @dynamicMemberLookup
 final class MockYTMusicClient: YTMusicClientProtocol {
-    typealias CreatePlaylistCall = MockPlaylistAPI.CreatePlaylistCall
-    typealias AddSongToPlaylistCall = MockPlaylistAPI.AddSongToPlaylistCall
     typealias RemoveSongFromPlaylistCall = MockPlaylistAPI.RemoveSongFromPlaylistCall
 
     let failure = MockFailure()
@@ -24,7 +22,7 @@ final class MockYTMusicClient: YTMusicClientProtocol {
         self.catalog = MockCatalogAPI(failure: self.failure)
         self.playback = MockPlaybackAPI(failure: self.failure)
         self.library = MockLibraryAPI(failure: self.failure, catalog: self.catalog)
-        self.playlists = MockPlaylistAPI(failure: self.failure, playback: self.playback, library: self.library)
+        self.playlists = MockPlaylistAPI(failure: self.failure, library: self.library)
         self.rating = MockRatingAPI(failure: self.failure)
     }
 
@@ -71,23 +69,6 @@ final class MockYTMusicClient: YTMusicClientProtocol {
 
     subscript<T>(dynamicMember keyPath: KeyPath<MockRatingAPI, T>) -> T {
         self.rating[keyPath: keyPath]
-    }
-
-    func reset() {
-        self.catalog.reset()
-        self.playback.reset()
-        self.library.reset()
-        self.playlists.reset()
-        self.rating.reset()
-        self.failure.error = nil
-    }
-
-    func resumeNextLibraryContentResponse() {
-        self.library.resumeNextLibraryContentResponse()
-    }
-
-    func resumeNextRemoveSongFromPlaylistResponse() {
-        self.playlists.resumeNextRemoveSongFromPlaylistResponse()
     }
 
     func sections(_ feed: MusicFeed, continuation: String?, forceRefresh: Bool) async throws -> Page<HomeSection> {
@@ -175,7 +156,7 @@ final class MockYTMusicClient: YTMusicClientProtocol {
     }
 
     func deletePlaylist(playlistId: String) async throws {
-        try await self.playlists.deletePlaylist(playlistId: playlistId)
+        try self.playlists.deletePlaylist(playlistId: playlistId)
     }
 
     func getAddToPlaylistOptions(videoId _: String) async throws -> AddToPlaylistMenu {
@@ -191,8 +172,9 @@ final class MockYTMusicClient: YTMusicClientProtocol {
         try await self.playlists.removeSongFromPlaylist(videoId: videoId, setVideoId: setVideoId, playlistId: playlistId)
     }
 
-    func createPlaylist(title: String, description: String?, privacyStatus: PlaylistPrivacyStatus, videoIds: [String]) async throws -> String {
-        try await self.playlists.createPlaylist(CreatePlaylistCall(title: title, description: description, privacyStatus: privacyStatus, videoIds: videoIds))
+    func createPlaylist(title _: String, description _: String?, privacyStatus _: PlaylistPrivacyStatus, videoIds _: [String]) async throws -> String {
+        try self.failure.check()
+        return "PLCREATED"
     }
 
     func subscribeToPodcast(showId: String) async throws {
@@ -228,12 +210,12 @@ final class MockYTMusicClient: YTMusicClientProtocol {
         try await self.playback.getRadioQueue(videoId: videoId)
     }
 
-    func getMixQueue(playlistId: String, startVideoId: String?) async throws -> RadioQueueResult {
-        try await self.playback.getMixQueue(playlistId: playlistId, startVideoId: startVideoId)
+    func getMixQueue(playlistId _: String, startVideoId _: String?) async throws -> RadioQueueResult {
+        try await self.playback.getMixQueue()
     }
 
-    func getMixQueueContinuation(continuationToken: String) async throws -> RadioQueueResult {
-        try await self.playback.getMixQueueContinuation(continuationToken: continuationToken)
+    func getMixQueueContinuation(continuationToken _: String) async throws -> RadioQueueResult {
+        try await self.playback.getMixQueueContinuation()
     }
 
     func fetchAccountsList(allowGuestMode _: Bool) async throws -> AccountsListResponse {

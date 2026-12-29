@@ -17,15 +17,12 @@ final class MockCatalogAPI {
     var moodCategoryResponse = HomeResponse.empty
     var moodCategoryResponses: [String: HomeResponse] = [:]
     var moodCategoryError: (any Error)?
-    var moodCategoryBrowseIds: [String] = []
     var moodCategoryParams: [String?] = []
     var podcastResponse = Page<PodcastSection>(items: [])
     var podcastContinuations: [String: Page<PodcastSection>] = [:]
-    var podcastSectionsCalls: [String?] = []
     var beforePodcastSectionsReturn: (@MainActor () async -> Void)?
     var searchResponse = SearchResponse.empty
     var searchResponses: [SearchFilter: SearchResponse] = [:]
-    var searchErrors: [SearchFilter: any Error] = [:]
     var beforeSearchReturn: (@Sendable (String, SearchFilter) async -> Void)?
     var searchQueries: [String] = []
     var searchFilters: [SearchFilter] = []
@@ -71,8 +68,7 @@ final class MockCatalogAPI {
         self.sectionsCalls.append(call)
         await self.beforeSectionsReturn?(call)
         try self.failure.check()
-        if case let .moodCategory(browseId, params) = feed {
-            self.moodCategoryBrowseIds.append(browseId)
+        if case let .moodCategory(_, params) = feed {
             self.moodCategoryParams.append(params)
             if let error = self.moodCategoryError {
                 throw error
@@ -86,7 +82,6 @@ final class MockCatalogAPI {
     }
 
     func podcastSections(continuation: String?) async throws -> Page<PodcastSection> {
-        self.podcastSectionsCalls.append(continuation)
         await self.beforePodcastSectionsReturn?()
         try self.failure.check()
         guard let continuation else { return self.podcastResponse }
@@ -97,9 +92,6 @@ final class MockCatalogAPI {
         self.searchQueries.append(query)
         await self.beforeSearchReturn?(query, filter)
         defer { self.searchFilters.append(filter) }
-        if let error = self.searchErrors[filter] {
-            throw error
-        }
         try self.failure.check()
         let response = self.searchResponses[filter] ?? self.searchResponse
         guard filter != .all else { return response }
@@ -132,23 +124,5 @@ final class MockCatalogAPI {
         self.getArtistSongsBrowseIds.append(browseId)
         try self.failure.check()
         return self.artistSongs[browseId] ?? []
-    }
-
-    func reset() {
-        self.sectionsCalls = []
-        self.beforeSectionsReturn = nil
-        self.moodCategoryBrowseIds = []
-        self.moodCategoryParams = []
-        self.podcastSectionsCalls = []
-        self.beforePodcastSectionsReturn = nil
-        self.searchQueries = []
-        self.searchFilters = []
-        self.beforeSearchReturn = nil
-        self.beforeSearchContinuationReturn = nil
-        self.getSearchContinuationTokens = []
-        self.getSearchSuggestionsQueries = []
-        self.getArtistIds = []
-        self.getArtistSongsBrowseIds = []
-        self.resetSessionStateForAccountSwitchCallCount = 0
     }
 }

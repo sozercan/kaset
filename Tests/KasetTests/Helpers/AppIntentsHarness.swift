@@ -5,7 +5,6 @@ import Foundation
 enum AppIntentsHarness {
     final class Environment {
         var isAuthInitializing = false
-        var isSignedIn = false
         var isMusicEnabled = true
         var acceptsTransport = true
         var transportPayloads: [RemoteMusicCommandPayload] = []
@@ -24,7 +23,6 @@ enum AppIntentsHarness {
         bridge.startupTimeout = .milliseconds(30)
         bridge.configure(playerService: playerService, client: client, environment: AppIntentsBridge.Environment(
             isAuthInitializing: { environment.isAuthInitializing },
-            hasPersonalAccount: { environment.isSignedIn },
             isMusicEnabled: { environment.isMusicEnabled },
             transport: { payload in
                 environment.transportPayloads.append(payload)
