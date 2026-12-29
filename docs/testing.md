@@ -15,14 +15,14 @@ Scripts/test.sh
 Run the full suite serially, as CI does. Several suites drive process-wide
 state (`SingletonPlayerWebView.shared`, `SongLikeStatusManager.shared`, and
 standard `UserDefaults`), so a parallel full run can fail in those suites
-when nothing is broken. New tests
-that persist data should use an isolated `UserDefaults(suiteName:)`, such as
+when nothing is broken. New tests that persist data should use an isolated
+`UserDefaults(suiteName:)`, such as
 `PlayerService.queuePersistenceDefaults`.
 
-`Scripts/test.sh` runs Swift Testing tests serially. It fails if the filter
+`Scripts/test.sh` runs only Swift Testing suites. It fails if the filter
 matches nothing or all selected tests are skipped. Check the available names
-with `swift test list`. Serial SwiftPM reports can omit XCTest results, so
-use the separate Xcode project for XCTest UI tests.
+with `swift test list`. XCTest discovery is disabled to avoid a crash on
+macOS 15. Run UI tests through the separate Xcode project.
 
 ### Focused YouTube Ask and Localization Tests
 

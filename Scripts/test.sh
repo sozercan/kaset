@@ -9,7 +9,7 @@ fi
 
 results="$(mktemp -d "${TMPDIR:-/tmp}/kaset-tests.XXXXXXXX")"
 trap 'rm -rf "$results"' EXIT
-swift test --skip KasetUITests --no-parallel --xunit-output "$results/tests.xml" "$@"
+swift test --disable-xctest --no-parallel --xunit-output "$results/tests.xml" "$@"
 
 python3 - "$results" <<'PY'
 from pathlib import Path
