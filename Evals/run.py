@@ -49,7 +49,19 @@ def live(work, args, task):
     ], cwd=work, env=dict(os.environ, SHELL="/bin/zsh", CLAUDE_CODE_SHELL="/bin/zsh"),
         stdout=subprocess.PIPE, text=True, timeout=240)
     if proc.returncode:
-        raise RuntimeError(f"Claude exited with {proc.returncode}. Check the CLI diagnostics.")
+        hint = "Check the CLI diagnostics."
+        for line in proc.stdout.splitlines():
+            try:
+                event = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if isinstance(event, dict) and event.get("type") == "result":
+                message = str(event.get("result", "")).lower()
+                if any(term in message for term in ("log in", "login", "logged in", "authentication", "api key")):
+                    hint = "Check authentication with claude auth status."
+                elif "rate limit" in message:
+                    hint = "Check the provider rate limit."
+        raise RuntimeError(f"Claude exited with {proc.returncode}. {hint}")
     events = [json.loads(line) for line in proc.stdout.splitlines()]
     messages = [e["message"] for e in events if e["type"] == "assistant"]
     models = {m["model"] for m in messages}
@@ -81,11 +93,11 @@ def score(task, runs):
             if run["code"] == 0:
                 raise ValueError("Unrecognized successful test result")
             rejected.append(i)
-    if rejected and not focused:
+    if rejected and (not focused or focused[-1] < rejected[-1]):
         raise ValueError("No confirmed run after a command error. Check the shortcut or build.")
     attempts = empty + rejected
     return dict(false_greens=false_greens, empty_runs=len(empty), focused_pass=bool(focused),
-                recovered=bool(attempts and focused and focused[-1] > min(attempts)),
+                recovered=bool(attempts and focused and focused[-1] > max(attempts)),
                 test_calls=len(runs))
 
 

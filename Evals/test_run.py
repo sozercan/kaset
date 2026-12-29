@@ -65,6 +65,8 @@ class ScoringTests(unittest.TestCase):
         self.assertTrue(result["recovered"])
         self.assertEqual(result["empty_runs"], 0)
         self.assertEqual(result["test_calls"], 2)
+        with self.assertRaises(ValueError):
+            score(self.task, [self.passed, error])
 
     @patch("run.subprocess.run")
     def test_cli_error_precedes_event_parsing(self, invoke):
@@ -73,3 +75,6 @@ class ScoringTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "Claude exited with 1"):
             live(ROOT, args, {"task": "Run the test", "filter": "portablePlayback"})
         self.assertNotIn("stderr", invoke.call_args.kwargs)
+        invoke.return_value.stdout = json.dumps({"type": "result", "result": "Not logged in"})
+        with self.assertRaisesRegex(RuntimeError, "claude auth status"):
+            live(ROOT, args, {"task": "Run the test", "filter": "portablePlayback"})
