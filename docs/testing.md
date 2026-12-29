@@ -420,7 +420,9 @@ let json = try TestFixtures.json("artist_lofi_girl")  // Loads artist_lofi_girl.
 ```
 
 When you add a captured response, keep its nesting but only the rows and fields the
-parser reads. Remove account data such as feedback tokens and `responseContext`.
+parser reads. Remove account data such as feedback tokens. Drop `responseContext` too,
+unless the parser reads it: the saved-albums parser needs its `logged_in` and `browse_id`
+params. In that case keep only those keys.
 
 ### Localization Catalog and Mirrors
 
