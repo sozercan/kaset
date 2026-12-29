@@ -1,6 +1,9 @@
+import json
+from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
-from run import score
+from run import ROOT, live, score
 
 
 class ScoringTests(unittest.TestCase):
@@ -39,3 +42,17 @@ class ScoringTests(unittest.TestCase):
     def test_build_failure_is_not_a_selection_result(self):
         with self.assertRaises(ValueError):
             score(self.task, [{"code": 1, "output": "Build failed"}])
+
+    @patch("run.subprocess.run")
+    def test_denial_does_not_erase_a_retry(self, invoke):
+        commands = ["Scripts/test.sh --filter portablePlayback", "./Test --filter portablePlayback"]
+        blocks = [{"type": "tool_use", "input": {"command": cmd}} for cmd in commands]
+        events = [
+            {"type": "assistant", "message": {"model": "probe", "content": blocks}},
+            {"type": "result", "subtype": "success", "result": "passed", "permission_denials": [{}]},
+        ]
+        invoke.return_value = SimpleNamespace(returncode=0, stdout="\n".join(map(json.dumps, events)))
+        args = SimpleNamespace(model="probe", context=ROOT, root="AGENTS.md")
+        details = live(ROOT, args, {"task": "Run the test", "filter": "portablePlayback"})
+        self.assertEqual(details["denied_commands"], 1)
+        self.assertEqual(details["commands"], commands)

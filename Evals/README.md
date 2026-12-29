@@ -44,7 +44,9 @@ project's `Scripts/test.sh` into the fixture when selected.
 
 Each JSON line contains one task, the shortcut invocations with raw output and
 exit codes, and the measurements. Live trials also record the reported model,
-CLI version, effort, request, shell commands and final answer. Keep logs local.
+CLI version, effort, request, shell commands, number of permission denials
+and final answer. Denied commands stay in the trial so a later recovery
+still counts. Keep logs local.
 
 - `false_greens` counts successful exits for empty or skipped-only selections.
 - `focused_pass` requires a successful run of the target alone.

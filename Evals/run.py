@@ -52,12 +52,11 @@ def live(work, args, task):
     models = {m["model"] for m in messages}
     if proc.returncode or not events or events[-1].get("subtype") != "success" or models != {args.model}:
         raise RuntimeError(f"Invalid provider run, exit {proc.returncode}, models {models}")
-    if events[-1].get("permission_denials"):
-        raise RuntimeError("Shell permission denied. Discard this trial.")
     blocks = [b for m in messages for b in m["content"] if b["type"] == "tool_use"]
     commands = [b["input"]["command"] for b in blocks]
     return dict(model=models.pop(), effort="high", request=request, reply=events[-1]["result"],
                 version=events[0].get("claude_code_version"), shell_calls=len(blocks),
+                denied_commands=len(events[-1].get("permission_denials", [])),
                 commands=commands, repeated_commands=len(commands) - len(set(commands)))
 
 
