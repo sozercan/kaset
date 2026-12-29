@@ -75,6 +75,6 @@ class ScoringTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "Claude exited with 1"):
             live(ROOT, args, {"task": "Run the test", "filter": "portablePlayback"})
         self.assertNotIn("stderr", invoke.call_args.kwargs)
-        invoke.return_value.stdout = json.dumps({"type": "result", "result": "Not logged in"})
+        invoke.return_value.stdout = json.dumps({"type": "result", "result": "Failed to authenticate: OAuth session expired"})
         with self.assertRaisesRegex(RuntimeError, "claude auth status"):
             live(ROOT, args, {"task": "Run the test", "filter": "portablePlayback"})

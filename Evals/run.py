@@ -49,19 +49,7 @@ def live(work, args, task):
     ], cwd=work, env=dict(os.environ, SHELL="/bin/zsh", CLAUDE_CODE_SHELL="/bin/zsh"),
         stdout=subprocess.PIPE, text=True, timeout=240)
     if proc.returncode:
-        hint = "Check the CLI diagnostics."
-        for line in proc.stdout.splitlines():
-            try:
-                event = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-            if isinstance(event, dict) and event.get("type") == "result":
-                message = str(event.get("result", "")).lower()
-                if any(term in message for term in ("log in", "login", "logged in", "authentication", "api key")):
-                    hint = "Check authentication with claude auth status."
-                elif "rate limit" in message:
-                    hint = "Check the provider rate limit."
-        raise RuntimeError(f"Claude exited with {proc.returncode}. {hint}")
+        raise RuntimeError(f"Claude exited with {proc.returncode}. Check CLI diagnostics and claude auth status.")
     events = [json.loads(line) for line in proc.stdout.splitlines()]
     messages = [e["message"] for e in events if e["type"] == "assistant"]
     models = {m["model"] for m in messages}
