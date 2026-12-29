@@ -4,25 +4,23 @@ import Testing
 
 @Suite(.tags(.parser))
 struct PodcastParserTests {
-    private static func text(_ value: String) -> JSON {
-        ["runs": [["text": .string(value)]]]
-    }
+    private typealias Make = InnerTubeFixtures
 
     private static func show(_ id: String) -> JSON {
         ["musicTwoRowItemRenderer": [
-            "title": self.text("Show \(id)"),
-            "subtitle": self.text("Host"),
+            "title": Make.runs("Show \(id)"),
+            "subtitle": Make.runs("Host"),
             "navigationEndpoint": ["browseEndpoint": ["browseId": .string(id)]],
         ]]
     }
 
     private static func episode(_ videoId: String, extra: [String: JSON] = [:]) -> JSON {
         var renderer: [String: JSON] = [
-            "title": Self.text("Episode \(videoId)"),
+            "title": Make.runs("Episode \(videoId)"),
             "subtitle": ["runs": [["text": "Show", "navigationEndpoint": ["browseEndpoint": ["browseId": "MPSPPLshow"]]]]],
             "onTap": ["watchEndpoint": ["videoId": .string(videoId)]],
-            "durationText": Self.text("42 min"),
-            "publishedTimeText": Self.text("Jul 18, 2026"),
+            "durationText": Make.runs("42 min"),
+            "publishedTimeText": Make.runs("Jul 18, 2026"),
         ]
         renderer.merge(extra) { $1 }
         return ["musicMultiRowListItemRenderer": .object(renderer)]
@@ -37,10 +35,10 @@ struct PodcastParserTests {
     @Test("Discovery pages parse carousels and shelves, and continuations expose the next token")
     func discovery() {
         let carousel: JSON = ["musicCarouselShelfRenderer": [
-            "header": ["musicCarouselShelfBasicHeaderRenderer": ["title": Self.text("Popular shows")]],
+            "header": ["musicCarouselShelfBasicHeaderRenderer": ["title": Make.runs("Popular shows")]],
             "contents": [Self.show("MPSPPLa"), Self.show("MPSPPLb")],
         ]]
-        let episodes: JSON = ["musicShelfRenderer": ["title": Self.text("Episodes"), "contents": [Self.episode("e1")]]]
+        let episodes: JSON = ["musicShelfRenderer": ["title": Make.runs("Episodes"), "contents": [Self.episode("e1")]]]
         let list: JSON = ["contents": [carousel, episodes, ["musicShelfRenderer": [:]]], "continuations": [["nextContinuationData": ["continuation": "more"]]]]
         let browse: JSON = ["contents": ["singleColumnBrowseResultsRenderer": ["tabs": [["tabRenderer": ["content": ["sectionListRenderer": list]]]]]]]
 
@@ -58,13 +56,13 @@ struct PodcastParserTests {
     @Test("Show detail merges headers, episodes, subscription state and continuation")
     func showDetail() {
         let detailHeader: JSON = ["musicDetailHeaderRenderer": [
-            "title": Self.text("Fallback Title"),
+            "title": Make.runs("Fallback Title"),
             "thumbnail": ["musicThumbnailRenderer": ["thumbnail": ["thumbnails": [["url": "https://example.com/show.jpg"]]]]],
         ]]
         let responsive: JSON = ["musicResponsiveHeaderRenderer": [
-            "title": Self.text("Show Title"),
-            "subtitle": Self.text("Show Author"),
-            "description": Self.text("About the show"),
+            "title": Make.runs("Show Title"),
+            "subtitle": Make.runs("Show Author"),
+            "description": Make.runs("About the show"),
             "buttons": [["toggleButtonRenderer": ["isToggled": true]]],
         ]]
         let data: JSON = ["header": detailHeader, "contents": ["twoColumnBrowseResultsRenderer": [
@@ -108,8 +106,8 @@ struct PodcastParserTests {
         #expect(!partial.isPlayed)
         #expect(try parsed(["playbackProgress": ["playbackProgressPercentage": 97]]).isPlayed)
         #expect(try parsed(["playbackState": "PLAYBACK_STATE_PLAYED"]).isPlayed)
-        #expect(try parsed(["playedText": Self.text("Oynatıldı")]).isPlayed)
-        let template = Self.text("Played")
+        #expect(try parsed(["playedText": Make.runs("Oynatıldı")]).isPlayed)
+        let template = Make.runs("Played")
         let unplayed: [[String: JSON]] = [
             ["playbackProgress": ["musicPlaybackProgressRenderer": ["playbackProgressPercentage": 0, "playedText": template]]],
             ["playbackProgress": ["musicPlaybackProgressRenderer": ["playbackProgressPercentage": 0]], "playedText": template],

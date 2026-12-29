@@ -263,21 +263,7 @@ struct SearchAllFilterTests {
             .featuredPlaylists: playlistsResponse,
             .communityPlaylists: playlistsResponse,
             .podcasts: SearchResponse(items: [.podcastShow(TestFixtures.makePodcastShow())]),
-            .episodes: SearchResponse(items: [.podcastEpisode(Self.aggregateEpisode)]),
+            .episodes: SearchResponse(items: [.podcastEpisode(TestFixtures.makePodcastEpisode())]),
         ]
     }
-
-    static let aggregateEpisode = PodcastEpisode(
-        id: "episode",
-        title: "Episode",
-        showTitle: "Show",
-        showBrowseId: "MPSPPshow",
-        description: nil,
-        thumbnailURL: nil,
-        publishedDate: nil,
-        duration: nil,
-        durationSeconds: nil,
-        playbackProgress: 0,
-        isPlayed: false
-    )
 }

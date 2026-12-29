@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import YouTubeAskCore
 
-@Suite("YouTubeAsk fixture and source safety")
+@Suite("YouTubeAsk fixture safety")
 struct YouTubeAskFixtureSafetyTests {
     @Test("Every checked-in Ask fixture is placeholder-only and structurally safe")
     func fixturesAreSafe() throws {
@@ -55,31 +55,6 @@ struct YouTubeAskFixtureSafetyTests {
         #expect(violations.contains { $0.rule == "sensitive-key" })
         #expect(violations.contains { $0.rule == "opaque-placeholder-required" })
         #expect(violations.contains { $0.rule == "email-address" })
-    }
-
-    @Test("YouTubeAskCore source imports Foundation only")
-    func coreImportsFoundationOnly() throws {
-        let repositoryRoot = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-        let sourceDirectory = repositoryRoot
-            .appendingPathComponent("Sources", isDirectory: true)
-            .appendingPathComponent("YouTubeAskCore", isDirectory: true)
-        let files = try FileManager.default.contentsOfDirectory(
-            at: sourceDirectory,
-            includingPropertiesForKeys: nil
-        ).filter { $0.pathExtension == "swift" }
-        #expect(!files.isEmpty)
-
-        for file in files {
-            let source = try String(contentsOf: file, encoding: .utf8)
-            let imports = source
-                .split(whereSeparator: \.isNewline)
-                .map { $0.trimmingCharacters(in: .whitespaces) }
-                .filter { $0.hasPrefix("import ") }
-            #expect(imports == ["import Foundation"])
-        }
     }
 
     private struct Violation {

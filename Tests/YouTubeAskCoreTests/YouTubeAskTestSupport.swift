@@ -43,17 +43,6 @@ extension YouTubeAskJSONValue: ExpressibleByDictionaryLiteral, ExpressibleByArra
         self = .bool(value)
     }
 
-    var allKeys: Set<String> {
-        switch self {
-        case let .object(object):
-            object.values.reduce(into: Set(object.keys)) { $0.formUnion($1.allKeys) }
-        case let .array(array):
-            array.reduce(into: []) { $0.formUnion($1.allKeys) }
-        default:
-            []
-        }
-    }
-
     func encoded() throws -> Data {
         try JSONSerialization.data(withJSONObject: self.foundationValue, options: [.fragmentsAllowed])
     }

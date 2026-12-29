@@ -69,9 +69,7 @@ Tests/
 │   ├── SwiftTestingHelpers/
 │   │   └── Tags.swift               # Custom test tags (.api, .parser, etc.)
 │   ├── Fixtures/
-│   │   ├── home_response.json       # Sample API responses
-│   │   ├── search_response.json
-│   │   ├── playlist_detail.json
+│   │   ├── artist_lofi_girl.json    # Captured responses, trimmed to the rows a test reads
 │   │   └── YouTube/                 # Sanitized regular YouTube fixtures
 │   ├── YouTubeAskClientTests.swift
 │   ├── YouTubeAskViewModelTests.swift
@@ -170,7 +168,7 @@ Apply tags to categorize tests for filtering:
 @Suite("HomeViewModel", .tags(.viewModel), .timeLimit(.minutes(1)))
 ```
 
-Available tags: `.api`, `.parser`, `.viewModel`, `.service`, `.model`, `.slow`, `.integration`
+Available tags: `.api`, `.parser`, `.viewModel`, `.service`, `.model`
 
 Tags are most useful for suite organization and Xcode/CI filtering. For quick local iteration, prefer a name-based filter:
 
@@ -406,7 +404,7 @@ For lower-level network testing:
 ```swift
 // Tests/KasetTests/Helpers/MockURLProtocol.swift
 MockURLProtocol.requestHandler = { request in
-    let data = TestFixtures.loadJSON("home_response")
+    let data = try TestFixtures.json("artist_lofi_girl").data()
     let response = HTTPURLResponse(url: request.url!, statusCode: 200, ...)
     return (response, data)
 }
@@ -418,9 +416,11 @@ Load JSON fixtures from the `Fixtures/` directory:
 
 ```swift
 // Tests/KasetTests/Helpers/TestFixtures.swift
-let data = TestFixtures.loadJSON("home_response")  // Loads home_response.json
-let dict = TestFixtures.loadJSONDict("search_response")
+let json = try TestFixtures.json("artist_lofi_girl")  // Loads artist_lofi_girl.json
 ```
+
+When you add a captured response, keep its nesting but only the rows and fields the
+parser reads. Remove account data such as feedback tokens and `responseContext`.
 
 ### Localization Catalog and Mirrors
 

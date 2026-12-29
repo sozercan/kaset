@@ -6,25 +6,8 @@ import Testing
 struct PlaylistAuthorParsingTests {
     @Test("Extracts a linked creator from structured runs")
     func extractsLinkedCreator() {
-        let linkedRuns: [JSON] = [
-            ["text": "Playlist"],
-            ["text": " • "],
-            [
-                "text": "DJ Nova",
-                "navigationEndpoint": [
-                    "browseEndpoint": [
-                        "browseId": "UCcreator123",
-                        "browseEndpointContextSupportedConfigs": [
-                            "browseEndpointContextMusicConfig": [
-                                "pageType": "MUSIC_PAGE_TYPE_USER_CHANNEL",
-                            ],
-                        ],
-                    ],
-                ],
-            ],
-            ["text": " • "],
-            ["text": "42 şarkı"],
-        ]
+        let creator = InnerTubeFixtures.browseRun("DJ Nova", id: "UCcreator123", pageType: "MUSIC_PAGE_TYPE_USER_CHANNEL")
+        let linkedRuns: [JSON] = [["text": "Playlist"], ["text": " • "], creator, ["text": " • "], ["text": "42 şarkı"]]
 
         let linked = MusicItemParser.playlistAuthor(runs: linkedRuns)
         #expect(linked?.name == "DJ Nova")
@@ -43,13 +26,9 @@ struct PlaylistAuthorParsingTests {
         #expect(Self.author("Lista de reproducción", " • ", "1\u{202F}234 canciones") == nil)
     }
 
-    @Test("Handles embedded separators, localized CJK playlist labels, and artist carousel playlists")
-    func handlesEmbeddedSeparatorsAndLocalizedLabels() {
-        #expect(Self.author("Playlist · Kaset Curated · 120 canciones")?.name == "Kaset Curated")
-    }
-
     @Test("Normalizes mixed run boundaries while preserving creator punctuation")
     func normalizesMixedRunBoundaries() {
+        #expect(Self.author("Playlist · Kaset Curated · 120 canciones")?.name == "Kaset Curated")
         #expect(Self.author("Playlist", " • ", "Kaset Curated · 120 canciones")?.name == "Kaset Curated")
         #expect(Self.author("Playlist · Kaset Curated", " • ", "120 canciones")?.name == "Kaset Curated")
         #expect(Self.author("Playlist · DJ · Nova", " • ", "120 canciones")?.name == "DJ · Nova")
@@ -77,7 +56,13 @@ struct PlaylistAuthorParsingTests {
 
     @Test("Artist carousel playlists with count-only subtitles have no author")
     func artistCarouselPlaylistsDropCountOnlyAuthors() throws {
-        let detail = ArtistParser.parseArtistDetail(Self.artistResponse, artistId: "UCartist1")
+        let item: JSON = ["musicTwoRowItemRenderer": [
+            "title": InnerTubeFixtures.runs("Japanese Mix"),
+            "subtitle": InnerTubeFixtures.runs("Playlist", " • ", "25 曲"),
+            "navigationEndpoint": ["browseEndpoint": ["browseId": "VLPLartistcarousel1"]],
+        ]]
+        let page = InnerTubeFixtures.browsePage(sections: [InnerTubeFixtures.carousel("Featured on", [item])])
+        let detail = ArtistParser.parseArtistDetail(page, artistId: "UCartist1")
         let playlist = try #require(
             detail.orderedSections.flatMap { section -> [Playlist] in
                 if case let .playlists(playlists) = section.content {
@@ -92,48 +77,4 @@ struct PlaylistAuthorParsingTests {
     private static func author(_ texts: String...) -> Artist? {
         MusicItemParser.playlistAuthor(runs: texts.map { ["text": .string($0)] })
     }
-
-    private static let artistResponse: JSON = [
-        "header": [
-            "musicImmersiveHeaderRenderer": [
-                "title": ["runs": [["text": "Sample Artist"]]],
-            ],
-        ],
-        "contents": [
-            "singleColumnBrowseResultsRenderer": [
-                "tabs": [[
-                    "tabRenderer": [
-                        "content": [
-                            "sectionListRenderer": [
-                                "contents": [[
-                                    "musicCarouselShelfRenderer": [
-                                        "header": [
-                                            "musicCarouselShelfBasicHeaderRenderer": [
-                                                "title": ["runs": [["text": "Featured on"]]],
-                                            ],
-                                        ],
-                                        "contents": [[
-                                            "musicTwoRowItemRenderer": [
-                                                "title": ["runs": [["text": "Japanese Mix"]]],
-                                                "subtitle": ["runs": [
-                                                    ["text": "Playlist"],
-                                                    ["text": " • "],
-                                                    ["text": "25 曲"],
-                                                ]],
-                                                "navigationEndpoint": [
-                                                    "browseEndpoint": [
-                                                        "browseId": "VLPLartistcarousel1",
-                                                    ],
-                                                ],
-                                            ],
-                                        ]],
-                                    ],
-                                ]],
-                            ],
-                        ],
-                    ],
-                ]],
-            ],
-        ],
-    ]
 }

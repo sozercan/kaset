@@ -1,4 +1,3 @@
-import Foundation
 import Testing
 @testable import YouTubeAskCore
 
@@ -6,7 +5,16 @@ import Testing
 struct YouTubeAskWatchFooterCommandTests {
     @Test("Extracts the live footer chat-input command from an eligible watch panel")
     func watchPanelFooterChatInputCommand() throws {
-        let envelope = try YouTubeAskWireDecoder.decode(Data(Self.footerPanelJSON.utf8))
+        let chips = YouTubeAskParserFixtures.chipItem([
+            ["text": ["simpleText": "Summarize the video"], "continuation": "fixture-summary-chip"],
+            ["text": ["simpleText": "Recommend related content"], "continuation": "fixture-related-chip"],
+        ])
+        let command = YouTubeAskParserFixtures.freeTextCommand(
+            continuation: "fixture-footer-free-text", clickTrackingParams: "fixture-footer-click"
+        )
+        let envelope = try YouTubeAskParserFixtures.envelope(["engagementPanels": [["engagementPanelSectionListRenderer": [
+            "panelIdentifier": "PAyouchat", "content": chips, "footer": ["chatInputViewModel": ["sendUserQueryCommand": command]],
+        ]]]])
 
         let parsedBootstrap = try YouTubeAskParser.parseBootstrap(from: envelope)
         let bootstrap = try #require(parsedBootstrap)
@@ -19,45 +27,4 @@ struct YouTubeAskWatchFooterCommandTests {
         #expect(bootstrap.freeTextCommand?.continuation == "fixture-footer-free-text")
         #expect(bootstrap.freeTextCommand?.clickTrackingParams == "fixture-footer-click")
     }
-
-    private static let footerPanelJSON = #"""
-    {
-      "engagementPanels": [
-        {
-          "engagementPanelSectionListRenderer": {
-            "panelIdentifier": "PAyouchat",
-            "content": {
-              "youChatItemViewModel": {
-                "chipsData": {
-                  "chipData": [
-                    {
-                      "text": {"simpleText": "Summarize the video"},
-                      "continuation": "fixture-summary-chip"
-                    },
-                    {
-                      "text": {"simpleText": "Recommend related content"},
-                      "continuation": "fixture-related-chip"
-                    }
-                  ]
-                }
-              }
-            },
-            "footer": {
-              "chatInputViewModel": {
-                "sendUserQueryCommand": {
-                  "innertubeCommand": {
-                    "clickTrackingParams": "fixture-footer-click",
-                    "continuationCommand": {
-                      "request": "CONTINUATION_REQUEST_TYPE_GET_PANEL",
-                      "token": "fixture-footer-free-text"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      ]
-    }
-    """#
 }

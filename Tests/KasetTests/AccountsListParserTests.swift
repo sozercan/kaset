@@ -63,7 +63,7 @@ struct AccountsListParserTests {
     }
 
     private static func response(email: String?, items: [JSON]) -> JSON {
-        let header: JSON = email.map { ["googleAccountHeaderRenderer": ["email": Self.runs($0)]] } ?? [:]
+        let header: JSON = email.map { ["googleAccountHeaderRenderer": ["email": InnerTubeFixtures.runs($0)]] } ?? [:]
         let section: JSON = ["accountSectionListRenderer": [
             "header": header,
             "contents": [["accountItemSectionRenderer": ["contents": .array(items)]]],
@@ -87,16 +87,12 @@ struct AccountsListParserTests {
             tokens.append(["accountSigninToken": ["signinUrl": .string(signinURL)]])
         }
         var item: [String: JSON] = [
-            "accountName": Self.runs(name),
+            "accountName": InnerTubeFixtures.runs(name),
             "isSelected": .bool(selected),
             "serviceEndpoint": ["selectActiveIdentityEndpoint": ["supportedTokens": .array(tokens)]],
         ]
-        item["channelHandle"] = handle.map(Self.runs)
+        item["channelHandle"] = handle.map { InnerTubeFixtures.runs($0) }
         item["accountPhoto"] = thumbnail.map { ["thumbnails": [["url": .string($0)]]] }
         return ["accountItem": .object(item)]
-    }
-
-    private static func runs(_ text: String) -> JSON {
-        ["runs": [["text": .string(text)]]]
     }
 }

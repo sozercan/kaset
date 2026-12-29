@@ -16,19 +16,7 @@ struct SearchResponseTests {
     private static let url = URL(string: "https://example.com/thumb.jpg")
     private static let artists = [Artist(id: "a1", name: "Artist A"), Artist(id: "a2", name: "Artist B")]
 
-    private static let episode = PodcastEpisode(
-        id: "episode",
-        title: "Episode",
-        showTitle: "Show",
-        showBrowseId: "MPSPPshow",
-        description: nil,
-        thumbnailURL: nil,
-        publishedDate: "Jul 19, 2026",
-        duration: nil,
-        durationSeconds: nil,
-        playbackProgress: 0,
-        isPlayed: false
-    )
+    private static let episode = TestFixtures.makePodcastEpisode(showTitle: "Show", publishedDate: "Jul 19, 2026")
 
     @Test("Each result kind exposes its id, title, subtitle, thumbnail, type, and playable video")
     func resultMetadata() {

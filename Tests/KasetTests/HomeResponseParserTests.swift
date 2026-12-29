@@ -4,30 +4,30 @@ import Testing
 
 @Suite(.tags(.parser))
 struct HomeResponseParserTests {
-    private static func text(_ value: String) -> JSON {
-        ["runs": [["text": .string(value)]]]
-    }
-
-    private static func carousel(_ title: String, _ items: [JSON]) -> JSON {
-        ["musicCarouselShelfRenderer": [
-            "header": ["musicCarouselShelfBasicHeaderRenderer": ["title": self.text(title)]],
-            "contents": .array(items),
-        ]]
-    }
+    private typealias Make = InnerTubeFixtures
 
     private static func button(_ title: String, browseId: String, params: String? = nil) -> JSON {
         var endpoint: [String: JSON] = ["browseId": .string(browseId)]
         endpoint["params"] = params.map(JSON.string)
         return ["musicNavigationButtonRenderer": [
-            "buttonText": Self.text(title),
+            "buttonText": Make.runs(title),
             "clickCommand": ["browseEndpoint": .object(endpoint)],
             "solid": ["leftStripeColor": 4_294_901_760],
         ]]
     }
 
-    @Test("Browse fixture parses shelves of songs and albums in order")
-    func browseFixture() throws {
-        let page = try HomeResponseParser.parse(TestFixtures.json("home_response"))
+    @Test("Browse pages parse shelves of songs and albums in order")
+    func browseShelves() {
+        let artist: JSON = ["text": "Rick Astley", "navigationEndpoint": ["browseEndpoint": ["browseId": "UCuAXFkgsw1L7xaCfnd5JJOw"]]]
+        let songRow = Make.row("dQw4w9WgXcQ", "Never Gonna Give You Up", columns: [["runs": [artist]]])
+        let albumItem: JSON = ["musicTwoRowItemRenderer": [
+            "title": Make.runs("Test Album"),
+            "subtitle": Make.runs("Test Artist", " • ", "2024"),
+            "navigationEndpoint": Make.browseRun("", id: "MPREb_test123", pageType: "MUSIC_PAGE_TYPE_ALBUM")["navigationEndpoint"],
+        ]]
+        let page = HomeResponseParser.parse(Make.browsePage(sections: [
+            Make.carousel("Quick picks", [songRow]), Make.carousel("Recommended albums", [albumItem]),
+        ]))
 
         #expect(page.items.map(\.title) == ["Quick picks", "Recommended albums"])
         #expect(page.next == nil)
@@ -44,11 +44,11 @@ struct HomeResponseParserTests {
     @Test("Initial and continuation pages expose the next continuation and skip empty shelves")
     func continuations() {
         let song: JSON = ["musicTwoRowItemRenderer": [
-            "title": Self.text("Song"),
+            "title": Make.runs("Song"),
             "navigationEndpoint": ["watchEndpoint": ["videoId": "v1"]],
         ]]
         let list: JSON = [
-            "contents": [Self.carousel("Top 100 Charts", []), Self.carousel("Mix", [song])],
+            "contents": [Make.carousel("Top 100 Charts", []), Make.carousel("Mix", [song])],
             "continuations": [["nextContinuationData": ["continuation": "next-token"]]],
         ]
         let browse: JSON = ["contents": ["singleColumnBrowseResultsRenderer": ["tabs": [["tabRenderer": ["content": ["sectionListRenderer": list]]]]]]]
@@ -64,7 +64,7 @@ struct HomeResponseParserTests {
     @Test("Two-row watch items keep explicit badges, video type and subtitle artists")
     func twoRowSongs() {
         let item: JSON = ["musicTwoRowItemRenderer": [
-            "title": Self.text("Video"),
+            "title": Make.runs("Video"),
             "subtitle": ["runs": [["text": "Artist Name"], ["text": " • "], ["text": "10M views"]]],
             "subtitleBadges": [["musicInlineBadgeRenderer": ["icon": ["iconType": "MUSIC_EXPLICIT_BADGE"]]]],
             "navigationEndpoint": ["watchEndpoint": [
@@ -86,7 +86,7 @@ struct HomeResponseParserTests {
     @Test("Navigation buttons become mood-category playlists with optional params")
     func navigationButtons() throws {
         let grid: JSON = ["gridRenderer": [
-            "header": ["gridHeaderRenderer": ["title": Self.text("Moods")]],
+            "header": ["gridHeaderRenderer": ["title": Make.runs("Moods")]],
             "items": [
                 Self.button("Chill", browseId: "FEmusic_moods_and_genres_category", params: "chill-params"),
                 Self.button("Focus", browseId: "FEmusic_moods_focus"),
@@ -114,7 +114,7 @@ struct HomeResponseParserTests {
                 "browseId": "MPLAUC1234567890",
                 "browseEndpointContextSupportedConfigs": ["browseEndpointContextMusicConfig": ["pageType": "MUSIC_PAGE_TYPE_LIBRARY_ARTIST"]],
             ]],
-            "flexColumns": [["musicResponsiveListItemFlexColumnRenderer": ["text": Self.text("Library Artist")]]],
+            "flexColumns": [["musicResponsiveListItemFlexColumnRenderer": ["text": Make.runs("Library Artist")]]],
         ]]
 
         guard case let .artist(artist) = HomeResponseParser.item(row) else {

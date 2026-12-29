@@ -159,6 +159,13 @@ custom_rules:
     message: "Cancel the owning Task or key state by value instead of bumping a generation counter"
     severity: error
 
+  youtube_ask_core_foundation_only:
+    name: "Foundation-only YouTubeAskCore"
+    regex: "^import (?!Foundation$)"
+    message: "YouTubeAskCore stays Foundation-only so it can be tested without the app (ADR-0032)"
+    severity: error
+    included: "Sources/YouTubeAskCore/.*\\.swift"
+
   no_navigation_view:
     name: "No NavigationView"
     regex: "NavigationView"

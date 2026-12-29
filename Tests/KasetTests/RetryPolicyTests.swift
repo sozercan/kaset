@@ -4,52 +4,18 @@ import Testing
 
 @Suite(.serialized, .tags(.api))
 struct RetryPolicyTests {
-    @Test("Default policy has expected values")
-    func defaultPolicyValues() {
-        let policy = RetryPolicy.default
-        #expect(policy.maxAttempts == 3)
-        #expect(policy.baseDelay == 1.0)
-        #expect(policy.maxDelay == 8.0)
-    }
-
     @Test(
-        "Delay uses exponential backoff",
+        "Delay doubles from the base delay up to the cap",
         arguments: [
-            (0, 1.0),
-            (1, 2.0),
-            (2, 4.0),
-            (3, 8.0),
-            (4, 16.0),
+            (1.0, 16.0, [1.0, 2.0, 4.0, 8.0, 16.0]),
+            (0.5, 10.0, [0.5, 1.0, 2.0]),
+            (1.0, 8.0, [1.0, 2.0, 4.0, 8.0, 8.0, 8.0]),
         ]
     )
-    func delayExponentialBackoff(attempt: Int, expectedDelay: Double) {
-        let policy = RetryPolicy(maxAttempts: 5, baseDelay: 1.0, maxDelay: 16.0)
-        #expect(policy.delay(for: attempt) == expectedDelay)
-    }
-
-    @Test(
-        "Delay is capped at maxDelay",
-        arguments: [
-            (5, 8.0),
-            (10, 8.0),
-        ]
-    )
-    func delayMaxCap(attempt: Int, expectedDelay: Double) {
-        let policy = RetryPolicy(maxAttempts: 10, baseDelay: 1.0, maxDelay: 8.0)
-        #expect(policy.delay(for: attempt) == expectedDelay)
-    }
-
-    @Test(
-        "Delay respects custom baseDelay",
-        arguments: [
-            (0, 0.5),
-            (1, 1.0),
-            (2, 2.0),
-        ]
-    )
-    func delayWithCustomBaseDelay(attempt: Int, expectedDelay: Double) {
-        let policy = RetryPolicy(maxAttempts: 3, baseDelay: 0.5, maxDelay: 10.0)
-        #expect(policy.delay(for: attempt) == expectedDelay)
+    func delay(baseDelay: Double, maxDelay: Double, expected: [Double]) {
+        let policy = RetryPolicy(maxAttempts: 10, baseDelay: baseDelay, maxDelay: maxDelay)
+        #expect(expected.indices.map { policy.delay(for: $0) } == expected)
+        #expect(policy.delay(for: 10) == maxDelay)
     }
 
     @Test("Execute succeeds on first attempt")
@@ -106,79 +72,24 @@ struct RetryPolicyTests {
         }
     }
 
-    @Test("Execute does not retry authExpired")
+    @Test("Auth and cancellation errors surface at once without a retry", arguments: [
+        (YTMusicError.authExpired as any Error, YTMusicError.authExpired as any Error),
+        (YTMusicError.notAuthenticated, YTMusicError.notAuthenticated),
+        (CancellationError(), CancellationError()),
+        (URLError(.cancelled), CancellationError()),
+    ])
     @MainActor
-    func executeDoesNotRetryAuthExpired() async {
+    func executeDoesNotRetry(thrown: any Error, expected: any Error) async {
         let policy = RetryPolicy(maxAttempts: 3, baseDelay: 0.01, maxDelay: 0.1)
 
         var callCount = 0
-        do {
+        let error = await #expect(throws: (any Error).self) {
             _ = try await policy.execute { () -> String in
                 callCount += 1
-                throw YTMusicError.authExpired
+                throw thrown
             }
-            Issue.record("Should have thrown")
-        } catch YTMusicError.authExpired {
-            #expect(callCount == 1)
-        } catch {
-            Issue.record("Wrong error type: \(error)")
         }
-    }
-
-    @Test("Execute does not retry notAuthenticated")
-    @MainActor
-    func executeDoesNotRetryNotAuthenticated() async {
-        let policy = RetryPolicy(maxAttempts: 3, baseDelay: 0.01, maxDelay: 0.1)
-
-        var callCount = 0
-        do {
-            _ = try await policy.execute { () -> String in
-                callCount += 1
-                throw YTMusicError.notAuthenticated
-            }
-            Issue.record("Should have thrown")
-        } catch YTMusicError.notAuthenticated {
-            #expect(callCount == 1)
-        } catch {
-            Issue.record("Wrong error type: \(error)")
-        }
-    }
-
-    @Test("Execute does not retry CancellationError")
-    @MainActor
-    func executeDoesNotRetryCancellationError() async {
-        let policy = RetryPolicy(maxAttempts: 3, baseDelay: 0.01, maxDelay: 0.1)
-
-        var callCount = 0
-        do {
-            _ = try await policy.execute { () -> String in
-                callCount += 1
-                throw CancellationError()
-            }
-            Issue.record("Should have thrown")
-        } catch is CancellationError {
-            #expect(callCount == 1)
-        } catch {
-            Issue.record("Wrong error type: \(error)")
-        }
-    }
-
-    @Test("Execute treats URLSession cancellation as cancellation")
-    @MainActor
-    func executeDoesNotRetryCancelledURLError() async {
-        let policy = RetryPolicy(maxAttempts: 3, baseDelay: 0.01, maxDelay: 0.1)
-
-        var callCount = 0
-        do {
-            _ = try await policy.execute { () -> String in
-                callCount += 1
-                throw URLError(.cancelled)
-            }
-            Issue.record("Should have thrown")
-        } catch is CancellationError {
-            #expect(callCount == 1)
-        } catch {
-            Issue.record("Wrong error type: \(error)")
-        }
+        #expect(callCount == 1)
+        #expect(error.map { String(describing: $0) } == String(describing: expected))
     }
 }

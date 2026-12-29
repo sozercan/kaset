@@ -223,6 +223,29 @@ enum TestFixtures {
         )
     }
 
+    static func makePodcastEpisode(
+        id: String = "episode",
+        showTitle: String? = nil,
+        showBrowseId: String? = nil,
+        publishedDate: String? = nil,
+        duration: String? = nil,
+        durationSeconds: Int? = nil
+    ) -> PodcastEpisode {
+        PodcastEpisode(
+            id: id,
+            title: "Episode",
+            showTitle: showTitle,
+            showBrowseId: showBrowseId,
+            description: nil,
+            thumbnailURL: nil,
+            publishedDate: publishedDate,
+            duration: duration,
+            durationSeconds: durationSeconds,
+            playbackProgress: 0,
+            isPlayed: false
+        )
+    }
+
     static func json(_ name: String) throws -> JSON {
         guard let url = Bundle.module.url(forResource: name, withExtension: "json") else {
             throw URLError(.fileDoesNotExist)

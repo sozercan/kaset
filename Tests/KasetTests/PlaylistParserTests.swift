@@ -23,8 +23,14 @@ struct PlaylistParserTests {
     }
 
     @Test
-    func parsesFixtureHeaderAndTracks() throws {
-        let detail = try self.detail(TestFixtures.json("playlist_detail"))
+    func parsesHeaderAndTracks() {
+        let header: JSON = ["musicDetailHeaderRenderer": [
+            "title": Make.runs("Test Playlist"),
+            "subtitle": Make.runs("Test User", " • ", "10 songs"),
+            "description": Make.runs("A great playlist for testing"),
+        ]]
+        let track = Make.row("playlist-track-1", "Playlist Track 1", columns: [Make.runs("Track Artist 1")])
+        let detail = self.detail(Make.browsePage(header: header, sections: [Make.shelf([track])]))
         #expect(detail.id == "VL123")
         #expect(detail.title == "Test Playlist")
         #expect(detail.description == "A great playlist for testing")

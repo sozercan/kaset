@@ -22,13 +22,13 @@ struct PodcastModelTests {
         ]
     )
     func formattedDuration(seconds: Int?, fallback: String?, expected: String?) {
-        #expect(Self.episode(durationSeconds: seconds, duration: fallback).formattedDuration == expected)
+        #expect(TestFixtures.makePodcastEpisode(duration: fallback, durationSeconds: seconds).formattedDuration == expected)
     }
 
     @Test("Section items take their content's identity and compare by it")
     func sectionItemIdentity() {
         #expect(PodcastSectionItem.show(Self.show(id: "MPSPP123")).id == "MPSPP123")
-        #expect(PodcastSectionItem.episode(Self.episode(id: "ep456")).id == "ep456")
+        #expect(PodcastSectionItem.episode(TestFixtures.makePodcastEpisode(id: "ep456")).id == "ep456")
         #expect(PodcastSectionItem.show(Self.show(id: "MPSPP123", title: "A")) == .show(Self.show(id: "MPSPP123", title: "B")))
     }
 
@@ -40,21 +40,5 @@ struct PodcastModelTests {
 
     private static func show(id: String, title: String = "Show") -> PodcastShow {
         PodcastShow(id: id, title: title, author: nil, description: nil, thumbnailURL: nil, episodeCount: nil)
-    }
-
-    private static func episode(id: String = "ep", durationSeconds: Int? = nil, duration: String? = nil) -> PodcastEpisode {
-        PodcastEpisode(
-            id: id,
-            title: "Episode",
-            showTitle: nil,
-            showBrowseId: nil,
-            description: nil,
-            thumbnailURL: nil,
-            publishedDate: nil,
-            duration: duration,
-            durationSeconds: durationSeconds,
-            playbackProgress: 0,
-            isPlayed: false
-        )
     }
 }

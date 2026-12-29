@@ -4,9 +4,7 @@ import Testing
 
 @Suite(.tags(.parser))
 struct ArtistParserTests {
-    private static func text(_ value: String) -> JSON {
-        ["runs": [["text": .string(value)]]]
-    }
+    private typealias Make = InnerTubeFixtures
 
     private static func browse(_ id: String, _ pageType: String) -> JSON {
         ["browseEndpoint": [
@@ -17,60 +15,44 @@ struct ArtistParserTests {
 
     private static func twoRow(_ id: String, title: String, subtitle: String, pageType: String) -> JSON {
         ["musicTwoRowItemRenderer": [
-            "title": self.text(title),
-            "subtitle": self.text(subtitle),
+            "title": Make.runs(title),
+            "subtitle": Make.runs(subtitle),
             "navigationEndpoint": self.browse(id, pageType),
         ]]
     }
 
-    private static func page(header: JSON, sections: [JSON]) -> JSON {
-        ["header": ["musicImmersiveHeaderRenderer": header], "contents": ["singleColumnBrowseResultsRenderer": ["tabs": [
-            ["tabRenderer": ["content": ["sectionListRenderer": ["contents": .array(sections)]]]],
-        ]]]]
-    }
-
     private static func songRow(_ videoId: String, explicit: Bool = false, greyedOut: Bool = false) -> JSON {
-        var renderer: [String: JSON] = [
-            "playlistItemData": ["videoId": .string(videoId)],
-            "flexColumns": [["musicResponsiveListItemFlexColumnRenderer": ["text": Self.text("Song \(videoId)")]]],
-        ]
+        var extra: [String: JSON] = [:]
         if explicit {
-            renderer["badges"] = [["musicInlineBadgeRenderer": ["icon": ["iconType": "MUSIC_EXPLICIT_BADGE"]]]]
+            extra["badges"] = [["musicInlineBadgeRenderer": ["icon": ["iconType": "MUSIC_EXPLICIT_BADGE"]]]]
         }
         if greyedOut {
-            renderer["musicItemRendererDisplayPolicy"] = "MUSIC_ITEM_RENDERER_DISPLAY_POLICY_GREY_OUT"
+            extra["musicItemRendererDisplayPolicy"] = "MUSIC_ITEM_RENDERER_DISPLAY_POLICY_GREY_OUT"
         }
-        return ["musicResponsiveListItemRenderer": .object(renderer)]
-    }
-
-    private static func carousel(_ title: String, _ items: [JSON]) -> JSON {
-        ["musicCarouselShelfRenderer": [
-            "header": ["musicCarouselShelfBasicHeaderRenderer": ["title": self.text(title)]],
-            "contents": .array(items),
-        ]]
+        return Make.row(videoId, "Song \(videoId)", extra: extra)
     }
 
     private static func syntheticPage() -> JSON {
         let header: JSON = [
-            "title": Self.text("Test Artist"),
-            "monthlyListenerCount": Self.text(" 12.3M monthly audience "),
+            "title": Make.runs("Test Artist"),
+            "monthlyListenerCount": Make.runs(" 12.3M monthly audience "),
             "subscriptionButton": ["subscribeButtonRenderer": ["channelId": "UCchannel", "subscribed": true]],
             "startRadioButton": ["buttonRenderer": ["navigationEndpoint": ["watchPlaylistEndpoint": ["playlistId": "RDEMmix"]]]],
             "thumbnail": ["musicThumbnailRenderer": ["thumbnail": ["thumbnails": [["url": "https://example.com/a.jpg"]]]]],
         ]
         let songs: JSON = ["musicShelfRenderer": [
-            "title": Self.text("Top songs"),
+            "title": Make.runs("Top songs"),
             "contents": [Self.songRow("v1", explicit: true), Self.songRow("v2", greyedOut: true)],
             "bottomEndpoint": ["browseEndpoint": ["browseId": "VLsongs", "params": "songs-params"]],
         ]]
-        return Self.page(header: header, sections: [
+        return Make.browsePage(header: ["musicImmersiveHeaderRenderer": header], sections: [
             songs,
-            Self.carousel("Albums", [
+            Make.carousel("Albums", [
                 Self.twoRow("MPRE1", title: "Album", subtitle: "2024", pageType: "MUSIC_PAGE_TYPE_ALBUM"),
                 Self.twoRow("OLAK1", title: "Olak", subtitle: "2023", pageType: "MUSIC_PAGE_TYPE_ALBUM"),
             ]),
-            Self.carousel("Featured on", [Self.twoRow("VLfeatured", title: "Playlist", subtitle: "Editorial", pageType: "MUSIC_PAGE_TYPE_PLAYLIST")]),
-            Self.carousel("Fans might also like", [
+            Make.carousel("Featured on", [Self.twoRow("VLfeatured", title: "Playlist", subtitle: "Editorial", pageType: "MUSIC_PAGE_TYPE_PLAYLIST")]),
+            Make.carousel("Fans might also like", [
                 Self.twoRow("UCsimilar", title: "Similar", subtitle: "24.9M monthly audience", pageType: "MUSIC_PAGE_TYPE_ARTIST"),
                 Self.twoRow("UCprofile", title: "Profile", subtitle: "Profile", pageType: "MUSIC_PAGE_TYPE_USER_CHANNEL"),
             ]),
@@ -115,7 +97,7 @@ struct ArtistParserTests {
 
     @Test("Artist songs pages read shelf rows and keep playability")
     func artistSongs() {
-        let data = Self.page(header: [:], sections: [["musicShelfRenderer": ["contents": [Self.songRow("a"), Self.songRow("b", greyedOut: true)]]]])
+        let data = Make.browsePage(sections: [Make.shelf([Self.songRow("a"), Self.songRow("b", greyedOut: true)])])
         let songs = ArtistParser.parseArtistSongs(data)
         #expect(songs.map(\.videoId) == ["a", "b"])
         #expect(songs.map(\.isPlayable) == [true, false])
