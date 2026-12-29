@@ -204,7 +204,7 @@ custom_rules:
     name: "Swift Testing unit tests"
     included: '(^|/)Tests/'
     excluded: '(^|/)Tests/KasetUITests/'
-    regex: '\bimport\s+XCTest\b'
+    regex: '\bimport\s+(?:(?:typealias|struct|class|enum|protocol|let|var|func)\s+)?XCTest\b'
     excluded_match_kinds: [comment, doccomment, string]
     message: "Use Swift Testing. The unit runner disables XCTest discovery."
     severity: error
