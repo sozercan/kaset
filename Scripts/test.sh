@@ -19,5 +19,5 @@ import xml.etree.ElementTree as ET
 for report in Path(sys.argv[1]).glob("*.xml"):
     if any(test.find("skipped") is None for test in ET.parse(report).iter("testcase")):
         sys.exit(0)
-sys.exit("No tests ran. Check the filter with swift test list and look for skipped tests.")
+sys.exit("No tests ran. Check the filter with swift test list --disable-xctest and look for skipped tests.")
 PY

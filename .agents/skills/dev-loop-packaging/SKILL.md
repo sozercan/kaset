@@ -7,7 +7,7 @@ metadata:
 
 # Dev Loop Packaging
 
-`swift build` and `Scripts/test.sh` check the code without launching Kaset. Use `Scripts/test.sh --filter PATTERN` for a focused run. If nothing matches, check the test name with `swift test list` and rebuild after adding or renaming tests. Package only when you need a runnable app bundle, login/WebView/runtime inspection, or bundle verification.
+`swift build` and `Scripts/test.sh` check the code without launching Kaset. Use `Scripts/test.sh --filter PATTERN` for a focused run. If nothing matches, check the test name with `swift test list --disable-xctest` and rebuild after adding or renaming tests. Package only when you need a runnable app bundle, login/WebView/runtime inspection, or bundle verification.
 
 ## Common Commands
 

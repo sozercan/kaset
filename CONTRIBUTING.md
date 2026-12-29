@@ -193,24 +193,7 @@ Quit app (⌘Q)     → App terminates → playback stops
 
 - Mark `@Observable` classes with `@MainActor`
 - Never use `DispatchQueue` — use `async`/`await`, `MainActor`
-- For `@MainActor` test classes, don't call `super.setUp()` in async context:
-
-```swift
-@MainActor
-final class MyServiceTests: XCTestCase {
-    override func setUp() async throws {
-        // Do NOT call: try await super.setUp()
-        // Set up test fixtures here
-    }
-
-    override func tearDown() async throws {
-        // Clean up here
-        // Do NOT call: try await super.tearDown()
-    }
-}
-```
-
-**Why?** `XCTestCase` is not `Sendable`. Calling `super.setUp()` from a `@MainActor` async context sends `self` across actor boundaries, causing Swift 6 strict concurrency errors.
+- Write unit tests with Swift Testing. Use `@MainActor` for tests of main-actor services. See the [test suite example](docs/testing.md#mainactor-test-suites).
 
 ### WebKit Patterns
 

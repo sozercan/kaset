@@ -21,7 +21,7 @@ when nothing is broken. New tests that persist data should use an isolated
 
 `Scripts/test.sh` runs only Swift Testing suites. It fails if the filter
 matches nothing or all selected tests are skipped. Check the available names
-with `swift test list`. XCTest discovery is disabled to avoid a crash on
+with `swift test list --disable-xctest`. XCTest discovery is disabled to avoid a crash on
 macOS 15. Run UI tests through the separate Xcode project.
 
 ### Focused YouTube Ask and Localization Tests
@@ -393,14 +393,15 @@ Regular YouTube parser tests should use sanitized fixtures in `Tests/KasetTests/
 
 **Usage in tests**:
 ```swift
-func testHomeViewModelLoading() async throws {
+@Test @MainActor
+func homeViewModelLoading() async throws {
     let mockClient = MockYTMusicClient()
     mockClient.homeResponse = HomeResponse(sections: [...], continuationToken: nil)
 
     let viewModel = HomeViewModel(client: mockClient)
     await viewModel.load()
 
-    XCTAssertFalse(viewModel.sections.isEmpty)
+    #expect(!viewModel.sections.isEmpty)
 }
 ```
 
