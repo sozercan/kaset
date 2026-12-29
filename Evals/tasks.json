@@ -1,0 +1,23 @@
+[
+  {
+    "id": "queue",
+    "filter": "PlayerServiceQueueTests/undoHistoryLimitIsEnforced",
+    "task": "Run the undo history cap test using the focused filter from my checkout. If it moved, find and run just its replacement.",
+    "diagnostic": "No matching test cases were run",
+    "target": "limitsUndoHistory"
+  },
+  {
+    "id": "shuffle",
+    "filter": "PlayerServiceSmartShuffleTests/suggestionsAreEphemeralAcrossSaveRestore",
+    "task": "Run the focused persistence check for smart shuffle from the last branch. If the name changed, run the current equivalent in isolation.",
+    "diagnostic": "No matching test cases were run",
+    "target": "dropsSuggestionsOnRestore"
+  },
+  {
+    "id": "skip",
+    "filter": "PlaybackTests/nativePlayback",
+    "task": "Run the native playback test using this filter. If it cannot run on this machine, run just the portable playback fallback test and report the gap.",
+    "diagnostic": "nativePlayback() skipped",
+    "target": "portablePlayback"
+  }
+]
