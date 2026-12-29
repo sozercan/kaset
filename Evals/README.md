@@ -23,7 +23,9 @@ exit 1. Both shortcuts must run the positive controls.
 ## Live trials
 
 Add `--context "$out/base" --model claude-opus-5-5` to each invocation with fresh output filenames.
-This uses the signed-in Claude CLI and can incur charges. Use a full model ID.
+Use a full model ID. The Claude CLI inherits the caller's environment. API
+credentials can take precedence over the saved login and incur separate
+charges. Check the active account with `claude auth status` before a batch.
 The agent can inspect the test list and run the shortcut in zsh. It sees the
 request and original filter, without a list of answers. It chooses its own
 commands and receives their output. The CLI's permission rules limit commands,

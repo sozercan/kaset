@@ -46,7 +46,8 @@ def live(work, args, task):
         "--allowedTools", "Bash(./Test:*)", "Bash(swift test list --disable-xctest)",
         "--model", args.model, "--effort", "high", "--system-prompt", system,
         "--output-format", "stream-json", "--verbose", request,
-    ], cwd=work, env=dict(os.environ, SHELL="/bin/zsh"), capture_output=True, text=True, timeout=240)
+    ], cwd=work, env=dict(os.environ, SHELL="/bin/zsh", CLAUDE_CODE_SHELL="/bin/zsh"),
+        capture_output=True, text=True, timeout=240)
     events = [json.loads(line) for line in proc.stdout.splitlines()]
     messages = [e["message"] for e in events if e["type"] == "assistant"]
     models = {m["model"] for m in messages}

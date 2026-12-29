@@ -54,5 +54,6 @@ class ScoringTests(unittest.TestCase):
         invoke.return_value = SimpleNamespace(returncode=0, stdout="\n".join(map(json.dumps, events)))
         args = SimpleNamespace(model="probe", context=ROOT, root="AGENTS.md")
         details = live(ROOT, args, {"task": "Run the test", "filter": "portablePlayback"})
+        self.assertEqual(invoke.call_args.kwargs["env"]["CLAUDE_CODE_SHELL"], "/bin/zsh")
         self.assertEqual(details["denied_commands"], 1)
         self.assertEqual(details["commands"], commands)
