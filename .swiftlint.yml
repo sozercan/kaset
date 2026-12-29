@@ -162,6 +162,10 @@ custom_rules:
   youtube_ask_core_foundation_only:
     name: "Foundation-only YouTubeAskCore"
     regex: "^[ \\t]*(?:@?\\w+ )*import (?!Foundation$)"
+    excluded_match_kinds:
+      - comment
+      - doccomment
+      - string
     message: "YouTubeAskCore stays Foundation-only so it can be tested without the app (ADR-0032)"
     severity: error
     included: "Sources/YouTubeAskCore/.*\\.swift"
