@@ -20,6 +20,13 @@ print_warning() {
 }
 
 find_sparkle_bin() {
+    local package_bin
+    package_bin="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/.build/artifacts/sparkle/Sparkle/bin/generate_appcast"
+    if [[ -x "$package_bin" ]]; then
+        echo "$package_bin"
+        return 0
+    fi
+
     local derived_data_paths=(
         "$HOME/Library/Developer/Xcode/DerivedData"
         "./DerivedData"
@@ -76,7 +83,7 @@ main() {
         echo ""
         echo "Please ensure:"
         echo "  1. Sparkle is added as a Swift Package dependency"
-        echo "  2. Build the project at least once: xcodebuild -scheme Kaset build"
+        echo "  2. Build the project at least once: swift build"
         echo ""
         echo "Alternatively, install Sparkle via Homebrew:"
         echo "  brew install sparkle"
