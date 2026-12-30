@@ -88,6 +88,7 @@ struct YouTubeSearchHistoryList: View {
                     Image(systemName: systemImage)
                         .foregroundStyle(.artworkSecondary)
                         .frame(width: 18)
+                        .accessibilityHidden(true)
                     Text(entry)
                         .lineLimit(1)
                         .truncationMode(.tail)

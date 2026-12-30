@@ -76,7 +76,7 @@ struct YouTubeAskPanelLayoutTests {
         let renderer = ImageRenderer(content: YouTubeAskPanelView(
             viewModel: viewModel,
             maximumHeight: 700,
-            playerOffsetMilliseconds: 0
+            playerOffsetMilliseconds: { 0 }
         ))
         renderer.scale = 1
         renderer.proposedSize = ProposedViewSize(width: 500, height: 700)
