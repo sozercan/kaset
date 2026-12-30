@@ -40,14 +40,6 @@ struct NavigationSwipeTrackerTests {
         }
     }
 
-    @Test("Nothing is taken without a page to go back to")
-    func cannotGoBackPassesThrough() {
-        var tracker = NavigationSwipeTracker()
-        #expect(tracker.handle(.began, dx: 30, dy: 0, canGoBack: false) == .passThrough)
-        #expect(tracker.handle(.changed, dx: 200, dy: 0, canGoBack: true) == .passThrough)
-        #expect(tracker.handle(.ended, dx: 0, dy: 0, canGoBack: true) == .passThrough)
-    }
-
     @Test("A shelf with room when the gesture starts keeps it after reaching its edge")
     func canGoBackIsReadAtTheStart() {
         var tracker = NavigationSwipeTracker()

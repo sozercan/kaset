@@ -99,28 +99,13 @@ enum TestFixtures {
         )
     }
 
-    static func makePlaylistDetail(
-        playlist: Playlist? = nil,
-        trackCount: Int = 10,
-        libraryTargetId: String? = nil
-    ) -> PlaylistDetail {
-        let pl = playlist ?? self.makePlaylist()
-        return PlaylistDetail(
-            playlist: pl,
-            tracks: self.makeSongs(count: trackCount),
-            duration: "\(trackCount * 3) minutes",
-            libraryTargetId: libraryTargetId
-        )
-    }
-
     static func makeArtistDetail(
         artist: Artist? = nil,
         songCount: Int = 5,
         albumCount: Int = 3,
         playlistCount: Int = 0,
         featuredOnPlaylistCount: Int = 0,
-        similarArtistCount: Int = 0,
-        monthlyAudience: String? = nil
+        similarArtistCount: Int = 0
     ) -> ArtistDetail {
         let a = artist ?? self.makeArtist()
         let playlists = (0 ..< playlistCount).map { index in
@@ -158,33 +143,18 @@ enum TestFixtures {
                     )
                     : nil,
             ].compactMap(\.self),
-            thumbnailURL: a.thumbnailURL,
-            monthlyAudience: monthlyAudience
+            thumbnailURL: a.thumbnailURL
         )
     }
 
     static func makeHomeSection(
         id: String = UUID().uuidString,
-        title: String = "Test Section",
-        itemCount: Int = 5,
-        isChart: Bool = false
+        title: String = "Test Section"
     ) -> HomeSection {
         HomeSection(
             id: id,
             title: title,
-            items: self.makeSongs(count: itemCount).map { .song($0) },
-            isChart: isChart
-        )
-    }
-
-    static func makeHomeResponse(sectionCount: Int = 3) -> HomeResponse {
-        HomeResponse(
-            sections: (0 ..< sectionCount).map { index in
-                self.makeHomeSection(
-                    id: "section-\(index)",
-                    title: "Section \(index)"
-                )
-            }
+            items: self.makeSongs(count: 5).map { .song($0) }
         )
     }
 
@@ -220,6 +190,29 @@ enum TestFixtures {
             description: "A test podcast show",
             thumbnailURL: URL(string: "https://example.com/podcast.jpg"),
             episodeCount: 50
+        )
+    }
+
+    static func makePodcastEpisode(
+        id: String = "episode",
+        showTitle: String? = nil,
+        showBrowseId: String? = nil,
+        publishedDate: String? = nil,
+        duration: String? = nil,
+        durationSeconds: Int? = nil
+    ) -> PodcastEpisode {
+        PodcastEpisode(
+            id: id,
+            title: "Episode",
+            showTitle: showTitle,
+            showBrowseId: showBrowseId,
+            description: nil,
+            thumbnailURL: nil,
+            publishedDate: publishedDate,
+            duration: duration,
+            durationSeconds: durationSeconds,
+            playbackProgress: 0,
+            isPlayed: false
         )
     }
 

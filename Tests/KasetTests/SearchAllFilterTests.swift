@@ -51,7 +51,6 @@ struct SearchAllFilterTests {
         )
 
         #expect(self.viewModel.loadingState == .loaded)
-        #expect(self.viewModel.filteredItems.count == 9)
         #expect(self.viewModel.results.allItems.map(\.id) == [
             "song-video-0",
             "song-video-1",
@@ -63,14 +62,6 @@ struct SearchAllFilterTests {
             "podcast-MPSPPLXz2p9test123",
             "episode-episode",
         ])
-        #expect(self.viewModel.results.songs.count == 2)
-        #expect(self.viewModel.results.videos.count == 1)
-        #expect(self.viewModel.results.albums.count == 1)
-        #expect(self.viewModel.results.artists.count == 1)
-        #expect(self.viewModel.results.profiles.count == 1)
-        #expect(self.viewModel.results.playlists.count == 1)
-        #expect(self.viewModel.results.podcastShows.count == 1)
-        #expect(self.viewModel.results.podcastEpisodes.count == 1)
         #expect(self.mockClient.searchQueries.count == 10)
     }
 
@@ -137,7 +128,6 @@ struct SearchAllFilterTests {
         }
 
         #expect(self.viewModel.results.songs.map(\.id) == ["new-mixed"])
-        #expect(self.viewModel.results.songs.map(\.id).contains("old-category") == false)
         #expect(self.viewModel.loadingState == .loaded)
     }
 
@@ -263,21 +253,7 @@ struct SearchAllFilterTests {
             .featuredPlaylists: playlistsResponse,
             .communityPlaylists: playlistsResponse,
             .podcasts: SearchResponse(items: [.podcastShow(TestFixtures.makePodcastShow())]),
-            .episodes: SearchResponse(items: [.podcastEpisode(Self.aggregateEpisode)]),
+            .episodes: SearchResponse(items: [.podcastEpisode(TestFixtures.makePodcastEpisode())]),
         ]
     }
-
-    static let aggregateEpisode = PodcastEpisode(
-        id: "episode",
-        title: "Episode",
-        showTitle: "Show",
-        showBrowseId: "MPSPPshow",
-        description: nil,
-        thumbnailURL: nil,
-        publishedDate: nil,
-        duration: nil,
-        durationSeconds: nil,
-        playbackProgress: 0,
-        isPlayed: false
-    )
 }

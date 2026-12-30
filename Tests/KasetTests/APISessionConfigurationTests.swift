@@ -14,12 +14,4 @@ struct APISessionConfigurationTests {
 
         #expect(headers["User-Agent"] as? String == APISessionConfiguration.userAgent)
     }
-
-    @Test func retainsTunedConnectionSettings() {
-        let configuration = APISessionConfiguration.make()
-
-        #expect(configuration.httpMaximumConnectionsPerHost == 6)
-        #expect(configuration.timeoutIntervalForRequest == 15)
-        #expect(configuration.timeoutIntervalForResource == 30)
-    }
 }

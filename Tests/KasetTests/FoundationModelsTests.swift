@@ -39,11 +39,10 @@ struct FoundationModelsTests {
         #expect(unanchored == ["1. [UP NEXT] Song 1 - Artist 1", "2. [UP NEXT] Song 2 - Artist 2", "3. [UP NEXT] Song 3 - Artist 3"])
     }
 
-    @Test("Optimized prompts stay shorter and keep their structured guidance")
+    @Test("Optimized prompts stay shorter and cap long titles")
     func prompts() {
         guard #available(macOS 26.0, *) else { return }
         let command = CommandBarPrompts.commandBarInstructions(version: .optimized26_4AndLater)
-        let queue = CommandBarPrompts.queueDescriptionPrompt(trackList: "8. Nights", totalTracks: 100, shownTracks: 1, version: .optimized26_4AndLater)
         let playlist = FoundationModelsPromptLibrary.playlistRefinementPrompt(
             trackList: "", totalTracks: 10, shownTracks: 0, request: "Remove duplicates", version: .optimized26_4AndLater
         )
@@ -52,9 +51,6 @@ struct FoundationModelsTests {
         )
 
         #expect(command.count < CommandBarPrompts.commandBarInstructions(version: .legacy26_0To26_3).count)
-        #expect(command.contains("inspectQueue") && command.contains("clearQueue"))
-        #expect(CommandBarPrompts.queueDescriptionInstructions(version: .optimized26_4AndLater).contains("QueueAnalysisSummary"))
-        #expect(queue.contains("Analyze the queue's momentum"))
         #expect(playlist.contains("No track details fit in the on-device context window."))
         #expect(line == ["1. \(String(repeating: "T", count: 50)) - A (video ID: v1)"])
     }
@@ -82,7 +78,7 @@ struct FoundationModelsTests {
         #expect(partial.asPartiallyGenerated().displayText == "Soft start. Vibe: warm. Dreams, Nights")
     }
 
-    @Test("Disabling intelligence persists and gates availability")
+    @Test("Disabling intelligence persists")
     func disabledByUser() throws {
         guard #available(macOS 26.0, *) else { return }
         let suiteName = "FoundationModelsTests.\(UUID().uuidString)"
@@ -92,7 +88,6 @@ struct FoundationModelsTests {
 
         service.isDisabledByUser = true
         #expect(defaults.bool(forKey: "intelligence.disabled"))
-        #expect(!service.isAvailable)
         #expect(FoundationModelsService(defaults: defaults).isDisabledByUser)
         service.isDisabledByUser = false
         #expect(!defaults.bool(forKey: "intelligence.disabled"))

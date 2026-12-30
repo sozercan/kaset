@@ -3,15 +3,13 @@ import Testing
 
 @Suite(.tags(.model))
 struct PlaylistLibraryEligibilityTests {
-    @Test("System collections cannot be toggled in menus or detail headers", arguments: [
+    @Test("System collections cannot be added to the library", arguments: [
         "LM", "VLLM", "RDPN", "VLRDPN", "SE", "VLSE", Playlist.uploadedSongsBrowseID,
     ])
     func excludesSystemCollections(id: String) {
         let playlist = TestFixtures.makePlaylist(id: id)
-        let detail = PlaylistDetail(playlist: playlist, tracks: [])
 
         #expect(!playlist.supportsLibraryToggle)
-        #expect(!detail.supportsLibraryToggle)
     }
 
     @Test("Regular playlists and albums retain library actions", arguments: [
@@ -19,9 +17,7 @@ struct PlaylistLibraryEligibilityTests {
     ])
     func allowsRegularContent(id: String) {
         let playlist = TestFixtures.makePlaylist(id: id)
-        let detail = PlaylistDetail(playlist: playlist, tracks: [])
 
         #expect(playlist.supportsLibraryToggle)
-        #expect(detail.supportsLibraryToggle)
     }
 }

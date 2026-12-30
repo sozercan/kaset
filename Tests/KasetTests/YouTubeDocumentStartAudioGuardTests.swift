@@ -6,49 +6,23 @@ import WebKit
 @Suite("YouTube document-start audio guard", .tags(.service))
 @MainActor
 struct YouTubeDocumentStartAudioGuardTests {
-    @Test("A muted document cannot become audible before the observer attaches")
-    func mutedDocumentGatesFirstPlay() throws {
+    private static func bootstrapped(volume: Double) throws -> JSContext {
         let context = try #require(JSContext())
         context.evaluateScript(Self.mediaHarness)
-        context.evaluateScript(YouTubeWatchScripts.bootstrap(volume: 0, seek: nil, seekVideoId: nil))
-        context.evaluateScript("video = new HTMLMediaElement(); video.play();")
+        context.evaluateScript(YouTubeWatchScripts.bootstrap(volume: volume, seek: nil, seekVideoId: nil))
+        return context
+    }
+
+    @Test("A muted document silences first play, native autoplay, and inserted media before the observer attaches", arguments: [
+        "video.play();",
+        "documentListeners.play({ target: video });",
+        "mutationCallback([{ addedNodes: [video] }]);",
+    ])
+    func mutedDocumentGatesMedia(entry: String) throws {
+        let context = try Self.bootstrapped(volume: 0)
+        context.evaluateScript("video = new HTMLMediaElement(); \(entry)")
 
         #expect(context.evaluateScript("audibleStartCount").toInt32() == 0)
-        #expect(context.evaluateScript("video.volume").toDouble() == 0)
-        #expect(context.evaluateScript("video.muted").toBool())
-    }
-
-    @Test("Native autoplay capture is muted before the document-end observer exists")
-    func mutedDocumentGatesNativeAutoplay() throws {
-        let context = try #require(JSContext())
-        context.evaluateScript(Self.mediaHarness)
-        context.evaluateScript(YouTubeWatchScripts.bootstrap(volume: 0, seek: nil, seekVideoId: nil))
-        context.evaluateScript("video = new HTMLMediaElement(); documentListeners.play({ target: video });")
-
-        #expect(context.evaluateScript("video.volume").toDouble() == 0)
-        #expect(context.evaluateScript("video.muted").toBool())
-    }
-
-    @Test("Replacement media is muted as soon as it is inserted")
-    func mutedDocumentGatesReplacementMedia() throws {
-        let context = try #require(JSContext())
-        context.evaluateScript(Self.mediaHarness)
-        context.evaluateScript(YouTubeWatchScripts.bootstrap(volume: 0, seek: nil, seekVideoId: nil))
-        context.evaluateScript("video = new HTMLMediaElement(); mutationCallback([{ addedNodes: [video] }]);")
-
-        #expect(context.evaluateScript("video.volume").toDouble() == 0)
-        #expect(context.evaluateScript("video.muted").toBool())
-    }
-
-    @Test("YouTube cannot restore an audible persisted volume while Kaset is muted")
-    func mutedDocumentReassertsVolumeAfterReset() throws {
-        let context = try #require(JSContext())
-        context.evaluateScript(Self.mediaHarness)
-        context.evaluateScript(YouTubeWatchScripts.bootstrap(volume: 0, seek: nil, seekVideoId: nil))
-        context.evaluateScript(
-            "video = new HTMLMediaElement(); video.play(); video.volume = 0.73; video.muted = false; documentListeners.volumechange({ target: video });"
-        )
-
         #expect(context.evaluateScript("video.volume").toDouble() == 0)
         #expect(context.evaluateScript("video.muted").toBool())
     }
@@ -59,9 +33,7 @@ struct YouTubeDocumentStartAudioGuardTests {
             "video.volume = 0.73; video.muted = false;",
             "video.muted = false; video.volume = 0.73;",
         ] {
-            let context = try #require(JSContext())
-            context.evaluateScript(Self.mediaHarness)
-            context.evaluateScript(YouTubeWatchScripts.bootstrap(volume: 0, seek: nil, seekVideoId: nil))
+            let context = try Self.bootstrapped(volume: 0)
             context.evaluateScript(
                 "video = new HTMLMediaElement(); video.play(); audibleStateTransitionCount = 0; \(restorationScript)"
             )
@@ -75,9 +47,7 @@ struct YouTubeDocumentStartAudioGuardTests {
 
     @Test("An audible target is applied before unmuting first play")
     func audibleDocumentAppliesTargetBeforePlay() throws {
-        let context = try #require(JSContext())
-        context.evaluateScript(Self.mediaHarness)
-        context.evaluateScript(YouTubeWatchScripts.bootstrap(volume: 0.4, seek: nil, seekVideoId: nil))
+        let context = try Self.bootstrapped(volume: 0.4)
         context.evaluateScript("video = new HTMLMediaElement(); video.muted = true; video.play();")
 
         #expect(abs(context.evaluateScript("volumeAtPlay").toDouble() - 0.4) < 0.001)
@@ -90,9 +60,7 @@ struct YouTubeDocumentStartAudioGuardTests {
             "video.volume = 0.91; video.muted = true;",
             "video.muted = true; video.volume = 0.91;",
         ] {
-            let context = try #require(JSContext())
-            context.evaluateScript(Self.mediaHarness)
-            context.evaluateScript(YouTubeWatchScripts.bootstrap(volume: 0.4, seek: nil, seekVideoId: nil))
+            let context = try Self.bootstrapped(volume: 0.4)
             context.evaluateScript(
                 "video = new HTMLMediaElement(); video.play(); \(restorationScript)"
             )
@@ -127,9 +95,7 @@ struct YouTubeDocumentStartAudioGuardTests {
 
     @Test("A native volume change reuses the document-start guard")
     func updatedTargetReusesAudioGuard() throws {
-        let context = try #require(JSContext())
-        context.evaluateScript(Self.mediaHarness)
-        context.evaluateScript(YouTubeWatchScripts.bootstrap(volume: 0, seek: nil, seekVideoId: nil))
+        let context = try Self.bootstrapped(volume: 0)
         context.evaluateScript(
             "video = new HTMLMediaElement(); video.play(); window.__kasetTargetVolume = 0.4; window.__kasetApplyTargetVolumeToAllMedia = function() { window.__kasetApplyTargetVolume(video); }; window.__kasetApplyTargetVolumeToAllMedia();"
         )

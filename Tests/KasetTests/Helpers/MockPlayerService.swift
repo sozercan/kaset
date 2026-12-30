@@ -20,7 +20,6 @@ final class MockPlayerService: PlayerServiceProtocol {
 
     private(set) var nextCallCount = 0
     private(set) var clearQueueCallCount = 0
-    private(set) var appendToQueueCallCount = 0
     private(set) var playQueueCallCount = 0
     private(set) var ratings: [LikeStatus] = []
     private var intent = MusicPlaybackIntent()
@@ -127,7 +126,6 @@ final class MockPlayerService: PlayerServiceProtocol {
     }
 
     func appendToQueue(_ songs: [Song]) {
-        self.appendToQueueCallCount += 1
         self.queue.append(contentsOf: songs)
     }
 

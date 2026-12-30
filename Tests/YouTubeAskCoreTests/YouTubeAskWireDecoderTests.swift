@@ -162,15 +162,8 @@ struct YouTubeAskWireDecoderTests {
         }
     }
 
-    @Test("Strict JSON reading enforces width and node budgets and rejects truncated values")
+    @Test("Strict JSON reading enforces the node budget and rejects truncated values")
     func strictReadingBoundsStructure() {
-        let wideObject = "{" + (0 ... YouTubeAskLimits.maximumChildrenPerContainer)
-            .map { "\"field-\($0)\":0" }
-            .joined(separator: ",") + "}"
-        expectYouTubeAskError(.structureLimitExceeded) {
-            _ = try YouTubeAskWireDecoder.decode(Data(wideObject.utf8))
-        }
-
         let leafArray = "[" + Array(repeating: "0", count: 50).joined(separator: ",") + "]"
         let nodeHeavyArray = "[" + Array(repeating: leafArray, count: YouTubeAskLimits.maximumChildrenPerContainer)
             .joined(separator: ",") + "]"

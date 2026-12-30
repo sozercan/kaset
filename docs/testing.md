@@ -69,9 +69,7 @@ Tests/
 │   ├── SwiftTestingHelpers/
 │   │   └── Tags.swift               # Custom test tags (.api, .parser, etc.)
 │   ├── Fixtures/
-│   │   ├── home_response.json       # Sample API responses
-│   │   ├── search_response.json
-│   │   ├── playlist_detail.json
+│   │   ├── artist_lofi_girl.json    # Captured responses, trimmed to the rows a test reads
 │   │   └── YouTube/                 # Sanitized regular YouTube fixtures
 │   ├── YouTubeAskClientTests.swift
 │   ├── YouTubeAskViewModelTests.swift
@@ -170,7 +168,7 @@ Apply tags to categorize tests for filtering:
 @Suite("HomeViewModel", .tags(.viewModel), .timeLimit(.minutes(1)))
 ```
 
-Available tags: `.api`, `.parser`, `.viewModel`, `.service`, `.model`, `.slow`, `.integration`
+Available tags: `.api`, `.parser`, `.viewModel`, `.service`, `.model`
 
 Tags are most useful for suite organization and Xcode/CI filtering. For quick local iteration, prefer a name-based filter:
 
@@ -297,7 +295,7 @@ func parseHomeResponse() {
 
 YouTube Ask has two test layers:
 
-1. `YouTubeAskCoreTests` proves the Foundation-only boundary: bounded JSON,
+1. `YouTubeAskCoreTests` covers the Foundation-only core: bounded JSON,
    XSSI, NDJSON, and length-prefixed decoding; strict YouChat ancestry and chip
    extraction; decoy and unsupported-decorator rejection; exact
    `onClick.listMutationCommand` user-turn/loading callback acceptance without
@@ -306,7 +304,7 @@ YouTube Ask has two test layers:
    list-mutation response parsing; server-order preservation; visible-text
    sanitization; native Markdown block parsing with non-interactive links; exact
    direct-chip request bodies;
-   and redacted opaque-command behavior.
+   and redacted opaque-command behavior. A SwiftLint rule enforces the imports.
 2. `KasetTests` covers `YouTubeClient` and view-model integration: one shared
    watch `next` request, signed-in primary-account gating, exact `get_panel`
    URL/body, forbidden-field absence, monotonic message IDs, no cache or retry,
@@ -405,9 +403,10 @@ For lower-level network testing:
 
 ```swift
 // Tests/KasetTests/Helpers/MockURLProtocol.swift
-MockURLProtocol.requestHandler = { request in
-    let data = TestFixtures.loadJSON("home_response")
-    let response = HTTPURLResponse(url: request.url!, statusCode: 200, ...)
+let session = MockURLProtocol.makeMockSession { request in
+    let data = try TestFixtures.json("artist_lofi_girl").data()
+    let url = try #require(request.url)
+    let response = try #require(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil))
     return (response, data)
 }
 ```
@@ -418,9 +417,13 @@ Load JSON fixtures from the `Fixtures/` directory:
 
 ```swift
 // Tests/KasetTests/Helpers/TestFixtures.swift
-let data = TestFixtures.loadJSON("home_response")  // Loads home_response.json
-let dict = TestFixtures.loadJSONDict("search_response")
+let json = try TestFixtures.json("artist_lofi_girl")  // Loads artist_lofi_girl.json
 ```
+
+When you add a captured response, keep its nesting but only the rows and fields the
+parser reads. Remove account data such as feedback tokens. Drop `responseContext` too,
+unless the parser reads it: the saved-albums parser needs its `logged_in` and `browse_id`
+params. In that case keep only those keys.
 
 ### Localization Catalog and Mirrors
 

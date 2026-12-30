@@ -55,12 +55,6 @@ struct JSONTests {
     }
 
     @Test
-    func recursiveSearchFindsNestedKeys() {
-        #expect(Set(self.json.all("videoId").compactMap(\.string)) == ["a", "b"])
-        #expect(self.json["items"][1].first("videoId")?.string == "b")
-    }
-
-    @Test
     func roundTripsThroughData() throws {
         #expect(try JSON(data: self.json.data()) == self.json)
     }

@@ -61,36 +61,9 @@ struct YouTubeAskMalformedChipTests {
             ],
         ],
         [
-            "text": ["simpleText": "Alternative command"],
-            "continuation": "fixture-root-continuation",
-            "onClick": [
-                "continuationCommand": [
-                    "request": "CONTINUATION_REQUEST_TYPE_GET_PANEL",
-                    "token": "fixture-alternative-continuation",
-                ],
-            ],
-        ],
-        [
             "text": ["simpleText": "Malformed callback"],
             "continuation": "fixture-malformed-callback-continuation",
             "onClick": "unsupported-callback",
-        ],
-        [
-            "text": ["simpleText": "Multiple callbacks"],
-            "continuation": "fixture-multiple-callback-continuation",
-            "onClick": [
-                "recordClickCommand": ["placeholder": true],
-                "recordVisibilityCommand": ["placeholder": true],
-            ],
-        ],
-        [
-            "text": ["simpleText": "Unknown callback"],
-            "continuation": "fixture-unknown-callback-continuation",
-            "onClick": [
-                "loadContinuationCommand": [
-                    "continuationToken": "fixture-hidden-continuation",
-                ],
-            ],
         ],
         [
             "text": ["simpleText": "Visible suggestion"],

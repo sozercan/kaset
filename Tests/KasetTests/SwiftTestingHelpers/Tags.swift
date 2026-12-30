@@ -10,8 +10,4 @@ extension Tag {
     @Tag static var service: Self
 
     @Tag static var model: Self
-
-    @Tag static var slow: Self
-
-    @Tag static var integration: Self
 }

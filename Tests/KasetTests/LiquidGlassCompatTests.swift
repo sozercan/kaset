@@ -1,16 +1,10 @@
 import Foundation
-import SwiftUI
 import Testing
 @testable import Kaset
 
 @MainActor
 @Suite(.serialized, .tags(.model))
 struct LiquidGlassCompatTests {
-    @Test("CompatGlassContainer with default spacing matches explicit zero")
-    func compatGlassContainerDefaultSpacing() {
-        #expect(CompatGlassContainer { Text("a") }.spacing == CompatGlassContainer(spacing: 0) { Text("a") }.spacing)
-    }
-
     #if DEBUG
         @Test("Debug legacy macOS 15 UI setting persists and disables the command bar")
         func legacyUIOverride() throws {

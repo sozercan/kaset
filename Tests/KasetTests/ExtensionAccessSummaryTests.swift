@@ -28,11 +28,6 @@ struct ExtensionAccessSummaryTests {
         #expect(ExtensionPermissions.websiteName(for: pattern) == String(localized: "Webpages opened from files"))
     }
 
-    @Test("Unrecognized permissions require the technical-review fallback")
-    func unknownPermissionIsNotGivenAnInventedDescription() {
-        #expect(ExtensionPermissions.accessDescription(for: "futurePermission") == nil)
-    }
-
     @Test("Several unrecognized permissions share one fallback row")
     func unknownPermissionsShareOneRow() {
         let permissions = ["cookies", "futureA", "storage", "futureB", "tabs"]

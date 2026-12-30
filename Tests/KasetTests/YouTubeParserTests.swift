@@ -4,14 +4,10 @@ import Testing
 
 @Suite("YouTube parsers", .tags(.parser))
 struct YouTubeParserTests {
-    private static func fixture(_ name: String) throws -> JSON {
-        let url = try #require(Bundle.module.url(forResource: name, withExtension: "json"))
-        return try JSON(data: Data(contentsOf: url))
-    }
-
     @Test("Search fixtures parse videos, channels, and playlists")
     func search() throws {
-        let video = try #require(YouTubeFeedParser.search(Self.fixture("youtube_search")).videos.first)
+        let results = try YouTubeFeedParser.search(TestFixtures.json("youtube_search"))
+        let video = try #require(results.videos.first)
         #expect(video.videoId == "u2rYp8AMuSg")
         #expect(video.title == "WWDC25: Embracing Swift concurrency | Apple")
         #expect(video.channelName == "Apple Developer")
@@ -19,23 +15,23 @@ struct YouTubeParserTests {
         #expect(video.lengthText == "28:01")
         #expect(video.thumbnailURL != nil)
 
-        let channel = try #require(YouTubeFeedParser.search(Self.fixture("youtube_search_channels")).channels.first)
+        let channel = try #require(YouTubeFeedParser.search(TestFixtures.json("youtube_search_channels")).channels.first)
         #expect(channel.channelId == "UCHnyfMqiRRG1u-2MsSQLbXA")
         #expect(channel.name == "Veritasium")
         #expect(channel.handle == "@veritasium")
         #expect(channel.subscriberCountText == "20.8M subscribers")
 
-        let playlist = try #require(YouTubeFeedParser.search(Self.fixture("youtube_search_playlists")).playlists.first)
-        #expect(playlist.playlistId == "PLXIclLvfETS0GFbNbRpwCgh1CGwO6hLrv")
-        #expect(playlist.firstVideoId == "zW5wpJY1rgQ")
+        let playlist = try #require(results.playlists.first)
+        #expect(playlist.playlistId == "PLwvDm4Vfkdphr2Dl4sY4rS9PLzPdyi8PM")
+        #expect(playlist.firstVideoId == "p6q1RmYUsNU")
     }
 
     @Test("Feed fixtures collect grid and card videos; a signed-out home has none")
     func feeds() throws {
-        #expect(try YouTubeFeedParser.homeBundle(Self.fixture("youtube_home")).feed.items.isEmpty)
+        #expect(try YouTubeFeedParser.homeBundle(TestFixtures.json("youtube_home")).feed.items.isEmpty)
 
-        let gaming = try YouTubeFeedParser.collect(Self.fixture("youtube_destination_gaming"))
-        #expect(gaming.page.items.count == 12)
+        let gaming = try YouTubeFeedParser.collect(TestFixtures.json("youtube_destination_gaming"))
+        #expect(gaming.page.items.count == 2)
         #expect(gaming.shorts.isEmpty)
         let grid = try #require(gaming.videos.first { $0.videoId == "XaIPf-LpCI0" })
         #expect(grid.channelName == "ESL Counter-Strike")
@@ -77,7 +73,7 @@ struct YouTubeParserTests {
 
     @Test("Watch next fixture parses metadata, related videos, description, and comments")
     func watchNext() throws {
-        let data = try WatchNextParser.parse(Self.fixture("youtube_watch_next"))
+        let data = try WatchNextParser.parse(TestFixtures.json("youtube_watch_next"))
         #expect(data.videoTitle == "Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)")
         #expect(data.viewCountText == "1,781,910,755 views")
         #expect(data.publishedText == "16 years ago")
@@ -171,13 +167,13 @@ struct YouTubeParserTests {
 
     @Test("Channel and playlist fixtures parse metadata and videos")
     func channelAndPlaylist() throws {
-        let channel = try #require(try YouTubeFeedParser.channel(Self.fixture("youtube_channel"), channelId: "UC_x5XG1OV2P6uZZ5FSM9Ttw"))
+        let channel = try #require(try YouTubeFeedParser.channel(TestFixtures.json("youtube_channel"), channelId: "UC_x5XG1OV2P6uZZ5FSM9Ttw"))
         #expect(channel.channel.name == "Google for Developers")
         #expect(channel.channel.thumbnailURL != nil)
         #expect(channel.channel.descriptionSnippet?.isEmpty == false)
         #expect(!channel.videos.isEmpty)
 
-        let playlist = try YouTubeFeedParser.playlist(Self.fixture("youtube_playlist"), playlistId: "PLsyeobzWxl7poL9JTVyndKe62ieoN-MZ3")
+        let playlist = try YouTubeFeedParser.playlist(TestFixtures.json("youtube_playlist"), playlistId: "PLsyeobzWxl7poL9JTVyndKe62ieoN-MZ3")
         #expect(playlist.playlist.title == "Python for Beginners (Full Course) | Programming Tutorial")
         #expect(!playlist.videos.isEmpty)
         #expect(playlist.playlist.firstVideoId == playlist.videos.first?.videoId)

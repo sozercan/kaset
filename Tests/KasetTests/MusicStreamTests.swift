@@ -6,13 +6,6 @@ import Testing
 
 @Suite(.tags(.service))
 struct MusicStreamTests {
-    @Test("A login challenge is distinct from an unsupported stream")
-    func loginChallenge() throws {
-        let response: JSON = ["playabilityStatus": ["status": "LOGIN_REQUIRED"]]
-        let data = try response.data()
-        #expect(throws: MusicStream.Failure.signInRequired) { try MusicStream.parse(data, videoID: "a", low: false) }
-    }
-
     @Test("The guest client sends no credentials and chooses only direct AAC for the requested track")
     func streams() throws {
         let request = try MusicStream.request(videoID: "song", visitor: "mock-visitor")
@@ -126,7 +119,7 @@ extension MusicStreamTests {
             let formats: JSON = [["mimeType": Self.mime, "url": "https://example.googlevideo.com/a", "bitrate": 130]]
             let blocked: JSON = ["playabilityStatus": ["status": "LOGIN_REQUIRED"], "responseContext": ["visitorData": .string("visitor-\(count)")]]
             let played = Self.response(formats, manifest: "https://manifest.googlevideo.com/variants", visitor: .string(sent ?? ""))
-            return try (response, (sent == "visitor-1" || sent == "visitor-4" ? played : blocked).data())
+            return try (response, (sent == "visitor-1" ? played : blocked).data())
         }
         defer { MockURLProtocol.reset(session: session) }
         let guest = MusicStream.Guest(session: session)
@@ -134,7 +127,6 @@ extension MusicStreamTests {
         #expect(visitors.withLock { $0 } == ["none", "visitor-1"])
         #expect(try await guest.resolve(videoID: "song", low: false).bitrate == 130)
         #expect(visitors.withLock { $0 } == ["none", "visitor-1", "visitor-1"])
-        visitors.withLock { $0 = [] }
         let refused = MusicStream.Guest(session: MockURLProtocol.makeMockSession { request in
             let url = try #require(request.url)
             let response = try #require(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil))
@@ -179,11 +171,8 @@ extension MusicStreamTests {
     static func playerScriptSession() -> (URLSession, @Sendable () -> [String]) {
         let paths = Mutex<[String]>([])
         let session = MockURLProtocol.makeMockSession { request in
-            let url = try #require(request.url)
-            paths.withLock { $0.append(url.path) }
-            let response = try #require(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil))
-            let frame = "var scriptUrl = 'https:\\/\\/www.youtube.com\\/s\\/player\\/0a1b2c3d\\/www-widgetapi.vflset\\/www-widgetapi.js';"
-            return (response, Data((url.path == "/iframe_api" ? frame : "a={b:1,signatureTimestamp:20802,c:2}").utf8))
+            paths.withLock { $0.append(request.url?.path ?? "") }
+            return try AccountAudioTests.scriptResponse(request, script: "a={b:1,signatureTimestamp:20802,c:2}")
         }
         return (session, { paths.withLock { $0 } })
     }

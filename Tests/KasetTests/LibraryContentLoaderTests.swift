@@ -78,14 +78,6 @@ struct LibraryContentLoaderTests {
     }
 
     @Test
-    func completeDedicatedAlbumsExcludeLandingPreview() async throws {
-        let (content, _) = try await self.load(albums: ["FEmusic_liked_albums": (200, Self.page(["MPREA"]))])
-        #expect(content.albums.map(\.id) == ["MPREA"])
-        #expect(content.albumsSource == .dedicated)
-        #expect(content.artistsSource == .landingFallback)
-    }
-
-    @Test
     func recognizedEmptySavedAlbumsAreAuthoritative() async throws {
         let (content, _) = try await self.load(albums: ["FEmusic_liked_albums": (200, Self.emptyTrustedPage)])
         #expect(content.albums.isEmpty)
@@ -122,6 +114,7 @@ struct LibraryContentLoaderTests {
         let content = try await server.client(authenticated: true).getLibraryContent()
         #expect(content.albums.map(\.id) == ["MPREA"])
         #expect(content.albumsSource == .dedicated)
+        #expect(content.artistsSource == .landingFallback)
         #expect(server.requests.count == 5)
     }
 

@@ -115,7 +115,7 @@ struct AccountAudioTests {
         }
     }
 
-    private static func scriptResponse(_ request: URLRequest, script: String = "a={signatureTimestamp:20802}") throws -> (HTTPURLResponse, Data) {
+    static func scriptResponse(_ request: URLRequest, script: String = "a={signatureTimestamp:20802}") throws -> (HTTPURLResponse, Data) {
         let url = try #require(request.url)
         let response = try #require(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil))
         let frame = "var scriptUrl = 'https:\\/\\/www.youtube.com\\/s\\/player\\/0a1b2c3d\\/www-widgetapi.vflset\\/www-widgetapi.js';"

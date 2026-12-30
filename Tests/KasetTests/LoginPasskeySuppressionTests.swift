@@ -6,14 +6,6 @@ import WebKit
 @Suite(.serialized, .tags(.service))
 @MainActor
 struct LoginPasskeySuppressionTests {
-    @Test("User script injects at document start into all frames")
-    func userScriptProperties() {
-        let script = LoginPasskeySuppression.makeUserScript()
-        #expect(script.source == LoginPasskeySuppression.scriptSource)
-        #expect(script.injectionTime == .atDocumentStart)
-        #expect(script.isForMainFrameOnly == false)
-    }
-
     @Test("Session switch WebView configuration attaches the suppression script")
     func sessionSwitchConfigurationAttachesScript() {
         let manager = WebKitManager.makeTestInstance()

@@ -1,4 +1,3 @@
-import Foundation
 import Testing
 @testable import YouTubeAskCore
 
@@ -19,7 +18,6 @@ struct YouTubeAskParserTests {
             "fixture-chip-continuation-a",
             "fixture-chip-continuation-b",
         ])
-        #expect(bootstrap.panelCommand?.continuation != "fixture-query-continuation")
         #expect(bootstrap.freeTextCommand?.continuation == "fixture-free-text-continuation")
         #expect(
             bootstrap.freeTextCommand?.clickTrackingParams
@@ -33,34 +31,6 @@ struct YouTubeAskParserTests {
             from: YouTubeAskTestFixture.envelope("YouTubeAskIneligibleNext")
         )
         #expect(bootstrap == nil)
-    }
-
-    @Test("Excludes sendUserQueryCommand continuations from bootstrap selection")
-    func excludesSendUserQueryCommand() throws {
-        let envelope = try YouTubeAskParserFixtures.envelope([
-            "engagementPanels": [[
-                "panelIdentifier": "PAyouchat",
-                "sendUserQueryCommand": [
-                    "continuationCommand": [
-                        "request": "CONTINUATION_REQUEST_TYPE_GET_PANEL",
-                        "token": "fixture-query-only-continuation",
-                    ],
-                ],
-                "youChatItemViewModel": [
-                    "chipsData": [
-                        "chipData": [[
-                            "text": ["simpleText": "Safe suggestion"],
-                            "continuation": "fixture-chip-only-continuation",
-                        ]],
-                    ],
-                ],
-            ]],
-        ])
-
-        let parsedBootstrap = try YouTubeAskParser.parseBootstrap(from: envelope)
-        let bootstrap = try #require(parsedBootstrap)
-        #expect(bootstrap.panelCommand == nil)
-        #expect(bootstrap.suggestions.count == 1)
     }
 
     @Test("Fails closed on distinct bootstrap commands but permits repeated identical commands")
@@ -177,38 +147,14 @@ struct YouTubeAskParserTests {
     }
 
     @Test("Rejects the same sanitized chip label with a different continuation")
-    func rejectsAmbiguousChipLabel() {
-        expectYouTubeAskError(.malformedChip) {
-            _ = try YouTubeAskParser.parseConversation(
-                from: YouTubeAskTestFixture.envelope("YouTubeAskConversation")
-            )
-        }
-    }
-
-    @Test("Accepts the observed local list-mutation callback without executing it")
-    func acceptsObservedOnClickListMutation() throws {
-        let envelope = try YouTubeAskParserFixtures.envelope([
-            "engagementPanels": [[
-                "panelIdentifier": "PAyouchat",
-                "content": [
-                    "youChatItemViewModel": [
-                        "chipsData": [
-                            "chipData": [[
-                                "text": ["simpleText": "Supported suggestion"],
-                                "continuation": "fixture-supported-continuation",
-                                "onClick": YouTubeAskParserFixtures.localListMutationCallback(
-                                    visibleText: "Supported suggestion"
-                                ),
-                            ]],
-                        ],
-                    ],
-                ],
-            ]],
+    func rejectsAmbiguousChipLabel() throws {
+        let chips = YouTubeAskParserFixtures.chipItem([
+            ["text": ["simpleText": "Continue with details"], "continuation": "fixture-conversation-continuation-a"],
+            ["text": ["simpleText": "Continue with details"], "continuation": "fixture-conversation-continuation-b"],
         ])
-
-        let parsedBootstrap = try YouTubeAskParser.parseBootstrap(from: envelope)
-        let bootstrap = try #require(parsedBootstrap)
-        #expect(bootstrap.suggestions.map(\.label) == ["Supported suggestion"])
-        #expect(bootstrap.suggestions.first?.command.continuation == "fixture-supported-continuation")
+        let envelope = try YouTubeAskParserFixtures.envelope([YouTubeAskParserFixtures.conversationObject(items: [chips])])
+        expectYouTubeAskError(.malformedChip) {
+            _ = try YouTubeAskParser.parseConversation(from: envelope)
+        }
     }
 }

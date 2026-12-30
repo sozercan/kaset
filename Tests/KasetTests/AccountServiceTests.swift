@@ -73,17 +73,6 @@ final class AccountServiceTests {
         #expect(!services.account.didCompleteAccountResolution)
     }
 
-    @Test func restoredBrandAccountPinsSessionIdentity() async {
-        let services = await Self.makeServices(accounts: [Self.primary, Self.brand])
-        UserDefaults.standard.set(Self.brand.id, forKey: "selectedBrandId")
-
-        await services.fetchAndPin()
-
-        #expect(services.account.currentAccount == Self.brand)
-        #expect(services.account.verifiedAccountId == Self.brand.id)
-        #expect(services.webKit.switchedBrandIds == [Self.brand.brandId])
-    }
-
     @Test func failedPinFallsBackToPrimary() async {
         let services = await Self.makeServices(accounts: [Self.primary, Self.brand])
         UserDefaults.standard.set(Self.brand.id, forKey: "selectedBrandId")

@@ -4,12 +4,23 @@ import Testing
 
 @Suite(.serialized, .tags(.api))
 struct GuestModeAPIClientTests {
-    @Test("YouTube public requests omit auth headers when logged out")
     @MainActor
-    func youTubePublicRequestsOmitAuthHeadersWhenLoggedOut() async throws {
+    private static func signedOutAuth(asGuest: Bool, webKitManager: any WebKitManagerProtocol = MockWebKitManager()) async -> AuthService {
+        let authService = AuthService(webKitManager: webKitManager)
+        if asGuest {
+            authService.completeLogin(sapisid: "test-sapisid")
+            await authService.enterGuestMode()
+        } else {
+            await authService.checkLoginStatus()
+        }
+        return authService
+    }
+
+    @Test("YouTube public requests omit auth headers when logged out and in logged-in guest mode", arguments: [false, true])
+    @MainActor
+    func youTubePublicRequestsOmitAuthHeaders(asGuest: Bool) async throws {
         APICache.shared.invalidateAll()
-        let authService = AuthService(webKitManager: MockWebKitManager())
-        await authService.checkLoginStatus()
+        let authService = await Self.signedOutAuth(asGuest: asGuest)
 
         let session = MockURLProtocol.makeMockSession()
         let apiRequestCount = Self.servePublicRequests(on: session, host: "www.youtube.com")
@@ -22,11 +33,10 @@ struct GuestModeAPIClientTests {
         #expect(apiRequestCount.count == 1)
     }
 
-    @Test("YouTube private requests fail before network when logged out")
+    @Test("YouTube private requests fail before network when logged out and in logged-in guest mode", arguments: [false, true])
     @MainActor
-    func youTubePrivateRequestsFailBeforeNetworkWhenLoggedOut() async {
-        let authService = AuthService(webKitManager: MockWebKitManager())
-        await authService.checkLoginStatus()
+    func youTubePrivateRequestsFailBeforeNetwork(asGuest: Bool) async {
+        let authService = await Self.signedOutAuth(asGuest: asGuest)
 
         let session = MockURLProtocol.makeMockSession()
         let requestCount = Self.countRequests(on: session)
@@ -40,13 +50,12 @@ struct GuestModeAPIClientTests {
         #expect(requestCount.isEmpty)
     }
 
-    @Test("YouTube Music public requests omit auth headers when logged out")
+    @Test("YouTube Music public requests omit auth headers when logged out and in logged-in guest mode", arguments: [false, true])
     @MainActor
-    func youTubeMusicPublicRequestsOmitAuthHeadersWhenLoggedOut() async throws {
+    func youTubeMusicPublicRequestsOmitAuthHeaders(asGuest: Bool) async throws {
         APICache.shared.invalidateAll()
         let webKitManager = WebKitManager.makeTestInstance()
-        let authService = AuthService(webKitManager: webKitManager)
-        await authService.checkLoginStatus()
+        let authService = await Self.signedOutAuth(asGuest: asGuest, webKitManager: webKitManager)
 
         let session = MockURLProtocol.makeMockSession()
         let apiRequestCount = Self.servePublicRequests(on: session, host: "music.youtube.com")
@@ -74,44 +83,6 @@ struct GuestModeAPIClientTests {
 
         await #expect(throws: YTMusicError.self) {
             try await client.rateSong(videoId: "video", rating: .like)
-        }
-        #expect(requestCount.isEmpty)
-    }
-
-    @Test("YouTube public requests omit auth headers in logged-in guest mode")
-    @MainActor
-    func youTubePublicRequestsOmitAuthHeadersInLoggedInGuestMode() async throws {
-        APICache.shared.invalidateAll()
-        let authService = AuthService(webKitManager: MockWebKitManager())
-        authService.completeLogin(sapisid: "test-sapisid")
-        await authService.enterGuestMode()
-
-        let session = MockURLProtocol.makeMockSession()
-        let apiRequestCount = Self.servePublicRequests(on: session, host: "www.youtube.com")
-        defer { MockURLProtocol.reset(session: session) }
-
-        let client = YouTubeClient(authService: authService, session: session)
-        let response = try await client.search(query: "swift", filter: .all)
-
-        #expect(response.videos.isEmpty)
-        #expect(apiRequestCount.count == 1)
-    }
-
-    @Test("YouTube private requests fail before network in logged-in guest mode")
-    @MainActor
-    func youTubePrivateRequestsFailBeforeNetworkInLoggedInGuestMode() async {
-        let authService = AuthService(webKitManager: MockWebKitManager())
-        authService.completeLogin(sapisid: "test-sapisid")
-        await authService.enterGuestMode()
-
-        let session = MockURLProtocol.makeMockSession()
-        let requestCount = Self.countRequests(on: session)
-        defer { MockURLProtocol.reset(session: session) }
-
-        let client = YouTubeClient(authService: authService, session: session)
-
-        await #expect(throws: YTMusicError.self) {
-            _ = try await client.getUserPlaylists()
         }
         #expect(requestCount.isEmpty)
     }
@@ -182,26 +153,6 @@ struct GuestModeAPIClientTests {
         _ = try await client.getSearchContinuation(token: "guest-mode-search-continuation")
 
         #expect(apiRequestCount.count == 4)
-    }
-
-    @Test("YouTube Music public requests omit auth headers in logged-in guest mode")
-    @MainActor
-    func youTubeMusicPublicRequestsOmitAuthHeadersInLoggedInGuestMode() async throws {
-        APICache.shared.invalidateAll()
-        let webKitManager = WebKitManager.makeTestInstance()
-        let authService = AuthService(webKitManager: webKitManager)
-        authService.completeLogin(sapisid: "test-sapisid")
-        await authService.enterGuestMode()
-
-        let session = MockURLProtocol.makeMockSession()
-        let apiRequestCount = Self.servePublicRequests(on: session, host: "music.youtube.com")
-        defer { MockURLProtocol.reset(session: session) }
-
-        let client = Self.musicClient(authService: authService, webKitManager: webKitManager, session: session)
-        let response = try await client.search("swift", filter: .all)
-
-        #expect(response.songs.isEmpty)
-        #expect(apiRequestCount.count == 1)
     }
 
     private static func servePublicRequests(

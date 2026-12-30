@@ -31,28 +31,10 @@ struct YouTubeAskRequestBuilderTests {
         )
         let body = try YouTubeAskTestFixture.value(from: data)
 
-        #expect(Set(body.object.keys) == ["continuation", "formData"])
-        #expect(body["continuation"]?.stringValue == "fixture-chip-continuation-a")
-        let formData = try #require(body["formData"])
-        #expect(Set(formData.object.keys) == ["inputComposerFormData"])
-        let composer = try #require(formData["inputComposerFormData"])
-        #expect(Set(composer.object.keys) == ["clientMessageId"])
-        #expect(composer["clientMessageId"]?.stringValue == "youchat-1000")
-
-        let keys = body.allKeys
-        for forbidden in [
-            "chipId",
-            "clickTrackingParams",
-            "conversationId",
-            "pendingSuggestedQueryIdentifier",
-            "previousClientMessageId",
-            "trackingParams",
-            "userInputText",
-        ] {
-            #expect(!keys.contains(forbidden))
-        }
-        let bodyText = try #require(String(data: data, encoding: .utf8))
-        #expect(!bodyText.contains(suggestion.label))
+        #expect(body == [
+            "continuation": "fixture-chip-continuation-a",
+            "formData": ["inputComposerFormData": ["clientMessageId": "youchat-1000"]],
+        ])
     }
 
     @Test("Builds the validated one-shot free-text body and click-tracking context")

@@ -1,199 +1,67 @@
 import Testing
 @testable import Kaset
 
+@Suite("Subtitle artist extraction")
 struct ParsingHelpersArtistExtractionRegressionTests {
-    @Test("Extract artists excludes content labels, play counts, and durations")
-    func extractArtistsExcludesMetadata() {
-        let data: JSON = [
-            "subtitle": [
-                "runs": [
-                    ["text": "Video"],
-                    ["text": " • "],
-                    ["text": "Alice Cooper", "navigationEndpoint": ["browseEndpoint": ["browseId": "UCalice"]]],
-                    ["text": " • "],
-                    ["text": "455M plays"],
-                    ["text": " • "],
-                    ["text": "1 view"],
-                    ["text": " • "],
-                    ["text": "1 play"],
-                    ["text": " • "],
-                    ["text": "1 subscriber"],
-                    ["text": " • "],
-                    ["text": "1 episode"],
-                    ["text": " • "],
-                    ["text": "No views"],
-                    ["text": " • "],
-                    ["text": "4:29"],
-                ],
-            ],
-        ]
+    private static func names(_ runs: JSON...) -> [String] {
+        MusicItemParser.subtitleArtists(["subtitle": ["runs": .array(runs)]]).map(\.name)
+    }
 
-        let artists = MusicItemParser.subtitleArtists(data)
+    private static func link(_ text: String, _ browseId: String) -> JSON {
+        ["text": .string(text), "navigationEndpoint": ["browseEndpoint": ["browseId": .string(browseId)]]]
+    }
 
-        #expect(artists.map(\.name) == ["Alice Cooper"])
+    private static let bullet: JSON = ["text": " • "]
+
+    @Test("Counts and durations alone are not artists", arguments: ["1 view", "1 play", "1 subscriber", "1 episode", "No views", "4:29"])
+    func rejectsMetadataWithoutAnArtist(_ value: String) {
+        #expect(Self.names(["text": "Video"], Self.bullet, ["text": .string(value)]).isEmpty)
+    }
+
+    @Test("Plain names that contain engagement words are kept")
+    func keepsEngagementWordNames() {
+        #expect(Self.names(["text": "Fair Play"], ["text": " & "], ["text": "A View"]) == ["Fair Play", "A View"])
+    }
+
+    @Test("Extraction stops before localized trailing metadata")
+    func stopsBeforeLocalizedMetadata() {
+        let names = Self.names(
+            ["text": "Vídeo"], Self.bullet, ["text": "Artista sin enlace"], ["text": " & "], ["text": "A View"],
+            Self.bullet, ["text": "1,2 M de visualizaciones"]
+        )
+        #expect(names == ["Artista sin enlace", "A View"])
     }
 
     @Test(
-        "Extract artists rejects singular engagement counts without an artist",
-        arguments: ["1 view", "1 play", "1 subscriber", "1 episode"]
-    )
-    func extractArtistsRejectsSingularEngagementCounts(_ count: String) {
-        let data: JSON = [
-            "subtitle": [
-                "runs": [
-                    ["text": "Video"],
-                    ["text": " • "],
-                    ["text": .string(count)],
-                ],
-            ],
-        ]
-
-        let artists = MusicItemParser.subtitleArtists(data)
-
-        #expect(artists.isEmpty)
-    }
-
-    @Test("Extract artists preserves plain names that contain engagement words")
-    func extractArtistsPreservesPlainEngagementWordNames() {
-        let data: JSON = [
-            "subtitle": [
-                "runs": [
-                    ["text": "Fair Play"],
-                    ["text": " & "],
-                    ["text": "A View"],
-                ],
-            ],
-        ]
-
-        let artists = MusicItemParser.subtitleArtists(data)
-
-        #expect(artists.map(\.name) == ["Fair Play", "A View"])
-    }
-
-    @Test("Extract artists stops before localized trailing metadata")
-    func extractArtistsStopsBeforeLocalizedMetadata() {
-        let data: JSON = [
-            "subtitle": [
-                "runs": [
-                    ["text": "Vídeo"],
-                    ["text": " • "],
-                    ["text": "Artista sin enlace"],
-                    ["text": " & "],
-                    ["text": "A View"],
-                    ["text": " • "],
-                    ["text": "1,2 M de visualizaciones"],
-                ],
-            ],
-        ]
-
-        let artists = MusicItemParser.subtitleArtists(data)
-
-        #expect(artists.map(\.name) == ["Artista sin enlace", "A View"])
-    }
-
-    @Test(
-        "Extract artists skips localized single labels before an unlinked artist",
+        "Localized single labels before an unlinked artist are skipped",
         arguments: ["Single", "أغنية منفردة", "Sencillo", "Singel", "Singolo", "싱글", "Singiel", "Сингл", "Tekli"]
     )
-    func extractArtistsSkipsLocalizedSingleLabels(_ label: String) {
-        let data: JSON = [
-            "subtitle": [
-                "runs": [
-                    ["text": .string(label)],
-                    ["text": " • "],
-                    ["text": "Fixture Creator"],
-                    ["text": " • "],
-                    ["text": "1,2 M de visualizaciones"],
-                ],
-            ],
-        ]
-
-        let artists = MusicItemParser.subtitleArtists(data)
-
-        #expect(artists.map(\.name) == ["Fixture Creator"])
+    func skipsLocalizedSingleLabels(_ label: String) {
+        let names = Self.names(
+            ["text": .string(label)], Self.bullet, ["text": "Fixture Creator"], Self.bullet, ["text": "1,2 M de visualizaciones"]
+        )
+        #expect(names == ["Fixture Creator"])
     }
 
-    @Test("Extract artists preserves unlinked co-artists beside a linked artist")
-    func extractArtistsPreservesMixedLinkedAndUnlinkedArtists() {
-        let data: JSON = [
-            "subtitle": [
-                "runs": [
-                    ["text": "Primary", "navigationEndpoint": ["browseEndpoint": ["browseId": "UCprimary"]]],
-                    ["text": " & "],
-                    ["text": "Featured"],
-                    ["text": " • "],
-                    ["text": "1.2M views"],
-                ],
-            ],
-        ]
-
-        let artists = MusicItemParser.subtitleArtists(data)
-
-        #expect(artists.map(\.name) == ["Primary", "Featured"])
+    @Test("Unlinked co-artists beside a linked artist are kept")
+    func keepsUnlinkedCoArtists() {
+        let names = Self.names(Self.link("Primary", "UCprimary"), ["text": " & "], ["text": "Featured"], Self.bullet, ["text": "1.2M views"])
+        #expect(names == ["Primary", "Featured"])
     }
 
-    @Test("Extract artists does not infer bullet-delimited metadata as a co-artist")
-    func extractArtistsDoesNotInferMetadataFieldAsCoArtist() {
-        let data: JSON = [
-            "subtitle": [
-                "runs": [
-                    ["text": "Primary", "navigationEndpoint": ["browseEndpoint": ["browseId": "UCprimary"]]],
-                    ["text": " • "],
-                    ["text": "Album Name"],
-                    ["text": " • "],
-                    ["text": "2026"],
-                ],
-            ],
-        ]
-
-        let artists = MusicItemParser.subtitleArtists(data)
-
-        #expect(artists.map(\.name) == ["Primary"])
+    @Test("Bullet-delimited metadata is not a co-artist")
+    func dropsBulletDelimitedMetadata() {
+        #expect(Self.names(Self.link("Primary", "UCprimary"), Self.bullet, ["text": "Album Name"], Self.bullet, ["text": "2026"]) == ["Primary"])
     }
 
-    @Test("Extract artists preserves metadata-looking names with valid artist endpoints")
-    func extractArtistsPreservesLinkedMetadataLookingNames() {
-        let data: JSON = [
-            "subtitle": [
-                "runs": [
-                    ["text": "2002", "navigationEndpoint": ["browseEndpoint": ["browseId": "UCyear"]]],
-                    ["text": " • "],
-                    ["text": "2:54", "navigationEndpoint": ["browseEndpoint": ["browseId": "UCduration"]]],
-                ],
-            ],
-        ]
-
-        let artists = MusicItemParser.subtitleArtists(data)
-
-        #expect(artists.map(\.name) == ["2002", "2:54"])
+    @Test("Metadata-looking names with artist endpoints are kept")
+    func keepsLinkedMetadataLookingNames() {
+        #expect(Self.names(Self.link("2002", "UCyear"), Self.bullet, Self.link("2:54", "UCduration")) == ["2002", "2:54"])
     }
 
-    @Test("Extract artists rejects non-artist browse endpoints")
-    func extractArtistsRejectsNonArtistBrowseEndpoints() {
-        let data: JSON = [
-            "subtitle": [
-                "runs": [
-                    [
-                        "text": "Album Name",
-                        "navigationEndpoint": [
-                            "browseEndpoint": [
-                                "browseId": "MPREalbum",
-                                "browseEndpointContextSupportedConfigs": [
-                                    "browseEndpointContextMusicConfig": [
-                                        "pageType": "MUSIC_PAGE_TYPE_ALBUM",
-                                    ],
-                                ],
-                            ],
-                        ],
-                    ],
-                    ["text": " • "],
-                    ["text": "455M plays"],
-                ],
-            ],
-        ]
-
-        let artists = MusicItemParser.subtitleArtists(data)
-
-        #expect(artists.isEmpty)
+    @Test("Album endpoints are not artists")
+    func rejectsAlbumEndpoints() {
+        let album = InnerTubeFixtures.browseRun("Album Name", id: "MPREalbum", pageType: "MUSIC_PAGE_TYPE_ALBUM")
+        #expect(Self.names(album, Self.bullet, ["text": "455M plays"]).isEmpty)
     }
 }

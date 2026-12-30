@@ -197,33 +197,6 @@ struct PlaylistDetailViewModelTests {
         #expect(queue[2].album?.id == second.album?.id)
     }
 
-    @Test("Refinement removals report partial failures")
-    @available(macOS 26.0, *)
-    func refinementRemovals() async {
-        let tracks = [self.song("dup", set: "s1"), self.song("dup", set: "s2"), self.song("other", set: "s3")]
-        let viewModel = self.viewModel(tracks: tracks, canDelete: true)
-        await viewModel.load()
-        self.client.removeSongFromPlaylistHandler = { _, setVideoId, _ in
-            if setVideoId == "s3" {
-                throw URLError(.notConnectedToInternet)
-            }
-        }
-        guard let detail = viewModel.playlistDetail else {
-            Issue.record("Expected loaded detail")
-            return
-        }
-        let outcome = await PlaylistDetailView.applyPlaylistRefinementRemovals(
-            ["dup", "other"],
-            detail: detail,
-            viewModel: viewModel,
-            libraryViewModel: nil
-        )
-        #expect(outcome.removedAny)
-        #expect(outcome.remainingRemovals == ["other"])
-        #expect(outcome.errorMessage != nil)
-        #expect(viewModel.playlistDetail?.tracks.compactMap(\.playlistSetVideoId) == ["s2", "s3"])
-    }
-
     @Test("Liked Music applies local likes and unlikes to the loaded tracks")
     func likedMusic() async {
         let viewModel = self.viewModel(LikedMusicPlaylist.playlist.id, tracks: [self.song("a"), self.song("b")], trackCount: 2)

@@ -19,21 +19,6 @@ struct YTMusicAPIKeyResolverTests {
         return (YTMusicAPIKeyResolver(session: session) { _ in nil }, session)
     }
 
-    private func error(_ resolver: YTMusicAPIKeyResolver) async -> YTMusicError? {
-        do {
-            _ = try await resolver.resolve()
-            return nil
-        } catch {
-            return error as? YTMusicError
-        }
-    }
-
-    @Test
-    func extractsInnertubeAPIKey() {
-        let html = #"ytcfg.set({"INNERTUBE_API_KEY":"mock-token","INNERTUBE_API_VERSION":"v1"});"#
-        #expect(YTMusicAPIKeyResolver.extractInnertubeAPIKey(from: html) == "mock-token")
-    }
-
     @Test
     func environmentOverrideIsTrimmedAndSkipsNetwork() async throws {
         let session = MockURLProtocol.makeMockSession { _ in throw URLError(.badServerResponse) }
@@ -45,7 +30,7 @@ struct YTMusicAPIKeyResolverTests {
     @Test
     func concurrentResolvesShareOneCookielessFetch() async throws {
         let recorder = Recorder()
-        let (resolver, session) = self.resolver(html: #"ytcfg.set({"INNERTUBE_API_KEY":"mock-token"});"#, recorder: recorder)
+        let (resolver, session) = self.resolver(html: #"ytcfg.set({"INNERTUBE_API_KEY":"mock-token","INNERTUBE_API_VERSION":"v1"});"#, recorder: recorder)
         defer { MockURLProtocol.reset(session: session) }
         async let first = resolver.resolve()
         async let second = resolver.resolve()
@@ -61,7 +46,8 @@ struct YTMusicAPIKeyResolverTests {
     func httpFailureMapsToAPIError() async {
         let (resolver, session) = self.resolver(status: 503, html: "temporarily unavailable")
         defer { MockURLProtocol.reset(session: session) }
-        guard case let .apiError(_, code) = await self.error(resolver) else {
+        let error = await #expect(throws: YTMusicError.self) { try await resolver.resolve() }
+        guard case let .apiError(_, code) = error else {
             Issue.record("Expected apiError")
             return
         }
@@ -72,7 +58,8 @@ struct YTMusicAPIKeyResolverTests {
     func missingKeyMapsToParseError() async {
         let (resolver, session) = self.resolver(html: "<html></html>")
         defer { MockURLProtocol.reset(session: session) }
-        guard case .parseError = await self.error(resolver) else {
+        let error = await #expect(throws: YTMusicError.self) { try await resolver.resolve() }
+        guard case .parseError = error else {
             Issue.record("Expected parseError")
             return
         }

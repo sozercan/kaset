@@ -25,7 +25,7 @@ enum YouTubeAskFixtures {
 
         func append(_ request: URLRequest) -> Int {
             self.storage.withLock {
-                $0.append((request, YouTubeAskFixtures.read(request)))
+                $0.append((request, try? InnerTubeServer.body(request)))
                 return $0.count
             }
         }
@@ -109,22 +109,6 @@ enum YouTubeAskFixtures {
             url: url, statusCode: status, httpVersion: nil, headerFields: headers
         ))
         return (response, data)
-    }
-
-    private static func read(_ request: URLRequest) -> Data? {
-        if let body = request.httpBody {
-            return body
-        }
-        guard let stream = request.httpBodyStream else { return nil }
-        stream.open()
-        defer { stream.close() }
-        var data = Data()
-        var buffer = [UInt8](repeating: 0, count: 4096)
-        while true {
-            let count = stream.read(&buffer, maxLength: buffer.count)
-            guard count > 0 else { return data }
-            data.append(buffer, count: count)
-        }
     }
 
     static let eligibleNext = Data(

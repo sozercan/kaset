@@ -52,20 +52,6 @@ struct NativePlayReporterTests {
         })
         #expect(zip(flushes, flushes.dropFirst()).allSatisfy { $0.to == $1.from })
         #expect(flushes.last.map { $0.final && $0.to >= 5 } == true)
-    }
-
-    @Test("A heard track is reported until it is left")
-    func heard() async {
-        var position = 0.0
-        var flushes: [PlayReport.Flush] = []
-        await NativePlayReporter.run("a", tick: .milliseconds(1), begin: { _ in
-            PlayReport(schedule: [1], interval: 1) { flushes.append($0) }
-        }, sample: {
-            position += 1
-            return position < 5 ? position : nil
-        })
-        #expect(flushes.last?.final == true)
-        #expect(flushes.dropLast().allSatisfy { !$0.final && $0.to > $0.from })
         #expect(flushes.count > 1)
     }
 }

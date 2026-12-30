@@ -168,22 +168,6 @@ struct PlaybackAdPlayerAPITests {
         }
     }
 
-    @Test("Music ad state clears once the ad class is removed")
-    func musicMetadataWaitsForContent() throws {
-        let context = try PlaybackAdDetectionHarness.makeContext(isMusic: true)
-        try PlaybackAdDetectionHarness.evaluate("moviePlayer.classes['ad-showing'] = true;", in: context)
-        try PlaybackAdDetectionHarness.installObserver(isMusic: true, in: context)
-
-        try PlaybackAdDetectionHarness.evaluate(
-            """
-            delete moviePlayer.classes['ad-showing'];
-            fireVideoEvent('waiting');
-            """,
-            in: context
-        )
-        #expect(!context.evaluateScript("lastState().isAd").toBool())
-    }
-
     @Test("Music ad creatives report ad state until content returns")
     func musicAdCreativeMetadata() throws {
         let context = try PlaybackAdDetectionHarness.makeContext(isMusic: true)

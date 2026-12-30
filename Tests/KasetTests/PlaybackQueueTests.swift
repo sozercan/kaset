@@ -108,8 +108,7 @@ struct PlaybackQueueTests {
         var queue = PlaybackQueue(entries: [Self.entry("a"), suggestion, Self.entry("b")])
         queue.shuffle(rememberingOrder: true)
         let stripped = queue.strippingSuggestions(keeping: nil)
-        #expect(!stripped.songs.contains { $0.videoId == "s" })
-        #expect(!stripped.naturalOrder.contains(suggestion))
+        #expect(stripped.naturalOrder.map(\.song.videoId) == ["a", "b"])
         #expect(queue.strippingSuggestions(keeping: suggestion.id).songs.contains { $0.videoId == "s" })
     }
 

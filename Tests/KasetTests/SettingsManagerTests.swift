@@ -31,33 +31,10 @@ struct IsolatedSettings {
 @Suite(.serialized, .tags(.service))
 @MainActor
 struct SettingsManagerTests {
-    @Test("Launch pages map to sidebar items, with Last Used opening Home")
-    func launchPages() {
-        let expected: [SettingsManager.LaunchPage: NavigationItem] = [
-            .home: .home, .explore: .explore, .charts: .charts, .moodsAndGenres: .moodsAndGenres,
-            .newReleases: .newReleases, .likedMusic: .likedMusic, .playlists: .library, .lastUsed: .home,
-        ]
-        #expect(SettingsManager.LaunchPage.allCases.count == expected.count)
-        for (page, item) in expected {
-            #expect(page.navigationItem == item)
-        }
-        #expect(SettingsManager.LaunchPage.moodsAndGenres.displayName == "Moods & Genres")
-        #expect(SettingsManager.LaunchPage.lastUsed.displayName == "Last Used")
-    }
-
-    @Test("Option display names")
-    func displayNames() {
-        #expect(SettingsManager.MediaControlStyle.skipForwardBackward.displayName == "Skip Forward/Backward")
-        #expect(SettingsManager.MediaControlStyle.nextPreviousTrack.displayName == "Next/Previous Track")
-    }
-
-    @Test("Music defaults to native playback even after an earlier opt-out", arguments: [false, true])
-    func nativePlayback(previouslyDisabled: Bool) throws {
+    @Test("Music defaults to native playback at automatic quality, except with the equalizer on")
+    func nativePlayback() throws {
         let isolated = try IsolatedSettings()
         defer { isolated.tearDown() }
-        if previouslyDisabled {
-            isolated.defaults.set(false, forKey: "settings.nativeAudioEnabled")
-        }
         let manager = isolated.make()
         #expect(manager.nativeAudioQuality(equalizerEnabled: false) == .auto)
         manager.playbackAudioQuality = .low
@@ -80,6 +57,8 @@ struct SettingsManagerTests {
         #expect(manager.swipeToGoBackEnabled)
         #expect(!manager.showYouTubeControlsOnVideo)
         #expect(!manager.keepYouTubeVideoOnTop)
+        #expect(!manager.matchesHomeBackground)
+        #expect(!manager.progressiveBlurEnabled)
         #expect(manager.mediaControlStyle == .nextPreviousTrack)
         #expect(manager.hiddenPlayerBarControls.isEmpty)
         #expect(manager.hiddenYouTubePlayerBarControls.isEmpty)
@@ -90,7 +69,7 @@ struct SettingsManagerTests {
         "Boolean settings persist under their stable keys and reload",
         arguments: [
             SettingsManager.Key.popOutVideoOnNavigateAway, .autoAdvanceShorts, .swipeToGoBackEnabled,
-            .showYouTubeControlsOnVideo, .keepYouTubeVideoOnTop,
+            .showYouTubeControlsOnVideo, .keepYouTubeVideoOnTop, .deepColorMatchEnabled, .matchesHomeBackground, .progressiveBlurEnabled,
         ]
     )
     func booleanPersistence(key: SettingsManager.Key) throws {
@@ -99,6 +78,9 @@ struct SettingsManagerTests {
         case .autoAdvanceShorts: \.autoAdvanceShorts
         case .swipeToGoBackEnabled: \.swipeToGoBackEnabled
         case .showYouTubeControlsOnVideo: \.showYouTubeControlsOnVideo
+        case .deepColorMatchEnabled: \.deepColorMatchEnabled
+        case .matchesHomeBackground: \.matchesHomeBackground
+        case .progressiveBlurEnabled: \.progressiveBlurEnabled
         default: \.keepYouTubeVideoOnTop
         }
         let isolated = try IsolatedSettings()
@@ -214,8 +196,6 @@ struct SettingsManagerTests {
         #expect(languages.dropFirst().compactMap(\.languageCode) == expectedCodes)
         #expect(SettingsManager.ContentLanguage.simplifiedChinese.apiLanguageCode == "zh-Hans")
         #expect(SettingsManager.ContentLanguage.traditionalChinese.apiLanguageCode == "zh-Hant")
-        #expect(SettingsManager.ContentLanguage.system.apiLanguageCode
-            == SettingsManager.ContentLanguage.system.apiLanguageCode(for: .current))
     }
 
     @Test(

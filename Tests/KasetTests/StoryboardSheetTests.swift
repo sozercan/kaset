@@ -49,15 +49,25 @@ struct StoryboardSheetTests {
     }
 
     @Test(
-        "Rejects specs whose base resolves to a non-ytimg or non-https host",
+        "Rejects disallowed hosts, missing fields, invalid values, and grids over the size caps",
         arguments: [
             "http://127.0.0.1/sb/V/storyboard3_L$L/$N.jpg?sqp=T|48#27#100#10#10#0#default#SIGH",
             "https://evil.example.com/sb/V/$N.jpg?sqp=T|48#27#100#10#10#0#default#SIGH",
             "http://i.ytimg.com/sb/V/$N.jpg?sqp=T|48#27#100#10#10#0#default#SIGH",
             "https://notytimg.com/sb/V/$N.jpg?sqp=T|48#27#100#10#10#0#default#SIGH",
+            "",
+            "https://i.ytimg.com/sb/V/$N.jpg",
+            "https://i.ytimg.com/sb/V/$N.jpg?sqp=T|48#27#100#10#10",
+            "https://i.ytimg.com/sb/V/$N.jpg?sqp=T|48#27#100#0#10#0#default#S",
+            "https://i.ytimg.com/sb/V/$N.jpg?sqp=T|48#27#100#10#0#0#default#S",
+            "https://i.ytimg.com/sb/V/$N.jpg?sqp=T|48#27#0#10#10#0#default#S",
+            "https://i.ytimg.com/sb/V/$N.jpg?sqp=T|48#27#abc#10#10#0#default#S",
+            "https://i.ytimg.com/sb/V/$N.jpg?sqp=T|48#27#100#9999#10#0#default#S",
+            "https://i.ytimg.com/sb/V/$N.jpg?sqp=T|48#27#100#10#9999#0#default#S",
+            "https://i.ytimg.com/sb/V/$N.jpg?sqp=T|48#27#999999999#10#10#0#default#S",
         ]
     )
-    func rejectsDisallowedHosts(spec: String) {
+    func rejectsUnusableSpecs(spec: String) {
         #expect(StoryboardSheet(spec: spec) == nil)
     }
 
@@ -67,43 +77,6 @@ struct StoryboardSheetTests {
             "|48#27#100#10#10#0#default#SIGH"
         let sheet = try #require(StoryboardSheet(spec: spec))
         #expect(sheet.sheetURLs.first?.host == "i9.ytimg.com")
-    }
-
-    @Test("Rejects an empty or single-field spec")
-    func rejectsMalformedSpec() {
-        #expect(StoryboardSheet(spec: "") == nil)
-        #expect(StoryboardSheet(spec: "https://i.ytimg.com/sb/V/$N.jpg") == nil)
-    }
-
-    @Test("Rejects a level whose field list is too short")
-    func rejectsShortFieldList() {
-        let spec = "https://i.ytimg.com/sb/V/$N.jpg?sqp=T|48#27#100#10#10"
-        #expect(StoryboardSheet(spec: spec) == nil)
-    }
-
-    @Test(
-        "Rejects non-positive or non-numeric grid/frame values",
-        arguments: [
-            "https://i.ytimg.com/sb/V/$N.jpg?sqp=T|48#27#100#0#10#0#default#S",
-            "https://i.ytimg.com/sb/V/$N.jpg?sqp=T|48#27#100#10#0#0#default#S",
-            "https://i.ytimg.com/sb/V/$N.jpg?sqp=T|48#27#0#10#10#0#default#S",
-            "https://i.ytimg.com/sb/V/$N.jpg?sqp=T|48#27#abc#10#10#0#default#S",
-        ]
-    )
-    func rejectsInvalidDimensions(spec: String) {
-        #expect(StoryboardSheet(spec: spec) == nil)
-    }
-
-    @Test(
-        "Rejects oversized grid/frame values that exceed the security caps",
-        arguments: [
-            "https://i.ytimg.com/sb/V/$N.jpg?sqp=T|48#27#100#9999#10#0#default#S",
-            "https://i.ytimg.com/sb/V/$N.jpg?sqp=T|48#27#100#10#9999#0#default#S",
-            "https://i.ytimg.com/sb/V/$N.jpg?sqp=T|48#27#999999999#10#10#0#default#S",
-        ]
-    )
-    func rejectsOversizedDimensions(spec: String) {
-        #expect(StoryboardSheet(spec: spec) == nil)
     }
 }
 
@@ -117,9 +90,7 @@ struct ColorMatchStyleTests {
         let manager = isolated.make()
         #expect(!manager.deepColorMatchEnabled)
         #expect(manager.backgroundStyle == .still)
-        #expect(ColorMatchStyle.allCases == [.still, .animated, .live])
         for style in ColorMatchStyle.allCases {
-            #expect(!style.displayName.isEmpty)
             manager.backgroundStyle = style
             #expect(isolated.make().backgroundStyle == style)
             #expect(!isolated.make().deepColorMatchEnabled)

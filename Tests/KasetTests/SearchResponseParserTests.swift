@@ -5,10 +5,8 @@ import Testing
 @Suite(.tags(.parser))
 struct SearchResponseParserTests {
     @Test("Direct item-section search roots preserve server order")
-    func directItemSectionRootPreservesServerOrder() throws {
-        let data = try TestFixtures.json("search_direct_item_section")
-
-        let response = SearchResponseParser.parse(data)
+    func directItemSectionRootPreservesServerOrder() {
+        let response = SearchResponseParser.parse(SearchPages.directItems)
 
         #expect(response.allItems.map(\.id) == [
             "song-direct-song-video",
@@ -17,10 +15,8 @@ struct SearchResponseParserTests {
     }
 
     @Test("Tabbed mixed search preserves order and first-occurrence identity")
-    func tabbedMixedSearchPreservesOrderAndDeduplicates() throws {
-        let data = try TestFixtures.json("search_tabbed_mixed")
-
-        let response = SearchResponseParser.parse(data)
+    func tabbedMixedSearchPreservesOrderAndDeduplicates() {
+        let response = SearchResponseParser.parse(SearchPages.tabbedMixed)
 
         #expect(response.allItems.map(\.id) == [
             "profile-UCtop-profile",
@@ -35,9 +31,7 @@ struct SearchResponseParserTests {
 
     @Test("Top Result browse semantics win and nested official-source video parses")
     func topResultBrowseSemanticsWinOverWatchFallbacks() throws {
-        let data = try TestFixtures.json("search_tabbed_mixed")
-
-        let response = SearchResponseParser.parse(data)
+        let response = SearchResponseParser.parse(SearchPages.tabbedMixed)
 
         let profile = try #require(response.profiles.first)
         #expect(profile.id == "UCtop-profile")
@@ -51,9 +45,7 @@ struct SearchResponseParserTests {
 
     @Test("Mixed search parses podcast shows and episodes")
     func mixedSearchParsesPodcastShowsAndEpisodes() throws {
-        let data = try TestFixtures.json("search_tabbed_mixed")
-
-        let response = SearchResponseParser.parse(data)
+        let response = SearchResponseParser.parse(SearchPages.tabbedMixed)
 
         let show = try #require(response.podcastShows.first)
         #expect(show.id == "MPSPPfixture-show")
@@ -69,10 +61,8 @@ struct SearchResponseParserTests {
     }
 
     @Test("First-page search reads shelf-level next continuation")
-    func firstPageReadsShelfNextContinuation() throws {
-        let data = try TestFixtures.json("search_tabbed_mixed")
-
-        let response = SearchResponseParser.parse(data)
+    func firstPageReadsShelfNextContinuation() {
+        let response = SearchResponseParser.parse(SearchPages.tabbedMixed)
 
         #expect(response.continuationToken == "sanitized-next-page-token")
     }
@@ -97,10 +87,8 @@ struct SearchResponseParserTests {
     }
 
     @Test("Top Result watch destinations parse from title, onTap, and thumbnail overlay")
-    func topResultWatchEndpointSourcesParse() throws {
-        let data = try TestFixtures.json("search_top_result_watch_endpoints")
-
-        let response = SearchResponseParser.parse(data)
+    func topResultWatchEndpointSourcesParse() {
+        let response = SearchResponseParser.parse(SearchPages.topResultWatchEndpoints)
 
         #expect(response.videos.map(\.videoId) == [
             "title-endpoint-video",
@@ -126,10 +114,9 @@ struct SearchResponseParserTests {
     }
 
     @Test("Music shelf continuations preserve order, identity, and next token")
-    func musicShelfContinuationParsesOrderedItems() throws {
-        let data = try TestFixtures.json("search_music_shelf_continuation")
-
-        let response = SearchResponseParser.parseContinuation(data)
+    func musicShelfContinuationParsesOrderedItems() {
+        let shelf: JSON = ["musicShelfContinuation": ["contents": .array(SearchPages.continuationItems)]]
+        let response = SearchResponseParser.parseContinuation(["continuationContents": shelf])
 
         #expect(response.allItems.map(\.id) == [
             "song-continuation-song",
@@ -151,10 +138,8 @@ struct SearchResponseParserTests {
     func actionEnvelopeContinuationParsesOrderedItems(
         envelopeKey: String,
         commandKey: String
-    ) throws {
-        let fixture = try TestFixtures.json("search_music_shelf_continuation")
-        let items = fixture["continuationContents", "musicShelfContinuation", "contents"].array
-        let actions: [JSON] = items.map { item in [commandKey: ["continuationItems": [item]]] }
+    ) {
+        let actions: [JSON] = SearchPages.continuationItems.map { item in [commandKey: ["continuationItems": [item]]] }
 
         let response = SearchResponseParser.parseContinuation([envelopeKey: .array(actions)])
 
@@ -166,10 +151,8 @@ struct SearchResponseParserTests {
     }
 
     @Test("Playlist IDs in watch endpoints retain playlist semantics")
-    func playlistWatchEndpointsPreserveSemantics() throws {
-        let data = try TestFixtures.json("search_playlist_watch_endpoints")
-
-        let response = SearchResponseParser.parse(data)
+    func playlistWatchEndpointsPreserveSemantics() {
+        let response = SearchResponseParser.parse(SearchPages.playlistWatchEndpoints)
 
         #expect(response.playlists.map(\.id) == ["RDradio-watch", "VMplaylist-action"])
         #expect(response.albums.map(\.id) == ["MPREcanonical-album"])
@@ -177,15 +160,161 @@ struct SearchResponseParserTests {
     }
 
     @Test("Later flex columns contribute ordered metadata")
-    func laterFlexColumnsContributeMetadata() throws {
-        let data = try TestFixtures.json("search_later_flex_columns")
-
-        let response = SearchResponseParser.parse(data)
+    func laterFlexColumnsContributeMetadata() {
+        let columns = ["Third Column Album", "Album", "2026"].map { InnerTubeFixtures.runs($0) }
+        let row = InnerTubeFixtures.responsiveRow(endpoint: ["browseEndpoint": ["browseId": "MPREthird-column"]], columns: columns)
+        let response = SearchResponseParser.parse(SearchPages.page([row]))
 
         #expect(response.albums.first?.year == "2026")
     }
 
     private static func shelf(contents: [JSON], continuations: [JSON]) -> JSON {
         ["contents": ["sectionListRenderer": ["contents": [["musicShelfRenderer": ["contents": .array(contents), "continuations": .array(continuations)]]]]]]
+    }
+}
+
+private enum SearchPages {
+    private typealias Make = InnerTubeFixtures
+
+    static func page(_ sections: [JSON]) -> JSON {
+        ["contents": ["sectionListRenderer": ["contents": .array(sections)]]]
+    }
+
+    private static func watch(_ videoId: String, _ videoType: String) -> JSON {
+        let config: JSON = ["watchEndpointMusicConfig": ["musicVideoType": .string("MUSIC_VIDEO_TYPE_\(videoType)")]]
+        return ["watchEndpoint": ["videoId": .string(videoId), "watchEndpointMusicSupportedConfigs": config]]
+    }
+
+    private static func browse(_ id: String, _ pageType: String) -> JSON {
+        Make.browseRun("", id: id, pageType: pageType)["navigationEndpoint"]
+    }
+
+    private static func metadata(_ kind: String, _ run: JSON, _ rest: String...) -> JSON {
+        let runs: [JSON] = [["text": .string(kind)], ["text": " • "], run] + rest.map { ["text": .string($0)] }
+        return ["runs": .array(runs)]
+    }
+
+    private static func card(_ title: JSON, _ subtitle: JSON, _ extra: [String: JSON]) -> JSON {
+        ["musicCardShelfRenderer": .object(["title": ["runs": [title]], "subtitle": subtitle].merging(extra) { $1 })]
+    }
+
+    private static func overlay(_ endpoint: JSON) -> JSON {
+        let button: JSON = ["musicPlayButtonRenderer": ["playNavigationEndpoint": endpoint]]
+        return ["musicItemThumbnailOverlayRenderer": ["content": button]]
+    }
+
+    static var directItems: JSON {
+        let artist = Make.browseRun("Fixture Artist", id: "UCfixture-artist")
+        let song = Make.row(
+            "direct-song-video", "Direct Song", columns: [self.metadata("Song", artist)],
+            extra: ["navigationEndpoint": self.watch("direct-song-video", "ATV")]
+        )
+        let album = Make.responsiveRow(
+            endpoint: self.browse("MPREdirect-album", "MUSIC_PAGE_TYPE_ALBUM"),
+            columns: [Make.runs("Direct Album"), self.metadata("Album", artist)]
+        )
+        return self.page([Make.shelf([song, album], key: "itemSectionRenderer")])
+    }
+
+    static var tabbedMixed: JSON {
+        let playlist = Make.responsiveRow(
+            endpoint: self.browse("VLfixture-playlist", "MUSIC_PAGE_TYPE_PLAYLIST"),
+            columns: [Make.runs("Fixture Playlist"), Make.runs("Playlist", " • ", "Fixture Curator", " • ", "12 songs")]
+        )
+        let next: JSON = [["nextContinuationData": ["continuation": "sanitized-next-page-token"]]]
+        return ["contents": ["tabbedSearchResultsRenderer": Make.sectionList([
+            self.topProfile,
+            Make.shelf([self.show, self.episode, self.duplicateSong], key: "itemSectionRenderer"),
+            Make.shelf([playlist], extra: ["continuations": next]),
+        ])]]
+    }
+
+    private static var topProfile: JSON {
+        let video = Make.responsiveRow(
+            endpoint: self.watch("official-source-video", "OFFICIAL_SOURCE_MUSIC"),
+            columns: [Make.runs("Official Source Video"), self.metadata("Video", Make.browseRun("Fixture Artist", id: "UCfixture-video-artist"))],
+            extra: ["menu": ["menuRenderer": ["items": [Make.row("menu-only-video", "Must Not Parse")]]]]
+        )
+        return self.card(
+            Make.browseRun("Top Profile", id: "UCtop-profile", pageType: "MUSIC_PAGE_TYPE_USER_CHANNEL"),
+            Make.runs("Profile", " • ", "42K subscribers"),
+            [
+                "onTap": ["innertubeCommand": self.watch("top-profile-play-action", "OMV")],
+                "thumbnailOverlay": self.overlay(self.watch("top-profile-overlay-action", "OMV")),
+                "contents": [video],
+            ]
+        )
+    }
+
+    private static let showPage = "MUSIC_PAGE_TYPE_PODCAST_SHOW_DETAIL_PAGE"
+
+    private static var show: JSON {
+        Make.responsiveRow(
+            endpoint: self.browse("MPSPPfixture-show", self.showPage),
+            columns: [Make.runs("Fixture Podcast"), Make.runs("Podcast", " • ", "Fixture Network")]
+        )
+    }
+
+    private static var episode: JSON {
+        let title: JSON = ["text": "Fixture Episode", "navigationEndpoint": ["browseEndpoint": ["browseId": "MPEDfixture-episode"]]]
+        let show = Make.browseRun("Fixture Podcast", id: "MPSPPfixture-show", pageType: self.showPage)
+        return Make.responsiveRow(
+            endpoint: self.watch("fixture-episode-video", "PODCAST_EPISODE"),
+            columns: [["runs": [title]], self.metadata("Episode", show, " • ", "Jul 18, 2026", " • ", "42:10")]
+        )
+    }
+
+    private static var duplicateSong: JSON {
+        Make.row(
+            "official-source-video", "Duplicate Audio Form", columns: [Make.runs("Song", " • ", "Fixture Artist")],
+            extra: ["navigationEndpoint": self.watch("official-source-video", "ATV")]
+        )
+    }
+
+    static var continuationItems: [JSON] {
+        [
+            Make.row(
+                "continuation-song", "Continuation Song", columns: [Make.runs("Song", " • ", "Continuation Artist")],
+                extra: ["navigationEndpoint": self.watch("continuation-song", "ATV")]
+            ),
+            Make.responsiveRow(
+                endpoint: self.browse("UCcontinuation-profile", "MUSIC_PAGE_TYPE_USER_CHANNEL"),
+                columns: [Make.runs("Continuation Profile"), Make.runs("Profile", " • ", "900 subscribers")]
+            ),
+            Make.responsiveRow(
+                endpoint: self.watch("continuation-song", "OMV"),
+                columns: [Make.runs("Duplicate Continuation Video"), Make.runs("Video")]
+            ),
+            Make.continuationItem("sanitized-continuation-item-token"),
+        ]
+    }
+
+    static var topResultWatchEndpoints: JSON {
+        let titled: JSON = ["text": "Title Endpoint Video", "navigationEndpoint": self.watch("title-endpoint-video", "OMV")]
+        return self.page([
+            self.card(titled, Make.runs("Video", " • ", "Fixture Artist"), [:]),
+            self.card(["text": "On Tap Video"], Make.runs("Video", " • ", "Fixture Creator"), [
+                "onTap": ["innertubeCommand": self.watch("on-tap-video", "UGC")],
+            ]),
+            self.card(["text": "Thumbnail Overlay Video"], Make.runs("Video", " • ", "Fixture Label"), [
+                "thumbnailOverlay": self.overlay(self.watch("thumbnail-overlay-video", "OFFICIAL_SOURCE_MUSIC")),
+            ]),
+        ])
+    }
+
+    static var playlistWatchEndpoints: JSON {
+        let album: JSON = [
+            "text": "Canonical Album",
+            "navigationEndpoint": ["watchPlaylistEndpoint": ["playlistId": "VMalbum-context"]],
+        ]
+        return self.page([
+            self.card(["text": "Radio Watch"], Make.runs("Playlist"), [
+                "onTap": ["watchEndpoint": ["videoId": "radio-preview", "playlistId": "RDradio-watch"]],
+            ]),
+            self.card(["text": "Playlist Action"], Make.runs("Playlist"), [
+                "navigationEndpoint": ["watchPlaylistEndpoint": ["playlistId": "VMplaylist-action"]],
+            ]),
+            self.card(album, Make.runs("Album"), ["navigationEndpoint": ["browseEndpoint": ["browseId": "MPREcanonical-album"]]]),
+        ])
     }
 }

@@ -39,12 +39,6 @@ struct LibraryContentIdentityTests {
         #expect(result == [TestFixtures.makeAlbum(id: promoted.id, title: renamed.title, libraryTargetId: target.id)])
     }
 
-    @Test("Playlist keys collapse VL browse IDs to raw playlist IDs")
-    func playlistKeyCollapsesVLBrowseIDs() {
-        #expect(LibraryContentIdentity.playlistKey(for: "VLPL123") == "PL123")
-        #expect(LibraryContentIdentity.playlistKey(for: "PL123") == "PL123")
-    }
-
     @Test("Playlist de-duplication keeps first equivalent item")
     func deduplicatedPlaylistsKeepsFirstEquivalentItem() {
         let canonicalPlaylist = TestFixtures.makePlaylist(id: "PL123", title: "Canonical")
@@ -61,37 +55,12 @@ struct LibraryContentIdentityTests {
         #expect(playlists.first?.title == "Canonical")
     }
 
-    @Test("Artist keys collapse library browse IDs to public channel IDs")
-    func artistKeyCollapsesLibraryBrowseIDs() {
-        #expect(LibraryContentIdentity.artistKey(for: "MPLAUC-channel-1") == "UC-channel-1")
-        #expect(LibraryContentIdentity.artistKey(for: "UC-channel-1") == "UC-channel-1")
-    }
-
-    @Test("Canonical artist preserves metadata when rewriting ID")
-    func canonicalArtistPreservesMetadata() {
-        let artist = Artist(
-            id: "MPLAUC-channel-1",
-            name: "Artist 1",
-            thumbnailURL: URL(string: "https://example.com/thumb.jpg"),
-            subtitle: "1.2M subscribers",
-            profileKind: .profile
-        )
-
-        let canonicalArtist = LibraryContentIdentity.canonicalArtist(artist)
-
-        #expect(canonicalArtist.id == "UC-channel-1")
-        #expect(canonicalArtist.name == "Artist 1")
-        #expect(canonicalArtist.thumbnailURL == artist.thumbnailURL)
-        #expect(canonicalArtist.subtitle == "1.2M subscribers")
-        #expect(canonicalArtist.profileKind == .profile)
-    }
-
     @Test("Artist de-duplication canonicalizes equivalent IDs and keeps first metadata")
     func deduplicatedArtistsCanonicalizesEquivalentIDs() {
         let libraryArtist = Artist(
             id: "MPLAUC-channel-1",
             name: "Artist from Library",
-            thumbnailURL: nil,
+            thumbnailURL: URL(string: "https://example.com/thumb.jpg"),
             subtitle: "Library subtitle",
             profileKind: .artist
         )
@@ -108,6 +77,7 @@ struct LibraryContentIdentityTests {
         #expect(artists.count == 1)
         #expect(artists.first?.id == "UC-channel-1")
         #expect(artists.first?.name == "Artist from Library")
+        #expect(artists.first?.thumbnailURL == libraryArtist.thumbnailURL)
         #expect(artists.first?.subtitle == "Library subtitle")
         #expect(artists.first?.profileKind == .artist)
     }

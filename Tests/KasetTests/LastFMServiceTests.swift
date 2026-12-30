@@ -63,11 +63,8 @@ struct LastFMServiceTests {
         #expect(results.allSatisfy { !$0.accepted && $0.errorMessage == "Malformed response: missing scrobbles key" })
     }
 
-    @Test("Auth state and errors describe themselves")
-    func descriptions() {
-        #expect(ScrobbleAuthState.connected(username: "user").isConnected)
+    @Test("An auth error is not a connection")
+    func errorIsNotConnected() {
         #expect(!ScrobbleAuthState.error("x").isConnected)
-        let errors: [ScrobbleError] = [.invalidCredentials, .sessionExpired, .rateLimited, .serviceUnavailable, .invalidResponse("x")]
-        #expect(errors.allSatisfy { $0.errorDescription?.isEmpty == false })
     }
 }

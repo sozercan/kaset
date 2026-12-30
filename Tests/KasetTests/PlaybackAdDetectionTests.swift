@@ -5,40 +5,18 @@ import Testing
 @Suite("Playback ad detection", .tags(.service))
 @MainActor
 struct PlaybackAdDetectionTests {
-    @Test("Both players identify interrupting ads", arguments: [false, true])
-    func interruptingAds(isMusic: Bool) throws {
+    @Test(
+        "Both players identify ads by CSS class, by server-stitched state, and by class when the player API fails",
+        arguments: [false, true],
+        [
+            "moviePlayer.classes['ad-interrupting'] = true;",
+            "api.getPresentingPlayerType = function(includeStitchedAds) { return includeStitchedAds === true ? 2 : 1; };",
+            "musicApi.getPresentingPlayerType = moviePlayer.getPresentingPlayerType = function() { throw new Error('not ready'); }; moviePlayer.classes['ad-showing'] = true;",
+        ]
+    )
+    func adsAreDetected(isMusic: Bool, setup: String) throws {
         let context = try PlaybackAdDetectionHarness.makeContext(isMusic: isMusic)
-        try PlaybackAdDetectionHarness.evaluate("moviePlayer.classes['ad-interrupting'] = true;", in: context)
-
-        try PlaybackAdDetectionHarness.installObserver(isMusic: isMusic, in: context)
-
-        #expect(context.evaluateScript("lastState().isAd").toBool())
-    }
-
-    @Test("Both players identify ad media without a CSS marker", arguments: [false, true])
-    func presentingAdPlayer(isMusic: Bool) throws {
-        let context = try PlaybackAdDetectionHarness.makeContext(isMusic: isMusic)
-        try PlaybackAdDetectionHarness.evaluate(
-            isMusic ? "musicApi.presentingType = 2;" : "moviePlayer.presentingType = 2;",
-            in: context
-        )
-
-        try PlaybackAdDetectionHarness.installObserver(isMusic: isMusic, in: context)
-
-        #expect(context.evaluateScript("lastState().isAd").toBool())
-    }
-
-    @Test("Both players request server-stitched ad state", arguments: [false, true])
-    func serverStitchedAdState(isMusic: Bool) throws {
-        let context = try PlaybackAdDetectionHarness.makeContext(isMusic: isMusic)
-        try PlaybackAdDetectionHarness.evaluate(
-            """
-            \(isMusic ? "musicApi" : "moviePlayer").getPresentingPlayerType = function(includeStitchedAds) {
-                return includeStitchedAds === true ? 2 : 1;
-            };
-            """,
-            in: context
-        )
+        try PlaybackAdDetectionHarness.evaluate("var api = \(isMusic ? "musicApi" : "moviePlayer"); \(setup)", in: context)
 
         try PlaybackAdDetectionHarness.installObserver(isMusic: isMusic, in: context)
 
@@ -58,23 +36,6 @@ struct PlaybackAdDetectionTests {
 
             #expect(!context.evaluateScript("lastState().isAd").toBool())
         }
-    }
-
-    @Test("A failing player API preserves CSS ad detection", arguments: [false, true])
-    func failingAPIKeepsDOMFallback(isMusic: Bool) throws {
-        let context = try PlaybackAdDetectionHarness.makeContext(isMusic: isMusic)
-        try PlaybackAdDetectionHarness.evaluate(
-            """
-            moviePlayer.getPresentingPlayerType = function() { throw new Error('not ready'); };
-            musicApi.getPresentingPlayerType = moviePlayer.getPresentingPlayerType;
-            moviePlayer.classes['ad-showing'] = true;
-            """,
-            in: context
-        )
-
-        try PlaybackAdDetectionHarness.installObserver(isMusic: isMusic, in: context)
-
-        #expect(context.evaluateScript("lastState().isAd").toBool())
     }
 
     @Test("A failed API probe does not interrupt state updates", arguments: [false, true])

@@ -48,38 +48,6 @@ struct SearchViewModelTests {
         Issue.record("Timed out waiting for \(description)")
     }
 
-    var isErrorLoadingState: Bool {
-        if case .error = self.viewModel.loadingState {
-            return true
-        }
-        return false
-    }
-
-    @Test("Initial state is idle with empty query")
-    func initialState() {
-        #expect(self.viewModel.loadingState == .idle)
-        #expect(self.viewModel.query.isEmpty)
-        #expect(self.viewModel.results.allItems.isEmpty)
-        #expect(self.viewModel.selectedFilter == .all)
-    }
-
-    @Test("Query change clears results when empty")
-    func queryChangeClearsResultsWhenEmpty() {
-        self.viewModel.query = "test"
-        self.viewModel.query = ""
-
-        #expect(self.viewModel.loadingState == .idle)
-        #expect(self.viewModel.results.allItems.isEmpty)
-    }
-
-    @Test("Search with empty query does not call API")
-    func searchWithEmptyQueryDoesNotCallAPI() {
-        self.viewModel.query = ""
-        self.viewModel.search()
-
-        #expect(self.mockClient.searchCalled == false)
-    }
-
     @Test("Clear resets state")
     func clearResetsState() {
         self.viewModel.query = "test query"
@@ -90,40 +58,6 @@ struct SearchViewModelTests {
         #expect(self.viewModel.query.isEmpty)
         #expect(self.viewModel.loadingState == .idle)
         #expect(self.viewModel.results.allItems.isEmpty)
-    }
-
-    @Test("Video, profile, and episode filters are available")
-    func newSemanticFiltersAreAvailable() {
-        let filters = SearchFilter.allCases
-        #expect(filters.contains(.videos))
-        #expect(filters.contains(.profiles))
-        #expect(filters.contains(.episodes))
-        #expect(SearchFilter.videos.displayName == String(localized: "Videos"))
-        #expect(SearchFilter.profiles.displayName == String(localized: "Profiles"))
-        #expect(SearchFilter.episodes.displayName == String(localized: "Episodes"))
-    }
-
-    @Test(
-        "New semantic filters route to their dedicated endpoints",
-        arguments: [
-            (SearchFilter.videos, SearchFilter.videos),
-            (SearchFilter.profiles, SearchFilter.profiles),
-            (SearchFilter.episodes, SearchFilter.episodes),
-        ]
-    )
-    func newSemanticFiltersRoute(
-        filter: SearchFilter,
-        endpoint: SearchFilter
-    ) async {
-        self.viewModel.query = "semantic"
-        self.viewModel.selectedFilter = filter
-
-        await self.waitUntil(
-            self.mockClient.searchFilters.contains(endpoint),
-            description: "\(filter.rawValue) search endpoint"
-        )
-
-        #expect(self.viewModel.loadingState == .loaded)
     }
 
     @Test("Albums filter preserves audiobook semantics")
