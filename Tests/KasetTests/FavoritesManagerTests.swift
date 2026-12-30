@@ -4,13 +4,17 @@ import Testing
 
 @Suite(.tags(.service))
 @MainActor
-struct FavoritesManagerTests {
+final class FavoritesManagerTests {
     let directory = FileManager.default.temporaryDirectory.appendingPathComponent("FavoritesTests-\(UUID().uuidString)")
     let manager: FavoritesManager
 
     init() {
         self.manager = FavoritesManager(storageDirectory: self.directory)
         self.manager.setActiveAccountScopeID("scope-a")
+    }
+
+    deinit {
+        try? FileManager.default.removeItem(at: self.directory)
     }
 
     private func song(_ id: String) -> FavoriteItem {

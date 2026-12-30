@@ -41,10 +41,6 @@ final class NowPlayingTracklistProvider {
         }
     }
 
-    func currentEntry(at progress: TimeInterval) -> MixTrackEntry? {
-        self.tracklist?.entry(at: progress)
-    }
-
     private func parse(_ videoId: String, with parser: MixTracklistParser) async {
         var retries = 0
         while true {

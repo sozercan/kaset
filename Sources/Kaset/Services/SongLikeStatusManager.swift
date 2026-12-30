@@ -37,7 +37,6 @@ final class SongLikeStatusManager {
 
     private(set) var activeAccountID = "primary"
     private(set) var statuses: [String: LikeStatus] = [:]
-    private(set) var lastLikeEvent: LikeStatusEvent?
     private(set) var lastLikeEventBatch: LikeStatusEventBatch?
     private var likedOverlay = OptimisticOverlay<Song> { [$0.videoId] }
     @ObservationIgnored private var pending: [String: PendingRating] = [:]
@@ -133,7 +132,6 @@ final class SongLikeStatusManager {
         self.statuses.removeAll()
         self.latestRatingIDs.removeAll()
         self.likedOverlay.discardAll()
-        self.lastLikeEvent = nil
         self.lastLikeEventBatch = nil
     }
 
@@ -215,8 +213,7 @@ final class SongLikeStatusManager {
     }
 
     private func publish(_ events: [LikeStatusEvent]) {
-        guard let last = events.last else { return }
-        self.lastLikeEvent = last
+        guard !events.isEmpty else { return }
         self.lastLikeEventBatch = LikeStatusEventBatch(accountID: self.activeAccountID, events: events)
     }
 
