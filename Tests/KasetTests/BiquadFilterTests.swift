@@ -91,8 +91,13 @@ struct BiquadFilterTests {
     @Test("Bands at or above Nyquist pass audio through unchanged", arguments: [24000, 32000] as [Float])
     func bandAboveNyquistIsFlat(sampleRate: Float) {
         let filter = Shape.peaking(16000, 12).make()
+        let signal = Self.sine(1000, count: 8192)
+        #expect(Self.filtered(filter, signal)[0] != signal)
+
         filter.configure(gainDB: 12, sampleRate: sampleRate)
         #expect(filter.target.withLock { $0 } == BiquadFilter.Coefficients())
+        let settled = zip(Self.filtered(filter, signal)[0], signal).suffix(2048)
+        #expect(settled.allSatisfy { abs($0 - $1) < 1e-5 })
     }
 
     @Test("Filters publish the latest coefficients", arguments: [6, -6] as [Float])

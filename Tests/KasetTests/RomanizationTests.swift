@@ -19,7 +19,7 @@ struct RomanizationTests {
 
     @Test(
         "Romanizes Hangul syllables and keeps other characters",
-        arguments: [("가", "ga"), ("한", "han"), ("방", "bang"), ("안녕", "annyeong"), ("hey 안녕", "hey annyeong"), ("한".decomposedStringWithCanonicalMapping, "han")]
+        arguments: [("가", "ga"), ("한", "han"), ("방", "bang"), ("안녕", "annyeong"), ("hey 안녕", "hey annyeong"), ("국".decomposedStringWithCanonicalMapping, "guk")]
     )
     func korean(text: String, expected: String) {
         #expect(Romanizer.romanize(text) == expected)
