@@ -3,18 +3,20 @@ import SwiftUI
 struct PodcastEpisodeCard: View {
     let episode: PodcastEpisode
     let action: () -> Void
+    @Environment(\.mainWindowScale) private var scale
 
     var body: some View {
+        let size = self.scale.scaled(CGSize(width: 200, height: 112))
         Button(action: self.action) {
             VStack(alignment: .leading, spacing: 8) {
-                self.artwork
+                self.artwork(size: size)
                 Text(self.episode.title)
-                    .font(.subheadline)
+                    .windowFont(.subheadline)
                     .fontWeight(.medium)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
                 Text([self.episode.showTitle, self.episode.publishedDate].compactMap(\.self).joined(separator: " • "))
-                    .font(.caption)
+                    .windowFont(.caption)
                     .foregroundStyle(.artworkSecondary)
                     .lineLimit(1)
                 if self.episode.playbackProgress > 0 {
@@ -22,21 +24,21 @@ struct PodcastEpisodeCard: View {
                         .tint(self.episode.isPlayed ? AnyShapeStyle(.secondary) : AnyShapeStyle(.artworkSystemAccent))
                 }
             }
-            .frame(width: 200)
+            .frame(width: size.width)
         }
         .buttonStyle(.plain)
     }
 
-    private var artwork: some View {
-        CachedAsyncImage(url: self.episode.thumbnailURL, targetSize: CGSize(width: 200, height: 112)) { image in
+    private func artwork(size: CGSize) -> some View {
+        CachedAsyncImage(url: self.episode.thumbnailURL, targetSize: size) { image in
             image.resizable().scaledToFill()
         }
-        .frame(width: 200, height: 112)
+        .frame(width: size.width, height: size.height)
         .clipShape(.rect(cornerRadius: 8))
         .overlay(alignment: .bottomTrailing) {
             if let duration = self.episode.formattedDuration {
                 Text(duration)
-                    .font(.caption2)
+                    .windowFont(.caption2)
                     .fontWeight(.medium)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)

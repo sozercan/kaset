@@ -10,9 +10,11 @@ struct PlayerBarProgressLane: View {
     let isLive: Bool
     let canSeek: Bool
     let isLoading: Bool
+    let controlsWidth: CGFloat
     var onMarkerPreviewChange: ((PlayerBarProgressMarker?) -> Void)?
     let onSeek: (TimeInterval) -> Void
 
+    @Environment(\.mainWindowScale) private var scale
     @Environment(\.colorScheme) private var colorScheme
     @State private var hoverFraction: Double?
     @State private var tooltipSize: CGSize = .zero
@@ -25,24 +27,25 @@ struct PlayerBarProgressLane: View {
         if self.isLive {
             self.liveIndicator
         } else {
-            VStack(spacing: 6) {
-                HStack(spacing: 8) {
-                    Text(self.elapsedText)
-                    Spacer(minLength: 8)
-                    Text(self.remainingText)
+            ViewThatFits(in: .horizontal) {
+                VStack(spacing: self.scale.scaled(6)) {
+                    self.timestamps
+                    self.seekTrack.frame(height: self.scale.scaled(12))
                 }
-                .font(.system(size: 11))
-                .monospacedDigit()
-                .foregroundStyle(.artworkSecondary)
-                .lineLimit(1)
-                .frame(height: 12)
 
-                GeometryReader { proxy in
-                    self.track(width: proxy.size.width)
+                HStack(spacing: self.scale.scaled(8)) {
+                    Text(self.duration.playbackClock).hidden().overlay(alignment: .leading) { Text(self.elapsedText) }
+                    self.seekTrack.frame(height: self.scale.scaled(Self.trackThickness))
+                    Text("-\(self.duration.playbackClock)").hidden().overlay(alignment: .trailing) { Text(self.remainingText) }
                 }
-                .frame(height: 12)
+                .frame(height: self.scale.scaled(12))
+                .padding(.top, self.scale.scaled(10))
             }
-            .frame(height: 30)
+            .windowFont(size: 11)
+            .monospacedDigit()
+            .foregroundStyle(.artworkSecondary)
+            .lineLimit(1)
+            .frame(height: self.scale.scaled(30))
             .accessibilityElement()
             .accessibilityLabel(String(localized: "Playback position"))
             .accessibilityValue(self.accessibilityValue)
@@ -53,20 +56,36 @@ struct PlayerBarProgressLane: View {
         }
     }
 
+    private var timestamps: some View {
+        HStack(spacing: self.scale.scaled(8)) {
+            Text(self.elapsedText)
+            Spacer(minLength: self.controlsWidth)
+            Text(self.remainingText)
+        }
+        .frame(height: self.scale.scaled(12))
+        .allowsHitTesting(false)
+    }
+
+    private var seekTrack: some View {
+        GeometryReader { proxy in
+            self.track(width: proxy.size.width)
+        }
+    }
+
     private var liveIndicator: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 4) {
-                Circle().fill(.red).frame(width: 5, height: 5)
-                Text("LIVE").font(.system(size: 11)).lineLimit(1)
+        VStack(alignment: .leading, spacing: self.scale.scaled(6)) {
+            HStack(spacing: self.scale.scaled(4)) {
+                Circle().fill(.red).frame(width: self.scale.scaled(5), height: self.scale.scaled(5))
+                Text("LIVE").windowFont(size: 11).lineLimit(1)
             }
-            .frame(height: 12)
+            .frame(height: self.scale.scaled(12))
 
             Capsule()
                 .fill(.artworkAccent)
-                .frame(height: Self.trackThickness)
-                .frame(height: 12, alignment: .top)
+                .frame(height: self.scale.scaled(Self.trackThickness))
+                .frame(height: self.scale.scaled(12), alignment: .top)
         }
-        .frame(height: 30)
+        .frame(height: self.scale.scaled(30))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(String(localized: "Live stream"))
     }
@@ -117,7 +136,7 @@ struct PlayerBarProgressLane: View {
 
     private func track(width: CGFloat) -> some View {
         let isActive = self.hoverFraction != nil || self.isScrubbing
-        let thumb: CGFloat = self.isScrubbing ? 14 : (self.hoverFraction != nil ? 12 : 10)
+        let thumb = self.scale.scaled(self.isScrubbing ? 14 : (self.hoverFraction != nil ? 12 : 10))
         let fillWidth = width * CGFloat(self.fraction)
         return ZStack(alignment: .topLeading) {
             PlayerBarProgressTrack(
@@ -132,7 +151,7 @@ struct PlayerBarProgressLane: View {
             Circle()
                 .fill(self.isLoading ? AnyShapeStyle(Color(.sRGB, white: self.colorScheme == .dark ? 0.70 : 0.55)) : AnyShapeStyle(.artworkAccent))
                 .frame(width: thumb, height: thumb)
-                .offset(x: min(max(0, fillWidth - thumb / 2), max(0, width - thumb)), y: Self.trackThickness / 2 - thumb / 2)
+                .offset(x: min(max(0, fillWidth - thumb / 2), max(0, width - thumb)), y: self.scale.scaled(Self.trackThickness) / 2 - thumb / 2)
                 .opacity(self.canSeek ? 1 : 0)
 
             if let segment = self.hoveredSegment {
@@ -175,7 +194,7 @@ struct PlayerBarProgressLane: View {
 
     private func tooltip(_ segment: PlayerBarProgressSegment, width: CGFloat) -> some View {
         let center = CGFloat((segment.start + segment.end) / 2) * width
-        return PlayerBarSegmentTooltip(segment: segment, maxWidth: max(0, width - 22))
+        return PlayerBarSegmentTooltip(segment: segment, maxWidth: max(0, width - self.scale.scaled(22)))
             .onGeometryChange(for: CGSize.self) { $0.size } action: { self.tooltipSize = $0 }
             .offset(
                 x: min(max(0, center - self.tooltipSize.width / 2), max(0, width - self.tooltipSize.width)),

@@ -4,13 +4,14 @@ struct YouTubePlayerBarOptionButtons: View {
     let showsWatchLater: Bool
     let showsFloatOnTop: Bool
 
+    @Environment(\.mainWindowScale) private var scale
     @Environment(YouTubePlayerService.self) private var youtubePlayer
 
     @State private var settings = SettingsManager.shared
     @State private var airPlayAnchor = AirPlayPickerAnchor()
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: self.scale.scaled(6)) {
             if self.isVisible(.fullView) {
                 self.fullViewButton
             }
@@ -36,7 +37,7 @@ struct YouTubePlayerBarOptionButtons: View {
                 self.pictureInPictureButton
             }
         }
-        .padding(.trailing, 12)
+        .padding(.trailing, self.scale.scaled(12))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
     }
 
@@ -60,8 +61,8 @@ struct YouTubePlayerBarOptionButtons: View {
                         ? "arrow.down.right.and.arrow.up.left"
                         : "arrow.up.left.and.arrow.down.right"
                 )
-                .font(.system(size: 15, weight: .regular))
-                .frame(width: 16, height: 16)
+                .windowFont(size: 15, weight: .regular)
+                .frame(width: self.scale.scaled(16), height: self.scale.scaled(16))
                 .foregroundStyle(.artworkPrimary)
             }
         )
@@ -80,8 +81,8 @@ struct YouTubePlayerBarOptionButtons: View {
             accessibilityLabel: String(localized: "Add to Watch Later"),
             icon: {
                 Image(systemName: self.youtubePlayer.options.isInWatchLater ? "clock.fill" : "clock")
-                    .font(.system(size: 15, weight: .regular))
-                    .frame(width: 16, height: 16)
+                    .windowFont(size: 15, weight: .regular)
+                    .frame(width: self.scale.scaled(16), height: self.scale.scaled(16))
                     .foregroundStyle(self.youtubePlayer.options.isInWatchLater ? .artworkAccent : .artwork(.primary, else: .primary))
                     .contentTransition(.symbolEffect(.replace))
             }
@@ -99,8 +100,8 @@ struct YouTubePlayerBarOptionButtons: View {
             accessibilityLabel: String(localized: "AirPlay"),
             icon: {
                 Image(systemName: "airplayvideo")
-                    .font(.system(size: 16, weight: .regular))
-                    .frame(width: 10, height: 16)
+                    .windowFont(size: 16, weight: .regular)
+                    .frame(width: self.scale.scaled(10), height: self.scale.scaled(16))
                     .foregroundStyle(.artworkPrimary)
             }
         )
@@ -123,8 +124,8 @@ struct YouTubePlayerBarOptionButtons: View {
                 : String(localized: "Picture in Picture")
         ) {
             Image(systemName: isFloating ? "pip.exit" : "pip.enter")
-                .font(.system(size: 15, weight: .regular))
-                .frame(width: 13, height: 14)
+                .windowFont(size: 15, weight: .regular)
+                .frame(width: self.scale.scaled(13), height: self.scale.scaled(14))
                 .foregroundStyle(isFloating ? .artworkAccent : .artwork(.primary, else: .primary))
                 .contentTransition(.symbolEffect(.replace))
         }

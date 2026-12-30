@@ -22,20 +22,20 @@ struct YouTubeCommentRow: View {
                 HStack(spacing: 6) {
                     self.authorLink {
                         Text(self.comment.author)
-                            .font(.system(size: 12, weight: .semibold))
+                            .windowFont(size: 12, weight: .semibold)
                             .foregroundStyle(.artworkPrimary)
                             .lineLimit(1)
                     }
 
                     if let publishedText = self.comment.publishedText {
                         Text(publishedText)
-                            .font(.system(size: 11))
+                            .windowFont(size: 11)
                             .foregroundStyle(.artworkTertiary)
                     }
                 }
 
                 YouTubeCommentText(text: self.comment.text, videoDuration: self.videoDuration)
-                    .font(.system(size: 12))
+                    .windowFont(size: 12)
                     .foregroundStyle(.artworkPrimary)
 
                 HStack(spacing: 14) {
@@ -55,10 +55,10 @@ struct YouTubeCommentRow: View {
         Button(action: self.onLike) {
             HStack(spacing: 4) {
                 Image(systemName: self.isLiked ? "hand.thumbsup.fill" : "hand.thumbsup")
-                    .font(.system(size: 11))
+                    .windowFont(size: 11)
                 if let likeCountText = self.comment.likeCountText, !likeCountText.isEmpty {
                     Text(likeCountText)
-                        .font(.system(size: 11))
+                        .windowFont(size: 11)
                 }
             }
             .foregroundStyle(self.isLiked ? AnyShapeStyle(.red) : AnyShapeStyle(.artworkTertiary))
@@ -71,7 +71,7 @@ struct YouTubeCommentRow: View {
     private var dislikeButton: some View {
         Button(action: self.onDislike) {
             Image(systemName: self.isDisliked ? "hand.thumbsdown.fill" : "hand.thumbsdown")
-                .font(.system(size: 11))
+                .windowFont(size: 11)
                 .foregroundStyle(self.isDisliked ? AnyShapeStyle(.red) : AnyShapeStyle(.artworkTertiary))
         }
         .buttonStyle(.plain)
@@ -83,9 +83,9 @@ struct YouTubeCommentRow: View {
         Button(action: action) {
             HStack(spacing: 4) {
                 Image(systemName: "arrowshape.turn.up.left")
-                    .font(.system(size: 11))
+                    .windowFont(size: 11)
                 Text("Reply", comment: "Button under a comment that opens a field to reply to it")
-                    .font(.system(size: 11, weight: .semibold))
+                    .windowFont(size: 11, weight: .semibold)
             }
             .foregroundStyle(self.isReplying ? AnyShapeStyle(.artworkSystemAccent) : AnyShapeStyle(.artworkTertiary))
             .contentShape(Rectangle())

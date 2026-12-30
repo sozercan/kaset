@@ -1,3 +1,4 @@
+"Actual Size" = "Werkelijke grootte";
 "Ad" = "Advertentie";
 "Advertisement" = "Advertentie";
 
@@ -269,6 +270,7 @@
 "Loudness" = "Loudness";
 "Lounge" = "Lounge";
 "Lyrics" = "Songteksten";
+"Main Window Scale" = "Schaal van hoofdvenster";
 "Media Keys" = "Mediatoetsen";
 "Mini Player" = "Minispeler";
 "Minimize" = "Minimaliseer";
@@ -762,3 +764,5 @@
 "Low" = "Laag";
 "Normal" = "Normaal";
 "High" = "Hoog";
+"Zoom In" = "Zoom in";
+"Zoom Out" = "Zoom uit";

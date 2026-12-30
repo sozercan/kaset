@@ -23,16 +23,16 @@ struct PodcastEpisodeRow: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
                 Text(self.episode.title)
-                    .font(.headline)
+                    .windowFont(.headline)
                     .lineLimit(2)
                 Spacer()
                 if let duration = self.episode.formattedDuration {
-                    Text(duration).font(.subheadline).foregroundStyle(.artworkSecondary)
+                    Text(duration).windowFont(.subheadline).foregroundStyle(.artworkSecondary)
                 }
             }
             if let description = self.episode.description {
                 Text(description)
-                    .font(.subheadline)
+                    .windowFont(.subheadline)
                     .foregroundStyle(.artworkSecondary)
                     .lineLimit(2)
             }
@@ -45,7 +45,7 @@ struct PodcastEpisodeRow: View {
                     Label(String(localized: "Played"), systemImage: "checkmark.circle.fill").foregroundStyle(.artworkSecondary)
                 }
             }
-            .font(.caption)
+            .windowFont(.caption)
             if self.episode.playbackProgress > 0, !self.episode.isPlayed {
                 ProgressView(value: self.episode.playbackProgress).tint(ArtworkStyle.artworkSystemAccent)
             }

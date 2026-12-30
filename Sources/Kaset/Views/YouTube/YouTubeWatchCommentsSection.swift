@@ -9,13 +9,13 @@ struct YouTubeWatchCommentsSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Comments", comment: "Comments section header")
-                .font(.title3.bold())
+                .windowFont(.title3, weight: .bold)
 
             YouTubeWatchCommentComposer(comments: self.comments, hasPersonalAccount: self.hasPersonalAccount)
 
             if self.comments.comments.isEmpty, !self.comments.isLoading {
                 Text("No comments yet.", comment: "Empty comments section")
-                    .font(.callout)
+                    .windowFont(.callout)
                     .foregroundStyle(.artworkSecondary)
             } else {
                 LazyVStack(alignment: .leading, spacing: 16) {
@@ -49,7 +49,7 @@ struct YouTubeWatchCommentsSection: View {
             }
         } label: {
             Text("Show more comments", comment: "Load more comments button")
-                .font(.system(size: 12, weight: .semibold))
+                .windowFont(size: 12, weight: .semibold)
                 .foregroundStyle(.artworkOnAccent)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 6)

@@ -11,11 +11,11 @@ struct SignInRequiredView: View {
         let shouldExitGuestMode = self.authService.state.isLoggedIn && self.authService.isGuestModeEnabled
 
         VStack(spacing: 16) {
-            Image(systemName: "person.crop.circle.badge.exclamationmark").font(.system(size: 48)).foregroundStyle(.artworkSecondary)
+            Image(systemName: "person.crop.circle.badge.exclamationmark").windowFont(size: 48).foregroundStyle(.artworkSecondary)
             VStack(spacing: 6) {
-                Text(self.title).font(.title3.weight(.semibold))
+                Text(self.title).windowFont(.title3, weight: .semibold)
                 Text(self.message)
-                    .font(.subheadline)
+                    .windowFont(.subheadline)
                     .foregroundStyle(.artworkSecondary)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: 360)
@@ -29,7 +29,7 @@ struct SignInRequiredView: View {
                 }
             } label: {
                 Text(shouldExitGuestMode ? String(localized: "Exit Guest Mode") : String(localized: "Sign In"))
-                    .font(.headline)
+                    .windowFont(.headline)
                     .frame(minWidth: 140)
             }
             .compatGlassProminentButton()

@@ -5,6 +5,7 @@ struct YouTubePlayerBarTimelineLane: View {
     let segments: [PlayerBarProgressSegment]
     let isLive: Bool
     let canSeek: Bool
+    let controlsWidth: CGFloat
     let onMarkerPreviewChange: (PlayerBarProgressMarker?) -> Void
 
     @Environment(YouTubePlayerService.self) private var youtubePlayer
@@ -21,6 +22,7 @@ struct YouTubePlayerBarTimelineLane: View {
             isLive: self.isLive,
             canSeek: self.canSeek,
             isLoading: self.youtubePlayer.isPlaybackLoading,
+            controlsWidth: self.controlsWidth,
             onMarkerPreviewChange: self.onMarkerPreviewChange
         ) { self.youtubePlayer.seek(to: $0) }
     }

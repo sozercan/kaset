@@ -71,6 +71,33 @@ struct YouTubePlayerBarTests {
         #expect(width(hidden: Set(YouTubePlayerBarControl.options)) == 2)
     }
 
+    @Test("Video details and the space reserved for transport controls follow the selected size", arguments: MainWindowScale.allCases)
+    func scaledVideoControls(scale: MainWindowScale) {
+        #expect(YouTubePlayerBar.hiddenVideoDetailsBreakpoint(showsFloatOnTopControl: false, scale: scale) == scale.scaled(614))
+        #expect(YouTubePlayerBar.transportWidth(hiddenControls: [], isLive: false, scale: scale) == scale.scaled(130))
+        #expect(YouTubePlayerBar.transportWidth(hiddenControls: [.seekForward], isLive: false, scale: scale) == scale.scaled(96))
+        #expect(YouTubePlayerBar.transportWidth(hiddenControls: [], isLive: true, scale: scale) == scale.scaled(62))
+        #expect(YouTubePlayerBar.transportWidth(hiddenControls: [.volume], isLive: true, scale: scale) == scale.scaled(28))
+    }
+
+    @Test("Narrow inline controls use the largest fitting step and respect hidden buttons")
+    func narrowInlineControls() {
+        let transport = YouTubePlayerBar.transportWidth(hiddenControls: [], isLive: false, scale: .standard)
+        func fitted(_ width: CGFloat, visible: Int = 7, scale: MainWindowScale = .largest) -> MainWindowScale {
+            YouTubePlayerBar.controlScale(
+                scale, availableWidth: width,
+                optionsWidth: PlayerBarLayout.playbackOptionsWidth(visibleCount: visible),
+                transportWidth: transport
+            )
+        }
+
+        #expect(fitted(520) == .largest)
+        #expect(fitted(480) == .larger)
+        #expect(fitted(479) == .large)
+        #expect(fitted(480, visible: 6) == .largest)
+        #expect(fitted(480, scale: .standard) == .standard)
+    }
+
     @Test("Detached controls stay visible while the volume overlay is presented")
     func detachedControlsStayVisibleWhileVolumeOverlayIsPresented() {
         #expect(!YouTubeVideoWindowLevelPolicy.shouldShowChrome(

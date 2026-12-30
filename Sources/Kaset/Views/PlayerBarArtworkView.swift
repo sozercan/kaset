@@ -43,7 +43,7 @@ struct PlayerBarArtworkView<Content: View>: View {
                         ProgressView().controlSize(.small).scaleEffect(0.55)
                     } else {
                         Image(systemName: "music.pages.fill")
-                            .font(.system(size: min(self.width, self.height) >= 32 ? 14 : 13, weight: .semibold))
+                            .windowFont(size: min(self.width, self.height) >= 32 ? 14 : 13, weight: .semibold)
                     }
                 }
             }

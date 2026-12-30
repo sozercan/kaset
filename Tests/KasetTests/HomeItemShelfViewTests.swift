@@ -287,6 +287,32 @@ struct HomeItemShelfViewTests {
     }
 }
 
+extension HomeItemShelfViewTests {
+    @Test("Scale changes reflow retained cards and render captions at the screen resolution")
+    func scaleChangesRedrawCaptions() throws {
+        let items = Self.items(count: 2)
+        let shelf = Self.shelf(width: 400, layoutDirection: .leftToRight, items: items)
+        defer { shelf.removeObservers() }
+        let first = try #require(shelf.cells.first)
+        for scale in MainWindowScale.allCases {
+            var configuration = Self.configuration(items: items)
+            configuration.environment.mainWindowScale = scale
+            shelf.apply(configuration)
+            shelf.frame.size.height = scale.scaled(HomeItemCell.height)
+            shelf.layoutSubtreeIfNeeded()
+            #expect(shelf.cells.first === first)
+            let side = scale.scaled(160)
+            #expect(first.frame.size == CGSize(width: side, height: scale.scaled(220)))
+            #expect(first.focusRingMaskBounds.height == side)
+            #expect(shelf.rightArrow.frame.midY == side / 2)
+            let card = try #require(first.card)
+            let bitmap = try #require(HomeItemCardArt.textImage(card.text, appearance: first.effectiveAppearance, scale: 2))
+            #expect(bitmap.width == Int(side * 2))
+            #expect(bitmap.height == Int(scale.scaled(60) * 2))
+        }
+    }
+}
+
 @MainActor
 @Observable
 private final class CaptionThemeModel {

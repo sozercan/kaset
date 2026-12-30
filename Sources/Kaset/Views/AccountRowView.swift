@@ -14,14 +14,14 @@ struct AccountRowView: View {
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(self.account.name)
-                        .font(.body)
+                        .windowFont(.body)
                         .fontWeight(self.isSelected ? .semibold : .regular)
                         .lineLimit(1)
                         .foregroundStyle(.primary)
 
                     if let handle = account.handle {
                         Text(handle)
-                            .font(.caption)
+                            .windowFont(.caption)
                             .lineLimit(1)
                             .foregroundStyle(.secondary)
                     }
@@ -33,7 +33,7 @@ struct AccountRowView: View {
 
                 if self.isSelected {
                     Image(systemName: "checkmark")
-                        .font(.system(size: 12, weight: .semibold))
+                        .windowFont(size: 12, weight: .semibold)
                         .foregroundStyle(Color.accentColor)
                         .accessibilityLabel(String(localized: "Selected"))
                 }
@@ -77,14 +77,14 @@ struct AccountRowView: View {
             .fill(.quaternary)
             .overlay {
                 Image(systemName: "person.fill")
-                    .font(.system(size: 18))
+                    .windowFont(size: 18)
                     .foregroundStyle(.tertiary)
             }
     }
 
     private var typeLabel: some View {
         Text(self.account.typeLabel)
-            .font(.caption2)
+            .windowFont(.caption2)
             .fontWeight(.medium)
             .foregroundStyle(.tertiary)
             .fixedSize()

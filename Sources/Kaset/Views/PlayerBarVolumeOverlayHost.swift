@@ -4,27 +4,57 @@ import SwiftUI
 extension View {
     func playerBarVolumeOverlay(
         isPresented: Binding<Bool>,
-        @ViewBuilder overlay: @escaping () -> some View
+        symbol: String,
+        @ViewBuilder slider: () -> some View
     ) -> some View {
-        self.modifier(PlayerBarVolumeOverlayModifier(isPresented: isPresented, overlay: overlay))
+        self.modifier(PlayerBarVolumeOverlayModifier(isPresented: isPresented, symbol: symbol, slider: slider()))
     }
 }
 
-private struct PlayerBarVolumeOverlayModifier<Overlay: View>: ViewModifier {
-    @Binding var isPresented: Bool
-    let overlay: () -> Overlay
+struct PlayerBarVolumeLayout {
+    let scale: MainWindowScale
 
+    var capsuleSize: CGSize {
+        self.scale.scaled(CGSize(width: 46, height: 168))
+    }
+
+    var insets: EdgeInsets {
+        let margin = self.scale.scaled(22)
+        return EdgeInsets(top: margin, leading: margin, bottom: self.scale.scaled(8), trailing: margin)
+    }
+
+    var panelSize: CGSize {
+        CGSize(
+            width: self.capsuleSize.width + self.insets.leading + self.insets.trailing,
+            height: self.capsuleSize.height + self.insets.top + self.insets.bottom
+        )
+    }
+
+    func frame(above anchor: CGPoint) -> CGRect {
+        CGRect(origin: CGPoint(x: anchor.x - self.panelSize.width / 2, y: anchor.y), size: self.panelSize)
+    }
+}
+
+private struct PlayerBarVolumeOverlayModifier<Slider: View>: ViewModifier {
+    @Binding var isPresented: Bool
+    let symbol: String
+    let slider: Slider
+
+    @Environment(\.mainWindowScale) private var scale
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.deepColorTheme) private var theme
     @Environment(\.usesLegacyMacOS15UI) private var usesLegacyMacOS15UI
 
     func body(content: Content) -> some View {
+        let layout = PlayerBarVolumeLayout(scale: self.scale)
         content.background {
             PlayerBarVolumeOverlayAnchor(
                 isPresented: self.$isPresented,
+                layout: layout,
                 overlay: AnyView(
-                    self.overlay()
-                        .padding(EdgeInsets(top: 22, leading: 22, bottom: 8, trailing: 22))
+                    self.overlay(size: layout.capsuleSize)
+                        .padding(layout.insets)
+                        .environment(\.mainWindowScale, self.scale)
                         .environment(\.colorScheme, self.colorScheme)
                         .environment(\.deepColorTheme, self.theme)
                         .environment(\.usesLegacyMacOS15UI, self.usesLegacyMacOS15UI)
@@ -33,10 +63,28 @@ private struct PlayerBarVolumeOverlayModifier<Overlay: View>: ViewModifier {
             .allowsHitTesting(false)
         }
     }
+
+    private func overlay(size: CGSize) -> some View {
+        let isDark = self.colorScheme == .dark
+        return CompatGlassContainer(spacing: 0) {
+            VStack(spacing: self.scale.scaled(10)) {
+                Image(systemName: self.symbol)
+                    .windowFont(size: 15)
+                    .frame(width: self.scale.scaled(16), height: self.scale.scaled(16))
+                    .foregroundStyle(.artworkPrimary)
+                self.slider
+            }
+            .frame(width: size.width, height: size.height)
+            .background(isDark ? .black.opacity(0.22) : .white.opacity(0.72), in: .capsule)
+            .compatGlass(interactive: true, tint: isDark ? .white.opacity(0.10) : .black.opacity(0.06), in: .capsule)
+            .shadow(color: .black.opacity(isDark ? 0.36 : 0.18), radius: self.scale.scaled(14), y: self.scale.scaled(5))
+        }
+    }
 }
 
 private struct PlayerBarVolumeOverlayAnchor: NSViewRepresentable {
     @Binding var isPresented: Bool
+    let layout: PlayerBarVolumeLayout
     let overlay: AnyView
 
     func makeNSView(context _: Context) -> VolumeOverlayAnchorView {
@@ -44,6 +92,7 @@ private struct PlayerBarVolumeOverlayAnchor: NSViewRepresentable {
     }
 
     func updateNSView(_ view: VolumeOverlayAnchorView, context _: Context) {
+        view.geometry = self.layout
         view.onDismiss = { self.isPresented = false }
         view.present(self.isPresented ? self.overlay : nil)
     }
@@ -55,7 +104,7 @@ private struct PlayerBarVolumeOverlayAnchor: NSViewRepresentable {
 }
 
 private final class VolumeOverlayAnchorView: NSView {
-    private static let hostSize = CGSize(width: 90, height: 198)
+    var geometry = PlayerBarVolumeLayout(scale: .standard)
 
     var onDismiss: (() -> Void)?
     private var panel: NSPanel?
@@ -81,7 +130,7 @@ private final class VolumeOverlayAnchorView: NSView {
         if let hostingView = self.hostingView {
             hostingView.rootView = overlay
         } else {
-            let panel = Self.makePanel()
+            let panel = Self.makePanel(size: self.geometry.panelSize)
             let hostingView = FirstMouseHostingView(rootView: overlay)
             panel.contentView = hostingView
             self.panel = panel
@@ -105,7 +154,7 @@ private final class VolumeOverlayAnchorView: NSView {
             panel.parent?.removeChildWindow(panel)
             window.addChildWindow(panel, ordered: .above)
         }
-        panel.setFrame(NSRect(origin: NSPoint(x: anchor.x - Self.hostSize.width / 2, y: anchor.y), size: Self.hostSize), display: true)
+        panel.setFrame(self.geometry.frame(above: anchor), display: true)
     }
 
     private func hide() {
@@ -144,8 +193,8 @@ private final class VolumeOverlayAnchorView: NSView {
         self.dismiss()
     }
 
-    private static func makePanel() -> NSPanel {
-        let panel = NSPanel(contentRect: NSRect(origin: .zero, size: Self.hostSize), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+    private static func makePanel(size: CGSize) -> NSPanel {
+        let panel = NSPanel(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isReleasedWhenClosed = false
         panel.isExcludedFromWindowsMenu = true
         panel.isMovable = false

@@ -60,16 +60,16 @@ struct HistoryView: View {
                 .frame(width: 80, height: 80)
                 .overlay {
                     Image(systemName: "clock.arrow.circlepath")
-                        .font(.system(size: 32))
+                        .windowFont(size: 32)
                         .foregroundStyle(.white)
                 }
             VStack(alignment: .leading, spacing: 4) {
                 Text(String(localized: "History"))
-                    .font(.title2)
+                    .windowFont(.title2)
                     .fontWeight(.bold)
                 let todayCount = self.viewModel.items.first?.items.count ?? 0
                 Text(String(localized: "\(todayCount) songs listened today"))
-                    .font(.subheadline)
+                    .windowFont(.subheadline)
                     .foregroundStyle(.artworkSecondary)
             }
             Spacer()
@@ -104,7 +104,7 @@ struct HistoryView: View {
     @ViewBuilder
     private func section(_ section: HomeSection) -> some View {
         Text(section.title)
-            .font(.title3)
+            .windowFont(.title3)
             .fontWeight(.semibold)
             .padding(.horizontal, 24)
             .padding(.top, 20)
@@ -134,7 +134,7 @@ struct HistoryView: View {
                     SongThumbnailView(song: song)
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 6) {
-                            Text(song.title).font(.system(size: 14)).lineLimit(1)
+                            Text(song.title).windowFont(size: 14).lineLimit(1)
                             if song.isExplicit {
                                 ExplicitBadge()
                             }
@@ -145,10 +145,10 @@ struct HistoryView: View {
                     Text(song.durationDisplay).foregroundStyle(.artworkSecondary)
                     LikeButton(song: song, isRowHovered: isHovered)
                     Image(systemName: "play.circle")
-                        .font(.title2)
+                        .windowFont(.title2)
                         .foregroundStyle(.artworkSecondary)
                 }
-                .font(.system(size: 12))
+                .windowFont(size: 12)
                 .padding(.horizontal, 24)
                 .padding(.vertical, 8)
                 .contentShape(Rectangle())

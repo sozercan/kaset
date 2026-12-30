@@ -1,3 +1,4 @@
+"Actual Size" = "Verklig storlek";
 "Ad" = "Annons";
 "Advertisement" = "Annons";
 
@@ -269,6 +270,7 @@
 "Loudness" = "Loudness";
 "Lounge" = "Lounge";
 "Lyrics" = "Sångtext";
+"Main Window Scale" = "Skala för huvudfönstret";
 "Media Keys" = "Mediatangenter";
 "Mini Player" = "Minispelare";
 "Minimize" = "Minimera";
@@ -762,3 +764,5 @@
 "Low" = "Låg";
 "Normal" = "Normal";
 "High" = "Hög";
+"Zoom In" = "Zooma in";
+"Zoom Out" = "Zooma ut";

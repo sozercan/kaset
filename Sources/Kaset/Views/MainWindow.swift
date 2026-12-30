@@ -32,6 +32,8 @@ struct MainWindow: View {
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
             self.content
+                .font(self.settings.mainWindowScale == .standard ? nil : self.settings.mainWindowScale.font(.body))
+                .environment(\.mainWindowScale, self.settings.mainWindowScale)
                 .toolbarBackgroundVisibility(self.hidesToolbarBackground ? .hidden : .automatic, for: .windowToolbar)
             if self.mountsPersistentPlayer {
                 PersistentPlayerView(videoId: self.player.pendingPlayVideoId, isExpanded: false)
@@ -53,7 +55,7 @@ struct MainWindow: View {
             .withoutDeepColor()
         }
         .environment(\.navigationSwipeBackSuspended, self.showsCommandBar)
-        .overlay { self.commandBarOverlay }
+        .overlay { self.commandBarOverlay.environment(\.mainWindowScale, self.settings.mainWindowScale) }
         .overlay(alignment: .top) {
             AccountErrorToast()
                 .padding(.top, 60)
@@ -137,20 +139,29 @@ struct MainWindow: View {
         self.model.isCommandBarPresented && self.model.supportsCommandBar
     }
 
+    private var sidebar: some View {
+        let scale = self.settings.mainWindowScale
+        return ZStack {
+            if self.isMusic {
+                Sidebar(model: self.model)
+            } else {
+                YouTubeSidebar(selection: self.$model.videoRoute) { _ in
+                    self.model.youtube.navigationPath = NavigationPath()
+                }
+            }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) { SidebarFooterView() }
+        .navigationSplitViewColumnWidth(
+            min: scale.scaled(200),
+            ideal: scale.scaled(220),
+            max: scale.scaled(300)
+        )
+    }
+
     private var mainContent: some View {
         ZStack(alignment: .trailing) {
             NavigationSplitView {
-                ZStack {
-                    if self.isMusic {
-                        Sidebar(model: self.model)
-                    } else {
-                        YouTubeSidebar(selection: self.$model.videoRoute) { _ in
-                            self.model.youtube.navigationPath = NavigationPath()
-                        }
-                    }
-                }
-                .safeAreaInset(edge: .bottom, spacing: 0) { SidebarFooterView() }
-                .navigationSplitViewColumnWidth(min: 200, ideal: 220, max: 300)
+                self.sidebar
             } detail: {
                 if self.isMusic {
                     MusicDetail(model: self.model)

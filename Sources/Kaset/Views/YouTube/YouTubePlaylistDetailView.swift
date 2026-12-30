@@ -13,12 +13,12 @@ struct YouTubePlaylistDetailView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(detail.playlist.title)
-                            .font(.title.bold())
+                            .windowFont(.title, weight: .bold)
                             .lineLimit(2)
                         let meta = [detail.playlist.channelName, detail.playlist.videoCountText].compactMap(\.self)
                         if !meta.isEmpty {
                             Text(meta.joined(separator: " · "))
-                                .font(.callout)
+                                .windowFont(.callout)
                                 .foregroundStyle(.artworkSecondary)
                         }
                     }

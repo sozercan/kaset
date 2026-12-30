@@ -72,19 +72,93 @@ struct YouTubeWatchScriptTests {
         #expect(context.evaluateScript("last('TOGGLE_FULLSCREEN').documentGeneration").toInt32() == 7)
     }
 
+    @Test("An already decoded player frame can appear before document end")
+    func extractionAtFirstFrame() throws {
+        let context = try Self.context()
+        try Self.run(YouTubeWatchScripts.extraction, in: context)
+        try Self.run("documentHandlers.loadeddata({ target: node(root) });", in: context)
+        #expect(!context.evaluateScript("video.classList.has('kaset-visible')").toBool())
+
+        try Self.run("documentHandlers.loadeddata({ target: video });", in: context)
+        #expect(context.evaluateScript("video.classList.has('kaset-visible')").toBool())
+        #expect(context.evaluateScript("documentHandlers.loadeddata === undefined").toBool())
+    }
+
+    @Test("Unverified frames keep the blackout until the normal document-end path", arguments: [
+        "window.__kasetSeek = { target: 60 };",
+        "window.__kasetDocumentGeneration = -1;",
+        "window.location.origin = 'https://consent.youtube.com';",
+        "window.location.pathname = '/other';",
+        "video.readyState = 1;",
+        "video.currentSrc = '';",
+        "video.error = {};",
+        "player.getVideoData = () => null;",
+        "player.getVideoData = () => ({video_id: 'other'});",
+        "player.classList.contains = key => key === 'ad-showing';",
+        "player.getPresentingPlayerType = () => 2;",
+    ])
+    func extractionWaitsForVerification(setup: String) throws {
+        let context = try Self.context()
+        try Self.run(YouTubeWatchScripts.extraction, in: context)
+        try Self.run(setup + "documentHandlers.loadeddata({ target: video });", in: context)
+        #expect(!context.evaluateScript("video.classList.has('kaset-visible')").toBool())
+
+        try Self.run(YouTubeWatchScripts.refreshExtraction, in: context)
+        #expect(context.evaluateScript("video.classList.has('kaset-visible')").toBool())
+        #expect(context.evaluateScript("documentHandlers.loadeddata === undefined").toBool())
+    }
+
     @Test("Extraction isolates the video chain, and revealing an interstitial undoes it")
     func extractionAndReveal() throws {
         let context = try Self.context()
         try Self.run(YouTubeWatchScripts.blackout, in: context)
-        try Self.run(YouTubeWatchScripts.extraction + "runFrames();", in: context)
+        try Self.run(YouTubeWatchScripts.extraction + YouTubeWatchScripts.refreshExtraction, in: context)
 
         #expect(context.evaluateScript("styles['kaset-yt-video-style'] !== undefined").toBool())
         #expect(context.evaluateScript("video.classList.has('kaset-visible') && container.classList.has('kaset-visible')").toBool())
 
-        try Self.run(YouTubeWatchScripts.revealInterstitial, in: context)
+        try Self.run(YouTubeWatchScripts.refreshExtraction, in: context)
+        #expect(context.evaluateScript("video.classList.has('kaset-visible')").toBool())
+
+        try Self.run("treeChanged();", in: context)
+        try Self.run(YouTubeWatchScripts.revealInterstitial + "runFrames();", in: context)
 
         #expect(context.evaluateScript("Object.keys(styles).length").toInt32() == 0)
         #expect(!context.evaluateScript("video.classList.has('kaset-visible')").toBool())
+    }
+
+    @Test("An unchanged video stays visible without repeated frame work or class writes")
+    func extractionCoalescesUpdates() throws {
+        let context = try Self.context()
+        try Self.run(YouTubeWatchScripts.extraction + YouTubeWatchScripts.refreshExtraction, in: context)
+        try Self.run(
+            """
+            var writes = 0, framesRun = 0;
+            video.classList.add = video.classList.remove = function() { writes++; };
+            window.__kasetExtractVideo();
+            for (let i = 0; i < 20; i++) { treeChanged(); }
+            while (frames.length && framesRun < 20) { framesRun++; frames.shift()(); }
+            """, in: context
+        )
+        #expect(context.evaluateScript("framesRun").toInt32() == 1)
+        #expect(context.evaluateScript("writes").toInt32() == 0)
+    }
+
+    @Test("Extraction follows replacement video, reparenting and lost visibility markers")
+    func extractionTracksChanges() throws {
+        let context = try Self.context()
+        try Self.run(YouTubeWatchScripts.extraction + YouTubeWatchScripts.refreshExtraction, in: context)
+        try Self.run("var previous = video; video = node(container); treeChanged(); runFrames();", in: context)
+        #expect(context.evaluateScript("!previous.classList.has('kaset-visible') && video.classList.has('kaset-visible')").toBool())
+
+        try Self.run("var moved = node(root); video.parentElement = moved; treeChanged(); runFrames();", in: context)
+        #expect(context.evaluateScript("!container.classList.has('kaset-visible') && moved.classList.has('kaset-visible')").toBool())
+
+        try Self.run("video.classList.remove('kaset-visible'); classChanged([{target: video}]); runFrames();", in: context)
+        #expect(context.evaluateScript("video.classList.has('kaset-visible')").toBool())
+
+        try Self.run("video = null; treeChanged(); runFrames();", in: context)
+        #expect(!context.evaluateScript("moved.classList.has('kaset-visible')").toBool())
     }
 
     private static func observedContext(seek: Double? = nil) throws -> JSContext {
@@ -116,6 +190,8 @@ struct YouTubeWatchScriptTests {
     var window = globalThis;
     var messages = [], listeners = {}, timers = [], frames = [], styles = {}, seekWrites = 0, rejected = false;
     window.__kasetDocumentGeneration = 7;
+    window.location = { origin: 'https://www.youtube.com', pathname: '/watch', search: '?v=content' };
+    function URLSearchParams(search) { this.get = key => search.match(new RegExp('[?&]' + key + '=([^&]*)'))?.[1]; }
     window.webkit = { messageHandlers: { youtubePlayer: { postMessage: m => messages.push(m) } } };
     var navigator = { userActivation: { isActive: true } };
     function Element() {}
@@ -146,6 +222,7 @@ struct YouTubeWatchScriptTests {
         return { set id(value) { this._id = value; styles[value] = this; }, get id() { return this._id; },
             parentNode: { removeChild: s => { delete styles[s.id]; } } };
     }
+    var documentHandlers = {};
     var document = {
         title: 'Clip - YouTube', readyState: 'complete', documentElement: root, body: root,
         head: { appendChild() {} },
@@ -153,11 +230,16 @@ struct YouTubeWatchScriptTests {
         getElementById: id => id === 'movie_player' ? player : styles[id] || null,
         querySelector: s => s === 'video' || s === '#movie_player video' ? video : null,
         querySelectorAll: s => s === '.kaset-visible' ? [video, container].filter(n => n.classList.has('kaset-visible')) : [],
-        addEventListener() {}
+        addEventListener(name, handler) { documentHandlers[name] = handler; },
+        removeEventListener(name) { delete documentHandlers[name]; }
     };
     root.appendChild = function() {};
-    function MutationObserver() {}
-    MutationObserver.prototype.observe = function() {};
+    var treeChanged, classChanged;
+    function MutationObserver(callback) { this.callback = callback; }
+    MutationObserver.prototype.observe = function(target, options) {
+        if (options.childList) treeChanged = this.callback;
+        if (options.attributes) classChanged = this.callback;
+    };
     MutationObserver.prototype.disconnect = function() {};
     """
 }

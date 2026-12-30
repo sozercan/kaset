@@ -4,9 +4,11 @@ struct FavoriteItemCard: View {
     let item: FavoriteItem
     let onTap: () -> Void
 
-    private static let cardWidth: CGFloat = 160
-    private static let cardHeight: CGFloat = 160
-    private static let thumbnailTargetSize = CGSize(width: cardWidth, height: cardHeight)
+    @Environment(\.mainWindowScale) private var scale
+
+    private var side: CGFloat {
+        self.scale.scaled(HomeItemCell.artworkHeight)
+    }
 
     @State private var isHovering = false
 
@@ -30,7 +32,7 @@ struct FavoriteItemCard: View {
     private var thumbnail: some View {
         ZStack {
             if let url = item.thumbnailURL?.highQualityThumbnailURL {
-                CachedAsyncImage(url: url, targetSize: Self.thumbnailTargetSize) { image in
+                CachedAsyncImage(url: url, targetSize: CGSize(width: self.side, height: self.side)) { image in
                     image
                         .resizable()
                         .scaledToFill()
@@ -41,16 +43,16 @@ struct FavoriteItemCard: View {
                 self.placeholderView
             }
         }
-        .frame(width: Self.cardWidth, height: Self.cardHeight)
+        .frame(width: self.side, height: self.side)
         .clipShape(.rect(cornerRadius: 8))
         .overlay {
             if case .song = self.item.itemType, self.isHovering {
                 Circle()
                     .fill(.ultraThinMaterial)
-                    .frame(width: 48, height: 48)
+                    .frame(width: self.scale.scaled(48), height: self.scale.scaled(48))
                     .overlay {
                         Image(systemName: "play.fill")
-                            .font(.title2)
+                            .windowFont(.title2)
                             .foregroundStyle(.primary)
                             .offset(x: 2)
                     }
@@ -64,7 +66,7 @@ struct FavoriteItemCard: View {
             .fill(Self.gradientForTitle(self.item.title))
             .overlay {
                 Image(systemName: self.placeholderIcon)
-                    .font(.system(size: 36))
+                    .windowFont(size: 36)
                     .foregroundStyle(.white.opacity(0.8))
             }
     }
@@ -97,17 +99,17 @@ struct FavoriteItemCard: View {
     private var titleAndSubtitle: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(self.item.title)
-                .font(.system(size: 13, weight: .medium))
+                .windowFont(size: 13, weight: .medium)
                 .lineLimit(2)
                 .multilineTextAlignment(.leading)
-                .frame(width: Self.cardWidth, alignment: .leading)
+                .frame(width: self.side, alignment: .leading)
 
             if let subtitle = item.subtitle {
                 Text(subtitle)
-                    .font(.system(size: 11))
+                    .windowFont(size: 11)
                     .foregroundStyle(.artworkSecondary)
                     .lineLimit(1)
-                    .frame(width: Self.cardWidth, alignment: .leading)
+                    .frame(width: self.side, alignment: .leading)
             }
         }
     }

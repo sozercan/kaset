@@ -95,7 +95,7 @@ struct DeepColorButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.body.weight(.medium))
+            .windowFont(.body, weight: .medium)
             .foregroundStyle(self.isProminent ? self.theme.onAccent.color : self.theme.accent.color)
             .padding(.horizontal, 14)
             .frame(minHeight: 32)

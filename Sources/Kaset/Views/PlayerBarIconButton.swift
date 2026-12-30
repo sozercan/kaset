@@ -36,20 +36,22 @@ private struct PressScaleButtonStyle: ButtonStyle {
 private struct PlayerBarIconChrome: ViewModifier {
     let isSelected: Bool
 
+    @Environment(\.mainWindowScale) private var scale
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.deepColorTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
     @State private var isHovering = false
 
     func body(content: Content) -> some View {
+        let size = self.scale.scaled(PlayerBarLayout.iconButtonSize)
         let base = self.theme?.accent.color ?? (self.colorScheme == .dark ? .white : .black)
         let selected = self.theme == nil ? 0.06 : 0.18
         let hovered = self.theme != nil && self.isSelected ? 0.26 : 0.08
         let opacity = self.isHovering && self.isEnabled ? hovered : (self.isSelected ? selected : 0)
         content
-            .frame(width: 28, height: 28)
-            .background(base.opacity(opacity), in: .rect(cornerRadius: 8, style: .continuous))
-            .contentShape(.rect(cornerRadius: 8, style: .continuous))
+            .frame(width: size, height: size)
+            .background(base.opacity(opacity), in: .rect(cornerRadius: self.scale.scaled(8), style: .continuous))
+            .contentShape(.rect(cornerRadius: self.scale.scaled(8), style: .continuous))
             .opacity(self.isEnabled ? 1 : 0.38)
             .onHover { hovering in
                 withAnimation(AppAnimation.quick) {

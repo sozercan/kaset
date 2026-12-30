@@ -52,8 +52,9 @@ final class YouTubeWatchCoordinator: NSObject, WKNavigationDelegate, WKScriptMes
             (YouTubeWatchScripts.playbackRate(self.playerService.playbackRate), .atDocumentStart),
             (YouTubeWatchScripts.blackout, .atDocumentStart),
             (YouTubeWatchScripts.fullscreenRedirect, .atDocumentStart),
+            (YouTubeWatchScripts.extraction, .atDocumentStart),
             (YouTubeWatchObserverScript.source, .atDocumentEnd),
-            (YouTubeWatchScripts.extraction, .atDocumentEnd),
+            (YouTubeWatchScripts.refreshExtraction, .atDocumentEnd),
         ]
         let controller = webView.configuration.userContentController
         controller.removeAllUserScripts()
@@ -179,7 +180,7 @@ final class YouTubeWatchCoordinator: NSObject, WKNavigationDelegate, WKScriptMes
             self.webKitManager?.extensionHostWebViewDidFinishNavigation(webView)
             let script = YouTubeWatchCommandScripts.volume(self.playerService.volume)
                 + YouTubeWatchScripts.playbackRate(self.playerService.playbackRate)
-                + "window.__kasetExtractVideo?.();"
+                + YouTubeWatchScripts.refreshExtraction
             webView.evaluateJavaScript(script, completionHandler: nil)
         case .intermediary:
             self.webKitManager?.extensionHostWebViewDidFinishNavigation(webView)

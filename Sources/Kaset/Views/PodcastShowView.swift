@@ -85,10 +85,10 @@ struct PodcastShowView: View {
             .contextMenu { FavoritesContextMenu(item: .podcastShow(self.show)) }
             VStack(alignment: .leading, spacing: 8) {
                 Text(self.show.title)
-                    .font(.title)
+                    .windowFont(.title)
                     .fontWeight(.bold)
                 if let author = self.show.author {
-                    Text(author).font(.title3).foregroundStyle(.artworkSecondary)
+                    Text(author).windowFont(.title3).foregroundStyle(.artworkSecondary)
                 }
                 if let description = self.show.description {
                     Text(description).foregroundStyle(.artworkSecondary).lineLimit(4)
@@ -107,7 +107,7 @@ struct PodcastShowView: View {
                     let songs = self.episodes.map(\.playbackSong)
                     Task { await self.playerService.playQueue(songs, startingAt: 0) }
                 } label: {
-                    Label(String(localized: "Play Latest"), systemImage: "play.fill").font(.headline)
+                    Label(String(localized: "Play Latest"), systemImage: "play.fill").windowFont(.headline)
                 }
                 .compatGlassProminentButton()
             }
@@ -133,14 +133,14 @@ struct PodcastShowView: View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
                 Text(String(localized: "Episodes"))
-                    .font(.title2)
+                    .windowFont(.title2)
                     .fontWeight(.bold)
                 Spacer()
                 if self.episodes.count > 5 || self.detail?.hasMore == true {
                     Button {
                         self.showAllEpisodes = true
                     } label: {
-                        Text(String(localized: "Show All")).font(.subheadline).fontWeight(.medium)
+                        Text(String(localized: "Show All")).windowFont(.subheadline).fontWeight(.medium)
                     }
                     .buttonStyle(.plain)
                     .foregroundStyle(.artworkSystemAccent)

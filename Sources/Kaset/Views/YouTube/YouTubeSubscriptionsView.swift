@@ -4,6 +4,7 @@ typealias YouTubeSubscriptions = (channels: [YouTubeChannel], videos: [YouTubeVi
 
 struct YouTubeSubscriptionsView: View {
     let loader: YouTubeLoader<YouTubeSubscriptions>
+    @Environment(\.mainWindowScale) private var scale
 
     var body: some View {
         YouTubeLoaderView(loader: self.loader) { feed in
@@ -38,12 +39,12 @@ struct YouTubeSubscriptionsView: View {
                 ForEach(channels) { channel in
                     NavigationLink(value: YouTubeRoute.channel(channelId: channel.channelId)) {
                         VStack(spacing: 6) {
-                            YouTubeChannelAvatar(url: channel.thumbnailURL, size: 56)
+                            YouTubeChannelAvatar(url: channel.thumbnailURL, size: self.scale.scaled(56))
                             Text(channel.name)
-                                .font(.system(size: 11))
+                                .windowFont(size: 11)
                                 .foregroundStyle(.artworkPrimary)
                                 .lineLimit(1)
-                                .frame(width: 72)
+                                .frame(width: self.scale.scaled(72))
                         }
                         .contentShape(Rectangle())
                     }

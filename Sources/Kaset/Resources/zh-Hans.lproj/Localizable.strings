@@ -1,3 +1,4 @@
+"Actual Size" = "实际大小";
 "Ad" = "广告";
 "Advertisement" = "广告";
 
@@ -275,6 +276,7 @@
 "Loudness" = "响度";
 "Lounge" = "慵懒";
 "Lyrics" = "歌词";
+"Main Window Scale" = "主窗口缩放比例";
 "Media Keys" = "媒体键";
 "Mini Player" = "迷你播放器";
 "Minimize" = "最小化";
@@ -761,3 +763,5 @@
 "Low" = "低";
 "Normal" = "标准";
 "High" = "高";
+"Zoom In" = "放大";
+"Zoom Out" = "缩小";

@@ -1,37 +1,48 @@
 import SwiftUI
 
 struct PlayerBar: View {
+    @Environment(\.mainWindowScale) private var scale
     @Environment(PlayerService.self) private var playerService
+    @Environment(NowPlayingTracklistProvider.self) private var tracklistProvider: NowPlayingTracklistProvider?
     @State private var settings = SettingsManager.shared
 
     var body: some View {
         CompatGlassContainer(spacing: 0) {
             GeometryReader { proxy in
-                let isCompact = proxy.size.width <= PlayerBarLayout.compactDetailsBreakpoint
-                HStack(spacing: 10) {
-                    PlayerBarNowPlaying(isCompact: isCompact)
-                        .frame(width: isCompact ? 152 : 234, height: 52)
-                    PlayerBarTransport()
+                let segments = self.segments
+                let row = PlayerBarLayout.MusicRow(
+                    availableWidth: proxy.size.width,
+                    hiddenControls: self.settings.hiddenPlayerBarControls,
+                    hasMixTracks: !segments.isEmpty,
+                    scale: self.scale
+                )
+                let height = row.scale.scaled(52)
+                HStack(spacing: row.scale.scaled(PlayerBarLayout.MusicRow.spacing)) {
+                    PlayerBarNowPlaying(isCompact: row.isCompact)
+                        .frame(width: row.detailsWidth, height: height)
+                    PlayerBarTransport(segments: segments)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 52)
-                    self.options
-                        .frame(width: PlayerBarLayout.playbackOptionsWidth(visibleCount: self.visibleOptions.count), height: 52)
+                        .frame(height: height)
+                    self.options(row.options, scale: row.scale)
+                        .frame(width: row.optionsWidth, height: height)
                 }
+                .environment(\.mainWindowScale, row.scale)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             .frame(maxWidth: .infinity)
-            .frame(height: 52)
+            .frame(height: self.scale.scaled(52))
             .deepColorText()
             .compatGlass(interactive: true, in: .capsule)
         }
-        .padding(.horizontal, 16)
-        .padding(.bottom, 8)
+        .padding(.horizontal, self.scale.scaled(16))
+        .padding(.bottom, self.scale.scaled(8))
         .background(alignment: .bottom) {
             PlayerBarUnderlay()
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
         }
         .background {
-            if !self.visibleOptions.contains(.video) {
+            if self.settings.hiddenPlayerBarControls.contains(.video) {
                 Button(String(localized: "Video"), action: PlayerControl.video(self.playerService).action)
                     .keyboardShortcut("v", modifiers: [.command, .shift])
                     .disabled(!PlayerControl.video(self.playerService).isEnabled)
@@ -43,22 +54,22 @@ struct PlayerBar: View {
         .zIndex(1)
     }
 
-    private var visibleOptions: [PlayerBarControl] {
-        PlayerBarControl.playbackOptions.filter { !self.settings.hiddenPlayerBarControls.contains($0) }
+    private var segments: [PlayerBarProgressSegment] {
+        guard !self.playerService.isCurrentItemLive else { return [] }
+        return PlayerBarProgressSegment.mixTracks(self.tracklistProvider?.tracklist, duration: self.playerService.duration)
     }
 
     @ViewBuilder
-    private var options: some View {
-        let visible = self.visibleOptions
+    private func options(_ visible: [PlayerBarControl], scale: MainWindowScale) -> some View {
         if visible.isEmpty {
             Color.clear.accessibilityHidden(true)
         } else {
-            HStack(spacing: 6) {
+            HStack(spacing: scale.scaled(PlayerBarLayout.buttonSpacing)) {
                 ForEach(visible, id: \.self) { control in
                     self.optionButton(control)
                 }
             }
-            .padding(.trailing, 12)
+            .padding(.trailing, scale.scaled(12))
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
             .contextMenu {
                 PlayerBarCustomizationMenu(hiddenControls: self.$settings.hiddenPlayerBarControls)

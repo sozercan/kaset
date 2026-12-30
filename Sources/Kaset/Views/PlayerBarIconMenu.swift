@@ -7,7 +7,10 @@ struct PlayerBarIconMenu<MenuContent: View, Icon: View>: View {
     @ViewBuilder var menuContent: () -> MenuContent
     @ViewBuilder var icon: () -> Icon
 
+    @Environment(\.mainWindowScale) private var scale
+
     var body: some View {
+        let size = self.scale.scaled(PlayerBarLayout.iconButtonSize)
         ZStack {
             self.icon()
                 .accessibilityHidden(true)
@@ -18,7 +21,7 @@ struct PlayerBarIconMenu<MenuContent: View, Icon: View>: View {
                 Label {
                     Text(self.accessibilityLabel ?? "")
                 } icon: {
-                    Image(nsImage: NSImage(size: NSSize(width: 28, height: 28)))
+                    Image(nsImage: NSImage(size: NSSize(width: size, height: size)))
                 }
                 .labelStyle(.iconOnly)
             }

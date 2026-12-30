@@ -65,7 +65,7 @@ struct YouTubeCommentThread: View {
                     : String(localized: "View replies"),
                 systemImage: self.showsReplies ? "chevron.up" : "chevron.down"
             )
-            .font(.system(size: 11, weight: .semibold))
+            .windowFont(size: 11, weight: .semibold)
             .foregroundStyle(.artworkSystemAccent)
         }
         .buttonStyle(.plain)

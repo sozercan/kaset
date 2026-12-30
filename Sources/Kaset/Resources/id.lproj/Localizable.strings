@@ -1,3 +1,4 @@
+"Actual Size" = "Ukuran Sebenarnya";
 "Ad" = "Iklan";
 "Advertisement" = "Iklan";
 
@@ -269,6 +270,7 @@
 "Loudness" = "Loudness";
 "Lounge" = "Lounge";
 "Lyrics" = "Lirik";
+"Main Window Scale" = "Skala Jendela Utama";
 "Media Keys" = "Tombol Media";
 "Mini Player" = "Mini Player";
 "Minimize" = "Minimalkan";
@@ -762,3 +764,5 @@
 "Low" = "Rendah";
 "Normal" = "Normal";
 "High" = "Tinggi";
+"Zoom In" = "Perbesar";
+"Zoom Out" = "Perkecil";

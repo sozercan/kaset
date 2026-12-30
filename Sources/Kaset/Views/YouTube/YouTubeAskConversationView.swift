@@ -15,7 +15,7 @@ struct YouTubeAskConversationView: View {
             if !self.viewModel.suggestions.isEmpty, !self.viewModel.requiresNewChat {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Try asking:")
-                        .font(.caption)
+                        .windowFont(.caption)
                         .foregroundStyle(.tertiary)
 
                     YouTubeAskSuggestionsView(viewModel: self.viewModel, focusedControl: self.focusedControl)
@@ -43,7 +43,7 @@ struct YouTubeAskConversationView: View {
     private var status: some View {
         if let error = self.viewModel.presentationError {
             Label(YouTubeAskAccessibilityCopy.errorText(for: error), systemImage: "exclamationmark.triangle")
-                .font(.caption)
+                .windowFont(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier(AccessibilityID.YouTubeContent.askStatus)
@@ -53,7 +53,7 @@ struct YouTubeAskConversationView: View {
                 ProgressView()
                     .controlSize(.small)
                 Text(self.activityText)
-                    .font(.caption)
+                    .windowFont(.caption)
                     .foregroundStyle(.secondary)
             }
             .accessibilityElement(children: .combine)
@@ -67,7 +67,7 @@ struct YouTubeAskConversationView: View {
             self.viewModel.startNewChat()
         } label: {
             Label(String(localized: "New Chat"), systemImage: "arrow.clockwise")
-                .font(.system(size: 12, weight: .semibold))
+                .windowFont(size: 12, weight: .semibold)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 7)
         }

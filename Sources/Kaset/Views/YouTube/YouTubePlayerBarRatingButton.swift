@@ -3,6 +3,7 @@ import SwiftUI
 struct YouTubePlayerBarRatingButton: View {
     let rating: YouTubeRating
 
+    @Environment(\.mainWindowScale) private var scale
     @Environment(YouTubePlayerService.self) private var youtubePlayer
 
     var body: some View {
@@ -19,8 +20,8 @@ struct YouTubePlayerBarRatingButton: View {
             accessibilityLabel: self.rating == .like ? String(localized: "Like") : String(localized: "Dislike"),
             icon: {
                 Image(systemName: self.systemImage)
-                    .font(.system(size: 16, weight: .regular))
-                    .frame(width: 10, height: 16)
+                    .windowFont(size: 16, weight: .regular)
+                    .frame(width: self.scale.scaled(10), height: self.scale.scaled(16))
                     .foregroundStyle(self.isSelected ? .artworkAccent : .artwork(.primary, else: .primary))
                     .contentTransition(.symbolEffect(.replace))
             }

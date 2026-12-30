@@ -30,8 +30,20 @@ struct HomeItemCard {
         item.isVideoSong ? 284 : 160
     }
 
+    var scale: MainWindowScale {
+        self.environment.mainWindowScale
+    }
+
     var width: CGFloat {
-        Self.width(for: self.item)
+        self.scale.scaled(Self.width(for: self.item)).rounded()
+    }
+
+    var artworkHeight: CGFloat {
+        self.scale.scaled(HomeItemCell.artworkHeight)
+    }
+
+    var artworkSize: CGSize {
+        CGSize(width: self.width, height: self.artworkHeight)
     }
 
     var supportsLike: Bool {
@@ -60,6 +72,7 @@ struct HomeItemCard {
             subtitle: self.item.homeCardSubtitle ?? "",
             isExplicit: self.isExplicit,
             width: self.width,
+            windowScale: self.scale,
             isRightToLeft: self.isRightToLeft,
             heading: self.heading,
             caption: self.caption

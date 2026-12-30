@@ -39,10 +39,10 @@ struct YouTubeChaptersSection: View {
         } label: {
             HStack(spacing: 6) {
                 Text("Chapters", comment: "Video chapters section header")
-                    .font(.title3.bold())
+                    .windowFont(.title3, weight: .bold)
 
                 Image(systemName: self.isExpanded ? "chevron.down" : "chevron.right")
-                    .font(.system(size: 13, weight: .semibold))
+                    .windowFont(size: 13, weight: .semibold)
                     .foregroundStyle(.artworkSecondary)
                     .accessibilityHidden(true)
             }

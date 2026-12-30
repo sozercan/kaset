@@ -25,7 +25,7 @@ struct SeekSlider: View {
                 Spacer()
                 Text(player.isCurrentItemLive ? String(localized: "LIVE") : "-\((player.duration - time).playbackClock)")
             }
-            .font(.system(size: isMini ? 9 : 11, weight: .semibold))
+            .windowFont(size: isMini ? 9 : 11, weight: .semibold)
             .monospacedDigit()
             .foregroundStyle(.artwork(.secondary, else: .white.opacity(isMini ? 0.76 : 0.55)))
             .shadow(color: .black.opacity(isMini ? 0.56 : 0), radius: 2, y: 1)

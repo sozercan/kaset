@@ -114,11 +114,11 @@ struct FullScreenPlayerView: View {
         return HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(track?.title ?? String(localized: "Not Playing"))
-                    .font(.system(size: fontSize, weight: .semibold))
+                    .windowFont(size: fontSize, weight: .semibold)
                     .foregroundStyle(.artwork(.accent, else: .white))
                 Button(action: self.openArtist) {
                     Text(track.map(Self.subtitle(for:)) ?? "")
-                        .font(.system(size: fontSize))
+                        .windowFont(size: fontSize)
                         .foregroundStyle(.artwork(.secondary, else: .white.opacity(0.6)))
                 }
                 .buttonStyle(.plain)

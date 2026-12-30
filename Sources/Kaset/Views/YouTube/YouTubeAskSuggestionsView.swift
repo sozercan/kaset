@@ -11,7 +11,7 @@ struct YouTubeAskSuggestionsView: View {
                     self.viewModel.selectSuggestion(id: suggestion.id)
                 } label: {
                     Text(verbatim: suggestion.text)
-                        .font(.caption.weight(.medium))
+                        .windowFont(.caption, weight: .medium)
                         .foregroundStyle(.primary)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)

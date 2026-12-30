@@ -18,7 +18,7 @@ struct YouTubePlayerBarFloatOnTopButton: View {
             accessibilityValue: isOn ? String(localized: "On") : String(localized: "Off"),
             icon: {
                 Image(systemName: isOn ? "pin.fill" : "pin")
-                    .font(.system(size: 15, weight: .regular))
+                    .windowFont(size: 15, weight: .regular)
                     .frame(width: 14, height: 16)
                     .foregroundStyle(isOn ? .artworkAccent : .artwork(.primary, else: .primary))
                     .contentTransition(.symbolEffect(.replace))

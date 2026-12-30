@@ -7,7 +7,7 @@ struct YouTubeAskMessageView: View {
         switch self.message.role {
         case .user:
             Text(verbatim: self.message.text)
-                .font(.callout.weight(.medium))
+                .windowFont(.callout, weight: .medium)
                 .foregroundStyle(.primary)
                 .multilineTextAlignment(.leading)
                 .padding(.horizontal, 10)
@@ -31,7 +31,7 @@ struct YouTubeAskMessageView: View {
 
             if self.message.wasTruncated {
                 Text(verbatim: YouTubeAskMarkdown.truncationIndicator)
-                    .font(.callout)
+                    .windowFont(.callout)
                     .accessibilityHidden(true)
             }
         }

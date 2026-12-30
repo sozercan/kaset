@@ -17,11 +17,11 @@ struct PlaybackStatisticsButton: View {
             } label: {
                 if self.compact {
                     Image(systemName: audio == nil ? "globe" : "waveform")
-                        .font(.system(size: 13))
+                        .windowFont(size: 13)
                         .playerBarIconChrome(isSelected: self.isPresented)
                 } else {
                     Text(verbatim: label)
-                        .font(.caption.weight(.medium))
+                        .windowFont(.caption, weight: .medium)
                         .monospacedDigit()
                         .padding(.horizontal, 9)
                         .padding(.vertical, 4)
@@ -46,7 +46,7 @@ struct PlaybackDetails: View {
     var body: some View {
         let audio = self.player.nativeAudio
         VStack(alignment: .leading, spacing: 10) {
-            Text("Playback Details", bundle: AppLocalization.bundle).font(.headline)
+            Text("Playback Details", bundle: AppLocalization.bundle).windowFont(.headline)
             self.row("Playback engine", audio == nil ? "WebKit" : "AVFoundation")
             if let audio {
                 self.row("Audio", audio.stream?.format ?? String(localized: "Loading…"))

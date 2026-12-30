@@ -8,6 +8,7 @@ struct PlayerBarProgressTrack: View {
     let isActive: Bool
     let isLoading: Bool
 
+    @Environment(\.mainWindowScale) private var scale
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.deepColorTheme) private var theme
 
@@ -15,10 +16,10 @@ struct PlayerBarProgressTrack: View {
         ZStack(alignment: .topLeading) {
             if self.segments.isEmpty {
                 Capsule().fill(self.trackColor)
-                    .frame(height: PlayerBarProgressLane.trackThickness)
+                    .frame(height: self.scale.scaled(PlayerBarProgressLane.trackThickness))
                 UnevenRoundedRectangle(topLeadingRadius: 999, bottomLeadingRadius: 999)
                     .fill(self.fillColor)
-                    .frame(width: self.width * CGFloat(self.fraction), height: PlayerBarProgressLane.trackThickness)
+                    .frame(width: self.width * CGFloat(self.fraction), height: self.scale.scaled(PlayerBarProgressLane.trackThickness))
             } else {
                 ForEach(self.segments) { segment in
                     self.segmentView(segment)
@@ -39,7 +40,7 @@ struct PlayerBarProgressTrack: View {
     }
 
     private func segmentView(_ segment: PlayerBarProgressSegment) -> some View {
-        let frame = segment.frame(trackWidth: self.width, gap: PlayerBarProgressLane.segmentGap)
+        let frame = segment.frame(trackWidth: self.width, gap: self.scale.scaled(PlayerBarProgressLane.segmentGap))
         let segmentWidth = frame.upperBound - frame.lowerBound
         let isProminent = segment.id == self.currentSegmentID || segment.id == self.prominentSegmentID
         let prominentColor: Color = self.colorScheme == .dark ? .white.opacity(0.34) : .black.opacity(0.30)
@@ -51,7 +52,7 @@ struct PlayerBarProgressTrack: View {
                 .fill(self.fillColor)
                 .frame(width: segmentWidth * segment.playedFraction(at: self.fraction))
         }
-        .frame(width: segmentWidth, height: PlayerBarProgressLane.trackThickness, alignment: .leading)
+        .frame(width: segmentWidth, height: self.scale.scaled(PlayerBarProgressLane.trackThickness), alignment: .leading)
         .scaleEffect(y: isProminent ? 2 : 1, anchor: .center)
         .offset(x: frame.lowerBound)
         .animation(.spring(response: 0.24, dampingFraction: 0.72), value: isProminent)
@@ -74,6 +75,7 @@ struct PlayerBarProgressTrack: View {
 private struct PlayerBarLoadingShimmer: View {
     let width: CGFloat
 
+    @Environment(\.mainWindowScale) private var scale
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isAnimating = false
@@ -88,7 +90,7 @@ private struct PlayerBarLoadingShimmer: View {
             startPoint: .leading,
             endPoint: .trailing
         )
-        .frame(width: band, height: PlayerBarProgressLane.trackThickness)
+        .frame(width: band, height: self.scale.scaled(PlayerBarProgressLane.trackThickness))
         .offset(x: self.isAnimating ? end : start)
         .frame(width: self.width, alignment: .leading)
         .clipShape(.capsule)
@@ -107,27 +109,28 @@ struct PlayerBarSegmentTooltip: View {
     let segment: PlayerBarProgressSegment
     let maxWidth: CGFloat
 
+    @Environment(\.mainWindowScale) private var scale
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(self.segment.title)
-                .font(.system(size: 12, weight: .semibold))
+                .windowFont(size: 12, weight: .semibold)
             if let subtitle = self.segment.subtitle, !subtitle.isEmpty {
                 Text(subtitle)
-                    .font(.system(size: 11))
+                    .windowFont(size: 11)
                     .foregroundStyle(.artworkSecondary)
             }
             Text(self.segment.detailText)
-                .font(.system(size: 10))
+                .windowFont(size: 10)
                 .foregroundStyle(.artworkTertiary)
                 .monospacedDigit()
         }
         .lineLimit(1)
         .frame(maxWidth: self.maxWidth, alignment: .leading)
         .fixedSize()
-        .padding(.horizontal, 11)
-        .padding(.vertical, 7)
+        .padding(.horizontal, self.scale.scaled(11))
+        .padding(.vertical, self.scale.scaled(7))
         .background {
             RoundedRectangle(cornerRadius: 9, style: .continuous)
                 .fill(Color(nsColor: .controlBackgroundColor))

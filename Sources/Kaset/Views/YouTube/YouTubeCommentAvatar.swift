@@ -18,7 +18,7 @@ struct YouTubeCommentAvatar: View {
                 .fill(.quaternary)
                 .overlay {
                     Image(systemName: "person.fill")
-                        .font(.system(size: self.iconSize))
+                        .windowFont(size: self.iconSize)
                         .foregroundStyle(.tertiary)
                 }
         }

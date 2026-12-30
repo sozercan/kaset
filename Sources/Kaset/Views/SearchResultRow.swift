@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct SearchResultRow: View {
+    @Environment(\.mainWindowScale) private var scale
     let item: SearchResultItem
     let index: Int
     let client: any YTMusicClientProtocol
@@ -19,15 +20,15 @@ struct SearchResultRow: View {
         HoverObservingRow { isHovered in
             Button(action: self.open) {
                 HStack(spacing: 12) {
-                    CachedAsyncImage(url: self.item.thumbnailURL?.highQualityThumbnailURL, targetSize: CGSize(width: 48, height: 48)) { image in
+                    CachedAsyncImage(url: self.item.thumbnailURL?.highQualityThumbnailURL, targetSize: CGSize(width: self.scale.scaled(48), height: self.scale.scaled(48))) { image in
                         image.resizable().scaledToFill()
                     } placeholder: {
                         Rectangle()
                             .fill(.quaternary)
                             .overlay { Image(systemName: self.placeholderSymbol).foregroundStyle(.artworkSecondary) }
                     }
-                    .frame(width: 48, height: 48)
-                    .clipShape(.rect(cornerRadius: self.item.usesCircularThumbnail ? 24 : 6))
+                    .frame(width: self.scale.scaled(48), height: self.scale.scaled(48))
+                    .clipShape(.rect(cornerRadius: self.item.usesCircularThumbnail ? self.scale.scaled(24) : 6))
                     self.labels
                     Spacer()
                     if let song {
@@ -35,7 +36,7 @@ struct SearchResultRow: View {
                     }
                     if self.item.videoId != nil {
                         Image(systemName: "play.circle")
-                            .font(.title2)
+                            .windowFont(.title2)
                             .foregroundStyle(.artworkSecondary)
                     }
                 }
@@ -55,7 +56,7 @@ struct SearchResultRow: View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 6) {
                 Text(self.item.title)
-                    .font(.system(size: 14))
+                    .windowFont(size: 14)
                     .lineLimit(1)
                 if self.song?.isExplicit == true {
                     ExplicitBadge()
@@ -72,7 +73,7 @@ struct SearchResultRow: View {
                         .lineLimit(1)
                 }
             }
-            .font(.system(size: 11))
+            .windowFont(size: 11)
         }
     }
 

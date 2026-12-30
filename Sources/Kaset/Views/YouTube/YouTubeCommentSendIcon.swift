@@ -12,7 +12,7 @@ struct YouTubeCommentSendIcon: View {
                     .controlSize(.small)
             } else {
                 Image(systemName: "paperplane.fill")
-                    .font(.system(size: 12, weight: .semibold))
+                    .windowFont(size: 12, weight: .semibold)
             }
         }
         .frame(width: 30, height: 30)

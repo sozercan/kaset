@@ -175,24 +175,25 @@ private struct SidebarProfileLabel<Avatar: View>: View {
     var wrapsSubtitle = false
     @ViewBuilder let avatar: (CGFloat) -> Avatar
 
+    @Environment(\.mainWindowScale) private var scale
     @Environment(\.sidebarRowSize) private var rowSize
     @State private var isHovering = false
 
     var body: some View {
         let metrics = SidebarMetrics(self.rowSize)
         let subtitleSize = max(metrics.textSize - 2, 10)
-        let avatarSize = metrics.textSize + subtitleSize + 7
+        let avatarSize = self.scale.scaled(metrics.textSize + subtitleSize + 7)
         HStack(spacing: 10) {
             self.avatar(avatarSize)
                 .frame(width: avatarSize, height: avatarSize)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(self.title)
-                    .font(.system(size: metrics.textSize, weight: .medium))
+                    .windowFont(size: metrics.textSize, weight: .medium)
                     .foregroundStyle(.artworkPrimary)
                 if let subtitle {
                     Text(subtitle)
-                        .font(.system(size: subtitleSize))
+                        .windowFont(size: subtitleSize)
                         .foregroundStyle(.sidebarCaption)
                         .lineLimit(self.wrapsSubtitle ? 2 : 1)
                 }
@@ -201,7 +202,7 @@ private struct SidebarProfileLabel<Avatar: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             if self.showsSwitcher {
                 Image(systemName: "chevron.up.chevron.down")
-                    .font(.system(size: 10, weight: .medium))
+                    .windowFont(size: 10, weight: .medium)
                     .foregroundStyle(self.isHovering ? .artworkPrimary : .artworkTertiary)
                     .accessibilityHidden(true)
             }

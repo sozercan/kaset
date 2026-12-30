@@ -199,7 +199,7 @@ private struct NavigationSwipeIndicator: View {
 
     var body: some View {
         Image(systemName: "chevron.backward")
-            .font(.system(size: 16, weight: .semibold))
+            .windowFont(size: 16, weight: .semibold)
             .foregroundStyle(self.isArmed ? AnyShapeStyle(.artworkOnAccent) : AnyShapeStyle(.primary))
             .frame(width: Self.diameter, height: Self.diameter)
             .compatGlass(tint: self.isArmed ? self.theme?.accent.color ?? .accentColor : nil, in: .circle)

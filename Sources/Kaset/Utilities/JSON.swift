@@ -27,11 +27,13 @@ indirect enum JSON: Equatable, Sendable {
         }
     }
 
+    subscript(key: String) -> JSON {
+        guard case let .object(object) = self else { return .null }
+        return object[key] ?? .null
+    }
+
     subscript(path: String...) -> JSON {
-        path.reduce(self) { node, key in
-            guard case let .object(object) = node else { return .null }
-            return object[key] ?? .null
-        }
+        path.reduce(self) { $0[$1] }
     }
 
     subscript(index: Int) -> JSON {
@@ -99,28 +101,39 @@ indirect enum JSON: Equatable, Sendable {
     }
 
     func first(_ key: String) -> JSON? {
-        switch self {
-        case let .object(object):
-            if let match = object[key] {
-                return match
-            }
-            return object.keys.sorted().lazy.compactMap { object[$0]?.first(key) }.first
-        case let .array(array):
-            return array.lazy.compactMap { $0.first(key) }.first
-        default:
-            return nil
-        }
+        self.visit(key) { _ in true }
     }
 
     func all(_ key: String) -> [JSON] {
+        var matches: [JSON] = []
+        _ = self.visit(key) { match in
+            matches.append(match)
+            return false
+        }
+        return matches
+    }
+
+    private func visit(_ key: String, until stop: (JSON) -> Bool) -> JSON? {
         switch self {
         case let .object(object):
-            (object[key].map { [$0] } ?? []) + object.keys.sorted().flatMap { object[$0]?.all(key) ?? [] }
+            if let match = object[key], stop(match) {
+                return match
+            }
+            for (_, child) in object.sorted(by: { $0.key < $1.key }) {
+                if let match = child.visit(key, until: stop) {
+                    return match
+                }
+            }
         case let .array(array):
-            array.flatMap { $0.all(key) }
+            for child in array {
+                if let match = child.visit(key, until: stop) {
+                    return match
+                }
+            }
         default:
-            []
+            break
         }
+        return nil
     }
 }
 

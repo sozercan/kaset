@@ -19,7 +19,7 @@ struct FavoritesSection: View {
             contentInset: self.contentInset
         ) {
             Text(String(localized: "Favorites"))
-                .font(.title2)
+                .windowFont(.title2)
                 .fontWeight(.bold)
         } itemContent: { item in
             FavoriteItemCard(

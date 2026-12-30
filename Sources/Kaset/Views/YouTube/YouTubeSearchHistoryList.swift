@@ -71,7 +71,7 @@ struct YouTubeSearchHistoryList: View {
     ) -> some View {
         HStack(alignment: .firstTextBaseline) {
             Text(title)
-                .font(.title3.bold())
+                .windowFont(.title3, weight: .bold)
             Spacer()
             accessory()
         }
@@ -100,7 +100,7 @@ struct YouTubeSearchHistoryList: View {
 
             Button(action: remove) {
                 Image(systemName: "xmark")
-                    .font(.system(size: 11, weight: .semibold))
+                    .windowFont(size: 11, weight: .semibold)
                     .foregroundStyle(.artworkSecondary)
                     .frame(width: 24, height: 24)
                     .contentShape(Rectangle())

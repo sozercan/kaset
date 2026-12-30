@@ -66,6 +66,7 @@ struct GeneralSettingsView: View {
         Section(String(localized: "Appearance")) {
             Self.picker(String(localized: "App Appearance"), self.$settings.appearance, AppAppearance.allCases, \.displayName)
                 .help(String(localized: "Choose light or dark mode for Kaset, or match the macOS setting"))
+            Self.picker(String(localized: "Main Window Scale"), self.$settings.mainWindowScale, MainWindowScale.allCases, \.displayName)
             Toggle(isOn: self.$settings.deepColorMatchEnabled) {
                 Text(String(localized: "Color Match"))
                 Text(String(localized: "Colors the window, text, and controls to match the current page or what’s playing"))

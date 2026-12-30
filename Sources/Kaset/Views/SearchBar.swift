@@ -106,15 +106,15 @@ struct SearchBar: View {
         } label: {
             HStack(spacing: 12) {
                 Image(systemName: "magnifyingglass")
-                    .font(.system(size: 12))
+                    .windowFont(size: 12)
                     .foregroundStyle(.artworkSecondary)
                     .frame(width: 16)
                 Text(suggestion.query)
-                    .font(.system(size: 13))
+                    .windowFont(size: 13)
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "arrow.up.left")
-                    .font(.system(size: 10))
+                    .windowFont(size: 10)
                     .foregroundStyle(.artworkTertiary)
             }
             .padding(.horizontal, 12)
@@ -134,7 +134,7 @@ struct SearchBar: View {
             }
         } label: {
             Text(filter.displayName)
-                .font(.system(size: 12, weight: .medium))
+                .windowFont(size: 12, weight: .medium)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)
                 .background(isSelected ? AnyShapeStyle(.artworkSystemAccent) : AnyShapeStyle(.artwork(.surface, else: .secondary.opacity(0.2))))

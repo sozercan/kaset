@@ -1,3 +1,4 @@
+"Actual Size" = "Фактический размер";
 "Ad" = "Реклама";
 "Advertisement" = "Реклама";
 
@@ -269,6 +270,7 @@
 "Loudness" = "Loudness";
 "Lounge" = "Lounge";
 "Lyrics" = "Текст";
+"Main Window Scale" = "Масштаб главного окна";
 "Media Keys" = "Мультимедийные клавиши";
 "Mini Player" = "Мини-проигрыватель";
 "Minimize" = "Свернуть";
@@ -762,3 +764,5 @@
 "Low" = "Низкое";
 "Normal" = "Обычное";
 "High" = "Высокое";
+"Zoom In" = "Увеличить";
+"Zoom Out" = "Уменьшить";

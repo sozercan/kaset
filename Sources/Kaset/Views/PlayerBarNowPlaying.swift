@@ -3,6 +3,7 @@ import SwiftUI
 struct PlayerBarNowPlaying: View {
     let isCompact: Bool
 
+    @Environment(\.mainWindowScale) private var scale
     @Environment(AuthService.self) private var authService
     @Environment(PlayerService.self) private var playerService
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -16,7 +17,7 @@ struct PlayerBarNowPlaying: View {
     @State private var pending: NowPlayingLinks.Kind?
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: self.scale.scaled(8)) {
             self.artwork
             if self.isCompact {
                 PlayerBarIconButton(
@@ -24,16 +25,16 @@ struct PlayerBarNowPlaying: View {
                     accessibilityID: AccessibilityID.PlayerBar.nowPlayingButton,
                     accessibilityLabel: String(localized: "Now Playing")
                 ) {
-                    Image(systemName: "arrow.up.left.and.arrow.down.right").font(.system(size: 14))
+                    Image(systemName: "arrow.up.left.and.arrow.down.right").windowFont(size: 14)
                 }
                 .disabled(self.track == nil)
             } else {
-                self.details.frame(width: 110, alignment: .leading)
+                self.details.frame(width: self.scale.scaled(110), alignment: .leading)
             }
             self.ratingButtons
         }
-        .padding(.leading, 14)
-        .padding(.vertical, 10)
+        .padding(.leading, self.scale.scaled(14))
+        .padding(.vertical, self.scale.scaled(10))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .contextMenu {
             if let track = self.track {
@@ -55,18 +56,18 @@ struct PlayerBarNowPlaying: View {
     private var artwork: some View {
         let canOpen = self.canOpen(.album)
         return PlayerBarArtworkView(
-            width: 32,
-            height: 32,
-            cornerRadius: 6,
+            width: self.scale.scaled(32),
+            height: self.scale.scaled(32),
+            cornerRadius: self.scale.scaled(6),
             showsHoverOverlay: self.track != nil && (canOpen || self.isOnAlbumRoute),
             isLoading: self.pending == .album
         ) {
             if let track = self.track {
-                SongThumbnailView(song: track, size: 32, cornerRadius: 6)
+                SongThumbnailView(song: track, size: self.scale.scaled(32), cornerRadius: self.scale.scaled(6))
             } else {
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                RoundedRectangle(cornerRadius: self.scale.scaled(6), style: .continuous)
                     .fill(.quaternary)
-                    .overlay { CassetteIcon(size: 18).foregroundStyle(.artworkSecondary) }
+                    .overlay { CassetteIcon(size: self.scale.scaled(18)).foregroundStyle(.artworkSecondary) }
             }
         }
         .onTapGesture { self.open(.album) }
@@ -76,12 +77,12 @@ struct PlayerBarNowPlaying: View {
     }
 
     private var details: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: self.scale.scaled(4)) {
             PlayerBarMarqueeText(
                 text: self.track?.title ?? String(localized: "Not Playing"),
-                font: .systemFont(ofSize: 13, weight: self.theme == nil ? .regular : .semibold),
+                font: .systemFont(ofSize: self.scale.scaled(13), weight: self.theme == nil ? .regular : .semibold),
                 color: self.theme?.accent.nsColor ?? .labelColor,
-                height: 13,
+                height: self.scale.scaled(13),
                 reduceMotion: self.reduceMotion
             )
             .id(self.track.map { "\($0.videoId)|\($0.title)" })
@@ -103,7 +104,7 @@ struct PlayerBarNowPlaying: View {
                 accessibilityIdentifier: AccessibilityID.PlayerBar.trackArtist
             ) { self.open(.artist) }
         }
-        .frame(height: 29, alignment: .leading)
+        .frame(height: self.scale.scaled(29), alignment: .leading)
     }
 
     @ViewBuilder
@@ -111,7 +112,7 @@ struct PlayerBarNowPlaying: View {
         let showsLike = !self.settings.hiddenPlayerBarControls.contains(.like)
         let showsDislike = !self.settings.hiddenPlayerBarControls.contains(.dislike)
         if self.authService.hasPersonalAccount, showsLike || showsDislike {
-            HStack(spacing: 6) {
+            HStack(spacing: self.scale.scaled(6)) {
                 if showsLike {
                     PlayerControlButton(control: .like(self.playerService))
                         .accessibilityIdentifier(AccessibilityID.PlayerBar.likeButton)

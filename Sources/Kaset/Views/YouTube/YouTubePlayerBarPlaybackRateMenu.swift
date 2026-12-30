@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct YouTubePlayerBarPlaybackRateMenu: View {
+    @Environment(\.mainWindowScale) private var scale
     @Environment(YouTubePlayerService.self) private var youtubePlayer
 
     var body: some View {
@@ -19,8 +20,8 @@ struct YouTubePlayerBarPlaybackRateMenu: View {
             .labelsHidden()
         } icon: {
             Image(systemName: "gauge.with.needle")
-                .font(.system(size: 16, weight: .regular))
-                .frame(width: 16, height: 16)
+                .windowFont(size: 16, weight: .regular)
+                .frame(width: self.scale.scaled(16), height: self.scale.scaled(16))
                 .foregroundStyle(self.youtubePlayer.playbackRate == 1 ? .artwork(.primary, else: .primary) : .artworkAccent)
         }
         .disabled(self.youtubePlayer.currentVideo == nil)

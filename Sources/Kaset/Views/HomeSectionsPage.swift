@@ -68,6 +68,7 @@ struct HomeSectionsPage: View {
     let kind: HomeSectionsKind
     let viewModel: PagedViewModel<HomeSection>
     let navigate: ContextMenuNavigate
+    @Environment(\.mainWindowScale) private var scale
     @Environment(PlayerService.self) private var playerService
 
     var body: some View {
@@ -99,7 +100,7 @@ struct HomeSectionsPage: View {
                     HomeItemShelfSection(section: section, contentInset: DetailContentLayout.horizontalInset, actions: self.actions)
                         .task {
                             if self.kind.isHome {
-                                await Self.prefetchImages(for: section)
+                                await self.prefetchImages(for: section)
                             }
                         }
                 }
@@ -167,10 +168,11 @@ struct HomeSectionsPage: View {
         Task { await self.viewModel.refresh() }
     }
 
-    private static func prefetchImages(for section: HomeSection) async {
-        let urls = section.items.prefix(6).compactMap { $0.thumbnailURL?.highQualityThumbnailURL }
+    private func prefetchImages(for section: HomeSection) async {
+        let urls = section.items.prefix(6).compactMap { $0.isVideoSong ? nil : $0.thumbnailURL?.highQualityThumbnailURL }
         guard !Task.isCancelled, !urls.isEmpty else { return }
-        await ImageCache.shared.prefetch(urls: urls, targetSize: CGSize(width: 160, height: 160), maxConcurrent: 2)
+        let side = self.scale.scaled(HomeItemCell.artworkHeight)
+        await ImageCache.shared.prefetch(urls: urls, targetSize: CGSize(width: side, height: side), maxConcurrent: 2)
     }
 }
 

@@ -68,11 +68,11 @@ struct SimplePlaylistDetailView: View {
         return HStack(alignment: .top, spacing: 20) {
             Self.artwork(detail.thumbnailURL, size: 220, radius: 8)
             VStack(alignment: .leading, spacing: 8) {
-                Text(detail.title).font(.largeTitle.bold())
+                Text(detail.title).windowFont(.largeTitle, weight: .bold)
                 if let author = detail.author?.name {
                     Text(author).foregroundStyle(.artworkSecondary)
                 }
-                Text(detail.trackCountDisplay).font(.subheadline).foregroundStyle(.artworkSecondary)
+                Text(detail.trackCountDisplay).windowFont(.subheadline).foregroundStyle(.artworkSecondary)
                 HStack(spacing: 10) {
                     Button(String(localized: "Play"), systemImage: "play.fill") {
                         Task { await self.playerService.playQueue(playable, startingAt: 0) }
@@ -98,15 +98,15 @@ struct SimplePlaylistDetailView: View {
             self.play(index, in: tracks)
         } label: {
             HStack(spacing: 12) {
-                Text("\(index + 1)").font(.callout.monospacedDigit()).foregroundStyle(.artworkSecondary).frame(width: 28, alignment: .trailing)
+                Text("\(index + 1)").windowFont(.callout).monospacedDigit().foregroundStyle(.artworkSecondary).frame(width: 28, alignment: .trailing)
                 Self.artwork(track.thumbnailURL, size: 36, radius: 4)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(track.title).lineLimit(1)
-                    Text(track.artistsDisplay).font(.caption).foregroundStyle(.artworkSecondary).lineLimit(1)
+                    Text(track.artistsDisplay).windowFont(.caption).foregroundStyle(.artworkSecondary).lineLimit(1)
                 }
                 Spacer()
                 if track.duration != nil {
-                    Text(track.durationDisplay).font(.caption.monospacedDigit()).foregroundStyle(.artworkSecondary)
+                    Text(track.durationDisplay).windowFont(.caption).monospacedDigit().foregroundStyle(.artworkSecondary)
                 }
             }
             .padding(.vertical, 6)
@@ -167,7 +167,7 @@ struct SimpleLyricsView: View {
         CompatGlassContainer(spacing: 0) {
             VStack(spacing: 0) {
                 if self.showsHeader {
-                    Text(String(localized: "Lyrics")).font(.headline).frame(maxWidth: .infinity, alignment: .leading).padding()
+                    Text(String(localized: "Lyrics")).windowFont(.headline).frame(maxWidth: .infinity, alignment: .leading).padding()
                     Divider().opacity(0.3)
                 }
                 self.content.frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -192,7 +192,7 @@ struct SimpleLyricsView: View {
         } else if self.syncedLyricsService.isLoading || self.isLoadingFallback {
             VStack(spacing: 16) {
                 ProgressView().frame(width: 20, height: 20)
-                Text(String(localized: "Loading lyrics...")).font(.subheadline).foregroundStyle(.artworkSecondary)
+                Text(String(localized: "Loading lyrics...")).windowFont(.subheadline).foregroundStyle(.artworkSecondary)
             }
         } else {
             switch self.syncedLyricsService.currentLyrics {
@@ -215,10 +215,10 @@ struct SimpleLyricsView: View {
     private static func plainLyrics(_ lyrics: Lyrics) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Text(lyrics.text).font(.system(size: 15, weight: .medium)).lineSpacing(8).textSelection(.enabled).padding(.vertical, 20)
+                Text(lyrics.text).windowFont(size: 15, weight: .medium).lineSpacing(8).textSelection(.enabled).padding(.vertical, 20)
                 if let source = lyrics.source {
                     Divider()
-                    Text(source).font(.caption).foregroundStyle(.artworkTertiary).padding(.vertical, 12)
+                    Text(source).windowFont(.caption).foregroundStyle(.artworkTertiary).padding(.vertical, 12)
                 }
             }
             .padding(.horizontal, 16)
@@ -227,9 +227,9 @@ struct SimpleLyricsView: View {
 
     private static func message(_ icon: String, _ title: String, _ detail: String) -> some View {
         VStack(spacing: 12) {
-            Image(systemName: icon).font(.system(size: 40)).foregroundStyle(.artworkTertiary)
-            Text(title).font(.headline).foregroundStyle(.artworkSecondary)
-            Text(detail).font(.subheadline).foregroundStyle(.artworkTertiary).multilineTextAlignment(.center).padding(.horizontal, 24)
+            Image(systemName: icon).windowFont(size: 40).foregroundStyle(.artworkTertiary)
+            Text(title).windowFont(.headline).foregroundStyle(.artworkSecondary)
+            Text(detail).windowFont(.subheadline).foregroundStyle(.artworkTertiary).multilineTextAlignment(.center).padding(.horizontal, 24)
         }
     }
 

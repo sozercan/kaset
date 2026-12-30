@@ -7,7 +7,7 @@ struct LiveBadge: View {
                 .fill(.white)
                 .frame(width: 6, height: 6)
             Text("LIVE", comment: "Live badge on artist episode card")
-                .font(.system(size: 10, weight: .bold))
+                .windowFont(size: 10, weight: .bold)
                 .foregroundStyle(.white)
                 .tracking(0.5)
         }

@@ -12,7 +12,7 @@ struct YouTubeAskToolbarButton: View {
             self.viewModel.toggleExpanded()
         } label: {
             Image(systemName: "sparkles")
-                .font(.system(size: 14))
+                .windowFont(size: 14)
                 .foregroundStyle(.primary)
         }
         .help(accessibilityLabel)

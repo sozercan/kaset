@@ -7,6 +7,7 @@ struct KasetSidebarRow: View {
     let action: () -> Void
 
     @Environment(\.appearsActive) private var appearsActive
+    @Environment(\.mainWindowScale) private var scale
     @Environment(\.sidebarRowSize) private var rowSize
 
     var body: some View {
@@ -14,18 +15,18 @@ struct KasetSidebarRow: View {
         Button(action: self.action) {
             HStack(spacing: SidebarMetrics.gap) {
                 Image(systemName: self.systemImage)
-                    .font(.system(size: metrics.iconSize))
+                    .windowFont(size: metrics.iconSize)
                     .foregroundStyle(self.appearsActive ? AnyShapeStyle(.artworkAccent) : AnyShapeStyle(.artworkSecondary))
-                    .frame(width: metrics.iconWidth)
+                    .frame(width: self.scale.scaled(metrics.iconWidth))
                     .accessibilityHidden(true)
                 Text(self.title)
-                    .font(.system(size: metrics.textSize))
+                    .windowFont(size: metrics.textSize)
                     .foregroundStyle(.artworkPrimary)
                     .lineLimit(1)
                     .truncationMode(.tail)
             }
             .padding(.horizontal, SidebarMetrics.gap)
-            .frame(maxWidth: .infinity, minHeight: metrics.rowHeight, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: self.scale.scaled(metrics.rowHeight), alignment: .leading)
             .sidebarChrome(isSelected: self.isSelected)
         }
         .buttonStyle(SidebarPressStyle())

@@ -56,6 +56,7 @@ struct CarouselShelfSection<Items: RandomAccessCollection, Header: View, ItemCon
     var itemAlignment = VerticalAlignment.center
     var showsControls = true
     var contentInset: CGFloat = 0
+    @Environment(\.mainWindowScale) private var scale
     @ViewBuilder let header: () -> Header
     @ViewBuilder let itemContent: (Items.Element) -> ItemContent
 
@@ -64,7 +65,7 @@ struct CarouselShelfSection<Items: RandomAccessCollection, Header: View, ItemCon
             self.header()
                 .padding(.horizontal, self.contentInset)
             CarouselShelf(accessibilityLabel: self.accessibilityLabel, showsControls: self.showsControls, contentInset: self.contentInset) {
-                LazyHStack(alignment: self.itemAlignment, spacing: 16) {
+                LazyHStack(alignment: self.itemAlignment, spacing: self.scale.scaled(16).rounded()) {
                     ForEach(self.items) { self.itemContent($0) }
                 }
             }
@@ -119,7 +120,7 @@ struct CarouselShelfPagingControls: ViewModifier {
                 self.page(direction)
             } label: {
                 Image(systemName: isLeft ? "chevron.left" : "chevron.right")
-                    .font(.system(size: 16, weight: .semibold))
+                    .windowFont(size: 16, weight: .semibold)
                     .foregroundStyle(.primary)
                     .frame(width: 38, height: 38)
                     .contentShape(.circle)

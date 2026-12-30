@@ -75,12 +75,12 @@ struct SyncedLineView: View {
     var body: some View {
         VStack(spacing: 4) {
             Text(self.line.text.isEmpty ? "♪" : self.line.text)
-                .font(.system(size: self.status == .current ? 26 : 20, weight: self.status == .current ? .bold : .medium, design: .default))
+                .windowFont(size: self.status == .current ? 26 : 20, weight: self.status == .current ? .bold : .medium)
                 .foregroundStyle(self.status == .current ? .artworkPrimary : (self.status == .previous ? .artworkSecondary : .artworkTertiary))
 
             if SettingsManager.shared.romanizationEnabled, let romaji = Romanizer.romanize(self.line.text) {
                 Text(romaji)
-                    .font(.system(size: self.status == .current ? 18 : 14, weight: .regular, design: .default))
+                    .windowFont(size: self.status == .current ? 18 : 14, weight: .regular)
                     .italic()
                     .foregroundStyle(self.status == .current ? .artworkSecondary : .artworkTertiary)
                     .opacity(self.status == .current ? 0.8 : 0.5)

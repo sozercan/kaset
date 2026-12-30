@@ -9,21 +9,21 @@ struct VideoCard: View {
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(self.video.title)
-                    .font(.system(size: 13, weight: .semibold))
+                    .windowFont(size: 13, weight: .semibold)
                     .foregroundStyle(.artworkPrimary)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
 
                 if let channelName = self.video.channelName {
                     Text(channelName)
-                        .font(.system(size: 11))
+                        .windowFont(size: 11)
                         .foregroundStyle(.artworkSecondary)
                         .lineLimit(1)
                 }
 
                 if let metaText = self.metaText {
                     Text(metaText)
-                        .font(.system(size: 11))
+                        .windowFont(size: 11)
                         .foregroundStyle(.artworkTertiary)
                         .lineLimit(1)
                 }
@@ -59,13 +59,14 @@ struct VideoCard: View {
 }
 
 struct VideoThumbnailView: View {
+    @Environment(\.mainWindowScale) private var scale
     let video: YouTubeVideo
-    var targetSize = CGSize(width: 320, height: 180)
+    var targetSize: CGSize?
 
     var body: some View {
         CachedAsyncImage(
             url: self.video.thumbnailURL,
-            targetSize: self.targetSize
+            targetSize: self.targetSize ?? self.scale.thumbnailSize
         ) { image in
             image
                 .resizable()
@@ -75,7 +76,7 @@ struct VideoThumbnailView: View {
                 .fill(.quaternary)
                 .overlay {
                     Image(systemName: "play.rectangle")
-                        .font(.system(size: 24))
+                        .windowFont(size: 24)
                         .foregroundStyle(.artworkTertiary)
                 }
         }
@@ -113,7 +114,7 @@ struct VideoThumbnailView: View {
     private var badge: some View {
         if self.video.isLive {
             Text("LIVE", comment: "Badge on live stream thumbnails")
-                .font(.system(size: 10, weight: .bold))
+                .windowFont(size: 10, weight: .bold)
                 .padding(.horizontal, 5)
                 .padding(.vertical, 2)
                 .background(.red.opacity(0.9), in: .rect(cornerRadius: 4))
@@ -121,7 +122,7 @@ struct VideoThumbnailView: View {
                 .padding(6)
         } else if let lengthText = self.video.lengthText {
             Text(lengthText)
-                .font(.system(size: 10, weight: .semibold).monospacedDigit())
+                .windowFont(size: 10, weight: .semibold).monospacedDigit()
                 .padding(.horizontal, 5)
                 .padding(.vertical, 2)
                 .background(.black.opacity(0.75), in: .rect(cornerRadius: 4))
@@ -145,4 +146,14 @@ struct VideoThumbnailView: View {
     )
     .frame(width: 320)
     .padding()
+}
+
+extension MainWindowScale {
+    var thumbnailSize: CGSize {
+        CGSize(width: self.scaled(320), height: self.scaled(180))
+    }
+
+    var rowThumbnailSize: CGSize {
+        CGSize(width: self.scaled(160), height: self.scaled(90))
+    }
 }

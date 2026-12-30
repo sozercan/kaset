@@ -20,9 +20,9 @@ final class HomeItemOverlayLayers {
     }
 
     func layout(card: HomeItemCard, likeFrame: NSRect) {
-        self.text.frame = NSRect(x: 0, y: HomeItemCell.artworkHeight, width: card.width, height: HomeItemCell.height - HomeItemCell.artworkHeight)
+        self.text.frame = NSRect(x: 0, y: card.artworkHeight, width: card.width, height: card.scale.scaled(HomeItemCell.height) - card.artworkHeight)
         self.like.frame = likeFrame
-        self.rank.frame = NSRect(x: card.isRightToLeft ? 0 : 8, y: 0, width: card.width - 8, height: HomeItemCell.height - 60)
+        self.rank.frame = NSRect(x: card.isRightToLeft ? 0 : 8, y: 0, width: card.width - 8, height: card.artworkHeight)
         self.rank.contentsGravity = card.isRightToLeft ? .topRight : .topLeft
     }
 
@@ -68,7 +68,7 @@ final class HomeItemOverlayLayers {
             self.rank.isHidden = card?.rank == nil
             appearance.performAsCurrentDrawingAppearance {
                 self.rank.contents = card.flatMap { card in
-                    card.rank.flatMap { HomeItemCardArt.rankImage($0, isRightToLeft: card.isRightToLeft, scale: scale) }
+                    card.rank.flatMap { HomeItemCardArt.rankImage($0, isRightToLeft: card.isRightToLeft, windowScale: card.scale, scale: scale) }
                 }
             }
             self.like.contentsScale = scale

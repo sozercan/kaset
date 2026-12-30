@@ -1,23 +1,24 @@
 import SwiftUI
 
 struct VideoRowView: View {
+    @Environment(\.mainWindowScale) private var scale
     let video: YouTubeVideo
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            VideoThumbnailView(video: self.video, targetSize: CGSize(width: 160, height: 90))
-                .frame(width: 160)
+            VideoThumbnailView(video: self.video, targetSize: self.scale.rowThumbnailSize)
+                .frame(width: self.scale.rowThumbnailSize.width)
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(self.video.title)
-                    .font(.system(size: 13, weight: .semibold))
+                    .windowFont(size: 13, weight: .semibold)
                     .foregroundStyle(.artworkPrimary)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
 
                 if let channelName = self.video.channelName {
                     Text(channelName)
-                        .font(.system(size: 11))
+                        .windowFont(size: 11)
                         .foregroundStyle(.artworkSecondary)
                         .lineLimit(1)
                 }
@@ -25,7 +26,7 @@ struct VideoRowView: View {
                 let meta = [self.video.viewCountText, self.video.publishedText].compactMap(\.self)
                 if !meta.isEmpty {
                     Text(meta.joined(separator: " · "))
-                        .font(.system(size: 11))
+                        .windowFont(size: 11)
                         .foregroundStyle(.artworkTertiary)
                         .lineLimit(1)
                 }
@@ -39,6 +40,7 @@ struct VideoRowView: View {
 }
 
 struct ChannelRowView: View {
+    @Environment(\.mainWindowScale) private var scale
     let channel: YouTubeChannel
 
     var body: some View {
@@ -54,7 +56,7 @@ struct ChannelRowView: View {
     private var avatar: some View {
         CachedAsyncImage(
             url: self.channel.thumbnailURL,
-            targetSize: CGSize(width: 48, height: 48)
+            targetSize: CGSize(width: self.scale.scaled(48), height: self.scale.scaled(48))
         ) { image in
             image
                 .resizable()
@@ -67,14 +69,14 @@ struct ChannelRowView: View {
                         .foregroundStyle(.artworkTertiary)
                 }
         }
-        .frame(width: 48, height: 48)
+        .frame(width: self.scale.scaled(48), height: self.scale.scaled(48))
         .clipShape(.circle)
     }
 
     private var details: some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(self.channel.name)
-                .font(.system(size: 13, weight: .semibold))
+                .windowFont(size: 13, weight: .semibold)
                 .foregroundStyle(.artworkPrimary)
                 .lineLimit(1)
 
@@ -82,14 +84,14 @@ struct ChannelRowView: View {
                 .compactMap(\.self)
             if !meta.isEmpty {
                 Text(meta.joined(separator: " · "))
-                    .font(.system(size: 11))
+                    .windowFont(size: 11)
                     .foregroundStyle(.artworkSecondary)
                     .lineLimit(1)
             }
 
             if let snippet = self.channel.descriptionSnippet {
                 Text(snippet)
-                    .font(.system(size: 11))
+                    .windowFont(size: 11)
                     .foregroundStyle(.artworkTertiary)
                     .lineLimit(2)
             }
@@ -98,29 +100,30 @@ struct ChannelRowView: View {
 }
 
 struct YouTubePlaylistRowView: View {
+    @Environment(\.mainWindowScale) private var scale
     let playlist: YouTubePlaylist
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            YouTubePlaylistThumbnail(playlist: self.playlist, targetSize: CGSize(width: 160, height: 90), iconSize: nil)
-                .frame(width: 160)
+            YouTubePlaylistThumbnail(playlist: self.playlist, targetSize: self.scale.rowThumbnailSize, iconSize: nil)
+                .frame(width: self.scale.rowThumbnailSize.width)
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(self.playlist.title)
-                    .font(.system(size: 13, weight: .semibold))
+                    .windowFont(size: 13, weight: .semibold)
                     .foregroundStyle(.artworkPrimary)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
 
                 if let channelName = self.playlist.channelName {
                     Text(channelName)
-                        .font(.system(size: 11))
+                        .windowFont(size: 11)
                         .foregroundStyle(.artworkSecondary)
                         .lineLimit(1)
                 }
 
                 Text("Playlist", comment: "Kind label on playlist rows")
-                    .font(.system(size: 11))
+                    .windowFont(size: 11)
                     .foregroundStyle(.artworkTertiary)
             }
 
@@ -132,22 +135,23 @@ struct YouTubePlaylistRowView: View {
 }
 
 struct YouTubePlaylistCard: View {
+    @Environment(\.mainWindowScale) private var scale
     let playlist: YouTubePlaylist
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            YouTubePlaylistThumbnail(playlist: self.playlist, targetSize: CGSize(width: 320, height: 180), iconSize: 24)
+            YouTubePlaylistThumbnail(playlist: self.playlist, targetSize: self.scale.thumbnailSize, iconSize: 24)
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(self.playlist.title)
-                    .font(.system(size: 13, weight: .semibold))
+                    .windowFont(size: 13, weight: .semibold)
                     .foregroundStyle(.artworkPrimary)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
 
                 if let channelName = self.playlist.channelName {
                     Text(channelName)
-                        .font(.system(size: 11))
+                        .windowFont(size: 11)
                         .foregroundStyle(.artworkSecondary)
                         .lineLimit(1)
                 }
@@ -160,6 +164,7 @@ struct YouTubePlaylistCard: View {
 }
 
 private struct YouTubePlaylistThumbnail: View {
+    @Environment(\.mainWindowScale) private var scale
     let playlist: YouTubePlaylist
     let targetSize: CGSize
     let iconSize: CGFloat?
@@ -174,7 +179,7 @@ private struct YouTubePlaylistThumbnail: View {
                 .fill(.quaternary)
                 .overlay {
                     Image(systemName: "list.and.film")
-                        .font(self.iconSize.map { .system(size: $0) })
+                        .font(self.iconSize.map { .system(size: self.scale.scaled($0)) })
                         .foregroundStyle(.artworkTertiary)
                 }
         }
@@ -183,7 +188,7 @@ private struct YouTubePlaylistThumbnail: View {
         .overlay(alignment: .bottomTrailing) {
             if let videoCountText = self.playlist.videoCountText {
                 Text(videoCountText)
-                    .font(.system(size: 10, weight: .semibold))
+                    .windowFont(size: 10, weight: .semibold)
                     .padding(.horizontal, 5)
                     .padding(.vertical, 2)
                     .background(.black.opacity(0.75), in: .rect(cornerRadius: 4))

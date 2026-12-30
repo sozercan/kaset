@@ -22,13 +22,14 @@ struct SongListRow: View {
     let density: Density
     let client: any YTMusicClientProtocol
     let play: () -> Void
+    @Environment(\.mainWindowScale) private var scale
     @Environment(AuthService.self) private var authService
 
     var body: some View {
         HoverObservingRow { isHovered in
             Button(action: self.play) {
                 HStack(spacing: 12) {
-                    SongThumbnailView(song: self.song, size: self.density.thumbnailSize, cornerRadius: 4)
+                    SongThumbnailView(song: self.song, size: self.scale.scaled(self.density.thumbnailSize).rounded(), cornerRadius: 4)
                     HStack(spacing: 6) {
                         Text(self.song.title)
                             .foregroundStyle(.primary)
@@ -42,12 +43,12 @@ struct SongListRow: View {
                     Self.column(self.song.album?.title ?? "", width: self.density.albumWidth)
                     LikeButton(song: self.song, isRowHovered: isHovered, allowsActions: self.authService.hasPersonalAccount)
                     Text(self.song.durationDisplay)
-                        .font(.system(size: 12))
+                        .windowFont(size: 12)
                         .foregroundStyle(.artworkSecondary)
-                        .frame(width: 50, alignment: .trailing)
+                        .frame(width: self.scale.scaled(50), alignment: .trailing)
                 }
-                .font(.system(size: 14))
-                .padding(.vertical, self.density.verticalPadding)
+                .windowFont(size: 14)
+                .padding(.vertical, self.scale.scaled(self.density.verticalPadding))
                 .padding(.horizontal, 4)
                 .contentShape(Rectangle())
             }

@@ -1,13 +1,14 @@
 import SwiftUI
 
 struct YouTubeWatchRelatedColumn: View {
+    @Environment(\.mainWindowScale) private var scale
     let loadingState: LoadingState
     let related: [YouTubeVideo]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Related", comment: "Related videos section header")
-                .font(.title3.bold())
+                .windowFont(.title3, weight: .bold)
 
             switch self.loadingState {
             case .idle, .loading:
@@ -16,7 +17,7 @@ struct YouTubeWatchRelatedColumn: View {
                 }
             case let .error(error):
                 Text(error.message)
-                    .font(.callout)
+                    .windowFont(.callout)
                     .foregroundStyle(.artworkSecondary)
             case .loaded, .loadingMore:
                 LazyVStack(alignment: .leading, spacing: 10) {
@@ -34,12 +35,12 @@ struct YouTubeWatchRelatedColumn: View {
     private var skeletonRow: some View {
         HStack(spacing: 12) {
             SkeletonView.rectangle(cornerRadius: 8)
-                .frame(width: 140, height: 79)
+                .frame(width: self.scale.scaled(140), height: self.scale.scaled(79))
             VStack(alignment: .leading, spacing: 6) {
                 SkeletonView.rectangle(cornerRadius: 4)
-                    .frame(width: 160, height: 12)
+                    .frame(width: self.scale.scaled(160), height: self.scale.scaled(12))
                 SkeletonView.rectangle(cornerRadius: 4)
-                    .frame(width: 100, height: 10)
+                    .frame(width: self.scale.scaled(100), height: self.scale.scaled(10))
             }
             Spacer(minLength: 0)
         }

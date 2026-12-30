@@ -81,12 +81,12 @@ struct CommandBarView: View {
         @Bindable var viewModel = self.viewModel
         return HStack(spacing: 12) {
             Image(systemName: "sparkles")
-                .font(.system(size: 16))
+                .windowFont(size: 16)
                 .foregroundStyle(.tint)
 
             TextField(String(localized: "Ask anything about music..."), text: $viewModel.inputText)
                 .textFieldStyle(.plain)
-                .font(.system(size: 16))
+                .windowFont(size: 16)
                 .focused(self.$isInputFocused)
                 .accessibilityIdentifier(AccessibilityID.MainWindow.commandBarInput)
                 .onSubmit {
@@ -121,7 +121,7 @@ struct CommandBarView: View {
                 .foregroundStyle(tint)
 
             Text(text)
-                .font(.subheadline)
+                .windowFont(.subheadline)
                 .foregroundStyle(style)
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
@@ -136,7 +136,7 @@ struct CommandBarView: View {
         let suggestions = self.suggestions
         return VStack(alignment: .leading, spacing: 10) {
             Text(suggestions.header)
-                .font(.caption)
+                .windowFont(.caption)
                 .foregroundStyle(.tertiary)
 
             ForEach(suggestions.rows, id: \.self) { row in
@@ -187,7 +187,7 @@ private struct SuggestionChip: View {
     var body: some View {
         Button(action: self.action) {
             Text(self.text)
-                .font(.caption)
+                .windowFont(.caption)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
                 .background(.quaternary)
