@@ -46,10 +46,11 @@ struct HistoryView: View {
     private var refreshButton: some View {
         let isRefreshing = self.viewModel.isRefreshingHistory
         let isSpinning = isRefreshing && !self.reduceMotion
+        let animation: Animation = isSpinning ? .linear(duration: 0.8).repeatForever(autoreverses: false) : .default
         return Button(action: self.refresh) {
             Image(systemName: "arrow.clockwise")
                 .rotationEffect(.degrees(isSpinning ? 360 : 0))
-                .animation(isSpinning ? .linear(duration: 0.8).repeatForever(autoreverses: false) : .default, value: isSpinning)
+                .animation(self.reduceMotion ? nil : animation, value: isSpinning)
         }
         .help(String(localized: "Refresh"))
         .accessibilityLabel(String(localized: "Refresh"))
