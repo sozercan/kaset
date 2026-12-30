@@ -5,7 +5,6 @@ struct FavoritesSection: View {
     @Environment(PlayerService.self) private var playerService
     @Environment(FavoritesManager.self) private var favoritesManager
     @State private var draggedItem: FavoriteItem?
-    @State private var navigationPath: NavigationPath?
 
     var onNavigate: ((any Hashable) -> Void)?
 

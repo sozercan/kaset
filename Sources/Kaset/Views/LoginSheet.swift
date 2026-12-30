@@ -82,6 +82,7 @@ struct LoginSheet: View {
                 }
             }
             .disabled(self.isRecovering)
+            .accessibilityLabel(String(localized: "Retry"))
             if isUnavailable {
                 Button(String(localized: "Sign Out"), role: .destructive) { self.signOutForRecovery() }
                     .disabled(self.isRecovering)

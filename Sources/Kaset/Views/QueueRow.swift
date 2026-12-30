@@ -41,7 +41,7 @@ struct QueueRow: View {
         .contentShape(.rect)
         .onTapGesture(perform: self.play)
         .onHover { self.isHovering = $0 }
-        .accessibilityAddTraits(.isButton)
+        .accessibilityAddTraits(self.isCurrent ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction(.default, self.play)
         .contextMenu { self.menu }
     }
