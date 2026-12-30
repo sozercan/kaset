@@ -135,7 +135,7 @@ enum PodcastParser {
             thumbnailURL: renderer.thumbnailURL,
             publishedDate: renderer["publishedTimeText"].firstRunText,
             duration: duration,
-            durationSeconds: duration.flatMap(Self.durationSeconds),
+            durationSeconds: duration.flatMap(SearchMetadata.durationSeconds).map(Int.init),
             playbackProgress: playback.progress,
             isPlayed: playback.isPlayed
         ))
@@ -155,12 +155,5 @@ enum PodcastParser {
         }
         let playedText = data["playedText"].firstRunText?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return percentage == nil && node.object.isEmpty && !playedText.isEmpty ? (1, true) : (progress, isPlayed)
-    }
-
-    private static func durationSeconds(_ text: String) -> Int? {
-        if text.hasSuffix(" min"), let minutes = Int(text.dropLast(4)) {
-            return minutes * 60
-        }
-        return ParsingHelpers.parseDuration(text).map(Int.init)
     }
 }

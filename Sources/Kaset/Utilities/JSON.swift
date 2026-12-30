@@ -49,6 +49,11 @@ indirect enum JSON: Equatable, Sendable {
         return array
     }
 
+    var children: [JSON] {
+        let object = self.object
+        return object.keys.sorted().compactMap { object[$0] } + self.array
+    }
+
     var string: String? {
         guard case let .string(string) = self else { return nil }
         return string
