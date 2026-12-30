@@ -55,7 +55,7 @@ enum HomeSectionItem: Identifiable, Hashable {
         case let .playlist(playlist):
             playlist.author?.name
         case .artist:
-            "Artist"
+            String(localized: "Artist")
         }
     }
 
@@ -202,5 +202,6 @@ enum HomeSectionItem: Identifiable, Hashable {
             && lhsSong.isExplicit == rhsSong.isExplicit
             && lhsSong.playlistSetVideoId == rhsSong.playlistSetVideoId
             && lhsSong.audioTrackVideoId == rhsSong.audioTrackVideoId
+            && lhsSong.videoCounterpartId == rhsSong.videoCounterpartId
     }
 }

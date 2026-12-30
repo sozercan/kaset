@@ -241,6 +241,18 @@ extension LibraryMutationSerialTests {
             #expect(self.mockClient.getArtistSongsCalled == false)
         }
 
+        @Test("Refresh drops the cached full song list")
+        func refreshDropsAllSongs() async {
+            let artist = TestFixtures.makeArtist(id: "UC-test-artist")
+            self.mockClient.artistDetails["UC-test-artist"] = ArtistDetail(artist: artist, description: nil, songs: [], thumbnailURL: nil, songsBrowseId: "songs")
+            self.mockClient.artistSongs["songs"] = TestFixtures.makeSongs(count: 2)
+            await self.viewModel.load()
+            #expect(await self.viewModel.getAllSongs().count == 2)
+            self.mockClient.artistSongs["songs"] = TestFixtures.makeSongs(count: 3)
+            await self.viewModel.refresh()
+            #expect(await self.viewModel.getAllSongs().count == 3)
+        }
+
         @Test("getAllSongs fetches once from the songs browse ID and caches")
         func getAllSongsFetchesOnceAndCaches() async {
             await self.load(self.pagedSongsDetail())

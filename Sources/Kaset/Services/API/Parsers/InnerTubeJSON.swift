@@ -30,7 +30,7 @@ extension JSON {
     }
 
     var firstDisplayText: String? {
-        self.displayText ?? (Array(self.object.values) + self.array).lazy.compactMap(\.firstDisplayText).first
+        self.displayText ?? self.children.lazy.compactMap(\.firstDisplayText).first
     }
 
     var trimmedText: String? {
