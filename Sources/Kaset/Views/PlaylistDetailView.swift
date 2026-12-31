@@ -138,8 +138,8 @@ struct PlaylistDetailView: View {
         PlaylistTrackSearch(
             source: PlaylistTrackFilter.Source(tracks: detail.tracks, fallbackArtist: detail.author?.name, fallbackAlbum: detail.isAlbum ? detail.title : nil),
             model: self.viewModel, query: self.$searchQuery,
-            header: {
-                self.header(detail) { index in
+            header: { rows in
+                self.header(detail, rows: rows) { index in
                     self.playAndLoadFullPlaylist(detail.tracks, startingAt: index, detail: detail)
                 }
                 .padding(.bottom, 28)
@@ -150,24 +150,41 @@ struct PlaylistDetailView: View {
         .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
     }
 
-    func header(_ detail: PlaylistDetail, play: @escaping (Int) -> Void) -> PlaylistDetailHeader {
-        let firstPlayableIndex = detail.tracks.firstIndex(where: \.isPlayable)
+    func header(_ detail: PlaylistDetail, rows: PlaylistRows = .all, play: @escaping (Int) -> Void) -> PlaylistDetailHeader {
+        let firstPlayableIndex: Int? = switch rows {
+        case .all: detail.tracks.firstIndex(where: \.isPlayable)
+        case let .matches(indices): indices.firstIndex { detail.tracks[$0].isPlayable }
+        }
         return PlaylistDetailHeader(
             playlist: self.playlist,
             detail: detail,
             client: self.viewModel.client,
             hasPlayableTracks: firstPlayableIndex != nil,
-            playableTracks: { self.playableTracks(detail.tracks, detail: detail) },
+            playableTracks: {
+                switch rows {
+                case .all: self.playableTracks(detail.tracks, detail: detail)
+                case let .matches(indices): self.playableTracks(indices.map { detail.tracks[$0] }, detail: detail)
+                }
+            },
             onPlay: {
                 guard let firstPlayableIndex else { return }
-                play(firstPlayableIndex)
+                switch rows {
+                case .all: play(firstPlayableIndex)
+                case let .matches(indices): self.playMatches(indices, at: firstPlayableIndex, detail: detail)
+                }
             },
             onShuffle: {
+                if case let .matches(indices) = rows {
+                    guard let firstPlayableIndex else { return }
+                    self.playMatches(indices, at: firstPlayableIndex, detail: detail, shuffled: true)
+                    return
+                }
                 PlaylistPlaybackActions.shuffleLoadedPlaylist(self.viewModel, playerService: self.playerService) {
                     self.playableTracks($0.tracks, detail: $0)
                 }
             },
             onRefine: { self.showRefineSheet = true },
+            matchCount: rows.matchCount,
             editingSearch: self.$showsSearch,
             searchQuery: self.$searchQuery
         )
@@ -227,15 +244,12 @@ extension PlaylistDetailView {
         }
     }
 
-    private func playMatches(_ matches: [Int], at position: Int, detail: PlaylistDetail) {
+    private func playMatches(_ matches: [Int], at position: Int, detail: PlaylistDetail, shuffled: Bool = false) {
         let tracks = matches.map { detail.tracks[$0] }
         guard tracks[position].isPlayable else { return }
         let start = tracks.prefix(position).filter(\.isPlayable).count
         let songs = self.playableTracks(tracks, detail: detail)
-        let intent = self.playerService.beginMusicPlaybackIntent()
-        Task {
-            await self.playerService.playQueue(songs, startingAt: start, deferringSmartShuffleFill: false, intent: intent)
-        }
+        PlaylistPlaybackActions.playMatches(songs, startingAt: start, shuffled: shuffled, playerService: self.playerService)
     }
 
     @ViewBuilder

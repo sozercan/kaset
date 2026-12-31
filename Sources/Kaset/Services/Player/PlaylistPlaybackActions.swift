@@ -80,6 +80,18 @@ enum PlaylistPlaybackActions {
         }
     }
 
+    @discardableResult
+    static func playMatches(_ songs: [Song], startingAt index: Int, shuffled: Bool, playerService: PlayerService) -> Task<Void, Never> {
+        let intent = playerService.beginMusicPlaybackIntent()
+        return Task {
+            guard let installed = playerService.queueLoader.installQueue(
+                shuffled ? songs.shuffled() : songs, startingAt: shuffled ? 0 : index, deferringSmartShuffleFill: false, intent: intent
+            ) else { return }
+            playerService.playbackQueue.excludesSuggestions = true
+            await playerService.queueLoader.startInstalledQueue(installed)
+        }
+    }
+
     static func isRadioPlaylist(_ playlistId: String) -> Bool {
         playlistId.contains("RDCLAK") || playlistId.hasPrefix("RD")
     }

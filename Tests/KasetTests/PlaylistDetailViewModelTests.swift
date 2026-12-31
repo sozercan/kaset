@@ -202,6 +202,23 @@ extension PlaylistDetailViewModelTests {
         #expect(enabled.playableTracks().map(\.videoId) == ["last"])
     }
 
+    @Test("Search scopes header controls to the playable results")
+    @available(macOS 26.0, *)
+    func filteredHeader() {
+        let playlist = TestFixtures.makePlaylist()
+        let view = PlaylistDetailView(playlist: playlist, viewModel: PlaylistDetailViewModel(playlist: playlist, client: self.client))
+        var unavailable = self.song("unavailable")
+        unavailable.isPlayable = false
+        let detail = PlaylistDetail(playlist: playlist, tracks: [self.song("unmatched"), unavailable, self.song("match")])
+        let header = view.header(detail, rows: .matches([1, 2])) { _ in Issue.record("Unexpected full playlist playback") }
+        #expect(header.matchCount == 2)
+        #expect(header.playableTracks().map(\.videoId) == ["match"])
+        let empty = view.header(detail, rows: .matches([1])) { _ in Issue.record("No playable matches") }
+        #expect(!empty.hasPlayableTracks)
+        empty.onPlay()
+        empty.onShuffle()
+    }
+
     @Test("Playlist queue actions preserve duplicate entries and fill only missing metadata")
     @available(macOS 26.0, *)
     func headerQueueActions() throws {

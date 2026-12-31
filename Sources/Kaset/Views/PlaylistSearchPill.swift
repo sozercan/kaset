@@ -3,6 +3,7 @@ import SwiftUI
 struct PlaylistSearchPill: View {
     @Binding var isEditing: Bool
     @Binding var query: String
+    let matchCount: Int?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
     @FocusState private var focused: Bool
@@ -69,11 +70,17 @@ struct PlaylistSearchPill: View {
                 Text(self.query)
                     .lineLimit(1)
                     .foregroundStyle(.artwork(.primary, else: self.colorScheme == .dark ? .white : .black))
+                if let matchCount {
+                    Text(verbatim: "· \(matchCount.formatted())")
+                        .foregroundStyle(.artworkSecondary)
+                        .monospacedDigit()
+                        .fixedSize()
+                }
             }
         }
         .buttonStyle(.plain)
         .accessibilityLabel(String(localized: "Edit search"))
-        .accessibilityValue(self.query)
+        .accessibilityValue([self.query, self.matchCount?.formatted()].compactMap(\.self).joined(separator: ", "))
     }
 
     private var icon: some View {

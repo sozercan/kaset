@@ -10,6 +10,7 @@ struct PlaylistDetailHeader: View {
     let onPlay: () -> Void
     let onShuffle: () -> Void
     let onRefine: () -> Void
+    let matchCount: Int?
     @Binding var editingSearch: Bool
     @Binding var searchQuery: String
 
@@ -42,7 +43,7 @@ struct PlaylistDetailHeader: View {
                         self.actions(showsPlayTitle: false, showsTitles: false).fixedSize()
                         self.compactActions
                     }
-                    PlaylistSearchPill(isEditing: self.$editingSearch, query: self.$searchQuery)
+                    PlaylistSearchPill(isEditing: self.$editingSearch, query: self.$searchQuery, matchCount: self.matchCount)
                 }
                 .padding(.top, 24)
             }

@@ -3,13 +3,18 @@ import SwiftUI
 enum PlaylistRows {
     case all
     case matches([Int])
+
+    var matchCount: Int? {
+        if case let .matches(indices) = self { return indices.count }
+        return nil
+    }
 }
 
 struct PlaylistTrackSearch<Header: View, Rows: View>: View {
     let source: PlaylistTrackFilter.Source
     let model: PlaylistDetailViewModel
     @Binding var query: String
-    @ViewBuilder let header: () -> Header
+    @ViewBuilder let header: (PlaylistRows) -> Header
     @ViewBuilder let rows: (PlaylistRows) -> Rows
 
     private struct Request: Equatable {
@@ -25,7 +30,7 @@ struct PlaylistTrackSearch<Header: View, Rows: View>: View {
         let request = text.isEmpty ? nil : Request(query: text, source: self.source)
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
-                self.header()
+                self.header(self.headerRows(for: request))
                 if let request { self.results(for: request) } else { self.rows(.all) }
             }
             .padding(.vertical, 24)
@@ -41,6 +46,11 @@ struct PlaylistTrackSearch<Header: View, Rows: View>: View {
             guard !Task.isCancelled else { return }
             await self.model.loadSearchPages()
         }
+    }
+
+    private func headerRows(for request: Request?) -> PlaylistRows {
+        guard let request else { return .all }
+        return .matches(self.result?.request == request ? self.result?.matches ?? [] : [])
     }
 
     @ViewBuilder private func results(for request: Request) -> some View {
@@ -74,11 +84,13 @@ struct PlaylistTrackSearch<Header: View, Rows: View>: View {
     @ViewBuilder private var footer: some View {
         if self.model.hasMore || self.model.paginationInterrupted {
             VStack {
-                Text("Not all tracks loaded. Results may be incomplete.")
-                    .foregroundStyle(.secondary)
-                if self.model.hasMore {
+                if self.model.paginationInterrupted {
+                    Text("Not all tracks loaded. Results may be incomplete.")
+                        .foregroundStyle(.secondary)
+                } else if self.model.loadingState != .loadingMore {
                     Button(String(localized: "Load More")) { Task { await self.model.loadSearchPages() } }
-                        .disabled(self.model.loadingState == .loadingMore)
+                        .buttonStyle(.link)
+                        .accessibilityHint(String(localized: "Not all tracks loaded. Results may be incomplete."))
                 }
             }
             .padding()
