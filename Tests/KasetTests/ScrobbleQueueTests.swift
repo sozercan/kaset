@@ -94,6 +94,21 @@ struct ScrobbleQueueTests {
         #expect(queue.isEmpty)
     }
 
+    @Test("Keeps tracks for a service that needs reconnecting")
+    func waitingService() async {
+        defer { try? FileManager.default.removeItem(at: self.directory) }
+        let working = MockScrobbleService(serviceName: "Working")
+        let expired = MockScrobbleService(serviceName: "Expired")
+        let queue = ScrobbleQueue(directory: self.directory)
+        queue.enqueue(ScrobbleTrack(title: "Song", artist: "Artist"))
+        await queue.flush(to: [working]) { ["Working", "Expired"] }
+        #expect(queue.count == 1)
+        await queue.flush(to: [working, expired])
+        #expect(working.scrobbledBatches.count == 1)
+        #expect(expired.scrobbledBatches.count == 1)
+        #expect(queue.isEmpty)
+    }
+
     @Test("Drops tracks a service permanently rejects")
     func permanentRejection() async {
         defer { try? FileManager.default.removeItem(at: self.directory) }

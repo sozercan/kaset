@@ -46,7 +46,7 @@ struct ListenBrainzServiceTests {
             try self.store.set("mock-token", for: .listenBrainzToken)
             try self.store.set("testuser", for: .listenBrainzUsername)
         }
-        let service = ListenBrainzService(credentialStore: self.store, session: session)
+        let service = ListenBrainzService(credentialStore: self.store, session: session, requestInterval: .zero)
         service.restoreSession()
         try await run(service)
     }
@@ -126,7 +126,8 @@ struct ListenBrainzServiceTests {
             #expect(metadata["artist_name"].string == "Artist")
             #expect(metadata["track_name"].string == "Song")
             #expect(metadata["release_name"].string == "Album")
-            #expect(metadata["additional_info", "origin_url"].string == "https://music.youtube.com/watch?v=v")
+            #expect(!text.contains("origin_url"))
+            #expect(sent.request.value(forHTTPHeaderField: "User-Agent")?.contains("https://github.com/sozercan/kaset") == true)
         }
     }
 
@@ -165,6 +166,48 @@ struct ListenBrainzServiceTests {
         try await self.withService { _, _ in (status, "{}") } run: { service in
             await #expect(throws: error) { try await service.scrobble([ScrobbleTrack(title: "Song", artist: "Artist")]) }
         }
+    }
+
+    @Test("Asks for a new token when ListenBrainz refuses the stored one")
+    func expiredToken() async throws {
+        try await self.withService { _, _ in (401, "{}") } run: { service in
+            let track = ScrobbleTrack(title: "Song", artist: "Artist")
+            await #expect(throws: ScrobbleError.sessionExpired) { try await service.scrobble([track]) }
+            #expect(service.authState == .error(ScrobbleError.sessionExpired.localizedDescription))
+        }
+    }
+
+    @Test("Keeps accepted listens when a split batch fails partway")
+    func partialSplit() async throws {
+        try await self.withService { _, body in
+            switch body["payload"].array.count {
+            case 2: (400, "{}")
+            default: body["payload"][0]["track_metadata", "artist_name"].string == "A" ? (200, "{}") : (503, "{}")
+            }
+        } run: { service in
+            let results = try await service.scrobble(["A", "B"].map { ScrobbleTrack(title: "Song", artist: $0) })
+            #expect(results.map(\.accepted) == [true, false])
+            #expect(results.map(\.isPermanent) == [false, false])
+        }
+    }
+
+    @Test("Spaces out requests")
+    func pacing() async throws {
+        let session = MockURLProtocol.makeMockSession { request in
+            let url = try #require(request.url)
+            let response = try #require(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil))
+            return (response, Data(#"{"valid":true,"user_name":"testuser"}"#.utf8))
+        }
+        defer {
+            MockURLProtocol.reset(session: session)
+            self.store.remove(.listenBrainzToken)
+            self.store.remove(.listenBrainzUsername)
+        }
+        let service = ListenBrainzService(credentialStore: self.store, session: session, requestInterval: .milliseconds(200))
+        let start = ContinuousClock.now
+        try await service.connect(token: "mock-token")
+        try await service.updateNowPlaying(ScrobbleTrack(title: "Song", artist: "Artist"))
+        #expect(ContinuousClock.now - start >= .milliseconds(200))
     }
 
     @Test("Requires a token before talking to ListenBrainz")

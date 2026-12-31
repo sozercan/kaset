@@ -43,9 +43,11 @@ ListenBrainz needs no shared secret, so `ListenBrainzService` calls `api.listenb
 
 Listens go to `POST /1/submit-listens`. The endpoint refuses a whole batch when one listen is invalid, so a refused batch is halved until the invalid listen is isolated. That listen is reported as permanently rejected and is not retried.
 
+Requests are spaced at least one second apart and wait out the server's rate-limit window, as the API requires. Video links are left out because ListenBrainz history is public and a played video may be unlisted.
+
 ### Delivery to Several Services
 
-The queue records which services have settled each scrobble (accepted it or permanently rejected it) and removes the scrobble once every enabled, connected service has settled it. An outage at one service therefore neither loses its scrobbles nor sends duplicates to the others. Queue files written before this was tracked still load.
+The queue records which services have settled each scrobble (accepted it or permanently rejected it) and removes the scrobble once every enabled service has settled it, except those the user disconnected. A service whose token was refused shows an error in Settings, and its scrobbles wait for a new token. An outage at one service therefore neither loses its scrobbles nor sends duplicates to the others. Queue files written before this was tracked still load.
 
 ### Scrobble Threshold
 

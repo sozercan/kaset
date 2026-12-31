@@ -60,7 +60,7 @@ final class ScrobbleQueue {
         self.save()
     }
 
-    func flush(to services: [any ScrobbleServiceProtocol]) async {
+    func flush(to services: [any ScrobbleServiceProtocol], keepingFor waiting: () -> Set<String> = { [] }) async {
         let cutoff = Date().addingTimeInterval(-Self.maxAge)
         self.remove { $0.track.timestamp < cutoff }
         for service in services {
@@ -80,7 +80,7 @@ final class ScrobbleQueue {
             }
         }
         guard !services.isEmpty else { return }
-        let names = Set(services.map(\.serviceName))
+        let names = waiting().union(services.map(\.serviceName))
         self.remove { names.isSubset(of: $0.settledServices) }
     }
 

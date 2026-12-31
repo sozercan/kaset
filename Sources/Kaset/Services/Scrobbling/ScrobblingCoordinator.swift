@@ -42,8 +42,12 @@ final class ScrobblingCoordinator {
         self.queue = options.queue
     }
 
+    private var recordingServices: [any ScrobbleServiceProtocol] {
+        self.services.filter { self.settings.isServiceEnabled($0.serviceName) && $0.authState != .disconnected }
+    }
+
     private var eligibleServices: [any ScrobbleServiceProtocol] {
-        self.services.filter { self.settings.isServiceEnabled($0.serviceName) && $0.authState.isConnected }
+        self.recordingServices.filter(\.authState.isConnected)
     }
 
     private var thresholds: ScrobbleThresholds {
@@ -92,7 +96,7 @@ final class ScrobblingCoordinator {
     }
 
     func pollPlayerState() {
-        guard self.observation != nil, !self.eligibleServices.isEmpty else { return }
+        guard self.observation != nil, !self.recordingServices.isEmpty else { return }
         guard let track = self.player.currentTrack else {
             self.finishPlay()
             return
@@ -119,7 +123,7 @@ final class ScrobblingCoordinator {
             _ = self.player.currentTrack
             _ = (self.player.isPlaying, self.player.progress, self.player.duration)
             _ = (self.player.playbackStateVideoId, self.player.playbackStateObservationSequence)
-            _ = self.eligibleServices.count
+            _ = (self.recordingServices.count, self.eligibleServices.count)
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in
                 guard let self, self.observation == token else { return }
@@ -265,7 +269,7 @@ final class ScrobblingCoordinator {
         self.flushTask = Task { [weak self] in
             try? await Task.sleep(for: delay)
             guard !Task.isCancelled, let self else { return }
-            await self.queue.flush(to: self.eligibleServices)
+            await self.queue.flush(to: self.eligibleServices) { Set(self.recordingServices.map(\.serviceName)) }
             guard !Task.isCancelled else { return }
             self.flushTask = nil
             self.scheduleFlush()
