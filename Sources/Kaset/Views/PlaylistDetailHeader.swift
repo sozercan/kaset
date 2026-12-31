@@ -10,7 +10,8 @@ struct PlaylistDetailHeader: View {
     let onPlay: () -> Void
     let onShuffle: () -> Void
     let onRefine: () -> Void
-    let onSearch: () -> Void
+    @Binding var editingSearch: Bool
+    @Binding var searchQuery: String
 
     @State private var isUpdatingLibrary = false
     @Environment(PlayerService.self) private var playerService
@@ -34,12 +35,14 @@ struct PlaylistDetailHeader: View {
                     .fontWeight(.semibold)
                     .foregroundStyle(.artworkSecondary)
                     .padding(.top, 6)
-                ViewThatFits(in: .horizontal) {
-                    self.actions(showsPlayTitle: true, showsTitles: true)
-                        .fixedSize(horizontal: true, vertical: false)
-                    self.actions(showsPlayTitle: true, showsTitles: false)
-                        .fixedSize(horizontal: true, vertical: false)
-                    self.actions(showsPlayTitle: false, showsTitles: false)
+                HStack(spacing: 12) {
+                    ViewThatFits(in: .horizontal) {
+                        self.actions(showsPlayTitle: true, showsTitles: true).fixedSize()
+                        self.actions(showsPlayTitle: true, showsTitles: false).fixedSize()
+                        self.actions(showsPlayTitle: false, showsTitles: false).fixedSize()
+                        self.compactActions
+                    }
+                    PlaylistSearchPill(isEditing: self.$editingSearch, query: self.$searchQuery)
                 }
                 .padding(.top, 24)
             }
@@ -102,31 +105,56 @@ struct PlaylistDetailHeader: View {
     }
 
     private func actions(showsPlayTitle: Bool, showsTitles: Bool) -> some View {
-        HStack(spacing: 16) {
-            self.playbackActions(showsPlayTitle: showsPlayTitle, showsTitles: showsTitles)
+        HStack(spacing: 12) {
+            self.primaryActions(showsPlayTitle: showsPlayTitle)
                 .disabled(!self.hasPlayableTracks)
-            self.button(String(localized: "Find in playlist"), "magnifyingglass", showsTitle: false, action: self.onSearch)
-                .accessibilityIdentifier(AccessibilityID.Playlist.searchButton)
-            if self.authService.hasPersonalAccount {
-                self.accountActions(showsTitles: showsTitles)
+            self.secondaryActions(showsTitles: showsTitles)
+        }
+    }
+
+    private var compactActions: some View {
+        HStack(spacing: 8) {
+            self.primaryActions(showsPlayTitle: false)
+                .disabled(!self.hasPlayableTracks)
+            Menu {
+                self.secondaryActions(showsTitles: true)
+            } label: {
+                Label(String(localized: "More"), systemImage: "ellipsis")
             }
-            if !self.detail.isAlbum, !self.detail.isUploadedSongs {
-                self.button(String(localized: "Refine"), "sparkles", showsTitle: showsTitles, action: self.onRefine)
-                    .requiresIntelligence()
-                if self.detail.canDelete {
-                    self.button(String(localized: "Delete Playlist"), "trash", showsTitle: showsTitles, action: self.confirmDelete)
-                        .tint(.red)
-                }
+            .labelStyle(.iconOnly)
+            .menuIndicator(.hidden)
+            .controlSize(.large)
+        }
+        .fixedSize()
+    }
+
+    @ViewBuilder
+    private func secondaryActions(showsTitles: Bool) -> some View {
+        self.queueActions(showsTitles: showsTitles)
+            .disabled(!self.hasPlayableTracks)
+        if self.authService.hasPersonalAccount {
+            self.accountActions(showsTitles: showsTitles)
+        }
+        if !self.detail.isAlbum, !self.detail.isUploadedSongs {
+            self.button(String(localized: "Refine"), "sparkles", showsTitle: showsTitles, action: self.onRefine)
+                .requiresIntelligence()
+            if self.detail.canDelete {
+                self.button(String(localized: "Delete Playlist"), "trash", showsTitle: showsTitles, action: self.confirmDelete)
+                    .tint(.red)
             }
         }
     }
 
     @ViewBuilder
-    private func playbackActions(showsPlayTitle: Bool, showsTitles: Bool) -> some View {
+    private func primaryActions(showsPlayTitle: Bool) -> some View {
         self.button(String(localized: "Play"), "play.fill", showsTitle: showsPlayTitle, minWidth: showsPlayTitle ? 96 : nil, isProminent: true, action: self.onPlay)
         if !self.detail.isAlbum {
             self.button(String(localized: "Shuffle"), "shuffle", showsTitle: showsPlayTitle, action: self.onShuffle)
         }
+    }
+
+    @ViewBuilder
+    private func queueActions(showsTitles: Bool) -> some View {
         self.button(String(localized: "Play Next"), "text.insert", showsTitle: showsTitles) {
             self.playerService.queueEditor.insertNextInQueue(self.playableTracks())
         }

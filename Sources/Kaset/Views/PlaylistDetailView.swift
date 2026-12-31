@@ -137,7 +137,7 @@ struct PlaylistDetailView: View {
     private func contentView(_ detail: PlaylistDetail) -> some View {
         PlaylistTrackSearch(
             source: PlaylistTrackFilter.Source(tracks: detail.tracks, fallbackArtist: detail.author?.name, fallbackAlbum: detail.isAlbum ? detail.title : nil),
-            model: self.viewModel, isPresented: self.$showsSearch, query: self.$searchQuery,
+            model: self.viewModel, query: self.$searchQuery,
             header: {
                 self.header(detail) { index in
                     self.playAndLoadFullPlaylist(detail.tracks, startingAt: index, detail: detail)
@@ -168,7 +168,8 @@ struct PlaylistDetailView: View {
                 }
             },
             onRefine: { self.showRefineSheet = true },
-            onSearch: { self.showsSearch.toggle() }
+            editingSearch: self.$showsSearch,
+            searchQuery: self.$searchQuery
         )
     }
 }
