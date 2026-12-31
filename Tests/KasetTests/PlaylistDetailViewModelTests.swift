@@ -92,7 +92,9 @@ struct PlaylistDetailViewModelTests {
         #expect(!viewModel.hasMore)
         #expect(self.client.getPlaylistContinuationCallCount == 2)
     }
+}
 
+extension PlaylistDetailViewModelTests {
     @Test("Search loads later matches in bounded batches and can continue on demand")
     func searchPages() async throws {
         let pages = ["b", "c", "target", "e", "f"].map { [self.song($0)] }
