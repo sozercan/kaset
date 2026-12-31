@@ -126,7 +126,7 @@ private final class VolumeOverlayAnchorView: NSView {
     private func observe(_ window: NSWindow) {
         self.observers.forEach(NotificationCenter.default.removeObserver)
         let dismiss = [NSWindow.willCloseNotification, NSWindow.didMiniaturizeNotification]
-        self.observers = (dismiss + [NSWindow.didMoveNotification, NSWindow.didChangeScreenNotification]).map { name in
+        self.observers = (dismiss + [NSWindow.didMoveNotification, NSWindow.didResizeNotification, NSWindow.didChangeScreenNotification]).map { name in
             NotificationCenter.default.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated {
                     if dismiss.contains(name) { self?.dismiss() } else { self?.reposition() }
