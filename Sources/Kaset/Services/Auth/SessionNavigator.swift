@@ -20,7 +20,7 @@ struct PrimaryAccountConfirmation {
         let response = try await self.makeClient().fetchAccountsList(allowGuestMode: self.allowGuest)
         try Task.checkCancellation()
         guard response.accounts.filter(\.isPrimary).count == 1, response.accounts.filter(\.isSelected).count == 1,
-              response.selectedAccount == self.primary, AccountScopes.emailAliasID(response.googleEmail) == self.owner
+              response.selectedAccount == self.primary, AccountScopes.emailAliasID(response.primaryOwnerEmail) == self.owner
         else {
             throw SessionSwitchError.identityNotApplied(expectedBrandId: nil)
         }

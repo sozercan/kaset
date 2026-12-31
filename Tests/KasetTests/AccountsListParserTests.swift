@@ -30,6 +30,16 @@ struct AccountsListParserTests {
         #expect(result.selectedAccount == primary)
     }
 
+    @Test("A brand-only section cannot supply the selected primary owner's email", arguments: ["other@example.test", nil] as [String?])
+    func separateOwners(email: String?) {
+        let brand = Self.section(email: "first@example.test", items: [Self.item(name: "Brand", brandId: "mock-brand")])
+        let primary = Self.section(email: email, items: [Self.item(name: "Personal", selected: true)])
+        let result = AccountsListParser.parse(["actions": [["getMultiPageMenuAction": ["menu": ["multiPageMenuRenderer": ["sections": [brand, primary]]]]]]])
+        #expect(result.googleEmail == "first@example.test")
+        #expect(result.primaryOwnerEmail == email)
+        #expect(result.selectedAccount?.isPrimary == true)
+    }
+
     @Test func toleratesMissingOptionalFieldsAndSkipsNamelessAccounts() {
         let result = AccountsListParser.parse(Self.response(email: nil, items: [
             Self.item(name: "No Handle User"),
@@ -63,12 +73,16 @@ struct AccountsListParserTests {
     }
 
     private static func response(email: String?, items: [JSON]) -> JSON {
+        let section = Self.section(email: email, items: items)
+        return ["actions": [["getMultiPageMenuAction": ["menu": ["multiPageMenuRenderer": ["sections": [section]]]]]]]
+    }
+
+    private static func section(email: String?, items: [JSON]) -> JSON {
         let header: JSON = email.map { ["googleAccountHeaderRenderer": ["email": Self.runs($0)]] } ?? [:]
-        let section: JSON = ["accountSectionListRenderer": [
+        return ["accountSectionListRenderer": [
             "header": header,
             "contents": [["accountItemSectionRenderer": ["contents": .array(items)]]],
         ]]
-        return ["actions": [["getMultiPageMenuAction": ["menu": ["multiPageMenuRenderer": ["sections": [section]]]]]]]
     }
 
     private static func item(

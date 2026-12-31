@@ -55,6 +55,10 @@ struct SessionIdentitySwitchTests {
         let confirmation = try #require(PrimaryAccountConfirmation(owner: owner, primary: primary, allowGuest: false) { client })
         client.accountsListResponse = AccountsListResponse(googleEmail: "another@example.test", accounts: [primary])
         await #expect(throws: SessionSwitchError.self) { try await confirmation.verify() }
+        var mixed = AccountsListResponse(googleEmail: "owner@example.test", accounts: [primary])
+        mixed.primaryOwnerEmail = "another@example.test"
+        client.accountsListResponse = mixed
+        await #expect(throws: SessionSwitchError.self) { try await confirmation.verify() }
         let other = UserAccount.from(name: "Other", handle: nil, brandId: nil, thumbnailURL: nil, isSelected: false)
         client.accountsListResponse = AccountsListResponse(googleEmail: "owner@example.test", accounts: [other, primary])
         await #expect(throws: SessionSwitchError.self) { try await confirmation.verify() }
