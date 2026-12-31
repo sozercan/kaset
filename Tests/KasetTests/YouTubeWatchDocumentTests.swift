@@ -73,6 +73,23 @@ struct YouTubeWatchDocumentTests {
         #expect(WebPlaybackDocumentGeneration.generation(from: request.url) == 7)
     }
 
+    @Test("Google sign-in completion hosts stay in the watch navigation and lookalikes do not")
+    func signInCompletionHosts() throws {
+        var document = self.document
+        let challenge = try #require(URL(string: "https://accounts.google.com/CheckCookie"))
+        document.commit(url: challenge)
+        for host in ["accounts.youtube.com", "accounts.google.com.br"] {
+            let completion = try #require(URL(string: "https://\(host)/accounts/SetSID"))
+            guard case let .rebind(request) = document.policy(for: URLRequest(url: completion), currentURL: challenge) else {
+                Issue.record("\(host) was refused")
+                continue
+            }
+            #expect(request.url?.host == host)
+        }
+        let lookalike = try #require(URL(string: "https://accounts.youtube.com.example.com/accounts/SetSID"))
+        #expect(document.policy(for: URLRequest(url: lookalike), currentURL: challenge) == .cancel)
+    }
+
     private static func response(_ url: URL, status: Int) -> URLResponse {
         HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil) ?? URLResponse()
     }

@@ -154,6 +154,9 @@ final class YouTubeWatchCoordinator: NSObject, WKNavigationDelegate, WKScriptMes
         if navigation !== self.navigation, self.document?.adopts(url: webView.url) == true {
             self.navigation = navigation
         }
+        if self.isActive(navigation), self.document?.stage == .intermediary {
+            self.playerService.playback.interstitialChanged(isShown: false)
+        }
         self.webKitManager?.extensionHostWebViewDidStartNavigation(webView)
     }
 
@@ -183,7 +186,13 @@ final class YouTubeWatchCoordinator: NSObject, WKNavigationDelegate, WKScriptMes
             webView.evaluateJavaScript(script, completionHandler: nil)
         case .intermediary:
             self.webKitManager?.extensionHostWebViewDidFinishNavigation(webView)
-            webView.evaluateJavaScript(YouTubeWatchScripts.revealInterstitial, completionHandler: nil)
+            let interactive = Helpers.isInteractiveInterstitial(webView.url)
+            webView.evaluateJavaScript(YouTubeWatchScripts.revealInterstitial) { [weak self] _, error in
+                guard let self, error == nil, self.isActive(navigation), self.document?.stage == .intermediary else { return }
+                if interactive {
+                    self.playerService.playback.interstitialChanged(isShown: true)
+                }
+            }
         case .requested, .validated, .finished:
             self.webKitManager?.extensionHostWebViewDidFailNavigation(webView)
             self.fail(webView)

@@ -18,6 +18,8 @@ enum WebPlaybackDocumentGeneration {
     static let urlQueryKey = "kasetDocumentGeneration"
     private static let trustedRedirectHosts: Set<String> = [
         "accounts.google.com",
+        "accounts.google.com.br",
+        "accounts.youtube.com",
         "consent.google.com",
         "consent.youtube.com",
     ]
@@ -92,6 +94,12 @@ enum WebPlaybackDocumentGeneration {
               let host = url.host?.lowercased()
         else { return false }
         return Self.trustedRedirectHosts.contains(host)
+    }
+
+    static func isInteractiveInterstitial(_ url: URL?) -> Bool {
+        guard let url, isTrustedIntermediaryURL(url) else { return false }
+        if url.host?.lowercased().hasPrefix("consent.") == true { return true }
+        return url.pathComponents.contains { ["signin", "servicelogin", "interactivelogin", "accountchooser"].contains($0.lowercased()) }
     }
 
     static func requestBelongsToNavigationChain(

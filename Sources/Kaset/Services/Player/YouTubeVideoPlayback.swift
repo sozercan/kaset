@@ -94,6 +94,16 @@ final class YouTubeVideoPlayback {
         self.switchIdentity()
     }
 
+    func interstitialChanged(isShown: Bool) {
+        guard self.phase == .loading else { return }
+        if isShown {
+            self.loadingTimeout?.cancel()
+            self.loadingTimeout = nil
+        } else if self.loadingTimeout == nil {
+            self.startLoadingTimeout()
+        }
+    }
+
     func deferReload() {
         guard self.video != nil else { return }
         self.intent = .pause(explicit: true)
@@ -238,7 +248,12 @@ final class YouTubeVideoPlayback {
     private func setPhase(_ phase: Phase) {
         self.phase = phase
         self.loadingTimeout?.cancel()
-        guard phase == .loading else { return }
+        if phase == .loading {
+            self.startLoadingTimeout()
+        }
+    }
+
+    private func startLoadingTimeout() {
         let duration = self.loadingTimeoutDuration
         self.loadingTimeout = Task { [weak self] in
             try? await Task.sleep(for: duration)
