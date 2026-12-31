@@ -15,6 +15,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func applicationWillFinishLaunching(_: Notification) {
         SettingsManager.shared.appearance.apply()
+        NSAppleEventManager.shared().setEventHandler(
+            self,
+            andSelector: #selector(self.handleGetURLEvent(_:withReplyEvent:)),
+            forEventClass: AEEventClass(kInternetEventClass),
+            andEventID: AEEventID(kAEGetURL)
+        )
+    }
+
+    @objc func handleGetURLEvent(_ event: NSAppleEventDescriptor, withReplyEvent _: NSAppleEventDescriptor) {
+        guard let value = event.paramDescriptor(forKeyword: AEKeyword(keyDirectObject))?.stringValue,
+              let url = URL(string: value)
+        else {
+            DiagnosticsLogger.app.warning("Ignoring URL event without a URL")
+            return
+        }
+        self.application(NSApplication.shared, open: [url])
     }
 
     func applicationDidFinishLaunching(_: Notification) {
@@ -98,6 +114,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func revealMainWindow(activating: Bool) -> Bool {
         guard let window = self.primaryWindow else { return false }
         MainWindowLayout.configure(window)
+        if activating, window.isMiniaturized { window.deminiaturize(nil) }
         if activating || !window.isVisible {
             window.makeKeyAndOrderFront(nil)
         }

@@ -67,6 +67,25 @@ struct PlaylistDetailViewModelTests {
         #expect(viewModel.playlistDetail?.author?.name == route.author?.name)
     }
 
+    @Test("Pages opened without a title fall back to the one album their tracks share", arguments: [
+        ("OLAK5uy_test123", ["Shared Album", "Shared Album"], "Shared Album"),
+        ("OLAK5uy_test123", ["First Album", "Second Album"], "Unknown Playlist"),
+        ("VLPL-untitled", ["Shared Album", "Shared Album"], "Unknown Playlist"),
+    ])
+    func untitledPageTitle(id: String, trackAlbums: [String], expected: String) async {
+        let route = Playlist(id: id, title: "", description: nil, thumbnailURL: nil, trackCount: nil)
+        let tracks = trackAlbums.enumerated().map { index, title in
+            Song(id: "\(index)", title: "Track", artists: [], album: TestFixtures.makeAlbum(title: title), videoId: "\(index)")
+        }
+        self.client.playlistDetails[id] = PlaylistDetail(
+            playlist: Playlist(id: id, title: "Unknown Playlist", description: nil, thumbnailURL: nil, trackCount: nil),
+            tracks: tracks
+        )
+        let viewModel = PlaylistDetailViewModel(playlist: route, client: self.client, likeStatusManager: self.likes)
+        await viewModel.load()
+        #expect(viewModel.playlistDetail?.title == expected)
+    }
+
     @Test("Radio playlists load every track from the queue API")
     func radioPlaylist() async {
         let viewModel = self.viewModel("RDCLAK-radio", tracks: [self.song("a")])

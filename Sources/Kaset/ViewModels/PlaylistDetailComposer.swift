@@ -22,11 +22,11 @@ enum PlaylistDetailComposer {
 
     static func mergingOriginalMetadata(into detail: PlaylistDetail, original: Playlist) -> PlaylistDetail {
         let thumbnailURL = detail.thumbnailURL ?? original.thumbnailURL ?? detail.tracks.first?.thumbnailURL
-        let needsTitle = detail.title == "Unknown Playlist" && original.title != "Unknown Playlist"
-        guard needsTitle || (detail.thumbnailURL == nil && thumbnailURL != nil) else { return detail }
+        let fallbackTitle = Self.fallbackTitle(for: detail, original: original)
+        guard fallbackTitle != nil || (detail.thumbnailURL == nil && thumbnailURL != nil) else { return detail }
         let playlist = Playlist(
             id: original.id,
-            title: needsTitle ? original.title : detail.title,
+            title: fallbackTitle ?? detail.title,
             description: detail.description ?? original.description,
             thumbnailURL: thumbnailURL,
             trackCount: max(detail.tracks.count, detail.trackCount ?? 0, original.trackCount ?? 0),
@@ -39,6 +39,16 @@ enum PlaylistDetailComposer {
             duration: detail.duration,
             libraryTargetId: detail.libraryTargetId ?? original.libraryTargetId
         )
+    }
+
+    private static func fallbackTitle(for detail: PlaylistDetail, original: Playlist) -> String? {
+        guard detail.title == "Unknown Playlist" else { return nil }
+        if !["", "Unknown Playlist"].contains(original.title) {
+            return original.title
+        }
+        guard detail.isAlbum else { return nil }
+        let albumTitles = Set(detail.tracks.compactMap(\.album?.title).filter { !$0.isEmpty })
+        return albumTitles.count == 1 ? albumTitles.first : nil
     }
 
     private static func fallbackAuthor(_ author: Artist?) -> Artist? {

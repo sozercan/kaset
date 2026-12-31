@@ -62,6 +62,52 @@ struct PlayerBarNavigationTests {
         #expect(store.path.count == 2)
     }
 
+    @Test("A link request pushes its page once, even when several modifiers share the path")
+    func linkRequestPushesOnce() {
+        let store = PathStore()
+        var presentedAlbum: String?
+        let requests = MusicNavigationRequests()
+        requests.request(.artist(Self.artist))
+
+        let window = Self.host(
+            NavigationStack(path: store.binding) {
+                Text("root")
+                    .navigationDestination(for: Artist.self) { Text($0.name) }
+                    .navigationDestination(for: Playlist.self) { album in
+                        Text(album.title).onAppear { presentedAlbum = album.id }
+                    }
+                    .playerBarMusicNavigation(path: store.binding)
+            }
+            .playerBarMusicNavigation(path: store.binding)
+            .environment(requests)
+        ) { requests.pending == nil }
+        defer { window.close() }
+
+        #expect(store.path.count == 1)
+        requests.request(.album(Self.playlist(id: Self.albumID)))
+        Self.spin { presentedAlbum == Self.albumID }
+        #expect(presentedAlbum == Self.albumID)
+        #expect(store.path.count == 2)
+        requests.request(.album(Self.playlist(id: Self.albumID)))
+        Self.spin { requests.pending == nil }
+        #expect(requests.pending == nil)
+        #expect(store.path.count == 2)
+    }
+
+    @Test("A visible album consumes its own link even if metadata differs, but can be reopened after Back")
+    func visibleAlbumLink() {
+        let requests = MusicNavigationRequests()
+        let route = Self.playlist(id: Self.albumID)
+        let detail = PlaylistDetail(playlist: route, tracks: [], libraryTargetId: Self.albumPlaylistID)
+        let album = MusicNavigationRequest(destination: .album(route), albumIDs: PlayerBarCurrentRoute.albumIDs(for: route, detail: detail))
+        requests.appeared(album)
+        requests.request(.album(Self.playlist(id: Self.albumPlaylistID)))
+        #expect(requests.pending == nil)
+        requests.disappeared(album)
+        requests.request(.album(Self.playlist(id: Self.albumID)))
+        #expect(requests.pending != nil)
+    }
+
     @Test("Only album pages report album IDs, including the library alias and the album its tracks name")
     func albumIDsIncludeAliases() {
         let route = Self.playlist(id: Self.albumID)

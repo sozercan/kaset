@@ -21,6 +21,7 @@ enum MainWindowSheet: Identifiable {
 @Observable
 final class MainWindowModel {
     @ObservationIgnored let services: AppServices
+    @ObservationIgnored let musicNavigation = MusicNavigationRequests()
     private(set) var pages: MusicPages
     private(set) var youtube: YouTubeViewModelStore
     var musicRoute: MusicRoute? {
@@ -88,6 +89,28 @@ final class MainWindowModel {
             self.videoRoute = video
         } else {
             self.musicRoute = .item(item)
+        }
+    }
+
+    func open(_ destination: MusicNavigationDestination) {
+        let settings = SettingsManager.shared
+        if settings.appSource == .video {
+            self.services.youtubePlayer.prepareForSourceSwitch()
+        }
+        self.services.youtubePlayer.watchRequest = nil
+        settings.appSource = .music
+        self.services.player.showFullScreenPlayer = false
+        if !self.showsMusicNavigationStack {
+            self.musicRoute = .item(.home)
+        }
+        self.musicNavigation.request(destination)
+    }
+
+    private var showsMusicNavigationStack: Bool {
+        switch self.musicRoute {
+        case .pinned: true
+        case let .item(item): !item.requiresSignIn || self.services.auth.hasPersonalAccount
+        case nil: false
         }
     }
 

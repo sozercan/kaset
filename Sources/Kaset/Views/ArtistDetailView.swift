@@ -24,7 +24,7 @@ struct ArtistDetailView: View {
             from: self.viewModel.artistDetail?.thumbnailURL?.highQualityThumbnailURL,
             preview: self.artist.thumbnailURL?.highQualityThumbnailURL
         )
-        .navigationTitle(self.artist.name)
+        .navigationTitle(self.viewModel.displayName)
         .toolbarBackgroundVisibility(.hidden, for: .automatic)
         .playerBarInset(hiddenOn: self.viewModel.loadingState)
         .environment(\.playerBarCurrentArtistID, self.artist.id)

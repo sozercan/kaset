@@ -23,6 +23,7 @@ struct PlaylistDetailView: View {
 
     var body: some View {
         let detail = self.viewModel.playlistDetail
+        let albumIDs = PlayerBarCurrentRoute.albumIDs(for: self.playlist, detail: detail)
         Group {
             switch self.viewModel.loadingState {
             case .idle, .loading:
@@ -45,7 +46,8 @@ struct PlaylistDetailView: View {
             from: detail?.thumbnailURL?.highQualityThumbnailURL,
             preview: self.playlist.thumbnailURL?.highQualityThumbnailURL
         )
-        .navigationTitle(self.playlist.title)
+        .navigationTitle(detail?.displayTitle(for: self.playlist) ?? self.playlist.title)
+        .visibleMusicPage(.album(self.playlist), albumIDs: albumIDs)
         .toolbarBackgroundVisibility(.hidden, for: .automatic)
         .playerBarSafeArea {
             switch self.viewModel.loadingState {
@@ -53,10 +55,7 @@ struct PlaylistDetailView: View {
                 EmptyView()
             default:
                 PlayerBar()
-                    .environment(
-                        \.playerBarCurrentAlbumIDs,
-                        PlayerBarCurrentRoute.albumIDs(for: self.playlist, detail: detail)
-                    )
+                    .environment(\.playerBarCurrentAlbumIDs, albumIDs)
             }
         }
         .task(id: self.viewModel.loadingState == .idle) {

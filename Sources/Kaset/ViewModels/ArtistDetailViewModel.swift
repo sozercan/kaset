@@ -11,6 +11,12 @@ final class ArtistDetailViewModel {
     private(set) var artistDetail: ArtistDetail?
     private(set) var isSubscribing = false
     private let artist: Artist
+
+    var displayName: String {
+        let name = self.artistDetail?.name ?? self.artist.name
+        return self.artist.name.isEmpty && name == "Unknown Artist" ? String(localized: "Unknown Artist") : name
+    }
+
     private let libraryViewModel: LibraryViewModel?
     @ObservationIgnored private var allSongs: [Song] = []
 
@@ -87,7 +93,8 @@ final class ArtistDetailViewModel {
     }
 
     private func merged(_ detail: ArtistDetail) -> ArtistDetail {
-        let name = detail.name == "Unknown Artist" && self.artist.name != "Unknown Artist" ? self.artist.name : detail.artist.name
+        let keepsRouteName = detail.name == "Unknown Artist" && !["", "Unknown Artist"].contains(self.artist.name)
+        let name = keepsRouteName ? self.artist.name : detail.artist.name
         let thumbnailURL = detail.thumbnailURL ?? self.artist.thumbnailURL
         let profileKind = detail.profileKind == .unknown ? self.artist.profileKind : detail.profileKind
         guard name != detail.artist.name || thumbnailURL != detail.thumbnailURL || profileKind != detail.profileKind else {

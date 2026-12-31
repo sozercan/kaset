@@ -29,7 +29,7 @@ struct NavigationDestinationsModifier: ViewModifier {
                 self.destination(ArtistDetailView(
                     artist: artist,
                     viewModel: ArtistDetailViewModel(artist: artist, client: self.client, libraryViewModel: self.libraryViewModel)
-                ))
+                ).visibleMusicPage(.artist(artist)))
             }
             .navigationDestination(for: TopSongsDestination.self) {
                 self.destination(TopSongsView(viewModel: PagedViewModel(topSongs: $0, client: self.client)))

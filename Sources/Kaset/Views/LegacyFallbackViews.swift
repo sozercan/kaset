@@ -11,12 +11,14 @@ struct SimplePlaylistDetailView: View {
     }
 
     var body: some View {
+        let detail = self.viewModel.playlistDetail
+        let albumIDs = PlayerBarCurrentRoute.albumIDs(for: self.playlist, detail: detail)
         Group {
             switch self.viewModel.loadingState {
             case .idle, .loading:
                 LoadingView(String(localized: "Loading playlist..."))
             case .loaded, .loadingMore:
-                if let detail = viewModel.playlistDetail {
+                if let detail {
                     self.content(detail)
                 } else {
                     ErrorView(title: String(localized: "Unable to load playlist"), message: String(localized: "Playlist not found")) {
@@ -28,12 +30,13 @@ struct SimplePlaylistDetailView: View {
             }
         }
         .topFade(style: .themeOnly)
-        .deepColorPage(artwork: [self.viewModel.playlistDetail?.thumbnailURL, self.playlist.thumbnailURL].map { $0?.highQualityThumbnailURL })
-        .navigationTitle(self.playlist.title)
+        .deepColorPage(artwork: [detail?.thumbnailURL, self.playlist.thumbnailURL].map { $0?.highQualityThumbnailURL })
+        .navigationTitle(detail?.displayTitle(for: self.playlist) ?? self.playlist.title)
+        .visibleMusicPage(.album(self.playlist), albumIDs: albumIDs)
         .playerBarSafeArea {
             if !self.viewModel.loadingState.isError {
                 PlayerBar()
-                    .environment(\.playerBarCurrentAlbumIDs, PlayerBarCurrentRoute.albumIDs(for: self.playlist, detail: self.viewModel.playlistDetail))
+                    .environment(\.playerBarCurrentAlbumIDs, albumIDs)
             }
         }
         .task(id: self.viewModel.loadingState == .idle) {
@@ -68,7 +71,7 @@ struct SimplePlaylistDetailView: View {
         return HStack(alignment: .top, spacing: 20) {
             Self.artwork(detail.thumbnailURL, size: 220, radius: 8)
             VStack(alignment: .leading, spacing: 8) {
-                Text(detail.title).font(.largeTitle.bold())
+                Text(detail.displayTitle(for: self.playlist)).font(.largeTitle.bold())
                 if let author = detail.author?.name {
                     Text(author).foregroundStyle(.artworkSecondary)
                 }
