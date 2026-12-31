@@ -217,7 +217,7 @@ struct LibraryView: View {
                 SongActionsHelper.confirmDeletePlaylist(
                     playlist, client: self.viewModel.client, playerService: self.playerService,
                     onFinish: { self.history.finishDeletion(playlist.id, succeeded: $0, path: self.navigationPath) },
-                    onConfirm: { self.history.beginDeletion(playlist.id) }
+                    onConfirm: { self.history.beginDeletion(playlist) }
                 )
             } label: {
                 Label(String(localized: "Delete Playlist…"), systemImage: "trash")

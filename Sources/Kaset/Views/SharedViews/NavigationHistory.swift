@@ -108,8 +108,15 @@ final class NavigationPathHistoryController {
         self.pendingDeletions.isEmpty && self.history.canGoForward
     }
 
-    func beginDeletion(_ id: String) {
-        self.pendingDeletions.insert(id)
+    func beginDeletion(_ playlist: Playlist) {
+        let destination = NavigationPath([playlist])
+        let affected = self.history.forwardStack.contains { snapshot in
+            guard !snapshot.isEmpty else { return false }
+            var root = snapshot
+            root.removeLast(root.count - 1)
+            return root == destination
+        }
+        if affected { self.pendingDeletions.insert(playlist.id) }
     }
 
     func finishDeletion(_ id: String, succeeded: Bool, path: NavigationPath) {
