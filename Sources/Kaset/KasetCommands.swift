@@ -5,6 +5,7 @@ struct KasetCommands: Commands {
     let textInput: TextInputFocusState
     let showMainWindow: () -> Void
     @Bindable var settings: SettingsManager
+    @FocusedValue(\.kasetNavigation) private var history
 
     private var services: AppServices {
         self.model.services
@@ -83,6 +84,13 @@ struct KasetCommands: Commands {
     }
 
     @ViewBuilder private var navigation: some View {
+        Button(String(localized: "Back")) { self.history?.action.goBack() }
+            .keyboardShortcut("[", modifiers: .command)
+            .disabled(self.history?.canGoBack != true)
+        Button(String(localized: "Forward")) { self.history?.action.goForward() }
+            .keyboardShortcut("]", modifiers: .command)
+            .disabled(self.history?.canGoForward != true)
+        Divider()
         Button(String(localized: "Refresh")) { Task { await self.model.refreshHome() } }
             .keyboardShortcut("r", modifiers: [.command, .shift])
             .disabled(!self.model.canRefreshHome)

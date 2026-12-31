@@ -100,6 +100,7 @@ struct NavigationForwardHistory<Snapshot: Equatable> {
 }
 
 @MainActor
+@Observable
 final class NavigationPathHistoryController {
     private var history = NavigationForwardHistory<NavigationPath>()
     private var pendingDeletions: [String: NavigationPath] = [:]
@@ -184,6 +185,21 @@ extension EnvironmentValues {
     @Entry var navigationAccount: MusicAccountMutationOwner?
 }
 
+extension FocusedValues {
+    @Entry var kasetNavigation: NavigationMenuActions?
+}
+
+struct NavigationMenuActions: Equatable {
+    let stack: ObjectIdentifier
+    let canGoBack: Bool
+    let canGoForward: Bool
+    let action: NavigationSwipeBackAction
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.stack == rhs.stack && lhs.canGoBack == rhs.canGoBack && lhs.canGoForward == rhs.canGoForward
+    }
+}
+
 private struct NavigationPathSyncState: Equatable {
     let path: NavigationPath
     let resetID: AnyHashable?
@@ -220,6 +236,12 @@ struct NavigationHistoryModifier: ViewModifier {
         let action = self.action
         content
             .environment(\.navigationSwipeBackAction, action)
+            .focusedSceneValue(\.kasetNavigation, self.isSuspended ? nil : NavigationMenuActions(
+                stack: ObjectIdentifier(self.historyController),
+                canGoBack: !self.path.isEmpty,
+                canGoForward: self.historyController.canGoForward,
+                action: action
+            ))
             .background {
                 if !self.isSuspended {
                     NavigationSwipeTarget(

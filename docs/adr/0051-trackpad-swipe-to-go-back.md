@@ -95,6 +95,8 @@ can live:
 
 ## Extension: mouse back and forward navigation
 
+View → Back and Forward use the same history through SwiftUI focused scene values. Only the active stack publishes commands, so an auxiliary window cannot navigate a background stack. The Back shortcut and translations build on [#578](https://github.com/sozercan/kaset/pull/578).
+
 ### Forward history per navigation stack
 
 - `NavigationForwardHistory` (`Views/SharedViews/NavigationHistory.swift`) maintains a bounded

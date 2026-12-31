@@ -43,7 +43,6 @@ struct YouTubeContentView: View {
             self.handleWatchRequest(request, replacingPath: false)
         }
         .onChange(of: self.selection) { _, newSelection in
-            self.store.navigationPath = NavigationPath()
             if newSelection == .home {
                 self.store.home.refreshContinueWatching(for: self.youtubePlayer.watchActivity)
             }

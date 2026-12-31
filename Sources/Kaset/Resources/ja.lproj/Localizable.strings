@@ -55,6 +55,7 @@
 "Auto" = "自動";
 "Automatically check for updates" = "アップデートを自動的に確認";
 "Available" = "利用可能";
+"Back" = "戻る";
 "Back 30 seconds" = "30秒戻る";
 "Background Playback" = "バックグラウンド再生";
 "Background Style" = "背景スタイル";
@@ -181,6 +182,7 @@
 "Follow artists on YouTube Music to see them here." = "ここに表示するには、YouTube Music でアーティストをフォローしてください。";
 "For you" = "あなたにおすすめ";
 "Force macOS 15 fallback views and materials while running on macOS 26+ for compatibility debugging" = "互換性デバッグ用に、macOS 26 以降でも macOS 15 のフォールバックビューとマテリアルを強制使用する";
+"Forward" = "進む";
 "Forward 30 seconds" = "30秒進む";
 "Full view" = "フルビュー";
 "Gaming" = "ゲーム";

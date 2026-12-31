@@ -31,7 +31,12 @@ final class MainWindowModel {
         }
     }
 
-    var videoRoute: YouTubeNavigationItem? = .home
+    var videoRoute: YouTubeNavigationItem? = .home {
+        didSet {
+            if oldValue != self.videoRoute { self.youtube.navigationPath = NavigationPath() }
+        }
+    }
+
     var sheet: MainWindowSheet?
     var isCommandBarPresented = false
     var searchFocusTrigger = false

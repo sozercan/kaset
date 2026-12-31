@@ -50,6 +50,7 @@
 "Auto" = "Otomatik";
 "Automatically check for updates" = "Güncellemeleri otomatik denetle";
 "Available" = "Kullanılabilir";
+"Back" = "Geri";
 "Back 30 seconds" = "30 saniye geri";
 "Background Playback" = "Arka Planda Oynatma";
 "Background Style" = "Arka Plan Stili";
@@ -181,6 +182,7 @@
 "Follow artists on YouTube Music to see them here." = "Burada görmek için YouTube Music'te sanatçıları takip edin.";
 "For you" = "Senin için";
 "Force macOS 15 fallback views and materials while running on macOS 26+ for compatibility debugging" = "Uyumluluk hatalarını ayıklamak için macOS 26+ üzerinde çalışırken macOS 15 yedek görünümlerini ve materyallerini zorlar";
+"Forward" = "İleri";
 "Forward 30 seconds" = "30 saniye ileri";
 "Full view" = "Tam görünüm";
 "Gaming" = "Oyun";

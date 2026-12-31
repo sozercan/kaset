@@ -32,6 +32,8 @@ Playback shortcuts are source-aware where both sources implement an equivalent a
 | `⌘2`     | Go to Explore    |
 | `⌘3`     | Go to Library    |
 | `⌘0`     | Bring the main window forward |
+| `⌘[`     | Back in the current section |
+| `⌘]`     | Forward in the current section |
 | `⌘F`     | Go to Search     |
 | `⌘K`     | Open Command Bar |
 | `⇧⌘R`    | Refresh Home suggestions |
@@ -50,7 +52,7 @@ With a multi-button mouse, the standard Back (button 4 / index 3) and Forward
 (button 5 / index 4) thumb buttons navigate backward and forward within the
 active section's navigation history across both YouTube Music and YouTube,
 anywhere in the window. Forward history is populated whenever you go back via
-the mouse Back button, trackpad swipe, or toolbar Back button, and clears when
+the mouse Back button, trackpad swipe, toolbar Back button, or View → Back (`⌘[`), and clears when
 you open a new destination.
 
 With macOS Keyboard navigation enabled, `Tab` moves between shelf cards and each
