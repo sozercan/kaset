@@ -21,7 +21,6 @@ final class PlaybackSessionStore {
     private(set) var restoredOwnerScope: String?
     private(set) var hasResolvedStartupOwnership = false
     private(set) var writeCount = 0
-    private var keySuffix = ""
     private var suppressNextEmptyPersistence = false
     private var recoveringAsGuest = false
     private var lastSavedSignature: Data?
@@ -38,10 +37,6 @@ final class PlaybackSessionStore {
 
     private var preservesRestoredOwnership: Bool {
         self.player.isPendingRestoredLoadDeferred && !self.hasResolvedStartupOwnership
-    }
-
-    func useNamespaceForTesting(_ namespace: String) {
-        self.keySuffix = namespace.isEmpty ? "" : ".\(namespace)"
     }
 
     func save(ownerScope override: String? = nil) {
@@ -94,17 +89,17 @@ final class PlaybackSessionStore {
     }
 
     private func write(_ session: PersistedPlaybackSession, _ encoded: PersistedPlaybackSession.Encoded) {
-        guard encoded.session != self.lastSavedSignature || self.defaults.data(forKey: self.key(Key.session)) == nil else { return }
-        self.defaults.set(encoded.queue, forKey: self.key(Key.queue))
-        self.defaults.set(session.currentIndex, forKey: self.key(Key.queueIndex))
-        self.defaults.set(encoded.session, forKey: self.key(Key.session))
+        guard encoded.session != self.lastSavedSignature || self.defaults.data(forKey: Key.session) == nil else { return }
+        self.defaults.set(encoded.queue, forKey: Key.queue)
+        self.defaults.set(session.currentIndex, forKey: Key.queueIndex)
+        self.defaults.set(encoded.session, forKey: Key.session)
         self.lastSavedSignature = encoded.session
         self.writeCount += 1
     }
 
     @discardableResult
     func restore() -> Bool {
-        if let data = self.defaults.data(forKey: self.key(Key.session)) {
+        if let data = self.defaults.data(forKey: Key.session) {
             if let session = try? JSONDecoder().decode(PersistedPlaybackSession.self, from: data), let queue = session.restoredQueue() {
                 self.restoredOwnerScope = session.ownerScope
                 self.apply(queue, progress: session.progress, duration: session.duration)
@@ -113,21 +108,21 @@ final class PlaybackSessionStore {
                 self.scheduleSmartFillIfNeeded()
                 return true
             }
-            self.defaults.removeObject(forKey: self.key(Key.session))
+            self.defaults.removeObject(forKey: Key.session)
         }
         return self.restoreLegacy()
     }
 
     func loadOwnerScopeWithoutRestoring() {
         self.preservesSavedSessionWhileDisabled = true
-        let session = self.defaults.data(forKey: self.key(Key.session))
+        let session = self.defaults.data(forKey: Key.session)
             .flatMap { try? JSONDecoder().decode(PersistedPlaybackSession.self, from: $0) }
         self.restoredOwnerScope = session?.queue.isEmpty == false ? session?.ownerScope : nil
     }
 
     func clearSaved() {
         self.pendingSave?.cancel()
-        [Key.queue, Key.queueIndex, Key.session].forEach { self.defaults.removeObject(forKey: self.key($0)) }
+        [Key.queue, Key.queueIndex, Key.session].forEach { self.defaults.removeObject(forKey: $0) }
         self.restoredOwnerScope = nil
         self.lastSavedSignature = nil
     }
@@ -255,9 +250,9 @@ final class PlaybackSessionStore {
         let player = self.player
         let defaults = UserDefaults.standard
         if defaults.object(forKey: Key.volume) != nil {
-            player.volume = min(1, max(0, defaults.double(forKey: Key.volume)))
+            player.localVolume = min(1, max(0, defaults.double(forKey: Key.volume)))
         }
-        let beforeMute = defaults.object(forKey: Key.volumeBeforeMute) != nil ? defaults.double(forKey: Key.volumeBeforeMute) : player.volume
+        let beforeMute = defaults.object(forKey: Key.volumeBeforeMute) != nil ? defaults.double(forKey: Key.volumeBeforeMute) : player.localVolume
         player.volumeBeforeMute = beforeMute > 0 ? beforeMute : 1
         player.queueDisplayMode = defaults.string(forKey: Key.queueDisplayMode).flatMap(QueueDisplayMode.init) ?? .popup
         guard SettingsManager.shared.rememberPlaybackSettings else { return }
@@ -270,7 +265,7 @@ final class PlaybackSessionStore {
     func savePreferences() {
         let player = self.player
         let defaults = UserDefaults.standard
-        defaults.set(player.volume, forKey: Key.volume)
+        defaults.set(player.localVolume, forKey: Key.volume)
         defaults.set(player.volumeBeforeMute, forKey: Key.volumeBeforeMute)
         defaults.set(player.queueDisplayMode.rawValue, forKey: Key.queueDisplayMode)
         guard SettingsManager.shared.rememberPlaybackSettings else { return }
@@ -281,10 +276,6 @@ final class PlaybackSessionStore {
 }
 
 private extension PlaybackSessionStore {
-    func key(_ base: String) -> String {
-        base + self.keySuffix
-    }
-
     func persistableQueue() -> (PlaybackQueue, UUID?) {
         let player = self.player
         if let owner = player.queueEntryIDOwningCurrentPlayback {
@@ -307,8 +298,8 @@ private extension PlaybackSessionStore {
     }
 
     func restoreLegacy() -> Bool {
-        guard let data = self.defaults.data(forKey: self.key(Key.queue)),
-              let index = self.defaults.object(forKey: self.key(Key.queueIndex)) as? Int
+        guard let data = self.defaults.data(forKey: Key.queue),
+              let index = self.defaults.object(forKey: Key.queueIndex) as? Int
         else { return false }
         guard let songs = try? JSONDecoder().decode([Song].self, from: data), !songs.isEmpty else {
             self.clearSaved()

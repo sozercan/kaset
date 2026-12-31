@@ -209,7 +209,7 @@ struct RefinePlaylistSheet: View {
         let version = FoundationModelsPromptVersion.current
         let instructions = FoundationModelsPromptLibrary.playlistRefinementInstructions(version: version)
         guard let session = FoundationModelsService.shared.createAnalysisSession(instructions: instructions) else {
-            self.errorMessage = "Apple Intelligence is not available"
+            self.errorMessage = String(localized: "Apple Intelligence is not available")
             return
         }
         let userPrompt = await self.fittedPrompt(prompt, instructions: instructions, version: version)

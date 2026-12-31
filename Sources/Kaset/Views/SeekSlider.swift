@@ -46,6 +46,8 @@ struct SeekSlider: View {
                 .controlSize(.small)
                 .tint(self.theme?.accent.color ?? PackageResourceLookup.brandAccent)
                 .accessibilityIdentifier(AccessibilityID.MiniPlayer.seekSlider)
+                .accessibilityLabel(String(localized: "Playback position"))
+                .accessibilityValue(self.scrub.time(progress: self.playerService.progress, duration: self.playerService.duration).playbackClock)
         case .nowPlaying:
             NowPlayingCapsuleSlider(
                 value: fraction,

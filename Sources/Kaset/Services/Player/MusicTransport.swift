@@ -163,6 +163,7 @@ final class MusicTransport {
     func pause() {
         let player = self.player
         self.playNextIntent = nil
+        player.queueLoader.cancelPendingAdvance()
         player.nativeAirPlay.resumesOnWebRoute = false
         player.binding = player.binding.settingPlayback(false)
         if player.state != .ended, player.state != .idle {
@@ -181,13 +182,13 @@ final class MusicTransport {
 
     func seek(to time: TimeInterval) async {
         let player = self.player
+        player.queueLoader.cancelPendingAdvance()
         if player.currentTrack != nil, player.duration > 0, time >= player.duration - 0.5 {
             await self.trackEnded()
             return
         }
         switch player.binding {
-        case .idle:
-            return
+        case .idle: return
         case .deferred:
             player.binding = .deferred(resumeAt: time)
             if player.state == .ended {
@@ -203,21 +204,6 @@ final class MusicTransport {
         }
         player.progress = time
         player.session.saveSoon()
-    }
-
-    func setVolume(_ value: Double) {
-        self.player.volume = min(1, max(0, value))
-        self.player.output.setVolume(self.player.volume)
-        self.player.session.savePreferences()
-    }
-
-    func toggleMute() {
-        if self.player.isMuted {
-            self.setVolume(self.player.volumeBeforeMute > 0 ? self.player.volumeBeforeMute : 1)
-        } else {
-            self.player.volumeBeforeMute = self.player.volume > 0 ? self.player.volume : 1
-            self.setVolume(0)
-        }
     }
 }
 
@@ -308,11 +294,11 @@ private extension MusicTransport {
             target = player.playbackQueue.entry(after: source, wrapping: player.repeatMode == .all)
         }
         guard !Task.isCancelled, player.acceptsMusicPlaybackIntent(intent), player.playingEntryID == source else { return }
+        let playing = (fromUser && self.playNextIntent == intent) || player.binding.wantsPlayback
         guard let entry = target else {
-            self.markEnded()
+            player.queueLoader.endQueue(continuingWhenSongsArrive: playing)
             return
         }
-        let playing = (fromUser && self.playNextIntent == intent) || player.binding.wantsPlayback
         if player.nativeAudio != nil, entry.id == player.playingEntryID {
             self.restartInPlace(playing: playing)
         } else {
@@ -360,8 +346,16 @@ private extension MusicTransport {
         }
     }
 
+    var isPreparingFirstAirPlayItem: Bool {
+        guard let audio = self.player.nativeAudio else { return false }
+        return !audio.hasInstalledItem && self.player.nativeAirPlay.isRouting(audio.engine)
+    }
+
     func begin(_ item: Item) {
         let player = self.player
+        if player.binding.load != nil, !self.isPreparingFirstAirPlayItem {
+            player.nativeAirPlay.cancelStartupMute()
+        }
         player.webSync.pendingAirPlayPicker = nil
         player.currentTrack = item.song
         player.currentEpisode = item.episode

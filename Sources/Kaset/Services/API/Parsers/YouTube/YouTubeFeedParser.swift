@@ -54,7 +54,9 @@ enum YouTubeFeedParser {
                 response.next = self.token(section["continuationItemRenderer"])
             }
         }
-        return response
+        var unique = YouTubeSearchResponse.empty
+        unique.append(response)
+        return unique
     }
 
     static func channel(_ json: JSON, channelId: String) -> YouTubeChannelDetail? {
@@ -129,8 +131,8 @@ enum YouTubeFeedParser {
         } else if collected.next == nil, json["continuationItemRenderer"].exists {
             collected.next = self.token(json["continuationItemRenderer"])
         } else {
-            let children = json.object.isEmpty ? json.array : json.object.filter { $0.key != "engagementPanels" && $0.key != "playerOverlays" }.map(\.value)
-            children.forEach { self.collect($0, into: &collected) }
+            let content = json.object.filter { $0.key != "engagementPanels" && $0.key != "playerOverlays" }
+            (json.object.isEmpty ? json : .object(content)).children.forEach { self.collect($0, into: &collected) }
         }
     }
 
@@ -138,8 +140,7 @@ enum YouTubeFeedParser {
         if json["lockupViewModel"].exists {
             return [json["lockupViewModel"]]
         }
-        let children = json.object.isEmpty ? json.array : Array(json.object.values)
-        return children.flatMap(self.lockups)
+        return json.children.flatMap(self.lockups)
     }
 
     private static func chips(_ entries: [JSON]) -> [YouTubeHomeChip] {

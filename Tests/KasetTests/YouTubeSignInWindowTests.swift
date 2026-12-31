@@ -19,8 +19,9 @@ struct YouTubeSignInWindowTests {
     func signInPages() {
         let isSignIn = { WebPlaybackDocumentGeneration.isSignInURL(URL(string: $0)) }
         #expect(isSignIn("https://accounts.google.com/v3/signin/identifier"))
-        #expect(isSignIn("https://accounts.google.com.br/accounts/SetSID"))
-        #expect(isSignIn("https://accounts.youtube.com/accounts/SetSID"))
+        #expect(isSignIn("https://accounts.google.com.br/v3/signin/challenge"))
+        #expect(!isSignIn("https://accounts.google.com.br/accounts/SetSID"))
+        #expect(!isSignIn("https://accounts.youtube.com/accounts/SetSID"))
         #expect(!isSignIn("https://consent.youtube.com/m"))
         #expect(!isSignIn("https://www.youtube.com/watch?v=abc"))
         #expect(!isSignIn("https://accounts.google.com.example.com/signin"))
@@ -65,6 +66,19 @@ struct YouTubeSignInWindowTests {
         #expect(self.webView.superview === self.container)
     }
 
+    @Test("A replacement video dismisses the old sign-in before submitting its request")
+    func replacementDismissesSignIn() {
+        let service = YouTubePlayerService(playbackController: MockYouTubeWatchPlaybackController(), shouldPopOutOnNavigateAway: { true })
+        let coordinator = YouTubeWatchCoordinator(playerService: service, webKitManager: nil)
+        let page = OfflineWatchPage()
+        self.sut.showSignInWindow { Issue.record("Replacement cancelled playback") }
+        let window = self.webView.window
+        coordinator.onSignInPageChange = { if !$0 { self.sut.closeSignInWindow() } }
+        page.beforeLoad = { #expect(window?.isVisible == false) }
+        coordinator.load(videoId: "replacement", resumeAt: nil, in: page)
+        #expect(self.webView.superview === self.container)
+    }
+
     @Test("Tearing down the player closes the window")
     func tearDownClosesWindow() {
         self.sut.showSignInWindow { Issue.record("Sign-in was cancelled") }
@@ -72,5 +86,14 @@ struct YouTubeSignInWindowTests {
         self.sut.tearDown()
         #expect(window?.isVisible == false)
         #expect(self.webView.superview == nil)
+    }
+}
+
+private final class OfflineWatchPage: WKWebView {
+    var beforeLoad: (() -> Void)?
+
+    override func load(_: URLRequest) -> WKNavigation? {
+        self.beforeLoad?()
+        return nil
     }
 }

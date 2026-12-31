@@ -170,7 +170,7 @@ final class MiniPlayerWindowController: NSObject, NSWindowDelegate {
         containerView.addSubview(contentView)
         window.contentView = containerView
         window.isReleasedWhenClosed = false
-        window.title = "Mini Player"
+        window.title = String(localized: "Mini Player")
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
         window.isMovableByWindowBackground = true

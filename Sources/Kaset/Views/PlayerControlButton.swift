@@ -54,6 +54,7 @@ struct PlayerControlButton: View {
                     self.label
                 }
                 .buttonStyle(.plain)
+                .accessibilityAddTraits(self.control.isActive ? .isSelected : [])
             }
         }
         .disabled(!self.control.isEnabled)

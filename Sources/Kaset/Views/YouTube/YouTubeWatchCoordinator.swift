@@ -17,6 +17,7 @@ final class YouTubeWatchCoordinator: NSObject, WKNavigationDelegate, WKScriptMes
     }
 
     func load(videoId: String, resumeAt seconds: Double?, in webView: WKWebView) {
+        self.onSignInPageChange?(false)
         self.logger.info("Loading YouTube video: \(videoId)")
         let document = YouTubeWatchDocument(videoId: videoId, pendingSeek: seconds)
         self.document = document
@@ -132,7 +133,6 @@ final class YouTubeWatchCoordinator: NSObject, WKNavigationDelegate, WKScriptMes
             }
             decisionHandler(.allow)
         case .cancel:
-            self.logger.error("Watch navigation refused for host: \(url?.host ?? "none", privacy: .public)")
             decisionHandler(.cancel)
         case let .rebind(request):
             decisionHandler(.cancel)
@@ -161,6 +161,9 @@ final class YouTubeWatchCoordinator: NSObject, WKNavigationDelegate, WKScriptMes
         if navigation !== self.navigation, self.document?.adopts(url: webView.url) == true {
             self.navigation = navigation
         }
+        if self.isActive(navigation), self.document?.stage == .intermediary {
+            self.playerService.playback.interstitialChanged(isShown: false)
+        }
         self.webKitManager?.extensionHostWebViewDidStartNavigation(webView)
     }
 
@@ -172,8 +175,9 @@ final class YouTubeWatchCoordinator: NSObject, WKNavigationDelegate, WKScriptMes
             return
         }
         self.document?.commit(url: webView.url)
-        self.playerService.playback.interstitialChanged(isShown: self.document?.stage == .intermediary)
-        self.onSignInPageChange?(Helpers.isSignInURL(webView.url))
+        if !Helpers.isSignInURL(webView.url) {
+            self.onSignInPageChange?(false)
+        }
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation?) {
@@ -192,7 +196,15 @@ final class YouTubeWatchCoordinator: NSObject, WKNavigationDelegate, WKScriptMes
             webView.evaluateJavaScript(script, completionHandler: nil)
         case .intermediary:
             self.webKitManager?.extensionHostWebViewDidFinishNavigation(webView)
-            webView.evaluateJavaScript(YouTubeWatchScripts.revealInterstitial, completionHandler: nil)
+            let interactive = Helpers.isInteractiveInterstitial(webView.url)
+            let needsWindow = Helpers.isSignInURL(webView.url)
+            webView.evaluateJavaScript(YouTubeWatchScripts.revealInterstitial) { [weak self] _, error in
+                guard let self, error == nil, self.isActive(navigation), self.document?.stage == .intermediary else { return }
+                if interactive {
+                    self.playerService.playback.interstitialChanged(isShown: true)
+                }
+                self.onSignInPageChange?(needsWindow)
+            }
         case .requested, .validated, .finished:
             self.webKitManager?.extensionHostWebViewDidFailNavigation(webView)
             self.fail(webView)

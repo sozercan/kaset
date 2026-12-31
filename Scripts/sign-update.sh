@@ -20,6 +20,13 @@ print_warning() {
 }
 
 find_sparkle_bin() {
+    local package_bin
+    package_bin="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/.build/artifacts/sparkle/Sparkle/bin/sign_update"
+    if [[ -x "$package_bin" ]]; then
+        echo "$package_bin"
+        return 0
+    fi
+
     local derived_data_paths=(
         "$HOME/Library/Developer/Xcode/DerivedData"
         "./DerivedData"
@@ -66,6 +73,10 @@ main() {
     while [[ $# -gt 0 ]]; do
         case "$1" in
             --key)
+                if [[ $# -lt 2 ]]; then
+                    print_error "--key requires a file path"
+                    exit 1
+                fi
                 key_file="$2"
                 shift 2
                 ;;
@@ -87,7 +98,7 @@ main() {
         echo ""
         echo "Please ensure:"
         echo "  1. Sparkle is added as a Swift Package dependency"
-        echo "  2. Build the project at least once: xcodebuild -scheme Kaset build"
+        echo "  2. Build the project at least once: swift build"
         echo ""
         echo "Alternatively, install Sparkle via Homebrew:"
         echo "  brew install sparkle"
@@ -101,11 +112,10 @@ main() {
     if [[ -n "$key_file" ]]; then
         sign_cmd+=("--ed-key-file" "$key_file")
     elif [[ -n "${SPARKLE_PRIVATE_KEY:-}" ]]; then
-        local temp_key
-        temp_key=$(mktemp)
-        trap 'rm -f "$temp_key"' EXIT
-        echo "$SPARKLE_PRIVATE_KEY" > "$temp_key"
-        sign_cmd+=("--ed-key-file" "$temp_key")
+        SPARKLE_KEY_FILE=$(mktemp)
+        trap 'rm -f "$SPARKLE_KEY_FILE"' EXIT
+        printf '%s' "$SPARKLE_PRIVATE_KEY" > "$SPARKLE_KEY_FILE"
+        sign_cmd+=("--ed-key-file" "$SPARKLE_KEY_FILE")
     fi
     
     sign_cmd+=("$archive_path")

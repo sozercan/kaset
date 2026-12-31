@@ -7,6 +7,7 @@ struct YouTubeCommentThread: View {
     let allowsActions: Bool
     let replyAuthor: (name: String, avatarURL: URL?)?
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showsReplies = false
     @State private var replyTarget: YouTubeComment?
     @State private var replyDraft = ""
@@ -46,8 +47,8 @@ struct YouTubeCommentThread: View {
                 .padding(.leading, Self.replyIndent)
             }
         }
-        .animation(.easeOut(duration: 0.2), value: self.replyTarget?.id)
-        .animation(.easeOut(duration: 0.2), value: self.comments.postedReplies[self.comment.id]?.count)
+        .animation(self.reduceMotion ? nil : .easeOut(duration: 0.2), value: self.replyTarget?.id)
+        .animation(self.reduceMotion ? nil : .easeOut(duration: 0.2), value: self.comments.postedReplies[self.comment.id]?.count)
     }
 
     private var repliesToggle: some View {
