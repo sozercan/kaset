@@ -109,7 +109,9 @@ struct ExtensionsSettingsView: View {
             HStack(spacing: 20) {
                 Button(String(localized: "Add Extension…"), systemImage: "plus.circle") { Task { await self.addFolder() } }
                 Button(String(localized: "Get Extensions"), systemImage: "arrow.up.forward.app") {
-                    URL(string: "macappstore://apps.apple.com/story/id1377753262").map { NSWorkspace.shared.open($0) }
+                    if let url = URL(string: "macappstore://apps.apple.com/story/id1377753262") {
+                        NSWorkspace.shared.open(url)
+                    }
                 }
             }
             .buttonStyle(.link)

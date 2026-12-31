@@ -66,7 +66,7 @@ final class SidebarPinnedItemsManager {
     }
 
     func restore(_ removedPins: [RemovedPin]) {
-        let missing = removedPins.filter { !self.isPinned(contentId: $0.item.contentId) }
+        let missing = removedPins.filter { !self.isPinned($0.item) }
         guard !missing.isEmpty else { return }
         self.update { items in
             for pin in missing.sorted(by: { $0.index < $1.index }) {

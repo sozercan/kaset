@@ -186,9 +186,9 @@ final class MusicTransport {
             await self.trackEnded()
             return
         }
+        player.queueLoader.cancelPendingAdvance()
         switch player.binding {
-        case .idle:
-            return
+        case .idle: return
         case .deferred:
             player.binding = .deferred(resumeAt: time)
             if player.state == .ended {

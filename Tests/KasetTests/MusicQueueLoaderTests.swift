@@ -58,7 +58,7 @@ struct MusicQueueLoaderTests {
     func mixContinuation() async {
         defer { self.harness.tearDown() }
         self.harness.client.mixQueueResult = RadioQueueResult(songs: PlayerHarness.songs("m1", "m2"), continuationToken: "next")
-        self.harness.client.mixQueueContinuationResult = RadioQueueResult(songs: PlayerHarness.songs("m2", "m3"), continuationToken: nil)
+        self.harness.client.mixQueueContinuationResult = RadioQueueResult(songs: PlayerHarness.songs("m2", "m3", "m3"), continuationToken: nil)
 
         await self.player.playWithMix(playlistId: "RDmix", startVideoId: nil)
         #expect(self.player.queue.count == 2)
@@ -177,6 +177,21 @@ struct MusicQueueLoaderTests {
         self.player.queueLoader.appendOriginalTracks(PlayerHarness.songs("b"))
         #expect(self.harness.load?.videoId == "b")
         #expect(self.player.binding.wantsPlayback)
+    }
+
+    @Test("Seeking before the first load is confirmed cancels a pending Next")
+    func seekBeforeConfirmation() async throws {
+        defer { self.harness.tearDown() }
+        _ = try #require(await self.player.playQueue(
+            PlayerHarness.songs("a"), startingAt: 0, deferringSmartShuffleFill: true, intent: self.player.beginMusicPlaybackIntent()
+        ))
+        await self.player.next()
+        try #require(self.player.state == .ended)
+        await self.player.transport.seek(to: 10)
+        self.player.queueLoader.appendOriginalTracks(PlayerHarness.songs("b"))
+        #expect(self.player.currentTrack?.videoId == "a")
+        #expect(self.player.progress == 10)
+        #expect(!self.player.binding.wantsPlayback)
     }
 
     @Test("A playlist whose first page ends early continues into the next page")

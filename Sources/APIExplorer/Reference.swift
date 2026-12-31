@@ -316,14 +316,16 @@ enum Reference {
       swift run api-explorer continuation <token> next      # next endpoint (for mix queues)
 
       # Safely inspect a saved response without printing raw token values
-      swift run api-explorer analyze-file Tests/KasetTests/Fixtures/example.json
+      swift run api-explorer analyze-file path/to/response.json
 
       # Check auth status
       swift run api-explorer auth
 
         Authentication:
-            For authenticated endpoints, sign in to the Kaset app first.
-            Debug builds export auth cookies to:
+            For authenticated endpoints, sign in to a debug build of Kaset first.
+            Packaged debug builds export auth cookies to:
+                ~/Library/Containers/com.sertacozercan.Kaset.debug/Data/Library/Application Support/Kaset/cookies.dat
+            Unpackaged debug builds (swift run Kaset) export them to:
                 ~/Library/Application Support/Kaset/cookies.dat
             Use --guest/--no-auth to validate signed-out behavior without
             reading those cookies.

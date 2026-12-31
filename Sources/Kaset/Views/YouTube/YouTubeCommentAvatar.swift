@@ -20,6 +20,7 @@ struct YouTubeCommentAvatar: View {
                     Image(systemName: "person.fill")
                         .font(.system(size: self.iconSize))
                         .foregroundStyle(.tertiary)
+                        .accessibilityHidden(true)
                 }
         }
         .frame(width: self.size, height: self.size)

@@ -90,7 +90,9 @@ struct LibraryContentLoader {
     }
 
     private func remainingAlbums(after first: Parser.LibraryAlbumsPage) async throws -> ([Album], Bool) {
+        guard !first.nextPages.isEmpty else { return (first.albums, first.isRecognized) }
         var albums = first.albums
+        var seenAlbumIDs = Set(albums.lazy.map(\.id))
         var pending = first.nextPages
         var requested = Set<String>()
         var complete = first.isRecognized
@@ -105,7 +107,9 @@ struct LibraryContentLoader {
                     self.browse(["continuation": .string(cursor)], requiresAuth: true)
                 )
                 complete = complete && page.isRecognized
-                albums = Parser.mergedLibraryAlbums(dedicated: albums, fallback: page.albums)
+                for album in page.albums where seenAlbumIDs.insert(album.id).inserted {
+                    albums.append(album)
+                }
                 pending += page.nextPages
             } catch is CancellationError {
                 throw CancellationError()
