@@ -3,22 +3,25 @@ import Foundation
 @MainActor
 struct PrimaryAccountConfirmation {
     private let owner: String
-    private let client: any YTMusicClientProtocol
+    private let primary: UserAccount
+    private let makeClient: @MainActor () -> any YTMusicClientProtocol
     private let allowGuest: Bool
 
-    init?(owner: String?, client: any YTMusicClientProtocol, allowGuest: Bool) {
+    init?(owner: String?, primary: UserAccount, allowGuest: Bool, makeClient: @escaping @MainActor () -> any YTMusicClientProtocol) {
         guard let owner else { return nil }
+        self.primary = primary
         self.owner = owner
-        self.client = client
+        self.makeClient = makeClient
         self.allowGuest = allowGuest
     }
 
     func verify() async throws {
         try Task.checkCancellation()
-        self.client.resetSessionStateForAccountSwitch()
-        let response = try await self.client.fetchAccountsList(allowGuestMode: self.allowGuest)
+        let response = try await self.makeClient().fetchAccountsList(allowGuestMode: self.allowGuest)
         try Task.checkCancellation()
-        guard response.selectedAccount?.isPrimary == true, AccountScopes.emailAliasID(response.googleEmail) == self.owner else {
+        guard response.accounts.filter(\.isPrimary).count == 1, response.accounts.filter(\.isSelected).count == 1,
+              response.selectedAccount == self.primary, AccountScopes.emailAliasID(response.googleEmail) == self.owner
+        else {
             throw SessionSwitchError.identityNotApplied(expectedBrandId: nil)
         }
     }

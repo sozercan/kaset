@@ -343,7 +343,7 @@ private extension AccountService {
             if self.navigator.isEnabled, account.signinURL != nil {
                 self.markIdentityVerified(nil, via: source)
             }
-            let confirmation = PrimaryAccountConfirmation(owner: self.selection.ownerAliasID, client: self.ytMusicClient, allowGuest: exitsGuestMode)
+            let confirmation = self.selection.primaryConfirmation(auth: self.authService)
             try await self.navigator.switchIdentity(to: account, confirmation: confirmation)
             guard isCurrentSwitch(), self.accounts.contains(where: { $0.id == account.id }) else { throw CancellationError() }
             self.ytMusicClient.resetSessionStateForAccountSwitch()
@@ -381,7 +381,7 @@ private extension AccountService {
             }
         }
         self.selection.select(refreshed ?? self.currentAccount, isGuest: self.authService.isGuestModeEnabled, persists: false)
-        self.failure = AccountFailure(error: error, isFetch: false)
+        self.failure = error is CancellationError ? nil : AccountFailure(error: error, isFetch: false)
         if navigated {
             Task { await self.fetchAccounts() }
         }

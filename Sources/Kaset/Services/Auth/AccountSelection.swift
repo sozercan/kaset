@@ -13,8 +13,12 @@ struct AccountSelection {
     private var snapshot = Snapshot.unresolved
     private var scopes: AccountScopes
 
-    var ownerAliasID: String? {
-        self.scopes.lastEmailAliasID
+    func primaryConfirmation(auth: AuthService) -> PrimaryAccountConfirmation? {
+        let primaries = self.accounts.filter(\.isPrimary)
+        guard primaries.count == 1, let primary = primaries.first else { return nil }
+        return PrimaryAccountConfirmation(owner: self.scopes.lastEmailAliasID, primary: primary, allowGuest: auth.isGuestModeEnabled) {
+            YTMusicClient(authService: auth)
+        }
     }
 
     init(defaults: UserDefaults?) {

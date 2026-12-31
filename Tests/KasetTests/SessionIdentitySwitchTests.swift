@@ -51,9 +51,12 @@ struct SessionIdentitySwitchTests {
     func verifyOwner() async throws {
         let client = MockYTMusicClient()
         let owner = AccountScopes.emailAliasID("owner@example.test")
-        let confirmation = try #require(PrimaryAccountConfirmation(owner: owner, client: client, allowGuest: false))
         let primary = MockUserAccountData.primaryAccount
+        let confirmation = try #require(PrimaryAccountConfirmation(owner: owner, primary: primary, allowGuest: false) { client })
         client.accountsListResponse = AccountsListResponse(googleEmail: "another@example.test", accounts: [primary])
+        await #expect(throws: SessionSwitchError.self) { try await confirmation.verify() }
+        let other = UserAccount.from(name: "Other", handle: nil, brandId: nil, thumbnailURL: nil, isSelected: false)
+        client.accountsListResponse = AccountsListResponse(googleEmail: "owner@example.test", accounts: [other, primary])
         await #expect(throws: SessionSwitchError.self) { try await confirmation.verify() }
         client.accountsListResponse = AccountsListResponse(googleEmail: "owner@example.test", accounts: [primary])
         try await confirmation.verify()
@@ -65,7 +68,7 @@ struct SessionIdentitySwitchTests {
         let navigator = SessionNavigator(webKitManager: webKit)
         let url = try #require(URL(string: "https://www.youtube.com/signin"))
         let primary = UserAccount.from(name: "Test", handle: nil, brandId: nil, thumbnailURL: nil, isSelected: false, signinURL: url)
-        let confirmation = try #require(PrimaryAccountConfirmation(owner: "mock-owner", client: MockYTMusicClient(), allowGuest: false))
+        let confirmation = try #require(PrimaryAccountConfirmation(owner: "mock-owner", primary: primary, allowGuest: false) { MockYTMusicClient() })
         try await navigator.navigate(to: url, brandId: nil)
         try await navigator.switchIdentity(to: primary, confirmation: confirmation)
         #expect(await navigator.attempt(primary))
