@@ -3,6 +3,7 @@ import SwiftUI
 struct YouTubeSearchView: View {
     @Bindable var viewModel: YouTubeSearchViewModel
     @FocusState private var isSearchFieldFocused: Bool
+    @State private var settings = SettingsManager.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showsHistoryFailure = false
     @State private var activation = UUID()
@@ -28,10 +29,14 @@ struct YouTubeSearchView: View {
                         }
                     }
                 case .loaded, .loadingMore:
-                    if self.viewModel.results.isEmpty {
+                    let results = self.visibleResults
+                    if results.isEmpty, results.next == nil {
                         ContentUnavailableView.search(text: self.viewModel.query)
                     } else {
-                        YouTubeSearchResultsList(viewModel: self.viewModel)
+                        YouTubeSearchResultsList(
+                            viewModel: self.viewModel, results: results,
+                            requiresManualPaging: self.settings.hideYouTubeShorts && self.viewModel.pageAddedNoVisibleResultsWithoutShorts
+                        )
                     }
                 }
             }
@@ -59,6 +64,14 @@ struct YouTubeSearchView: View {
     private struct HistoryRefreshKey: Equatable {
         let isIdle: Bool
         let activation: UUID
+    }
+
+    private var visibleResults: YouTubeSearchResponse {
+        var results = self.viewModel.results
+        if self.settings.hideYouTubeShorts {
+            results.videos.removeAll(where: \.isShort)
+        }
+        return results
     }
 
     private var isIdle: Bool {

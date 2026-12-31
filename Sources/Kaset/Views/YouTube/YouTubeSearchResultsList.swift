@@ -3,6 +3,8 @@ import SwiftUI
 struct YouTubeSearchResultsList: View {
     @Environment(\.themedTopFadeHeight) private var topInset
     let viewModel: YouTubeSearchViewModel
+    let results: YouTubeSearchResponse
+    let requiresManualPaging: Bool
 
     var body: some View {
         ScrollView {
@@ -11,13 +13,21 @@ struct YouTubeSearchResultsList: View {
                 self.videos
                 self.playlists
 
-                if self.viewModel.results.next != nil {
-                    ProgressView()
-                        .controlSize(.small)
-                        .frame(maxWidth: .infinity)
-                        .task(id: self.viewModel.results.next) {
-                            await self.viewModel.loadMore()
+                if let next = self.results.next {
+                    if self.requiresManualPaging {
+                        Button(String(localized: "More")) {
+                            Task { await self.viewModel.loadMore() }
                         }
+                        .disabled(self.viewModel.loadingState == .loadingMore)
+                        .frame(maxWidth: .infinity)
+                    } else {
+                        ProgressView()
+                            .controlSize(.small)
+                            .frame(maxWidth: .infinity)
+                            .task(id: next) {
+                                await self.viewModel.loadMore()
+                            }
+                    }
                 }
             }
             .padding(.top, self.topInset)
@@ -29,9 +39,9 @@ struct YouTubeSearchResultsList: View {
     }
 
     @ViewBuilder private var channels: some View {
-        if !self.viewModel.results.channels.isEmpty {
+        if !self.results.channels.isEmpty {
             self.sectionHeader(String(localized: "Channels"))
-            ForEach(self.viewModel.results.channels) { channel in
+            ForEach(self.results.channels) { channel in
                 NavigationLink(value: YouTubeRoute.channel(channelId: channel.channelId)) {
                     ChannelRowView(channel: channel)
                 }
@@ -41,11 +51,11 @@ struct YouTubeSearchResultsList: View {
     }
 
     @ViewBuilder private var videos: some View {
-        if !self.viewModel.results.videos.isEmpty {
+        if !self.results.videos.isEmpty {
             if self.viewModel.selectedFilter == .all {
                 self.sectionHeader(String(localized: "Videos"))
             }
-            ForEach(self.viewModel.results.videos) { video in
+            ForEach(self.results.videos) { video in
                 NavigationLink(value: YouTubeRoute.watch(video)) {
                     VideoRowView(video: video)
                 }
@@ -55,11 +65,11 @@ struct YouTubeSearchResultsList: View {
     }
 
     @ViewBuilder private var playlists: some View {
-        if !self.viewModel.results.playlists.isEmpty {
+        if !self.results.playlists.isEmpty {
             if self.viewModel.selectedFilter == .all {
                 self.sectionHeader(String(localized: "Playlists"))
             }
-            ForEach(self.viewModel.results.playlists) { playlist in
+            ForEach(self.results.playlists) { playlist in
                 NavigationLink(value: YouTubeRoute.playlist(playlistId: playlist.playlistId)) {
                     YouTubePlaylistRowView(playlist: playlist)
                 }

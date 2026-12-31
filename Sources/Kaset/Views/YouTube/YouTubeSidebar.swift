@@ -4,6 +4,7 @@ struct YouTubeSidebar: View {
     @Binding var selection: YouTubeNavigationItem?
     var onReselect: ((YouTubeNavigationItem) -> Void)?
     @Environment(AuthService.self) private var authService
+    @State private var settings = SettingsManager.shared
 
     var body: some View {
         List {
@@ -16,7 +17,9 @@ struct YouTubeSidebar: View {
 
             CollapsibleSidebarSection(section: .videoDiscover) {
                 self.row(for: .explore)
-                self.row(for: .shorts)
+                if !self.settings.hideYouTubeShorts {
+                    self.row(for: .shorts)
+                }
             }
 
             if self.hasPersonalAccount {
@@ -31,6 +34,11 @@ struct YouTubeSidebar: View {
         .listStyle(.sidebar)
         .accessibilityIdentifier(AccessibilityID.YouTubeSidebar.container)
         .sidebarSurface()
+        .onChange(of: self.settings.hideYouTubeShorts, initial: true) { _, hidden in
+            if hidden, self.selection == .shorts {
+                self.selection = .home
+            }
+        }
     }
 
     private var hasPersonalAccount: Bool {
