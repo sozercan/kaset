@@ -39,13 +39,15 @@ enum PlayerBarCurrentRoute {
 
 private struct VisibleMusicPage: ViewModifier {
     let destination: MusicNavigationDestination
+    let albumIDs: Set<String>
     @Environment(MusicNavigationRequests.self) private var requests: MusicNavigationRequests?
     @State private var page: MusicNavigationRequest?
 
     func body(content: Content) -> some View {
         content
             .onAppear { self.register() }
-            .onChange(of: self.destination) { self.register() }
+            .onChange(of: self.destination) { if self.page != nil { self.register() } }
+            .onChange(of: self.albumIDs) { if self.page != nil { self.register() } }
             .onDisappear {
                 if let page { self.requests?.disappeared(page) }
                 self.page = nil
@@ -53,7 +55,7 @@ private struct VisibleMusicPage: ViewModifier {
     }
 
     private func register() {
-        let page = MusicNavigationRequest(destination: self.destination)
+        let page = MusicNavigationRequest(destination: self.destination, albumIDs: self.albumIDs)
         self.page = page
         self.requests?.appeared(page)
     }
@@ -87,8 +89,8 @@ private struct PlayerBarMusicNavigationModifier: ViewModifier {
 }
 
 extension View {
-    func visibleMusicPage(_ destination: MusicNavigationDestination) -> some View {
-        self.modifier(VisibleMusicPage(destination: destination))
+    func visibleMusicPage(_ destination: MusicNavigationDestination, albumIDs: Set<String> = []) -> some View {
+        self.modifier(VisibleMusicPage(destination: destination, albumIDs: albumIDs))
     }
 
     func playerBarMusicNavigation(path: Binding<NavigationPath>) -> some View {

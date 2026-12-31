@@ -96,7 +96,9 @@ struct PlayerBarNavigationTests {
     @Test("A visible album consumes its own link even if metadata differs, but can be reopened after Back")
     func visibleAlbumLink() {
         let requests = MusicNavigationRequests()
-        let album = MusicNavigationRequest(destination: .album(Self.playlist(id: Self.albumID, libraryTargetId: Self.albumPlaylistID)))
+        let route = Self.playlist(id: Self.albumID)
+        let detail = PlaylistDetail(playlist: route, tracks: [], libraryTargetId: Self.albumPlaylistID)
+        let album = MusicNavigationRequest(destination: .album(route), albumIDs: PlayerBarCurrentRoute.albumIDs(for: route, detail: detail))
         requests.appeared(album)
         requests.request(.album(Self.playlist(id: Self.albumPlaylistID)))
         #expect(requests.pending == nil)

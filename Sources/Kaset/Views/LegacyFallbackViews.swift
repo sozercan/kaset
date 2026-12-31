@@ -12,6 +12,7 @@ struct SimplePlaylistDetailView: View {
 
     var body: some View {
         let detail = self.viewModel.playlistDetail
+        let albumIDs = PlayerBarCurrentRoute.albumIDs(for: self.playlist, detail: detail)
         Group {
             switch self.viewModel.loadingState {
             case .idle, .loading:
@@ -31,10 +32,11 @@ struct SimplePlaylistDetailView: View {
         .topFade(style: .themeOnly)
         .deepColorPage(artwork: [detail?.thumbnailURL, self.playlist.thumbnailURL].map { $0?.highQualityThumbnailURL })
         .navigationTitle(detail?.displayTitle(for: self.playlist) ?? self.playlist.title)
+        .visibleMusicPage(.album(self.playlist), albumIDs: albumIDs)
         .playerBarSafeArea {
             if !self.viewModel.loadingState.isError {
                 PlayerBar()
-                    .environment(\.playerBarCurrentAlbumIDs, PlayerBarCurrentRoute.albumIDs(for: self.playlist, detail: detail))
+                    .environment(\.playerBarCurrentAlbumIDs, albumIDs)
             }
         }
         .task(id: self.viewModel.loadingState == .idle) {

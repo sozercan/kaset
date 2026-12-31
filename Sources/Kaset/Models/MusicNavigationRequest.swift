@@ -39,6 +39,7 @@ enum MusicNavigationDestination: Hashable {
 struct MusicNavigationRequest: Equatable {
     let id = UUID()
     let destination: MusicNavigationDestination
+    var albumIDs: Set<String> = []
 }
 
 @MainActor
@@ -56,7 +57,11 @@ final class MusicNavigationRequests {
     }
 
     func request(_ destination: MusicNavigationDestination) {
-        self.pending = self.visible?.destination.matches(destination) == true ? nil : MusicNavigationRequest(destination: destination)
+        if case let .album(album) = destination, let visible, PlayerBarCurrentRoute.isAlbum(album, in: visible.albumIDs) {
+            self.pending = nil
+        } else {
+            self.pending = self.visible?.destination.matches(destination) == true ? nil : MusicNavigationRequest(destination: destination)
+        }
     }
 
     func consume(_ request: MusicNavigationRequest) -> Bool {
