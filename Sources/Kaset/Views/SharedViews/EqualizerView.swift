@@ -45,7 +45,7 @@ final class EqualizerBarsView: NSView {
     private struct LayoutState: Equatable {
         let size: CGSize
         let reduceMotion: Bool
-        let isInWindow: Bool
+        let isWindowVisible: Bool
     }
 
     private static let bars = [Bar(duration: 0.4, peak: 0.9), Bar(duration: 0.5, peak: 1.0), Bar(duration: 0.35, peak: 0.75)]
@@ -71,6 +71,11 @@ final class EqualizerBarsView: NSView {
 
     private let layers = EqualizerBarsView.bars.map { _ in CALayer() }
     private var laidOut: LayoutState?
+    private var occlusionObserver: (any NSObjectProtocol)?
+
+    private var isWindowVisible: Bool {
+        self.window?.occlusionState.contains(.visible) == true
+    }
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -113,13 +118,29 @@ final class EqualizerBarsView: NSView {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        if let occlusionObserver {
+            NotificationCenter.default.removeObserver(occlusionObserver)
+        }
+        self.occlusionObserver = nil
+        if let window {
+            self.occlusionObserver = NotificationCenter.default.addObserver(
+                forName: NSWindow.didChangeOcclusionStateNotification, object: window, queue: nil
+            ) { [weak self] _ in
+                MainActor.assumeIsolated { self?.windowOcclusionDidChange() }
+            }
+        }
+        self.windowOcclusionDidChange()
+    }
+
+    private func windowOcclusionDidChange() {
         self.laidOut = nil
         self.needsLayout = true
+        self.layout()
     }
 
     override func layout() {
         super.layout()
-        let state = LayoutState(size: self.bounds.size, reduceMotion: self.reduceMotion, isInWindow: self.window != nil)
+        let state = LayoutState(size: self.bounds.size, reduceMotion: self.reduceMotion, isWindowVisible: self.isWindowVisible)
         guard state != self.laidOut else { return }
         self.laidOut = state
         let height = self.bounds.height
@@ -130,7 +151,7 @@ final class EqualizerBarsView: NSView {
             layer.removeAllAnimations()
             layer.bounds.size = CGSize(width: Self.barWidth, height: height * (self.reduceMotion ? 0.5 : 0.3))
             layer.position = CGPoint(x: originX + CGFloat(index) * (Self.barWidth + Self.spacing) + Self.barWidth / 2, y: height)
-            guard !state.reduceMotion, state.isInWindow else { continue }
+            guard !state.reduceMotion, state.isWindowVisible else { continue }
             let animation = CABasicAnimation(keyPath: "bounds.size.height")
             animation.fromValue = height * 0.3
             animation.toValue = height * bar.peak
