@@ -9,6 +9,7 @@ final class YouTubeWatchWebView {
     private(set) var coordinator: YouTubeWatchCoordinator?
     private weak var webKitManager: WebKitManager?
     private weak var container: NSView?
+    private var signInWindow: YouTubeSignInWindow?
     private var isCookieFree = false
     private let logger = DiagnosticsLogger.player
 
@@ -31,6 +32,13 @@ final class YouTubeWatchWebView {
         self.tearDown()
         self.logger.info("Creating YouTube watch WebView")
         let coordinator = YouTubeWatchCoordinator(playerService: playerService, webKitManager: webKitManager)
+        coordinator.onSignInPageChange = { [weak self, weak playerService] isShown in
+            if isShown {
+                self?.showSignInWindow { playerService?.pause() }
+            } else {
+                self?.closeSignInWindow()
+            }
+        }
         let configuration = webKitManager.createWebViewConfiguration(
             websiteDataStore: usesCookieFreeDataStore ? .nonPersistent() : nil
         )
@@ -54,7 +62,32 @@ final class YouTubeWatchWebView {
         return webView
     }
 
+    func showSignInWindow(onCancel: @escaping @MainActor () -> Void) {
+        guard self.signInWindow == nil, let webView else { return }
+        self.logger.info("Showing Google sign-in in its own window")
+        self.signInWindow = YouTubeSignInWindow(page: webView) { [weak self] in
+            self?.closeSignInWindow()
+            onCancel()
+        }
+    }
+
+    func closeSignInWindow() {
+        guard let signInWindow else { return }
+        self.webView?.isHidden = true
+        self.signInWindow = nil
+        signInWindow.dismiss()
+        if let container {
+            self.ensureInHierarchy(container: container)
+        }
+    }
+
     func ensureInHierarchy(container: NSView, expectedVideoId: String? = nil, selectedVideoId: String? = nil) {
+        guard self.signInWindow == nil else {
+            if expectedVideoId == nil || expectedVideoId == selectedVideoId {
+                self.container = container
+            }
+            return
+        }
         guard let webView,
               YouTubeWatchSurfaceAttachment.claim(
                   surface: webView,
@@ -169,6 +202,7 @@ extension YouTubeWatchWebView: YouTubeWatchPlaybackControlling {
     func tearDown() {
         guard let webView else { return }
         self.logger.info("Tearing down YouTube watch WebView")
+        self.closeSignInWindow()
         webView.evaluateJavaScript(YouTubeWatchCommandScripts.stop, completionHandler: nil)
         webView.pauseAllMediaPlayback(completionHandler: nil)
         if let blank = URL(string: "about:blank") {

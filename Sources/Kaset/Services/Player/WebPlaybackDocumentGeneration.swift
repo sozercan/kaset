@@ -96,6 +96,10 @@ enum WebPlaybackDocumentGeneration {
         return Self.trustedRedirectHosts.contains(host)
     }
 
+    static func isSignInURL(_ url: URL?) -> Bool {
+        self.isInteractiveInterstitial(url) && url?.host?.lowercased().hasPrefix("accounts.") == true
+    }
+
     static func isInteractiveInterstitial(_ url: URL?) -> Bool {
         guard let url, isTrustedIntermediaryURL(url) else { return false }
         if url.host?.lowercased().hasPrefix("consent.") == true { return true }
