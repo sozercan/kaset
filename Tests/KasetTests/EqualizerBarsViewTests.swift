@@ -6,23 +6,13 @@ import Testing
 @Suite("Equalizer bars view")
 @MainActor
 struct EqualizerBarsViewTests {
-    private static func attached(_ view: EqualizerBarsView) -> NSWindow {
-        _ = NSApplication.shared
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 40, height: 40), styleMask: [.borderless], backing: .buffered, defer: false)
+    private static func attached(_ view: EqualizerBarsView) -> OcclusionTestWindow {
+        let window = OcclusionTestWindow(contentRect: NSRect(x: 0, y: 0, width: 40, height: 40), styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         view.frame = NSRect(x: 0, y: 0, width: EqualizerBarsView.contentWidth, height: 12)
         window.contentView?.addSubview(view)
-        window.orderFrontRegardless()
-        Self.spin { view.window?.occlusionState.contains(.visible) == true }
         view.layout()
         return window
-    }
-
-    private static func spin(until isReady: () -> Bool) {
-        let deadline = Date().addingTimeInterval(2)
-        while !isReady(), Date() < deadline {
-            RunLoop.main.run(until: Date().addingTimeInterval(0.01))
-        }
     }
 
     private static func bars(_ view: EqualizerBarsView) -> [CALayer] {
@@ -55,19 +45,17 @@ struct EqualizerBarsViewTests {
         window.close()
     }
 
-    @Test("Bars stop animating while the window is ordered out and resume when it is visible again")
+    @Test("Bars stop animating while the window is occluded and resume when it is visible again")
     func suspendsWhileWindowHidden() {
         let view = EqualizerBarsView()
         let window = Self.attached(view)
         #expect(Self.bars(view).allSatisfy { $0.animation(forKey: "equalizer") != nil })
 
-        window.orderOut(nil)
-        Self.spin { Self.bars(view).allSatisfy { $0.animation(forKey: "equalizer") == nil } }
+        window.setVisibleForTesting(false)
         #expect(Self.bars(view).allSatisfy { $0.animation(forKey: "equalizer") == nil })
         #expect(view.window === window)
 
-        window.orderFrontRegardless()
-        Self.spin { Self.bars(view).allSatisfy { $0.animation(forKey: "equalizer") != nil } }
+        window.setVisibleForTesting(true)
         #expect(Self.bars(view).allSatisfy { ($0.animation(forKey: "equalizer") as? CABasicAnimation)?.repeatCount == .infinity })
         window.close()
     }

@@ -20,13 +20,10 @@ struct PlayerBarMarqueeViewTests {
         return view
     }
 
-    private static func attached(_ view: PlayerBarMarqueeView) -> NSWindow {
-        _ = NSApplication.shared
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 80, height: 40), styleMask: [.borderless], backing: .buffered, defer: false)
+    private static func attached(_ view: PlayerBarMarqueeView) -> OcclusionTestWindow {
+        let window = OcclusionTestWindow(contentRect: NSRect(x: 0, y: 0, width: 80, height: 40), styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentView?.addSubview(view)
-        window.orderFrontRegardless()
-        Self.spin { view.window?.occlusionState.contains(.visible) == true }
         view.layout()
         return window
     }
@@ -34,13 +31,6 @@ struct PlayerBarMarqueeViewTests {
     private static func isAnimating(_ view: PlayerBarMarqueeView) -> Bool {
         view.layer?.sublayers?.contains { $0.animation(forKey: PlayerBarMarqueeView.scrollAnimationKey) != nil } == true
             && view.layer?.mask?.animation(forKey: PlayerBarMarqueeView.fadeAnimationKey) != nil
-    }
-
-    private static func spin(until isReady: () -> Bool) {
-        let deadline = Date().addingTimeInterval(2)
-        while !isReady(), Date() < deadline {
-            RunLoop.main.run(until: Date().addingTimeInterval(0.01))
-        }
     }
 
     @Test("The marquee animates once the window is visible")
@@ -55,19 +45,17 @@ struct PlayerBarMarqueeViewTests {
         window.close()
     }
 
-    @Test("The marquee stops animating while the window is ordered out and resumes when it is visible again")
+    @Test("The marquee stops animating while the window is occluded and resumes when it is visible again")
     func suspendsWhileWindowHidden() {
         let view = Self.configuredView()
         let window = Self.attached(view)
         #expect(Self.isAnimating(view))
 
-        window.orderOut(nil)
-        Self.spin { !Self.isAnimating(view) }
+        window.setVisibleForTesting(false)
         #expect(!Self.isAnimating(view))
         #expect(view.window === window)
 
-        window.orderFrontRegardless()
-        Self.spin { Self.isAnimating(view) }
+        window.setVisibleForTesting(true)
         #expect(Self.isAnimating(view))
         window.close()
     }
