@@ -410,7 +410,9 @@ Kaset treats its own queue as the source of truth whenever one exists:
 - If YouTube advances to an unexpected track near the end of a song, Kaset
   replays the expected queue track instead of inheriting YouTube autoplay
 - At the end of a non-repeating queue, Kaset marks playback ended rather than
-  allowing autoplay to continue into unrelated tracks
+  allowing autoplay to continue into unrelated tracks. If more playlist pages are
+  still loading, playback continues with the first song to arrive, unless the user
+  has paused, replayed, sought or started something else in the meantime
 - In smart shuffle mode the queue may also contain ephemeral `.suggested`
   entries, which are stripped before persistence (see [Smart Shuffle](#smart-shuffle))
 
