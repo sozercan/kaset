@@ -138,8 +138,8 @@ struct PlaylistDetailView: View {
         PlaylistTrackSearch(
             source: PlaylistTrackFilter.Source(tracks: detail.tracks, fallbackArtist: detail.author?.name, fallbackAlbum: detail.isAlbum ? detail.title : nil),
             model: self.viewModel, query: self.$searchQuery,
-            header: { rows in
-                self.header(detail, rows: rows) { index in
+            header: { rows, ready in
+                self.header(detail, rows: rows, ready: ready) { index in
                     self.playAndLoadFullPlaylist(detail.tracks, startingAt: index, detail: detail)
                 }
                 .padding(.bottom, 28)
@@ -150,7 +150,7 @@ struct PlaylistDetailView: View {
         .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
     }
 
-    func header(_ detail: PlaylistDetail, rows: PlaylistRows = .all, play: @escaping (Int) -> Void) -> PlaylistDetailHeader {
+    func header(_ detail: PlaylistDetail, rows: PlaylistRows = .all, ready: Bool = true, play: @escaping (Int) -> Void) -> PlaylistDetailHeader {
         let firstPlayableIndex: Int? = switch rows {
         case .all: detail.tracks.firstIndex(where: \.isPlayable)
         case let .matches(indices): indices.firstIndex { detail.tracks[$0].isPlayable }
@@ -159,7 +159,7 @@ struct PlaylistDetailView: View {
             playlist: self.playlist,
             detail: detail,
             client: self.viewModel.client,
-            hasPlayableTracks: firstPlayableIndex != nil,
+            hasPlayableTracks: ready && firstPlayableIndex != nil,
             playableTracks: {
                 switch rows {
                 case .all: self.playableTracks(detail.tracks, detail: detail)

@@ -14,7 +14,7 @@ struct PlaylistTrackSearch<Header: View, Rows: View>: View {
     let source: PlaylistTrackFilter.Source
     let model: PlaylistDetailViewModel
     @Binding var query: String
-    @ViewBuilder let header: (PlaylistRows) -> Header
+    @ViewBuilder let header: (PlaylistRows, Bool) -> Header
     @ViewBuilder let rows: (PlaylistRows) -> Rows
 
     private struct Request: Equatable {
@@ -28,10 +28,21 @@ struct PlaylistTrackSearch<Header: View, Rows: View>: View {
     var body: some View {
         let text = self.query.trimmingCharacters(in: .whitespacesAndNewlines)
         let request = text.isEmpty ? nil : Request(query: text, source: self.source)
+        let ready = request == nil || self.result?.request == request
+        let appending = self.result?.request.query == text && (self.result?.request.source.tracks.count ?? 0) < self.source.tracks.count
+        let visible: PlaylistRows = request == nil ? .all : .matches(ready || appending ? self.result?.matches ?? [] : [])
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
-                self.header(self.headerRows(for: request))
-                if let request { self.results(for: request) } else { self.rows(.all) }
+                self.header(visible, ready)
+                if let request, ready, visible.matchCount == 0, !self.model.hasMore, !self.model.paginationInterrupted {
+                    ContentUnavailableView.search(text: request.query)
+                }
+                self.rows(visible).disabled(!ready)
+                if !ready {
+                    ProgressView().frame(maxWidth: .infinity)
+                } else if request != nil {
+                    self.footer
+                }
             }
             .padding(.vertical, 24)
             .detailScrollContentInset()
@@ -45,26 +56,6 @@ struct PlaylistTrackSearch<Header: View, Rows: View>: View {
             try? await Task.sleep(for: .milliseconds(350))
             guard !Task.isCancelled else { return }
             await self.model.loadSearchPages()
-        }
-    }
-
-    private func headerRows(for request: Request?) -> PlaylistRows {
-        guard let request else { return .all }
-        return .matches(self.result?.request == request ? self.result?.matches ?? [] : [])
-    }
-
-    @ViewBuilder private func results(for request: Request) -> some View {
-        let ready = self.result?.request == request
-        let appending = self.result?.request.query == request.query && (self.result?.request.source.tracks.count ?? 0) < self.source.tracks.count
-        if ready, self.result?.matches.isEmpty == true, !self.model.hasMore, !self.model.paginationInterrupted {
-            ContentUnavailableView.search(text: request.query)
-        }
-        self.rows(.matches(ready || appending ? self.result?.matches ?? [] : []))
-            .disabled(!ready)
-        if ready {
-            self.footer
-        } else {
-            ProgressView().frame(maxWidth: .infinity)
         }
     }
 
