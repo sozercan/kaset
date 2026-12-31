@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 struct FullScreenPlayerView: View {
@@ -13,6 +14,8 @@ struct FullScreenPlayerView: View {
     @Environment(\.usesLegacyMacOS15UI) private var usesLegacyMacOS15UI
     @Environment(\.deepColorTheme) private var theme
     @State private var sidePane: SidePane? = .lyrics
+    @State private var windowIdentity: ObjectIdentifier?
+    @State private var isWindowFullScreen = false
 
     var body: some View {
         GeometryReader { geometry in
@@ -37,6 +40,20 @@ struct FullScreenPlayerView: View {
             .overlay(alignment: .topLeading) { self.windowControls }
             .overlay(alignment: .topTrailing) { self.volumeControls.padding(Self.chromeInset) }
             .overlay(alignment: .bottomTrailing) { self.sidePaneToggles.padding(Self.chromeInset) }
+        }
+        .ignoresSafeArea(edges: self.isWindowFullScreen ? [.horizontal, .bottom] : .all)
+        .background {
+            WindowAccessor { window in
+                self.windowIdentity = ObjectIdentifier(window)
+                self.isWindowFullScreen = window.styleMask.contains(.fullScreen)
+            }
+        }
+        .onReceive(
+            NotificationCenter.default.publisher(for: NSWindow.didEnterFullScreenNotification)
+                .merge(with: NotificationCenter.default.publisher(for: NSWindow.didExitFullScreenNotification))
+        ) { notification in
+            guard let window = notification.object as? NSWindow, ObjectIdentifier(window) == self.windowIdentity else { return }
+            self.isWindowFullScreen = window.styleMask.contains(.fullScreen)
         }
         .environment(\.colorScheme, .dark)
         .animation(AppAnimation.standard, value: self.sidePane)
