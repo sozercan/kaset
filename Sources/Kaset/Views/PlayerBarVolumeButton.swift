@@ -16,15 +16,27 @@ struct PlayerBarVolumeButton: View {
                 value: volume.formatted(.percent.precision(.fractionLength(0)))
             ) {
                 HapticService.toggle()
+                if NSApp.currentEvent?.modifierFlags.contains(.option) == true {
+                    Task { await self.playerService.toggleMute() }
+                    return
+                }
                 withAnimation(AppAnimation.quick) {
                     presentation.wrappedValue.toggle()
                 }
             },
             size: self.miniPresentation == nil ? 15 : 13
         )
-        .playerBarVolumeOverlay(isPresented: presentation) {
+        .playerBarVolumeOverlay(isPresented: presentation, onScroll: self.scroll) {
             self.overlay
         }
+    }
+
+    private func scroll(_ delta: Double) {
+        let current = self.playerService.volume
+        let next = VolumeScroll.adjusted(current, by: delta)
+        guard next != current else { return }
+        if next == 0 { self.playerService.beginVolumeAdjustment() }
+        self.playerService.setVolumeImmediately(next)
     }
 
     private var overlay: some View {

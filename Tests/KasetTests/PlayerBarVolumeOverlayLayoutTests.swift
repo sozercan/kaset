@@ -5,6 +5,26 @@ import Testing
 @Suite("Player bar volume overlay layout", .tags(.model))
 @MainActor
 struct PlayerBarVolumeOverlayLayoutTests {
+    @Test("Volume scrolling ignores horizontal gestures and accounts for the natural scrolling preference")
+    func volumeScrolling() {
+        #expect(VolumeScroll.delta(x: 5, y: 1, precise: true, inverted: false) == nil)
+        #expect(VolumeScroll.delta(x: 0, y: 1, precise: false, inverted: false) == 0.05)
+        #expect(VolumeScroll.delta(x: 0, y: -1, precise: false, inverted: true) == 0.05)
+        #expect(VolumeScroll.delta(x: 0, y: -4, precise: true, inverted: false) == -0.01)
+        #expect(VolumeScroll.adjusted(Double(Float(0.05)), by: -0.05) == 0)
+        #expect(VolumeScroll.adjusted(0.98, by: 0.05) == 1)
+    }
+
+    @MainActor @Test("The video player restores its own volume after Option-click mute")
+    func videoMute() {
+        let player = YouTubePlayerService(playbackController: MockYouTubeWatchPlaybackController(), shouldPopOutOnNavigateAway: { true })
+        player.volume = 0.42
+        player.toggleMute()
+        #expect(player.volume == 0)
+        player.toggleMute()
+        #expect(player.volume == 0.42)
+    }
+
     private typealias Metrics = PlayerBarVolumeOverlayMetrics
 
     private let primaryVisibleFrame = NSRect(x: 0, y: 80, width: 1440, height: 795)

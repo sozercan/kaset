@@ -38,9 +38,16 @@ final class YouTubePlayerService {
     let playback: YouTubeVideoPlayback
     let options: YouTubeVideoOptions
 
+    private var volumeBeforeMute = 1.0
+
+    func toggleMute() {
+        self.volume = self.volume == 0 ? self.volumeBeforeMute : 0
+    }
+
     var volume: Double = 1 {
         didSet {
             if oldValue != self.volume {
+                if self.volume == 0, oldValue > 0 { self.volumeBeforeMute = oldValue }
                 self.controller.setVolume(self.volume)
             }
         }

@@ -4,14 +4,16 @@ import SwiftUI
 extension View {
     func playerBarVolumeOverlay(
         isPresented: Binding<Bool>,
+        onScroll: @escaping (Double) -> Void,
         @ViewBuilder overlay: @escaping () -> some View
     ) -> some View {
-        self.modifier(PlayerBarVolumeOverlayModifier(isPresented: isPresented, overlay: overlay))
+        self.modifier(PlayerBarVolumeOverlayModifier(isPresented: isPresented, onScroll: onScroll, overlay: overlay))
     }
 }
 
 private struct PlayerBarVolumeOverlayModifier<Overlay: View>: ViewModifier {
     @Binding var isPresented: Bool
+    let onScroll: (Double) -> Void
     let overlay: () -> Overlay
 
     @Environment(\.colorScheme) private var colorScheme
@@ -22,6 +24,7 @@ private struct PlayerBarVolumeOverlayModifier<Overlay: View>: ViewModifier {
         content.background {
             PlayerBarVolumeOverlayAnchor(
                 isPresented: self.$isPresented,
+                onScroll: self.onScroll,
                 overlay: AnyView(
                     self.overlay()
                         .environment(\.colorScheme, self.colorScheme)
@@ -36,6 +39,7 @@ private struct PlayerBarVolumeOverlayModifier<Overlay: View>: ViewModifier {
 
 private struct PlayerBarVolumeOverlayAnchor: NSViewRepresentable {
     @Binding var isPresented: Bool
+    let onScroll: (Double) -> Void
     let overlay: AnyView
 
     func makeNSView(context _: Context) -> VolumeOverlayAnchorView {
@@ -44,11 +48,13 @@ private struct PlayerBarVolumeOverlayAnchor: NSViewRepresentable {
 
     func updateNSView(_ view: VolumeOverlayAnchorView, context _: Context) {
         view.onDismiss = { self.isPresented = false }
+        view.onScroll = self.onScroll
         view.present(self.isPresented ? self.overlay : nil)
     }
 
     static func dismantleNSView(_ view: VolumeOverlayAnchorView, coordinator _: ()) {
         view.onDismiss = nil
+        view.onScroll = nil
         view.present(nil)
     }
 }
@@ -60,6 +66,11 @@ private final class VolumeOverlayAnchorView: NSView {
     private var observers: [NSObjectProtocol] = []
 
     var onDismiss: (() -> Void)?
+    var onScroll: ((Double) -> Void)? {
+        didSet { self.updateScrollMonitor() }
+    }
+
+    private var scrollMonitor: Any?
     private var panel: NSPanel?
     private var hostingView: FirstMouseHostingView?
     private var mouseMonitor: Any?
@@ -72,7 +83,25 @@ private final class VolumeOverlayAnchorView: NSView {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        self.updateScrollMonitor()
         self.reposition()
+    }
+
+    private func updateScrollMonitor() {
+        guard self.window != nil, self.onScroll != nil else {
+            self.scrollMonitor.map(NSEvent.removeMonitor)
+            self.scrollMonitor = nil
+            return
+        }
+        guard self.scrollMonitor == nil else { return }
+        self.scrollMonitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
+            guard let self, let window = self.window, event.window === window, window.attachedSheet == nil,
+                  !self.isHiddenOrHasHiddenAncestor, self.visibleRect.contains(self.convert(event.locationInWindow, from: nil)),
+                  let delta = VolumeScroll.delta(for: event)
+            else { return event }
+            self.onScroll?(delta)
+            return nil
+        }
     }
 
     func present(_ overlay: AnyView?) {

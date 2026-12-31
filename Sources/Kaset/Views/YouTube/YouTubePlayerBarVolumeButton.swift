@@ -22,7 +22,7 @@ struct YouTubePlayerBarVolumeButton: View {
                     .contentTransition(.symbolEffect(.replace))
             }
         )
-        .playerBarVolumeOverlay(isPresented: self.$showsOverlay) {
+        .playerBarVolumeOverlay(isPresented: self.$showsOverlay, onScroll: self.scroll) {
             self.overlay
         }
         .onChange(of: self.showsOverlay) { _, presented in
@@ -98,8 +98,17 @@ struct YouTubePlayerBarVolumeButton: View {
         self.isAdjustingVolume ? self.volumeValue : self.youtubePlayer.volume
     }
 
+    private func scroll(_ delta: Double) {
+        guard !self.isAdjustingVolume else { return }
+        self.youtubePlayer.volume = VolumeScroll.adjusted(self.youtubePlayer.volume, by: delta)
+    }
+
     private func toggleOverlay() {
         HapticService.toggle()
+        if NSApp.currentEvent?.modifierFlags.contains(.option) == true {
+            self.youtubePlayer.toggleMute()
+            return
+        }
         let isPresented = !self.showsOverlay
         withAnimation(AppAnimation.quick) {
             self.showsOverlay = isPresented
