@@ -12,7 +12,7 @@ final class SettingsManager {
         case scrobblePercentThreshold, scrobbleMinSeconds, mediaControlStyle, playbackAudioQuality
         case syncedLyricsEnabled, romanizationEnabled, contentLanguage, keepMiniPlayerOnTop, keepYouTubeVideoOnTop
         case smartShuffleEnabled, smartShuffleSuggestEveryN, smartShuffleBurst, smartShuffleSuggestionsAhead
-        case ambientBackdropEnabled, ambientBackdropStyle, popOutVideoOnNavigateAway, autoAdvanceShorts
+        case ambientBackdropEnabled, ambientBackdropStyle, popOutVideoOnNavigateAway, autoAdvanceShorts, hideYouTubeShorts
         case showYouTubeControlsOnVideo, swipeToGoBackEnabled, hiddenPlayerBarControls, hiddenYouTubePlayerBarControls
         case deepColorMatchEnabled, matchesHomeBackground, animatesBackground, backgroundStyle, progressiveBlurEnabled
         case useLegacyMacOS15UI, transitionStyle, crossfadeSeconds
@@ -177,6 +177,10 @@ final class SettingsManager {
         didSet { self.save(self.autoAdvanceShorts, .autoAdvanceShorts) }
     }
 
+    var hideYouTubeShorts: Bool {
+        didSet { self.save(self.hideYouTubeShorts, .hideYouTubeShorts) }
+    }
+
     var swipeToGoBackEnabled: Bool {
         didSet { self.save(self.swipeToGoBackEnabled, .swipeToGoBackEnabled) }
     }
@@ -211,8 +215,7 @@ final class SettingsManager {
         self.applyLocalization = applyLocalization ?? load.applyLocalization
         self.appearance = load.raw(.appearance, .system)
         let experience = load.raw(.appExperience, AppExperience.both)
-        self.appExperience = experience
-        self.appSource = load.source(for: experience)
+        (self.appExperience, self.appSource) = (experience, load.source(for: experience))
         self.contentLanguage = load.raw(.contentLanguage, .system)
         self.defaultLaunchPage = load.raw(.defaultLaunchPage, .home)
         self.mediaControlStyle = load.raw(.mediaControlStyle, .nextPreviousTrack)
@@ -234,6 +237,7 @@ final class SettingsManager {
         self.smartShuffleSuggestionsAhead = load.clamped(.smartShuffleSuggestionsAhead, 20, Self.smartShuffleSuggestionsAheadRange)
         self.popOutVideoOnNavigateAway = load.value(.popOutVideoOnNavigateAway, true)
         self.autoAdvanceShorts = load.value(.autoAdvanceShorts, true)
+        self.hideYouTubeShorts = load.value(.hideYouTubeShorts, false)
         self.showYouTubeControlsOnVideo = load.value(.showYouTubeControlsOnVideo, false)
         self.swipeToGoBackEnabled = load.value(.swipeToGoBackEnabled, true)
         self.hiddenPlayerBarControls = load.set(.hiddenPlayerBarControls)

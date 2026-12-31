@@ -13,6 +13,10 @@ struct AccountSelection {
     private var snapshot = Snapshot.unresolved
     private var scopes: AccountScopes
 
+    var ownerAliasID: String? {
+        self.scopes.lastEmailAliasID
+    }
+
     init(defaults: UserDefaults?) {
         self.scopes = AccountScopes(defaults: defaults)
     }

@@ -13,7 +13,7 @@ struct YouTubePlayerBarVolumeButton: View {
         PlayerBarIconButton(
             action: self.toggleOverlay,
             accessibilityLabel: String(localized: "Volume"),
-            accessibilityValue: "\(Int(self.displayedVolume * 100))%",
+            accessibilityValue: "\(Int((self.displayedVolume * 100).rounded()))%",
             icon: {
                 Image(systemName: self.volumeIcon)
                     .font(.system(size: 15, weight: .regular))

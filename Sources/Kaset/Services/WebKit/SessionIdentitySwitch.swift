@@ -33,7 +33,7 @@ final class SessionIdentitySwitch: NSObject, WKNavigationDelegate {
 
     private var continuation: CheckedContinuation<Void, Error>?
 
-    static func perform(to signinURL: URL, expectedBrandId: String?, configuration: WKWebViewConfiguration) async throws {
+    static func perform(to signinURL: URL, expectedBrandId: String?, confirmation: PrimaryAccountConfirmation?, configuration: WKWebViewConfiguration) async throws {
         guard AccountsListParser.isAllowedSigninURL(signinURL) else {
             throw SessionSwitchError.navigationFailed(underlying: "Refusing non-YouTube signin URL")
         }
@@ -47,8 +47,12 @@ final class SessionIdentitySwitch: NSObject, WKNavigationDelegate {
             webView.stopLoading()
         }
         try await driver.load(signinURL, in: webView)
+        try Task.checkCancellation()
         if Self.requiresConfirmation(webView.url) {
-            try await Self.confirmInteractively(in: webView, expectedBrandId: expectedBrandId)
+            guard let confirmation, expectedBrandId == nil else { throw SessionSwitchError.identityNotApplied(expectedBrandId: expectedBrandId) }
+            try await Self.confirmInteractively(in: webView)
+            try await confirmation.verify()
+            return
         }
         for attempt in 0 ..< 5 {
             let dataSyncId = try? await webView.evaluateJavaScript(Self.dataSyncIdScript) as? String
@@ -63,16 +67,16 @@ final class SessionIdentitySwitch: NSObject, WKNavigationDelegate {
     }
 
     static func requiresConfirmation(_ url: URL?) -> Bool {
-        guard let host = url?.host?.lowercased() else { return false }
-        return host == "accounts.google.com" || host.hasSuffix(".accounts.google.com")
+        url?.scheme?.lowercased() == "https" && url?.host?.lowercased() == "accounts.google.com"
     }
 
     static func hasYouTubeIdentity(_ url: URL?, dataSyncId: String?) -> Bool {
-        guard let host = url?.host?.lowercased(), host == "youtube.com" || host.hasSuffix(".youtube.com") else { return false }
-        return dataSyncId?.contains("||") == true
+        guard url?.scheme?.lowercased() == "https", let host = url?.host?.lowercased(),
+              host == "youtube.com" || host.hasSuffix(".youtube.com"), let dataSyncId else { return false }
+        return Self.dataSyncId(dataSyncId, matches: nil)
     }
 
-    private static func confirmInteractively(in webView: WKWebView, expectedBrandId: String?) async throws {
+    private static func confirmInteractively(in webView: WKWebView) async throws {
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 520, height: 720),
             styleMask: [.titled, .closable, .resizable],
@@ -92,9 +96,10 @@ final class SessionIdentitySwitch: NSObject, WKNavigationDelegate {
         let deadline = ContinuousClock.now + .seconds(300)
         while ContinuousClock.now < deadline {
             try Task.checkCancellation()
-            guard window.isVisible else { throw SessionSwitchError.identityNotApplied(expectedBrandId: expectedBrandId) }
+            guard window.isVisible else { throw CancellationError() }
             if !webView.isLoading {
                 let dataSyncId = try? await webView.evaluateJavaScript(Self.dataSyncIdScript) as? String
+                guard window.isVisible else { throw CancellationError() }
                 if Self.hasYouTubeIdentity(webView.url, dataSyncId: dataSyncId) {
                     return
                 }

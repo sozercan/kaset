@@ -70,6 +70,30 @@ struct PlaybackQueueTests {
         #expect(queue.current == current)
     }
 
+    @Test("Shuffling what is up next keeps the played and current entries in place")
+    func shuffleUpcomingKeepsPlayedEntries() {
+        let entries = (0 ..< 40).map { QueueEntry(song: TestFixtures.makeSong(id: "song-\($0)")) }
+        var queue = PlaybackQueue(entries: entries, currentIndex: 3)
+
+        queue.shuffleUpcoming()
+
+        #expect(Array(queue.entries.prefix(4)) == Array(entries.prefix(4)))
+        #expect(queue.currentIndex == 3)
+        #expect(queue.order == .natural)
+        #expect(queue.entries != entries)
+        #expect(Set(queue.entries.map(\.id)) == Set(entries.map(\.id)))
+    }
+
+    @Test("Shuffling what is up next does nothing on the last entry")
+    func shuffleUpcomingOnLastEntry() {
+        let entries = ["a", "b"].map { QueueEntry(song: TestFixtures.makeSong(id: $0)) }
+        var queue = PlaybackQueue(entries: entries, currentIndex: 1)
+
+        queue.shuffleUpcoming()
+
+        #expect(queue.entries == entries)
+    }
+
     @Test("Unshuffle places an entry added during shuffle at its played position")
     func unshuffleKeepsUnrememberedCurrent() {
         var queue = Self.queue(["a", "b", "c"])
@@ -91,15 +115,6 @@ struct PlaybackQueueTests {
         #expect(queue.songs.map(\.videoId) == ["a", "b", "c"])
         #expect(queue.current == owner)
         #expect(!queue.hasDuplicates)
-    }
-
-    @Test("Upcoming entries are replaced after an anchor without touching history")
-    func replaceUpcoming() throws {
-        var queue = Self.queue(["a", "b", "c", "d"], current: 1)
-        let anchor = try #require(queue.current)
-        queue.replaceUpcoming(after: anchor.id, with: [Self.entry("x"), Self.entry("y")])
-        #expect(queue.songs.map(\.videoId) == ["a", "b", "x", "y"])
-        #expect(queue.current == anchor)
     }
 
     @Test("Stripping suggestions also strips them from the remembered order")

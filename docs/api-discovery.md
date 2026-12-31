@@ -723,7 +723,7 @@ let body: [String: Any] = [
 - Upstream `ytmusicapi` documents that watch queues can distinguish `LIKE` from
   “not liked,” but cannot distinguish `INDIFFERENT` from `DISLIKE` when only the
   menu toggle is available.
-- `SongMetadataParser.parseLikeStatus` (used by `RadioQueueParser` and `getSong`)
+- `SongMetadataParser.parseLikeStatus` (used by `SongMetadataParser.queue` and `getSong`)
   accepts an explicit row-local `likeStatus` first. Otherwise it inverts the
   rating toggle in `menu.items`, like ytmusicapi: the active endpoint
   (`defaultServiceEndpoint`, or `toggledServiceEndpoint` when `isToggled` is
@@ -1291,7 +1291,7 @@ All parsers are located in `Sources/Kaset/Services/API/Parsers/`. Each parser is
 | `PodcastParser` | `PodcastParser.swift` | Podcast browse response | `[PodcastSection]`, `PodcastShowDetail` | `FEmusic_podcasts`, `MPSPP{id}` |
 | `AccountsListParser` | `AccountsListParser.swift` | Accounts list response | `AccountsListResponse` with `[UserAccount]` | `account/accounts_list` |
 | `SongMetadataParser` | `SongMetadataParser.swift` | Next endpoint response | `Song` with full metadata | `next` endpoint |
-| `RadioQueueParser` | `RadioQueueParser.swift` | Next endpoint response | `RadioQueueResult` with songs + continuation | Radio/mix playback |
+| `SongMetadataParser.queue` | `SongMetadataParser.swift` | Next endpoint response | `RadioQueueResult` with songs + continuation | Radio/mix playback |
 | `ParsingHelpers` | `ParsingHelpers.swift` | Various | Utility functions (stable IDs, text extraction) | All parsers |
 
 ### Parser Patterns
@@ -1701,7 +1701,7 @@ chips. Recognized labels included All, Popular, Discover, Deep cuts, and Party.
 Following the issued Popular command returned HTTP 200 and 24 queue entries.
 That response did not repeat the full filter bar.
 
-[RadioQueueResult](../Sources/Kaset/Services/API/Parsers/RadioQueueParser.swift)
+[RadioQueueResult](../Sources/Kaset/Models/RadioQueueResult.swift)
 stores songs and a continuation, but no filter commands. The commands carry
 server-issued playlist IDs and params. API Explorer retains the seed's audio
 and persistent-panel flags when following them.
@@ -2227,7 +2227,7 @@ swift run api-explorer browse FEmusic_history
 swift run api-explorer browse FEmusic_liked_albums
 ```
 
-Debug builds export auth cookies for the API explorer to `~/Library/Application Support/Kaset/cookies.dat`.
+Packaged debug builds export auth cookies for the API explorer to `~/Library/Containers/com.sertacozercan.Kaset.debug/Data/Library/Application Support/Kaset/cookies.dat`. Unpackaged debug builds use `~/Library/Application Support/Kaset/cookies.dat`.
 
 ### Brand Account Support
 
@@ -2382,7 +2382,7 @@ if song.musicVideoType?.hasVideoContent == true {
 
 Regular YouTube quality selection is implemented in
 [YouTubePlayerBar](../Sources/Kaset/Views/YouTube/YouTubePlayerBar.swift) and
-[YouTubeWatchWebView](../Sources/Kaset/Views/YouTube/YouTubeWatchWebView+Scripts.swift).
+[YouTubeWatchCommandScripts](../Sources/Kaset/Views/YouTube/YouTubeWatchCommandScripts.swift).
 The picker reads the WebView player's available quality levels and requests
 the chosen level through `setPlaybackQualityRange`, with a
 `setPlaybackQuality` fallback. A Music video resolution picker is not implemented.

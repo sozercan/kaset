@@ -24,6 +24,7 @@ struct SessionIdentitySwitchTests {
             "https://music.youtube.com/",
             "https://accounts.google.com.example.com/signin",
             "https://evilaccounts.google.com/signin",
+            "http://accounts.google.com/signin",
         ]
     )
     func otherHostsDoNotRequireConfirmation(_ address: String) {
@@ -39,9 +40,35 @@ struct SessionIdentitySwitchTests {
     func youTubeIdentityDetected() {
         let youtube = URL(string: "https://www.youtube.com/")
         #expect(SessionIdentitySwitch.hasYouTubeIdentity(youtube, dataSyncId: "mock-user||"))
-        #expect(SessionIdentitySwitch.hasYouTubeIdentity(youtube, dataSyncId: "mock-brand||mock-user"))
+        #expect(!SessionIdentitySwitch.hasYouTubeIdentity(youtube, dataSyncId: "mock-brand||mock-user"))
+        #expect(!SessionIdentitySwitch.hasYouTubeIdentity(youtube, dataSyncId: "||"))
         #expect(!SessionIdentitySwitch.hasYouTubeIdentity(youtube, dataSyncId: ""))
         #expect(!SessionIdentitySwitch.hasYouTubeIdentity(youtube, dataSyncId: nil))
         #expect(!SessionIdentitySwitch.hasYouTubeIdentity(URL(string: "https://accounts.google.com/"), dataSyncId: "mock-user||"))
+    }
+
+    @Test("Interactive confirmation checks the selected primary owner")
+    func verifyOwner() async throws {
+        let client = MockYTMusicClient()
+        let owner = AccountScopes.emailAliasID("owner@example.test")
+        let confirmation = try #require(PrimaryAccountConfirmation(owner: owner, client: client, allowGuest: false))
+        let primary = MockUserAccountData.primaryAccount
+        client.accountsListResponse = AccountsListResponse(googleEmail: "another@example.test", accounts: [primary])
+        await #expect(throws: SessionSwitchError.self) { try await confirmation.verify() }
+        client.accountsListResponse = AccountsListResponse(googleEmail: "owner@example.test", accounts: [primary])
+        try await confirmation.verify()
+    }
+
+    @Test("Restoration and recovery cannot open interactive confirmation")
+    func backgroundNavigation() async throws {
+        let webKit = MockWebKitManager()
+        let navigator = SessionNavigator(webKitManager: webKit)
+        let url = try #require(URL(string: "https://www.youtube.com/signin"))
+        let primary = UserAccount.from(name: "Test", handle: nil, brandId: nil, thumbnailURL: nil, isSelected: false, signinURL: url)
+        let confirmation = try #require(PrimaryAccountConfirmation(owner: "mock-owner", client: MockYTMusicClient(), allowGuest: false))
+        try await navigator.navigate(to: url, brandId: nil)
+        try await navigator.switchIdentity(to: primary, confirmation: confirmation)
+        #expect(await navigator.attempt(primary))
+        #expect(webKit.confirmationAllowed == [false, true, false])
     }
 }

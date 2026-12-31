@@ -78,7 +78,7 @@ struct YouTubeWatchView: View {
         .overlay {
             YouTubeAskFloatingOverlay(
                 viewModel: self.viewModel.ask,
-                playerOffsetMilliseconds: self.askPlayerOffsetMilliseconds
+                playerOffsetMilliseconds: { self.askPlayerOffsetMilliseconds }
             )
         }
         .youtubeAskAccessibilityAnnouncements(viewModel: self.viewModel.ask)

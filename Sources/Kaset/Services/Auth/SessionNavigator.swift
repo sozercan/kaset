@@ -1,6 +1,30 @@
 import Foundation
 
 @MainActor
+struct PrimaryAccountConfirmation {
+    private let owner: String
+    private let client: any YTMusicClientProtocol
+    private let allowGuest: Bool
+
+    init?(owner: String?, client: any YTMusicClientProtocol, allowGuest: Bool) {
+        guard let owner else { return nil }
+        self.owner = owner
+        self.client = client
+        self.allowGuest = allowGuest
+    }
+
+    func verify() async throws {
+        try Task.checkCancellation()
+        self.client.resetSessionStateForAccountSwitch()
+        let response = try await self.client.fetchAccountsList(allowGuestMode: self.allowGuest)
+        try Task.checkCancellation()
+        guard response.selectedAccount?.isPrimary == true, AccountScopes.emailAliasID(response.googleEmail) == self.owner else {
+            throw SessionSwitchError.identityNotApplied(expectedBrandId: nil)
+        }
+    }
+}
+
+@MainActor
 final class SessionNavigator {
     private let webKitManager: (any WebKitManagerProtocol)?
     private var navigation: Task<Void, any Error>?
@@ -13,7 +37,7 @@ final class SessionNavigator {
         self.webKitManager != nil && !UITestConfig.isUITestMode
     }
 
-    func navigate(to signinURL: URL, brandId: String?) async throws {
+    func navigate(to signinURL: URL, brandId: String?, confirmation: PrimaryAccountConfirmation? = nil) async throws {
         guard let webKitManager else { return }
         try Task.checkCancellation()
         let previous = self.navigation
@@ -21,7 +45,7 @@ final class SessionNavigator {
         let task = Task {
             _ = await previous?.result
             try Task.checkCancellation()
-            try await webKitManager.switchSessionIdentity(to: signinURL, expectedBrandId: brandId)
+            try await webKitManager.switchSessionIdentity(to: signinURL, expectedBrandId: brandId, confirmation: confirmation)
         }
         self.navigation = task
         defer {
@@ -32,7 +56,7 @@ final class SessionNavigator {
         try await withTaskCancellationHandler { try await task.value } onCancel: { task.cancel() }
     }
 
-    func switchIdentity(to account: UserAccount) async throws {
+    func switchIdentity(to account: UserAccount, confirmation: PrimaryAccountConfirmation? = nil) async throws {
         if UITestConfig.isUITestMode, UITestConfig.environmentValue(for: UITestConfig.mockAccountSwitchFailKey) == "true" {
             throw YTMusicError.apiError(message: "Mock account switch failure", code: nil)
         }
@@ -40,7 +64,7 @@ final class SessionNavigator {
         guard let signinURL = account.signinURL else {
             throw SessionSwitchError.identityNotApplied(expectedBrandId: account.brandId)
         }
-        try await self.navigate(to: signinURL, brandId: account.brandId)
+        try await self.navigate(to: signinURL, brandId: account.brandId, confirmation: account.isPrimary ? confirmation : nil)
     }
 
     func attempt(_ account: UserAccount) async -> Bool {

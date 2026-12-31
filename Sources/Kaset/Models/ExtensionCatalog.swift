@@ -19,9 +19,9 @@ enum ExtensionCatalog {
     static let uBlockOriginLiteID = "ublock-origin-lite"
     static let sponsorBlockID = "sponsorblock"
 
-    static let entries = [
+    static var entries: [ExtensionCatalogEntry] { [
         ExtensionCatalogEntry(
-            id: Self.uBlockOriginLiteID,
+            id: uBlockOriginLiteID,
             name: "uBlock Origin Lite",
             summary: String(localized: "Blocks ads and trackers."),
             repository: "uBlockOrigin/uBOL-home",
@@ -30,7 +30,7 @@ enum ExtensionCatalog {
             appStoreID: "6745342698"
         ),
         ExtensionCatalogEntry(
-            id: Self.sponsorBlockID,
+            id: sponsorBlockID,
             name: "SponsorBlock",
             summary: String(localized: "Skips sponsored segments in YouTube videos."),
             repository: "ajayyy/SponsorBlock",
@@ -38,7 +38,7 @@ enum ExtensionCatalog {
             appStore: AppStoreExtensionSource(appBundleID: "app.ajay.sponsor.macos", extensionBundleID: "app.ajay.sponsor.macos.extension"),
             appStoreID: "1573461917"
         ),
-    ]
+    ] }
 
     static func entry(id: String) -> ExtensionCatalogEntry? {
         self.entries.first { $0.id == id }

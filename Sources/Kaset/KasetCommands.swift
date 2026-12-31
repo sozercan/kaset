@@ -122,9 +122,9 @@ struct KasetCommands: Commands {
 
     private var repeatTitle: String {
         switch self.player.repeatMode {
-        case .off: "Repeat All"
-        case .all: "Repeat One"
-        case .one: "Repeat Off"
+        case .off: String(localized: "Repeat All")
+        case .all: String(localized: "Repeat One")
+        case .one: String(localized: "Repeat Off")
         }
     }
 

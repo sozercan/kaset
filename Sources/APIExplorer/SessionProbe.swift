@@ -59,7 +59,7 @@ enum SessionProbe {
         guard let url = URL(string: page ?? settings.target.origin + "/") else { return print("❌ Invalid URL: [redacted]") }
         guard Self.isPageURL(url) else { return print("❌ ytcfg probe URL must be an HTTPS YouTube page (music.youtube.com or www.youtube.com).") }
         print("🔬 ytcfg identity probe\n=======================\n\nGET \(Self.redacted(url))")
-        settings.brand.map { print("(brand override active: X-Goog-PageId / onBehalfOfUser = \($0))") }
+        settings.brand.map { print("(comparing the page identity with brand \($0); the page request itself uses the cookie session)") }
         print("")
         let cookies = settings.credentials?.cookies ?? []
         if cookies.isEmpty {

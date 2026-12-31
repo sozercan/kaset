@@ -65,14 +65,15 @@ final class YTMusicTransport {
         self.cache = cache
     }
 
-    func request(
+    func request<Value: Sendable>(
         _ endpoint: String,
         _ body: JSON,
         ttl: TimeInterval? = nil,
         bypassCache: Bool = false,
         requiresAuth: Bool = false,
-        allowGuest: Bool = false
-    ) async throws -> JSON {
+        allowGuest: Bool = false,
+        parse: (JSON) -> Value = \JSON.self
+    ) async throws -> Value {
         let requestedAt = ContinuousClock.now
         let required = requiresAuth || Self.requiresAuth(endpoint, body)
         let credentials = try await self.credentials(required: required, allowGuest: allowGuest)
@@ -80,16 +81,18 @@ final class YTMusicTransport {
         fullBody["context"] = self.context(authenticated: credentials.identity != nil)
         let scope = self.cacheScope(authenticated: credentials.identity != nil)
         let key = ttl.flatMap { _ in APICache.key(endpoint: endpoint, body: .object(fullBody), scope: scope) }
-        if let key, !bypassCache, let cached = self.cache.get(key, as: JSON.self) {
+            .map { Value.self == JSON.self ? $0 : "\($0):\(String(reflecting: Value.self))" }
+        if let key, !bypassCache, let cached = self.cache.get(key, as: Value.self) {
             return cached
         }
         let json = try await RetryPolicy.default.execute {
             try await self.perform(endpoint, body: .object(fullBody), credentials: credentials)
         }
+        let value = parse(json)
         if let key, let ttl {
-            self.cache.set(key, json, ttl: ttl, requestedAt: requestedAt)
+            self.cache.set(key, value, ttl: ttl, requestedAt: requestedAt)
         }
-        return json
+        return value
     }
 
     var playbackAccount: PlaybackAccount? {
@@ -238,6 +241,8 @@ final class YTMusicTransport {
     private func decode(_ result: Result<Response, any Error>, identity: UInt64?, expiresSession: Bool) throws -> JSON {
         switch result {
         case let .failure(error as URLError) where error.code == .cancelled:
+            throw CancellationError()
+        case .failure(is CancellationError):
             throw CancellationError()
         case let .failure(error):
             throw YTMusicError.networkError(underlying: error)

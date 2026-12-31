@@ -135,16 +135,9 @@ struct PlaylistDetailView: View {
     private func contentView(_ detail: PlaylistDetail) -> some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
-                PlaylistDetailHeader(
-                    playlist: self.playlist,
-                    detail: detail,
-                    client: self.viewModel.client,
-                    playableTracks: self.playableTracks(detail.tracks, detail: detail),
-                    onPlay: {
-                        self.playAndLoadFullPlaylist(detail.tracks, startingAt: detail.tracks.firstIndex(where: \.isPlayable) ?? 0, detail: detail)
-                    },
-                    onRefine: { self.showRefineSheet = true }
-                )
+                self.header(detail) { index in
+                    self.playAndLoadFullPlaylist(detail.tracks, startingAt: index, detail: detail)
+                }
                 .padding(.bottom, 28)
                 self.trackRows(detail)
             }
@@ -156,12 +149,33 @@ struct PlaylistDetailView: View {
         .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
     }
 
+    func header(_ detail: PlaylistDetail, play: @escaping (Int) -> Void) -> PlaylistDetailHeader {
+        let firstPlayableIndex = detail.tracks.firstIndex(where: \.isPlayable)
+        return PlaylistDetailHeader(
+            playlist: self.playlist,
+            detail: detail,
+            client: self.viewModel.client,
+            hasPlayableTracks: firstPlayableIndex != nil,
+            playableTracks: { self.playableTracks(detail.tracks, detail: detail) },
+            onPlay: {
+                guard let firstPlayableIndex else { return }
+                play(firstPlayableIndex)
+            },
+            onShuffle: {
+                PlaylistPlaybackActions.shuffleLoadedPlaylist(self.viewModel, playerService: self.playerService) {
+                    self.playableTracks($0.tracks, detail: $0)
+                }
+            },
+            onRefine: { self.showRefineSheet = true }
+        )
+    }
+
     @ViewBuilder
     private func trackRows(_ detail: PlaylistDetail) -> some View {
         let albumArtists = TrackArtistSubtitle.cleaned(detail.author).flatMap { detail.isAlbum && $0.hasNavigableId ? [$0.name] : nil } ?? []
         let author = TrackArtistSubtitle.cleaned(detail.author)
         let canRemove = !self.viewModel.isRemovingTrack && detail.canDelete && !detail.isAlbum && !detail.isUploadedSongs
-        ForEach(Array(detail.tracks.enumerated()), id: \.offset) { index, track in
+        ForEach(detail.tracks.enumerated(), id: \.offset) { index, track in
             let artists = TrackArtistSubtitle.unique(track.artists)
             let fallbackName = TrackArtistSubtitle.cleanedName(detail.author?.name)
             let names = artists.isEmpty ? [fallbackName].compactMap(\.self) : artists.map(\.name)

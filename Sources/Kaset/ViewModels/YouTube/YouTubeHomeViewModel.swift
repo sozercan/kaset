@@ -82,6 +82,7 @@ final class YouTubeHomeViewModel {
             while !loaded, self.hasMoreTopicRails, !Task.isCancelled {
                 loaded = await self.loadTopicBatch(preservingFailures: true)
             }
+            guard !Task.isCancelled else { return }
             self.isLoadingTopicRails = false
         }
     }
@@ -91,6 +92,7 @@ final class YouTubeHomeViewModel {
         self.loadingState = .loadingMore
         await self.own(\.pageTask) {
             await self.loadGridPages(from: token)
+            guard !Task.isCancelled else { return }
             self.loadingState = .loaded
         }
     }
@@ -190,8 +192,7 @@ final class YouTubeHomeViewModel {
             self.loadingState = .loaded
         }
         await self.loadInitialRails(bundle, forceRefresh: forceRefresh)
-        guard !Task.isCancelled else { return }
-        if self.allVideos.isEmpty, bundle.shelves.isEmpty {
+        if self.allVideos.isEmpty, bundle.shelves.isEmpty, !Task.isCancelled {
             await self.fillEmptyHome()
         }
         guard !Task.isCancelled else { return }
@@ -215,8 +216,9 @@ final class YouTubeHomeViewModel {
         }
         guard self.sections.isEmpty, !Task.isCancelled else { return }
         DiagnosticsLogger.api.info("YouTube home returned empty recommendations; loading public guest fallback rails")
-        self.allSections = await YouTubeHomeRails.guestFallback(self.client)
-        self.next = nil
+        let fallback = await YouTubeHomeRails.guestFallback(self.client)
+        guard !Task.isCancelled else { return }
+        (self.allSections, self.next) = (fallback, nil)
     }
 
     private func loadTopicBatch(preservingFailures: Bool) async -> Bool {
@@ -246,7 +248,7 @@ final class YouTubeHomeViewModel {
                 token = next
             }
         } catch {
-            guard !(error is CancellationError) else { return }
+            guard !Task.isCancelled, !(error is CancellationError) else { return }
             DiagnosticsLogger.api.error("Failed to load more YouTube home feed: \(error.localizedDescription)")
             self.next = nil
         }

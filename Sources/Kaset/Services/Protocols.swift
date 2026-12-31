@@ -18,7 +18,7 @@ protocol WebKitManagerProtocol: AnyObject {
 
     func cancelLogin() async -> Bool
 
-    func switchSessionIdentity(to signinURL: URL, expectedBrandId: String?) async throws
+    func switchSessionIdentity(to signinURL: URL, expectedBrandId: String?, confirmation: PrimaryAccountConfirmation?) async throws
 }
 
 @MainActor

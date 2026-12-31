@@ -4,7 +4,7 @@ struct YouTubeAskFloatingOverlay: View {
     private static let bottomPadding: CGFloat = 16
 
     let viewModel: YouTubeAskViewModel
-    let playerOffsetMilliseconds: Int64
+    let playerOffsetMilliseconds: () -> Int64
 
     var body: some View {
         if self.viewModel.isAvailable, self.viewModel.isExpanded {

@@ -131,6 +131,7 @@ final class YouTubeVideoOptions {
             HapticService.toggle()
         } catch {
             self.logger.error("Failed to edit Watch Later: \(error.localizedDescription)")
+            guard self.videoId == videoId else { return }
             self.isInWatchLater = !saved
         }
     }
@@ -144,6 +145,7 @@ final class YouTubeVideoOptions {
             HapticService.toggle()
         } catch {
             self.logger.error("Failed to rate video: \(error.localizedDescription)")
+            guard self.videoId == videoId else { return }
             self.rating = previous
         }
     }

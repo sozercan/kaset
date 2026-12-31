@@ -82,7 +82,7 @@ enum Romanizer {
     }
 
     private static func hangulToLatin(_ text: String) -> String {
-        text.unicodeScalars.map { scalar in
+        text.precomposedStringWithCanonicalMapping.unicodeScalars.map { scalar in
             guard (0xAC00 ... 0xD7A3).contains(scalar.value) else { return String(scalar) }
             let index = Int(scalar.value - 0xAC00)
             return self.hangulInitials[index / 588] + self.hangulMedials[index % 588 / 28] + self.hangulFinals[index % 28]

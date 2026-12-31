@@ -7,8 +7,52 @@ import Testing
 struct LastFMServiceTests {
     private let store = KeychainCredentialStore(servicePrefix: "test.lastfm.\(UUID().uuidString)")
 
-    private func makeService() -> LastFMService {
-        LastFMService(credentialStore: self.store, workerBaseURL: URL(string: "https://test.workers.dev"))
+    private func makeService(session: URLSession = .shared) -> LastFMService {
+        LastFMService(credentialStore: self.store, workerBaseURL: URL(string: "https://test.workers.dev"), session: session)
+    }
+
+    private func nowPlayingErrors(codes: [String]) async throws -> [ScrobbleError?] {
+        let session = MockURLProtocol.makeMockSession()
+        defer { MockURLProtocol.reset(session: session) }
+        try self.store.set("mock-token", for: .lastFMSessionKey)
+        try self.store.set("testuser", for: .lastFMUsername)
+        defer {
+            self.store.remove(.lastFMSessionKey)
+            self.store.remove(.lastFMUsername)
+        }
+        let service = self.makeService(session: session)
+        service.restoreSession()
+        var errors: [ScrobbleError?] = []
+        for code in codes {
+            MockURLProtocol.setRequestHandler(for: session) { request in
+                let url = try #require(request.url)
+                let response = try #require(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil))
+                return (response, Data("{\"error\": \(code), \"message\": \"Rejected\"}".utf8))
+            }
+            await errors.append(#expect(throws: ScrobbleError.self) {
+                try await service.updateNowPlaying(ScrobbleTrack(title: "Song", artist: "Artist"))
+            })
+        }
+        return errors
+    }
+
+    @Test("Maps known Last.fm error codes")
+    func knownErrorCodes() async throws {
+        let errors = try await self.nowPlayingErrors(codes: ["4", "9", "11", "16", "17", "29"])
+        #expect(errors == [
+            .sessionExpired, .invalidCredentials, .serviceUnavailable, .serviceUnavailable, .serviceUnavailable, .rateLimited,
+        ])
+    }
+
+    @Test("Reports error codes that do not fit an integer")
+    func unrepresentableErrorCodes() async throws {
+        for error in try await self.nowPlayingErrors(codes: ["1e300", "-1e300", "4.5"]) {
+            guard case let .invalidResponse(message) = error else {
+                Issue.record("Expected an invalid response error, got \(String(describing: error))")
+                continue
+            }
+            #expect(message.hasSuffix("Rejected"))
+        }
     }
 
     @Test("Restores a stored session and disconnect clears it")

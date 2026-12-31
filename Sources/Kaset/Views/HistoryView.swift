@@ -3,6 +3,7 @@ import SwiftUI
 struct HistoryView: View {
     @State private var viewModel: HistoryViewModel
     @Environment(PlayerService.self) private var playerService
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(viewModel: HistoryViewModel) {
         self._viewModel = State(initialValue: viewModel)
@@ -44,12 +45,15 @@ struct HistoryView: View {
 
     private var refreshButton: some View {
         let isRefreshing = self.viewModel.isRefreshingHistory
+        let isSpinning = isRefreshing && !self.reduceMotion
+        let animation: Animation = isSpinning ? .linear(duration: 0.8).repeatForever(autoreverses: false) : .default
         return Button(action: self.refresh) {
             Image(systemName: "arrow.clockwise")
-                .rotationEffect(.degrees(isRefreshing ? 360 : 0))
-                .animation(isRefreshing ? .linear(duration: 0.8).repeatForever(autoreverses: false) : .default, value: isRefreshing)
+                .rotationEffect(.degrees(isSpinning ? 360 : 0))
+                .animation(self.reduceMotion ? nil : animation, value: isSpinning)
         }
         .help(String(localized: "Refresh"))
+        .accessibilityLabel(String(localized: "Refresh"))
         .disabled(isRefreshing)
     }
 
@@ -86,8 +90,8 @@ struct HistoryView: View {
                 if self.viewModel.hasMore || self.viewModel.loadingState == .loadingMore {
                     LoadMoreFooter(
                         isLoading: self.viewModel.loadingState == .loadingMore || self.viewModel.isRefreshingHistory,
-                        title: "Load More History",
-                        loadingTitle: "Loading more history...",
+                        title: "Load More",
+                        loadingTitle: "Loading more...",
                         autoLoad: true,
                         autoLoadTrigger: self.viewModel.items.count
                     ) {

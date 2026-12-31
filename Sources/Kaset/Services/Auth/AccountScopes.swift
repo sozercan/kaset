@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 @MainActor
 struct AccountScopes {
@@ -252,7 +253,7 @@ struct AccountScopes {
         sapisid.map { FavoritesManager.opaqueIdentityID(for: "credential\u{1F}\($0)") }
     }
 
-    private static func emailAliasID(_ email: String?) -> String? {
+    static func emailAliasID(_ email: String?) -> String? {
         guard let email = email?.trimmingCharacters(in: .whitespacesAndNewlines), !email.isEmpty else { return nil }
         return FavoritesManager.identityID(for: "email\u{1F}\(email)")
     }

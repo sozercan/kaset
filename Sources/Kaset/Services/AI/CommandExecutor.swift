@@ -54,7 +54,7 @@ struct CommandExecutor {
         let queue = self.playerService.queue
         guard !queue.isEmpty else { return "Your queue is empty." }
         guard let activeIndex = self.playerService.activePlaybackQueueIndex else {
-            return "Your queue has \(queue.count) tracks: \(Self.preview(queue))"
+            return "Your queue has \(queue.count) \(queue.count == 1 ? "track" : "tracks"): \(Self.preview(queue))"
         }
         let index = min(max(activeIndex, 0), queue.count - 1)
         let current = queue[index]

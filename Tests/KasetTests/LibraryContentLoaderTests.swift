@@ -7,16 +7,16 @@ import Testing
 struct LibraryContentLoaderTests {
     private typealias Make = InnerTubeFixtures
 
-    nonisolated static func album(_ id: String) -> JSON {
+    nonisolated static func album(_ id: String, title: String? = nil) -> JSON {
         let endpoint: JSON = ["browseEndpoint": ["browseId": .string(id), "browseEndpointContextSupportedConfigs": [
             "browseEndpointContextMusicConfig": ["pageType": "MUSIC_PAGE_TYPE_ALBUM"],
         ]]]
-        return ["musicTwoRowItemRenderer": ["title": Make.runs(id), "subtitle": Make.runs("Album", " • ", "Artist"), "navigationEndpoint": endpoint]]
+        return ["musicTwoRowItemRenderer": ["title": Make.runs(title ?? id), "subtitle": Make.runs("Album", " • ", "Artist"), "navigationEndpoint": endpoint]]
     }
 
     nonisolated static func grid(_ ids: [String], next: String?, key: String = "gridRenderer") -> JSON {
         let continuations: JSON = next.map { [["nextContinuationData": ["continuation": .string($0)]]] } ?? .null
-        return .object([key: ["items": .array(ids.map(Self.album)), "continuations": continuations]])
+        return .object([key: ["items": .array(ids.map { Self.album($0) }), "continuations": continuations]])
     }
 
     nonisolated static func page(_ ids: [String], next: String? = nil) -> JSON {
@@ -57,6 +57,24 @@ struct LibraryContentLoaderTests {
         #expect(Set(server.requests.compactMap { $0.body["browseId"].string }) == [
             "FEmusic_library_landing", "FEmusic_liked_playlists", "FEmusic_liked_albums", "FEmusic_library_corpus_artists", Playlist.uploadedSongsBrowseID,
         ])
+    }
+
+    @Test
+    func albumPagesKeepFirstOccurrenceAndOrder() async throws {
+        let lastPage: JSON = ["continuationContents": ["gridContinuation": ["items": [
+            Self.album("MPREA", title: "Later A"),
+            Self.album("MPREC", title: "First C"),
+            Self.album("MPREC", title: "Later C"),
+            Self.album("MPREB", title: "Later B"),
+        ]]]]
+        let (content, _) = try await self.load(albums: [
+            "FEmusic_liked_albums": (200, Self.page(["MPREB", "MPREB"], next: "page-2")),
+            "page-2": (200, Self.continuation(["MPREA", "MPREB"], next: "page-3")),
+            "page-3": (200, lastPage),
+        ])
+        #expect(content.albums.map(\.id) == ["MPREB", "MPREA", "MPREC"])
+        #expect(content.albums.map(\.title) == ["MPREB", "MPREA", "First C"])
+        #expect(content.albumsSource == .dedicated)
     }
 
     @Test

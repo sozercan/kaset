@@ -13,6 +13,7 @@ struct URLHandlerTests {
         ("https://music.youtube.com/browse/UCtest123", .artist(id: "UCtest123")),
         ("https://music.youtube.com/browse/MPLAUCtest123", .artist(id: "MPLAUCtest123")),
         ("kaset://play?v=abc123", .song(videoId: "abc123")),
+        ("KASET://play?v=abc123", .song(videoId: "abc123")),
         ("kaset://playlist?list=PLmylist", .playlist(id: "PLmylist")),
         ("kaset://album?id=MPREb_album", .album(id: "MPREb_album")),
         ("kaset://artist?id=UCchannel", .artist(id: "UCchannel")),

@@ -4,12 +4,13 @@ struct NowPlayingQueueView: View {
     var style: NowPlayingQueueRow.Style = .regular
 
     @Environment(PlayerService.self) private var playerService
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: self.isCompact ? 6 : 12) {
             self.header
 
-            if self.playerService.queue.isEmpty {
+            if self.playerService.queueEntries.isEmpty {
                 self.emptyState
             } else {
                 self.list
@@ -27,7 +28,7 @@ struct NowPlayingQueueView: View {
 
             Spacer()
 
-            if !self.isCompact, self.playerService.queue.count > 1 {
+            if !self.isCompact, self.playerService.queueEntries.count > 1 {
                 Button {
                     self.playerService.clearQueue()
                 } label: {
@@ -61,21 +62,23 @@ struct NowPlayingQueueView: View {
     }
 
     private var list: some View {
+        let entries = self.playerService.queueEntries
         let currentIndex = self.playerService.activePlaybackQueueIndex
+        let currentEntryID = currentIndex.flatMap { entries[safe: $0]?.id }
 
         return ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(spacing: 2) {
-                    ForEach(Array(self.playerService.queueEntries.enumerated()), id: \.element.id) { index, entry in
+                    ForEach(entries.indexedQueueIDs, id: \.id) { index, id in
                         NowPlayingQueueRow(
-                            entry: entry,
+                            entry: entries[index],
                             position: Self.position(of: index, currentIndex: currentIndex),
                             isPlaying: self.playerService.isPlaying,
-                            onPlay: { self.play(entry) },
-                            onRemove: { self.playerService.queueEditor.removeFromQueue(entryIDs: [entry.id]) },
+                            onPlay: { QueueList.play(id, on: self.playerService) },
+                            onRemove: { self.playerService.queueEditor.removeFromQueue(entryIDs: [id]) },
                             style: self.style
                         )
-                        .id(entry.id)
+                        .id(id)
                     }
                 }
                 .padding(.bottom, self.isCompact ? 12 : 24)
@@ -88,9 +91,9 @@ struct NowPlayingQueueView: View {
                     endPoint: .bottom
                 )
             }
-            .onChange(of: self.currentEntryID, initial: true) { _, entryID in
+            .onChange(of: currentEntryID, initial: true) { _, entryID in
                 guard let entryID else { return }
-                withAnimation(AppAnimation.standard) {
+                withAnimation(self.reduceMotion ? nil : AppAnimation.standard) {
                     proxy.scrollTo(entryID, anchor: .top)
                 }
             }
@@ -101,20 +104,12 @@ struct NowPlayingQueueView: View {
         self.style == .compact
     }
 
-    private var currentEntryID: UUID? {
-        self.playerService.activePlaybackQueueIndex.flatMap { self.playerService.queueEntries[safe: $0]?.id }
-    }
-
     static func position(of index: Int, currentIndex: Int?) -> NowPlayingQueueRow.Position {
         guard let currentIndex else { return .upcoming }
         if index < currentIndex {
             return .played
         }
         return index == currentIndex ? .current : .upcoming
-    }
-
-    private func play(_ entry: QueueEntry) {
-        QueueList.play(entry.id, on: self.playerService)
     }
 }
 

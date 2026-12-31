@@ -73,7 +73,7 @@ final class LyricsExplainer {
         let instructions = FoundationModelsPromptLibrary.lyricsExplanationInstructions(version: version)
         guard let session = FoundationModelsService.shared.createAnalysisSession(instructions: instructions) else {
             self.logger.warning("Apple Intelligence not available for lyrics explanation")
-            self.update(.failed("Apple Intelligence is not available"))
+            self.update(.failed(String(localized: "Apple Intelligence is not available")))
             return
         }
         let prompt = { (lyrics: String) in

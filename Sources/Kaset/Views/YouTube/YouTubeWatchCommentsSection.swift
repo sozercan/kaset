@@ -13,10 +13,12 @@ struct YouTubeWatchCommentsSection: View {
 
             YouTubeWatchCommentComposer(comments: self.comments, hasPersonalAccount: self.hasPersonalAccount)
 
-            if self.comments.comments.isEmpty, !self.comments.isLoading {
-                Text("No comments yet.", comment: "Empty comments section")
-                    .font(.callout)
-                    .foregroundStyle(.artworkSecondary)
+            if self.comments.comments.isEmpty {
+                if self.comments.didLoadInitialPage, !self.comments.isLoading {
+                    Text("No comments yet.", comment: "Empty comments section")
+                        .font(.callout)
+                        .foregroundStyle(.artworkSecondary)
+                }
             } else {
                 LazyVStack(alignment: .leading, spacing: 16) {
                     ForEach(self.comments.comments) { comment in
