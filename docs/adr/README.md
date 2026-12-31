@@ -67,6 +67,7 @@ What becomes easier or more difficult because of this change?
 | [0030](0030-account-scoped-favorites.md) | Account-Scoped Favorites Persistence | Accepted |
 | [0031](0031-saved-album-library-reconciliation.md) | Saved-Album Library Identity and Reconciliation | Accepted |
 | [0032](0032-youtube-ask-gemini.md) | Watch-Scoped YouTube Ask Gemini | Accepted; fixed WEB profile enabled in production |
+| [0033](0033-app-intents.md) | App Intents for Shortcuts, Siri, and Spotlight | Accepted |
 | [0033](0033-login-passkey-suppression.md) | Suppress Passkey Detection in the Login WebView | Accepted |
 | [0034](0034-replace-playback-navigation.md) | Replace Playback Documents Without Growing History | Accepted |
 | [0035](0035-gapless-playback-native-queue.md) | Gapless Playback via YouTube Music Native Queue | Accepted |
@@ -76,3 +77,24 @@ What becomes easier or more difficult because of this change?
 | [0039](0039-shared-item-context-menus.md) | Shared context menus per item type | Accepted |
 | [0040](0040-core-animation-for-repeating-animations.md) | Core Animation for repeating animations | Accepted |
 | [0041](0041-non-destructive-session-loss.md) | Non-destructive session loss | Accepted |
+| [0042](0042-ratchet-source-comments.md) | Ratchet Source Comments | Accepted |
+| [0043](0043-website-progressive-enhancement.md) | Accessible and Resilient Website | Accepted |
+| [0044](0044-image-cache-and-palette-work.md) | Share Artwork Downloads Without Serializing Decodes | Accepted |
+| [0045](0045-packaged-build-and-ci-contracts.md) | Preserve Packaged App Contracts Across Toolchains | Accepted |
+| [0046](0046-native-service-lifecycle-contracts.md) | Keep Native Service Ownership Explicit | Accepted |
+| [0047](0047-view-and-viewmodel-invariants.md) | View and ViewModel Invariants | Accepted |
+| [0048](0048-test-fixture-and-isolation-invariants.md) | Test Fixture and Isolation Invariants | Accepted |
+| [0049](0049-api-contract-invariants.md) | API Request, Cache, and Pagination Invariants | Accepted |
+| [0050](0050-single-now-playing-entry.md) | Single Now Playing entry | Accepted |
+| [0051](0051-trackpad-swipe-to-go-back.md) | Trackpad swipe to go back | Accepted |
+| [0052](0052-customizable-player-bar-controls.md) | Customizable player bar controls | Accepted |
+| [0053](0053-extension-catalog-updates.md) | One-click installs, App Store copies, and automatic updates for catalog extensions | Accepted |
+| [0054](0054-open-in-kaset-browser-extension.md) | Open in Kaset browser extension | Accepted |
+| [0055](0055-simplified-architecture.md) | Simplified architecture | Accepted |
+| [0056](0056-native-playback-signals.md) | Native lyrics timing, video availability, like status, and teardown pauses | Accepted |
+| [0057](0057-song-video-counterpart.md) | Play a song's video counterpart in the video window | Accepted |
+| [0058](0058-experimental-native-audio.md) | Native music playback by default | Accepted |
+| [0059](0059-deep-color-match.md) | Deep Color Match | Accepted |
+| [0060](0060-progressive-blur.md) | Progressive blur with a private filter | Accepted |
+| [0061](0061-sidebar-style.md) | Sidebar style and collapsible sections | Accepted |
+| [0062](0062-native-airplay.md) | AirPlay for native music playback | Accepted |

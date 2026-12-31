@@ -1,61 +1,21 @@
-import FoundationModels
 import SwiftUI
 
-// MARK: - PlaylistDetailView
-
-/// Detail view for a playlist showing its tracks.
 @available(macOS 26.0, *)
 struct PlaylistDetailView: View {
+    struct RefinementRemovalOutcome: Equatable {
+        let remainingRemovals: [String]
+        let removedAny: Bool
+        let cancelled: Bool
+        let errorMessage: String?
+    }
+
     let playlist: Playlist
-    @State var viewModel: PlaylistDetailViewModel
-    @Environment(PlayerService.self) var playerService
+    @State private var viewModel: PlaylistDetailViewModel
+    @State private var showRefineSheet = false
+    @State private var showsSearch = false
+    @Environment(PlayerService.self) private var playerService
     @Environment(AuthService.self) private var authService
-    @Environment(SidebarPinnedItemsManager.self) var sidebarPinnedItemsManager: SidebarPinnedItemsManager?
-    @Environment(SongLikeStatusManager.self) private var likeStatusManager
-    @Environment(\.libraryViewModel) var libraryViewModel: LibraryViewModel?
-    @Environment(\.dismiss) var dismiss
-    @Environment(\.onPlaylistDeleted) var onPlaylistDeleted
-    /// Whether the refine playlist sheet is visible.
-    @State var showRefineSheet: Bool = false
-    /// Whether an add/remove Library request is currently in flight.
-    @State var libraryMutationActivity = PlaylistDetailLibraryMutationActivity()
-    /// AI-generated playlist changes.
-    @State private var playlistChanges: PlaylistChanges?
-    /// Partial playlist changes during streaming.
-    @State private var partialChanges: PlaylistChanges.PartiallyGenerated?
-    /// Whether AI is processing the refine request.
-    @State private var isRefining: Bool = false
-    /// Error message from refine operation.
-    @State private var refineError: String?
-    /// In-playlist search text. Filters which tracks are *shown* only; playing a match
-    /// still starts the queue at that track's original position in the full playlist.
-    /// Non-private so the search UI in `PlaylistDetailView+Search.swift` can bind to it.
-    @State var searchQuery: String = ""
-    /// Whether the header search field is expanded for editing. When false it rests as a
-    /// pill (or, with an active query, a compact chip) among the header action buttons.
-    @State var isSearchActive: Bool = false
-    /// Drives focus of the expanded search field so it collapses when editing ends.
-    @FocusState var searchFieldFocused: Bool
-    /// Computed property to check if playlist is in library.
-    var isInLibrary: Bool {
-        if self.playlist.isAlbum {
-            return self.libraryViewModel?.isInLibrary(
-                albumId: self.playlist.id,
-                targetPlaylistId: self.viewModel.playlistDetail?.libraryTargetId
-            ) ?? false
-        }
-        return self.libraryViewModel?.isInLibrary(playlistId: self.playlist.id) ?? false
-    }
-
-    var isUpdatingLibrary: Bool {
-        self.libraryMutationActivity.isActive
-    }
-
-    var hasPersonalAccount: Bool {
-        self.authService.hasPersonalAccount
-    }
-
-    private let logger = DiagnosticsLogger.ai
+    @Environment(\.libraryViewModel) private var libraryViewModel: LibraryViewModel?
 
     init(playlist: Playlist, viewModel: PlaylistDetailViewModel) {
         self.playlist = playlist
@@ -63,18 +23,16 @@ struct PlaylistDetailView: View {
     }
 
     var body: some View {
+        let detail = self.viewModel.playlistDetail
         Group {
             switch self.viewModel.loadingState {
             case .idle, .loading:
                 LoadingView(String(localized: "Loading playlist..."))
             case .loaded, .loadingMore:
-                if let detail = viewModel.playlistDetail {
+                if let detail {
                     self.contentView(detail)
                 } else {
-                    ErrorView(
-                        title: String(localized: "Unable to load playlist"),
-                        message: String(localized: "Playlist not found")
-                    ) {
+                    ErrorView(title: String(localized: "Unable to load playlist"), message: String(localized: "Playlist not found")) {
                         Task { await self.viewModel.load() }
                     }
                 }
@@ -85,23 +43,23 @@ struct PlaylistDetailView: View {
             }
         }
         .accentBackground(
-            from: self.viewModel.playlistDetail?.thumbnailURL?.highQualityThumbnailURL
+            from: detail?.thumbnailURL?.highQualityThumbnailURL,
+            preview: self.playlist.thumbnailURL?.highQualityThumbnailURL
         )
         .navigationTitle(self.playlist.title)
         .toolbarBackgroundVisibility(.hidden, for: .automatic)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if case .error = self.viewModel.loadingState {
-            } else {
+        .playerBarSafeArea {
+            switch self.viewModel.loadingState {
+            case .error:
+                EmptyView()
+            default:
                 PlayerBar()
                     .environment(
                         \.playerBarCurrentAlbumIDs,
-                        PlayerBarCurrentRoute.albumIDs(for: self.playlist, detail: self.viewModel.playlistDetail)
+                        PlayerBarCurrentRoute.albumIDs(for: self.playlist, detail: detail)
                     )
             }
         }
-        // Keyed on `.idle` so the load re-runs when the view model drops back to it
-        // (e.g. a like-status scope change invalidates Liked Music pagination);
-        // a plain `.task` runs once and would leave the loading spinner up forever.
         .task(id: self.viewModel.loadingState == .idle) {
             guard self.viewModel.loadingState == .idle else { return }
             await self.viewModel.ensureLoaded()
@@ -109,584 +67,227 @@ struct PlaylistDetailView: View {
         .refreshable {
             await self.viewModel.refresh()
         }
-        .onChange(of: self.likeStatusManager.lastLikeEventBatch) { _, batch in
-            guard let batch, batch.accountID == self.likeStatusManager.activeAccountID else { return }
-            for event in batch.events {
-                guard LikedMusicPlaylist.matches(id: self.playlist.id) else { return }
-                self.viewModel.handleLikeStatusChange(event)
-            }
-        }
-        .onChange(of: self.searchQuery) { oldValue, newValue in
-            // While searching, pull in the rest of a still-paginating playlist so the filter
-            // covers every track, not just the pages loaded so far. Re-run on every change of
-            // the effective query, so editing a search also retries a full load that gave up;
-            // concurrent calls coalesce onto the in-flight load. Compare on the normalized
-            // query so a whitespace-only entry (which filters nothing) never triggers a fetch.
-            let query = PlaylistTrackFilter.normalize(newValue)
-            guard !query.isEmpty,
-                  query != PlaylistTrackFilter.normalize(oldValue),
-                  self.viewModel.hasMore else { return }
-            Task { await self.viewModel.loadAllRemaining() }
-        }
-        .onChange(of: self.viewModel.loadingState == .loading) { _, isLoading in
-            // A reload (refresh, account switch, Liked Music scope change) brings back only the
-            // first page while the search text stays; pull in the rest again so it still covers
-            // every track.
-            guard !isLoading,
-                  self.viewModel.loadingState == .loaded,
-                  !PlaylistTrackFilter.normalize(self.searchQuery).isEmpty,
-                  self.viewModel.hasMore else { return }
-            Task { await self.viewModel.loadAllRemaining() }
-        }
         .sheet(isPresented: self.$showRefineSheet) {
-            if let detail = viewModel.playlistDetail {
-                RefinePlaylistSheet(
-                    tracks: detail.tracks,
-                    isProcessing: self.$isRefining,
-                    changes: self.$playlistChanges,
-                    partialChanges: self.$partialChanges,
-                    errorMessage: self.$refineError,
-                    onRefine: { prompt in
-                        await self.refinePlaylist(tracks: detail.tracks, prompt: prompt)
-                    },
-                    onApply: {
-                        // Playlist modification via API not yet implemented
-                        // For now, just close the sheet
-                        self.showRefineSheet = false
-                    }
-                )
+            if let detail = self.viewModel.playlistDetail {
+                RefinePlaylistSheet(tracks: detail.tracks, canApplyRemovals: detail.canDelete) { removals in
+                    await Self.applyPlaylistRefinementRemovals(
+                        removals,
+                        detail: detail,
+                        viewModel: self.viewModel,
+                        libraryViewModel: self.libraryViewModel
+                    )
+                }
+                .withoutDeepColor()
             }
         }
     }
 
-    // MARK: - Views
+    static func applyPlaylistRefinementRemovals(
+        _ removalVideoIDs: [String],
+        detail: PlaylistDetail,
+        viewModel: PlaylistDetailViewModel,
+        libraryViewModel: LibraryViewModel?
+    ) async -> RefinementRemovalOutcome {
+        var counts = removalVideoIDs.reduce(into: [:]) { $0[$1, default: 0] += 1 }
+        let removable = detail.tracks.filter { track in
+            guard track.playlistSetVideoId != nil, let count = counts[track.videoId], count > 0 else { return false }
+            counts[track.videoId] = count - 1
+            return true
+        }
+        let failure = { (message: String) in
+            RefinementRemovalOutcome(remainingRemovals: removalVideoIDs, removedAny: false, cancelled: false, errorMessage: message)
+        }
+        guard detail.canDelete else { return failure(String(localized: "This playlist cannot be edited.")) }
+        guard !removable.isEmpty else { return failure(String(localized: "Selected tracks cannot be removed from this playlist.")) }
+        var failed: [String] = []
+        for track in removable {
+            do {
+                if try await !viewModel.removeTrack(track) {
+                    failed.append(track.videoId)
+                }
+            } catch {
+                return RefinementRemovalOutcome(remainingRemovals: [], removedAny: false, cancelled: true, errorMessage: nil)
+            }
+        }
+        let removedAny = failed.count < removable.count
+        if removedAny {
+            libraryViewModel?.markNeedsReloadOnActivation()
+        }
+        return RefinementRemovalOutcome(
+            remainingRemovals: failed,
+            removedAny: removedAny,
+            cancelled: false,
+            errorMessage: failed.isEmpty ? nil : String(localized: "Could not remove all suggested tracks from the playlist.")
+        )
+    }
 
-    private func contentView(_ detail: PlaylistDetail) -> some View {
-        let fallbackAlbum = Album(
+    static func fallbackAlbum(_ detail: PlaylistDetail) -> Album {
+        Album(
             id: detail.id,
             title: detail.title,
-            artists: detail.author.map { [$0] },
+            artists: detail.author.map { [$0] } ?? [],
             thumbnailURL: detail.thumbnailURL,
             year: nil,
-            trackCount: detail.trackCount ?? detail.tracks.count
+            trackCount: detail.trackCount ?? detail.tracks.count,
+            libraryTargetId: detail.libraryTargetId
         )
-        return ScrollView {
-            // One lazy stack as the scroll view's direct content: wrapping a LazyVStack
-            // in a VStack made every layout pass size the whole track list.
+    }
+
+    private func contentView(_ detail: PlaylistDetail) -> some View {
+        ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
-                self.headerView(detail)
-                    .padding(.bottom, 24)
-
-                Divider()
-                    .padding(.bottom, 24)
-
-                self.trackRows(
-                    detail.tracks, isAlbum: detail.isAlbum, author: detail.author?.name,
-                    fallbackAlbum: fallbackAlbum
-                )
+                self.header(detail) { index in
+                    self.playAndLoadFullPlaylist(detail.tracks, startingAt: index, detail: detail)
+                }
+                .padding(.bottom, 28)
+                if self.showsSearch {
+                    PlaylistTrackSearch(
+                        fields: detail.tracks.map { PlaylistTrackFilter.Fields($0, fallbackArtist: detail.author?.name, fallbackAlbum: detail.isAlbum ? detail.title : nil) },
+                        model: self.viewModel, close: { self.showsSearch = false },
+                        rows: { self.trackRows(detail, rows: $0) }
+                    )
+                } else {
+                    self.trackRows(detail, rows: .all)
+                }
             }
             .padding(.vertical, 24)
-            // Inset the resting content while the scroll view stays edge-to-edge so
-            // content extends under the floating glass sidebar; the accent backdrop
-            // (which ignores the safe area) refracts through it.
             .detailScrollContentInset()
+            .deepColorText()
         }
         .topFade(style: .contentMask)
-        // The window recomputes its minimum size on every layout pass, and without a
-        // flexible frame that query measured the scroll content — a cost that grew
-        // with every loaded page of tracks.
         .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
     }
 
-    private func headerView(_ detail: PlaylistDetail) -> some View {
-        HStack(alignment: .top, spacing: 20) {
-            // Thumbnail
-            CachedAsyncImage(url: detail.thumbnailURL?.highQualityThumbnailURL, targetSize: CGSize(width: 180, height: 180)) { image in
-                image
-                    .resizable()
-                    .scaledToFill()
-            } placeholder: {
-                Rectangle()
-                    .fill(.quaternary)
-                    .overlay {
-                        Image(systemName: "music.note.list")
-                            .font(.system(size: 40))
-                            .foregroundStyle(.secondary)
-                    }
-            }
-            // No `.fadeIn`: the header lives in the lazy stack, so it would replay on
-            // every scroll back to the top. CachedAsyncImage already fades in a fresh load.
-            .frame(width: 180, height: 180)
-            .clipShape(.rect(cornerRadius: 8))
-
-            // Info
-            VStack(alignment: .leading, spacing: 8) {
-                Text(self.contentKindText(for: detail))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .textCase(.uppercase)
-
-                Text(detail.title)
-                    .font(.title)
-                    .fontWeight(.bold)
-
-                self.headerAuthorView(detail)
-
-                Text(self.metadataText(for: detail))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .padding(.top, 4)
-
-                Spacer(minLength: 24)
-
-                self.headerButtons(detail)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
+    func header(_ detail: PlaylistDetail, play: @escaping (Int) -> Void) -> PlaylistDetailHeader {
+        let firstPlayableIndex = detail.tracks.firstIndex(where: \.isPlayable)
+        return PlaylistDetailHeader(
+            playlist: self.playlist,
+            detail: detail,
+            client: self.viewModel.client,
+            hasPlayableTracks: firstPlayableIndex != nil,
+            playableTracks: { self.playableTracks(detail.tracks, detail: detail) },
+            onPlay: {
+                guard let firstPlayableIndex else { return }
+                play(firstPlayableIndex)
+            },
+            onShuffle: {
+                PlaylistPlaybackActions.shuffleLoadedPlaylist(self.viewModel, playerService: self.playerService) {
+                    self.playableTracks($0.tracks, detail: $0)
+                }
+            },
+            onRefine: { self.showRefineSheet = true },
+            onSearch: { self.showsSearch.toggle() }
+        )
     }
+}
 
+@available(macOS 26.0, *)
+extension PlaylistDetailView {
     @ViewBuilder
-    private func headerAuthorView(_ detail: PlaylistDetail) -> some View {
-        let artists = self.headerArtists(for: detail)
-
-        if !artists.isEmpty {
-            HStack(spacing: 0) {
-                ForEach(Array(artists.enumerated()), id: \.offset) { index, artist in
-                    if artist.hasNavigableId {
-                        NavigationLink(value: artist) {
-                            HeaderArtistLinkLabel(name: artist.name)
-                        }
-                        .buttonStyle(.plain)
-                    } else {
-                        Text(artist.name)
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(.secondary)
-                    }
-
-                    if index < artists.count - 1 {
-                        Text(verbatim: ", ")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(.secondary)
-                    }
+    private func trackRows(_ detail: PlaylistDetail, rows: PlaylistRows) -> some View {
+        switch rows {
+        case .all:
+            ForEach(detail.tracks.enumerated(), id: \.offset) { index, _ in
+                self.row(detail, index: index, divider: index < detail.tracks.count - 1) {
+                    self.playAndLoadFullPlaylist(detail.tracks, startingAt: index, detail: detail)
+                }
+                .onAppear { self.viewModel.loadMoreIfNeeded(appearingAt: index, of: detail.tracks.count) }
+            }
+        case let .matches(matches):
+            ForEach(matches.enumerated(), id: \.element) { position, index in
+                self.row(detail, index: index, divider: position < matches.count - 1) {
+                    self.playMatches(matches, at: position, detail: detail)
                 }
             }
-            .lineLimit(1)
+        }
+        if self.viewModel.loadingState == .loadingMore {
+            ProgressView().controlSize(.small).padding().frame(maxWidth: .infinity)
         }
     }
 
-    private func metadataText(for detail: PlaylistDetail) -> String {
-        if let duration = detail.duration {
-            return "\(detail.trackCountDisplay) • \(duration)"
-        }
-
-        return detail.trackCountDisplay
-    }
-
-    private func contentKindText(for detail: PlaylistDetail) -> String {
-        if detail.isUploadedSongs {
-            return String(localized: "Uploads")
-        }
-        return detail.isAlbum ? String(localized: "Album") : String(localized: "Playlist")
-    }
-
-    /// Renders one track row. `index` is the number shown to the user (the track's original
-    /// playlist position); `onPlay` is resolved by the caller so it can build the right queue.
-    func trackRow(
-        _ track: Song, index: Int, isAlbum: Bool, author: String?,
-        onPlay: @escaping () -> Void
-    ) -> some View {
-        PlaylistTrackRow(
-            track: track,
-            index: index,
-            isAlbum: isAlbum,
-            subtitle: self.trackArtistsDisplay(for: track, fallbackAuthor: author),
-            artists: self.trackArtists(for: track, fallbackAuthor: author),
-            allowsLikeActions: self.hasPersonalAccount,
-            onPlay: onPlay,
-            menu: {
-                self.trackContextMenu(track, play: onPlay)
+    private func row(_ detail: PlaylistDetail, index: Int, divider: Bool, play: @escaping () -> Void) -> some View {
+        let albumArtists = TrackArtistSubtitle.cleaned(detail.author).flatMap { detail.isAlbum && $0.hasNavigableId ? [$0.name] : nil } ?? []
+        let author = TrackArtistSubtitle.cleaned(detail.author)
+        let canRemove = !self.viewModel.isRemovingTrack && detail.canDelete && !detail.isAlbum && !detail.isUploadedSongs
+        let track = detail.tracks[index]
+        let artists = TrackArtistSubtitle.unique(track.artists)
+        let fallbackName = TrackArtistSubtitle.cleanedName(detail.author?.name)
+        let names = artists.isEmpty ? [fallbackName].compactMap(\.self) : artists.map(\.name)
+        let linkedAuthor = author.flatMap { $0.hasNavigableId && $0.name == fallbackName ? [$0] : nil }
+        return VStack(spacing: 0) {
+            PlaylistTrackRow(
+                track: track,
+                index: index,
+                isAlbum: detail.isAlbum,
+                subtitle: names.isEmpty ? nil : names.joined(separator: ", "),
+                artists: artists.isEmpty ? linkedAuthor ?? [] : artists,
+                showsArtists: !(detail.isAlbum && TrackArtistSubtitle.isRedundant(trackArtists: names, albumArtists: albumArtists)),
+                allowsLikeActions: self.authService.hasPersonalAccount,
+                onPlay: play
+            ) {
+                self.trackContextMenu(track, detail: detail, canRemove: canRemove, play: play)
             }
-        )
-        .staggeredAppearance(index: min(index, 10))
-    }
-
-    private func headerArtists(for detail: PlaylistDetail) -> [Artist] {
-        if let author = self.cleanedArtist(detail.author) {
-            return [author]
-        }
-
-        return self.uniqueArtists(from: detail.tracks.flatMap(\.artists))
-    }
-
-    private func trackArtistsDisplay(for track: Song, fallbackAuthor: String?) -> String? {
-        let artists = self.uniqueArtists(from: track.artists)
-        if !artists.isEmpty {
-            return artists.map(\.name).joined(separator: ", ")
-        }
-
-        guard let fallbackArtist = self.cleanedArtistName(fallbackAuthor) else { return nil }
-        return fallbackArtist
-    }
-
-    private func trackArtists(for track: Song, fallbackAuthor: String?) -> [Artist]? {
-        let artists = self.uniqueArtists(from: track.artists)
-        if !artists.isEmpty {
-            return artists
-        }
-
-        guard let fallbackName = self.cleanedArtistName(fallbackAuthor),
-              let author = self.cleanedArtist(self.viewModel.playlistDetail?.author),
-              author.hasNavigableId,
-              author.name == fallbackName
-        else { return nil }
-
-        return [author]
-    }
-
-    private func uniqueArtists(from artists: [Artist]) -> [Artist] {
-        var seen = Set<String>()
-        var uniqueArtists: [Artist] = []
-
-        for artist in artists {
-            guard let cleanedArtist = self.cleanedArtist(artist) else { continue }
-            let key = cleanedArtist.hasNavigableId ? cleanedArtist.id : cleanedArtist.name.lowercased()
-            guard seen.insert(key).inserted else { continue }
-            uniqueArtists.append(cleanedArtist)
-        }
-
-        return uniqueArtists
-    }
-
-    private func cleanedArtist(_ artist: Artist?) -> Artist? {
-        guard let artist,
-              let name = self.cleanedArtistName(artist.name)
-        else { return nil }
-
-        return Artist(
-            id: artist.id,
-            name: name,
-            thumbnailURL: artist.thumbnailURL,
-            subtitle: artist.subtitle,
-            profileKind: artist.profileKind
-        )
-    }
-
-    private func cleanedArtistName(_ name: String?) -> String? {
-        guard var cleanName = name?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !cleanName.isEmpty
-        else { return nil }
-
-        if cleanName == "Album" {
-            return nil
-        }
-
-        if cleanName.hasPrefix("Album, ") {
-            cleanName = String(cleanName.dropFirst(7))
-        } else if cleanName.contains("Album,") {
-            let parts = cleanName.split(separator: ",", maxSplits: 1)
-            if parts.count > 1 {
-                cleanName = String(parts[1]).trimmingCharacters(in: .whitespacesAndNewlines)
+            .staggeredAppearance(index: min(index, 10))
+            if divider {
+                ArtworkDivider().padding(.leading, detail.isAlbum ? 40 : 96)
             }
         }
-
-        return cleanName.isEmpty ? nil : cleanName
     }
 
-    // MARK: - Actions
+    private func playMatches(_ matches: [Int], at position: Int, detail: PlaylistDetail) {
+        let tracks = matches.map { detail.tracks[$0] }
+        guard tracks[position].isPlayable else { return }
+        let start = tracks.prefix(position).filter(\.isPlayable).count
+        let songs = self.playableTracks(tracks, detail: detail)
+        let intent = self.playerService.beginMusicPlaybackIntent()
+        Task {
+            await self.playerService.playQueue(songs, startingAt: start, deferringSmartShuffleFill: false, intent: intent)
+        }
+    }
 
     @ViewBuilder
-    private func trackContextMenu(_ track: Song, play: @escaping () -> Void) -> some View {
+    private func trackContextMenu(_ track: Song, detail: PlaylistDetail, canRemove: Bool, play: @escaping () -> Void) -> some View {
         if track.isPlayable {
-            SongContextMenu(
-                song: track,
-                client: self.viewModel.client,
-                play: play,
-                showsGoToAlbum: self.viewModel.playlistDetail?.isAlbum != true
-            )
+            SongContextMenu(song: track, client: self.viewModel.client, play: play, showsGoToAlbum: !detail.isAlbum)
         }
-
-        if self.canRemoveTrack(track) {
+        if canRemove, track.playlistSetVideoId != nil {
             if track.isPlayable {
                 Divider()
             }
-
             Button(role: .destructive) {
-                Task {
-                    await LibraryMutationActions.removeSongFromPlaylist(track, from: self.viewModel, client: self.viewModel.client)
-                }
+                Task { try? await self.viewModel.removeTrack(track) }
             } label: {
                 Label(String(localized: "Remove from Playlist"), systemImage: "minus.circle")
             }
         }
     }
 
-    /// Whether `track` can be removed from the currently loaded playlist: the user must
-    /// own the playlist (not an album, not the uploaded-songs surface), and the track
-    /// must carry the playlist-item identifier a removal call requires.
-    private func canRemoveTrack(_ track: Song) -> Bool {
-        guard let detail = self.viewModel.playlistDetail else { return false }
-        return !self.viewModel.isRemovingTrack
-            && detail.canDelete
-            && !detail.isAlbum
-            && !detail.isUploadedSongs
-            && track.playlistSetVideoId != nil
+    func playableTracks(_ tracks: [Song], fallbackArtist: String?, fallbackAlbum: Album? = nil) -> [Song] {
+        QueueSongMetadata.songsForQueue(tracks.filter(\.isPlayable), fallbackArtist: fallbackArtist, fallbackAlbum: fallbackAlbum)
     }
 
-    private func playTrackInQueue(
-        tracks: [Song], startingAt index: Int, fallbackArtist: String? = nil,
-        fallbackAlbum: Album? = nil
-    ) {
+    private func playableTracks(_ tracks: [Song], detail: PlaylistDetail) -> [Song] {
+        self.playableTracks(tracks, fallbackArtist: detail.author?.name, fallbackAlbum: Self.fallbackAlbum(detail))
+    }
+
+    private func playAndLoadFullPlaylist(_ tracks: [Song], startingAt index: Int, detail: PlaylistDetail) {
         guard tracks.indices.contains(index), tracks[index].isPlayable else { return }
-
-        let playableIndex = tracks[...index].filter(\.isPlayable).count - 1
-        let cleanedTracks = self.playableTracks(
-            tracks, fallbackArtist: fallbackArtist, fallbackAlbum: fallbackAlbum
-        )
-        self.playAndLoadFullPlaylist(
-            initial: cleanedTracks, startingAt: playableIndex,
-            fallbackArtist: fallbackArtist, fallbackAlbum: fallbackAlbum
-        )
-    }
-
-    /// Plays the row at filtered `position`: while a search is active the queue is just the
-    /// matches (starting at the tapped one); with no active search it's the whole playlist
-    /// starting at the track's original position.
-    func playFilteredRow(
-        at position: Int, in rows: [IndexedTrack], fullTracks: [Song],
-        fallbackArtist: String?, fallbackAlbum: Album?
-    ) {
-        let queryActive = !PlaylistTrackFilter.normalize(self.searchQuery).isEmpty
-        let source = PlaylistTrackFilter.queueSource(
-            forFilteredPosition: position,
-            rows: rows,
-            queryActive: queryActive
-        )
-        switch source {
-        case let .fullPlaylist(originalIndex):
-            self.playTrackInQueue(
-                tracks: fullTracks, startingAt: originalIndex,
-                fallbackArtist: fallbackArtist, fallbackAlbum: fallbackAlbum
-            )
-        case let .searchResults(startIndex):
-            self.playSearchResults(
-                rows.map(\.track), startingAt: startIndex,
-                fallbackArtist: fallbackArtist, fallbackAlbum: fallbackAlbum
-            )
-        case nil:
-            break
-        }
-    }
-
-    func playAll(
-        _ tracks: [Song], fallbackArtist: String? = nil, fallbackAlbum: Album? = nil
-    ) {
-        let cleanedTracks = self.playableTracks(
-            tracks, fallbackArtist: fallbackArtist, fallbackAlbum: fallbackAlbum
-        )
-        guard !cleanedTracks.isEmpty else { return }
-        self.playAndLoadFullPlaylist(
-            initial: cleanedTracks, startingAt: 0,
-            fallbackArtist: fallbackArtist, fallbackAlbum: fallbackAlbum
-        )
-    }
-
-    /// Plays the currently-loaded tracks immediately, then — if the playlist is still loading —
-    /// grows the queue to the full set before Smart Shuffle generates suggestions, re-shuffling
-    /// the complete set when shuffling. Reuses the data the detail view is already paging.
-    private func playAndLoadFullPlaylist(
-        initial cleanedTracks: [Song], startingAt index: Int,
-        fallbackArtist: String?, fallbackAlbum: Album?
-    ) {
+        let initial = self.playableTracks(tracks, detail: detail)
+        let startIndex = tracks[...index].filter(\.isPlayable).count - 1
         let intent = self.playerService.beginMusicPlaybackIntent()
-        Task { @MainActor in
-            let willDeferLoad = self.viewModel.hasMore
-            let loadGeneration = await self.playerService.playQueue(
-                cleanedTracks,
-                startingAt: index,
-                deferringSmartShuffleFill: willDeferLoad,
+        Task {
+            guard let loadGeneration = await self.playerService.playQueue(
+                initial,
+                startingAt: startIndex,
+                deferringSmartShuffleFill: self.viewModel.hasMore,
                 intent: intent
-            )
-            // Not deferring (playlist already fully loaded): playQueue filled suggestions itself.
-            guard let loadGeneration else { return }
-
+            ) else { return }
             await self.viewModel.loadAllRemaining()
             await self.viewModel.waitForTrackRemovalToFinish()
-
-            // Stand down if a *different* playback superseded this load while it paged. (User edits
-            // such as removing a track keep the same load generation, so loading continues.)
-            guard self.playerService.isCurrentQueueLoad(loadGeneration) else { return }
-
-            let fullTracks = self.playableTracks(
-                self.viewModel.playlistDetail?.tracks ?? [],
-                fallbackArtist: fallbackArtist, fallbackAlbum: fallbackAlbum
-            )
-            let remaining = PlaylistPlaybackActions.remainingTracks(
-                after: cleanedTracks,
-                in: fullTracks
-            )
-            self.playerService.appendOriginalTracks(remaining)
-            await self.playerService.endQueueLoading(loadGeneration)
+            guard self.playerService.queueLoader.isCurrentQueueLoad(loadGeneration) else { return }
+            let fullTracks = self.playableTracks(self.viewModel.playlistDetail?.tracks ?? [], detail: detail)
+            self.playerService.queueLoader.appendOriginalTracks(PlaylistPlaybackActions.remainingTracks(after: initial, in: fullTracks))
+            await self.playerService.queueLoader.endQueueLoading(loadGeneration)
         }
     }
-
-    func playableTracks(
-        _ tracks: [Song], fallbackArtist: String?, fallbackAlbum: Album? = nil
-    ) -> [Song] {
-        QueueSongMetadata.songsForQueue(
-            tracks.filter(\.isPlayable), fallbackArtist: fallbackArtist,
-            fallbackAlbum: fallbackAlbum
-        )
-    }
-
-    private func refinePlaylist(tracks: [Song], prompt: String) async {
-        self.isRefining = true
-        self.refineError = nil
-        self.playlistChanges = nil
-        self.partialChanges = nil
-
-        self.logger.info("Refining playlist with prompt: \(prompt)")
-
-        let promptVersion = FoundationModelsPromptVersion.current
-        let instructions = FoundationModelsPromptLibrary.playlistRefinementInstructions(
-            version: promptVersion
-        )
-        self.logger.debug("Using Foundation Models playlist prompt version \(promptVersion.logDescription)")
-
-        // Use analysis session for creative playlist curation
-        guard let session = FoundationModelsService.shared.createAnalysisSession(
-            instructions: instructions
-        )
-        else {
-            self.refineError = "Apple Intelligence is not available"
-            self.isRefining = false
-            return
-        }
-
-        // Build track list - start with 25 and trim further on 26.4+ if token budget requires it.
-        let initialTrackLimit = min(tracks.count, 25)
-        let trackLines = FoundationModelsPromptLibrary.playlistTrackLines(
-            from: tracks,
-            limit: initialTrackLimit
-        )
-        let trackLimit = await FoundationModelsService.shared.fittedLineCount(
-            context: "playlist refinement",
-            instructions: instructions,
-            lines: trackLines,
-            generationSchema: PlaylistChanges.generationSchema
-        ) { candidateLines in
-            FoundationModelsPromptLibrary.playlistRefinementPrompt(
-                trackList: candidateLines.joined(separator: "\n"),
-                totalTracks: tracks.count,
-                shownTracks: candidateLines.count,
-                request: prompt,
-                version: promptVersion
-            )
-        }
-        let trackList = Array(trackLines.prefix(trackLimit)).joined(separator: "\n")
-        let fittedRequest = await FoundationModelsService.shared.fittedPromptContent(
-            context: "playlist refinement request",
-            instructions: instructions,
-            content: prompt,
-            generationSchema: PlaylistChanges.generationSchema
-        ) { candidateRequest in
-            FoundationModelsPromptLibrary.playlistRefinementPrompt(
-                trackList: trackList,
-                totalTracks: tracks.count,
-                shownTracks: trackLimit,
-                request: candidateRequest,
-                version: promptVersion
-            )
-        }
-
-        let userPrompt = FoundationModelsPromptLibrary.playlistRefinementPrompt(
-            trackList: trackList,
-            totalTracks: tracks.count,
-            shownTracks: trackLimit,
-            request: fittedRequest,
-            version: promptVersion
-        )
-
-        do {
-            // Use streaming for progressive UI updates
-            let stream = session.streamResponse(
-                to: userPrompt,
-                generating: PlaylistChanges.self
-            )
-
-            for try await snapshot in stream {
-                // Update partial content for streaming UI
-                self.partialChanges = snapshot.content
-            }
-
-            // Stream complete - convert final partial to complete changes
-            if let final = self.partialChanges,
-               let removals = final.removals,
-               let reasoning = final.reasoning
-            {
-                let normalizedChanges = PlaylistChanges(
-                    removals: removals,
-                    reorderedIds: final.reorderedIds,
-                    reasoning: reasoning
-                )
-                .normalized(forOriginalTrackIds: tracks.map(\.videoId))
-                self.playlistChanges = normalizedChanges
-                self.logger.info(
-                    """
-                    Got playlist changes: \(removals.count) removals, \
-                    reordered=\(normalizedChanges.reorderedIds != nil)
-                    """
-                )
-            }
-        } catch {
-            // Use centralized error handler for consistent messaging
-            if let message = AIErrorHandler.handleAndMessage(error, context: "playlist refinement") {
-                self.refineError = message
-            }
-        }
-
-        self.partialChanges = nil
-        self.isRefining = false
-    }
-}
-
-// MARK: - HeaderArtistLinkLabel
-
-private struct HeaderArtistLinkLabel: View {
-    let name: String
-
-    @State private var isHovering = false
-
-    var body: some View {
-        Text(self.name)
-            .font(.system(size: 16, weight: .semibold))
-            .foregroundStyle(self.isHovering ? .primary : .secondary)
-            .animation(.easeInOut(duration: 0.15), value: self.isHovering)
-            .onHover { hovering in
-                self.isHovering = hovering
-            }
-    }
-}
-
-@available(macOS 26.0, *)
-#Preview {
-    let playlist = Playlist(
-        id: "test",
-        title: "Test Playlist",
-        description: nil,
-        thumbnailURL: nil,
-        trackCount: 10,
-        author: Artist.inline(name: "Test Author", namespace: "playlist-author")
-    )
-    let authService = AuthService()
-    let client = YTMusicClient(authService: authService, webKitManager: .shared)
-    PlaylistDetailView(
-        playlist: playlist,
-        viewModel: PlaylistDetailViewModel(
-            playlist: playlist,
-            client: client
-        )
-    )
-    .environment(PlayerService())
-    .environment(FavoritesManager(skipLoad: true))
-    .environment(SidebarPinnedItemsManager(skipLoad: true))
 }

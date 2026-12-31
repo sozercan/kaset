@@ -1,11 +1,7 @@
-# SwiftFormat configuration for YouTube Music
-# Matches AGENTS.md coding style requirements
 
-# File options
 --swiftversion 6.0
 --exclude .build,DerivedData,Packages
 
-# Format options
 --allman false
 --binarygrouping 4,8
 --closingparen balanced
@@ -43,7 +39,8 @@
 --trailingclosures
 --trimwhitespace always
 --typeattributes prev-line
---varattributes same-line
+--stored-var-attributes same-line
+--complex-attributes prev-line
 --voidtype void
 --wraparguments preserve
 --wrapcollections preserve
@@ -53,7 +50,6 @@
 --xcodeindentation disabled
 --yodaswap always
 
-# Rules
 --enable isEmpty
 --enable redundantSelf
 --enable trailingSpace
@@ -62,7 +58,6 @@
 --enable sortImports
 --enable unusedArguments
 --enable wrapMultilineStatementBraces
---enable markTypes
 --enable extensionAccessControl
 --enable redundantParens
 --enable redundantReturn

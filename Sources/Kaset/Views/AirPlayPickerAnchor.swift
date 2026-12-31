@@ -2,26 +2,17 @@ import AppKit
 import SwiftUI
 import WebKit
 
-// MARK: - AirPlayPickerAnchor
-
-/// Resolves the control's current position for mouse, keyboard, and accessibility activation.
 @MainActor
 final class AirPlayPickerAnchor {
-    fileprivate weak var view: NSView?
+    fileprivate(set) weak var view: NSView?
 
     var screenPoint: CGPoint? {
-        guard let view = self.view, let window = view.window else { return nil }
-        let center = CGPoint(x: view.bounds.midX, y: view.bounds.midY)
-        return window.convertPoint(toScreen: view.convert(center, to: nil))
+        self.view?.screenCenter
     }
 
-    /// Updates WebKit's native picker anchor before requesting the device list.
     static func preparePicker(in webView: WKWebView, at screenPoint: CGPoint?) {
         guard let screenPoint, let window = webView.window, let contentView = window.contentView else { return }
 
-        // WebKit treats its last native mouse position as content-view coordinates,
-        // including a flipped SwiftUI host. A zero-click mouse-up updates that point
-        // without pressing any of YouTube's controls. See ADR-0010 for the WebKit paths.
         let windowPoint = window.convertPoint(fromScreen: screenPoint)
         let pickerPoint = contentView.convert(windowPoint, from: nil)
         if let event = NSEvent.mouseEvent(
@@ -40,7 +31,13 @@ final class AirPlayPickerAnchor {
     }
 }
 
-// MARK: - AirPlayPickerAnchorView
+extension NSView {
+    var screenCenter: CGPoint? {
+        guard let window = self.window else { return nil }
+        let center = CGPoint(x: self.bounds.midX, y: self.bounds.midY)
+        return window.convertPoint(toScreen: self.convert(center, to: nil))
+    }
+}
 
 struct AirPlayPickerAnchorView: NSViewRepresentable {
     let anchor: AirPlayPickerAnchor

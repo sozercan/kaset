@@ -41,6 +41,12 @@ up to 2 seconds for account resolution, then fails open with the primary-account
 scope while the account request continues. State is **in-memory only** and every
 cold launch re-probes from scratch.
 
+Discovery availability is independent of playback identity. A podcast show
+uses an `MPSPP` browse ID, while an episode uses a playable video ID. Keep the
+show's browse ID separately for navigation from the episode. Duration text can
+be displayed when the API does not provide seconds, and playback progress is
+a fraction from 0 to 1, not a percentage.
+
 ### State machine
 
 ```
@@ -123,7 +129,7 @@ was considered but rejected — see *Alternatives*.
   podcasts probe. A late account result uses the existing account-switch refresh
   path. Post-login and reauthentication refreshes observe the same deadline so
   they do not fetch primary-account content while brand restoration is pending.
-  The window redirects `navigationSelection = .home` if availability flips to
+  The window redirects `musicRoute = .item(.home)` if availability flips to
   `.unavailable` while the user is on the Podcasts tab.
 - **`PodcastsViewModel.load()`** on `apiError(code: 404)` calls
   `service.markUnavailable(for:)` and lands on `.loaded` with empty

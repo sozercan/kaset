@@ -1,37 +1,29 @@
 import SwiftUI
 
-// MARK: - YouTubeSidebar
-
-/// Sidebar navigation for the YouTube (video) experience.
-///
-/// Mirrors the music `Sidebar` structure so toggling sources feels native:
-/// main items on top, a Discover section, and a Collection section, with the
-/// shared footer (source toggle + profile) at the bottom.
 struct YouTubeSidebar: View {
     @Binding var selection: YouTubeNavigationItem?
     var onReselect: ((YouTubeNavigationItem) -> Void)?
     @Environment(AuthService.self) private var authService
+    @State private var settings = SettingsManager.shared
 
     var body: some View {
         List {
-            // Main navigation
-            Section {
-                self.row(for: .search)
-                self.row(for: .home)
-                if self.hasPersonalAccount {
-                    self.row(for: .subscriptions)
+            SidebarProfileView()
+            self.row(for: .search)
+            self.row(for: .home)
+            if self.hasPersonalAccount {
+                self.row(for: .subscriptions)
+            }
+
+            CollapsibleSidebarSection(section: .videoDiscover) {
+                self.row(for: .explore)
+                if !self.settings.hideYouTubeShorts {
+                    self.row(for: .shorts)
                 }
             }
 
-            // Discover section
-            Section(String(localized: "Discover")) {
-                self.row(for: .explore)
-                self.row(for: .shorts)
-            }
-
             if self.hasPersonalAccount {
-                // Collection section
-                Section(String(localized: "Collection")) {
+                CollapsibleSidebarSection(section: .videoCollection) {
                     self.row(for: .likedVideos)
                     self.row(for: .watchLater)
                     self.row(for: .playlists)
@@ -40,12 +32,13 @@ struct YouTubeSidebar: View {
             }
         }
         .listStyle(.sidebar)
-        .compatTranslucentSidebar()
         .accessibilityIdentifier(AccessibilityID.YouTubeSidebar.container)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            SidebarFooterView()
+        .sidebarSurface()
+        .onChange(of: self.settings.hideYouTubeShorts, initial: true) { _, hidden in
+            if hidden, self.selection == .shorts {
+                self.selection = .home
+            }
         }
-        .navigationSplitViewColumnWidth(min: 200, ideal: 220, max: 300)
     }
 
     private var hasPersonalAccount: Bool {
@@ -73,8 +66,6 @@ struct YouTubeSidebar: View {
         HapticService.navigation()
     }
 }
-
-// MARK: - AccessibilityID.YouTubeSidebar
 
 extension AccessibilityID {
     enum YouTubeSidebar {

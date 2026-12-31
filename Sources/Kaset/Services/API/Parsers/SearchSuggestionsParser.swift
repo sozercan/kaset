@@ -1,69 +1,15 @@
 import Foundation
 
-/// Parser for search suggestions responses from YouTube Music API.
 enum SearchSuggestionsParser {
-    private static let logger = DiagnosticsLogger.api
-
-    /// Parses a search suggestions response.
-    /// - Parameter data: The raw JSON response from the API.
-    /// - Returns: An array of search suggestions.
-    static func parse(_ data: [String: Any]) -> [SearchSuggestion] {
-        var suggestions: [SearchSuggestion] = []
-        var seenQueries = Set<String>()
-
-        // Navigate to contents array
-        guard let contents = data["contents"] as? [[String: Any]] else {
-            Self.logger.debug("SearchSuggestionsParser: No contents array found. Top keys: \(data.keys.sorted())")
-            return suggestions
-        }
-
-        for content in contents {
-            // Look for searchSuggestionsSectionRenderer
-            if let sectionRenderer = content["searchSuggestionsSectionRenderer"] as? [String: Any],
-               let sectionContents = sectionRenderer["contents"] as? [[String: Any]]
-            {
-                for item in sectionContents {
-                    if let suggestion = parseSuggestion(from: item), seenQueries.insert(suggestion.query).inserted {
-                        suggestions.append(suggestion)
-                    }
-                }
+    static func parse(_ json: JSON) -> [SearchSuggestion] {
+        var seen = Set<String>()
+        return json["contents"].array
+            .flatMap { $0["searchSuggestionsSectionRenderer", "contents"].array }
+            .compactMap { item in
+                let renderer = item["searchSuggestionRenderer"].exists ? item["searchSuggestionRenderer"] : item["historySuggestionRenderer"]
+                let runs = renderer["suggestion", "runs"].array.compactMap { $0["text"].string }.joined()
+                return runs.isEmpty ? nil : SearchSuggestion(query: runs)
             }
-        }
-
-        return suggestions
-    }
-
-    /// Parses a single suggestion from a searchSuggestionRenderer.
-    private static func parseSuggestion(from item: [String: Any]) -> SearchSuggestion? {
-        // Try searchSuggestionRenderer (text suggestions)
-        if let renderer = item["searchSuggestionRenderer"] as? [String: Any] {
-            return self.parseSuggestionRenderer(renderer)
-        }
-
-        // Try historySuggestionRenderer (search history)
-        if let renderer = item["historySuggestionRenderer"] as? [String: Any] {
-            return self.parseSuggestionRenderer(renderer)
-        }
-
-        return nil
-    }
-
-    /// Parses the suggestion text from a renderer.
-    private static func parseSuggestionRenderer(_ renderer: [String: Any]) -> SearchSuggestion? {
-        // Extract suggestion text from runs
-        guard let suggestion = renderer["suggestion"] as? [String: Any],
-              let runs = suggestion["runs"] as? [[String: Any]]
-        else {
-            return nil
-        }
-
-        // Combine all text runs into the full suggestion
-        let queryText = ParsingHelpers.joinedRunText(runs)
-
-        guard !queryText.isEmpty else {
-            return nil
-        }
-
-        return SearchSuggestion(query: queryText)
+            .filter { seen.insert($0.query).inserted }
     }
 }

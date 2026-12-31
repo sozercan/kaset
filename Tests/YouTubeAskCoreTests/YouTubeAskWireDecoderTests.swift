@@ -8,12 +8,12 @@ struct YouTubeAskWireDecoderTests {
     func decodesJSONRoots() throws {
         let objectEnvelope = try YouTubeAskWireDecoder.decode(Data(#"{"value":true}"#.utf8))
         #expect(objectEnvelope.format == .jsonObject)
-        #expect(objectEnvelope.frameCount == 1)
+        #expect(objectEnvelope.roots.count == 1)
         #expect(objectEnvelope.roots.first?["value"] == .bool(true))
 
         let arrayEnvelope = try YouTubeAskWireDecoder.decode(Data(#"[{"index":1},{"index":2}]"#.utf8))
         #expect(arrayEnvelope.format == .jsonArray)
-        #expect(arrayEnvelope.frameCount == 1)
+        #expect(arrayEnvelope.roots.count == 1)
         guard case let .array(items) = try #require(arrayEnvelope.roots.first) else {
             Issue.record("Expected one preserved JSON array root")
             return
@@ -39,7 +39,7 @@ struct YouTubeAskWireDecoderTests {
         let envelope = try YouTubeAskWireDecoder.decode(data)
 
         #expect(envelope.format == .newlineDelimitedJSON)
-        #expect(envelope.frameCount == 2)
+        #expect(envelope.roots.count == 2)
         #expect(envelope.roots[0]["index"] == .number(1))
         #expect(envelope.roots[1]["index"] == .number(2))
     }
@@ -53,7 +53,7 @@ struct YouTubeAskWireDecoderTests {
         let envelope = try YouTubeAskWireDecoder.decode(data)
 
         #expect(envelope.format == .lengthPrefixedJSON)
-        #expect(envelope.frameCount == 2)
+        #expect(envelope.roots.count == 2)
         #expect(envelope.roots[0]["text"] == .string("Résumé"))
         guard case let .array(items) = envelope.roots[1] else {
             Issue.record("Expected array frame")
@@ -62,43 +62,13 @@ struct YouTubeAskWireDecoderTests {
         #expect(items.first?["index"] == .number(2))
     }
 
-    @Test("Incremental decoding is independent of transport chunk boundaries")
-    func incrementalChunkBoundaries() throws {
-        let data = Self.lengthPrefixed([
-            Data(#"{"frame":1}"#.utf8),
-            Data(#"{"frame":2}"#.utf8),
-        ])
-
-        for split in 0 ... data.count {
-            var decoder = YouTubeAskWireDecoder()
-            try decoder.append(data.prefix(split))
-            try decoder.append(data.suffix(data.count - split))
-            let envelope = try decoder.finish()
-            #expect(envelope.frameCount == 2)
-            #expect(envelope.roots[0]["frame"] == .number(1))
-            #expect(envelope.roots[1]["frame"] == .number(2))
-        }
-
-        var byteDecoder = YouTubeAskWireDecoder()
-        for byte in data {
-            try byteDecoder.append(Data([byte]))
-        }
-        #expect(try byteDecoder.finish().frameCount == 2)
-    }
-
-    @Test("Enforces the total response limit during collection")
-    func totalResponseLimit() throws {
-        var exactDecoder = YouTubeAskWireDecoder()
-        try exactDecoder.append(Data(repeating: 0x20, count: YouTubeAskLimits.maximumResponseBytes))
+    @Test("Enforces the total response limit")
+    func totalResponseLimit() {
         expectYouTubeAskError(.emptyResponse) {
-            _ = try exactDecoder.finish()
+            _ = try YouTubeAskWireDecoder.decode(Data(repeating: 0x20, count: YouTubeAskLimits.maximumResponseBytes))
         }
-
-        var oversizedDecoder = YouTubeAskWireDecoder()
         expectYouTubeAskError(.responseTooLarge) {
-            try oversizedDecoder.append(
-                Data(repeating: 0x20, count: YouTubeAskLimits.maximumResponseBytes + 1)
-            )
+            _ = try YouTubeAskWireDecoder.decode(Data(repeating: 0x20, count: YouTubeAskLimits.maximumResponseBytes + 1))
         }
     }
 
@@ -127,7 +97,7 @@ struct YouTubeAskWireDecoderTests {
             result.append(frame)
             result.append(0x0A)
         }
-        #expect(try YouTubeAskWireDecoder.decode(accepted).frameCount == 256)
+        #expect(try YouTubeAskWireDecoder.decode(accepted).roots.count == 256)
 
         var rejected = accepted
         rejected.append(Data(#"{"index":256}"#.utf8))
@@ -166,20 +136,10 @@ struct YouTubeAskWireDecoderTests {
         }
     }
 
-    @Test("Rejects scalar roots, repeated finish, and append after finish")
-    func rejectsUnsupportedStates() throws {
+    @Test("Rejects scalar roots")
+    func rejectsScalarRoots() {
         expectYouTubeAskError(.unsupportedJSONRoot) {
             _ = try YouTubeAskWireDecoder.decode(Data("42".utf8))
-        }
-
-        var decoder = YouTubeAskWireDecoder()
-        try decoder.append(Data(#"{}"#.utf8))
-        _ = try decoder.finish()
-        expectYouTubeAskError(.decoderAlreadyFinished) {
-            _ = try decoder.finish()
-        }
-        expectYouTubeAskError(.decoderAlreadyFinished) {
-            try decoder.append(Data())
         }
     }
 
@@ -202,29 +162,24 @@ struct YouTubeAskWireDecoderTests {
         }
     }
 
-    @Test("Duplicate-key validation enforces width and node budgets before materialization")
-    func duplicateKeyValidationBoundsStructure() {
+    @Test("Strict JSON reading enforces width and node budgets and rejects truncated values")
+    func strictReadingBoundsStructure() {
         let wideObject = "{" + (0 ... YouTubeAskLimits.maximumChildrenPerContainer)
             .map { "\"field-\($0)\":0" }
             .joined(separator: ",") + "}"
         expectYouTubeAskError(.structureLimitExceeded) {
-            try YouTubeAskJSONDuplicateKeyValidator.validate(Data(wideObject.utf8))
+            _ = try YouTubeAskWireDecoder.decode(Data(wideObject.utf8))
         }
 
         let leafArray = "[" + Array(repeating: "0", count: 50).joined(separator: ",") + "]"
-        let nodeHeavyArray = "[" + Array(
-            repeating: leafArray,
-            count: YouTubeAskLimits.maximumChildrenPerContainer
-        ).joined(separator: ",") + "]"
+        let nodeHeavyArray = "[" + Array(repeating: leafArray, count: YouTubeAskLimits.maximumChildrenPerContainer)
+            .joined(separator: ",") + "]"
         expectYouTubeAskError(.structureLimitExceeded) {
-            try YouTubeAskJSONDuplicateKeyValidator.validate(Data(nodeHeavyArray.utf8))
+            _ = try YouTubeAskWireDecoder.decode(Data(nodeHeavyArray.utf8))
         }
-    }
 
-    @Test("Duplicate-key validation classifies truncated values as malformed")
-    func duplicateKeyValidationRejectsTruncatedValues() {
         expectYouTubeAskError(.malformedWireResponse) {
-            try YouTubeAskJSONDuplicateKeyValidator.validate(Data(#"{"value":"#.utf8))
+            _ = try YouTubeAskWireDecoder.decode(Data(#"{"value":"#.utf8))
         }
     }
 

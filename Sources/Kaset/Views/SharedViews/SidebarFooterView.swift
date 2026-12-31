@@ -1,25 +1,29 @@
 import SwiftUI
 
-/// Shared bottom area for both sidebars: source toggle above the profile section.
-///
-/// Used by `Sidebar` (YouTube Music) and `YouTubeSidebar` so the toggle and
-/// account control render identically in both experiences.
 struct SidebarFooterView: View {
+    @State private var settings = SettingsManager.shared
+
     var body: some View {
-        VStack(spacing: 0) {
-            Divider()
-                .opacity(0.3)
-
-            SidebarProfileView()
-
+        if self.settings.appExperience.showsSourceToggle {
             SourceToggleView()
-                .padding(.horizontal, 12)
+                .padding(.horizontal, SidebarMetrics.gap)
                 .padding(.bottom, 8)
         }
     }
 }
 
-#Preview {
-    SidebarFooterView()
-        .frame(width: 220)
+extension View {
+    func sidebarSurface() -> some View {
+        self
+            .safeAreaPadding(.bottom, 12)
+            .mask {
+                VStack(spacing: 0) {
+                    Rectangle()
+                        .ignoresSafeArea(edges: [.top, .horizontal])
+                    LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
+                        .frame(height: 20)
+                }
+            }
+            .compatTranslucentSidebar()
+    }
 }

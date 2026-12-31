@@ -3,9 +3,6 @@ import Testing
 import WebKit
 @testable import Kaset
 
-// MARK: - LoginPasskeySuppressionTests
-
-/// Tests for LoginPasskeySuppression.
 @Suite(.serialized, .tags(.service))
 @MainActor
 struct LoginPasskeySuppressionTests {
@@ -30,9 +27,6 @@ struct LoginPasskeySuppressionTests {
 
     @Test("WebAuthn API is exposed in a plain WebView", .timeLimit(.minutes(1)))
     func webAuthnExposedWithoutSuppression() async throws {
-        // Baseline guard: if WKWebView ever stops exposing WebAuthn on its
-        // own, the suppression script becomes redundant and the passkey
-        // handling should be revisited.
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
         let webView = WKWebView(frame: .zero, configuration: configuration)
@@ -45,6 +39,19 @@ struct LoginPasskeySuppressionTests {
     @Test("Session-switch configuration hides WebAuthn from pages", .timeLimit(.minutes(1)))
     func suppressionHidesWebAuthn() async throws {
         let webView = Self.makeSuppressedWebView()
+        try await Self.loadBlankPage(in: webView)
+
+        let credentialType = try await webView.evaluateJavaScript("typeof PublicKeyCredential") as? String
+        #expect(credentialType == "undefined")
+    }
+
+    @Test("The watch page hides WebAuthn when Google asks for a sign-in", .timeLimit(.minutes(1)))
+    func watchPageHidesWebAuthn() async throws {
+        let configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = .nonPersistent()
+        let webView = WKWebView(frame: .zero, configuration: configuration)
+        let player = YouTubePlayerService(playbackController: MockYouTubeWatchPlaybackController())
+        YouTubeWatchCoordinator(playerService: player, webKitManager: nil).installScripts(on: webView)
         try await Self.loadBlankPage(in: webView)
 
         let credentialType = try await webView.evaluateJavaScript("typeof PublicKeyCredential") as? String
@@ -70,8 +77,6 @@ struct LoginPasskeySuppressionTests {
         #expect(errorDescription == "NotAllowedError: Passkeys are not available in this app.")
     }
 
-    // MARK: - Helpers
-
     private static func makeSuppressedWebView() -> WKWebView {
         let manager = WebKitManager.makeTestInstance()
         let configuration = manager.createSessionSwitchWebViewConfiguration()
@@ -79,8 +84,6 @@ struct LoginPasskeySuppressionTests {
     }
 
     private static func loadBlankPage(in webView: WKWebView) async throws {
-        // WebAuthn is only exposed in secure contexts, so give the local page
-        // an https origin; no network request is made for the page itself.
         let waiter = NavigationWaiter()
         try await waiter.waitForLoad(
             of: webView,
@@ -90,13 +93,6 @@ struct LoginPasskeySuppressionTests {
     }
 }
 
-// MARK: - NavigationWaiter
-
-/// Awaits the completion of a single `loadHTMLString` navigation.
-///
-/// Cancellation-aware so the suite's `timeLimit` trait can end a stuck
-/// navigation instead of suspending the test run indefinitely, and treats
-/// WebContent process termination as a failure rather than waiting forever.
 @MainActor
 private final class NavigationWaiter: NSObject, WKNavigationDelegate {
     private struct ContentProcessTerminatedError: Error {}
@@ -127,15 +123,15 @@ private final class NavigationWaiter: NSObject, WKNavigationDelegate {
         }
     }
 
-    func webView(_: WKWebView, didFinish _: WKNavigation!) {
+    func webView(_: WKWebView, didFinish _: WKNavigation?) {
         self.finish()
     }
 
-    func webView(_: WKWebView, didFail _: WKNavigation!, withError error: any Error) {
+    func webView(_: WKWebView, didFail _: WKNavigation?, withError error: any Error) {
         self.finish(throwing: error)
     }
 
-    func webView(_: WKWebView, didFailProvisionalNavigation _: WKNavigation!, withError error: any Error) {
+    func webView(_: WKWebView, didFailProvisionalNavigation _: WKNavigation?, withError error: any Error) {
         self.finish(throwing: error)
     }
 

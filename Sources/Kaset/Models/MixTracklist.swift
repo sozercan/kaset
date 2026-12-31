@@ -1,69 +1,24 @@
 import Foundation
 
-// MARK: - MixTrackEntry
-
-/// A single sub-track within a long mix video (e.g., a DJ set or compilation).
-/// Each entry maps a time range within the video to an artist and title,
-/// enabling per-sub-track scrobbling instead of scrobbling the entire mix as one track.
 struct MixTrackEntry: Identifiable, Hashable {
-    let id: UUID
-    /// Start time in seconds from the beginning of the video.
+    let id = UUID()
     let startTime: TimeInterval
-    /// End time in seconds. Nil means "until the next entry or end of video."
     let endTime: TimeInterval?
-    /// Track title (without the artist prefix).
     let title: String
-    /// Artist name, if parsed from the chapter title or description.
-    /// Falls back to the mix uploader name when parsing can't separate artist from title.
     let artist: String?
-    /// Where this entry was parsed from.
-    let source: Source
 
-    enum Source: String, Hashable {
-        case chapters
-        case description
-    }
-
-    /// Duration of this sub-track in seconds, if end time is known.
-    var duration: TimeInterval? {
-        guard let endTime else { return nil }
-        return endTime - self.startTime
-    }
-
-    init(
-        id: UUID = UUID(),
-        startTime: TimeInterval,
-        endTime: TimeInterval?,
-        title: String,
-        artist: String?,
-        source: Source
-    ) {
-        self.id = id
+    init(startTime: TimeInterval, endTime: TimeInterval?, title: String, artist: String?) {
         self.startTime = startTime
         self.endTime = endTime
         self.title = title
         self.artist = artist
-        self.source = source
     }
 
-    /// Creates a MixTrackEntry from a YouTubeChapter title by splitting on a common dash separator.
-    /// If the title has no dash, the full title is used as the track title
-    /// and the artist is left nil (caller should provide a fallback).
     init(fromChapterTitle title: String, startTime: TimeInterval, endTime: TimeInterval?) {
         let parsed = Self.parseArtistTitle(from: title)
-        self.id = UUID()
-        self.startTime = startTime
-        self.endTime = endTime
-        self.source = .chapters
-        self.artist = parsed.artist
-        self.title = parsed.title
+        self.init(startTime: startTime, endTime: endTime, title: parsed.title, artist: parsed.artist)
     }
 
-    /// Splits a chapter/description label like "Artist - Title" into its parts, trimming whitespace.
-    /// Recognizes spaced ASCII plus en-dash, em-dash, and minus-sign separators with or without
-    /// spaces. A bare ASCII hyphen stays ambiguous (`Part-1` is not necessarily artist/title). If
-    /// no separator is found, the whole string is the title and the artist is nil (the caller
-    /// supplies a fallback). Shared by the chapter and description tracklist tiers.
     static func parseArtistTitle(from raw: String) -> (artist: String?, title: String) {
         let spacedSeparators = [" - ", " – ", " — ", " − "]
         let unspacedUnicodeSeparators = ["–", "—", "−"]
@@ -82,25 +37,21 @@ struct MixTrackEntry: Identifiable, Hashable {
     }
 }
 
-// MARK: - MixTracklist
-
-/// A parsed tracklist for a long mix video, containing sub-tracks with timestamps.
-/// Used by `ScrobblingCoordinator` to scrobble individual tracks within a mix
-/// instead of scrobbling the entire video as a single entry.
 struct MixTracklist: Hashable {
-    /// The YouTube video ID this tracklist belongs to.
+    enum Source: Hashable {
+        case chapters
+        case description
+    }
+
     let videoId: String
-    /// Sub-tracks sorted by start time.
     let entries: [MixTrackEntry]
-    /// Where the tracklist was parsed from.
-    let source: MixTrackEntry.Source
-    /// Whether an explicit Tracklist/Setlist heading established description-list intent.
+    let source: Source
     let hasExplicitTracklistSignal: Bool
 
     init(
         videoId: String,
         entries: [MixTrackEntry],
-        source: MixTrackEntry.Source,
+        source: Source,
         hasExplicitTracklistSignal: Bool = false
     ) {
         self.videoId = videoId
@@ -117,78 +68,32 @@ struct MixTracklist: Hashable {
         self.hasExplicitTracklistSignal = hasExplicitTracklistSignal
     }
 
-    /// Greatest timestamp established by the tracklist itself. This is a lower bound for the
-    /// parent video's duration: a chapter starting or ending after a threshold proves the video is
-    /// at least that long even when the player has not published its duration yet.
     var knownDurationLowerBound: TimeInterval? {
         self.entries
             .map { max($0.startTime, $0.endTime ?? $0.startTime) }
             .max()
     }
 
-    /// Find the entry active at a given playback position (seconds from start).
-    /// Returns the last entry whose startTime is <= progress, or nil if progress
-    /// is before the first entry.
     func entry(at progress: TimeInterval) -> MixTrackEntry? {
-        // Binary search for the last entry with startTime <= progress
-        guard let firstEntry = self.entries.first, progress >= firstEntry.startTime else { return nil }
-
-        var low = 0
-        var high = self.entries.count - 1
-        var result = 0
-
-        while low <= high {
-            let mid = (low + high) / 2
-            if self.entries[mid].startTime <= progress {
-                result = mid
-                low = mid + 1
-            } else {
-                high = mid - 1
-            }
-        }
-
-        let entry = self.entries[result]
+        guard let entry = self.entries.last(where: { $0.startTime <= progress }) else { return nil }
         if let endTime = entry.endTime, progress >= endTime {
             return nil
         }
         return entry
     }
 
-    /// Resolves duration from an explicit end, the next entry, or the parent video's final bound.
     func effectiveDuration(for entry: MixTrackEntry, videoDuration: TimeInterval?) -> TimeInterval? {
-        guard let endTime = self.effectiveEndTime(for: entry, videoDuration: videoDuration) else { return nil }
-        return endTime - entry.startTime
+        let index = self.entries.firstIndex { $0.id == entry.id }
+        let next = index.flatMap { self.entries.indices.contains($0 + 1) ? self.entries[$0 + 1].startTime : nil }
+        let parentEnd = self.entries.last?.id == entry.id ? videoDuration : nil
+        let end = entry.endTime
+            ?? next.flatMap { $0 > entry.startTime ? $0 : nil }
+            ?? parentEnd.flatMap { $0 > entry.startTime ? $0 : nil }
+        return end.map { $0 - entry.startTime }
     }
 
-    /// Resolves an entry's playback boundary from its explicit end, next entry, or parent video.
-    func effectiveEndTime(for entry: MixTrackEntry, videoDuration: TimeInterval?) -> TimeInterval? {
-        if let endTime = entry.endTime {
-            return endTime
-        }
-
-        if let index = self.entries.firstIndex(where: { $0.id == entry.id }),
-           self.entries.indices.contains(index + 1)
-        {
-            let nextStart = self.entries[index + 1].startTime
-            if nextStart > entry.startTime {
-                return nextStart
-            }
-        }
-
-        guard self.entries.last?.id == entry.id,
-              let videoDuration,
-              videoDuration > entry.startTime
-        else { return nil }
-
-        return videoDuration
-    }
-
-    /// Minimum entry and identified-track count for a tracklist to be treated as a mix.
-    /// Requiring structured artist/title labels avoids scrobbling generic intro/verse/outro or
-    /// podcast-navigation chapters as if they were individual songs.
     static let minEntryCount = 3
 
-    /// Whether this tracklist has enough entries and a sufficiently strong artist/title signal.
     var isMix: Bool {
         guard self.entries.count >= Self.minEntryCount else { return false }
         if self.source == .description, self.hasExplicitTracklistSignal {

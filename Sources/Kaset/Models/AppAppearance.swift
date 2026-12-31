@@ -1,6 +1,5 @@
 import AppKit
 
-/// A persisted appearance preference, independent of the macOS setting.
 enum AppAppearance: String, CaseIterable, Identifiable {
     case system
     case light
@@ -23,17 +22,12 @@ enum AppAppearance: String, CaseIterable, Identifiable {
         }
     }
 
-    var nsAppearance: NSAppearance? {
-        switch self {
+    @MainActor
+    func apply() {
+        NSApplication.shared.appearance = switch self {
         case .system: nil
         case .light: NSAppearance(named: .aqua)
         case .dark: NSAppearance(named: .darkAqua)
         }
-    }
-
-    /// Applies this preference app-wide. A nil AppKit appearance keeps tracking the system.
-    @MainActor
-    func apply() {
-        NSApplication.shared.appearance = self.nsAppearance
     }
 }

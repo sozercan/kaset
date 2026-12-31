@@ -1,10 +1,10 @@
-/// Keeps WebKit's audio output open across short music playback transitions.
 enum WebPlaybackAudioOutput {
     nonisolated static let script = """
     (() => {
         if (window.__kasetAudioOutput) return;
         let output = null;
         let releaseTimer = null;
+        const wantsPlayback = () => !!(window.__kasetLoad && window.__kasetLoad.playing);
 
         function clearReleaseTimer() {
             if (releaseTimer !== null) clearTimeout(releaseTimer);
@@ -24,8 +24,7 @@ enum WebPlaybackAudioOutput {
 
         function start() {
             const video = document.querySelector('video');
-            if (window.__kasetPlaybackSuppressed || window.__kasetBlockAutoplay
-                || (video && video.webkitCurrentPlaybackTargetIsWireless)) {
+            if (!wantsPlayback() || (video && video.webkitCurrentPlaybackTargetIsWireless)) {
                 stop();
                 return;
             }
@@ -38,8 +37,6 @@ enum WebPlaybackAudioOutput {
                     output.source = source;
                     const gain = context.createGain();
                     output.gain = gain;
-                    // No media is routed through this graph. Zero gain keeps the
-                    // output active without altering DRM playback or its volume.
                     gain.gain.value = 0;
                     source.connect(gain);
                     gain.connect(context.destination);
@@ -56,8 +53,6 @@ enum WebPlaybackAudioOutput {
 
         function releaseAfterTransition() {
             if (!output || releaseTimer !== null) return;
-            // A failed load or the end of the queue must not leave silent output
-            // running indefinitely. Normal transitions finish well within this.
             releaseTimer = setTimeout(stop, 5000);
         }
 
@@ -77,15 +72,11 @@ enum WebPlaybackAudioOutput {
         observe('play', prepare);
         observe('playing', start);
         observe('loadstart', () => {
-            if (window.__kasetAutoplayPending) prepare();
+            if (wantsPlayback()) prepare();
         });
         observe('pause', video => {
-            if (!window.__kasetPlaybackSuppressed && !window.__kasetBlockAutoplay
-                && (video.ended || window.__kasetAutoplayPending)) {
-                releaseAfterTransition();
-            } else {
-                stop();
-            }
+            if (wantsPlayback() && (video.ended || video.readyState < 3)) releaseAfterTransition();
+            else stop();
         });
         observe('ended', releaseAfterTransition);
         observe('emptied', releaseAfterTransition);
@@ -99,8 +90,6 @@ enum WebPlaybackAudioOutput {
             const video = document.querySelector('video');
             if (video === currentVideo) return;
             currentVideo = video;
-            // Detached media no longer sends events through this document.
-            // Bound the wait for a replacement that has not started playing.
             if (video && !video.paused && !video.ended && video.readyState >= 3) start();
             else releaseAfterTransition();
         });
@@ -110,10 +99,7 @@ enum WebPlaybackAudioOutput {
             stop();
         });
         window.__kasetAudioOutput = { prepare, stop };
-        if (window.__kasetAutoplayPending) prepare();
+        if (wantsPlayback()) prepare();
     })();
     """
-
-    nonisolated static let stopScript = "window.__kasetAudioOutput?.stop();"
-    nonisolated static let prepareScript = "window.__kasetAudioOutput?.prepare();"
 }

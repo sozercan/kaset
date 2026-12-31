@@ -1,29 +1,11 @@
 #!/bin/bash
-#
-# sign-update.sh - Signs a release DMG/ZIP for Sparkle distribution
-#
-# Usage:
-#   ./Scripts/sign-update.sh path/to/Kaset.dmg
-#
-# Prerequisites:
-#   1. Sparkle must be added as a Swift Package dependency
-#   2. Build the project at least once to download Sparkle artifacts
-#   3. Set SPARKLE_PRIVATE_KEY environment variable or pass --key flag
-#
-# The script outputs the EdDSA signature that should be added to appcast.xml
-# as the sparkle:edSignature attribute.
-#
-# Example output:
-#   sparkle:edSignature="abc123..."
-#   length="12345678"
 
 set -euo pipefail
 
-# Colors for output
 RED='\033[0;31m'
 GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
-NC='\033[0m' # No Color
+NC='\033[0m'
 
 print_error() {
     echo -e "${RED}Error:${NC} $1" >&2
@@ -37,8 +19,14 @@ print_warning() {
     echo -e "${YELLOW}Warning:${NC} $1"
 }
 
-# Find Sparkle's sign_update binary
 find_sparkle_bin() {
+    local package_bin
+    package_bin="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/.build/artifacts/sparkle/Sparkle/bin/sign_update"
+    if [[ -x "$package_bin" ]]; then
+        echo "$package_bin"
+        return 0
+    fi
+
     local derived_data_paths=(
         "$HOME/Library/Developer/Xcode/DerivedData"
         "./DerivedData"
@@ -56,7 +44,6 @@ find_sparkle_bin() {
         fi
     done
     
-    # Check if installed via Homebrew
     if command -v sign_update &>/dev/null; then
         echo "sign_update"
         return 0
@@ -65,7 +52,6 @@ find_sparkle_bin() {
     return 1
 }
 
-# Main
 main() {
     if [[ $# -lt 1 ]]; then
         echo "Usage: $0 <path-to-dmg-or-zip> [--key <private-key-file>]"
@@ -83,11 +69,14 @@ main() {
     local archive_path="$1"
     shift
     
-    # Parse optional arguments
     local key_file=""
     while [[ $# -gt 0 ]]; do
         case "$1" in
             --key)
+                if [[ $# -lt 2 ]]; then
+                    print_error "--key requires a file path"
+                    exit 1
+                fi
                 key_file="$2"
                 shift 2
                 ;;
@@ -98,20 +87,18 @@ main() {
         esac
     done
     
-    # Validate archive exists
     if [[ ! -f "$archive_path" ]]; then
         print_error "Archive not found: $archive_path"
         exit 1
     fi
     
-    # Find sign_update binary
     local sign_update_bin
     if ! sign_update_bin=$(find_sparkle_bin); then
         print_error "Could not find Sparkle's sign_update binary."
         echo ""
         echo "Please ensure:"
         echo "  1. Sparkle is added as a Swift Package dependency"
-        echo "  2. Build the project at least once: xcodebuild -scheme Kaset build"
+        echo "  2. Build the project at least once: swift build"
         echo ""
         echo "Alternatively, install Sparkle via Homebrew:"
         echo "  brew install sparkle"
@@ -120,18 +107,15 @@ main() {
     
     print_success "Found sign_update: $sign_update_bin"
     
-    # Build sign command
     local sign_cmd=("$sign_update_bin")
     
     if [[ -n "$key_file" ]]; then
         sign_cmd+=("--ed-key-file" "$key_file")
     elif [[ -n "${SPARKLE_PRIVATE_KEY:-}" ]]; then
-        # Write key to temp file for security
-        local temp_key
-        temp_key=$(mktemp)
-        trap 'rm -f "$temp_key"' EXIT
-        echo "$SPARKLE_PRIVATE_KEY" > "$temp_key"
-        sign_cmd+=("--ed-key-file" "$temp_key")
+        SPARKLE_KEY_FILE=$(mktemp)
+        trap 'rm -f "$SPARKLE_KEY_FILE"' EXIT
+        printf '%s' "$SPARKLE_PRIVATE_KEY" > "$SPARKLE_KEY_FILE"
+        sign_cmd+=("--ed-key-file" "$SPARKLE_KEY_FILE")
     fi
     
     sign_cmd+=("$archive_path")
@@ -140,7 +124,6 @@ main() {
     echo "Signing archive..."
     echo ""
     
-    # Run sign_update
     "${sign_cmd[@]}"
     
     echo ""

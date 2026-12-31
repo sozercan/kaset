@@ -1,18 +1,8 @@
 import Foundation
 
-/// Centralizes Library identity semantics that YouTube Music exposes through multiple ID shapes.
-///
-/// Library playlist tiles can surface either a `VL...` browse ID or the raw playlist ID, while
-/// followed artists can surface as `MPLAUC...` library browse IDs or public `UC...` channel IDs.
-/// This module gives parsers, view models, and test adapters one interface for equality,
-/// canonical artist values, and stable de-duplication.
 enum LibraryContentIdentity {
     static func playlistKey(for playlistID: String) -> String {
-        if playlistID.hasPrefix("VL") {
-            return String(playlistID.dropFirst(2))
-        }
-
-        return playlistID
+        playlistID.hasPrefix("VL") ? String(playlistID.dropFirst(2)) : playlistID
     }
 
     static func playlistKey(for playlist: Playlist) -> String {
@@ -23,38 +13,15 @@ enum LibraryContentIdentity {
         Artist.publicChannelId(for: artistID) ?? artistID
     }
 
-    static func artistKey(for artist: Artist) -> String {
-        self.artistKey(for: artist.id)
-    }
-
-    static func albumKey(albumId: String, targetPlaylistId: String? = nil) -> String {
-        targetPlaylistId ?? albumId
-    }
-
-    static func albumKey(for album: Album) -> String {
-        self.albumKey(albumId: album.id, targetPlaylistId: album.libraryTargetId)
-    }
-
     static func albumKeys(for album: Album) -> Set<String> {
-        var keys = Set([album.id])
-        if let libraryTargetId = album.libraryTargetId {
-            keys.insert(libraryTargetId)
-        }
-        return keys
-    }
-
-    static func albumsMatch(_ lhs: Album, _ rhs: Album) -> Bool {
-        !self.albumKeys(for: lhs).isDisjoint(with: self.albumKeys(for: rhs))
+        Set([album.id, album.libraryTargetId].compactMap(\.self))
     }
 
     static func canonicalArtist(_ artist: Artist, libraryArtistID: String? = nil) -> Artist {
-        let canonicalArtistID = self.artistKey(for: libraryArtistID ?? artist.id)
-        if artist.id == canonicalArtistID {
-            return artist
-        }
-
+        let key = self.artistKey(for: libraryArtistID ?? artist.id)
+        guard artist.id != key else { return artist }
         return Artist(
-            id: canonicalArtistID,
+            id: key,
             name: artist.name,
             thumbnailURL: artist.thumbnailURL,
             subtitle: artist.subtitle,
@@ -62,52 +29,82 @@ enum LibraryContentIdentity {
         )
     }
 
-    static func deduplicatedPlaylists(_ playlists: [Playlist]) -> [Playlist] {
-        var seenPlaylistKeys: Set<String> = []
-        var deduplicatedPlaylists: [Playlist] = []
-
-        for playlist in playlists {
-            guard seenPlaylistKeys.insert(self.playlistKey(for: playlist)).inserted else { continue }
-            deduplicatedPlaylists.append(playlist)
-        }
-
-        return deduplicatedPlaylists
-    }
-
     static func deduplicatedArtists(_ artists: [Artist]) -> [Artist] {
-        var seenArtistKeys: Set<String> = []
-        var deduplicatedArtists: [Artist] = []
-
-        for artist in artists {
-            let canonicalArtist = self.canonicalArtist(artist)
-            guard seenArtistKeys.insert(self.artistKey(for: canonicalArtist)).inserted else { continue }
-            deduplicatedArtists.append(canonicalArtist)
-        }
-
-        return deduplicatedArtists
+        var seen: Set<String> = []
+        return artists.map { self.canonicalArtist($0) }.filter { seen.insert($0.id).inserted }
     }
 
     static func deduplicatedAlbums(_ albums: [Album]) -> [Album] {
-        var seenAlbumKeys: Set<String> = []
-        var deduplicatedAlbums: [Album] = []
+        var seen: Set<String> = []
+        return albums.filter { album in
+            let keys = self.albumKeys(for: album)
+            guard seen.isDisjoint(with: keys) else { return false }
+            seen.formUnion(keys)
+            return true
+        }
+    }
 
-        for album in albums {
-            let albumKeys = self.albumKeys(for: album)
-            guard seenAlbumKeys.isDisjoint(with: albumKeys) else { continue }
-            seenAlbumKeys.formUnion(albumKeys)
-            deduplicatedAlbums.append(album)
+    static func deduplicatedPlaylists(_ playlists: [Playlist]) -> [Playlist] {
+        var seen: Set<String> = []
+        return playlists.filter { seen.insert(self.playlistKey(for: $0.id)).inserted }
+    }
+
+    static func mergingPartialAlbums(existing: [Album], incoming: [Album]) -> [Album] {
+        var positions: [String: IndexSet] = [:]
+        for album in incoming {
+            for key in Self.albumKeys(for: album) {
+                positions[key] = []
+            }
         }
 
-        return deduplicatedAlbums
+        var merged = existing
+        var next = 0
+        func firstIndex(matching keys: Set<String>) -> Int? {
+            if let index = keys.compactMap({ positions[$0]?.first }).min() {
+                return index
+            }
+            while next < merged.count {
+                let index = next
+                next += 1
+                let album = merged[index]
+                positions[album.id]?.insert(index)
+                if let target = album.libraryTargetId {
+                    positions[target]?.insert(index)
+                }
+                if keys.contains(album.id) || album.libraryTargetId.map(keys.contains) == true {
+                    return index
+                }
+            }
+            return nil
+        }
+
+        for album in incoming {
+            guard let index = firstIndex(matching: Self.albumKeys(for: album)) else {
+                merged.append(album)
+                continue
+            }
+            let old = merged[index]
+            let updated = Self.merged(existing: old, incoming: album)
+            merged[index] = updated
+            guard old.id != updated.id || old.libraryTargetId != updated.libraryTargetId else { continue }
+            Self.albumKeys(for: old).forEach { positions[$0]?.remove(index) }
+            Self.albumKeys(for: updated).forEach { positions[$0]?.insert(index) }
+        }
+        return merged
     }
 
-    static func containsPlaylist(_ playlistID: String, in libraryPlaylistIDs: Set<String>) -> Bool {
-        let playlistKey = self.playlistKey(for: playlistID)
-        return libraryPlaylistIDs.contains { self.playlistKey(for: $0) == playlistKey }
-    }
-
-    static func removingPlaylist(_ playlistID: String, from libraryPlaylistIDs: Set<String>) -> Set<String> {
-        let playlistKey = self.playlistKey(for: playlistID)
-        return libraryPlaylistIDs.filter { self.playlistKey(for: $0) != playlistKey }
+    private static func merged(existing: Album, incoming: Album) -> Album {
+        let incomingTitle = incoming.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let keepsTitle = incomingTitle.isEmpty || incomingTitle == "Unknown Album"
+        return Album(
+            id: existing.id.hasPrefix("MPRE") ? existing.id : incoming.id,
+            title: keepsTitle ? existing.title : incoming.title,
+            artists: incoming.artists.isEmpty ? existing.artists : incoming.artists,
+            thumbnailURL: incoming.thumbnailURL ?? existing.thumbnailURL,
+            year: incoming.year ?? existing.year,
+            trackCount: incoming.trackCount ?? existing.trackCount,
+            libraryTargetId: incoming.libraryTargetId ?? existing.libraryTargetId
+                ?? [incoming.id, existing.id].first { $0.hasPrefix("OLAK") }
+        )
     }
 }

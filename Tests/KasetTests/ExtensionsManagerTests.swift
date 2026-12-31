@@ -1,340 +1,203 @@
 import Foundation
 import Testing
+import WebKit
 @testable import Kaset
 
 @Suite(.serialized, .tags(.service))
 @MainActor
-struct ExtensionsManagerTests {
-    private func makeTemporaryDirectory() throws -> URL {
-        let tempDir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("ExtensionsManagerTests-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
-        return tempDir
+final class ExtensionsManagerTests {
+    private let fixture = ExtensionFixture()
+
+    deinit {
+        self.fixture.cleanUp()
     }
 
-    private func cleanupDirectory(_ dir: URL) {
-        try? FileManager.default.removeItem(at: dir)
-    }
+    @Test("Adding an extension copies files, reads manifest metadata, persists, and waits for review")
+    func addCopiesAndPersists() async throws {
+        let source = try self.fixture.source(manifest: ["name": "Test Extension"], files: ["popup/index.html"])
+        let manager = self.fixture.manager()
+        let id = try await manager.addExtension(at: source)
 
-    private func makePersistenceURL(in rootDirectory: URL) -> URL {
-        rootDirectory
-            .appendingPathComponent("Kaset", isDirectory: true)
-            .appendingPathComponent("extensions.json")
-    }
-
-    private func makeManager(in rootDirectory: URL) -> ExtensionsManager {
-        ExtensionsManager(persistenceURL: self.makePersistenceURL(in: rootDirectory))
-    }
-
-    private func copiedExtensionURL(for ext: ManagedExtension, in rootDirectory: URL) -> URL {
-        self.makePersistenceURL(in: rootDirectory)
-            .deletingLastPathComponent()
-            .appendingPathComponent("ManagedExtensions", isDirectory: true)
-            .appendingPathComponent(ext.relativePath, isDirectory: true)
-    }
-
-    private func makeExtensionSource(
-        in rootDirectory: URL,
-        folderName: String,
-        manifest: [String: Any]? = nil,
-        rawManifest: String? = nil,
-        extraFiles: [String: String] = [:]
-    ) throws -> URL {
-        let sourceURL = rootDirectory.appendingPathComponent(folderName, isDirectory: true)
-        try FileManager.default.createDirectory(at: sourceURL, withIntermediateDirectories: true)
-
-        if let manifest {
-            let data = try JSONSerialization.data(withJSONObject: manifest, options: [.sortedKeys])
-            try data.write(to: sourceURL.appendingPathComponent("manifest.json"))
-        }
-
-        if let rawManifest {
-            try rawManifest.write(to: sourceURL.appendingPathComponent("manifest.json"), atomically: true, encoding: .utf8)
-        }
-
-        for (relativePath, contents) in extraFiles {
-            let fileURL = sourceURL.appendingPathComponent(relativePath)
-            try FileManager.default.createDirectory(
-                at: fileURL.deletingLastPathComponent(),
-                withIntermediateDirectories: true
-            )
-            try contents.write(to: fileURL, atomically: true, encoding: .utf8)
-        }
-
-        return sourceURL
-    }
-
-    @Test("Adding an extension copies files, extracts manifest metadata, and persists the entry")
-    func addExtensionCopiesFilesAndPersistsMetadata() throws {
-        let rootDirectory = try self.makeTemporaryDirectory()
-        defer { self.cleanupDirectory(rootDirectory) }
-
-        let sourceURL = try self.makeExtensionSource(
-            in: rootDirectory,
-            folderName: "TestExtension",
-            manifest: [
-                "name": "Test Extension",
-                "manifest_version": 3,
-                "options_ui": [
-                    "page": "pages/options.html",
-                ],
-                "action": [
-                    "default_popup": "popup/index.html",
-                ],
-            ],
-            extraFiles: [
-                "pages/options.html": "<html>Options</html>",
-                "popup/index.html": "<html>Popup</html>",
-            ]
-        )
-
-        let manager = self.makeManager(in: rootDirectory)
-        try manager.addExtension(at: sourceURL)
-
-        #expect(manager.extensions.count == 1)
-
-        let ext = try #require(manager.extensions.first)
-        #expect(ext.id == ext.relativePath)
+        let ext = try #require(manager.installed(id: id))
         #expect(ext.name == "Test Extension")
-        #expect(ext.isEnabled == true)
-        #expect(ext.optionsPath == "pages/options.html")
-        #expect(ext.popupPath == "popup/index.html")
-
-        let copiedURL = self.copiedExtensionURL(for: ext, in: rootDirectory)
-        #expect(FileManager.default.fileExists(atPath: copiedURL.path))
-        #expect(FileManager.default.fileExists(atPath: copiedURL.appendingPathComponent("manifest.json").path))
-        #expect(FileManager.default.fileExists(atPath: copiedURL.appendingPathComponent("pages/options.html").path))
-        #expect(FileManager.default.fileExists(atPath: copiedURL.appendingPathComponent("popup/index.html").path))
-        #expect(FileManager.default.fileExists(atPath: self.makePersistenceURL(in: rootDirectory).path))
-
-        let reloadedManager = self.makeManager(in: rootDirectory)
-        #expect(reloadedManager.extensions == manager.extensions)
+        #expect(!ext.isEnabled)
+        #expect(ext.approvedPermissions == nil)
+        #expect(manager.resolvedURLs().isEmpty)
+        #expect(self.fixture.exists(self.fixture.folder(ext.relativePath).appending(path: "popup/index.html")))
+        #expect(self.fixture.manager().extensions == manager.extensions)
     }
 
-    @Test("Adding an extension falls back to the folder name when the manifest uses a localized __MSG_ name")
-    func addExtensionFallsBackToFolderNameForLocalizedManifestName() throws {
-        let rootDirectory = try self.makeTemporaryDirectory()
-        defer { self.cleanupDirectory(rootDirectory) }
-
-        let sourceURL = try self.makeExtensionSource(
-            in: rootDirectory,
-            folderName: "LocalizedExtension",
-            manifest: [
-                "name": "__MSG_extensionName__",
-                "manifest_version": 3,
-            ]
-        )
-
-        let manager = self.makeManager(in: rootDirectory)
-        try manager.addExtension(at: sourceURL)
-
-        let ext = try #require(manager.extensions.first)
-        #expect(ext.name == "LocalizedExtension")
-        #expect(ext.optionsPath == nil)
-        #expect(ext.popupPath == nil)
+    @Test("Localized names fall back to the folder name and the options page falls back to legacy keys and the popup", arguments: zip(["options.html", "options.html", "popup/index.html", "popup.html"], [
+        [:],
+        ["options_ui": .null, "options_page": "options.html", "browser_action": ["default_popup": "popup.html"]],
+        ["options_ui": .null, "action": ["default_popup": "popup/index.html"]],
+        ["options_ui": .null, "browser_action": ["default_popup": "popup.html"]],
+    ] as [JSON]))
+    func optionsPage(expected: String, manifest: JSON) async throws {
+        let source = try self.fixture.source(manifest: manifest, files: ["options.html", "popup.html", "popup/index.html"])
+        let manager = self.fixture.manager()
+        let id = try await manager.addExtension(at: source)
+        #expect(manager.installed(id: id)?.name == source.lastPathComponent)
+        try await manager.approveExtension(manager.permissionReview(id: id))
+        let webKit = WebKitManager.makeTestInstance()
+        await webKit.loadExtensions(using: manager)
+        let page = try #require(webKit.extensionPage(forExtensionId: id))
+        #expect(page.url.path().hasSuffix("/\(expected)"))
     }
 
-    @Test("Adding an extension supports legacy options_page and browser_action popup keys")
-    func addExtensionSupportsLegacyManifestKeys() throws {
-        let rootDirectory = try self.makeTemporaryDirectory()
-        defer { self.cleanupDirectory(rootDirectory) }
-
-        let sourceURL = try self.makeExtensionSource(
-            in: rootDirectory,
-            folderName: "LegacyExtension",
-            manifest: [
-                "name": "Legacy Extension",
-                "manifest_version": 2,
-                "options_page": "legacy-options.html",
-                "browser_action": [
-                    "default_popup": "legacy-popup.html",
-                ],
-            ],
-            extraFiles: [
-                "legacy-options.html": "<html>Legacy Options</html>",
-                "legacy-popup.html": "<html>Legacy Popup</html>",
-            ]
-        )
-
-        let manager = self.makeManager(in: rootDirectory)
-        try manager.addExtension(at: sourceURL)
-
-        let ext = try #require(manager.extensions.first)
-        #expect(ext.name == "Legacy Extension")
-        #expect(ext.optionsPath == "legacy-options.html")
-        #expect(ext.popupPath == "legacy-popup.html")
-    }
-
-    @Test("Adding an extension throws when manifest.json is missing")
-    func addExtensionThrowsWhenManifestIsMissing() throws {
-        let rootDirectory = try self.makeTemporaryDirectory()
-        defer { self.cleanupDirectory(rootDirectory) }
-
-        let sourceURL = try self.makeExtensionSource(
-            in: rootDirectory,
-            folderName: "MissingManifest"
-        )
-
-        let manager = self.makeManager(in: rootDirectory)
-
-        do {
-            try manager.addExtension(at: sourceURL)
-            Issue.record("Expected addExtension(at:) to throw for a missing manifest")
-        } catch let error as NSError {
-            #expect(error.domain == "ExtensionsManager")
-            #expect(error.code == 1)
+    @Test("A missing or unparseable manifest is refused", arguments: [false, true])
+    func invalidManifestIsRefused(exists: Bool) async throws {
+        let source = self.fixture.root.appending(path: "Broken")
+        try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
+        if exists {
+            try Data("{ not json".utf8).write(to: source.appending(path: "manifest.json"))
         }
-    }
-
-    @Test("Adding an extension throws when manifest.json cannot be parsed")
-    func addExtensionThrowsWhenManifestIsInvalid() throws {
-        let rootDirectory = try self.makeTemporaryDirectory()
-        defer { self.cleanupDirectory(rootDirectory) }
-
-        let sourceURL = try self.makeExtensionSource(
-            in: rootDirectory,
-            folderName: "InvalidManifest",
-            rawManifest: "{ invalid json"
-        )
-
-        let manager = self.makeManager(in: rootDirectory)
-
-        do {
-            try manager.addExtension(at: sourceURL)
-            Issue.record("Expected addExtension(at:) to throw for an invalid manifest")
-        } catch let error as NSError {
-            #expect(error.domain == "ExtensionsManager")
-            #expect(error.code == 2)
-        }
-    }
-
-    @Test("Corrupt extensions.json loads as an empty list")
-    func corruptPersistenceLoadsAsEmptyList() throws {
-        let rootDirectory = try self.makeTemporaryDirectory()
-        defer { self.cleanupDirectory(rootDirectory) }
-
-        let persistenceURL = self.makePersistenceURL(in: rootDirectory)
-        try FileManager.default.createDirectory(
-            at: persistenceURL.deletingLastPathComponent(),
-            withIntermediateDirectories: true
-        )
-        try "{ not valid json".write(to: persistenceURL, atomically: true, encoding: .utf8)
-
-        let manager = self.makeManager(in: rootDirectory)
+        let manager = self.fixture.manager()
+        await #expect(throws: (any Error).self) { try await manager.addExtension(at: source) }
         #expect(manager.extensions.isEmpty)
+        #expect(self.fixture.managedFolders().isEmpty)
     }
 
-    @Test("Toggling an extension persists the enabled state and resolved URLs only include enabled entries")
-    func toggleExtensionPersistsEnabledStateAndUpdatesResolvedURLs() throws {
-        let rootDirectory = try self.makeTemporaryDirectory()
-        defer { self.cleanupDirectory(rootDirectory) }
+    @Test("A corrupt list loads empty, and legacy enabled entries migrate to disabled")
+    func storedListMigration() throws {
+        try FileManager.default.createDirectory(at: self.fixture.listURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("{ not valid json".utf8).write(to: self.fixture.listURL)
+        #expect(self.fixture.manager().extensions.isEmpty)
 
-        let sourceURL = try self.makeExtensionSource(
-            in: rootDirectory,
-            folderName: "ToggleExtension",
-            manifest: [
-                "name": "Toggle Extension",
-                "manifest_version": 3,
-            ]
-        )
-
-        let manager = self.makeManager(in: rootDirectory)
-        try manager.addExtension(at: sourceURL)
-
-        let ext = try #require(manager.extensions.first)
-        let resolvedURLs = manager.resolvedURLs()
-        #expect(resolvedURLs.count == 1)
-        #expect(resolvedURLs.first?.id == ext.id)
-        #expect(resolvedURLs.first?.url.lastPathComponent == ext.relativePath)
-
-        manager.toggleExtension(id: ext.id)
-
-        #expect(manager.extensions.first?.isEnabled == false)
+        try Data(#"[{"id":"legacy","name":"Legacy","isEnabled":true,"relativePath":"legacy"}]"#.utf8).write(to: self.fixture.listURL)
+        let manager = self.fixture.manager()
+        #expect(manager.extensions.map(\.isEnabled) == [false])
         #expect(manager.resolvedURLs().isEmpty)
-
-        let reloadedManager = self.makeManager(in: rootDirectory)
-        #expect(reloadedManager.extensions.first?.isEnabled == false)
+        #expect(try JSONDecoder().decode([ManagedExtension].self, from: Data(contentsOf: self.fixture.listURL)).map(\.isEnabled) == [false])
     }
 
-    @Test("resolvedURLs skips missing copied folders")
-    func resolvedURLsSkipsMissingCopiedFolders() throws {
-        let rootDirectory = try self.makeTemporaryDirectory()
-        defer { self.cleanupDirectory(rootDirectory) }
+    @Test("Approval persists and loads, disabling and missing files stop loading, and unsaved approval leaves it off")
+    func approvalLifecycle() async throws {
+        let manager = self.fixture.manager()
+        let id = try await manager.addExtension(at: self.fixture.source())
+        let review = try await manager.permissionReview(id: id)
 
-        let sourceURL = try self.makeExtensionSource(
-            in: rootDirectory,
-            folderName: "MissingFilesExtension",
-            manifest: [
-                "name": "Missing Files Extension",
-                "manifest_version": 3,
-            ]
-        )
+        try self.fixture.breakSaving()
+        await #expect(throws: (any Error).self) { try await manager.approveExtension(review) }
+        #expect(manager.installed(id: id)?.approvedPermissions == nil)
+        try self.fixture.restoreSaving()
 
-        let manager = self.makeManager(in: rootDirectory)
-        try manager.addExtension(at: sourceURL)
+        try await manager.approveExtension(review)
+        let relaunched = self.fixture.manager()
+        #expect(relaunched.installed(id: id)?.isEnabled == true)
+        #expect(relaunched.allowsLoading(review.permissions, id: id))
+        #expect(manager.resolvedURLs().map(\.url.lastPathComponent) == [id])
 
-        let ext = try #require(manager.extensions.first)
-        let copiedURL = self.copiedExtensionURL(for: ext, in: rootDirectory)
-        try FileManager.default.removeItem(at: copiedURL)
+        manager.disableExtension(id: id)
+        #expect(manager.resolvedURLs().isEmpty)
+        #expect(self.fixture.manager().installed(id: id)?.isEnabled == false)
 
+        try await manager.approveExtension(review)
+        try FileManager.default.removeItem(at: self.fixture.folder(id))
         #expect(manager.resolvedURLs().isEmpty)
     }
 
-    @Test("Toggle and remove with unknown IDs are no-ops")
-    func unknownIdsAreNoOps() throws {
-        let rootDirectory = try self.makeTemporaryDirectory()
-        defer { self.cleanupDirectory(rootDirectory) }
+    @Test("Review lists required permissions and website access, excluding optional access, and WebKit grants only those")
+    func reviewDescribesRequiredAccess() async throws {
+        let source = try self.fixture.source(manifest: [
+            "permissions": ["cookies", "storage"],
+            "host_permissions": ["https://*.youtube.com/*"],
+            "optional_permissions": ["tabs"],
+            "optional_host_permissions": ["https://example.com/*"],
+            "content_scripts": [["matches": ["https://music.youtube.com/*"], "js": ["content.js"]]],
+        ], files: ["content.js"])
+        let manager = self.fixture.manager()
+        let id = try await manager.addExtension(at: source)
+        let review = try await manager.permissionReview(id: id)
+        #expect(review.permissions.permissions == ["cookies", "storage"])
+        #expect(review.permissions.websitePatterns == ["https://*.youtube.com/*", "https://music.youtube.com/*"])
 
-        let sourceURL = try self.makeExtensionSource(
-            in: rootDirectory,
-            folderName: "KnownExtension",
-            manifest: [
-                "name": "Known Extension",
-                "manifest_version": 3,
-            ]
-        )
+        let webKit = WebKitManager.makeTestInstance()
+        await webKit.loadExtensions(using: manager)
+        #expect(webKit.loadedExtensionCount == 0)
+        try await manager.approveExtension(review)
+        await webKit.loadExtensions(using: manager)
+        let context = try #require(webKit.webExtensionController.extensionContexts.first)
+        #expect(context.grantedPermissions.keys.contains(.cookies))
+        #expect(!context.grantedPermissions.keys.contains(.tabs))
+        #expect(Set(context.grantedPermissionMatchPatterns.keys.map(\.string)) == Set(review.permissions.websitePatterns))
+    }
 
-        let manager = self.makeManager(in: rootDirectory)
-        try manager.addExtension(at: sourceURL)
+    @Test("Page access needs a sign-in notice even without cookie permission", arguments: ["content_scripts", "activeTab", "scripting", "none"])
+    func pageAccessNotice(request: String) async throws {
+        let manifest: JSON = switch request {
+        case "content_scripts": ["content_scripts": [["matches": ["https://music.youtube.com/*"], "js": ["content.js"]]]]
+        case "none": [:]
+        default: ["permissions": [.string(request)]]
+        }
+        let manager = self.fixture.manager()
+        let id = try await manager.addExtension(at: self.fixture.source(manifest: manifest, files: ["content.js"]))
+        let review = try await manager.permissionReview(id: id)
+        #expect(review.permissions.requestsPageAccess == (request != "none"))
+    }
 
+    @Test("A changed extension cannot load or reuse a stale approval", arguments: ["permissions", "host_permissions", "content_scripts", "legacy_hosts"])
+    func changedAccessNeedsReview(change: String) async throws {
+        let manager = self.fixture.manager()
+        let id = try await manager.addExtension(at: self.fixture.source(manifest: ["manifest_version": change == "legacy_hosts" ? 2 : 3], files: ["content.js"]))
+        let review = try await manager.permissionReview(id: id)
+        try await manager.approveExtension(review)
+        try self.fixture.editManifest(in: self.fixture.folder(id)) { manifest in
+            switch change {
+            case "permissions": manifest[change] = ["cookies"]
+            case "host_permissions": manifest[change] = ["<all_urls>"]
+            case "content_scripts": manifest[change] = [["matches": ["https://*.google.com/*"], "js": ["content.js"]]]
+            default: manifest["permissions"] = ["https://*.google.com/*"]
+            }
+        }
+        let changed = try await manager.permissionReview(id: id)
+        #expect(changed.permissions != review.permissions)
+
+        let relaunched = self.fixture.manager()
+        let webKit = WebKitManager.makeTestInstance()
+        await webKit.loadExtensions(using: relaunched)
+        #expect(webKit.loadedExtensionCount == 0)
+        #expect(relaunched.installed(id: id)?.isEnabled == false)
+        #expect(relaunched.installed(id: id)?.approvedPermissions == nil)
+
+        await #expect(throws: ExtensionError.accessChanged) { try await manager.approveExtension(review) }
+        #expect(manager.installed(id: id)?.approvedPermissions == nil)
+        try await manager.approveExtension(changed)
+        #expect(manager.allowsLoading(changed.permissions, id: id))
+    }
+
+    @Test("Runtime permission requests cannot grant optional API, host, or URL access")
+    func optionalRuntimeRequestsAreDenied() async throws {
+        let webExtension = try await WKWebExtension(resourceBaseURL: self.fixture.source(manifest: ["optional_permissions": ["cookies"]]))
+        let context = WKWebExtensionContext(for: webExtension)
+        let controller = WKWebExtensionController()
+        let webKit = WebKitManager.makeTestInstance()
+        let api = await webKit.webExtensionController(controller, promptForPermissions: [.cookies], in: nil, for: context)
+        let pattern = try WKWebExtension.MatchPattern(string: "<all_urls>")
+        let hosts = await webKit.webExtensionController(controller, promptForPermissionMatchPatterns: [pattern], in: nil, for: context)
+        let url = try #require(URL(string: "https://example.com/"))
+        let urls = await webKit.webExtensionController(controller, promptForPermissionToAccess: [url], in: nil, for: context)
+        #expect(api.0.isEmpty && hosts.0.isEmpty && urls.0.isEmpty)
+    }
+
+    @Test("Removing deletes files and the entry, unknown IDs are no-ops, and an unsaved removal keeps everything")
+    func removal() async throws {
+        let manager = self.fixture.manager()
+        let id = try await manager.addExtension(at: self.fixture.source())
         let before = manager.extensions
-
-        manager.toggleExtension(id: "missing-id")
-        manager.removeExtension(id: "missing-id")
-
+        manager.disableExtension(id: "missing-id")
+        try manager.removeExtension(id: "missing-id")
         #expect(manager.extensions == before)
-    }
 
-    @Test("Removing an extension deletes the copied files and persisted entry")
-    func removeExtensionDeletesCopiedFilesAndPersistence() throws {
-        let rootDirectory = try self.makeTemporaryDirectory()
-        defer { self.cleanupDirectory(rootDirectory) }
+        try self.fixture.breakSaving()
+        #expect(throws: (any Error).self) { try manager.removeExtension(id: id) }
+        #expect(manager.extensions == before)
+        #expect(self.fixture.exists(self.fixture.folder(id)))
+        try self.fixture.restoreSaving()
 
-        let sourceURL = try self.makeExtensionSource(
-            in: rootDirectory,
-            folderName: "RemovableExtension",
-            manifest: [
-                "name": "Removable Extension",
-                "manifest_version": 3,
-            ],
-            extraFiles: [
-                "content.js": "console.log('hello');",
-            ]
-        )
-
-        let manager = self.makeManager(in: rootDirectory)
-        try manager.addExtension(at: sourceURL)
-
-        let ext = try #require(manager.extensions.first)
-        let copiedURL = self.copiedExtensionURL(for: ext, in: rootDirectory)
-        #expect(FileManager.default.fileExists(atPath: copiedURL.path))
-
-        manager.removeExtension(id: ext.id)
-
+        try manager.removeExtension(id: id)
         #expect(manager.extensions.isEmpty)
-        #expect(FileManager.default.fileExists(atPath: copiedURL.path) == false)
-
-        let reloadedManager = self.makeManager(in: rootDirectory)
-        #expect(reloadedManager.extensions.isEmpty)
+        #expect(!self.fixture.exists(self.fixture.folder(id)))
+        #expect(self.fixture.manager().extensions.isEmpty)
     }
 }

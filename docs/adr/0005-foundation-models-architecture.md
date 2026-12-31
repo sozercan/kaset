@@ -1,7 +1,7 @@
 # ADR 0005: Foundation Models Architecture
 
 **Date**: 2025-12-22  
-**Status**: Accepted  
+**Status**: Accepted, amended 2026-12  
 **Context**: Apple Intelligence integration for natural language music control  
 
 ## Context
@@ -69,6 +69,8 @@ Button("Explain Lyrics") { ... }
 
 **Rationale**: Users without Apple Intelligence see a functional app without broken features. No error states for missing optional features.
 
+Read availability from the observable service during the render pass so SwiftUI updates the views when that status changes. The Foundation Models UI requires macOS 26 or later and is also hidden when the debug legacy-UI switch is active.
+
 ### 5. Error Handling
 
 `AIErrorHandler` provides user-friendly error messages:
@@ -87,6 +89,12 @@ do {
 - `guardedContent` → "Can't help with that request"
 - `cancelled` → Silent (user-initiated)
 - Network errors → Generic retry message
+
+### 2026-12 Amendment
+
+- The tool pattern was never wired into a live session; `MusicSearchTool` and `QueueTool` were removed. Command parsing is tool-free (see [ADR-0015](0015-command-bar-local-first-routing.md)).
+- `AIErrorHandler` became the `AIError` enum, which maps `GenerationError` and the macOS 27 error types and decides which failures fall back to local parsing.
+- `MusicIntent` is no longer `@Generable`; the model generates `CommandBarParseResult` (see [ADR-0016](0016-staged-command-parsing-and-queue-analysis.md)).
 
 ## Key Design Decisions
 

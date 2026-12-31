@@ -85,7 +85,7 @@ Personal surfaces and mutations remain sign-in-only. Gate or hide UI for:
 - Music: library, history, liked music, add-to-playlist, like/dislike, save/remove from library, account/brand switching.
 - YouTube: subscriptions, history, playlists, liked videos, Watch Later, subscribe/rate/comment mutations.
 
-Do **not** rely on `/player` streaming URLs for guest playback. Signed-out
+The default guest player uses WebKit. Signed-out
 `player` probes for both WEB_REMIX and WEB returned HTTP 200 but
 `playabilityStatus.status = UNPLAYABLE` and no `streamingData`; the browser
 player/WebView remains the correct playback surface.
@@ -508,6 +508,7 @@ Action endpoints perform operations or fetch specific data.
 | `search` | Search | 🌐 | Search songs, videos, albums/audiobooks, artists/profiles, playlists, podcasts, and episodes |
 | `music/get_search_suggestions` | Suggestions | 🌐 | Autocomplete for search |
 | `next` | Now Playing | 🌐 | Track info, lyrics ID, radio queue |
+| `player` | Player | 🌐 | [Native music playback](adr/0058-experimental-native-audio.md) uses a guest or verified account session. WebKit handles unsupported tracks. |
 | `music/get_queue` | Get Queue | 🌐 | Metadata for video IDs and playlist queues |
 | `like/like` | Like | 🔐 | Like a song/album/playlist |
 | `like/dislike` | Dislike | 🔐 | Dislike a song |
@@ -722,7 +723,7 @@ let body: [String: Any] = [
 - Upstream `ytmusicapi` documents that watch queues can distinguish `LIKE` from
   “not liked,” but cannot distinguish `INDIFFERENT` from `DISLIKE` when only the
   menu toggle is available.
-- `SongMetadataParser.parseLikeStatus` (used by `RadioQueueParser` and `getSong`)
+- `SongMetadataParser.parseLikeStatus` (used by `SongMetadataParser.queue` and `getSong`)
   accepts an explicit row-local `likeStatus` first. Otherwise it inverts the
   rating toggle in `menu.items`, like ytmusicapi: the active endpoint
   (`defaultServiceEndpoint`, or `toggledServiceEndpoint` when `isToggled` is
@@ -838,7 +839,6 @@ _ = try await request("like/removelike", body: body)
 
 | Endpoint | Name | Auth | Notes |
 |----------|------|------|-------|
-| `player` | Player | 🌐 | No direct native-client integration; playback uses WebView. Guest responses can be `UNPLAYABLE` without streaming data |
 | `get_transcript` | YouTube Transcript | Unverified | Server-issued commands found, but both guest replays returned HTTP 400 on 2026-09-04. Captions are implemented separately |
 
 ---
@@ -850,6 +850,80 @@ _ = try await request("like/removelike", body: body)
 ```swift
 let body = ["videoId": "dQw4w9WgXcQ"]
 ```
+
+**Guest audio probe, 2026-12-16.** The Music web profile returned HTTP 200
+and `UNPLAYABLE` for `dQw4w9WgXcQ`. A signed-out `VISIONOS` 1.02 request to
+`www.youtube.com/youtubei/v1/player` with the same video ID returned `OK`, a
+matching `videoDetails.videoId`, and direct AAC entries in
+`streamingData.adaptiveFormats` (50,152 and 130,677 bits/s). AVFoundation advanced
+on the higher bitrate stream both from the beginning and after seeking near 75%.
+Run `swift run api-explorer audio-probe dQw4w9WgXcQ` to repeat the check. The
+command always runs as a guest, mutes playback and omits media URLs.
+In a separate sample of five Music search audio tracks (`ATV`), guest playback
+required sign-in and exposed no formats. Availability can vary by track and network.
+
+**Guest visitor ID, 2026-12-18.** After a few requests without `visitorData`,
+the `VISIONOS` request returned `LOGIN_REQUIRED` ("Sign in to confirm you’re not
+a bot") for every tested track. The same requests with the `visitorData` from
+any earlier `responseContext`, sent in the client context and as
+`X-Goog-Visitor-Id`, returned `OK`. This explains the earlier sample of five
+audio tracks that required sign-in.
+
+**File and HLS delivery, 2026-12-18.** For two of six fresh visitor IDs, every
+direct file URL answered HTTP 403 to byte ranges past the first mebibyte, on
+each of six tracks. The other four IDs served every range. The response also
+carries `streamingData.hlsManifestUrl`. Its audio groups `234` (AAC-LC) and
+`233` (HE-AAC) played and seeked in AVFoundation for all eleven tested tracks,
+including a one-hour track. Files of 13 to 25 MB failed to start or reported
+twice their length in four of six cases. A dubbed video lists each format once
+for each language. The original has `acont=original` in `xtags`.
+
+**File length, 2026-12-18.** AVFoundation reported twice the real length for
+every direct file tested as a guest: 38 s for a 19 s track, 426 s for 213 s,
+504 s for 252 s and 563 s for 281 s. Playback continued past the real end
+without an end notification. A 256 kbps file from a signed-in response doubled
+the same way, also when read from disk. It is a fragmented MP4 whose `mvhd`,
+`tkhd` and `mdhd` state the full length, with no `mehd`, so AVFoundation
+appears to add the fragments to that length. The HLS segments of the same
+tracks reported the real length.
+`swift run api-explorer audio-probe <videoId>` plays the segments and prints
+the length.
+
+**Account audio, 2026-12-18.** For a Premium account, the signed-in
+`WEB_REMIX` player response lists AAC itag 141 at about 257,500 bits/s. Each
+format has a `signatureCipher` with `s`, `sp` and `url`, and the address has an
+`n` parameter. With both solved by yt-dlp/ejs 0.9.0 against player scripts
+`32ecd6ef` and `e03ac44d`, the address answered HTTP 206 to a byte range past
+the first mebibyte without cookies, for files of 6.7 to 17.5 MB. Extraction
+took about 2.0 s for each script and solving 1 to 2 ms. AVFoundation doubled
+the length of these files as well. A playlist of `EXT-X-BYTERANGE` entries
+built from the file’s `sidx` box, with the address in an `EXT-X-DEFINE`
+variable and the playlist passed as a `data:` URL, played and seeked with the
+real length (213 s, 516 s and 556 s) for the same tracks. The same playlist
+from a `file:` URL did not play. Run
+`swift run api-explorer audio-probe-account <videoId>` to repeat the check.
+
+**Music account probe, 2026-12-18.** A signed-in `WEB_REMIX` player request
+without `playbackContext.contentPlaybackContext.signatureTimestamp` returned
+three top-level keys and no `streamingData` or `playbackTracking`. With the
+timestamp from the current player script (`signatureTimestamp:20802` in
+`base.js`) it returned `OK`, a signed-in session, and AAC at 130,677 and
+258,454 bits/s. Every format had a `signatureCipher` and no `url`. `playbackTracking` gave
+`videostatsPlaybackUrl` and `videostatsWatchtimeUrl` on `s.youtube.com`,
+`videostatsScheduledFlushWalltimeSeconds` of 10, 20 and 30, and a default
+interval of 40. A signed-in `VISIONOS` request with cookies returned HTTP 400.
+Run `swift run api-explorer play-report-probe <videoId>` to repeat the check.
+It reports no play.
+
+**Play report, 2026-12-18.** With the account owner’s approval, one play was
+reported for a track that was absent from the latest 200 history items. The
+playback request with `ver=2`, `c=WEB_REMIX` and a 16-character `cpn`, and
+watch-time requests ending at 10, 20 and 22 seconds with `cmt`, `st`, `et`,
+`rt` and `state`, the last with `final=1`, each returned HTTP 204. The track
+was then first in `FEmusic_history`. Run
+`swift run api-explorer play-report-send <videoId> --confirm-history-write` to
+repeat it. It adds a play to the signed-in account’s history, so get approval
+first.
 
 **Historical response example**: The 2024 probe included streaming data. On
 2026-07-01, guest Music and YouTube requests instead returned `UNPLAYABLE`
@@ -1217,7 +1291,7 @@ All parsers are located in `Sources/Kaset/Services/API/Parsers/`. Each parser is
 | `PodcastParser` | `PodcastParser.swift` | Podcast browse response | `[PodcastSection]`, `PodcastShowDetail` | `FEmusic_podcasts`, `MPSPP{id}` |
 | `AccountsListParser` | `AccountsListParser.swift` | Accounts list response | `AccountsListResponse` with `[UserAccount]` | `account/accounts_list` |
 | `SongMetadataParser` | `SongMetadataParser.swift` | Next endpoint response | `Song` with full metadata | `next` endpoint |
-| `RadioQueueParser` | `RadioQueueParser.swift` | Next endpoint response | `RadioQueueResult` with songs + continuation | Radio/mix playback |
+| `SongMetadataParser.queue` | `SongMetadataParser.swift` | Next endpoint response | `RadioQueueResult` with songs + continuation | Radio/mix playback |
 | `ParsingHelpers` | `ParsingHelpers.swift` | Various | Utility functions (stable IDs, text extraction) | All parsers |
 
 ### Parser Patterns
@@ -1345,12 +1419,12 @@ are listed separately in the same row.
 | Related content for the current Music track | Not implemented | No Music Related view |
 | Full radio builder | Not implemented | No form-driven station creation or saving |
 | Native YouTube transcript | Not implemented | No working transcript request or native panel |
-| Recommendation dismissal | Not implemented | Dislike and library add/remove feedback exist; Not interested for recommendations does not |
+| Recommendation dismissal | Partial | Regular YouTube Home has Not interested and Don't recommend channel with Undo; YouTube Music recommendations have none |
 | Taste profile onboarding | Not implemented | No artist-selection onboarding |
 | Account menu | Not implemented | No `account/account_menu` caller or parser; account selection uses the implemented `account/accounts_list` endpoint |
 | Uploaded albums/artists | Not implemented | Their issued browse routes return signed-in empty states; Uploaded Songs is implemented separately |
 | Recap | Not implemented | No Recap page or parser |
-| Audio/video counterpart switch | Not implemented | The existing video button changes presentation, not the recording |
+| Audio/video counterpart switch | Implemented | The video window plays an audio track's `counterpart` video from the `next` response (ADR-0057) |
 
 The initial probes ran on 2026-09-04 in guest mode before an authentication
 export was available. Later Speed dial and account discovery used the saved web
@@ -1439,7 +1513,7 @@ by, and Music metadata provided by.
 
 Kaset's [Song model](../Sources/Kaset/Models/Song.swift),
 [SongMetadataParser](../Sources/Kaset/Services/API/Parsers/SongMetadataParser.swift),
-and [song context menus](../Sources/Kaset/Views/SharedViews/SongContextMenus.swift)
+and [song context menus](../Sources/Kaset/Views/SharedViews/SongContextMenu.swift)
 do not expose credits. The browse ID comes from navigation and cannot be
 constructed from the video ID. Credit titles can be localized or unfamiliar;
 the observed four roles are not an exhaustive schema. Credits require a
@@ -1591,8 +1665,8 @@ including `ZZ` for Global.
 The [Japan request](#charts-femusic_charts) returned HTTP 200, explicitly
 selected `JP`, 40 list rows, and two carousels. Country selection is separate
 from `context.client.gl`, which the app currently sets to US.
-[ChartsViewModel](../Sources/Kaset/ViewModels/ChartsViewModel.swift) and
-[ChartsView](../Sources/Kaset/Views/ChartsView.swift) have no country selection;
+The Charts feed ([PagedViewModel](../Sources/Kaset/ViewModels/PagedViewModel.swift) and
+[MusicFeedView](../Sources/Kaset/Views/MusicFeedView.swift)) has no country selection;
 `getCharts` has no country argument or country-specific state.
 
 The read-only form handling verified here applies only to Charts. Home and
@@ -1610,8 +1684,14 @@ already handled by [HomeResponseParser](../Sources/Kaset/Services/API/Parsers/Ho
 but Kaset does not load or display this tab. Preserve the issued browse ID.
 
 A recommendation is not evidence of an audio/video counterpart. None of the
-sampled queues exposed explicit counterpart fields. A recording switch remains
-unverified even though Related browsing works.
+sampled guest queues exposed explicit counterpart fields. On 2026-12-11 a
+signed-in `next` request for a single video ID (`isAudioOnly=true`, no playlist)
+returned the current row as a `playlistPanelVideoWrapperRenderer` whose
+`counterpart[0].counterpartRenderer.playlistPanelVideoRenderer` carried the other
+recording: the `ATV` track listed its `OMV` video and the `OMV` video listed its
+`ATV` track. `SongMetadataParser` reads the counterpart of an `ATV` row as
+`Song.videoCounterpartId`, and the video window plays it
+([ADR-0057](adr/0057-song-video-counterpart.md)).
 
 ### Radio queue filters
 
@@ -1621,7 +1701,7 @@ chips. Recognized labels included All, Popular, Discover, Deep cuts, and Party.
 Following the issued Popular command returned HTTP 200 and 24 queue entries.
 That response did not repeat the full filter bar.
 
-[RadioQueueResult](../Sources/Kaset/Services/API/Parsers/RadioQueueParser.swift)
+[RadioQueueResult](../Sources/Kaset/Models/RadioQueueResult.swift)
 stores songs and a continuation, but no filter commands. The commands carry
 server-issued playlist IDs and params. API Explorer retains the seed's audio
 and persistent-panel flags when following them.
@@ -1656,7 +1736,7 @@ the response claims above come from the live probes.
 
 ## Using the API Explorer
 
-The SwiftPM `api-explorer` executable (`Sources/APIExplorer/main.swift`) provides comprehensive exploration of both public and authenticated API endpoints.
+The SwiftPM `api-explorer` executable (`Sources/APIExplorer/`; commands are declared in `CLI.swift` and `CLITables.swift`) provides comprehensive exploration of both public and authenticated API endpoints.
 
 ### Basic Usage
 
@@ -2072,6 +2152,67 @@ Treat the surface as rollout-fragile. Never commit or display cookies,
 authorization material, account identifiers, conversation identifiers, visitor
 or session values, opaque params, continuations, or server-issued commands.
 
+#### YouTube recommendation feedback (verified 2026-11-14)
+
+Signed-in Home (`FEwhat_to_watch`) and watch-next video lockups carry their
+overflow menu inline at
+`metadata.lockupMetadataViewModel.menuButton.buttonViewModel.onTap.innertubeCommand.showSheetCommand.panelLoadingStrategy.inlineContent.sheetViewModel.content.listViewModel.listItems[]`.
+Feedback entries are `listItemViewModel`s whose
+`rendererContext.commandContext.onTap.innertubeCommand` holds a
+`feedbackEndpoint` (`apiUrl` `/youtubei/v1/feedback`, `sendPost: true`).
+The entry's icon (`leadingImage.sources[0].clientResource.imageName`) is stable
+across languages while titles are localized:
+
+| Surface | Icon | Title (en) |
+|---------|------|------------|
+| Home, watch-next | `HIDE` | Not interested |
+| Home, watch-next | `REMOVE` | Don't recommend channel |
+| Subscriptions feed | `HIDE` | Hide |
+| History feed | `DELETE` | Remove from watch history |
+
+All 20 Home and 20 watch-next lockups in the probe carried both `HIDE` and
+`REMOVE`. Each `feedbackEndpoint` has `feedbackToken`,
+`uiActions.hideEnclosingContainer: true`, and an
+`actions[].replaceEnclosingAction.item.notificationMultiActionRenderer` with
+the confirmation text ("Video removed") and an Undo button whose
+`serviceEndpoint.undoFeedbackEndpoint.undoToken` also targets
+`/youtubei/v1/feedback`. Kaset sends
+`{"feedbackTokens": [token], "isFeedbackTokenUnencrypted": false, "shouldMerge": false}`
+for both the feedback and the undo token. The menu shapes were read in a
+signed-in browser session and in `api-explorer --youtube` captures of Home and a
+topic-chip continuation (78 of 78 lockups carried both entries). With the
+account owner's approval, Not interested, Don't recommend channel, and Undo were
+then sent from the app for low-traffic videos: YouTube accepted each request,
+the card disappeared, and Undo restored it.
+#### YouTube search history (verified 2026-11-14)
+
+The account's YouTube search history is what the web search box shows when it
+is focused while empty. It is not an InnerTube call:
+
+```text
+GET https://www.youtube.com/complete/search?ds=yt&hl=<hl>&client=youtube&gs_ri=youtube&tok=<PSUGGEST_TOKEN>&q=&cp=0
+```
+
+- Authentication is the account cookies only (no SAPISIDHASH).
+- `tok` is `ytcfg.SBOX_SETTINGS.PSUGGEST_TOKEN` from any signed-in YouTube page
+  (`/account` is the smallest stable one, about 850 KB). Each page load issues a
+  different token; earlier tokens kept working for at least several minutes.
+  Without `tok` the response is empty, and a made-up token returns only generic
+  suggestions.
+- The body is JSONP: `window.google.ac.h(["", [items…], {…}])`. Each item is
+  `[query, type, [subtypes…], {extras}?]`. History entries are type `35` with
+  subtype `39` (some also carry `631`); extras hold a video thumbnail
+  (`zai`), its size (`zaj`, `zak`), and video ID (`zal`). Generic suggestions
+  are type `0` without subtype `39`.
+- The web client's Remove link sends
+  `GET /complete/deleteitems?client=youtube&delq=<query>&tok=<PSUGGEST_TOKEN>`
+  (read from the shipped player bundle). With the account owner's approval, one
+  junk entry was removed from the app: it disappeared from the next suggest
+  response while a neighboring control entry stayed. Kaset still refetches the
+  list after each removal to confirm it.
+- There is no brand-account selector, so Kaset only reads it for the primary
+  account and falls back to locally recorded searches otherwise.
+
 ### Authenticated Endpoints
 
 For authenticated endpoints (🔐), sign in to the Kaset app first:
@@ -2086,7 +2227,7 @@ swift run api-explorer browse FEmusic_history
 swift run api-explorer browse FEmusic_liked_albums
 ```
 
-Debug builds export auth cookies for the API explorer to `~/Library/Application Support/Kaset/cookies.dat`.
+Packaged debug builds export auth cookies for the API explorer to `~/Library/Containers/com.sertacozercan.Kaset.debug/Data/Library/Application Support/Kaset/cookies.dat`. Unpackaged debug builds use `~/Library/Application Support/Kaset/cookies.dat`.
 
 ### Brand Account Support
 
@@ -2159,6 +2300,9 @@ The `--brand` flag sets `context.user.onBehalfOfUser` in the request body. See [
 
 | Date | Changes |
 |------|---------|
+| 2026-11-14 | Verified regular YouTube recommendation feedback menus (Home, topic chips, watch-next, subscriptions, history) and live Not interested, Don't recommend channel, and Undo requests |
+| 2026-11-14 | Verified the WebView player's audio-track API |
+| 2026-11-14 | Verified the YouTube search box's search history request, its personalization token, and the web client's removal request |
 | 2026-09-05 | Tightened discovery redaction, JSON scalar validation, and token-file diagnostics and overwrite protection. Rechecked Android with a consistent OS/SDK profile and verified guest hops; corrected Account menu implementation status |
 | 2026-09-04 | Verified signed-in Library filters, sort reloads, pagination, podcast Channels, Profiles, upload empty states, and taste-builder data. Added safe selection-read extraction and blocked taste acceptance in Explorer; recorded Recap and authenticated transcript limits |
 | 2026-09-04 | Located the mobile Speed dial Home model in an existing client; verified guest `IOS_MUSIC` Home requests, added a read-only mobile profile and model/item counts to Explorer, and recorded the missing signed-in validation |
@@ -2197,12 +2341,15 @@ The `musicVideoType` field distinguishes between actual music videos and audio-o
 |------------|----------|-------------|-------------------|
 | Official Music Video | `MUSIC_VIDEO_TYPE_OMV` | Full video from artist/label | ✅ Yes |
 | Audio Track Video | `MUSIC_VIDEO_TYPE_ATV` | Static image or visualizer | ❌ No |
-| User Generated Content | `MUSIC_VIDEO_TYPE_UGC` | Fan-made or unofficial | ❌ No |
-| Official-source music | `MUSIC_VIDEO_TYPE_OFFICIAL_SOURCE_MUSIC` | Official-source video search result | ❌ No |
+| User Generated Content | `MUSIC_VIDEO_TYPE_UGC` | Fan-made or unofficial | ✅ Yes |
+| Official-source music | `MUSIC_VIDEO_TYPE_OFFICIAL_SOURCE_MUSIC` | Official-source video search result | ✅ Yes |
 | Podcast Episode | `MUSIC_VIDEO_TYPE_PODCAST_EPISODE` | Audio podcast | ❌ No |
 
 All listed constants are parsed. `hasVideoContent` enables the video toggle
-only for `.omv`; `isSearchVideo` also includes `.ugc` and `.officialSourceMusic`.
+for `.omv`, `.ugc` and `.officialSourceMusic`, and search classifies the same
+types as videos. On 2026-12-11, YouTube Music's own `ytmusic-av-toggle` reported
+`selectedItemHasVideo` as true for one sampled track of each of those types and
+false for an `ATV` track (guest web session).
 
 **Implementation**: The `MusicVideoType` enum and parsing are implemented in:
 
@@ -2235,10 +2382,19 @@ if song.musicVideoType?.hasVideoContent == true {
 
 Regular YouTube quality selection is implemented in
 [YouTubePlayerBar](../Sources/Kaset/Views/YouTube/YouTubePlayerBar.swift) and
-[YouTubeWatchWebView](../Sources/Kaset/Views/YouTube/YouTubeWatchWebView+Scripts.swift).
+[YouTubeWatchCommandScripts](../Sources/Kaset/Views/YouTube/YouTubeWatchCommandScripts.swift).
 The picker reads the WebView player's available quality levels and requests
 the chosen level through `setPlaybackQualityRange`, with a
 `setPlaybackQuality` fallback. A Music video resolution picker is not implemented.
+
+The same gear menu also lists the audio tracks of videos with dubs (verified
+in a signed-in browser on 2026-11-14 with a video that has 24 tracks).
+`player.getAvailableAudioTracks()` returns player objects with minified
+fields. Their public `getLanguageInfo()` gives a stable `id` (`en-US.4` for
+the original, `ru.3` for a dub), a localized `name` ("English (US) original"),
+`isDefault`, and `isAutoDubbed`. `getAudioTrack()` returns the active track,
+and `setAudioTrack(track)` with a track object from the list switched audio
+immediately.
 
 Historical `player` responses exposed formats in `streamingData.adaptiveFormats`.
 Kaset uses WebView playback rather than those URLs. Guest responses may omit

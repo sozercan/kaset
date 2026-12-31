@@ -1,36 +1,5 @@
-// AccountSwitcherPopover.swift
-// Kaset
-//
-// Liquid Glass styled popover for switching between user accounts.
-
 import SwiftUI
 
-// MARK: - AccountSwitcherSignOutDisposition
-
-enum AccountSwitcherSignOutDisposition: Equatable {
-    case dismiss
-    case presentFailure
-}
-
-// MARK: - AccountSwitcherSignOutFlow
-
-@MainActor
-enum AccountSwitcherSignOutFlow {
-    /// AuthService owns durable preflight and its registered account preparation.
-    /// Callers must not prepare AccountService independently before this operation.
-    static func perform(
-        signOut: () async -> Bool
-    ) async -> AccountSwitcherSignOutDisposition {
-        await signOut() ? .dismiss : .presentFailure
-    }
-}
-
-// MARK: - AccountSwitcherPopover
-
-/// A Liquid Glass styled popover for switching between accounts.
-///
-/// Displays all available accounts (primary and brand accounts) and allows
-/// the user to switch between them.
 struct AccountSwitcherPopover: View {
     @Environment(AccountService.self) private var accountService
     @Environment(AuthService.self) private var authService
@@ -41,7 +10,6 @@ struct AccountSwitcherPopover: View {
     @State private var isSigningOut = false
     @State private var signOutFailurePresented = false
 
-    /// Namespace for glass effect morphing.
     @Namespace private var popoverNamespace
 
     var body: some View {
@@ -71,7 +39,7 @@ struct AccountSwitcherPopover: View {
             Button(String(localized: "Retry")) {
                 self.startSignOut()
             }
-            Button(String(localized: "OK"), role: .cancel) {}
+            Button(String(localized: "OK"), role: .cancel) { self.signOutFailurePresented = false }
         } message: {
             Text(
                 "Kaset could not remove saved sign-in data. Try signing out again before quitting.",
@@ -79,8 +47,6 @@ struct AccountSwitcherPopover: View {
             )
         }
     }
-
-    // MARK: - Header
 
     private var headerView: some View {
         HStack {
@@ -170,8 +136,6 @@ struct AccountSwitcherPopover: View {
         }
     }
 
-    // MARK: - Accounts List
-
     private var accountsListView: some View {
         ScrollView {
             LazyVStack(spacing: 0) {
@@ -183,11 +147,8 @@ struct AccountSwitcherPopover: View {
                                 && account == self.accountService.currentAccount,
                             onSelect: {
                                 Task {
-                                    do {
-                                        try await self.accountService.switchAccount(to: account)
+                                    if await (try? self.accountService.switchAccount(to: account)) != nil {
                                         self.dismiss()
-                                    } catch {
-                                        // Keep the popover open so the user can retry.
                                     }
                                 }
                             }
@@ -195,7 +156,6 @@ struct AccountSwitcherPopover: View {
                         .disabled(self.accountService.isLoading)
                         .accessibilityIdentifier(AccessibilityID.AccountSwitcher.accountRow(index: index))
 
-                        // Divider between accounts (not after last one)
                         if index < self.accountService.accounts.count - 1 {
                             Divider()
                                 .padding(.leading, 56)
@@ -243,14 +203,9 @@ struct AccountSwitcherPopover: View {
             self.isSigningOut = true
             defer { self.isSigningOut = false }
 
-            let disposition = await AccountSwitcherSignOutFlow.perform {
-                await self.authService.signOut()
-            }
-
-            switch disposition {
-            case .dismiss:
+            if await self.authService.signOut() {
                 self.dismiss()
-            case .presentFailure:
+            } else {
                 self.signOutFailurePresented = true
             }
         }
@@ -267,8 +222,6 @@ struct AccountSwitcherPopover: View {
     }
 }
 
-// MARK: - AccessibilityID.AccountSwitcher
-
 extension AccessibilityID {
     enum AccountSwitcher {
         static let container = "accountSwitcher"
@@ -282,8 +235,6 @@ extension AccessibilityID {
         }
     }
 }
-
-// MARK: - Preview
 
 #Preview("Account Switcher") {
     let authService = AuthService()

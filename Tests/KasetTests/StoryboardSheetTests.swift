@@ -1,32 +1,23 @@
+import AppKit
 import Foundation
+import Synchronization
 import Testing
 @testable import Kaset
 
-// MARK: - StoryboardSheetTests
-
-/// Tests for `StoryboardSheet`, the pure parser that turns a YouTube storyboard
-/// spec string into fetchable sprite-sheet URLs and per-cell crop rects, plus
-/// the `AmbientBackdropStyle` value type.
 @Suite(.tags(.parser))
 struct StoryboardSheetTests {
-    /// A well-formed Level-0 spec (10×10 grid, 100 frames, single `default`
-    /// sheet) shaped exactly like a real captured spec. The `sigh` token here is
-    /// a harmless placeholder — never a real credential.
     private static let validSpec =
         "https://i.ytimg.com/sb/VIDEOID/storyboard3_L$L/$N.jpg?sqp=TOKEN" +
         "|48#27#100#10#10#0#default#PLACEHOLDERSIGH" +
         "|80#45#100#10#10#5000#M$M#PLACEHOLDERSIGH2"
 
-    // MARK: - Valid parsing
-
     @Test("Parses a valid spec into an https ytimg sheet URL")
     func parsesValidSpec() throws {
         let sheet = try #require(StoryboardSheet(spec: Self.validSpec))
-        #expect(sheet.sheetURLs.count == 1) // 100 frames / (10*10) = 1 sheet
+        #expect(sheet.sheetURLs.count == 1)
         let url = try #require(sheet.sheetURLs.first)
         #expect(url.scheme == "https")
         #expect(url.host == "i.ytimg.com")
-        // Level 0, $N -> default, sigh appended, $M -> 0.
         #expect(url.absoluteString.contains("storyboard3_L0/default.jpg"))
         #expect(url.absoluteString.contains("sigh=PLACEHOLDERSIGH"))
         #expect(!url.absoluteString.contains("$"))
@@ -34,42 +25,28 @@ struct StoryboardSheetTests {
 
     @Test("sheetCount rounds up when frameCount is not a grid multiple")
     func sheetCountRoundsUp() throws {
-        // 5×5 = 25 per sheet, 60 frames -> ceil(60/25) = 3 sheets.
         let spec = "https://i.ytimg.com/sb/V/storyboard3_L$L/$N.jpg?sqp=T" +
             "|48#27#60#5#5#0#default#SIGH"
         let sheet = try #require(StoryboardSheet(spec: spec))
         #expect(sheet.sheetURLs.count == 3)
     }
 
-    // MARK: - cellRects capping
-
-    @Test("cellRects caps the last sheet to the remaining real frames")
-    func cellRectsCapsLastSheet() throws {
-        // 5×5 grid, 60 frames -> sheet 2 (index 2) holds the final 10 frames.
-        let spec = "https://i.ytimg.com/sb/V/storyboard3_L$L/$N.jpg?sqp=T" +
-            "|48#27#60#5#5#0#default#SIGH"
+    @Test("The last frame uses the actual sheet dimensions and skips padding")
+    func partialSheet() throws {
+        let spec = "https://i.ytimg.com/sb/V/$N.jpg?sqp=T|48#27#60#5#5#0#M$M#SIGH"
         let sheet = try #require(StoryboardSheet(spec: spec))
-        // A 250×250 sheet -> 50×50 cells.
-        let firstSheet = sheet.cellRects(forSheetAt: 0, pixelWidth: 250, height: 250)
-        #expect(firstSheet.count == 25) // full grid
-        let lastSheet = sheet.cellRects(forSheetAt: 2, pixelWidth: 250, height: 250)
-        #expect(lastSheet.count == 10) // 60 - 2*25 = 10 real frames, not 25 padding cells
+        let frame = try #require(sheet.frame(at: 1))
+        #expect(frame.url == sheet.sheetURLs.last)
+        #expect(frame.rect(width: 251, height: 122) == CGRect(x: 200, y: 24, width: 50, height: 24))
+        #expect(frame.rect(width: 4, height: 80) == nil)
     }
 
-    @Test("cellRects returns nothing for a sheet index past the frame count")
-    func cellRectsEmptyPastEnd() throws {
-        let sheet = try #require(StoryboardSheet(spec: Self.validSpec))
-        #expect(sheet.cellRects(forSheetAt: 99, pixelWidth: 100, height: 100).isEmpty)
+    @Test("A frame past the sheet cap falls back to a numbered still")
+    func cappedSheets() throws {
+        let sheet = try #require(StoryboardSheet(spec: "https://i.ytimg.com/sb/V/$N.jpg?sqp=T|48#27#10#1#1#0#M$M#SIGH"))
+        #expect(sheet.frame(at: 0.7)?.url == sheet.sheetURLs.last)
+        #expect(sheet.frame(at: 0.8) == nil)
     }
-
-    @Test("cellRects returns nothing when the sheet is too small to subdivide")
-    func cellRectsEmptyForTinySheet() throws {
-        let sheet = try #require(StoryboardSheet(spec: Self.validSpec))
-        // 10×10 grid but only a 4×4 sheet -> integer cell size 0.
-        #expect(sheet.cellRects(forSheetAt: 0, pixelWidth: 4, height: 4).isEmpty)
-    }
-
-    // MARK: - Security: host / scheme allowlist (tested via init? building URLs)
 
     @Test(
         "Rejects specs whose base resolves to a non-ytimg or non-https host",
@@ -81,7 +58,6 @@ struct StoryboardSheetTests {
         ]
     )
     func rejectsDisallowedHosts(spec: String) {
-        // No allowed URL can be built, so init? fails closed.
         #expect(StoryboardSheet(spec: spec) == nil)
     }
 
@@ -92,8 +68,6 @@ struct StoryboardSheetTests {
         let sheet = try #require(StoryboardSheet(spec: spec))
         #expect(sheet.sheetURLs.first?.host == "i9.ytimg.com")
     }
-
-    // MARK: - Security: bounds / malformed input
 
     @Test("Rejects an empty or single-field spec")
     func rejectsMalformedSpec() {
@@ -110,10 +84,10 @@ struct StoryboardSheetTests {
     @Test(
         "Rejects non-positive or non-numeric grid/frame values",
         arguments: [
-            "https://i.ytimg.com/sb/V/$N.jpg?sqp=T|48#27#100#0#10#0#default#S", // cols 0
-            "https://i.ytimg.com/sb/V/$N.jpg?sqp=T|48#27#100#10#0#0#default#S", // rows 0
-            "https://i.ytimg.com/sb/V/$N.jpg?sqp=T|48#27#0#10#10#0#default#S", // frames 0
-            "https://i.ytimg.com/sb/V/$N.jpg?sqp=T|48#27#abc#10#10#0#default#S", // frames NaN
+            "https://i.ytimg.com/sb/V/$N.jpg?sqp=T|48#27#100#0#10#0#default#S",
+            "https://i.ytimg.com/sb/V/$N.jpg?sqp=T|48#27#100#10#0#0#default#S",
+            "https://i.ytimg.com/sb/V/$N.jpg?sqp=T|48#27#0#10#10#0#default#S",
+            "https://i.ytimg.com/sb/V/$N.jpg?sqp=T|48#27#abc#10#10#0#default#S",
         ]
     )
     func rejectsInvalidDimensions(spec: String) {
@@ -123,9 +97,9 @@ struct StoryboardSheetTests {
     @Test(
         "Rejects oversized grid/frame values that exceed the security caps",
         arguments: [
-            "https://i.ytimg.com/sb/V/$N.jpg?sqp=T|48#27#100#9999#10#0#default#S", // cols > cap
-            "https://i.ytimg.com/sb/V/$N.jpg?sqp=T|48#27#100#10#9999#0#default#S", // rows > cap
-            "https://i.ytimg.com/sb/V/$N.jpg?sqp=T|48#27#999999999#10#10#0#default#S", // frames > cap
+            "https://i.ytimg.com/sb/V/$N.jpg?sqp=T|48#27#100#9999#10#0#default#S",
+            "https://i.ytimg.com/sb/V/$N.jpg?sqp=T|48#27#100#10#9999#0#default#S",
+            "https://i.ytimg.com/sb/V/$N.jpg?sqp=T|48#27#999999999#10#10#0#default#S",
         ]
     )
     func rejectsOversizedDimensions(spec: String) {
@@ -133,79 +107,156 @@ struct StoryboardSheetTests {
     }
 }
 
-// MARK: - AmbientBackdropStyleTests
+@Suite(.tags(.model))
+@MainActor
+struct ColorMatchStyleTests {
+    @Test("The shared picker persists independently of Color Match")
+    func stylePersistence() throws {
+        let isolated = try IsolatedSettings()
+        defer { isolated.tearDown() }
+        let manager = isolated.make()
+        #expect(!manager.deepColorMatchEnabled)
+        #expect(manager.backgroundStyle == .still)
+        #expect(ColorMatchStyle.allCases == [.still, .animated, .live])
+        for style in ColorMatchStyle.allCases {
+            #expect(!style.displayName.isEmpty)
+            manager.backgroundStyle = style
+            #expect(isolated.make().backgroundStyle == style)
+            #expect(!isolated.make().deepColorMatchEnabled)
+        }
+    }
+
+    @Test("Explicit YouTube preferences migrate once", arguments: [("soft", ColorMatchStyle.still), ("glow", .animated), ("live", .live)])
+    func migrateStyle(old: String, expected: ColorMatchStyle) throws {
+        let isolated = try IsolatedSettings()
+        defer { isolated.tearDown() }
+        isolated.set(old, .ambientBackdropStyle)
+        let manager = isolated.make()
+        #expect(manager.deepColorMatchEnabled)
+        #expect(manager.backgroundStyle == expected)
+        manager.deepColorMatchEnabled = false
+        manager.backgroundStyle = .still
+        let reloaded = isolated.make()
+        #expect(!reloaded.deepColorMatchEnabled)
+        #expect(reloaded.backgroundStyle == .still)
+    }
+
+    @Test("A disabled YouTube backdrop preserves the previous Color Match animation")
+    func migrateAnimation() throws {
+        let isolated = try IsolatedSettings()
+        defer { isolated.tearDown() }
+        isolated.set(false, .ambientBackdropEnabled)
+        isolated.set("live", .ambientBackdropStyle)
+        isolated.set(true, .animatesBackground)
+        isolated.set(true, .deepColorMatchEnabled)
+        let manager = isolated.make()
+        #expect(manager.deepColorMatchEnabled)
+        #expect(manager.backgroundStyle == .animated)
+    }
+
+    @Test("Explicitly disabling Color Match takes precedence over Live")
+    func preserveDisabled() throws {
+        let isolated = try IsolatedSettings()
+        defer { isolated.tearDown() }
+        isolated.set(false, .deepColorMatchEnabled)
+        isolated.set(true, .ambientBackdropEnabled)
+        isolated.set("live", .ambientBackdropStyle)
+        let manager = isolated.make()
+        #expect(!manager.deepColorMatchEnabled)
+        #expect(manager.backgroundStyle == .live)
+    }
+
+    @Test("Motion and power restrictions use static artwork", arguments: ColorMatchStyle.allCases)
+    func staticFallback(style: ColorMatchStyle) {
+        #expect(style.effective(reduceMotion: false, lowPower: false, reduceTransparency: false) == style)
+        #expect(style.effective(reduceMotion: true, lowPower: false, reduceTransparency: false) == .still)
+        #expect(style.effective(reduceMotion: false, lowPower: true, reduceTransparency: false) == .still)
+        #expect(style.effective(reduceMotion: false, lowPower: false, reduceTransparency: true) == .still)
+    }
+}
 
 @Suite(.tags(.model))
-struct AmbientBackdropStyleTests {
-    @Test("userSelectableCases excludes off and lists the three visible styles")
-    func userSelectableExcludesOff() {
-        let cases = AmbientBackdropStyle.userSelectableCases
-        #expect(!cases.contains(.off))
-        #expect(cases == [.soft, .glow, .live])
+struct VideoColorSampleTests {
+    @Test("Seeking picks the correct sheet and never samples padding")
+    func seek() throws {
+        let sheet = try #require(StoryboardSheet(spec: "https://i.ytimg.com/sb/V/$N.jpg?sqp=T|48#27#5#2#2#0#M$M#SIGH"))
+        #expect(sheet.frame(at: -1)?.cellIndex == 0)
+        #expect(sheet.frame(at: 0.79)?.cellIndex == 3)
+        #expect(sheet.frame(at: 0.8)?.url == sheet.sheetURLs.last)
+        #expect(sheet.frame(at: 1)?.cellIndex == 0)
+        #expect(sheet.frame(at: 1.1)?.url == sheet.sheetURLs.last)
+        #expect(sheet.frame(at: .nan) == nil)
     }
 
-    @Test("rawValues round-trip for every case")
-    func rawValuesRoundTrip() {
-        for style in AmbientBackdropStyle.allCases {
-            #expect(AmbientBackdropStyle(rawValue: style.rawValue) == style)
+    @Test("Missing storyboards use numbered stills and invalid timing skips sampling")
+    func fallback() {
+        #expect(VideoColorSample(videoId: "V", sheet: nil, progress: 2, duration: 0) == nil)
+        #expect(VideoColorSample(videoId: "V", sheet: nil, progress: .nan, duration: 10) == nil)
+        #expect(VideoColorSample(videoId: "V", sheet: nil, progress: 5, duration: 10)?.still?.lastPathComponent == "2.jpg")
+        #expect(VideoColorSample(videoId: "V", sheet: nil, progress: 10, duration: 10)?.still?.lastPathComponent == "3.jpg")
+    }
+
+    @Test("Live loads all sheets and fallback stills on failure without issuing requests on seeks")
+    func prefetchSet() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let requested = Mutex<[String]>([])
+        let session = MockURLProtocol.makeMockSession { request in
+            requested.withLock { $0.append(request.url?.lastPathComponent ?? "") }
+            throw URLError(.notConnectedToInternet)
         }
-    }
-
-    @Test("Identifiers are unique")
-    func identifiersUnique() {
-        let ids = AmbientBackdropStyle.allCases.map(\.id)
-        #expect(Set(ids).count == ids.count)
-    }
-
-    @Test("Display names are non-empty for every case")
-    func displayNamesNonEmpty() {
-        for style in AmbientBackdropStyle.allCases {
-            #expect(!style.displayName.isEmpty)
+        let cache = ImageCache(directory: directory, session: session)
+        let sheet = try #require(StoryboardSheet(spec: "https://i.ytimg.com/sb/V/$N.jpg?sqp=T|48#27#5#2#2#0#M$M#SIGH"))
+        await VideoColorSample.prefetch(videoId: "V", sheet: sheet, imageCache: cache)
+        let expected = ["1.jpg", "2.jpg", "3.jpg", "M0.jpg", "M1.jpg"]
+        #expect(requested.withLock { $0.sorted() } == expected)
+        for progress in [95.0, 0, 50] {
+            let sample = try #require(VideoColorSample(videoId: "V", sheet: sheet, progress: progress, duration: 100))
+            #expect(await sample.palette(imageCache: cache) == nil)
         }
+        #expect(requested.withLock { $0.sorted() } == expected)
     }
 
-    @Test("Default ambient style favors the steady low-energy glow")
-    func defaultAmbientStyleIsSteady() {
-        #expect(SettingsManager.defaultAmbientBackdropStyle == .soft)
-    }
-
-    @Test("Resolved ambient style only reflects stored user preference")
-    func resolvedAmbientStyleReflectsStoredPreference() {
-        #expect(SettingsManager.resolveAmbientStyle(
-            enabled: false,
-            preferredStyle: .live
-        ) == .off)
-        #expect(SettingsManager.resolveAmbientStyle(
-            enabled: true,
-            preferredStyle: .live
-        ) == .live)
-        #expect(SettingsManager.resolveAmbientStyle(
-            enabled: true,
-            preferredStyle: .glow
-        ) == .glow)
-    }
-
-    @Test("Ambient rendering downgrades live for Reduce Motion or Low Power Mode")
-    func ambientRenderingDowngradesLiveForEnergyAndAccessibility() {
-        #expect(AmbientVideoBackdrop.effectiveStyle(
-            requestedStyle: .live,
-            reduceMotion: true,
-            lowPowerModeEnabled: false
-        ) == .soft)
-        #expect(AmbientVideoBackdrop.effectiveStyle(
-            requestedStyle: .live,
-            reduceMotion: false,
-            lowPowerModeEnabled: true
-        ) == .soft)
-        #expect(AmbientVideoBackdrop.effectiveStyle(
-            requestedStyle: .glow,
-            reduceMotion: true,
-            lowPowerModeEnabled: false
-        ) == .glow)
-    }
-
-    @Test("Animated ambient cadence is periodic rather than display-link paced")
-    func animatedAmbientCadenceIsThrottled() {
-        #expect(AmbientVideoBackdrop.animatedTimelineInterval >= 0.1)
+    @Test("Playback extracts different colors from two cells in one cached sheet")
+    func framePalette() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let requests = LockedCounter()
+        let session = MockURLProtocol.makeMockSession { _ in
+            requests.increment()
+            throw URLError(.notConnectedToInternet)
+        }
+        let cache = ImageCache(directory: directory, session: session)
+        let sheet = try #require(StoryboardSheet(spec: "https://i.ytimg.com/sb/V/$N.jpg?sqp=T|8#8#2#2#1#0#default#SIGH"))
+        let url = try #require(sheet.sheetURLs.first)
+        let context = try #require(CGContext(
+            data: nil, width: 16, height: 8, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+        ))
+        context.setFillColor(red: 1, green: 0, blue: 0, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: 8, height: 8))
+        context.setFillColor(red: 0, green: 0, blue: 1, alpha: 1)
+        context.fill(CGRect(x: 8, y: 0, width: 8, height: 8))
+        let bitmap = try NSBitmapImageRep(cgImage: #require(context.makeImage()))
+        let png = try #require(bitmap.representation(using: .png, properties: [:]))
+        try png.write(to: cache.fileURL(for: url))
+        await VideoColorSample.prefetch(videoId: "V", sheet: sheet, imageCache: cache)
+        let first = try #require(VideoColorSample(videoId: "V", sheet: sheet, progress: 0, duration: 100))
+        let last = try #require(VideoColorSample(videoId: "V", sheet: sheet, progress: 100, duration: 100))
+        let red = try #require(await first.palette(imageCache: cache)).lead.displayRGB
+        let blue = try #require(await last.palette(imageCache: cache)).lead.displayRGB
+        #expect(red.x > 0.9 && red.z < 0.1)
+        #expect(blue.z > 0.9 && blue.x < 0.1)
+        let missing = try #require(VideoColorSample(videoId: "V", sheet: nil, progress: 0, duration: 100))
+        #expect(await missing.palette(imageCache: cache) == nil)
+        await cache.clearAllCaches()
+        #expect(await last.palette(imageCache: cache) == nil)
+        for progress in [0.0, 50, 100] {
+            let sample = try #require(VideoColorSample(videoId: "V", sheet: nil, progress: progress, duration: 100))
+            try png.write(to: cache.fileURL(for: #require(sample.still)))
+        }
+        await VideoColorSample.prefetch(videoId: "V", sheet: nil, imageCache: cache)
+        #expect(await missing.palette(imageCache: cache) != nil)
+        #expect(requests.isEmpty)
     }
 }
