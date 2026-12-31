@@ -18,7 +18,7 @@ struct NativeAirPlayTests {
         self.player.transport.nativeQuality = { .high }
         self.player.transport.nativeTransition = { NativeTrackTransition(style: .linear, seconds: 2) }
         self.player.transport.resolveAudio = { _, _ in TestFixtures.audioStream(url) }
-        self.player.volume = 0
+        self.player.localVolume = 0
     }
 
     private func setConnected(_ connected: Bool) {
@@ -244,7 +244,7 @@ struct NativeAirPlayTests {
     @Test("Connecting during a crossfade ends it and restores the volume")
     func connectMidFade() async throws {
         defer { self.harness.tearDown(removing: self.url) }
-        self.player.volume = 0.5
+        self.player.localVolume = 0.5
         await self.player.playQueue(PlayerHarness.songs("a", "b"), startingAt: 0)
         try #require(await eventually(timeout: .seconds(5)) { self.player.nativeAudio?.prepared?.status == .readyToPlay })
         await self.player.seek(to: 7.5)

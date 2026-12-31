@@ -38,25 +38,25 @@ enum Commands {
         !settings.guest && (self.authActions.contains(endpoint) || (settings.target == .youtube && settings.usableCredentials != nil))
     }
 
-    static func browse(_ browseID: String, params: String?, settings: Settings) async {
+    static func browse(_ browseID: String, params: String?, settings: Settings) async -> Bool {
         let auth = Self.browseNeedsAuth(browseID, settings: settings)
         print("\(auth ? "🔐" : "🌐") Exploring browse endpoint: \(browseID)")
         params.map { print("   Params: \($0)") }
         Self.authLine(auth, settings: settings)
         var body: [String: JSON] = ["browseId": .string(browseID)]
         body["params"] = params.map(JSON.string)
-        await Self.run(Probe(endpoint: "browse", body: body, authenticated: auth), settings: settings)
+        return await Self.run(Probe(endpoint: "browse", body: body, authenticated: auth), settings: settings)
     }
 
-    static func action(_ endpoint: String, body: [String: JSON], settings: Settings) async {
+    static func action(_ endpoint: String, body: [String: JSON], settings: Settings) async -> Bool {
         let auth = Self.actionNeedsAuth(endpoint, settings: settings)
         print("\(auth ? "🔐" : "🌐") Exploring action endpoint: \(endpoint)")
         Self.authLine(auth, settings: settings)
         let search: SearchAudit.Context = endpoint == "search" && settings.target == .music ? .firstPage : .automatic
-        await Self.run(Probe(endpoint: endpoint, body: body, authenticated: auth, search: search), settings: settings)
+        return await Self.run(Probe(endpoint: endpoint, body: body, authenticated: auth, search: search), settings: settings)
     }
 
-    static func continuation(_ token: String, endpoint: String, settings: Settings) async {
+    static func continuation(_ token: String, endpoint: String, settings: Settings) async -> Bool {
         print("🔄 Exploring continuation request\n   Token: present (value hidden)\n   Endpoint: \(endpoint)\n")
         var body: [String: JSON] = ["continuation": .string(token)]
         if endpoint == "next" {
@@ -67,7 +67,7 @@ enum Commands {
             endpoint: endpoint, body: body, authenticated: settings.usableCredentials != nil, search: search, signInHint: false,
             analysis: Self.continuationAnalysis
         )
-        await Self.run(probe, settings: settings)
+        return await Self.run(probe, settings: settings)
     }
 
     private static func authLine(_ needed: Bool, settings: Settings) {
@@ -77,16 +77,16 @@ enum Commands {
         print()
     }
 
-    static func run(_ probe: Probe, settings: Settings) async {
+    static func run(_ probe: Probe, settings: Settings) async -> Bool {
         let credentials = probe.authenticated ? settings.credentials : nil
         do {
             let api = try await InnerTube.connect(settings, cookies: credentials?.cookies ?? [])
             let (json, status) = try await api.json(probe.endpoint, probe.body, auth: credentials)
             if [401, 403].contains(status) {
-                print("❌ HTTP \(status) - Authentication required")
-                return probe.signInHint ? print("   Run the Kaset app and sign in, then try again.") : ()
+                print("❌ HTTP \(status) - Authentication required" + (probe.signInHint ? "\n   Run the Kaset app and sign in, then try again." : ""))
+                return false
             }
-            print("✅ HTTP \(status)\n\n" + ResponseSummary.live(json, verbose: settings.verbose, target: settings.target, search: probe.search))
+            print("\(HTTP.icon(status)) HTTP \(status)\n\n" + ResponseSummary.live(json, verbose: settings.verbose, target: settings.target, search: probe.search))
             probe.analysis.map { print($0(json)) }
             let pretty = try json.data(pretty: true)
             if settings.verbose {
@@ -96,8 +96,10 @@ enum Commands {
                 try PrivateFile.write(pretty, to: output)
                 print("\n💾 Saved with owner-only permissions: \(output)")
             }
+            return HTTP.isSuccess(status)
         } catch {
             print("❌ Error: \(error.localizedDescription)")
+            return false
         }
     }
 
@@ -131,7 +133,7 @@ enum Commands {
         return lines.joined(separator: "\n")
     }
 
-    static func wire(_ endpoint: String, body: [String: JSON], settings: Settings) async {
+    static func wire(_ endpoint: String, body: [String: JSON], settings: Settings) async -> Bool {
         let auth = Self.actionNeedsAuth(endpoint, settings: settings)
         let credentials = auth ? settings.credentials : nil
         print("\(auth ? "🔐" : "🌐") Inspecting wire response: \(endpoint)")
@@ -151,20 +153,27 @@ enum Commands {
                 print("\n💾 Saved raw response with owner-only permissions: \(output)")
                 print("   ⚠️ Treat this file as sensitive; it may contain personalized or opaque data.")
             }
+            return HTTP.isSuccess(response.status)
         } catch {
             print("❌ Error: \(error.localizedDescription)")
+            return false
         }
     }
 
-    static func analyzeFile(_ path: String) {
+    static func analyzeFile(_ path: String) -> Bool {
         let url = URL(fileURLWithPath: path)
         do {
             let json = try JSON(data: Data(contentsOf: url))
-            guard case .object = json else { return print("❌ Saved response is not a JSON object") }
+            guard case .object = json else {
+                print("❌ Saved response is not a JSON object")
+                return false
+            }
             print("📄 Analyzing saved response: \(url.lastPathComponent)\n   Raw JSON and token values remain hidden\n")
             print(ResponseSummary.saved(json))
+            return true
         } catch {
             print("❌ Failed to analyze saved response: \(error.localizedDescription)")
+            return false
         }
     }
 }

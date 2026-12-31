@@ -60,9 +60,7 @@ enum WatchNextParser {
     }
 
     private static func milliseconds(_ text: String) -> Int? {
-        let values = text.split(separator: ":").map { Int($0) }
-        guard (2 ... 3).contains(values.count), values.allSatisfy({ $0 != nil }) else { return nil }
-        return values.compactMap(\.self).reduce(0) { $0 * 60 + $1 } * 1000
+        ParsingHelpers.parseDuration(text).map { Int($0 * 1000) }
     }
 
     private static func deduplicated(_ chapters: [YouTubeChapter]) -> [YouTubeChapter] {
@@ -98,7 +96,7 @@ enum WatchNextParser {
         return YouTubeChannel(
             channelId: channelId,
             name: name,
-            handle: browse["canonicalBaseUrl"].string?.split(separator: "/").last.map(String.init),
+            handle: browse["canonicalBaseUrl"].string?.split(separator: "/").last.flatMap { $0.hasPrefix("@") ? String($0) : nil },
             subscriberCountText: YouTubeItemParser.text(owner["subscriberCountText"]),
             thumbnailURL: YouTubeItemParser.thumbnail(owner["thumbnail"])
         )

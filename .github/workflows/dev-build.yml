@@ -28,6 +28,9 @@ on:
       - ".github/workflows/dev-build.yml"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: macos-26
@@ -57,7 +60,7 @@ jobs:
 
       - name: Get short SHA
         id: slug
-        run: echo "sha_short=$(git rev-parse --short HEAD)" >> $GITHUB_OUTPUT
+        run: echo "sha_short=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Build app
         env:

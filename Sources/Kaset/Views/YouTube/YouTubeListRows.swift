@@ -65,6 +65,7 @@ struct ChannelRowView: View {
                 .overlay {
                     Image(systemName: "person.fill")
                         .foregroundStyle(.artworkTertiary)
+                        .accessibilityHidden(true)
                 }
         }
         .frame(width: 48, height: 48)
@@ -176,6 +177,7 @@ private struct YouTubePlaylistThumbnail: View {
                     Image(systemName: "list.and.film")
                         .font(self.iconSize.map { .system(size: $0) })
                         .foregroundStyle(.artworkTertiary)
+                        .accessibilityHidden(true)
                 }
         }
         .aspectRatio(16 / 9, contentMode: .fit)

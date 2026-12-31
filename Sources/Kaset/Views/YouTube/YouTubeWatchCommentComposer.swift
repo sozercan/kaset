@@ -17,7 +17,7 @@ struct YouTubeWatchCommentComposer: View {
     var body: some View {
         HStack(spacing: 10) {
             TextField(
-                self.canComment
+                self.hasPersonalAccount
                     ? String(localized: "Add a comment…")
                     : String(localized: "Sign in to comment"),
                 text: self.$draft
@@ -47,7 +47,7 @@ struct YouTubeWatchCommentComposer: View {
     private func submit() {
         let draft = self.draft
         Task {
-            if await self.comments.post(text: draft) {
+            if await self.comments.post(text: draft), self.draft == draft {
                 self.draft = ""
             }
         }

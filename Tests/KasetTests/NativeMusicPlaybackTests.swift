@@ -19,7 +19,7 @@ struct NativeMusicPlaybackTests {
             try await Task.sleep(for: .seconds(10))
             throw URLError(.timedOut)
         }
-        self.player.volume = 0
+        self.player.localVolume = 0
     }
 
     private func finish() {
@@ -48,6 +48,7 @@ struct NativeMusicPlaybackTests {
     func reportsPlay() async throws {
         defer { self.finish() }
         let url = try TestFixtures.makeSilentAudio(seconds: 10)
+        defer { try? FileManager.default.removeItem(at: url) }
         var flushes: [PlayReport.Flush] = []
         self.player.transport.resolveAudio = { _, _ in TestFixtures.audioStream(url) }
         self.player.transport.reportPlay = { _ in PlayReport(schedule: [1], interval: 1) { flushes.append($0) } }

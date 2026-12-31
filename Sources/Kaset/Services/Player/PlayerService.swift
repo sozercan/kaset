@@ -22,7 +22,7 @@ final class PlayerService {
     var currentLyricsLineIndex: Int?
     var currentLyricsDisplayTimeMs: Int?
     var isShowingAd = false
-    var volume = 1.0
+    var localVolume = 1.0
     var volumeBeforeMute = 1.0
     var currentTrackHasVideo = false
     var isAirPlayConnected = false

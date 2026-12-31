@@ -22,7 +22,7 @@ enum PlaylistMenuParser {
 
     private static func options(_ node: JSON) -> [AddToPlaylistOption] {
         let own = Self.optionKeys.compactMap { key in node[key].object.isEmpty ? nil : Self.option(node[key]) }
-        return own + (Array(node.object.values) + node.array).flatMap(Self.options)
+        return own + node.children.flatMap(Self.options)
     }
 
     private static func option(_ data: JSON) -> AddToPlaylistOption? {
@@ -50,7 +50,7 @@ enum PlaylistMenuParser {
         if let browseId = Self.trimmedId(node["browseId"].string), browseId.hasPrefix("VL") || browseId.hasPrefix("PL") {
             return browseId
         }
-        return (Array(node.object.values) + node.array).lazy.compactMap(Self.playlistId).first
+        return node.children.lazy.compactMap(Self.playlistId).first
     }
 
     private static func trimmedId(_ id: String?) -> String? {

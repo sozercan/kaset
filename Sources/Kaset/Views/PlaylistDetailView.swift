@@ -161,6 +161,11 @@ struct PlaylistDetailView: View {
                 guard let firstPlayableIndex else { return }
                 play(firstPlayableIndex)
             },
+            onShuffle: {
+                PlaylistPlaybackActions.shuffleLoadedPlaylist(self.viewModel, playerService: self.playerService) {
+                    self.playableTracks($0.tracks, detail: $0)
+                }
+            },
             onRefine: { self.showRefineSheet = true }
         )
     }

@@ -7,6 +7,7 @@ struct SyncedLyricsDisplayView: View {
     let onSeek: (Int) -> Void
 
     @State private var currentLineId: UUID?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var effectiveDisplayTimeMs: Int {
         self.displayTimeMs ?? -1
@@ -43,7 +44,7 @@ struct SyncedLyricsDisplayView: View {
                 guard newId != self.currentLineId else { return }
 
                 self.currentLineId = newId
-                withAnimation(.spring(response: 0.8, dampingFraction: 0.8)) {
+                withAnimation(self.reduceMotion ? nil : .spring(response: 0.8, dampingFraction: 0.8)) {
                     proxy.scrollTo(newId, anchor: .center)
                 }
             }
@@ -96,6 +97,9 @@ struct SyncedLineView: View {
         .onTapGesture {
             self.onTap()
         }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(self.status == .current ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction(.default, self.onTap)
         .padding(.vertical, 4)
     }
 }

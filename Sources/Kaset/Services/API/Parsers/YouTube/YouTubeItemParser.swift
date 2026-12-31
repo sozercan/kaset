@@ -47,7 +47,8 @@ enum YouTubeItemParser {
     }
 
     static func short(_ lockup: JSON) -> YouTubeVideo? {
-        let entityID = lockup["entityId"].string?.split(separator: "-").last.map(String.init)
+        let entityPrefix = "shorts-shelf-item-"
+        let entityID = lockup["entityId"].string.flatMap { $0.hasPrefix(entityPrefix) ? String($0.dropFirst(entityPrefix.count)) : nil }
         guard let videoId = lockup["onTap"]["innertubeCommand"]["reelWatchEndpoint"]["videoId"].string ?? entityID,
               let title = self.text(lockup["overlayMetadata"]["primaryText"])
         else { return nil }
@@ -133,7 +134,8 @@ enum YouTubeItemParser {
             channelName: rows.first?.first,
             channelId: metadata.all("browseEndpoint").lazy.compactMap { $0["browseId"].string }.first { $0.hasPrefix("UC") },
             lengthText: badge.flatMap { $0.contains(":") ? $0 : nil },
-            viewCountText: stats.first { $0.localizedCaseInsensitiveContains("view") } ?? stats.first,
+            viewCountText: stats.first { $0.localizedCaseInsensitiveContains("view") }
+                ?? stats.first { !$0.localizedCaseInsensitiveContains("ago") },
             publishedText: stats.first { $0.localizedCaseInsensitiveContains("ago") },
             thumbnailURL: self.lockupThumbnail(lockup),
             isLive: badge?.localizedCaseInsensitiveCompare("live") == .orderedSame,

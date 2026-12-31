@@ -79,6 +79,25 @@ struct YouTubeHomeViewModelTests {
         #expect(!viewModel.hasMoreVideos)
     }
 
+    @Test("A cancelled page load does not change the feed that replaced it")
+    func cancelledPageLoad() async {
+        self.client.homeBundle = YouTubeHomeBundle(feed: Page(items: [Self.video("a")], next: "c1"))
+        let viewModel = self.makeViewModel()
+        await viewModel.load()
+        self.client.errors["continuation(c1)"] = URLError(.timedOut)
+        self.client.gate = { call in
+            guard call.hasSuffix("(c1)") else { return }
+            self.client.gate = nil
+            await viewModel.refresh()
+        }
+
+        await viewModel.loadMore()
+
+        #expect(viewModel.loadingState == .loaded)
+        #expect(viewModel.videos.map(\.videoId) == ["a"])
+        #expect(viewModel.hasMoreVideos)
+    }
+
     @Test("A load failure surfaces an error state")
     func loadFailure() async {
         self.client.errors["home"] = URLError(.notConnectedToInternet)

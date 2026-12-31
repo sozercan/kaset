@@ -242,7 +242,7 @@ extension AccountAudioTests {
         let script = MusicStream.PlayerScript(session: stallsPlayer ? scripts : session)
         var guests: [String] = []
         let player = harness.player
-        player.volume = 0
+        player.localVolume = 0
         player.transport.nativeQuality = { .auto }
         player.transport.resolveAudio = { id, low in
             let start = ContinuousClock.now

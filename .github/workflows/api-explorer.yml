@@ -9,6 +9,8 @@ on:
     branches: [main]
     paths:
       - "Sources/APIExplorer/**"
+      - "Sources/MusicStream/**"
+      - "Sources/YouTubeAskCore/**"
       - "Package.swift"
       - "Package.resolved"
       - ".github/workflows/api-explorer.yml"
@@ -16,10 +18,15 @@ on:
     branches: [main]
     paths:
       - "Sources/APIExplorer/**"
+      - "Sources/MusicStream/**"
+      - "Sources/YouTubeAskCore/**"
       - "Package.swift"
       - "Package.resolved"
       - ".github/workflows/api-explorer.yml"
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build_and_smoke_test:
@@ -55,7 +62,7 @@ jobs:
           set -euo pipefail
           OUT=$(swift run -c release -q api-explorer list)
           echo "$OUT"
-          echo "$OUT" | grep -q "FEmusic_home" \
+          grep -q "FEmusic_home" <<< "$OUT" \
             || { echo "ERROR: 'list' output missing FEmusic_home"; exit 1; }
 
       - name: Smoke-test - auth status (offline, expect 'not authenticated')
@@ -73,11 +80,11 @@ jobs:
           OUT=$(run_browse) || { sleep 5; OUT=$(run_browse); }
           echo "$OUT"
 
-          echo "$OUT" | grep -q "HTTP 200" \
+          grep -q "HTTP 200" <<< "$OUT" \
             || { echo "ERROR: expected 'HTTP 200' from FEmusic_home"; exit 1; }
-          echo "$OUT" | grep -q "singleColumnBrowseResultsRenderer" \
+          grep -q "singleColumnBrowseResultsRenderer" <<< "$OUT" \
             || { echo "ERROR: expected 'singleColumnBrowseResultsRenderer' in response"; exit 1; }
-          echo "$OUT" | grep -q "Tab 0:" \
+          grep -q "Tab 0:" <<< "$OUT" \
             || { echo "ERROR: expected at least one tab in FEmusic_home response"; exit 1; }
 
       - name: Smoke-test - browse FEmusic_charts (unauthenticated)
@@ -88,5 +95,5 @@ jobs:
           }
           OUT=$(run_browse) || { sleep 5; OUT=$(run_browse); }
           echo "$OUT"
-          echo "$OUT" | grep -q "HTTP 200" \
+          grep -q "HTTP 200" <<< "$OUT" \
             || { echo "ERROR: expected 'HTTP 200' from FEmusic_charts"; exit 1; }

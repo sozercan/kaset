@@ -8,8 +8,11 @@ struct YouTubeSettingsView: View {
             self.playerControlsSection
 
             Section {
+                Toggle(String(localized: "Hide Shorts"), isOn: self.$settings.hideYouTubeShorts)
+
                 Toggle(String(localized: "Auto-Advance Shorts"), isOn: self.$settings.autoAdvanceShorts)
                     .help(String(localized: "Move to the next Short when the current one ends."))
+                    .disabled(self.settings.hideYouTubeShorts)
             } header: {
                 Text(String(localized: "Shorts"))
             }

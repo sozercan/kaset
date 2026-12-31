@@ -86,6 +86,7 @@ struct ArtistHeaderView: View {
                 Text(self.subscribeTitle)
             }
         }
+        .accessibilityLabel(self.subscribeTitle)
         if self.detail.isSubscribed {
             button.artworkButton()
         } else {

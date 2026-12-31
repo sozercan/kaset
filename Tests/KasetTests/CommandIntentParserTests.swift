@@ -10,6 +10,25 @@ struct CommandIntentParserTests {
         #expect(CommandIntentParser.localIntent(for: command) == .control(control))
     }
 
+    @Test("Words that only contain a control keyword are not controls", arguments: ["play backstreet boys", "play skippy", "play unlikely heroes"])
+    func keywordsMatchWholeWords(command: String) {
+        #expect(CommandIntentParser.localIntent(for: command) == nil)
+        guard case .play = CommandIntentParser.fallbackIntent(for: command) else {
+            Issue.record("Expected playback for \(command)")
+            return
+        }
+    }
+
+    @Test("Queue additions drop the destination", arguments: ["add jazz to queue", "add jazz to my queue", "Add jazz to the queue please"])
+    func queueDestination(command: String) {
+        #expect(CommandIntentParser.fallbackIntent(for: command) == .queue(Self.query("jazz", "jazz")))
+    }
+
+    @Test("K-pop is not read as pop")
+    func specificGenreWins() {
+        #expect(CommandIntentParser.fallbackIntent(for: "play some k-pop") == .play(Self.query("k-pop music", "some k-pop")))
+    }
+
     @Test("Queue inspection phrases are detected without swallowing commands")
     func inspection() {
         for command in ["What's in my queue?", "show my queue", "What's playing next?", "Tell me what's coming up"] {

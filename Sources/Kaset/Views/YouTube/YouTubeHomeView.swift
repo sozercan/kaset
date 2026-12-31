@@ -55,8 +55,8 @@ struct YouTubeHomeView: View {
                 if self.viewModel.hasMoreTopicRails || self.viewModel.isLoadingTopicRails {
                     LoadMoreFooter(
                         isLoading: self.viewModel.isLoadingTopicRails,
-                        title: "Load more topics",
-                        loadingTitle: "Loading topics...",
+                        title: "Load More",
+                        loadingTitle: "Loading more...",
                         autoLoad: true,
                         autoLoadTrigger: self.viewModel.sections.count
                     ) {

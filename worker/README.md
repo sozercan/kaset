@@ -10,7 +10,7 @@ The Last.fm API requires a shared secret for signing requests. Embedding secrets
 
 ```bash
 cd worker
-npm install
+npx wrangler login
 ```
 
 ### Set secrets
@@ -25,14 +25,14 @@ npx wrangler secret put LASTFM_SHARED_SECRET
 ### Local development
 
 ```bash
-npm run dev
+npx wrangler dev
 # Worker runs at http://localhost:8787
 ```
 
 ### Deploy
 
 ```bash
-npm run deploy
+npx wrangler deploy
 ```
 
 ## Endpoints
@@ -43,7 +43,7 @@ npm run deploy
 | `/auth/token` | GET | Get a Last.fm auth token |
 | `/auth/url?token=X` | GET | Get the Last.fm authorization URL |
 | `/auth/session?token=X` | GET | Exchange token for session key |
-| `/auth/validate?sk=X` | GET | Validate an existing session key |
+| `/auth/validate` | POST | Validate an existing session key, sent as `{"sk": "session-key"}` |
 | `/nowplaying` | POST | Update "now playing" status |
 | `/scrobble` | POST | Submit scrobbles (up to 50 per batch) |
 

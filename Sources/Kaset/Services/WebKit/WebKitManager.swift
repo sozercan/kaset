@@ -8,8 +8,6 @@ final class WebKitManager: NSObject, WebKitManagerProtocol {
     struct AuthMaterial: Equatable {
         let cookieHeader: String?
         let sapisid: String?
-        let totalCookieCount: Int
-        let domainCookieCount: Int
     }
 
     struct ExtensionPage: Identifiable {
@@ -65,9 +63,7 @@ final class WebKitManager: NSObject, WebKitManagerProtocol {
         let domainCookies = AuthCookies.cookies(cookies, matching: domain)
         return AuthMaterial(
             cookieHeader: domainCookies.isEmpty ? nil : HTTPCookie.requestHeaderFields(with: domainCookies)["Cookie"],
-            sapisid: AuthCookies.sapisid(in: domainCookies, now: now),
-            totalCookieCount: cookies.count,
-            domainCookieCount: domainCookies.count
+            sapisid: AuthCookies.sapisid(in: domainCookies, now: now)
         )
     }
 

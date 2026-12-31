@@ -5,7 +5,6 @@ import WebKit
 final class SingletonPlayerWebView: NSObject, MusicWebPlaying {
     enum DisplayMode {
         case hidden
-        case miniPlayer
         case video
     }
 
@@ -33,7 +32,7 @@ final class SingletonPlayerWebView: NSObject, MusicWebPlaying {
     }
 
     private var preferences: MusicPageScript.Preferences {
-        .init(volume: self.player?.volume ?? 1, useNextPrev: self.useNextPrev, audioQuality: self.audioQuality)
+        .init(volume: self.player?.localVolume ?? 1, useNextPrev: self.useNextPrev, audioQuality: self.audioQuality)
     }
 
     func bind(player: PlayerService, webKitManager: WebKitManager) {
@@ -250,9 +249,6 @@ extension SingletonPlayerWebView {
         switch mode {
         case .hidden:
             webView.frame = CGRect(x: 0, y: 0, width: 1, height: 1)
-            self.evaluate(MusicVideoModeScript.disable)
-        case .miniPlayer:
-            webView.frame = CGRect(x: 0, y: 0, width: 160, height: 90)
             self.evaluate(MusicVideoModeScript.disable)
         case .video:
             self.displayTask = Task { [weak self] in

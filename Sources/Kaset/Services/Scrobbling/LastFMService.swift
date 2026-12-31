@@ -160,12 +160,12 @@ final class LastFMService: ScrobbleServiceProtocol {
     private static func checkForErrors(_ response: JSON) throws {
         switch response["error"] {
         case let .number(code):
-            switch Int(code) {
+            switch Int(exactly: code) {
             case 4: throw ScrobbleError.sessionExpired
             case 9: throw ScrobbleError.invalidCredentials
             case 11, 16, 17: throw ScrobbleError.serviceUnavailable
             case 29: throw ScrobbleError.rateLimited
-            default: throw ScrobbleError.invalidResponse("Last.fm error \(Int(code)): \(response["message"].string ?? "Unknown error")")
+            default: throw ScrobbleError.invalidResponse("Last.fm error \(code.formatted(.number.grouping(.never))): \(response["message"].string ?? "Unknown error")")
             }
         case let .string(message):
             throw ScrobbleError.invalidResponse("Worker error: \(message)")
