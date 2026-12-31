@@ -84,7 +84,8 @@ enum AuthCookies {
     }
 
     static func matchesLiveSession(_ cookies: [HTTPCookie], archive: Data) -> Bool {
-        guard let digest = loginDigest(cookies), let decoder = try? NSKeyedUnarchiver(forReadingFrom: archive) else { return false }
+        let digest = Self.loginDigest(cookies)
+        guard let digest, let decoder = try? NSKeyedUnarchiver(forReadingFrom: archive) else { return false }
         defer { decoder.finishDecoding() }
         guard decoder.containsValue(forKey: "loginDigest") else { return false }
         return decoder.decodeObject(of: NSData.self, forKey: "loginDigest") == digest as NSData
