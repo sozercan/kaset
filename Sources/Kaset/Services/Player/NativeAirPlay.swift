@@ -109,7 +109,7 @@ final class NativeAirPlay {
         self.refreshReceiverVolume()
         guard let context, let receiverVolume else { return false }
         let target: Float? = switch change {
-        case let .set(level): level
+        case let .set(level): level < Float.ulpOfOne ? 0 : level
         case .toggleMute: receiverVolume.level > 0 ? 0 : receiverVolume.lastAudibleLevel
         }
         if target != 0 {

@@ -275,8 +275,8 @@ struct ScriptArguments: Sendable {
     }
 
     private static func integer(_ value: JSON) -> Int? {
-        guard case let .number(number) = value, number == number.rounded() else { return nil }
-        return Int(number)
+        guard case let .number(number) = value else { return nil }
+        return Int(exactly: number)
     }
 
     private static let videoIDCharacters = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_")

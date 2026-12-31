@@ -46,7 +46,7 @@ enum AudioProbe {
             let urls = ["videostatsPlaybackUrl", "videostatsWatchtimeUrl"].map { URL(string: tracking[$0, "baseUrl"].string ?? "") }
             let hosts = urls.map { $0?.host ?? "missing" }
             let schedule = tracking["videostatsScheduledFlushWalltimeSeconds"].array.compactMap(\.int)
-            let session = try DiscoveryAudit(response: json, request: player.request).session
+            let session = DiscoveryAudit(response: json, request: player.request).session
             Self.write("Server session: \(session)")
             Self.write("Signature timestamp \(player.script.timestamp); playback \(hosts[0]); watch time \(hosts[1])")
             Self.write("Reports at \(schedule) s, then every \(tracking["videostatsDefaultFlushIntervalSeconds"].int ?? 0) s.")

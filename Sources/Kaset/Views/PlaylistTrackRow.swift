@@ -58,6 +58,7 @@ struct PlaylistTrackRow<Menu: View>: View {
             Text(self.track.durationDisplay)
                 .font(.system(size: 12))
                 .foregroundStyle(.artworkSecondary)
+                .fixedSize()
                 .frame(width: 45, alignment: .trailing)
                 .allowsHitTesting(false)
         }

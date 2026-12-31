@@ -3,7 +3,6 @@ import SwiftUI
 struct LibraryView: View {
     @State private var viewModel: LibraryViewModel
     @Environment(PlayerService.self) private var playerService
-    @Environment(\.usesLegacyMacOS15UI) private var usesLegacyMacOS15UI
     @State private var networkMonitor = NetworkMonitor.shared
 
     @State private var navigationPath = NavigationPath()
@@ -23,31 +22,7 @@ struct LibraryView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .deepColorText()
                 .localizedNavigationTitle("Library")
-                .swipeBackNavigationDestination(for: Playlist.self) { playlist in
-                    self.playlistDestination(playlist)
-                        .environment(\.libraryViewModel, self.viewModel)
-                }
-                .swipeBackNavigationDestination(for: Artist.self) { artist in
-                    ArtistDetailView(
-                        artist: artist,
-                        viewModel: ArtistDetailViewModel(
-                            artist: artist,
-                            client: self.viewModel.client,
-                            libraryViewModel: self.viewModel
-                        )
-                    )
-                }
-                .swipeBackNavigationDestination(for: TopSongsDestination.self) { destination in
-                    TopSongsView(
-                        viewModel: PagedViewModel(
-                            topSongs: destination,
-                            client: self.viewModel.client
-                        )
-                    )
-                }
-                .swipeBackNavigationDestination(for: PodcastShow.self) { show in
-                    PodcastShowView(show: show, client: self.viewModel.client)
-                }
+                .navigationDestinations(client: self.viewModel.client)
                 .playerBarMusicNavigation(path: self.$navigationPath)
         }
         .playerBarMusicNavigation(path: self.$navigationPath)
@@ -96,16 +71,6 @@ struct LibraryView: View {
         }
     }
 
-    @ViewBuilder
-    private func playlistDestination(_ playlist: Playlist) -> some View {
-        let detailViewModel = PlaylistDetailViewModel(playlist: playlist, client: self.viewModel.client)
-        if !self.usesLegacyMacOS15UI, #available(macOS 26.0, *) {
-            PlaylistDetailView(playlist: playlist, viewModel: detailViewModel)
-        } else {
-            SimplePlaylistDetailView(playlist: playlist, viewModel: detailViewModel)
-        }
-    }
-
     private var contentView: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 20) {
@@ -147,6 +112,7 @@ struct LibraryView: View {
                 .foregroundStyle(isSelected ? AnyShapeStyle(.artworkOnAccent) : AnyShapeStyle(.primary))
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     private var filteredItems: [LibraryItem] {
@@ -215,6 +181,7 @@ struct LibraryView: View {
                             Image(systemName: item.placeholderIcon)
                                 .font(.largeTitle)
                                 .foregroundStyle(.artworkSecondary)
+                                .accessibilityHidden(true)
                         }
                 }
                 .frame(width: self.libraryItemSize, height: self.libraryItemSize)

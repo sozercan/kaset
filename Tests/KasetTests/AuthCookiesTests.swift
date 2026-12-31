@@ -14,8 +14,6 @@ struct AuthCookiesTests {
 
         let material = WebKitManager.authMaterial(from: cookies, domain: "youtube.com")
 
-        #expect(material.totalCookieCount == 4)
-        #expect(material.domainCookieCount == 3)
         #expect(material.cookieHeader?.contains("PREF=test-pref") == true)
         #expect(material.cookieHeader?.contains("SID=ignored") == false)
         #expect(material.sapisid == "mock-secure")

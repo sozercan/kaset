@@ -79,38 +79,20 @@ struct SearchView: View {
                         .padding(.leading, 72)
                 }
                 if self.viewModel.hasMoreResults {
-                    self.loadMore
+                    LoadMoreFooter(
+                        isLoading: self.viewModel.loadingState == .loadingMore,
+                        title: "Load More",
+                        loadingTitle: "Loading more...",
+                        autoLoad: true,
+                        autoLoadTrigger: self.viewModel.results.items.count
+                    ) {
+                        await self.viewModel.loadMore()
+                    }
                 }
             }
             .padding(.vertical, 8)
         }
         .topFade(style: .themeOnly)
-    }
-
-    @ViewBuilder
-    private var loadMore: some View {
-        if self.viewModel.loadingState == .loadingMore {
-            HStack {
-                ProgressView().controlSize(.small)
-                Text("Loading more...", comment: "Shown while loading more search results")
-                    .font(.subheadline)
-                    .foregroundStyle(.artworkSecondary)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 16)
-        } else {
-            Button {
-                Task { await self.viewModel.loadMore() }
-            } label: {
-                Text("Load More", comment: "Button to load more search results")
-                    .font(.subheadline)
-                    .foregroundStyle(.artworkSecondary)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 16)
-            }
-            .buttonStyle(.plain)
-            .task { await self.viewModel.loadMore() }
-        }
     }
 
     private func open(_ item: SearchResultItem, navigate: ContextMenuNavigate) {

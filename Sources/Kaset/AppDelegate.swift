@@ -115,8 +115,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let menu = NSMenu()
         menu.autoenablesItems = false
         menu.addItem(self.dockItem("Play/Pause", #selector(self.dockMenuPlayPause)))
-        menu.addItem(self.dockItem("Next Track", #selector(self.dockMenuNext)))
-        menu.addItem(self.dockItem("Previous Track", #selector(self.dockMenuPrevious)))
+        menu.addItem(self.dockItem(String(localized: "Next Track"), #selector(self.dockMenuNext)))
+        menu.addItem(self.dockItem(String(localized: "Previous Track"), #selector(self.dockMenuPrevious)))
         menu.addItem(.separator())
         let canLike = self.playerService?.library.canPerformAccountMutation == true
         let isLiked = canLike && self.playerService?.currentTrackLikeStatus == .like

@@ -10,6 +10,7 @@ struct NativeAirPlayVolumeTests {
         case slider
         case repeatedZero
         case repeatedZeroAfterInsertion
+        case pauseAfterInsertion
         case muteWhileResolving
         case skipWhileResolving
         case queueFromRestoredTrack
@@ -63,7 +64,7 @@ struct NativeAirPlayVolumeTests {
         let receiver = VolumeReceiver()
         try self.prepareDeferred(player, receiver: receiver, url: url)
         switch request {
-        case .mute, .queueFromRestoredTrack, .skipWhileResolving:
+        case .mute, .queueFromRestoredTrack, .skipWhileResolving, .pauseAfterInsertion:
             await player.toggleMute()
         case .slider, .repeatedZeroAfterInsertion:
             player.setVolumeImmediately(0)
@@ -87,6 +88,8 @@ struct NativeAirPlayVolumeTests {
         }
         if request == .repeatedZeroAfterInsertion {
             player.setVolumeImmediately(0)
+        } else if request == .pauseAfterInsertion {
+            player.transport.pause()
         }
         #expect(receiver.writes == [0])
         receiver.setVolumeExternally(0.1)
@@ -94,6 +97,20 @@ struct NativeAirPlayVolumeTests {
         #expect(player.volume == 0)
         await player.toggleMute()
         #expect(receiver.writes == [0, 0, 0.25])
+    }
+
+    @Test("Stepping down from ten percent mutes and preserves the last audible level")
+    func stepToZero() async throws {
+        let harness = PlayerHarness()
+        defer { harness.tearDown() }
+        let player = harness.player
+        let receiver = VolumeReceiver()
+        try self.prepare(player, receiver: receiver)
+        player.setVolumeImmediately(0.1)
+        await player.setVolume(player.volume - 0.1)
+        #expect(player.isMuted)
+        await player.toggleMute()
+        #expect(player.volume == Double(Float(0.1)))
     }
 
     @Test("The receiver keeps an external 10% level after the startup mute window", arguments: StartupBoundary.allCases)
@@ -139,7 +156,9 @@ struct NativeAirPlayVolumeTests {
         #expect(await eventually { player.volume == Double(Float(0.1)) })
         #expect(receiver.writes == expectedWrites)
     }
+}
 
+extension NativeAirPlayVolumeTests {
     @Test("The slider and mute control the selected receiver without changing local volume")
     func receiverVolume() async throws {
         let harness = PlayerHarness()

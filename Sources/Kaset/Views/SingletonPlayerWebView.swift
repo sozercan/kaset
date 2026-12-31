@@ -5,7 +5,6 @@ import WebKit
 final class SingletonPlayerWebView: NSObject, MusicWebPlaying {
     enum DisplayMode {
         case hidden
-        case miniPlayer
         case video
     }
 
@@ -250,9 +249,6 @@ extension SingletonPlayerWebView {
         switch mode {
         case .hidden:
             webView.frame = CGRect(x: 0, y: 0, width: 1, height: 1)
-            self.evaluate(MusicVideoModeScript.disable)
-        case .miniPlayer:
-            webView.frame = CGRect(x: 0, y: 0, width: 160, height: 90)
             self.evaluate(MusicVideoModeScript.disable)
         case .video:
             self.displayTask = Task { [weak self] in

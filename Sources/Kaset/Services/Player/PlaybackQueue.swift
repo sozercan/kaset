@@ -127,11 +127,6 @@ struct PlaybackQueue: Equatable {
         self.currentIndex = Self.clamped(anchor ?? self.currentIndex, count: deduplicated.count)
     }
 
-    mutating func replaceUpcoming(after id: UUID, with newEntries: [QueueEntry]) {
-        guard let index = self.index(of: id) else { return }
-        self.replaceEntries(Array(self.entries[...max(index, self.currentIndex)]) + newEntries)
-    }
-
     mutating func shuffle(rememberingOrder: Bool) {
         guard self.entries.count > 1 else { return }
         if rememberingOrder {

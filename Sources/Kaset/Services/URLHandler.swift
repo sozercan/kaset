@@ -12,7 +12,7 @@ enum URLHandler {
     static func parse(_ url: URL) -> ParsedContent? {
         let host = url.host?.lowercased() ?? ""
         let query = Query(url: url)
-        if url.scheme == "kaset" {
+        if url.scheme?.lowercased() == "kaset" {
             return self.parseKaset(host: host, query: query)
         }
         if host == "music.youtube.com" || host == "www.music.youtube.com" {

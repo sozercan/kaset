@@ -14,6 +14,8 @@ struct NowPlayingIndicator: View {
             }
         }
         .frame(width: self.size, height: self.size)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(String(localized: "Now Playing"))
     }
 }
 

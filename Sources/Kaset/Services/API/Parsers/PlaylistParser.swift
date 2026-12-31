@@ -59,7 +59,7 @@ enum PlaylistParser {
         guard depth < 10 else { return [] }
         let direct = Self.tracks(node["contents"].array, fallbackThumbnailURL: fallbackThumbnailURL)
         guard direct.isEmpty else { return direct }
-        return node.object.values.lazy.map { value in
+        return node.object.sorted { $0.key < $1.key }.lazy.map { _, value in
             let children = value.array.isEmpty ? [value] : value.array
             return children.flatMap { Self.searchTracks($0, depth: depth + 1, fallbackThumbnailURL: fallbackThumbnailURL) }
         }.first { !$0.isEmpty } ?? []

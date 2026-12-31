@@ -25,9 +25,9 @@ enum CommandIntentParser {
     private static let moodsAndGenres = [
         "chill", "relaxing", "calm", "peaceful", "mellow", "cozy", "upbeat", "energetic", "hype", "pump", "intense",
         "happy", "sad", "melancholy", "romantic", "love", "emotional", "focus", "concentration", "sleep", "ambient",
-        "dreamy", "party", "dance", "groovy", "funky", "jazz", "rock", "pop", "hip hop", "hip-hop", "rap", "classical",
+        "dreamy", "party", "dance", "groovy", "funky", "jazz", "rock", "k-pop", "kpop", "j-pop", "jpop", "pop", "hip hop", "hip-hop", "rap", "classical",
         "electronic", "edm", "house", "techno", "country", "folk", "indie", "alternative", "metal", "r&b", "rnb",
-        "soul", "blues", "reggae", "latin", "k-pop", "kpop", "j-pop", "jpop", "instrumental", "acoustic", "lo-fi",
+        "soul", "blues", "reggae", "latin", "instrumental", "acoustic", "lo-fi",
         "lofi", "orchestral", "piano", "guitar", "vocal", "a cappella",
     ]
     private static let activityPhrases: [(String, String)] = [
@@ -44,7 +44,7 @@ enum CommandIntentParser {
             return .control(control)
         }
         let isInspection = normalized.contains("queue")
-            ? self.queueInspectionPrefixes.contains(where: normalized.hasPrefix)
+            ? self.queueInspectionPrefixes.contains { normalized == $0 || normalized.hasPrefix($0 + " ") }
             : self.upcomingPrefixes.contains(where: normalized.hasPrefix) && self.upcomingSuffixes.contains(where: normalized.hasSuffix)
         return isInspection ? .inspectQueue : nil
     }
@@ -78,7 +78,8 @@ enum CommandIntentParser {
         let rules: [([String], MusicIntent.Control)] = [
             (["skip", "next"], .skip), (["previous", "back"], .previous), (["dislike", "thumbs down"], .dislike),
         ]
-        if let rule = rules.first(where: { $0.0.contains(where: lowered.contains) }) {
+        let words = DiscoveryText.tokens(lowered)
+        if let rule = rules.first(where: { $0.0.contains { Self.mentions($0, in: words) } }) {
             return rule.1
         }
         if ["like", "i like this", "like this", "thumbs up"].contains(lowered) {
@@ -87,15 +88,16 @@ enum CommandIntentParser {
         return lowered.contains("clear") && lowered.contains("queue") ? .clearQueue : nil
     }
 
+    private static func mentions(_ phrase: String, in words: [String]) -> Bool {
+        !DiscoveryText.occurrences(of: DiscoveryText.tokens(phrase), in: words).isEmpty
+    }
+
     private static func queuedSubject(from command: String) -> String? {
         if let subject = self.strippingPrefix(["queue "], from: command) {
             return subject
         }
-        guard var subject = self.strippingPrefix(["add "], from: command) else { return nil }
-        if let range = subject.lowercased().range(of: " to queue") {
-            subject = String(subject[..<range.lowerBound])
-        }
-        return subject.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let subject = self.strippingPrefix(["add "], from: command) else { return nil }
+        return subject.replacing(#/ to (?:my |the )?queue\b.*/#.ignoresCase(), with: "").trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     private static func strippingPrefix(_ prefixes: [String], from command: String) -> String? {
@@ -117,10 +119,13 @@ enum CommandIntentParser {
         {
             return "\(lowered[decade]) music"
         }
-        if let activity = self.activityPhrases.first(where: { lowered.contains($0.0) }) {
+        let words = DiscoveryText.tokens(subject)
+        if let activity = self.activityPhrases.first(where: { Self.mentions($0.0, in: words) }) {
             return activity.1
         }
-        if self.moodRequestMarkers.contains(where: lowered.contains), let mood = self.moodsAndGenres.first(where: lowered.contains) {
+        if self.moodRequestMarkers.contains(where: { Self.mentions($0, in: words) }),
+           let mood = self.moodsAndGenres.first(where: { Self.mentions($0, in: words) })
+        {
             return "\(mood) music"
         }
         return self.strippingPrefix(["some ", "something ", "anything "], from: subject) ?? subject

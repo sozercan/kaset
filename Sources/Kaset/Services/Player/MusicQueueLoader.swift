@@ -253,8 +253,8 @@ private extension MusicQueueLoader {
     }
 
     func applyMixContinuation(_ result: RadioQueueResult, from mix: Mix) -> Bool {
-        let existing = Set(self.player.queue.map(\.videoId))
-        let entries = result.songs.filter { !existing.contains($0.videoId) }.map { QueueEntry(song: $0) }
+        var seen = Set(self.player.queue.map(\.videoId))
+        let entries = result.songs.filter { seen.insert($0.videoId).inserted }.map { QueueEntry(song: $0) }
         self.mix = result.continuationToken.map { Mix(token: $0, requiresAuth: mix.requiresAuth) }
         self.player.queueEditor.commit(recordingUndo: false) { $0.append(entries) }
         return !entries.isEmpty
