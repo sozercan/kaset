@@ -31,20 +31,21 @@ struct YouTubeSearchViewModelTests {
         #expect(self.client.calls("search") == ["search(swift,all)"])
     }
 
-    @Test("A Shorts-only continuation pauses automatic paging until a visible page arrives")
-    func shortsOnlyPages() async {
+    @Test("Paging pauses when only Shorts are new", arguments: [false, true])
+    func shortsOnlyPages(withDuplicate: Bool) async {
         let short = MockYouTubeClient.makeVideo(isShort: true)
-        self.client.searchResponse = YouTubeSearchResponse(videos: [short], next: "second")
-        self.client.searchContinuations["second"] = YouTubeSearchResponse(videos: [short], next: "third")
+        let original = MockYouTubeClient.makeVideo(videoId: "original", isShort: !withDuplicate)
+        self.client.searchResponse = YouTubeSearchResponse(videos: [original], next: "second")
+        self.client.searchContinuations["second"] = YouTubeSearchResponse(videos: [original, short], next: "third")
         self.client.searchContinuations["third"] = YouTubeSearchResponse(videos: MockYouTubeClient.makeVideos(count: 1))
         self.viewModel.query = "music"
         await self.viewModel.search()
-        #expect(!self.viewModel.lastPageOnlyShorts)
+        #expect(!self.viewModel.pageAddedNoVisibleResultsWithoutShorts)
         await self.viewModel.loadMore()
-        #expect(self.viewModel.lastPageOnlyShorts)
+        #expect(self.viewModel.pageAddedNoVisibleResultsWithoutShorts)
         #expect(self.viewModel.results.next == "third")
         await self.viewModel.loadMore()
-        #expect(!self.viewModel.lastPageOnlyShorts)
+        #expect(!self.viewModel.pageAddedNoVisibleResultsWithoutShorts)
         #expect(self.viewModel.results.videos.contains { !$0.isShort })
     }
 

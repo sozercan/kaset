@@ -35,7 +35,7 @@ struct YouTubeSearchView: View {
                     } else {
                         YouTubeSearchResultsList(
                             viewModel: self.viewModel, results: results,
-                            requiresManualPaging: self.settings.hideYouTubeShorts && self.viewModel.lastPageOnlyShorts
+                            requiresManualPaging: self.settings.hideYouTubeShorts && self.viewModel.pageAddedNoVisibleResultsWithoutShorts
                         )
                     }
                 }
