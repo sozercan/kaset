@@ -7,6 +7,7 @@ final class PlaylistDetailViewModel {
     private(set) var loadingState: LoadingState = .idle
     private var loaded: PlaylistDetail?
     private var continuationToken: String?
+    private(set) var paginationInterrupted = false
     private var removedSetVideoIDs: Set<String> = []
     private var pendingRemoval: String?
     let client: any YTMusicClientProtocol
@@ -83,11 +84,13 @@ final class PlaylistDetailViewModel {
     func loadMore() async {
         if let pageTask {
             await pageTask.value
+            if self.pageTask == pageTask { self.pageTask = nil }
             return
         }
         guard self.loadingState == .loaded, let token = self.continuationToken, let loaded else { return }
         guard !self.seenTokens.contains(token) else {
             self.logger.warning("Stopping playlist pagination after a repeated continuation cursor")
+            self.paginationInterrupted = true
             self.continuationToken = nil
             return
         }
@@ -97,6 +100,15 @@ final class PlaylistDetailViewModel {
         await task.value
         if self.pageTask == task {
             self.pageTask = nil
+        }
+    }
+
+    func loadSearchPages() async {
+        let load = self.loadTask
+        for _ in 0 ..< 3 {
+            guard !Task.isCancelled, self.loadTask == load, self.fullLoadTask == nil, let token = self.continuationToken else { return }
+            await self.loadMore()
+            guard self.continuationToken != token else { return }
         }
     }
 
@@ -170,6 +182,7 @@ final class PlaylistDetailViewModel {
         self.fullLoadTask = nil
         self.continuationToken = nil
         self.seenTokens = []
+        self.paginationInterrupted = false
         self.loadingState = .loading
         self.logger.info("Loading playlist: \(self.playlist.title), ID: \(self.playlist.id)")
         let task = Task { await self.fetchInitial() }

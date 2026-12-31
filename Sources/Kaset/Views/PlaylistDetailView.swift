@@ -12,6 +12,8 @@ struct PlaylistDetailView: View {
     let playlist: Playlist
     @State private var viewModel: PlaylistDetailViewModel
     @State private var showRefineSheet = false
+    @State private var showsSearch = false
+    @State private var searchQuery = ""
     @Environment(PlayerService.self) private var playerService
     @Environment(AuthService.self) private var authService
     @Environment(\.libraryViewModel) private var libraryViewModel: LibraryViewModel?
@@ -132,77 +134,121 @@ struct PlaylistDetailView: View {
     }
 
     private func contentView(_ detail: PlaylistDetail) -> some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
-                self.header(detail) { index in
+        PlaylistTrackSearch(
+            source: PlaylistTrackFilter.Source(tracks: detail.tracks, fallbackArtist: detail.author?.name, fallbackAlbum: detail.isAlbum ? detail.title : nil),
+            model: self.viewModel, query: self.$searchQuery,
+            header: { rows, ready in
+                self.header(detail, rows: rows, ready: ready) { index in
                     self.playAndLoadFullPlaylist(detail.tracks, startingAt: index, detail: detail)
                 }
                 .padding(.bottom, 28)
-                self.trackRows(detail)
-            }
-            .padding(.vertical, 24)
-            .detailScrollContentInset()
-            .deepColorText()
-        }
+            },
+            rows: { self.trackRows(detail, rows: $0) }
+        )
         .topFade(style: .contentMask)
         .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
     }
 
-    func header(_ detail: PlaylistDetail, play: @escaping (Int) -> Void) -> PlaylistDetailHeader {
-        let firstPlayableIndex = detail.tracks.firstIndex(where: \.isPlayable)
+    func header(_ detail: PlaylistDetail, rows: PlaylistRows = .all, ready: Bool = true, play: @escaping (Int) -> Void) -> PlaylistDetailHeader {
+        let firstPlayableIndex: Int? = switch rows {
+        case .all: detail.tracks.firstIndex(where: \.isPlayable)
+        case let .matches(indices): indices.firstIndex { detail.tracks[$0].isPlayable }
+        }
         return PlaylistDetailHeader(
             playlist: self.playlist,
             detail: detail,
             client: self.viewModel.client,
-            hasPlayableTracks: firstPlayableIndex != nil,
-            playableTracks: { self.playableTracks(detail.tracks, detail: detail) },
+            hasPlayableTracks: ready && firstPlayableIndex != nil,
+            playableTracks: {
+                switch rows {
+                case .all: self.playableTracks(detail.tracks, detail: detail)
+                case let .matches(indices): self.playableTracks(indices.map { detail.tracks[$0] }, detail: detail)
+                }
+            },
             onPlay: {
                 guard let firstPlayableIndex else { return }
-                play(firstPlayableIndex)
+                switch rows {
+                case .all: play(firstPlayableIndex)
+                case let .matches(indices): self.playMatches(indices, at: firstPlayableIndex, detail: detail)
+                }
             },
             onShuffle: {
+                if case let .matches(indices) = rows {
+                    guard let firstPlayableIndex else { return }
+                    self.playMatches(indices, at: firstPlayableIndex, detail: detail, shuffled: true)
+                    return
+                }
                 PlaylistPlaybackActions.shuffleLoadedPlaylist(self.viewModel, playerService: self.playerService) {
                     self.playableTracks($0.tracks, detail: $0)
                 }
             },
-            onRefine: { self.showRefineSheet = true }
+            onRefine: { self.showRefineSheet = true },
+            matchCount: rows.matchCount,
+            editingSearch: self.$showsSearch,
+            searchQuery: self.$searchQuery
         )
     }
+}
 
+@available(macOS 26.0, *)
+extension PlaylistDetailView {
     @ViewBuilder
-    private func trackRows(_ detail: PlaylistDetail) -> some View {
-        let albumArtists = TrackArtistSubtitle.cleaned(detail.author).flatMap { detail.isAlbum && $0.hasNavigableId ? [$0.name] : nil } ?? []
-        let author = TrackArtistSubtitle.cleaned(detail.author)
-        let canRemove = !self.viewModel.isRemovingTrack && detail.canDelete && !detail.isAlbum && !detail.isUploadedSongs
-        ForEach(detail.tracks.enumerated(), id: \.offset) { index, track in
-            let artists = TrackArtistSubtitle.unique(track.artists)
-            let fallbackName = TrackArtistSubtitle.cleanedName(detail.author?.name)
-            let names = artists.isEmpty ? [fallbackName].compactMap(\.self) : artists.map(\.name)
-            let linkedAuthor = author.flatMap { $0.hasNavigableId && $0.name == fallbackName ? [$0] : nil }
-            let play = { self.playAndLoadFullPlaylist(detail.tracks, startingAt: index, detail: detail) }
-            VStack(spacing: 0) {
-                PlaylistTrackRow(
-                    track: track,
-                    index: index,
-                    isAlbum: detail.isAlbum,
-                    subtitle: names.isEmpty ? nil : names.joined(separator: ", "),
-                    artists: artists.isEmpty ? linkedAuthor ?? [] : artists,
-                    showsArtists: !(detail.isAlbum && TrackArtistSubtitle.isRedundant(trackArtists: names, albumArtists: albumArtists)),
-                    allowsLikeActions: self.authService.hasPersonalAccount,
-                    onPlay: play
-                ) {
-                    self.trackContextMenu(track, detail: detail, canRemove: canRemove, play: play)
+    private func trackRows(_ detail: PlaylistDetail, rows: PlaylistRows) -> some View {
+        switch rows {
+        case .all:
+            ForEach(detail.tracks.enumerated(), id: \.offset) { index, _ in
+                self.row(detail, index: index, divider: index < detail.tracks.count - 1) {
+                    self.playAndLoadFullPlaylist(detail.tracks, startingAt: index, detail: detail)
                 }
-                .staggeredAppearance(index: min(index, 10))
-                if index < detail.tracks.count - 1 {
-                    ArtworkDivider().padding(.leading, detail.isAlbum ? 40 : 96)
+                .onAppear { self.viewModel.loadMoreIfNeeded(appearingAt: index, of: detail.tracks.count) }
+            }
+        case let .matches(matches):
+            ForEach(matches.enumerated(), id: \.element) { position, index in
+                self.row(detail, index: index, divider: position < matches.count - 1) {
+                    self.playMatches(matches, at: position, detail: detail)
                 }
             }
-            .onAppear { self.viewModel.loadMoreIfNeeded(appearingAt: index, of: detail.tracks.count) }
         }
         if self.viewModel.loadingState == .loadingMore {
             ProgressView().controlSize(.small).padding().frame(maxWidth: .infinity)
         }
+    }
+
+    private func row(_ detail: PlaylistDetail, index: Int, divider: Bool, play: @escaping () -> Void) -> some View {
+        let albumArtists = TrackArtistSubtitle.cleaned(detail.author).flatMap { detail.isAlbum && $0.hasNavigableId ? [$0.name] : nil } ?? []
+        let author = TrackArtistSubtitle.cleaned(detail.author)
+        let canRemove = !self.viewModel.isRemovingTrack && detail.canDelete && !detail.isAlbum && !detail.isUploadedSongs
+        let track = detail.tracks[index]
+        let artists = TrackArtistSubtitle.unique(track.artists)
+        let fallbackName = TrackArtistSubtitle.cleanedName(detail.author?.name)
+        let names = artists.isEmpty ? [fallbackName].compactMap(\.self) : artists.map(\.name)
+        let linkedAuthor = author.flatMap { $0.hasNavigableId && $0.name == fallbackName ? [$0] : nil }
+        return VStack(spacing: 0) {
+            PlaylistTrackRow(
+                track: track,
+                index: index,
+                isAlbum: detail.isAlbum,
+                subtitle: names.isEmpty ? nil : names.joined(separator: ", "),
+                artists: artists.isEmpty ? linkedAuthor ?? [] : artists,
+                showsArtists: !(detail.isAlbum && TrackArtistSubtitle.isRedundant(trackArtists: names, albumArtists: albumArtists)),
+                allowsLikeActions: self.authService.hasPersonalAccount,
+                onPlay: play
+            ) {
+                self.trackContextMenu(track, detail: detail, canRemove: canRemove, play: play)
+            }
+            .staggeredAppearance(index: min(index, 10))
+            if divider {
+                ArtworkDivider().padding(.leading, detail.isAlbum ? 40 : 96)
+            }
+        }
+    }
+
+    private func playMatches(_ matches: [Int], at position: Int, detail: PlaylistDetail, shuffled: Bool = false) {
+        let tracks = matches.map { detail.tracks[$0] }
+        guard tracks[position].isPlayable else { return }
+        let start = tracks.prefix(position).filter(\.isPlayable).count
+        let songs = self.playableTracks(tracks, detail: detail)
+        PlaylistPlaybackActions.playMatches(songs, startingAt: start, shuffled: shuffled, playerService: self.playerService)
     }
 
     @ViewBuilder

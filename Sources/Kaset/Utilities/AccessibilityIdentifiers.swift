@@ -80,6 +80,11 @@ enum AccessibilityID {
         static let scrollView = "homeView.scrollView"
     }
 
+    enum Playlist {
+        static let searchField = "playlistDetailView.searchField"
+        static let searchButton = "playlistDetailView.searchButton"
+    }
+
     enum Search {
         static let searchField = "searchView.searchField"
         static let clearButton = "searchView.clearButton"

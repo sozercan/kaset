@@ -45,6 +45,17 @@ struct PlaylistShufflePlaybackTests {
         }
     }
 
+    @Test("Filtered playback uses only matching occurrences even with Smart Shuffle", arguments: [false, true])
+    func filteredQueue(shuffle: Bool) async {
+        defer { self.harness.tearDown() }
+        let matches = PlayerHarness.songs("a", "b", "a", "d")
+        self.enableSmartShuffle(suggestingFor: matches)
+        await PlaylistPlaybackActions.playMatches(matches, startingAt: 1, shuffled: shuffle, playerService: self.player).value
+        #expect(self.player.queue.map(\.videoId).sorted() == ["a", "a", "b", "d"])
+        #expect(!self.hasSuggestions)
+        if !shuffle { #expect(self.player.currentTrack?.videoId == "b") }
+    }
+
     @Test("Shuffle Play starts on the first song of the shuffled order")
     func startsOnShuffledFirstSong() async {
         defer { self.harness.tearDown() }

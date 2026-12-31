@@ -111,6 +111,43 @@ struct PlaylistDetailViewModelTests {
         #expect(!viewModel.hasMore)
         #expect(self.client.getPlaylistContinuationCallCount == 2)
     }
+}
+
+extension PlaylistDetailViewModelTests {
+    @Test("Search loads later matches in bounded batches and can continue on demand")
+    func searchPages() async throws {
+        let pages = ["b", "c", "target", "e", "f"].map { [self.song($0)] }
+        let model = self.viewModel(tracks: [self.song("a")], pages: pages)
+        await model.load()
+        await model.loadSearchPages()
+        #expect(self.client.getPlaylistContinuationCallCount == 3)
+        #expect(model.hasMore)
+        let tracks = try #require(model.playlistDetail?.tracks)
+        #expect(try await PlaylistTrackFilter().matches(.init(tracks: tracks), query: "target") == [3])
+        await model.loadSearchPages()
+        #expect(self.client.getPlaylistContinuationCallCount == 5)
+        #expect(!model.hasMore)
+    }
+
+    @Test("A new search joins an in-flight page and continues after the previous query is cancelled")
+    func searchDuringPendingPage() async {
+        let model = self.viewModel(tracks: [self.song("a")], pages: [[self.song("b")], [self.song("target")]])
+        await model.load()
+        let started = AsyncGate()
+        let release = AsyncGate()
+        self.client.beforePlaylistContinuationReturn = { _ in
+            await started.open()
+            await release.wait()
+        }
+        let previous = Task { await model.loadSearchPages() }
+        await started.wait()
+        previous.cancel()
+        Task { await release.open() }
+        await model.loadSearchPages()
+        await previous.value
+        #expect(self.client.getPlaylistContinuationCallCount == 2)
+        #expect(model.playlistDetail?.tracks.last?.videoId == "target")
+    }
 
     @Test("A repeated continuation cursor stops pagination")
     func repeatedCursor() async {
@@ -123,6 +160,7 @@ struct PlaylistDetailViewModelTests {
         await viewModel.loadAllRemaining()
         #expect(viewModel.playlistDetail?.tracks.map(\.videoId) == ["a", "b"])
         #expect(!viewModel.hasMore)
+        #expect(viewModel.paginationInterrupted)
         #expect(self.client.getPlaylistContinuationCallCount == 1)
     }
 
@@ -181,6 +219,23 @@ struct PlaylistDetailViewModelTests {
         #expect(starts == [unavailableCount])
         #expect(enabled.hasPlayableTracks)
         #expect(enabled.playableTracks().map(\.videoId) == ["last"])
+    }
+
+    @Test("Search scopes header controls to the playable results")
+    @available(macOS 26.0, *)
+    func filteredHeader() {
+        let playlist = TestFixtures.makePlaylist()
+        let view = PlaylistDetailView(playlist: playlist, viewModel: PlaylistDetailViewModel(playlist: playlist, client: self.client))
+        var unavailable = self.song("unavailable")
+        unavailable.isPlayable = false
+        let detail = PlaylistDetail(playlist: playlist, tracks: [self.song("unmatched"), unavailable, self.song("match")])
+        let header = view.header(detail, rows: .matches([1, 2])) { _ in Issue.record("Unexpected full playlist playback") }
+        #expect(header.matchCount == 2)
+        #expect(header.playableTracks().map(\.videoId) == ["match"])
+        let empty = view.header(detail, rows: .matches([1])) { _ in Issue.record("No playable matches") }
+        #expect(!empty.hasPlayableTracks)
+        empty.onPlay()
+        empty.onShuffle()
     }
 
     @Test("Playlist queue actions preserve duplicate entries and fill only missing metadata")
