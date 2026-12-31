@@ -4,24 +4,26 @@ struct YouTubeSidebar: View {
     @Binding var selection: YouTubeNavigationItem?
     var onReselect: ((YouTubeNavigationItem) -> Void)?
     @Environment(AuthService.self) private var authService
+    @State private var settings = SettingsManager.shared
 
     var body: some View {
         List {
-            Section {
-                self.row(for: .search)
-                self.row(for: .home)
-                if self.hasPersonalAccount {
-                    self.row(for: .subscriptions)
+            SidebarProfileView()
+            self.row(for: .search)
+            self.row(for: .home)
+            if self.hasPersonalAccount {
+                self.row(for: .subscriptions)
+            }
+
+            CollapsibleSidebarSection(section: .videoDiscover) {
+                self.row(for: .explore)
+                if !self.settings.hideYouTubeShorts {
+                    self.row(for: .shorts)
                 }
             }
 
-            Section(String(localized: "Discover")) {
-                self.row(for: .explore)
-                self.row(for: .shorts)
-            }
-
             if self.hasPersonalAccount {
-                Section(String(localized: "Collection")) {
+                CollapsibleSidebarSection(section: .videoCollection) {
                     self.row(for: .likedVideos)
                     self.row(for: .watchLater)
                     self.row(for: .playlists)
@@ -30,12 +32,13 @@ struct YouTubeSidebar: View {
             }
         }
         .listStyle(.sidebar)
-        .compatTranslucentSidebar()
         .accessibilityIdentifier(AccessibilityID.YouTubeSidebar.container)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            SidebarFooterView()
+        .sidebarSurface()
+        .onChange(of: self.settings.hideYouTubeShorts, initial: true) { _, hidden in
+            if hidden, self.selection == .shorts {
+                self.selection = .home
+            }
         }
-        .navigationSplitViewColumnWidth(min: 200, ideal: 220, max: 300)
     }
 
     private var hasPersonalAccount: Bool {

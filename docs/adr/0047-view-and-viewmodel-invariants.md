@@ -67,15 +67,16 @@ captures constraints not evident from the individual call sites.
 
 - Keep frequent scroll and playback updates out of broad view bodies. Shelf
   geometry is not observable; the shelf publishes derived overflow state. The
-  player bar and mini player own seek state but leave per-tick reads to the
-  timeline leaves. Share the mini-player seek hold across layouts and reconcile
-  it on fresh state rather than committing a cancelled gesture.
+  player bar owns its `SeekScrub` value but leaves per-tick reads to the
+  timeline leaves; `SeekSlider` owns its own. Reconcile a settling seek on fresh
+  progress and reset it on a new track rather than committing a cancelled
+  gesture.
 - Preserve the edge-to-edge scroll track and resting content inset from
   [ADR-0021](0021-liquid-glass-sidebar-slide-under.md). Keep autocomplete attached
   as an overlay of the search field; making it participate in the bar's layout
-  can materialize a second glass plate during updates. Keep the queue's AppKit
-  table out of a `GlassEffectContainer`: the drop gap and destination callbacks
-  require the regular material path.
+  can materialize a second glass plate during updates. Keep the reorderable
+  queue side panel on the regular material path, outside a
+  `GlassEffectContainer`.
 - Isolate nested Like controls with a borderless button. When the play button
   is instead a sibling/background, a plain Like button plus the row's existing
   hover state avoids an AppKit button and a second hover tracker in every row.
@@ -145,15 +146,17 @@ captures constraints not evident from the individual call sites.
   surface forwards scroll to the native parent; unextracted documents keep their
   normal scrolling. Keep caption siblings visible even when the page controls
   are suppressed, and let native controls own the cursor.
-- The ambient backdrop never samples protected playback frames. Use artwork
-  as the fallback, with storyboard samples only for the matching video in
-  live mode. Bound the timeline to 8 Hz and use a static thumbnail glow in
-  Reduce Motion or Low Power Mode. Accept only HTTPS `ytimg.com` and its
+- Color Match never samples protected playback frames. In Live mode, use
+  playback progress to select the current storyboard cell for the matching
+  inline video. Fetch the bounded set of sheets independently of playback
+  position and select cells from memory. A seek or cache eviction must never
+  trigger a position-specific request. Use static artwork with Reduce Motion,
+  Reduce Transparency, or Low Power Mode. Accept only HTTPS `ytimg.com` and its
   subdomains for storyboard URLs supplied by the page. Cap the grid, frames and
   sheets, crop full-size sheets using their actual dimensions, and skip padding
   cells on the final sheet. Pixel work stays off the main actor and a superseded
-  load cannot publish its colors to a new selection. Numbered stills are a
-  fallback, not a contract about exact sample times or crops.
+  load cannot publish its colors to a new selection. Numbered stills provide an
+  approximate fallback before reverting to the thumbnail.
 
 ### Tracked follow-ups
 

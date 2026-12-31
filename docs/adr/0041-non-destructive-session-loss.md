@@ -30,14 +30,12 @@ The cookie observer never invalidates the archive. A snapshot without a primary
 session keeps the last archive and logs a notice. Explicit sign-out and
 failed-login cleanup remain the only paths that invalidate it.
 
-Reauthentication begins the login transaction first, then clears only live
-login-session cookies within it. The archive is not touched. This clear never
-escalates to removing every WebKit cookie. If it fails, the attempt rolls back.
-Cancelling restores the captured cookies, archive, and restore policy. A
-completed login replaces them as before.
-
-A login that starts without a live primary session rolls back to the persisted
-archive. ADR-0037 rolled it back to an empty baseline, which deleted the archive.
+Login never writes the archive or restore policy until it commits. Beginning a
+login captures the live Google and YouTube cookies as a baseline and pauses
+observer backups. Reauthentication then clears only live login-session cookies.
+This clear never escalates to removing every WebKit cookie; if it fails, the
+attempt rolls back. Cancelling deletes the attempt's cookies and restores the
+baseline. Committing allows restoration, then saves the new archive.
 
 `Scripts/build-app.sh debug` packages `com.sertacozercan.Kaset.debug` with
 matching Sparkle mach-lookup exceptions. API Explorer reads the debug
@@ -51,8 +49,8 @@ A session that really ended keeps its archive until the user signs in again or
 signs out. Startup restores the dead cookies, and the first authenticated
 request prompts for reauthentication.
 
-Killing the app during a login attempt still leaves restoration denied. That
-transaction state lives only in memory.
+Killing the app during a login attempt restores the previous archive at the
+next launch, because the attempt never touched durable storage.
 
 Packaged debug builds start with an empty container, so the developer signs in
 once per build identity. They still share the login Keychain with release

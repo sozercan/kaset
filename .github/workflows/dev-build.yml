@@ -28,6 +28,9 @@ on:
       - ".github/workflows/dev-build.yml"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: macos-26
@@ -57,7 +60,7 @@ jobs:
 
       - name: Get short SHA
         id: slug
-        run: echo "sha_short=$(git rev-parse --short HEAD)" >> $GITHUB_OUTPUT
+        run: echo "sha_short=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Build app
         env:
@@ -85,7 +88,13 @@ jobs:
           mkdir -p dmg_contents
           cp -R "$APP_PATH" dmg_contents/
 
+          source_size=$(du -skA dmg_contents)
+          source_kib=${source_size%%[[:space:]]*}
+          image_mib=$(( (source_kib + source_kib / 4 + 65536 + 1023) / 1024 ))
+          echo "Creating a ${image_mib} MiB disk image"
+
           hdiutil create -volname "Kaset-dev" \
+            -size "${image_mib}m" \
             -srcfolder dmg_contents \
             -ov -format UDZO \
             kaset-dev.dmg

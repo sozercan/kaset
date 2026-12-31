@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted
+Accepted. The "Playback Synchronization" section is superseded by
+[ADR-0056](0056-native-playback-signals.md).
 
 ## Context
 
@@ -23,9 +24,9 @@ Adding synced lyrics introduced a few constraints:
 Introduce `SyncedLyricsService` as an `@MainActor @Observable` environment service responsible for lyric resolution and display state. It owns:
 
 - The current `LyricResult` (`.synced`, `.plain`, or `.unavailable`)
-- The currently active provider/source label
 - In-memory caching by `videoId`
-- Stale-request protection via a monotonic `fetchGeneration`
+- Stale-request protection by comparing each completion's request identity with the latest request
+- The plain YouTube Music lyrics fallback when no provider returns lyrics
 
 This keeps multi-source lyric resolution out of `LyricsView` and avoids expanding `YTMusicClient` beyond authenticated YouTube Music API responsibilities.
 

@@ -6,7 +6,7 @@ Accepted
 
 ## Context
 
-The Home, Explore, Charts, New Releases and Moods pages are a vertical SwiftUI
+The Home, Explore, Charts, New Releases, Moods and Mood category pages are a vertical SwiftUI
 `ScrollView` of horizontal shelves. Built entirely in SwiftUI, scrolling
 dropped 10–20% of frames at 120 Hz once a page had paginated to ~20 shelves,
 and no view-level tuning (Equatable cards, cheaper shelf state, lighter hover
@@ -23,11 +23,10 @@ while attached — scales with the number of `NSView`s in the subtree.
 ## Decision
 
 Shelves of `HomeSectionItem` cards render through `HomeItemShelfSection`
-(SwiftUI: header) → `HomeItemCollectionShelf`
-(`NSViewRepresentable`) → `HomeItemShelfView` (its coordinator: a controller
-that owns a plain horizontal `NSScrollView` and hosts it, with native paging
-arrows, in a `HomeItemShelfContainerView`). The scroll view's document view
-owns one `HomeItemCell` per item for the shelf's lifetime.
+(SwiftUI: header) → a private `NSViewRepresentable` → `HomeItemShelfView`, one
+`NSView` that owns a plain horizontal `NSScrollView` and the native paging
+arrows. The scroll view's document view owns one `HomeItemCell` per item for
+the shelf's lifetime.
 
 `HomeItemCell` is a single layer-backed `NSView`. Artwork and its hover lift
 are sublayers; title, subtitle and explicit badge are a cached bitmap on a
@@ -73,10 +72,10 @@ Measured, and therefore rejected:
 ## Consequences
 
 - Dropped frames per continuous scroll pass at 19 shelves: 19–24 → ~5.
-- Card look and interactions are reimplemented natively and must be kept in
-  step with `HomeSectionItemCard` (still used by Mood category pages):
-  hover lift, like control, explicit badge, chart rank, two-line titles,
-  accessibility label/role/actions, Return/Space activation under Full
+- Every `HomeSectionItem` shelf, including Mood category pages, uses the
+  native card; there is no SwiftUI twin to keep in step. The card owns hover
+  lift, like control, explicit badge, chart rank, two-line titles,
+  accessibility label/role/actions, and Return/Space activation under Full
   Keyboard Access.
 - New card chrome must stay layer-based; adding `NSView`s per card brings the
   re-attach cost back.

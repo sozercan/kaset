@@ -4,98 +4,48 @@ import Testing
 
 @Suite(.tags(.model))
 struct EQSettingsTests {
-    @Test("clampGains caps every band at maxGainDB")
-    func clampGainsCapsAtMax() {
-        var settings = EQSettings.flat
-        settings.bandGainsDB = [99, 99, 99, 99, 99, 99]
-        settings.preampDB = 99
+    @Test("Every preset fits the band layout and the legal gain range, with distinct names")
+    func presetTables() {
+        for preset in EQPreset.allCases {
+            #expect(preset.bandGainsDB.count == EQBand.defaultBands.count)
+            #expect(preset.bandGainsDB.allSatisfy { (EQSettings.minGainDB ... EQSettings.maxGainDB).contains($0) })
+        }
+        #expect(EQPreset.flat.bandGainsDB.allSatisfy { $0 == 0 } && EQPreset.custom.bandGainsDB.allSatisfy { $0 == 0 })
+        #expect(EQPreset.bassBooster.bandGainsDB[0] > 0 && EQPreset.bassReducer.bandGainsDB[0] < 0)
+        #expect(EQPreset.trebleBooster.bandGainsDB[5] > 0 && EQPreset.trebleReducer.bandGainsDB[5] < 0)
+        #expect(Set(EQPreset.allCases.map(\.displayName)).count == EQPreset.allCases.count)
+    }
+
+    static func settings(_ preamp: Float, _ gains: [Float]) -> EQSettings {
+        EQSettings(isEnabled: true, preampDB: preamp, bandGainsDB: gains, preset: .custom)
+    }
+
+    @Test("Clamping caps and floors gains, keeps in-range values, and normalizes the band count", arguments: zip([
+        Self.settings(99, [99, 99, 99, 99, 99, 99]), Self.settings(-99, [-99, -99, -99, -99, -99, -99]),
+        Self.settings(-2, [-3, 0, 5.5, 7, -7.5, 11]), Self.settings(0, [1, 2, 3]), Self.settings(0, [1, 2, 3, 4, 5, 6, 7]),
+    ], [
+        Self.settings(12, [12, 12, 12, 12, 12, 12]), Self.settings(-12, [-12, -12, -12, -12, -12, -12]),
+        Self.settings(-2, [-3, 0, 5.5, 7, -7.5, 11]), Self.settings(0, [1, 2, 3, 0, 0, 0]), Self.settings(0, [1, 2, 3, 4, 5, 6]),
+    ]))
+    func clamping(settings: EQSettings, expected: EQSettings) {
+        var settings = settings
         settings.clampGains()
-        #expect(settings.bandGainsDB.allSatisfy { $0 == EQSettings.maxGainDB })
-        #expect(settings.preampDB == EQSettings.maxGainDB)
+        #expect(settings == expected)
     }
 
-    @Test("clampGains floors every band at minGainDB")
-    func clampGainsFloorsAtMin() {
-        var settings = EQSettings.flat
-        settings.bandGainsDB = [-99, -99, -99, -99, -99, -99]
-        settings.preampDB = -99
-        settings.clampGains()
-        #expect(settings.bandGainsDB.allSatisfy { $0 == EQSettings.minGainDB })
-        #expect(settings.preampDB == EQSettings.minGainDB)
+    @Test("Auto trim removes 20% of the positive combined preamp and peak band gain", arguments: zip([
+        Self.settings(0, [0, 0, 0, 0, 0, 0]), Self.settings(0, [-3, -6, -1, 0, -2, -4]), Self.settings(-6, [4, 0, 0, 0, 0, 0]),
+        Self.settings(0, [3, 0, 0, 0, 0, 0]), Self.settings(0, [0, 0, 0, 12, 0, 0]), Self.settings(0, [3, 7, 1, -2, 5, 4]),
+        Self.settings(6, [0, 0, 0, 0, 0, 0]), Self.settings(6, [0, 0, 0, 6, 0, 0]), Self.settings(-6, [0, 0, 0, 12, 0, 0]),
+    ], [0, 0, 0, -0.6, -2.4, -1.4, -1.2, -2.4, -1.2] as [Float]))
+    func autoTrim(settings: EQSettings, expected: Float) {
+        #expect(abs(settings.autoTrimDB - expected) < 0.001)
     }
 
-    @Test("clampGains leaves in-range values untouched")
-    func clampGainsLeavesInRangeAlone() {
-        var settings = EQSettings.flat
-        settings.bandGainsDB = [-3, 0, 5.5, 7, -7.5, 11]
-        settings.preampDB = -2
-        settings.clampGains()
-        #expect(settings.bandGainsDB == [-3, 0, 5.5, 7, -7.5, 11])
-        #expect(settings.preampDB == -2)
-    }
-
-    @Test("autoTrimDB is zero when net gain never boosts above unity")
-    func autoTrimZeroWhenFlat() {
-        #expect(EQSettings.flat.autoTrimDB == 0)
-
-        var negative = EQSettings.flat
-        negative.bandGainsDB = [-3, -6, -1, 0, -2, -4]
-        #expect(negative.autoTrimDB == 0)
-
-        var cutPreamp = EQSettings.flat
-        cutPreamp.preampDB = -6
-        cutPreamp.bandGainsDB = [4, 0, 0, 0, 0, 0]
-        #expect(cutPreamp.autoTrimDB == 0)
-    }
-
-    @Test("autoTrimDB scales with the highest net positive gain at 0.2x")
-    func autoTrimScalesWithPeak() {
-        var settings = EQSettings.flat
-        settings.bandGainsDB = [3, 0, 0, 0, 0, 0]
-        #expect(abs(settings.autoTrimDB - -0.6) < 0.001)
-
-        settings.bandGainsDB = [0, 0, 0, 6, 0, 0]
-        #expect(abs(settings.autoTrimDB - -1.2) < 0.001)
-
-        settings.bandGainsDB = [0, 0, 0, 12, 0, 0]
-        #expect(abs(settings.autoTrimDB - -2.4) < 0.001)
-
-        settings.bandGainsDB = [3, 7, 1, -2, 5, 4]
-        #expect(abs(settings.autoTrimDB - -1.4) < 0.001)
-
-        settings.preampDB = 6
-        settings.bandGainsDB = [0, 0, 0, 0, 0, 0]
-        #expect(abs(settings.autoTrimDB - -1.2) < 0.001)
-
-        settings.bandGainsDB = [0, 0, 0, 6, 0, 0]
-        #expect(abs(settings.autoTrimDB - -2.4) < 0.001)
-
-        settings.preampDB = -6
-        settings.bandGainsDB = [0, 0, 0, 12, 0, 0]
-        #expect(abs(settings.autoTrimDB - -1.2) < 0.001)
-    }
-
-    @Test("EQSettings round-trips through JSON")
-    func codableRoundTrip() throws {
-        var settings = EQSettings.flat
-        settings.isEnabled = true
-        settings.preampDB = -1.5
-        settings.bandGainsDB = [3, -2, 4.5, 0, 6, -1]
-        settings.preset = .rock
-
-        let data = try JSONEncoder().encode(settings)
-        let decoded = try JSONDecoder().decode(EQSettings.self, from: data)
-
-        #expect(decoded == settings)
-    }
-
-    @Test("EQSettings.flat starts disabled with neutral bands")
-    func flatDefaults() {
-        let flat = EQSettings.flat
-        #expect(flat.isEnabled == false)
-        #expect(flat.preampDB == 0)
-        #expect(flat.preset == .flat)
-        #expect(flat.bandGainsDB.count == EQBand.defaultBands.count)
-        #expect(flat.bandGainsDB.allSatisfy { $0 == 0 })
+    @Test("Settings round-trip through JSON and flat starts disabled and neutral")
+    func codableAndFlat() throws {
+        let settings = EQSettings(isEnabled: true, preampDB: -1.5, bandGainsDB: [3, -2, 4.5, 0, 6, -1], preset: .rock)
+        #expect(try JSONDecoder().decode(EQSettings.self, from: JSONEncoder().encode(settings)) == settings)
+        #expect(EQSettings.flat == EQSettings(isEnabled: false, preampDB: 0, bandGainsDB: [0, 0, 0, 0, 0, 0], preset: .flat))
     }
 }

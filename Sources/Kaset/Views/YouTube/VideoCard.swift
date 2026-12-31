@@ -10,21 +10,21 @@ struct VideoCard: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(self.video.title)
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(.artworkPrimary)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
 
                 if let channelName = self.video.channelName {
                     Text(channelName)
                         .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.artworkSecondary)
                         .lineLimit(1)
                 }
 
                 if let metaText = self.metaText {
                     Text(metaText)
                         .font(.system(size: 11))
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.artworkTertiary)
                         .lineLimit(1)
                 }
             }
@@ -47,6 +47,11 @@ struct VideoCard: View {
         }
         if let metaText = self.metaText {
             parts.append(metaText)
+        }
+        if self.video.isLive {
+            parts.append(String(localized: "LIVE"))
+        } else if let lengthText = self.video.lengthText {
+            parts.append(lengthText)
         }
         if let percent = self.video.watchedPercent {
             parts.append(String(
@@ -76,7 +81,8 @@ struct VideoThumbnailView: View {
                 .overlay {
                     Image(systemName: "play.rectangle")
                         .font(.system(size: 24))
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.artworkTertiary)
+                        .accessibilityHidden(true)
                 }
         }
         .aspectRatio(16 / 9, contentMode: .fit)

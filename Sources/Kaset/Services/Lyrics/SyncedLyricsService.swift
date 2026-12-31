@@ -4,235 +4,112 @@ import Observation
 @MainActor
 @Observable
 final class SyncedLyricsService {
-    private struct ResolvedLyrics {
-        let result: LyricResult
-        let activeProvider: String?
-    }
-
-    private struct ProviderResult {
-        let provider: String
-        let providerIndex: Int
-        let result: LyricResult
-    }
-
     var currentLyrics: LyricResult = .unavailable
-
-    var activeProvider: String?
-
-    var isLoading = false
-
-    private let providers: [LyricsProvider]
-
-    private let romanizationService = RomanizationService()
-
+    private(set) var isLoading = false
+    private let providers: [any LyricsProvider]
     private var cache: [String: LyricResult] = [:]
+    private var request: UUID?
 
-    private var currentBaseSyncedLyrics: SyncedLyrics?
-
-    private var fetchGeneration = 0
-
-    init(providers: [LyricsProvider] = [LRCLibProvider()]) {
+    init(providers: [any LyricsProvider] = [LRCLibProvider()]) {
         self.providers = providers
-        self.observeRomanizationSetting()
+    }
+
+    func load(_ track: Song, client: any YTMusicClientProtocol) async {
+        let request = UUID()
+        self.request = request
+        if SettingsManager.shared.syncedLyricsEnabled {
+            let info = LyricsSearchInfo(
+                title: track.title,
+                artist: track.artistsDisplay,
+                album: track.album?.title,
+                duration: track.duration,
+                videoId: track.videoId
+            )
+            await self.fetch(info, request: request)
+        } else {
+            self.currentLyrics = .unavailable
+        }
+        guard self.request == request, !Task.isCancelled, case .unavailable = self.currentLyrics else { return }
+        self.isLoading = true
+        do {
+            let lyrics = try await client.getLyrics(videoId: track.videoId)
+            if self.request == request {
+                self.fallbackToPlainLyrics(lyrics, videoId: track.videoId)
+            }
+        } catch {
+            DiagnosticsLogger.api.error("Failed to load plain lyrics fallback: \(error.localizedDescription)")
+        }
+        if self.request == request {
+            self.isLoading = false
+        }
     }
 
     func fetchLyrics(for info: LyricsSearchInfo) async {
-        self.fetchGeneration += 1
-        let requestID = self.fetchGeneration
-        let cached = self.cache[info.videoId]
+        let request = UUID()
+        self.request = request
+        await self.fetch(info, request: request)
+    }
 
-        if let cached, case .synced = cached {
-            self.applyResolvedLyrics(
-                .init(
-                    result: cached,
-                    activeProvider: Self.cachedProviderName(for: cached)
-                ),
-                requestID: requestID
-            )
+    private func fetch(_ info: LyricsSearchInfo, request: UUID) async {
+        let cached = self.cache[info.videoId]
+        if let cached {
+            self.currentLyrics = cached
+        }
+        if case .synced = cached {
+            self.isLoading = false
             return
         }
-
-        if let cached {
-            self.currentBaseSyncedLyrics = nil
-            self.currentLyrics = cached
-            self.activeProvider = Self.cachedProviderName(for: cached)
-        }
-
         self.isLoading = true
-
-        var allResults: [ProviderResult] = []
-
-        await withTaskGroup(of: ProviderResult?.self) { group in
-            for (providerIndex, provider) in self.providers.enumerated() {
-                group.addTask {
-                    let result = await provider.search(info: info)
-                    return ProviderResult(
-                        provider: provider.name,
-                        providerIndex: providerIndex,
-                        result: result
-                    )
-                }
-            }
-
-            for await res in group {
-                if let res {
-                    allResults.append(res)
-                }
-            }
+        let best = await self.bestResult(for: info)
+        guard self.request == request else { return }
+        defer { self.isLoading = false }
+        guard !Task.isCancelled else { return }
+        let result: LyricResult = if case .synced = best {
+            best
+        } else if case .plain = cached {
+            cached ?? best
+        } else {
+            best
         }
-
-        var best: ProviderResult?
-        for candidate in allResults {
-            guard let currentBest = best else {
-                best = candidate
-                continue
-            }
-
-            if self.isBetter(candidate, than: currentBest) {
-                best = candidate
-            }
-        }
-
-        let resolved = self.resolveLyrics(best: best, cached: cached, videoId: info.videoId)
-        self.applyResolvedLyrics(resolved, requestID: requestID)
+        self.cache[info.videoId] = result
+        self.currentLyrics = result
     }
 
     func fallbackToPlainLyrics(_ lyrics: Lyrics, videoId: String) {
         if case .synced = self.currentLyrics {
             return
         }
-
-        self.currentBaseSyncedLyrics = nil
-
-        if lyrics.isAvailable {
-            self.currentLyrics = .plain(lyrics)
-            self.activeProvider = lyrics.source
-            self.cache[videoId] = .plain(lyrics)
-        } else {
-            self.currentLyrics = .unavailable
-            self.activeProvider = nil
-            self.cache[videoId] = .unavailable
-        }
+        let result: LyricResult = lyrics.isAvailable ? .plain(lyrics) : .unavailable
+        self.currentLyrics = result
+        self.cache[videoId] = result
     }
 
-    private func observeRomanizationSetting() {
-        withObservationTracking {
-            _ = SettingsManager.shared.romanizationEnabled
-        } onChange: { [weak self] in
-            Task { @MainActor [weak self] in
-                self?.refreshCurrentRomanization()
-                self?.observeRomanizationSetting()
+    private func bestResult(for info: LyricsSearchInfo) async -> LyricResult {
+        let providers = self.providers
+        let results = await withTaskGroup(of: (Int, LyricResult).self) { group in
+            for (index, provider) in providers.enumerated() {
+                group.addTask { await (index, provider.search(info: info)) }
             }
+            var results: [(Int, LyricResult)] = []
+            for await result in group {
+                results.append(result)
+            }
+            return results
         }
+        let best = results.max { lhs, rhs in
+            self.score(lhs.1, index: lhs.0).lexicographicallyPrecedes(self.score(rhs.1, index: rhs.0))
+        }
+        return best?.1 ?? .unavailable
     }
 
-    private func refreshCurrentRomanization() {
-        guard let baseLyrics = self.currentBaseSyncedLyrics else { return }
-        self.currentLyrics = .synced(self.displayLyrics(from: baseLyrics))
-    }
-
-    private func displayLyrics(from synced: SyncedLyrics) -> SyncedLyrics {
-        guard self.romanizationService.isEnabled else {
-            return synced
-        }
-
-        let romanized = self.romanizationService.romanizeAll(synced)
-        guard !romanized.isEmpty else {
-            return synced
-        }
-
-        var updatedLines = synced.lines
-        for index in updatedLines.indices {
-            updatedLines[index].romanizedText = romanized[updatedLines[index].id]
-        }
-
-        return SyncedLyrics(lines: updatedLines, source: synced.source)
-    }
-
-    private func resultRank(_ result: LyricResult) -> Int {
+    private func score(_ result: LyricResult, index: Int) -> [Int] {
         switch result {
         case .synced:
-            2
+            [2, 0, -index]
         case .plain:
-            1
+            [1, self.providers[index].name == "YTMusic" ? 1 : 0, -index]
         case .unavailable:
-            0
-        }
-    }
-
-    private func isBetter(_ candidate: ProviderResult, than currentBest: ProviderResult) -> Bool {
-        let candidateRank = self.resultRank(candidate.result)
-        let currentRank = self.resultRank(currentBest.result)
-        if candidateRank != currentRank {
-            return candidateRank > currentRank
-        }
-
-        if case .plain = candidate.result,
-           case .plain = currentBest.result
-        {
-            let candidateIsYTMusic = candidate.provider == "YTMusic"
-            let currentIsYTMusic = currentBest.provider == "YTMusic"
-            if candidateIsYTMusic != currentIsYTMusic {
-                return candidateIsYTMusic
-            }
-        }
-
-        return candidate.providerIndex < currentBest.providerIndex
-    }
-
-    private func resolveLyrics(
-        best: ProviderResult?,
-        cached: LyricResult?,
-        videoId: String
-    ) -> ResolvedLyrics {
-        if let best {
-            switch best.result {
-            case .synced:
-                self.cache[videoId] = best.result
-                return .init(result: best.result, activeProvider: best.provider)
-            case .plain:
-                if case let .plain(cachedPlain)? = cached {
-                    return .init(result: .plain(cachedPlain), activeProvider: cachedPlain.source)
-                }
-
-                self.cache[videoId] = best.result
-                return .init(result: best.result, activeProvider: best.provider)
-            case .unavailable:
-                break
-            }
-        }
-
-        if case let .plain(cachedPlain)? = cached {
-            return .init(result: .plain(cachedPlain), activeProvider: cachedPlain.source)
-        }
-
-        self.cache[videoId] = .unavailable
-        return .init(result: .unavailable, activeProvider: nil)
-    }
-
-    private func applyResolvedLyrics(_ resolved: ResolvedLyrics, requestID: Int) {
-        guard requestID == self.fetchGeneration else { return }
-
-        if case let .synced(synced) = resolved.result {
-            self.currentBaseSyncedLyrics = synced
-            self.currentLyrics = .synced(self.displayLyrics(from: synced))
-        } else {
-            self.currentBaseSyncedLyrics = nil
-            self.currentLyrics = resolved.result
-        }
-
-        self.activeProvider = resolved.activeProvider
-        self.isLoading = false
-    }
-
-    private static func cachedProviderName(for result: LyricResult) -> String? {
-        switch result {
-        case let .synced(lyrics):
-            lyrics.source
-        case let .plain(lyrics):
-            lyrics.source
-        case .unavailable:
-            nil
+            [0, 0, -index]
         }
     }
 }

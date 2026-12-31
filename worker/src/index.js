@@ -47,6 +47,14 @@ function errorResponse(message, status = 400) {
 	});
 }
 
+async function readObject(request) {
+	const body = await request.json();
+	if (body === null || typeof body !== "object" || Array.isArray(body)) {
+		throw new TypeError("Expected a JSON object");
+	}
+	return body;
+}
+
 export default {
 	async fetch(request, env, ctx) {
 		const url = new URL(request.url);
@@ -91,7 +99,7 @@ export default {
 		if (path === "/auth/validate" && request.method === "POST") {
 			let body;
 			try {
-				body = await request.json();
+				body = await readObject(request);
 			} catch {
 				return errorResponse("Invalid JSON body");
 			}
@@ -115,7 +123,9 @@ export default {
 				return errorResponse("Missing 'token' parameter");
 			}
 
-			const authUrl = `https://www.last.fm/api/auth/?api_key=${env.LASTFM_API_KEY}&token=${token}`;
+			const authUrl = new URL("https://www.last.fm/api/auth/");
+			authUrl.searchParams.set("api_key", env.LASTFM_API_KEY);
+			authUrl.searchParams.set("token", token);
 			return new Response(JSON.stringify({ url: authUrl }), {
 				status: 200,
 				headers: { "Content-Type": "application/json" },
@@ -125,7 +135,7 @@ export default {
 		if (path === "/nowplaying" && request.method === "POST") {
 			let body;
 			try {
-				body = await request.json();
+				body = await readObject(request);
 			} catch {
 				return errorResponse("Invalid JSON body");
 			}
@@ -155,7 +165,7 @@ export default {
 		if (path === "/scrobble" && request.method === "POST") {
 			let body;
 			try {
-				body = await request.json();
+				body = await readObject(request);
 			} catch {
 				return errorResponse("Invalid JSON body");
 			}
@@ -179,7 +189,7 @@ export default {
 
 			for (let i = 0; i < body.scrobbles.length; i++) {
 				const s = body.scrobbles[i];
-				if (!s.artist || !s.track || !s.timestamp) {
+				if (!s?.artist || !s.track || !s.timestamp) {
 					return errorResponse(
 						`Scrobble at index ${i} missing required fields: artist, track, timestamp`,
 					);

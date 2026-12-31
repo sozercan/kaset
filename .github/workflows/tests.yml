@@ -29,6 +29,9 @@ on:
       - ".github/workflows/tests.yml"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   macos_unit_tests:
     name: macOS Unit Tests (${{ matrix.os }})
@@ -59,7 +62,7 @@ jobs:
             fi
           done
           echo "::error::No Xcode 26.x install found on $RUNNER_NAME" >&2
-          ls /Applications | grep -i xcode || true
+          find /Applications -maxdepth 1 -iname "*xcode*"
           exit 1
 
       - name: Show Swift version
@@ -110,7 +113,7 @@ jobs:
             fi
           done
           echo "::error::No Xcode 26.x install found on $RUNNER_NAME" >&2
-          ls /Applications | grep -i xcode || true
+          find /Applications -maxdepth 1 -iname "*xcode*"
           exit 1
 
       - name: Compile main asset catalog
@@ -166,7 +169,7 @@ jobs:
             fi
           done
           echo "::error::No Xcode 26.x install found on $RUNNER_NAME" >&2
-          ls /Applications | grep -i xcode || true
+          find /Applications -maxdepth 1 -iname "*xcode*"
           exit 1
 
       - name: Show Xcode version

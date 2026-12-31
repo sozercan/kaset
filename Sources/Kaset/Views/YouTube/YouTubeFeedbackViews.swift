@@ -35,6 +35,7 @@ extension View {
 struct YouTubeFeedbackToastOverlay: View {
     let viewModel: YouTubeHomeViewModel
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showsFailure = false
 
     private static let confirmationDuration: Duration = .seconds(10)
@@ -66,7 +67,7 @@ struct YouTubeFeedbackToastOverlay: View {
                 ) {
                     self.showsFailure = false
                 }
-                .task(id: self.viewModel.feedbackFailureCount) {
+                .task(id: self.viewModel.feedbackFailure) {
                     try? await Task.sleep(for: Self.failureDuration)
                     guard !Task.isCancelled else { return }
                     self.showsFailure = false
@@ -75,9 +76,9 @@ struct YouTubeFeedbackToastOverlay: View {
             }
         }
         .padding(.top, 12)
-        .animation(.spring(duration: 0.3), value: self.viewModel.lastDismissal?.id)
-        .animation(.spring(duration: 0.3), value: self.showsFailure)
-        .onChange(of: self.viewModel.feedbackFailureCount) { _, _ in
+        .animation(self.reduceMotion ? nil : .spring(duration: 0.3), value: self.viewModel.lastDismissal?.id)
+        .animation(self.reduceMotion ? nil : .spring(duration: 0.3), value: self.showsFailure)
+        .onChange(of: self.viewModel.feedbackFailure) { _, _ in
             self.showsFailure = true
         }
     }
@@ -94,6 +95,7 @@ private struct YouTubeFeedbackToast: View {
                 Image(systemName: self.dismissal.action.systemImage)
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
 
                 Text(self.dismissal.action.confirmationText ?? self.dismissal.action.title)
                     .font(.system(size: 13, weight: .medium))

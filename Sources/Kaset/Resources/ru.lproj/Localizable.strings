@@ -3,8 +3,6 @@
 
 "%lld songs" = "%lld треков";
 "%lld songs listened today" = "Сегодня прослушано %lld треков";
-"\"Live\" shifts the colors as the video plays; the others stay constant" = "\"В эфире\" меняет цвета по мере воспроизведения видео; остальные остаются постоянными";
-"A soft color glow drawn from the video plays behind the player. Applies to YouTube videos, not Music." = "Позади проигрывателя появляется мягкое цветное свечение, взятое из видео. Применяется к видео YouTube, а не к Music.";
 "About" = "О приложении";
 "About Extensions" = "О расширениях";
 "Access your playlists and liked songs" = "Получите доступ к своим плейлистам и понравившимся трекам";
@@ -30,12 +28,10 @@
 "All" = "Все";
 "All Episodes" = "Все выпуски";
 "Ambient" = "Атмосферный";
-"Ambient Backdrop" = "Атмосферный фон";
-"Ambient backdrop style (developer)" = "Стиль атмосферного фона (для разработчика)";
-"Ambient Color Backdrop" = "Фоновая цветовая подсветка";
 "An unknown error occurred" = "Произошла неизвестная ошибка";
 "Analyzing playlist..." = "Анализ плейлиста…";
 "Analyzing..." = "Анализ…";
+"Animated" = "Анимированный";
 "Apple Intelligence" = "Apple Intelligence";
 "Apple Intelligence & Siri Settings" = "Настройки Apple Intelligence и Siri";
 "Apple Intelligence is currently unavailable." = "Apple Intelligence сейчас недоступна.";
@@ -56,6 +52,7 @@
 "Available" = "Доступно";
 "Back 30 seconds" = "Назад на 30 секунд";
 "Background Playback" = "Фоновое воспроизведение";
+"Background Style" = "Стиль фона";
 "Bands" = "Полосы";
 "Bass Booster" = "Усиление басов";
 "Bass Reducer" = "Ослабление басов";
@@ -65,7 +62,6 @@
 "Calculating..." = "Вычисление…";
 "Cancel" = "Отменить";
 "Category" = "Категория";
-"Change your system language to English or another supported language." = "Измените язык системы на английский или другой поддерживаемый язык.";
 "Channels" = "Каналы";
 "Chapter" = "Глава";
 "Chapters" = "Главы";
@@ -73,7 +69,7 @@
 "Check for Updates" = "Проверить обновления";
 "Check for Updates..." = "Проверить обновления…";
 "Check Now" = "Проверить сейчас";
-"Choose the language for content and search results from YouTube Music" = "Выберите язык контента и результатов поиска YouTube Music";
+"Choose the language for content and search results" = "Выберите язык контента и результатов поиска";
 "Choose the preferred audio quality for YouTube Music playback" = "Выберите предпочтительное качество звука для воспроизведения в YouTube Music";
 "Choose which buttons appear in the Now Playing widget in Control Center" = "Выберите, какие кнопки отображаются в виджете «Сейчас играет» в Пункте управления";
 "Classical" = "Классика";
@@ -89,7 +85,11 @@
 "Close" = "Закрыть";
 "Close side panel" = "Закрыть боковую панель";
 "Closed captions" = "Субтитры";
+"Collapsed" = "Свёрнуто";
 "Collection" = "Коллекция";
+"Color Match" = "Подбор цвета";
+"Colors the background of Home and other browsing pages to match what’s playing" = "Подбирает цвет фона главной и других страниц просмотра под воспроизводимый контент";
+"Colors the window, text, and controls to match the current page or what’s playing" = "Подбирает цвета окна, текста и элементов управления под текущую страницу или воспроизводимый контент";
 "Command Bar" = "Панель команд";
 "Comments" = "Комментарии";
 "Community playlists" = "Плейлисты сообщества";
@@ -136,7 +136,13 @@
 "Downloading" = "Загрузка";
 "Drag to reorder" = "Перетащите, чтобы изменить порядок";
 "E" = "E";
+"Expanded" = "Развёрнуто";
+"Gradually blurs content under the page title and behind the player" = "Плавно размывает содержимое под заголовком страницы и за плеером";
+"Home Background" = "Фон главной страницы";
+"Not supported by this version of macOS" = "Не поддерживается этой версией macOS";
 "Number %lld, %@" = "Номер %1$lld, %2$@";
+"Progressive Blur" = "Прогрессивное размытие";
+"Unavailable while Reduce Transparency is on in System Settings" = "Недоступно, пока в Системных настройках включено «Уменьшение прозрачности»";
 "e.g., Remove slow songs, reorder by energy..." = "например, убрать медленные треки, перестроить по энергии…";
 "Edit" = "Правка";
 "Electronic" = "Электроника";
@@ -163,7 +169,6 @@
 "Failed to load accounts" = "Не удалось загрузить учетные записи";
 "Failed to load accounts. Please try again." = "Не удалось загрузить учетные записи. Попробуйте еще раз.";
 "Failed to switch account. Please try again." = "Не удалось переключить учетную запись. Попробуйте еще раз.";
-"Fans might also like" = "Поклонникам также может понравиться";
 "Fashion & Beauty" = "Мода и красота";
 "Favorites" = "Избранное";
 "Featured playlists" = "Рекомендуемые плейлисты";
@@ -181,7 +186,6 @@
 "Gaming" = "Игры";
 "General" = "Основные";
 "GitHub" = "GitHub";
-"Glow" = "Свечение";
 "Go to Album" = "Перейти к альбому";
 "Go to Artist" = "Перейти к исполнителю";
 "Guest Mode" = "Гостевой режим";
@@ -226,7 +230,6 @@
 "Keep the mini player visible above other windows" = "Держать мини-проигрыватель поверх других окон";
 "Keep the video above standard windows on this Space." = "Держать видео поверх стандартных окон на этом Рабочем столе.";
 "Language" = "Язык";
-"Language Not Supported" = "Язык не поддерживается";
 "Last checked: %@" = "Последняя проверка: %@";
 "Last Used" = "Использовалось последним";
 "Later" = "Позже";
@@ -243,7 +246,6 @@
 "Listening History" = "История прослушивания";
 "LIVE" = "В ЭФИРЕ";
 "Live" = "В эфире";
-"Live (follows video)" = "В эфире (следует за видео)";
 "Live stream" = "Прямая трансляция";
 "Load More" = "Загрузить еще";
 "Loading account" = "Загрузка аккаунта";
@@ -397,7 +399,6 @@
 "Remove from Playlist" = "Удалить из плейлиста";
 "Remove from Queue" = "Удалить из очереди";
 "Remove from Sidebar" = "Убрать с боковой панели";
-"Remove Like" = "Убрать отметку \"Нравится\"";
 "Repeat" = "Повтор";
 "Repeat All" = "Повторять все";
 "Repeat Off" = "Повтор выключен";
@@ -432,7 +433,6 @@
 "Shorts" = "Shorts";
 "Shorts from your feed appear here." = "Здесь появятся Shorts из вашей ленты.";
 "Show a notification when a new track starts playing" = "Показывать уведомление, когда начинает играть новый трек";
-"Show a soft color glow, drawn from the video, behind the player" = "Показывать за проигрывателем мягкое цветное свечение из видео";
 "Show All" = "Показать все";
 "Show All Controls" = "Показать все элементы управления";
 "Show Controls on Video" = "Показывать элементы управления на видео";
@@ -463,18 +463,17 @@
 "Small Speakers" = "Маленькие динамики";
 "Smart" = "Умный";
 "Smart Shuffle" = "Умное перемешивание";
-"Soft" = "Мягкий";
 "Software Update" = "Обновление ПО";
 "Song" = "Трек";
 "Songs" = "Треки";
 "songs" = "треков";
 "Songs you like will appear here" = "Треки, которые вам нравятся, появятся здесь";
-"Songs you play next will appear here." = "Песни, которые вы включите следующими, появятся здесь.";
 "Spoken Word" = "Разговорный жанр";
 "Sports" = "Спорт";
 "Start Radio" = "Запустить радио";
+"Static" = "Статичный";
+"Static keeps the background still. Animated moves it gently. Live follows video colors during playback." = "«Статичный» фон неподвижен. «Анимированный» плавно движется. В режиме «В эфире» фон меняет цвет вслед за видео во время воспроизведения.";
 "Storage" = "Хранилище";
-"Style" = "Стиль";
 "Subscribe" = "Подписаться";
 "Subscribe %@" = "Подписаться на %@";
 "Subscribe to podcasts on YouTube Music to see them here." = "Подписывайтесь на подкасты в YouTube Music, чтобы видеть их здесь.";
@@ -493,8 +492,6 @@
 "Tap to retry" = "Нажмите, чтобы повторить";
 "The command bar stays available even if Apple Intelligence is off, with AI enhancing only the richer interpretations and summaries." = "Панель команд остаётся доступной даже при выключенном Apple Intelligence, а ИИ лишь улучшает более сложные интерпретации и сводки.";
 "The equalizer activates as soon as you press play." = "Эквалайзер активируется, как только вы нажмете «Воспроизвести».";
-"The equalizer activates as soon as you start playback." = "Эквалайзер активируется, как только вы начнете воспроизведение.";
-"The equalizer requires macOS 14.2 or later." = "Для эквалайзера требуется macOS 14.2 или новее.";
 "The system didn't report a valid audio format for Kaset's output. Try disabling the equalizer, starting playback, then enabling it again." = "Система не сообщила допустимый аудиоформат для выхода Kaset. Попробуйте отключить эквалайзер, начать воспроизведение, а затем включить его снова.";
 "There aren't any lyrics available for this song." = "Для этого трека нет доступного текста.";
 "This list is empty." = "Этот список пуст.";
@@ -508,7 +505,6 @@
 "Try Again" = "Попробовать снова";
 "Try commands like:" = "Попробуйте команды вроде:";
 "Try searching for something else" = "Попробуйте поискать что-то другое";
-"Unable to determine availability" = "Не удалось определить доступность";
 "Unable to load artist" = "Не удалось загрузить исполнителя";
 "Unable to load content" = "Не удалось загрузить контент";
 "Unable to load playlist" = "Не удалось загрузить плейлист";
@@ -744,3 +740,27 @@
 "Installed" = "Установлено";
 "Auto-Advance Shorts" = "Автоматически переключать Shorts";
 "Move to the next Short when the current one ends." = "Переходить к следующему Short, когда текущий закончится.";
+"Track Transitions" = "Переходы между треками";
+"Gapless" = "Без пауз";
+"Linear Crossfade" = "Линейный переход";
+"Smooth Crossfade" = "Плавный переход";
+"Crossfade Duration" = "Длительность перехода";
+"Plays AAC at up to 256 kbps for Premium accounts and up to 128 kbps otherwise. During native playback, Kaset updates your YouTube history only after confirming the selected profile. The equalizer and unsupported tracks use WebKit." = "Воспроизводит AAC с битрейтом до 256 kbps для аккаунтов Premium и до 128 kbps для остальных. При воспроизведении через встроенный плеер Kaset обновляет историю YouTube только после подтверждения выбранного профиля. При включённом эквалайзере и для неподдерживаемых треков используется WebKit.";
+"Playback Details" = "Сведения о воспроизведении";
+"Playback engine" = "Движок воспроизведения";
+"Ready" = "Готово";
+"Why WebKit?" = "Почему WebKit?";
+"Playback settings" = "Настройки воспроизведения";
+"Playback recovery" = "Восстановление воспроизведения";
+"Sign-in required" = "Требуется вход";
+"Stream request denied" = "Запрос потока отклонён";
+"No compatible AAC stream" = "Нет совместимого потока AAC";
+"Stream unavailable" = "Поток недоступен";
+"Network error" = "Ошибка сети";
+"Playback stalled" = "Воспроизведение зависло";
+"Seek failed" = "Не удалось изменить позицию";
+"Low" = "Низкое";
+"Normal" = "Обычное";
+"High" = "Высокое";
+
+"Hide Shorts" = "Скрыть Shorts";

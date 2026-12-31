@@ -34,9 +34,9 @@ extension Artist: CustomTestStringConvertible {
 
 extension PlaylistDetail: CustomTestStringConvertible {
     public var testDescription: String {
-        let typeText = isAlbum ? "album" : "playlist"
-        let trackText = tracks.count == 1 ? "1 track" : "\(tracks.count) tracks"
-        return "\"\(title)\" [\(typeText)] (\(trackText))"
+        let typeText = self.isAlbum ? "album" : "playlist"
+        let trackText = self.tracks.count == 1 ? "1 track" : "\(self.tracks.count) tracks"
+        return "\"\(self.title)\" [\(typeText)] (\(trackText))"
     }
 }
 

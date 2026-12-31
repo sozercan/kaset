@@ -1,13 +1,16 @@
 import SwiftUI
 
 struct NowPlayingQueueView: View {
+    var style: NowPlayingQueueRow.Style = .regular
+
     @Environment(PlayerService.self) private var playerService
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: self.isCompact ? 6 : 12) {
             self.header
 
-            if self.playerService.queue.isEmpty {
+            if self.playerService.queueEntries.isEmpty {
                 self.emptyState
             } else {
                 self.list
@@ -20,12 +23,12 @@ struct NowPlayingQueueView: View {
     private var header: some View {
         HStack(alignment: .firstTextBaseline) {
             Text(String(localized: "Up Next"))
-                .font(.system(size: 20, weight: .bold))
+                .font(.system(size: self.isCompact ? 13 : 20, weight: .bold))
                 .foregroundStyle(.white)
 
             Spacer()
 
-            if self.playerService.queue.count > 1 {
+            if !self.isCompact, self.playerService.queueEntries.count > 1 {
                 Button {
                     self.playerService.clearQueue()
                 } label: {
@@ -40,7 +43,7 @@ struct NowPlayingQueueView: View {
                 .buttonStyle(.plain)
             }
         }
-        .padding(.horizontal, 10)
+        .padding(.horizontal, self.isCompact ? 8 : 10)
     }
 
     private var emptyState: some View {
@@ -54,27 +57,31 @@ struct NowPlayingQueueView: View {
                 .foregroundStyle(.white.opacity(0.5))
                 .multilineTextAlignment(.center)
         }
+        .padding(.horizontal, self.isCompact ? 16 : 0)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var list: some View {
+        let entries = self.playerService.queueEntries
         let currentIndex = self.playerService.activePlaybackQueueIndex
+        let currentEntryID = currentIndex.flatMap { entries[safe: $0]?.id }
 
         return ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(spacing: 2) {
-                    ForEach(Array(self.playerService.queueEntries.enumerated()), id: \.element.id) { index, entry in
+                    ForEach(entries.indexedQueueIDs, id: \.id) { index, id in
                         NowPlayingQueueRow(
-                            entry: entry,
+                            entry: entries[index],
                             position: Self.position(of: index, currentIndex: currentIndex),
                             isPlaying: self.playerService.isPlaying,
-                            onPlay: { self.play(entry) },
-                            onRemove: { self.playerService.removeFromQueue(entryIDs: [entry.id]) }
+                            onPlay: { QueueList.play(id, on: self.playerService) },
+                            onRemove: { self.playerService.queueEditor.removeFromQueue(entryIDs: [id]) },
+                            style: self.style
                         )
-                        .id(entry.id)
+                        .id(id)
                     }
                 }
-                .padding(.bottom, 24)
+                .padding(.bottom, self.isCompact ? 12 : 24)
             }
             .scrollIndicators(.hidden)
             .mask {
@@ -84,20 +91,17 @@ struct NowPlayingQueueView: View {
                     endPoint: .bottom
                 )
             }
-            .onChange(of: self.currentEntryID, initial: true) { _, entryID in
+            .onChange(of: currentEntryID, initial: true) { _, entryID in
                 guard let entryID else { return }
-                withAnimation(AppAnimation.standard) {
+                withAnimation(self.reduceMotion ? nil : AppAnimation.standard) {
                     proxy.scrollTo(entryID, anchor: .top)
                 }
             }
         }
     }
 
-    private var currentEntryID: UUID? {
-        guard let index = self.playerService.activePlaybackQueueIndex,
-              self.playerService.queueEntries.indices.contains(index)
-        else { return nil }
-        return self.playerService.queueEntries[index].id
+    private var isCompact: Bool {
+        self.style == .compact
     }
 
     static func position(of index: Int, currentIndex: Int?) -> NowPlayingQueueRow.Position {
@@ -106,17 +110,6 @@ struct NowPlayingQueueView: View {
             return .played
         }
         return index == currentIndex ? .current : .upcoming
-    }
-
-    private func play(_ entry: QueueEntry) {
-        let reservation = self.playerService.reserveMusicPlaybackIntent()
-        Task { @MainActor in
-            guard let intent = self.playerService.claimMusicPlaybackIntent(
-                reservation,
-                queueEntryID: entry.id
-            ) else { return }
-            await self.playerService.playFromQueue(entryID: entry.id, intent: intent)
-        }
     }
 }
 
@@ -127,56 +120,39 @@ struct NowPlayingQueueRow: View {
         case upcoming
     }
 
+    enum Style {
+        case regular
+        case compact
+    }
+
     let entry: QueueEntry
     let position: Position
     let isPlaying: Bool
     let onPlay: () -> Void
     let onRemove: () -> Void
+    var style: Style = .regular
 
     @Environment(PlayerService.self) private var playerService
     @State private var isHovering = false
 
     var body: some View {
         Button(action: self.onPlay) {
-            HStack(spacing: 12) {
+            HStack(spacing: self.isCompact ? 9 : 12) {
                 self.artwork
 
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
-                        Text(self.entry.song.title)
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .lineLimit(1)
-
-                        if self.entry.song.isExplicit == true {
-                            ExplicitBadge()
-                        }
-
-                        if self.entry.source == .suggested {
-                            Image(systemName: "sparkles")
-                                .font(.system(size: 10, weight: .semibold))
-                                .foregroundStyle(PackageResourceLookup.brandAccent)
-                                .accessibilityLabel(String(localized: "Suggested"))
-                        }
-                    }
-
-                    Text(self.artistName)
-                        .font(.system(size: 12))
-                        .foregroundStyle(.white.opacity(0.6))
-                        .lineLimit(1)
-                }
+                self.titles
 
                 Spacer(minLength: 8)
 
-                if let duration = self.entry.song.duration {
-                    Text(PlayerBarSeekController.formatTime(duration))
+                if !self.isCompact, let duration = self.entry.song.duration {
+                    Text(duration.playbackClock)
                         .font(.system(size: 12))
                         .monospacedDigit()
                         .foregroundStyle(.white.opacity(0.45))
                 }
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
+            .padding(.horizontal, self.isCompact ? 8 : 10)
+            .padding(.vertical, self.isCompact ? 4 : 6)
             .background(self.background, in: .rect(cornerRadius: 8))
             .contentShape(.rect(cornerRadius: 8))
         }
@@ -205,18 +181,53 @@ struct NowPlayingQueueRow: View {
         .accessibilityAddTraits(self.position == .current ? .isSelected : [])
     }
 
-    private var artwork: some View {
-        SongThumbnailView(song: self.entry.song, size: 40, cornerRadius: 5)
-            .overlay {
-                if self.position == .current {
-                    RoundedRectangle(cornerRadius: 5)
-                        .fill(.black.opacity(0.45))
-                    Image(systemName: "waveform")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .symbolEffect(.variableColor.iterative, options: .repeating, isActive: self.isPlaying)
+    private var titles: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 6) {
+                Text(self.entry.song.title)
+                    .font(.system(size: self.isCompact ? 12 : 13, weight: .semibold))
+                    .foregroundStyle(.white)
+                if self.entry.song.isExplicit {
+                    ExplicitBadge()
+                }
+                if self.entry.source == .suggested {
+                    Image(systemName: "sparkles")
+                        .font(.system(size: self.isCompact ? 9 : 10, weight: .semibold))
+                        .foregroundStyle(.artworkAccent)
+                        .accessibilityLabel(String(localized: "Suggested"))
                 }
             }
+            Text(self.artistName)
+                .font(.system(size: self.isCompact ? 11 : 12))
+                .foregroundStyle(.white.opacity(0.6))
+        }
+        .lineLimit(1)
+    }
+
+    private var artwork: some View {
+        SongThumbnailView(song: self.entry.song, size: self.isCompact ? 32 : 40, cornerRadius: self.artworkCornerRadius)
+            .overlay {
+                if self.position == .current {
+                    RoundedRectangle(cornerRadius: self.artworkCornerRadius)
+                        .fill(.black.opacity(0.45))
+                    if self.isPlaying {
+                        EqualizerView(color: .white)
+                            .frame(height: self.isCompact ? 12 : 14)
+                    } else {
+                        Image(systemName: "waveform")
+                            .font(.system(size: self.isCompact ? 12 : 14, weight: .semibold))
+                            .foregroundStyle(.white)
+                    }
+                }
+            }
+    }
+
+    private var isCompact: Bool {
+        self.style == .compact
+    }
+
+    private var artworkCornerRadius: CGFloat {
+        self.isCompact ? 4 : 5
     }
 
     private var background: Color {

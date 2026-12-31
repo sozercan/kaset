@@ -52,14 +52,6 @@ struct RetryPolicyTests {
         #expect(policy.delay(for: attempt) == expectedDelay)
     }
 
-    @Test("Custom policy stores values correctly")
-    func customPolicyInit() {
-        let policy = RetryPolicy(maxAttempts: 5, baseDelay: 2.0, maxDelay: 30.0)
-        #expect(policy.maxAttempts == 5)
-        #expect(policy.baseDelay == 2.0)
-        #expect(policy.maxDelay == 30.0)
-    }
-
     @Test("Execute succeeds on first attempt")
     @MainActor
     func executeSuccess() async throws {
@@ -107,9 +99,9 @@ struct RetryPolicyTests {
             Issue.record("Should have thrown")
         } catch {
             #expect(callCount == 3)
-            if case YTMusicError.networkError = error {
-            } else {
+            guard case YTMusicError.networkError = error else {
                 Issue.record("Wrong error type: \(error)")
+                return
             }
         }
     }

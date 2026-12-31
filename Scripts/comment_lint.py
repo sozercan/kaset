@@ -59,6 +59,8 @@ LEXERS = {
     "applescript": re.compile(rf"{DOUBLE}|(?P<comment>\(\*[\s\S]*?\*\)|--[^\n]*|\#[^\n]*)"),
 }
 
+VENDORED = "Sources/MusicStream/Resources/"
+
 LANGUAGES = {
     ".swift": "swift",
     ".js": "javascript",
@@ -173,7 +175,7 @@ def javascript_comments(source):
 
 
 def language(path):
-    if path.startswith(".agents/skills/autoreview/"):
+    if path.startswith(VENDORED):
         return None
     if path in {".gitignore", ".swiftformat"}:
         return "hash"
