@@ -21,6 +21,27 @@ struct WebKitCookiePersistenceTests {
         #expect(store.read(.restorePolicy) == .data(Data([1])))
     }
 
+    @Test func relaunchKeepsGoogleSessionOfArchivedAccount() async throws {
+        let store = try Self.storeWithSession()
+        let google = TestCookies.make("LSID", "mock-lsid", domain: "accounts.google.com")
+
+        let relaunched = await Self.relaunch(store, liveCookies: TestCookies.session() + [google])
+
+        #expect(relaunched.result == .ready)
+        #expect(await relaunched.manager.cookieJar.allCookies().contains { $0.name == "LSID" && $0.value == "mock-lsid" })
+    }
+
+    @Test func relaunchDropsGoogleSessionOfOtherAccount() async throws {
+        let store = try Self.storeWithSession()
+        let google = TestCookies.make("LSID", "mock-lsid", domain: "accounts.google.com")
+
+        let relaunched = await Self.relaunch(store, liveCookies: TestCookies.session("mock-other") + [google])
+
+        #expect(relaunched.result == .ready)
+        #expect(await relaunched.manager.getSAPISID() == "mock-sapisid")
+        #expect(await !relaunched.manager.cookieJar.allCookies().contains { $0.name == "LSID" })
+    }
+
     @Test func signOutTombstonePreventsResurrection() async throws {
         let store = try Self.storeWithSession()
         let manager = WebKitManager.makeTestInstance(credentialStore: store)

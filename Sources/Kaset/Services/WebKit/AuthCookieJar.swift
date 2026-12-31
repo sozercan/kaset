@@ -189,8 +189,10 @@ final class AuthCookieJar {
 
     private func restoreArchive(_ data: Data) async -> CookieRestoreResult {
         let archived = AuthCookies.validAuthCookies(AuthCookies.decodeArchive(data))
-        guard AuthCookies.sapisid(in: archived) != nil else { return await self.quarantine() }
-        guard await self.deleteLoginSessionCookies() else { return .failed }
+        guard let sapisid = AuthCookies.sapisid(in: archived) else { return await self.quarantine() }
+        let isSameAccount = await AuthCookies.sapisid(in: self.allCookies()) == sapisid
+        let replaced = isSameAccount ? AuthCookies.isAuthCookie : AuthCookies.isLoginSessionCookie
+        guard await self.deleteCookies(where: replaced) else { return .failed }
         self.logger.notice("Replacing live login cookies with \(archived.count) archived cookies")
         for cookie in archived {
             await self.dataStore.httpCookieStore.setCookie(cookie)
@@ -208,13 +210,17 @@ final class AuthCookieJar {
     }
 
     private func deleteLoginSessionCookies() async -> Bool {
+        await self.deleteCookies(where: AuthCookies.isLoginSessionCookie)
+    }
+
+    private func deleteCookies(where matches: (HTTPCookie) -> Bool) async -> Bool {
         for _ in 0 ..< 3 {
-            let sessionCookies = await self.allCookies().filter(AuthCookies.isLoginSessionCookie)
-            guard !sessionCookies.isEmpty else { return true }
-            for cookie in sessionCookies {
+            let cookies = await self.allCookies().filter(matches)
+            guard !cookies.isEmpty else { return true }
+            for cookie in cookies {
                 await self.dataStore.httpCookieStore.deleteCookie(cookie)
             }
         }
-        return await !self.allCookies().contains(where: AuthCookies.isLoginSessionCookie)
+        return await !self.allCookies().contains(where: matches)
     }
 }
