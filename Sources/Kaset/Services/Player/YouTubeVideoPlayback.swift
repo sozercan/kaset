@@ -96,8 +96,10 @@ final class YouTubeVideoPlayback {
 
     func interstitialChanged(isShown: Bool) {
         guard self.phase == .loading else { return }
-        self.loadingTimeout?.cancel()
-        if !isShown {
+        if isShown {
+            self.loadingTimeout?.cancel()
+            self.loadingTimeout = nil
+        } else if self.loadingTimeout == nil {
             self.startLoadingTimeout()
         }
     }

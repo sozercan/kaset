@@ -41,7 +41,11 @@ struct YouTubeInterstitialTimeoutTests {
     @Test("A navigation stalled before revealing sign-in still times out")
     func unrevealedPageTimesOut() async throws {
         self.sut.play(video: MockYouTubeClient.makeVideo(videoId: "a"))
-        try await waitUntil { self.sut.playback.phase == .deferred }
+        for _ in 0 ..< 12 {
+            self.sut.playback.interstitialChanged(isShown: false)
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(self.sut.playback.phase == .deferred)
         #expect(self.controller.count("cancelLoad") == 1)
     }
 }
