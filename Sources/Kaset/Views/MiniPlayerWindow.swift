@@ -11,6 +11,7 @@ struct MiniPlayerWindow: View {
     @State private var settings = SettingsManager.shared
     @State private var detailPane = MiniPlayerDetailPane.lyrics
     @State private var isHovering = false
+    @State private var showsVolume = false
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -134,7 +135,7 @@ struct MiniPlayerWindow: View {
                 }
             }
             Spacer()
-            MiniPlayerCommandPill(detailPane: self.$detailPane, panelToggle: self.panelToggle)
+            MiniPlayerCommandPill(detailPane: self.$detailPane, showsVolume: self.$showsVolume, panelToggle: self.panelToggle)
                 .opacity(self.showsCommandPill ? 1 : 0)
                 .blur(radius: self.showsCommandPill ? 0 : 5)
                 .scaleEffect(self.showsCommandPill ? 1 : 0.96, anchor: .topTrailing)
@@ -145,7 +146,7 @@ struct MiniPlayerWindow: View {
     }
 
     private var showsCommandPill: Bool {
-        self.isHovering || self.panel == .expanded
+        self.isHovering || self.panel == .expanded || self.showsVolume
     }
 
     private var panelToggle: PlayerControl {

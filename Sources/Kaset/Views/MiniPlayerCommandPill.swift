@@ -7,6 +7,7 @@ enum MiniPlayerDetailPane {
 
 struct MiniPlayerCommandPill: View {
     @Binding var detailPane: MiniPlayerDetailPane
+    @Binding var showsVolume: Bool
     let panelToggle: PlayerControl
 
     @Environment(PlayerService.self) private var playerService
@@ -21,7 +22,7 @@ struct MiniPlayerCommandPill: View {
                 .accessibilityIdentifier(AccessibilityID.MiniPlayer.queueButton)
             AirPlayButton(size: 13)
                 .accessibilityIdentifier(AccessibilityID.MiniPlayer.airplayButton)
-            PlayerControlButton(control: self.muteToggle, size: 13)
+            PlayerBarVolumeButton(miniPresentation: self.$showsVolume)
                 .accessibilityIdentifier(AccessibilityID.MiniPlayer.volumeButton)
         }
         .environment(\.playerControlStyle, .flat)
@@ -32,12 +33,6 @@ struct MiniPlayerCommandPill: View {
             Capsule().strokeBorder(.white.opacity(0.14), lineWidth: 0.5)
         }
         .shadow(color: .black.opacity(0.28), radius: 10, y: 4)
-    }
-
-    private var muteToggle: PlayerControl {
-        var control = PlayerControl.mute(self.playerService)
-        control.isActive = false
-        return control
     }
 
     private func paneToggle(_ pane: MiniPlayerDetailPane, symbol: String, label: String) -> PlayerControl {

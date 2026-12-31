@@ -107,6 +107,9 @@ struct NativeAirPlayVolumeTests {
         let player = harness.player
         let receiver = VolumeReceiver()
         try self.prepare(player, receiver: receiver)
+        player.volumeBeforeMute = 0.63
+        player.beginVolumeAdjustment()
+        #expect(player.volumeBeforeMute == 0.63)
         player.setVolumeImmediately(0.1)
         await player.setVolume(player.volume - 0.1)
         #expect(player.isMuted)

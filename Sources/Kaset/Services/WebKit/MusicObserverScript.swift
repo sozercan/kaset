@@ -38,7 +38,9 @@ enum MusicObserverScript {
         function enforceVolume() {
             const target = window.__kasetTargetVolume;
             const video = currentVideo();
-            if (!video || typeof target !== 'number' || Math.abs(video.volume - target) <= 0.01) return;
+            if (!video || typeof target !== 'number') return;
+            const changesMute = (video.volume === 0) !== (target === 0);
+            if (!changesMute && Math.abs(video.volume - target) <= 0.01) return;
             enforcingVolume = true;
             video.volume = target;
             const level = Math.round(target * 100);

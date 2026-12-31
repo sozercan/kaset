@@ -40,6 +40,12 @@ extension PlayerService {
         return eligible ? airPlay : nil
     }
 
+    func beginVolumeAdjustment(restoring level: Double? = nil) {
+        if self.airPlayVolumeControl?.volume == nil, self.localVolume > 0 {
+            self.volumeBeforeMute = level ?? self.localVolume
+        }
+    }
+
     fileprivate func adjustAirPlayVolume(_ change: NativeAirPlay.VolumeChange) -> Bool {
         let awaitsFirstItem = self.nativeAudio?.hasInstalledItem != true
         return self.airPlayVolumeControl?.adjustVolume(change, preserveMuteOnStartup: awaitsFirstItem) == true

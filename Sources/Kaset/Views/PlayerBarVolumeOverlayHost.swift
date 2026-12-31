@@ -4,14 +4,16 @@ import SwiftUI
 extension View {
     func playerBarVolumeOverlay(
         isPresented: Binding<Bool>,
+        onScroll: @escaping (Double) -> Void,
         @ViewBuilder overlay: @escaping () -> some View
     ) -> some View {
-        self.modifier(PlayerBarVolumeOverlayModifier(isPresented: isPresented, overlay: overlay))
+        self.modifier(PlayerBarVolumeOverlayModifier(isPresented: isPresented, onScroll: onScroll, overlay: overlay))
     }
 }
 
 private struct PlayerBarVolumeOverlayModifier<Overlay: View>: ViewModifier {
     @Binding var isPresented: Bool
+    let onScroll: (Double) -> Void
     let overlay: () -> Overlay
 
     @Environment(\.colorScheme) private var colorScheme
@@ -22,9 +24,9 @@ private struct PlayerBarVolumeOverlayModifier<Overlay: View>: ViewModifier {
         content.background {
             PlayerBarVolumeOverlayAnchor(
                 isPresented: self.$isPresented,
+                onScroll: self.onScroll,
                 overlay: AnyView(
                     self.overlay()
-                        .padding(EdgeInsets(top: 22, leading: 22, bottom: 8, trailing: 22))
                         .environment(\.colorScheme, self.colorScheme)
                         .environment(\.deepColorTheme, self.theme)
                         .environment(\.usesLegacyMacOS15UI, self.usesLegacyMacOS15UI)
@@ -37,6 +39,7 @@ private struct PlayerBarVolumeOverlayModifier<Overlay: View>: ViewModifier {
 
 private struct PlayerBarVolumeOverlayAnchor: NSViewRepresentable {
     @Binding var isPresented: Bool
+    let onScroll: (Double) -> Void
     let overlay: AnyView
 
     func makeNSView(context _: Context) -> VolumeOverlayAnchorView {
@@ -45,19 +48,29 @@ private struct PlayerBarVolumeOverlayAnchor: NSViewRepresentable {
 
     func updateNSView(_ view: VolumeOverlayAnchorView, context _: Context) {
         view.onDismiss = { self.isPresented = false }
+        view.onScroll = self.onScroll
         view.present(self.isPresented ? self.overlay : nil)
     }
 
     static func dismantleNSView(_ view: VolumeOverlayAnchorView, coordinator _: ()) {
         view.onDismiss = nil
+        view.onScroll = nil
         view.present(nil)
     }
 }
 
 private final class VolumeOverlayAnchorView: NSView {
-    private static let hostSize = CGSize(width: 90, height: 198)
+    private typealias Metrics = PlayerBarVolumeOverlayMetrics
+    private var overlay: AnyView?
+    private var placement = PlayerBarVolumeOverlayPlacement.above
+    private var observers: [NSObjectProtocol] = []
 
     var onDismiss: (() -> Void)?
+    var onScroll: ((Double) -> Void)? {
+        didSet { self.updateScrollMonitor() }
+    }
+
+    private var scrollMonitor: Any?
     private var panel: NSPanel?
     private var hostingView: FirstMouseHostingView?
     private var mouseMonitor: Any?
@@ -70,7 +83,25 @@ private final class VolumeOverlayAnchorView: NSView {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        self.updateScrollMonitor()
         self.reposition()
+    }
+
+    private func updateScrollMonitor() {
+        guard self.window != nil, self.onScroll != nil else {
+            self.scrollMonitor.map(NSEvent.removeMonitor)
+            self.scrollMonitor = nil
+            return
+        }
+        guard self.scrollMonitor == nil else { return }
+        self.scrollMonitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
+            guard let self, let window = self.window, event.window === window, window.attachedSheet == nil,
+                  !self.isHiddenOrHasHiddenAncestor, self.visibleRect.contains(self.convert(event.locationInWindow, from: nil)),
+                  let delta = VolumeScroll.delta(for: event)
+            else { return event }
+            self.onScroll?(delta)
+            return nil
+        }
     }
 
     func present(_ overlay: AnyView?) {
@@ -78,19 +109,25 @@ private final class VolumeOverlayAnchorView: NSView {
             self.hide()
             return
         }
-        if let hostingView = self.hostingView {
-            hostingView.rootView = overlay
-        } else {
+        self.overlay = overlay
+        if self.hostingView == nil {
             let panel = Self.makePanel()
-            let hostingView = FirstMouseHostingView(rootView: overlay)
+            let hostingView = FirstMouseHostingView(rootView: self.padded(overlay))
             panel.contentView = hostingView
             self.panel = panel
             self.hostingView = hostingView
         }
+        self.hostingView?.rootView = self.padded(overlay)
         self.reposition()
         guard let panel, panel.parent != nil, self.mouseMonitor == nil else { return }
         panel.orderFront(nil)
         self.startMonitoring()
+    }
+
+    private func padded(_ view: AnyView) -> AnyView {
+        AnyView(view.padding(.horizontal, Metrics.horizontalOutset)
+            .padding(.top, Metrics.topOutset(for: self.placement))
+            .padding(.bottom, Metrics.bottomOutset(for: self.placement)))
     }
 
     private func reposition() {
@@ -99,16 +136,38 @@ private final class VolumeOverlayAnchorView: NSView {
             self.dismiss()
             return
         }
-        let top = NSPoint(x: self.bounds.midX, y: self.isFlipped ? self.bounds.minY : self.bounds.maxY)
-        let anchor = window.convertPoint(toScreen: self.convert(top, to: nil))
+        let anchor = window.convertToScreen(self.convert(self.bounds, to: nil))
+        let screen = Metrics.visibleFrame(containing: NSPoint(x: anchor.midX, y: anchor.midY), screens: NSScreen.screens.map { ($0.frame, $0.visibleFrame) }, fallback: window.screen?.visibleFrame)
+        let layout = Metrics.layout(anchorFrame: anchor, visibleFrame: screen)
+        if self.placement != layout.placement, let overlay {
+            self.placement = layout.placement
+            self.hostingView?.rootView = self.padded(overlay)
+        }
+        PlayerBarVolumeOverlayWindowPolicy.match(window, on: panel)
         if panel.parent !== window {
             panel.parent?.removeChildWindow(panel)
             window.addChildWindow(panel, ordered: .above)
+            self.observe(window)
         }
-        panel.setFrame(NSRect(origin: NSPoint(x: anchor.x - Self.hostSize.width / 2, y: anchor.y), size: Self.hostSize), display: true)
+        if panel.frame != layout.frame { panel.setFrame(layout.frame, display: true) }
+    }
+
+    private func observe(_ window: NSWindow) {
+        self.observers.forEach(NotificationCenter.default.removeObserver)
+        let dismiss = [NSWindow.willCloseNotification, NSWindow.didMiniaturizeNotification]
+        self.observers = (dismiss + [NSWindow.didMoveNotification, NSWindow.didResizeNotification, NSWindow.didChangeScreenNotification]).map { name in
+            NotificationCenter.default.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    if dismiss.contains(name) { self?.dismiss() } else { self?.reposition() }
+                }
+            }
+        }
     }
 
     private func hide() {
+        self.overlay = nil
+        self.observers.forEach(NotificationCenter.default.removeObserver)
+        self.observers = []
         self.mouseMonitor.map(NSEvent.removeMonitor)
         self.resignObserver.map(NotificationCenter.default.removeObserver)
         self.mouseMonitor = nil
@@ -128,8 +187,15 @@ private final class VolumeOverlayAnchorView: NSView {
     }
 
     private func startMonitoring() {
-        self.mouseMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { [weak self] event in
-            MainActor.assumeIsolated { self?.dismissIfOutside(event) }
+        self.mouseMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown, .keyDown]) { [weak self] event in
+            guard let self else { return event }
+            if event.type == .keyDown {
+                guard let source = event.window, source === self.window || source === self.panel,
+                      PlayerBarVolumeOverlayWindowPolicy.isDismissKey(keyCode: event.keyCode, modifierFlags: event.modifierFlags) else { return event }
+                self.dismiss()
+                return nil
+            }
+            self.dismissIfOutside(event)
             return event
         }
         self.resignObserver = NotificationCenter.default.addObserver(forName: NSApplication.didResignActiveNotification, object: NSApp, queue: .main) { [weak self] _ in
@@ -145,7 +211,7 @@ private final class VolumeOverlayAnchorView: NSView {
     }
 
     private static func makePanel() -> NSPanel {
-        let panel = NSPanel(contentRect: NSRect(origin: .zero, size: Self.hostSize), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        let panel = NSPanel(contentRect: NSRect(origin: .zero, size: Metrics.hostSize), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isReleasedWhenClosed = false
         panel.isExcludedFromWindowsMenu = true
         panel.isMovable = false
