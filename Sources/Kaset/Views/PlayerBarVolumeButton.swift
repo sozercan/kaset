@@ -32,7 +32,7 @@ struct PlayerBarVolumeButton: View {
         return CompatGlassContainer(spacing: 0) {
             VStack(spacing: 10) {
                 PlayerControlButton(control: .mute(self.playerService), size: 13)
-                    .environment(\.playerControlStyle, .flat)
+                    .environment(\.playerControlStyle, .bar)
                 PlayerBarVerticalSlider(
                     value: Binding(
                         get: { self.playerService.volume },

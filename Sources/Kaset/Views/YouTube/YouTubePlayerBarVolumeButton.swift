@@ -25,6 +25,12 @@ struct YouTubePlayerBarVolumeButton: View {
         .playerBarVolumeOverlay(isPresented: self.$showsOverlay) {
             self.overlay
         }
+        .onChange(of: self.showsOverlay) { _, presented in
+            if !presented {
+                self.isAdjustingVolume = false
+                self.volumeValue = self.youtubePlayer.volume
+            }
+        }
         .onChange(of: self.youtubePlayer.volume) { _, newValue in
             if !self.isAdjustingVolume {
                 self.volumeValue = newValue
