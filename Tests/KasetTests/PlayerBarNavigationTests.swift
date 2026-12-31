@@ -90,6 +90,7 @@ struct PlayerBarNavigationTests {
         #expect(store.path.count == 2)
         requests.request(.album(Self.playlist(id: Self.albumID)))
         Self.spin { requests.pending == nil }
+        #expect(requests.pending == nil)
         #expect(store.path.count == 2)
     }
 
