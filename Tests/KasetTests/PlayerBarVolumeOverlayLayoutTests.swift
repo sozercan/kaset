@@ -5,6 +5,16 @@ import Testing
 @Suite("Player bar volume overlay layout", .tags(.model))
 @MainActor
 struct PlayerBarVolumeOverlayLayoutTests {
+    @Test("Reversing a scroll gesture preserves the initial level, not the peak")
+    func reverseScroll() {
+        var wheel = VolumeScroll()
+        let peak = wheel.adjustment(from: 0.2, delta: 0.4, at: 1)
+        let muted = wheel.adjustment(from: peak.level, delta: -0.6, at: 1.1)
+        #expect(muted.level == 0)
+        #expect(muted.restore == 0.2)
+        #expect(wheel.adjustment(from: 0.3, delta: -0.3, at: 2).restore == 0.3)
+    }
+
     @Test("Volume scrolling ignores horizontal gestures and accounts for the natural scrolling preference")
     func volumeScrolling() {
         #expect(VolumeScroll.delta(x: 5, y: 1, precise: true, inverted: false) == nil)

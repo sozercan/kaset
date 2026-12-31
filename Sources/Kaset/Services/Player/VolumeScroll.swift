@@ -19,9 +19,8 @@ struct VolumeScroll {
     private var initialLevel = 0.0
 
     mutating func adjustment(from volume: Double, delta: Double, at time: TimeInterval = ProcessInfo.processInfo.systemUptime) -> (level: Double, restore: Double) {
-        if let lastEvent, time - lastEvent < 0.4, let lastLevel, abs(lastLevel - volume) < 0.0001, volume > 0 {
-            self.initialLevel = max(self.initialLevel, volume)
-        } else {
+        let continues = self.lastEvent.map { time - $0 < 0.4 } == true && self.lastLevel.map { abs($0 - volume) < 0.0001 } == true
+        if !continues || self.initialLevel == 0 || volume == 0 {
             self.initialLevel = volume
         }
         let level = Self.adjusted(volume, by: delta)
