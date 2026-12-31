@@ -4,6 +4,7 @@ struct YouTubeSearchView: View {
     @Bindable var viewModel: YouTubeSearchViewModel
     @FocusState private var isSearchFieldFocused: Bool
     @State private var settings = SettingsManager.shared
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showsHistoryFailure = false
     @State private var activation = UUID()
 
@@ -32,7 +33,10 @@ struct YouTubeSearchView: View {
                     if results.isEmpty, results.next == nil {
                         ContentUnavailableView.search(text: self.viewModel.query)
                     } else {
-                        YouTubeSearchResultsList(viewModel: self.viewModel, results: results)
+                        YouTubeSearchResultsList(
+                            viewModel: self.viewModel, results: results,
+                            requiresManualPaging: self.settings.hideYouTubeShorts && self.viewModel.lastPageOnlyShorts
+                        )
                     }
                 }
             }
@@ -51,7 +55,7 @@ struct YouTubeSearchView: View {
                 self.historyFailureToast
             }
         }
-        .animation(.spring(duration: 0.3), value: self.showsHistoryFailure)
+        .animation(self.reduceMotion ? nil : .spring(duration: 0.3), value: self.showsHistoryFailure)
         .onChange(of: self.viewModel.searchHistoryFailure) { _, _ in
             self.showsHistoryFailure = true
         }
@@ -115,6 +119,7 @@ struct YouTubeSearchView: View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass")
                 .foregroundStyle(.artworkSecondary)
+                .accessibilityHidden(true)
 
             TextField(
                 String(localized: "Search YouTube"),

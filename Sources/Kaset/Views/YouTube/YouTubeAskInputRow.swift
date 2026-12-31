@@ -2,7 +2,7 @@ import SwiftUI
 
 struct YouTubeAskInputRow: View {
     let viewModel: YouTubeAskViewModel
-    let playerOffsetMilliseconds: Int64
+    let playerOffsetMilliseconds: () -> Int64
     var focusedControl: FocusState<YouTubeAskPanelView.FocusTarget?>.Binding
 
     var body: some View {
@@ -12,6 +12,7 @@ struct YouTubeAskInputRow: View {
             Image(systemName: "sparkles")
                 .font(.system(size: 16))
                 .foregroundStyle(.tint)
+                .accessibilityHidden(true)
 
             TextField(String(localized: "Ask anything about this video..."), text: $viewModel.inputText)
                 .textFieldStyle(.plain)
@@ -20,7 +21,7 @@ struct YouTubeAskInputRow: View {
                 .onSubmit {
                     guard self.viewModel.canSubmitInput else { return }
                     self.viewModel.submitInput(
-                        playerOffsetMilliseconds: self.playerOffsetMilliseconds
+                        playerOffsetMilliseconds: self.playerOffsetMilliseconds()
                     )
                 }
                 .disabled(!self.viewModel.acceptsFreeTextInput)
@@ -51,7 +52,7 @@ struct YouTubeAskInputRow: View {
                     .foregroundStyle(.secondary)
             }
             .buttonStyle(.plain)
-            .disabled(self.viewModel.isBusy)
+            .help(String(localized: "Clear input"))
             .accessibilityLabel(String(localized: "Clear input"))
         }
     }
@@ -66,6 +67,7 @@ struct YouTubeAskInputRow: View {
         }
         .buttonStyle(.plain)
         .focused(self.focusedControl, equals: .close)
+        .help(String(localized: "Collapse Ask Gemini"))
         .accessibilityLabel(String(localized: "Collapse Ask Gemini"))
         .accessibilityIdentifier(AccessibilityID.YouTubeContent.askToggle)
     }

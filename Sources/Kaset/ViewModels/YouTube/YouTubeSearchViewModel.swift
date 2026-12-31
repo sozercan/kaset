@@ -17,6 +17,7 @@ final class YouTubeSearchViewModel {
 
     private(set) var loadingState: LoadingState = .idle
     private(set) var results: YouTubeSearchResponse = .empty
+    private(set) var lastPageOnlyShorts = false
     private(set) var recentSearches: [String]
     private(set) var accountSearchHistory: [String] = []
     private(set) var isLoadingAccountSearchHistory = false
@@ -89,6 +90,7 @@ final class YouTubeSearchViewModel {
                 let more = try await self.client.getSearchContinuation(continuation: token)
                 guard !Task.isCancelled else { return }
                 self.results.append(more)
+                self.lastPageOnlyShorts = more.channels.isEmpty && more.playlists.isEmpty && more.videos.allSatisfy(\.isShort)
             } catch {
                 guard !Task.isCancelled else { return }
                 if !(error is CancellationError) {
@@ -221,6 +223,7 @@ final class YouTubeSearchViewModel {
                 let results = try await self.client.search(query: context.query, filter: context.filter)
                 guard !Task.isCancelled else { return }
                 (self.results, self.resultsContext, self.loadingState) = (results, context, .loaded)
+                self.lastPageOnlyShorts = false
             } catch {
                 guard !Task.isCancelled else { return }
                 DiagnosticsLogger.api.error("YouTube search failed: \(error.localizedDescription)")

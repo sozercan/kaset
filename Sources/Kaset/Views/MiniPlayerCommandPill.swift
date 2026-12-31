@@ -12,7 +12,6 @@ struct MiniPlayerCommandPill: View {
     @Environment(PlayerService.self) private var playerService
 
     var body: some View {
-        let player = self.playerService
         HStack(spacing: 2) {
             PlayerControlButton(control: self.panelToggle, size: 13)
                 .accessibilityIdentifier(AccessibilityID.MiniPlayer.panelToggleButton)

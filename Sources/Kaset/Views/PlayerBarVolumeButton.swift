@@ -11,7 +11,7 @@ struct PlayerBarVolumeButton: View {
             control: PlayerControl(
                 symbol: PlayerControl.volumeSymbol(volume),
                 label: String(localized: "Volume"),
-                value: "\(Int(volume * 100))%"
+                value: "\(Int((volume * 100).rounded()))%"
             ) {
                 HapticService.toggle()
                 withAnimation(AppAnimation.quick) {

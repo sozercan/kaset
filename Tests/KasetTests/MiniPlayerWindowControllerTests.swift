@@ -62,6 +62,26 @@ struct MiniPlayerWindowControllerTests {
         #expect(playerService.shouldHostPlaybackInMiniPlayer)
     }
 
+    @Test("Opening the mini player renders its content with every required service")
+    func showRendersContent() throws {
+        let playerService = PlayerService()
+        let controller = MiniPlayerWindowController()
+        controller.show(
+            playerService: playerService,
+            youtubePlayerService: YouTubePlayerService(playbackController: MockYouTubeWatchPlaybackController()),
+            client: MockYTMusicClient(),
+            syncedLyricsService: SyncedLyricsService(providers: []),
+            authService: AuthService()
+        )
+        defer { controller.close() }
+
+        let window = try #require(NSApplication.shared.windows.first { $0.delegate === controller })
+        window.contentView?.layoutSubtreeIfNeeded()
+        window.displayIfNeeded()
+
+        #expect(window.isVisible)
+    }
+
     private static func makeWindow() -> NSWindow {
         let window = MiniPlayerTestWindow(
             contentRect: NSRect(x: 0, y: 0, width: 320, height: 184),

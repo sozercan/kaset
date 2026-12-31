@@ -106,8 +106,8 @@ final class YTMusicClient: YTMusicClientProtocol {
     }
 
     func getPlaylistContinuation(token: String, requiresAuth: Bool) async throws -> PlaylistContinuationResponse {
-        try await PlaylistParser.parsePlaylistContinuation(
-            self.browse(["continuation": .string(token)], requiresAuth: requiresAuth)
+        try await self.transport.request(
+            "browse", ["continuation": .string(token)], ttl: APICache.TTL.home, requiresAuth: requiresAuth, parse: PlaylistParser.parsePlaylistContinuation
         )
     }
 

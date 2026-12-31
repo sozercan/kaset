@@ -305,7 +305,7 @@ final class NavigationSwipeMonitor {
 
     private func handleThreeFingerSwipe(_ event: NSEvent) -> Bool {
         let followsTrackedSwipe = self.lastTrackedBack.map { ContinuousClock.now - $0 < .seconds(1) } ?? false
-        guard event.deltaX < 0, !self.tracker.isTracking, !followsTrackedSwipe, let target = self.target(for: event, needsBack: true)
+        guard event.deltaX < 0, !self.tracker.isTracking, !followsTrackedSwipe, let target = self.target(for: event)
         else { return false }
         target.action?.goBack()
         return true
@@ -323,7 +323,7 @@ final class NavigationSwipeMonitor {
         else { return false }
         if phase == .began {
             (self.swallowsMomentum, self.contentSawGesture) = (false, false)
-            self.activeTarget = self.target(for: event, needsBack: true)
+            self.activeTarget = self.target(for: event)
         }
         guard let target = self.activeTarget else { return false }
         let sign: CGFloat = event.isDirectionInvertedFromDevice ? 1 : -1
@@ -349,10 +349,10 @@ final class NavigationSwipeMonitor {
         return true
     }
 
-    private func target(for event: NSEvent, needsBack: Bool) -> NavigationSwipeTargetView? {
+    private func target(for event: NSEvent) -> NavigationSwipeTargetView? {
         self.targets
             .compactMap(\.view)
-            .filter { $0.contains(event) && (!needsBack || $0.canGoBack) }
+            .filter { $0.contains(event) && $0.canGoBack }
             .min { $0.bounds.width * $0.bounds.height < $1.bounds.width * $1.bounds.height }
     }
 

@@ -4,6 +4,7 @@ struct YouTubeSearchResultsList: View {
     @Environment(\.themedTopFadeHeight) private var topInset
     let viewModel: YouTubeSearchViewModel
     let results: YouTubeSearchResponse
+    let requiresManualPaging: Bool
 
     var body: some View {
         ScrollView {
@@ -13,12 +14,20 @@ struct YouTubeSearchResultsList: View {
                 self.playlists
 
                 if let next = self.results.next {
-                    ProgressView()
-                        .controlSize(.small)
-                        .frame(maxWidth: .infinity)
-                        .task(id: next) {
-                            await self.viewModel.loadMore()
+                    if self.requiresManualPaging {
+                        Button(String(localized: "More")) {
+                            Task { await self.viewModel.loadMore() }
                         }
+                        .disabled(self.viewModel.loadingState == .loadingMore)
+                        .frame(maxWidth: .infinity)
+                    } else {
+                        ProgressView()
+                            .controlSize(.small)
+                            .frame(maxWidth: .infinity)
+                            .task(id: next) {
+                                await self.viewModel.loadMore()
+                            }
+                    }
                 }
             }
             .padding(.top, self.topInset)

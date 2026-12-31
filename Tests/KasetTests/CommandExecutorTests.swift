@@ -27,6 +27,9 @@ struct CommandExecutorTests {
         let executor = CommandExecutor(client: MockYTMusicClient(), playerService: player)
         #expect(executor.queueSummary() == "Your queue is empty.")
 
+        player.queue = [Self.queue[0]]
+        #expect(executor.queueSummary().hasPrefix("Your queue has 1 track: "))
+
         player.queue = Self.queue
         player.currentIndex = 2
         player.currentTrack = player.queue[2]

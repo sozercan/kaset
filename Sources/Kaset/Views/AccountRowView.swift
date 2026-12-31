@@ -49,7 +49,6 @@ struct AccountRowView: View {
             self.isHovering = hovering
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(self.accessibilityLabel)
         .accessibilityAddTraits(self.isSelected ? [.isButton, .isSelected] : .isButton)
         .accessibilityHint("Double-tap to switch to this account")
     }
@@ -105,22 +104,6 @@ struct AccountRowView: View {
         } else {
             Color.clear
         }
-    }
-
-    private var accessibilityLabel: String {
-        var label = self.account.name
-
-        if let handle = account.handle {
-            label += ", \(handle)"
-        }
-
-        label += ", \(self.account.typeLabel) account"
-
-        if self.isSelected {
-            label += ", currently selected"
-        }
-
-        return label
     }
 }
 

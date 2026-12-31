@@ -48,6 +48,11 @@ struct VideoCard: View {
         if let metaText = self.metaText {
             parts.append(metaText)
         }
+        if self.video.isLive {
+            parts.append(String(localized: "LIVE"))
+        } else if let lengthText = self.video.lengthText {
+            parts.append(lengthText)
+        }
         if let percent = self.video.watchedPercent {
             parts.append(String(
                 localized: "Watched \(percent)%",
@@ -77,6 +82,7 @@ struct VideoThumbnailView: View {
                     Image(systemName: "play.rectangle")
                         .font(.system(size: 24))
                         .foregroundStyle(.artworkTertiary)
+                        .accessibilityHidden(true)
                 }
         }
         .aspectRatio(16 / 9, contentMode: .fit)

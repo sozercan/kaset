@@ -4,7 +4,7 @@ struct PodcastShowView: View {
     private enum Phase {
         case loading
         case loaded(PodcastShowDetail)
-        case failed
+        case failed(LoadingError)
     }
 
     let show: PodcastShow
@@ -125,6 +125,7 @@ struct PodcastShowView: View {
                 }
                 .buttonStyle(.bordered)
                 .disabled(self.isSubscribing)
+                .accessibilityLabel(self.isSubscribed ? String(localized: "In Library") : String(localized: "Add to Library"))
             }
         }
     }
@@ -150,6 +151,8 @@ struct PodcastShowView: View {
                 ProgressView()
                     .frame(maxWidth: .infinity, alignment: .center)
                     .padding()
+            } else if case let .failed(error) = self.phase {
+                ErrorView(error: error) { Task { await self.load() } }
             } else {
                 LazyVStack(alignment: .leading, spacing: 12) {
                     PodcastEpisodeList(episodes: self.episodes, limit: 5)
@@ -164,9 +167,11 @@ struct PodcastShowView: View {
             let detail = try await self.client.getPodcastShow(browseId: self.show.id)
             self.isSubscribed = detail.isSubscribed
             self.phase = .loaded(detail)
+        } catch is CancellationError {
+            return
         } catch {
             DiagnosticsLogger.api.error("Failed to load podcast show: \(error.localizedDescription)")
-            self.phase = .failed
+            self.phase = .failed(LoadingError(from: error))
         }
     }
 

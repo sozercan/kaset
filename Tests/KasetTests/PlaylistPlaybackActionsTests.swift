@@ -11,6 +11,28 @@ struct PlaylistPlaybackActionsTests {
         self.mockClient = MockYTMusicClient()
     }
 
+    @Test("Playlist loading stops at a repeated or missing cursor and preserves duplicate songs", arguments: [
+        "mock-playlist-continuation|VL-pages|0", "second", nil,
+    ] as [String?])
+    func playlistContinuationCompletion(lastToken: String?) async {
+        let playlist = TestFixtures.makePlaylist(id: "VL-pages")
+        let initial = TestFixtures.makeSong(id: "initial")
+        let repeated = TestFixtures.makeSong(id: "repeat")
+        self.mockClient.playlistDetails[playlist.id] = PlaylistDetail(playlist: playlist, tracks: [initial])
+        self.mockClient.playlistContinuationTracks[playlist.id] = [[repeated]]
+        self.mockClient.forcedPlaylistContinuationResponses = [
+            PlaylistContinuationResponse(tracks: [repeated], continuationToken: "second"),
+            PlaylistContinuationResponse(tracks: [repeated], continuationToken: lastToken),
+        ]
+        let player = PlayerService()
+
+        await PlaylistPlaybackActions.playPlaylist(playlist, client: self.mockClient, playerService: player).value
+
+        #expect(self.mockClient.getPlaylistContinuationTokens == ["mock-playlist-continuation|VL-pages|0", "second"])
+        #expect(player.queue.map(\.videoId) == ["initial", "repeat", "repeat"])
+        #expect(!player.queueLoader.isQueueLoading)
+    }
+
     @Test("Radio playlist tracks use browse playability when queue endpoint disagrees")
     func radioPlaylistTracksUseBrowsePlayability() {
         let browseTrack = Song(

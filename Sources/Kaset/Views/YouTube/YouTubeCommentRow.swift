@@ -17,6 +17,7 @@ struct YouTubeCommentRow: View {
             self.authorLink {
                 YouTubeCommentAvatar(url: self.comment.authorAvatarURL, size: 28, iconSize: 11)
             }
+            .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
@@ -66,6 +67,8 @@ struct YouTubeCommentRow: View {
         .buttonStyle(.plain)
         .disabled(!self.allowsActions || self.comment.actions.like == nil)
         .accessibilityLabel(String(localized: "Like comment"))
+        .accessibilityValue(self.comment.likeCountText ?? "")
+        .accessibilityAddTraits(self.isLiked ? .isSelected : [])
     }
 
     private var dislikeButton: some View {
@@ -77,6 +80,7 @@ struct YouTubeCommentRow: View {
         .buttonStyle(.plain)
         .disabled(!self.allowsActions || self.comment.actions.dislike == nil)
         .accessibilityLabel(String(localized: "Dislike comment"))
+        .accessibilityAddTraits(self.isDisliked ? .isSelected : [])
     }
 
     private func replyButton(action: @escaping () -> Void) -> some View {
