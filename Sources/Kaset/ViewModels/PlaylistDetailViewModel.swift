@@ -84,6 +84,7 @@ final class PlaylistDetailViewModel {
     func loadMore() async {
         if let pageTask {
             await pageTask.value
+            if self.pageTask == pageTask { self.pageTask = nil }
             return
         }
         guard self.loadingState == .loaded, let token = self.continuationToken, let loaded else { return }
@@ -103,10 +104,9 @@ final class PlaylistDetailViewModel {
     }
 
     func loadSearchPages() async {
-        guard self.pageTask == nil, self.fullLoadTask == nil else { return }
         let load = self.loadTask
         for _ in 0 ..< 3 {
-            guard !Task.isCancelled, self.loadTask == load, let token = self.continuationToken else { return }
+            guard !Task.isCancelled, self.loadTask == load, self.fullLoadTask == nil, let token = self.continuationToken else { return }
             await self.loadMore()
             guard self.continuationToken != token else { return }
         }

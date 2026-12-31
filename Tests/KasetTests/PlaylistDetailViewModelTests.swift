@@ -108,6 +108,26 @@ struct PlaylistDetailViewModelTests {
         #expect(!model.hasMore)
     }
 
+    @Test("A new search joins an in-flight page and continues after the previous query is cancelled")
+    func searchDuringPendingPage() async {
+        let model = self.viewModel(tracks: [self.song("a")], pages: [[self.song("b")], [self.song("target")]])
+        await model.load()
+        let started = AsyncGate()
+        let release = AsyncGate()
+        self.client.beforePlaylistContinuationReturn = { _ in
+            await started.open()
+            await release.wait()
+        }
+        let previous = Task { await model.loadSearchPages() }
+        await started.wait()
+        previous.cancel()
+        Task { await release.open() }
+        await model.loadSearchPages()
+        await previous.value
+        #expect(self.client.getPlaylistContinuationCallCount == 2)
+        #expect(model.playlistDetail?.tracks.last?.videoId == "target")
+    }
+
     @Test("A repeated continuation cursor stops pagination")
     func repeatedCursor() async {
         let viewModel = self.viewModel(tracks: [self.song("a")], pages: [[self.song("b")]])
