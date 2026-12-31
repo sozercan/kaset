@@ -196,6 +196,21 @@ struct NavigationMouseButtonTests {
 
 @MainActor
 struct NavigationPathHistoryTests {
+    @Test("Finishing deletion after browsing elsewhere preserves the new branch")
+    func deletionAfterBranchChange() {
+        let controller = NavigationPathHistoryController()
+        let playlist = TestFixtures.makePlaylist(id: "playlist")
+        let root = NavigationPath()
+        let artist = NavigationPath(["artist"])
+        controller.recordExternalChange(from: NavigationPath([playlist]), to: root)
+        controller.beginDeletion(playlist)
+        controller.recordExternalChange(from: root, to: artist)
+        controller.recordExternalChange(from: artist, to: root)
+        #expect(controller.canGoForward)
+        controller.finishDeletion(playlist.id, succeeded: true, path: root)
+        #expect(controller.canGoForward)
+    }
+
     @Test("Library deletion blocks Forward while pending and clears it only on success")
     func retryDeletion() {
         let controller = NavigationPathHistoryController()

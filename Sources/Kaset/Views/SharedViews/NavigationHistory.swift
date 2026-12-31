@@ -102,26 +102,28 @@ struct NavigationForwardHistory<Snapshot: Equatable> {
 @MainActor
 final class NavigationPathHistoryController {
     private var history = NavigationForwardHistory<NavigationPath>()
-    private var pendingDeletions: Set<String> = []
+    private var pendingDeletions: [String: NavigationPath] = [:]
 
     var canGoForward: Bool {
-        self.pendingDeletions.isEmpty && self.history.canGoForward
+        self.history.canGoForward && !self.pendingDeletions.values.contains(where: self.containsDestination)
     }
 
     func beginDeletion(_ playlist: Playlist) {
-        let destination = NavigationPath([playlist])
-        let affected = self.history.forwardStack.contains { snapshot in
+        self.pendingDeletions[playlist.id] = NavigationPath([playlist])
+    }
+
+    private func containsDestination(_ destination: NavigationPath) -> Bool {
+        self.history.forwardStack.contains { snapshot in
             guard !snapshot.isEmpty else { return false }
             var root = snapshot
             root.removeLast(root.count - 1)
             return root == destination
         }
-        if affected { self.pendingDeletions.insert(playlist.id) }
     }
 
     func finishDeletion(_ id: String, succeeded: Bool, path: NavigationPath) {
-        guard self.pendingDeletions.remove(id) != nil else { return }
-        if succeeded { self.history.clear(currentPath: path) }
+        guard let destination = self.pendingDeletions.removeValue(forKey: id), succeeded, self.containsDestination(destination) else { return }
+        self.history.clear(currentPath: path)
     }
 
     func syncInitial(_ path: NavigationPath) {
