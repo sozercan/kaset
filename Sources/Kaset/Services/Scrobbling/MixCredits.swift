@@ -40,20 +40,6 @@ struct MixCredits {
         }
     }
 
-    private init(
-        entry: MixTrackEntry,
-        duration: TimeInterval?,
-        end: TimeInterval?,
-        isFinal: Bool,
-        thresholds: ScrobbleThresholds
-    ) {
-        self.entry = entry
-        self.duration = duration
-        self.end = end
-        self.isFinal = isFinal
-        self.thresholds = thresholds
-    }
-
     var scrobbled: [Credit] {
         (self.credits + (self.current.map { [$0] } ?? [])).filter(\.isScrobbled)
     }

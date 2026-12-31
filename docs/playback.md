@@ -1,16 +1,20 @@
 # YouTube Music Playback System
 
-This document details Kaset's YouTube Music WebView-based playback system, its architecture, and implementation notes. Regular YouTube video playback is a separate source with its own `YouTubePlayerService` and `YouTubeWatchWebView`; see [YouTube Mode](youtube.md).
+Kaset plays eligible music through AVFoundation by default. See
+[ADR-0058](adr/0058-experimental-native-audio.md) for AAC selection, gapless
+playback, crossfade and automatic fallback. Open **Playback Details** during
+playback to see the selected bitrate or why Kaset switched to WebKit.
 
-## Overview
+## WebKit playback
 
-Native playback via AVPlayer is not practical because:
+Kaset uses WebKit for video, podcasts, the equalizer and tracks that cannot
+play natively. AirPlay works with both players
+([ADR-0062](adr/0062-native-airplay.md)). A single WebView keeps the YouTube Music app shell alive.
+When possible, Kaset uses the in-page router and **Up Next** queue to avoid
+full page reloads between tracks. The sections below describe this WebKit path.
 
-1. **Bot Detection**: YouTube's APIs detect non-browser clients and block them
-2. **Stream Access**: Many playable stream URLs require YouTube's player JavaScript to decipher signatures and the `n` parameter. Depending on the client and format, they can also require proof-of-origin tokens from BotGuard attestation. YouTube's own web player handles this, along with any content protection it applies.
-3. **User Interaction**: YouTube requires a user gesture to start playback
-
-Our solution: A **singleton WebView** that keeps the YouTube Music app shell alive and plays audio through WebKit's media pipeline. When possible, Kaset uses YouTube Music's in-page router and native **Up Next** queue so track changes avoid full page reloads.
+Regular YouTube video playback uses a separate `YouTubePlayerService` and
+`YouTubeWatchWebView`. See [YouTube Mode](youtube.md).
 
 ## Architecture
 
@@ -117,7 +121,7 @@ The observer script continuously reports:
 - The logical player `videoId` plus the media-bound `mediaVideoId`
 - `observerEpoch` and `mediaGeneration`, which identify one concrete media occurrence
 - Whether the observer thinks the track changed
-- Like status and lightweight video availability
+- The media element's `playbackRate`
 - Sanitized audio-quality diagnostics via `PLAYBACK_AUDIO_QUALITY_STATS`
 
 Progress and duration come from the `<video>` element so they remain bound to the
@@ -125,6 +129,12 @@ reported media identity; the player-bar progress DOM is only a fallback. Swift
 ignores any `STATE_UPDATE` whose load token is not the current load's token before
 applying it to `PlayerService`. `MusicWebSync` then decides whether the track
 matches Kaset's queue or whether YouTube autoplay needs to be corrected.
+
+Like status and video availability are not read from the page. Swift takes them
+from the current track's API metadata and fetches it from the `next` endpoint when
+a track starts without feedback tokens, a known like status, or video metadata. Synced-lyrics highlighting extrapolates
+from accepted `STATE_UPDATE` samples in `SyncedLyricsTimeline` instead of polling
+the page. See [ADR-0056](adr/0056-native-playback-signals.md).
 
 Both playback WebViews share `PlaybackAdDetectionScript`. It checks
 `getPresentingPlayerType(true) === 2` on the movie player and Music's `playerApi`,
@@ -254,8 +264,8 @@ The audio-quality script probes `ytmusic-player`, its `playerApi`,
 
 YouTube may still choose the final stream based on account entitlement,
 availability, network conditions, or player policy, so this is a preference
-request, not a guarantee. Kaset no longer reports audio-quality diagnostics; to
-check the selected stream, open Stats for Nerds in a browser session.
+request, not a guarantee. For the stream selected by the web player,
+open Stats for Nerds in a browser session.
 
 ## Background Audio
 
@@ -400,7 +410,9 @@ Kaset treats its own queue as the source of truth whenever one exists:
 - If YouTube advances to an unexpected track near the end of a song, Kaset
   replays the expected queue track instead of inheriting YouTube autoplay
 - At the end of a non-repeating queue, Kaset marks playback ended rather than
-  allowing autoplay to continue into unrelated tracks
+  allowing autoplay to continue into unrelated tracks. If more playlist pages are
+  still loading, playback continues with the first song to arrive, unless the user
+  has paused, replayed, sought or started something else in the meantime
 - In smart shuffle mode the queue may also contain ephemeral `.suggested`
   entries, which are stripped before persistence (see [Smart Shuffle](#smart-shuffle))
 
@@ -569,6 +581,10 @@ multi-genre playlist), dedupes candidates by `videoId` against the live queue, a
 inserts up to `burst` entries marked `QueueEntry.source = .suggested`. Because radio
 has no continuation token, the window tops up by re-seeding from later originals
 rather than paginating. Leaving smart mode strips not-yet-played suggestions.
+
+A queue started with the modern playlist header's Shuffle button sets `PlaybackQueue.excludesSuggestions`,
+so it stays limited to that playlist even in `smart` mode. The flag is saved with the
+session and cleared when the shuffle mode changes or another queue starts.
 
 | Setting (`SettingsManager`) | Range / default | Purpose |
 |------------------------------|-----------------|---------|

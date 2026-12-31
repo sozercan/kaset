@@ -95,7 +95,7 @@ extension SettingsManager {
         }
 
         var displayName: String {
-            self == .skipForwardBackward ? "Skip Forward/Backward" : "Next/Previous Track"
+            self == .skipForwardBackward ? String(localized: "Skip Forward/Backward") : String(localized: "Next/Previous Track")
         }
     }
 
@@ -107,7 +107,7 @@ extension SettingsManager {
         }
 
         var displayName: String {
-            self.rawValue.capitalized
+            String(localized: String.LocalizationValue(self.rawValue.capitalized))
         }
     }
 }

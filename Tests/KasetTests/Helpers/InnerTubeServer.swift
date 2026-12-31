@@ -7,6 +7,7 @@ struct InnerTubeRequest: Sendable {
     let endpoint: String
     let body: JSON
     let headers: [String: String]
+    let query: [String: String]
 }
 
 final class InnerTubeServer: Sendable {
@@ -22,10 +23,12 @@ final class InnerTubeServer: Sendable {
     init(_ handler: @escaping Handler) {
         MockURLProtocol.setRequestHandler(for: self.session) { [weak self] request in
             let url = try #require(request.url)
+            let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
             let recorded = try InnerTubeRequest(
                 endpoint: url.path.replacingOccurrences(of: "/youtubei/v1/", with: ""),
-                body: JSON(data: Self.body(request)),
-                headers: request.allHTTPHeaderFields ?? [:]
+                body: request.httpMethod == "GET" ? .null : JSON(data: Self.body(request)),
+                headers: request.allHTTPHeaderFields ?? [:],
+                query: Dictionary(query.map { ($0.name, $0.value ?? "") }) { $1 }
             )
             self?.recorded.withLock { $0.append(recorded) }
             let (status, json) = try handler(recorded)
@@ -40,6 +43,11 @@ final class InnerTubeServer: Sendable {
 
     @MainActor
     func client(authenticated: Bool = false) async throws -> YTMusicClient {
+        try await Self.client(session: self.session, authenticated: authenticated)
+    }
+
+    @MainActor
+    static func client(session: URLSession, authenticated: Bool) async throws -> YTMusicClient {
         let webKitManager = WebKitManager.makeTestInstance()
         let authService = AuthService(webKitManager: webKitManager)
         if authenticated {
@@ -47,8 +55,8 @@ final class InnerTubeServer: Sendable {
             try await webKitManager.dataStore.httpCookieStore.setCookie(#require(HTTPCookie(properties: properties)))
             authService.completeLogin(sapisid: "test-cookie")
         }
-        let resolver = YTMusicAPIKeyResolver(session: self.session) { $0 == YTMusicAPIKeyResolver.environmentVariable ? "mock-token" : nil }
-        return YTMusicClient(authService: authService, webKitManager: webKitManager, session: self.session, apiKeyResolver: resolver, cache: APICache())
+        let resolver = YTMusicAPIKeyResolver(session: session) { $0 == YTMusicAPIKeyResolver.environmentVariable ? "mock-token" : nil }
+        return YTMusicClient(authService: authService, webKitManager: webKitManager, session: session, apiKeyResolver: resolver, cache: APICache())
     }
 
     static func body(_ request: URLRequest) throws -> Data {

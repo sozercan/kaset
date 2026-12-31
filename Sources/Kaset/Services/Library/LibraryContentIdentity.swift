@@ -50,14 +50,47 @@ enum LibraryContentIdentity {
     }
 
     static func mergingPartialAlbums(existing: [Album], incoming: [Album]) -> [Album] {
-        incoming.reduce(into: existing) { merged, album in
-            let keys = self.albumKeys(for: album)
-            if let index = merged.firstIndex(where: { !self.albumKeys(for: $0).isDisjoint(with: keys) }) {
-                merged[index] = self.merged(existing: merged[index], incoming: album)
-            } else {
-                merged.append(album)
+        var positions: [String: IndexSet] = [:]
+        for album in incoming {
+            for key in Self.albumKeys(for: album) {
+                positions[key] = []
             }
         }
+
+        var merged = existing
+        var next = 0
+        func firstIndex(matching keys: Set<String>) -> Int? {
+            if let index = keys.compactMap({ positions[$0]?.first }).min() {
+                return index
+            }
+            while next < merged.count {
+                let index = next
+                next += 1
+                let album = merged[index]
+                positions[album.id]?.insert(index)
+                if let target = album.libraryTargetId {
+                    positions[target]?.insert(index)
+                }
+                if keys.contains(album.id) || album.libraryTargetId.map(keys.contains) == true {
+                    return index
+                }
+            }
+            return nil
+        }
+
+        for album in incoming {
+            guard let index = firstIndex(matching: Self.albumKeys(for: album)) else {
+                merged.append(album)
+                continue
+            }
+            let old = merged[index]
+            let updated = Self.merged(existing: old, incoming: album)
+            merged[index] = updated
+            guard old.id != updated.id || old.libraryTargetId != updated.libraryTargetId else { continue }
+            Self.albumKeys(for: old).forEach { positions[$0]?.remove(index) }
+            Self.albumKeys(for: updated).forEach { positions[$0]?.insert(index) }
+        }
+        return merged
     }
 
     private static func merged(existing: Album, incoming: Album) -> Album {
@@ -66,7 +99,7 @@ enum LibraryContentIdentity {
         return Album(
             id: existing.id.hasPrefix("MPRE") ? existing.id : incoming.id,
             title: keepsTitle ? existing.title : incoming.title,
-            artists: incoming.artists?.isEmpty == false ? incoming.artists : existing.artists,
+            artists: incoming.artists.isEmpty ? existing.artists : incoming.artists,
             thumbnailURL: incoming.thumbnailURL ?? existing.thumbnailURL,
             year: incoming.year ?? existing.year,
             trackCount: incoming.trackCount ?? existing.trackCount,

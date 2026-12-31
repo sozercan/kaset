@@ -44,6 +44,7 @@ final class ArtistDetailViewModel {
 
     func refresh() async {
         self.artistDetail = nil
+        self.allSongs = []
         await self.load()
     }
 

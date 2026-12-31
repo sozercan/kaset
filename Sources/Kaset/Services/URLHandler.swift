@@ -6,7 +6,7 @@ enum URLHandler {
         case playlist(id: String)
         case album(id: String)
         case artist(id: String)
-        case youtubeVideo(videoId: String)
+        case youtubeVideo(videoId: String, startAt: Double? = nil)
 
         var revealsMainWindow: Bool {
             switch self {
@@ -19,17 +19,17 @@ enum URLHandler {
     static func parse(_ url: URL) -> ParsedContent? {
         let host = url.host?.lowercased() ?? ""
         let query = Query(url: url)
-        if url.scheme == "kaset" {
+        if url.scheme?.lowercased() == "kaset" {
             return self.parseKaset(host: host, query: query)
         }
         if host == "music.youtube.com" || host == "www.music.youtube.com" {
             return self.parseYouTubeMusic(path: url.path, query: query)
         }
         if host == "youtu.be" {
-            return url.pathComponents.dropFirst().first.map { .youtubeVideo(videoId: $0) }
+            return url.pathComponents.dropFirst().first.map { .youtubeVideo(videoId: $0, startAt: query.startTime) }
         }
         guard ["youtube.com", "www.youtube.com", "m.youtube.com"].contains(host), url.path.lowercased() == "/watch" else { return nil }
-        return query["v"].map { .youtubeVideo(videoId: $0) }
+        return query["v"].map { .youtubeVideo(videoId: $0, startAt: query.startTime) }
     }
 
     private static func parseKaset(host: String, query: Query) -> ParsedContent? {
@@ -76,6 +76,18 @@ enum URLHandler {
 
         init(url: URL) {
             self.items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        }
+
+        var startTime: Double? {
+            guard let value = self["t"] ?? self["start"], !value.isEmpty, value.utf8.count <= 10 else { return nil }
+            if value.wholeMatch(of: /[0-9]+/) != nil {
+                return Double(value)
+            }
+            guard let match = value.wholeMatch(of: /(?:([0-9]+)h)?(?:([0-9]+)m)?(?:([0-9]+)s)?/) else { return nil }
+            let hours = match.1.flatMap { Double($0) } ?? 0
+            let minutes = match.2.flatMap { Double($0) } ?? 0
+            let seconds = match.3.flatMap { Double($0) } ?? 0
+            return hours * 3600 + minutes * 60 + seconds
         }
 
         subscript(name: String) -> String? {

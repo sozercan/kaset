@@ -7,6 +7,19 @@ struct OptimisticOverlayTests {
         OptimisticOverlay { [$0] }
     }
 
+    @Test("An empty overlay preserves backend order without computing identities")
+    func emptyOverlaySkipsIdentityLookup() {
+        var overlay = OptimisticOverlay<String> { item in
+            Issue.record("Unexpected identity lookup for \(item)")
+            return [item]
+        }
+        let backend = ["b", "a", "b"]
+
+        #expect(overlay.apply(to: backend) == backend)
+        overlay.confirm(against: backend)
+        #expect(overlay.isEmpty)
+    }
+
     @Test("Adds are prepended and removals are hidden until the backend confirms them")
     func applyAndConfirm() {
         var overlay = self.overlay()

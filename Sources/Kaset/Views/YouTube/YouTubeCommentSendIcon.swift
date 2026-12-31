@@ -16,7 +16,7 @@ struct YouTubeCommentSendIcon: View {
             }
         }
         .frame(width: 30, height: 30)
-        .foregroundStyle(self.isReady ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
+        .foregroundStyle(self.isReady ? AnyShapeStyle(.white) : AnyShapeStyle(.artworkSecondary))
         .compatGlass(
             interactive: true,
             tint: self.isTinted ? PackageResourceLookup.brandAccent : nil,

@@ -76,7 +76,6 @@ enum MusicScriptTestContext {
     };
     var titleElement = { textContent: 'v1' };
     var artistElement = { textContent: 'Artist' };
-    var likeRenderer = null;
     var app = null;
     var playButtonClicks = 0;
     var playButton = { click: function() { playButtonClicks += 1; } };
@@ -84,7 +83,6 @@ enum MusicScriptTestContext {
         querySelector: function(selector) {
             if (selector.indexOf('.ytmusic-player-bar.title') >= 0) return titleElement;
             if (selector.indexOf('.ytmusic-player-bar.byline') >= 0) return artistElement;
-            if (selector === 'ytmusic-like-button-renderer') return likeRenderer;
             if (selector.indexOf('play-pause-button') >= 0) return playButton;
             return null;
         }

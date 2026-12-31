@@ -6,6 +6,7 @@ struct YouTubeWatchView: View {
     @Environment(AuthService.self) private var authService
     @Environment(AccountService.self) private var accountService
     @Environment(YouTubePlayerService.self) private var youtubePlayer
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var viewModel: YouTubeWatchViewModel
 
     init(video: YouTubeVideo, client: any YouTubeClientProtocol) {
@@ -17,14 +18,10 @@ struct YouTubeWatchView: View {
 
     @State private var settings = SettingsManager.shared
     @State private var isVideoControlsRegionOnScreen = true
+    @State private var scrollPosition = ScrollPosition(edge: .top)
 
     private var isCurrentVideo: Bool {
         self.youtubePlayer.currentVideo?.videoId == self.video.videoId
-    }
-
-    private var ambientLiveFraction: Double? {
-        guard self.isCurrentVideo, self.youtubePlayer.duration > 0 else { return nil }
-        return min(max(self.youtubePlayer.progress / self.youtubePlayer.duration, 0), 1)
     }
 
     private var askAccountScope: [AnyHashable] {
@@ -61,18 +58,14 @@ struct YouTubeWatchView: View {
                     )
                     .frame(width: 360)
                 }
+                .foregroundStyle(.artworkPrimary)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 20)
         }
+        .scrollPosition(self.$scrollPosition)
+        .modifier(ScrollTopBlur(showsGradient: true))
         .disabled(self.viewModel.ask.isExpanded)
-        .ambientVideoBackdrop(
-            videoId: self.video.videoId,
-            thumbnailURL: self.video.thumbnailURL,
-            style: self.settings.resolvedAmbientStyle,
-            liveFraction: self.ambientLiveFraction,
-            storyboardSpec: self.isCurrentVideo ? self.youtubePlayer.options.storyboardSpec : nil
-        )
         .navigationTitle(String(localized: ""))
         .toolbarBackgroundVisibility(.hidden, for: .automatic)
         .toolbar {
@@ -85,7 +78,7 @@ struct YouTubeWatchView: View {
         .overlay {
             YouTubeAskFloatingOverlay(
                 viewModel: self.viewModel.ask,
-                playerOffsetMilliseconds: self.askPlayerOffsetMilliseconds
+                playerOffsetMilliseconds: { self.askPlayerOffsetMilliseconds }
             )
         }
         .youtubeAskAccessibilityAnnouncements(viewModel: self.viewModel.ask)
@@ -117,7 +110,7 @@ struct YouTubeWatchView: View {
             )
 
             if !self.viewModel.data.chapters.isEmpty {
-                Divider()
+                ArtworkDivider()
 
                 YouTubeChaptersSection(
                     chapters: self.viewModel.data.chapters,
@@ -127,16 +120,30 @@ struct YouTubeWatchView: View {
                 )
             }
 
-            Divider()
+            ArtworkDivider()
 
             YouTubeWatchCommentsSection(
                 comments: self.viewModel.comments,
+                videoDuration: self.videoDuration,
                 hasPersonalAccount: self.authService.hasPersonalAccount,
                 replyAuthor: self.accountService.currentAccount.map { account in
                     (name: account.handle ?? account.name, avatarURL: account.thumbnailURL)
                 }
             )
+            .environment(\.openURL, OpenURLAction { self.openCommentLink($0) })
         }
+    }
+
+    private var videoDuration: TimeInterval? {
+        if let duration = self.video.lengthText.flatMap(ParsingHelpers.parseDuration) {
+            return duration
+        }
+        guard self.isCurrentVideo,
+              self.youtubePlayer.duration > 0,
+              !self.youtubePlayer.isShowingAd,
+              self.youtubePlayer.currentVideo?.isLive != true
+        else { return nil }
+        return self.youtubePlayer.duration
     }
 
     private var askPlayerOffsetMilliseconds: Int64 {
@@ -191,21 +198,41 @@ struct YouTubeWatchView: View {
 
     private func seekToChapter(_ chapter: YouTubeChapter) {
         guard self.canSeekToChapter(chapter) else { return }
-        guard self.isCurrentVideo else {
-            self.startOrAdoptPlayback(startAt: chapter.startTime)
-            return
+        self.playVideo(from: chapter.startTime)
+    }
+
+    private func openCommentLink(_ url: URL) -> OpenURLAction.Result {
+        guard let time = YouTubeCommentTimestamps.time(from: url) else { return .systemAction }
+        guard self.canSeek else { return .handled }
+        self.playVideo(from: time)
+        if self.youtubePlayer.surfaceLocation != .floating {
+            withAnimation(self.reduceMotion ? nil : .default) {
+                self.scrollPosition.scrollTo(edge: .top)
+            }
         }
-        self.youtubePlayer.seek(to: chapter.startTime)
+        return .handled
+    }
+
+    private func playVideo(from time: TimeInterval) {
+        if self.isCurrentVideo {
+            self.youtubePlayer.seek(to: time)
+        } else {
+            self.startOrAdoptPlayback(startAt: time)
+        }
+    }
+
+    private var canSeek: Bool {
+        guard self.isCurrentVideo else { return true }
+        return self.youtubePlayer.duration > 0
+            && !self.youtubePlayer.isPlaybackLoading
+            && !self.youtubePlayer.isShowingAd
     }
 
     private func canSeekToChapter(_ chapter: YouTubeChapter) -> Bool {
         if let chapterVideoId = chapter.videoId, chapterVideoId != self.video.videoId {
             return false
         }
-        guard self.isCurrentVideo else { return true }
-        return self.youtubePlayer.duration > 0
-            && !self.youtubePlayer.isPlaybackLoading
-            && !self.youtubePlayer.isShowingAd
+        return self.canSeek
     }
 
     private func isActiveChapter(_ chapter: YouTubeChapter) -> Bool {

@@ -217,13 +217,17 @@ final class EqualizerService {
         }
     }
 
-    private func listenForDefaultOutputChanges() {
-        var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultOutputDevice, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
-        AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &address, nil) { [weak self] _, _ in
+    nonisolated static func outputChangeListener(for service: EqualizerService) -> AudioObjectPropertyListenerBlock {
+        { @Sendable [weak service] _, _ in
             Task { @MainActor in
-                guard let self, self.isWanted else { return }
-                self.scheduleStart(after: .milliseconds(50), restarting: true)
+                guard let service, service.isWanted else { return }
+                service.scheduleStart(after: .milliseconds(50), restarting: true)
             }
         }
+    }
+
+    private func listenForDefaultOutputChanges() {
+        var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultOutputDevice, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+        AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &address, nil, Self.outputChangeListener(for: self))
     }
 }

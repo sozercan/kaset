@@ -12,9 +12,11 @@ final class SettingsManager {
         case scrobblePercentThreshold, scrobbleMinSeconds, mediaControlStyle, playbackAudioQuality
         case syncedLyricsEnabled, romanizationEnabled, contentLanguage, keepMiniPlayerOnTop, keepYouTubeVideoOnTop
         case smartShuffleEnabled, smartShuffleSuggestEveryN, smartShuffleBurst, smartShuffleSuggestionsAhead
-        case ambientBackdropEnabled, ambientBackdropStyle, popOutVideoOnNavigateAway, autoAdvanceShorts
+        case ambientBackdropEnabled, ambientBackdropStyle, popOutVideoOnNavigateAway, autoAdvanceShorts, hideYouTubeShorts
         case showYouTubeControlsOnVideo, swipeToGoBackEnabled, hiddenPlayerBarControls, hiddenYouTubePlayerBarControls
-        case useLegacyMacOS15UI
+        case deepColorMatchEnabled, matchesHomeBackground, animatesBackground, backgroundStyle, progressiveBlurEnabled
+        case useLegacyMacOS15UI, transitionStyle, crossfadeSeconds
+        case collapsedSidebarSections
 
         var name: String {
             self == .useLegacyMacOS15UI ? "settings.debug.\(rawValue)" : "settings.\(rawValue)"
@@ -95,6 +97,10 @@ final class SettingsManager {
         didSet { self.save(self.hiddenYouTubePlayerBarControls.map(\.rawValue).sorted(), .hiddenYouTubePlayerBarControls) }
     }
 
+    var collapsedSidebarSections: Set<SidebarSection> {
+        didSet { self.save(self.collapsedSidebarSections.map(\.rawValue).sorted(), .collapsedSidebarSections) }
+    }
+
     private var enabledServices: [String: Bool] {
         didSet { self.save(self.enabledServices, .enabledServices) }
     }
@@ -107,12 +113,24 @@ final class SettingsManager {
         didSet { self.save(self.mediaControlStyle.rawValue, .mediaControlStyle) }
     }
 
+    var transitionStyle: NativeTrackTransition.Style {
+        didSet { self.save(self.transitionStyle.rawValue, .transitionStyle) }
+    }
+
+    var crossfadeSeconds: Int {
+        didSet { self.saveClamped(\.crossfadeSeconds, NativeTrackTransition.secondsRange, .crossfadeSeconds) }
+    }
+
+    var nativeTransition: NativeTrackTransition {
+        self.transitionStyle == .gapless ? .gapless : NativeTrackTransition(style: self.transitionStyle, seconds: self.crossfadeSeconds)
+    }
+
     var playbackAudioQuality: PlaybackAudioQuality {
         didSet { self.save(self.playbackAudioQuality.rawValue, .playbackAudioQuality) }
     }
 
-    var ambientBackdropStyle: AmbientBackdropStyle {
-        didSet { self.save(self.ambientBackdropStyle.rawValue, .ambientBackdropStyle) }
+    func nativeAudioQuality(equalizerEnabled: Bool) -> PlaybackAudioQuality? {
+        equalizerEnabled ? nil : self.playbackAudioQuality
     }
 
     var showNowPlayingNotifications: Bool {
@@ -151,16 +169,16 @@ final class SettingsManager {
         didSet { self.save(self.smartShuffleEnabled, .smartShuffleEnabled) }
     }
 
-    var ambientBackdropEnabled: Bool {
-        didSet { self.save(self.ambientBackdropEnabled, .ambientBackdropEnabled) }
-    }
-
     var popOutVideoOnNavigateAway: Bool {
         didSet { self.save(self.popOutVideoOnNavigateAway, .popOutVideoOnNavigateAway) }
     }
 
     var autoAdvanceShorts: Bool {
         didSet { self.save(self.autoAdvanceShorts, .autoAdvanceShorts) }
+    }
+
+    var hideYouTubeShorts: Bool {
+        didSet { self.save(self.hideYouTubeShorts, .hideYouTubeShorts) }
     }
 
     var swipeToGoBackEnabled: Bool {
@@ -171,27 +189,39 @@ final class SettingsManager {
         didSet { self.save(self.showYouTubeControlsOnVideo, .showYouTubeControlsOnVideo) }
     }
 
+    var deepColorMatchEnabled: Bool {
+        didSet { self.save(self.deepColorMatchEnabled, .deepColorMatchEnabled) }
+    }
+
+    var matchesHomeBackground: Bool {
+        didSet { self.save(self.matchesHomeBackground, .matchesHomeBackground) }
+    }
+
+    var backgroundStyle: ColorMatchStyle {
+        didSet { self.save(self.backgroundStyle.rawValue, .backgroundStyle) }
+    }
+
+    var progressiveBlurEnabled: Bool {
+        didSet { self.save(self.progressiveBlurEnabled, .progressiveBlurEnabled) }
+    }
+
     var useLegacyMacOS15UI: Bool {
         didSet { self.save(self.useLegacyMacOS15UI, .useLegacyMacOS15UI) }
     }
 
     init(defaults: UserDefaults = .standard, applyLocalization: ((String?) -> Void)? = nil) {
         self.defaults = defaults
-        self.applyLocalization = applyLocalization ?? {
-            if defaults === UserDefaults.standard {
-                AppLocalization.setLanguage($0)
-            }
-        }
         let load = Loader(defaults: defaults)
+        self.applyLocalization = applyLocalization ?? load.applyLocalization
         self.appearance = load.raw(.appearance, .system)
         let experience = load.raw(.appExperience, AppExperience.both)
-        self.appExperience = experience
-        self.appSource = load.source(for: experience)
+        (self.appExperience, self.appSource) = (experience, load.source(for: experience))
         self.contentLanguage = load.raw(.contentLanguage, .system)
         self.defaultLaunchPage = load.raw(.defaultLaunchPage, .home)
         self.mediaControlStyle = load.raw(.mediaControlStyle, .nextPreviousTrack)
+        self.transitionStyle = load.raw(.transitionStyle, .gapless)
+        self.crossfadeSeconds = load.clamped(.crossfadeSeconds, 5, NativeTrackTransition.secondsRange)
         self.playbackAudioQuality = load.raw(.playbackAudioQuality, .auto)
-        self.ambientBackdropStyle = load.raw(.ambientBackdropStyle, AmbientBackdropStyle.soft).nonOff
         self.showNowPlayingNotifications = load.value(.showNowPlayingNotifications, true)
         self.hapticFeedbackEnabled = load.value(.hapticFeedbackEnabled, true)
         self.rememberPlaybackSettings = load.value(.rememberPlaybackSettings, false)
@@ -205,14 +235,19 @@ final class SettingsManager {
         self.smartShuffleSuggestEveryN = load.clamped(.smartShuffleSuggestEveryN, 3, Self.smartShuffleSuggestEveryNRange)
         self.smartShuffleBurst = load.clamped(.smartShuffleBurst, 1, Self.smartShuffleBurstRange)
         self.smartShuffleSuggestionsAhead = load.clamped(.smartShuffleSuggestionsAhead, 20, Self.smartShuffleSuggestionsAheadRange)
-        self.ambientBackdropEnabled = load.value(.ambientBackdropEnabled, true)
         self.popOutVideoOnNavigateAway = load.value(.popOutVideoOnNavigateAway, true)
         self.autoAdvanceShorts = load.value(.autoAdvanceShorts, true)
+        self.hideYouTubeShorts = load.value(.hideYouTubeShorts, false)
         self.showYouTubeControlsOnVideo = load.value(.showYouTubeControlsOnVideo, false)
         self.swipeToGoBackEnabled = load.value(.swipeToGoBackEnabled, true)
         self.hiddenPlayerBarControls = load.set(.hiddenPlayerBarControls)
         self.hiddenYouTubePlayerBarControls = load.set(.hiddenYouTubePlayerBarControls)
+        self.collapsedSidebarSections = load.set(.collapsedSidebarSections)
         self.enabledServices = load.enabledServices()
+        self.backgroundStyle = load.backgroundStyle()
+        self.deepColorMatchEnabled = load.value(.deepColorMatchEnabled, false)
+        self.matchesHomeBackground = load.value(.matchesHomeBackground, false)
+        self.progressiveBlurEnabled = load.value(.progressiveBlurEnabled, false)
         self.useLegacyMacOS15UI = load.debugFlag(.useLegacyMacOS15UI)
         self.applyLocalization(self.contentLanguage.languageCode)
     }
@@ -220,10 +255,6 @@ final class SettingsManager {
     var lastFMEnabled: Bool {
         get { self.isServiceEnabled("Last.fm") }
         set { self.setServiceEnabled("Last.fm", newValue) }
-    }
-
-    var resolvedAmbientStyle: AmbientBackdropStyle {
-        self.ambientBackdropEnabled ? self.ambientBackdropStyle : .off
     }
 
     var launchNavigationItem: NavigationItem {
@@ -253,6 +284,12 @@ final class SettingsManager {
 
 private struct Loader {
     let defaults: UserDefaults
+
+    @MainActor func applyLocalization(_ language: String?) {
+        if self.defaults === UserDefaults.standard {
+            AppLocalization.setLanguage(language)
+        }
+    }
 
     func value<Value>(_ key: SettingsManager.Key, _ fallback: Value) -> Value {
         self.defaults.object(forKey: key.name) as? Value ?? fallback
@@ -284,6 +321,28 @@ private struct Loader {
         Set((self.defaults.stringArray(forKey: key.name) ?? []).compactMap(Control.init(rawValue:)))
     }
 
+    func backgroundStyle() -> ColorMatchStyle {
+        let key = SettingsManager.Key.backgroundStyle.name
+        if self.defaults.object(forKey: key) != nil {
+            return self.raw(.backgroundStyle, .still)
+        }
+        let legacyStyle = self.defaults.string(forKey: SettingsManager.Key.ambientBackdropStyle.name)
+        let ambient = self.value(.ambientBackdropEnabled, ["soft", "glow", "live"].contains(legacyStyle ?? ""))
+        let enabledKey = SettingsManager.Key.deepColorMatchEnabled.name
+        if self.defaults.object(forKey: enabledKey) == nil, ambient {
+            self.defaults.set(true, forKey: enabledKey)
+        }
+        let style: ColorMatchStyle = if ambient, legacyStyle == "live" {
+            .live
+        } else if self.value(.animatesBackground, false) || (ambient && legacyStyle == "glow") {
+            .animated
+        } else {
+            .still
+        }
+        self.defaults.set(style.rawValue, forKey: key)
+        return style
+    }
+
     func enabledServices() -> [String: Bool] {
         if let stored = self.defaults.dictionary(forKey: SettingsManager.Key.enabledServices.name) as? [String: Bool] {
             return stored
@@ -293,12 +352,6 @@ private struct Loader {
         self.defaults.set(["Last.fm": legacy], forKey: SettingsManager.Key.enabledServices.name)
         self.defaults.removeObject(forKey: legacyKey)
         return ["Last.fm": legacy]
-    }
-}
-
-private extension AmbientBackdropStyle {
-    var nonOff: AmbientBackdropStyle {
-        self == .off ? .soft : self
     }
 }
 

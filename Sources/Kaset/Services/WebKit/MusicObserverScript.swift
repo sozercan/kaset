@@ -83,8 +83,7 @@ enum MusicObserverScript {
                 title: playerTitle || barTitle,
                 artist: playerArtist || __kasetText(__kasetBarElement('byline', bar)),
                 thumbnailUrl: thumbnail && thumbnail.getAttribute('src') ? thumbnail.src : '',
-                likeStatus: barTitle && barTitle === playerTitle ? __kasetLikeStatus(bar) : '',
-                hasVideo: __kasetHasVideoToggle()
+                playbackRate: video && isFinite(video.playbackRate) ? video.playbackRate : 1
             };
         }
 
@@ -123,35 +122,6 @@ enum MusicObserverScript {
             post('AIRPLAY_STATUS', { isConnected: connected });
         }
 
-        const lyrics = { ranges: [], active: false, timer: null, bucket: null };
-        function lyricsBucket(timeMs) {
-            for (let index = 0; index < lyrics.ranges.length; index += 1) {
-                const range = lyrics.ranges[index];
-                if (timeMs < range.startMs) return { line: -1, bucket: -(index + 1), next: range.startMs };
-                if (timeMs < range.endMs) return { line: index, bucket: index, next: range.endMs };
-            }
-            return { line: -1, bucket: -(lyrics.ranges.length + 1), next: null };
-        }
-        function lyricsTick(force) {
-            clearTimeout(lyrics.timer);
-            lyrics.timer = null;
-            if (!lyrics.active) return;
-            const video = currentVideo();
-            if (!video) {
-                lyrics.timer = setTimeout(() => lyricsTick(false), 250);
-                return;
-            }
-            const timeMs = Math.floor((video.currentTime || 0) * 1000);
-            const bucket = lyricsBucket(timeMs);
-            if (force || bucket.bucket !== lyrics.bucket) {
-                lyrics.bucket = bucket.bucket;
-                post('LYRICS_LINE', { lineIndex: bucket.line, timeMs: timeMs, isAd: isAdShowing() });
-            }
-            const minimum = video.paused || video.playbackRate === 0 ? 50 : 0;
-            const delay = bucket.next === null ? 250 : Math.max(minimum, Math.min(250, bucket.next - timeMs + 1));
-            lyrics.timer = setTimeout(() => lyricsTick(false), delay);
-        }
-
         function attach() {
             refreshAdObserver();
             sendAirPlay();
@@ -164,7 +134,6 @@ enum MusicObserverScript {
                 autoplayAttempts = 0;
                 rememberIdentity(video);
                 enforceVolume();
-                lyricsTick(false);
             });
             on('pause', stopPolling);
             on('ended', () => {
@@ -173,7 +142,8 @@ enum MusicObserverScript {
                 stopPolling();
             });
             on('waiting loadedmetadata', () => sendState(true));
-            on('seeked', () => { sendState(true); lyricsTick(true); });
+            on('seeked', () => sendState(true));
+            on('ratechange', () => sendState(true));
             on('timeupdate', () => { rememberIdentity(video); sendState(false); });
             on('volumechange', () => { if (!enforcingVolume) enforceVolume(); });
             on('loadedmetadata loadeddata', enforceVolume);
@@ -200,7 +170,7 @@ enum MusicObserverScript {
                 pending = setTimeout(() => { pending = null; sendState(false); }, 100);
             }).observe(bar, {
                 attributes: true, characterData: true, childList: true, subtree: true,
-                attributeFilter: ['title', 'aria-label', 'like-status', 'aria-pressed', 'value', 'aria-valuemax']
+                attributeFilter: ['title', 'aria-label', 'value', 'aria-valuemax']
             });
             sendState(true);
         }
@@ -211,19 +181,7 @@ enum MusicObserverScript {
                 autoplayAttempts = 0;
                 recoverAutoplay(false);
             },
-            enforceVolume: enforceVolume,
-            startLyrics(ranges) {
-                lyrics.ranges = (Array.isArray(ranges) ? ranges : [])
-                    .filter(range => range && isFinite(range.startMs) && isFinite(range.endMs));
-                lyrics.active = true;
-                lyrics.bucket = null;
-                lyricsTick(true);
-            },
-            stopLyrics() {
-                lyrics.active = false;
-                lyrics.bucket = null;
-                lyricsTick(false);
-            }
+            enforceVolume: enforceVolume
         };
 
         function start() {

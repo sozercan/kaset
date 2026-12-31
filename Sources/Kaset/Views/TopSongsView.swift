@@ -17,7 +17,7 @@ struct TopSongsView: View {
                             Task { await self.playerService.playQueue(songs, startingAt: index) }
                         }
                         if index < songs.count - 1 {
-                            Divider().padding(.leading, 56)
+                            ArtworkDivider().padding(.leading, 56)
                         }
                     }
                 }

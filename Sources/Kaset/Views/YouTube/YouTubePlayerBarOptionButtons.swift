@@ -62,7 +62,7 @@ struct YouTubePlayerBarOptionButtons: View {
                 )
                 .font(.system(size: 15, weight: .regular))
                 .frame(width: 16, height: 16)
-                .foregroundStyle(.primary)
+                .foregroundStyle(.artworkPrimary)
             }
         )
         .disabled(self.youtubePlayer.currentVideo == nil)
@@ -82,7 +82,7 @@ struct YouTubePlayerBarOptionButtons: View {
                 Image(systemName: self.youtubePlayer.options.isInWatchLater ? "clock.fill" : "clock")
                     .font(.system(size: 15, weight: .regular))
                     .frame(width: 16, height: 16)
-                    .foregroundStyle(self.youtubePlayer.options.isInWatchLater ? PackageResourceLookup.brandAccent : .primary)
+                    .foregroundStyle(self.youtubePlayer.options.isInWatchLater ? .artworkAccent : .artwork(.primary, else: .primary))
                     .contentTransition(.symbolEffect(.replace))
             }
         )
@@ -101,7 +101,7 @@ struct YouTubePlayerBarOptionButtons: View {
                 Image(systemName: "airplayvideo")
                     .font(.system(size: 16, weight: .regular))
                     .frame(width: 10, height: 16)
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(.artworkPrimary)
             }
         )
         .background {
@@ -125,7 +125,7 @@ struct YouTubePlayerBarOptionButtons: View {
             Image(systemName: isFloating ? "pip.exit" : "pip.enter")
                 .font(.system(size: 15, weight: .regular))
                 .frame(width: 13, height: 14)
-                .foregroundStyle(isFloating ? PackageResourceLookup.brandAccent : .primary)
+                .foregroundStyle(isFloating ? .artworkAccent : .artwork(.primary, else: .primary))
                 .contentTransition(.symbolEffect(.replace))
         }
         .disabled(self.youtubePlayer.currentVideo == nil || self.youtubePlayer.isWindowFullscreen)

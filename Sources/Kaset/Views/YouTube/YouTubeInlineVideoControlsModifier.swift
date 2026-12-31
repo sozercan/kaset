@@ -72,6 +72,7 @@ struct YouTubeInlineVideoControlsModifier: ViewModifier {
                         self.isVolumeOverlayPresented = isPresented
                     }
                 )
+                .environment(\.usesProgressiveBlur, false)
                 .onHover { hovering in
                     self.isPointerOverControls = hovering
                 }

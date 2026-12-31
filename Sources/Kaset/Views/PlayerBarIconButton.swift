@@ -37,12 +37,15 @@ private struct PlayerBarIconChrome: ViewModifier {
     let isSelected: Bool
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.deepColorTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
     @State private var isHovering = false
 
     func body(content: Content) -> some View {
-        let base: Color = self.colorScheme == .dark ? .white : .black
-        let opacity = self.isHovering && self.isEnabled ? 0.08 : (self.isSelected ? 0.06 : 0)
+        let base = self.theme?.accent.color ?? (self.colorScheme == .dark ? .white : .black)
+        let selected = self.theme == nil ? 0.06 : 0.18
+        let hovered = self.theme != nil && self.isSelected ? 0.26 : 0.08
+        let opacity = self.isHovering && self.isEnabled ? hovered : (self.isSelected ? selected : 0)
         content
             .frame(width: 28, height: 28)
             .background(base.opacity(opacity), in: .rect(cornerRadius: 8, style: .continuous))

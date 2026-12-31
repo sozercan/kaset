@@ -69,7 +69,7 @@ struct RefinePlaylistSheet: View {
                         .padding(.vertical, 4)
                     }
                 }
-                if let changes = self.changes, changes.removals.isEmpty, changes.reorderedIds == nil {
+                if let changes = self.changes, changes.removals.isEmpty, changes.reorderedIds.isEmpty {
                     Text(String(localized: "No changes suggested. The playlist looks good!")).foregroundStyle(.secondary)
                 }
             }
@@ -209,7 +209,7 @@ struct RefinePlaylistSheet: View {
         let version = FoundationModelsPromptVersion.current
         let instructions = FoundationModelsPromptLibrary.playlistRefinementInstructions(version: version)
         guard let session = FoundationModelsService.shared.createAnalysisSession(instructions: instructions) else {
-            self.errorMessage = "Apple Intelligence is not available"
+            self.errorMessage = String(localized: "Apple Intelligence is not available")
             return
         }
         let userPrompt = await self.fittedPrompt(prompt, instructions: instructions, version: version)
@@ -218,7 +218,7 @@ struct RefinePlaylistSheet: View {
                 self.partialChanges = snapshot.content
             }
             if let final = self.partialChanges, let removals = final.removals, let reasoning = final.reasoning {
-                self.changes = PlaylistChanges(removals: removals, reorderedIds: final.reorderedIds, reasoning: reasoning)
+                self.changes = PlaylistChanges(removals: removals, reorderedIds: final.reorderedIds ?? [], reasoning: reasoning)
                     .normalized(forOriginalTrackIds: self.tracks.map(\.videoId))
                 DiagnosticsLogger.ai.info("Got playlist changes: \(removals.count) removals")
             }

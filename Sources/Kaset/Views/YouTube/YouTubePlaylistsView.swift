@@ -25,6 +25,7 @@ struct YouTubePlaylistsView: View {
                 .padding(.vertical, 20)
                 .detailScrollContentInset()
             }
+            .topFade(style: .themeOnly)
         }
         .navigationTitle(Text("Playlists", comment: "YouTube playlists title"))
     }

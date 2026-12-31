@@ -14,12 +14,23 @@ struct PlaylistTrackRow<Menu: View>: View {
 
     @State private var isHovered: Bool = false
     @Environment(PlayerService.self) private var playerService
+    @Environment(\.deepColorTheme) private var theme
 
     var body: some View {
         self.rowContent
             .background { self.playbackButton }
+            .background { self.nowPlayingHighlight }
             .onHover { hovering in self.isHovered = hovering }
             .contextMenu { self.menu() }
+    }
+
+    @ViewBuilder
+    private var nowPlayingHighlight: some View {
+        if let theme, self.playerService.currentTrack?.videoId == self.track.videoId {
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(theme.surface.color.opacity(DeepColorTheme.surfaceOpacity))
+                .padding(.horizontal, -6)
+        }
     }
 
     private var rowContent: some View {
@@ -46,7 +57,8 @@ struct PlaylistTrackRow<Menu: View>: View {
             .allowsHitTesting(self.allowsLikeActions && self.track.isPlayable)
             Text(self.track.durationDisplay)
                 .font(.system(size: 12))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.artworkSecondary)
+                .fixedSize()
                 .frame(width: 45, alignment: .trailing)
                 .allowsHitTesting(false)
         }
@@ -62,7 +74,7 @@ struct PlaylistTrackRow<Menu: View>: View {
             } else {
                 Text("\(self.index + 1)")
                     .font(.system(size: 14))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.artworkSecondary)
             }
         }
         .frame(width: 28, alignment: .trailing)
@@ -77,7 +89,7 @@ struct PlaylistTrackRow<Menu: View>: View {
                     .foregroundStyle(.primary)
                     .lineLimit(1)
                     .accessibilityHidden(true)
-                if self.track.isExplicit == true {
+                if self.track.isExplicit {
                     ExplicitBadge()
                 }
             }
@@ -88,7 +100,7 @@ struct PlaylistTrackRow<Menu: View>: View {
                 } else {
                     Text(subtitle)
                         .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.artworkSecondary)
                         .lineLimit(1)
                         .allowsHitTesting(false)
                 }
@@ -125,13 +137,12 @@ struct PlaylistTrackRow<Menu: View>: View {
                     HoverUnderlineNavigationLink(
                         value: artist,
                         title: artist.name,
-                        font: .system(size: 12),
-                        foregroundStyle: .secondary
+                        font: .system(size: 12)
                     )
                 } else {
                     Text(artist.name)
                         .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.artworkSecondary)
                         .lineLimit(1)
                         .allowsHitTesting(false)
                 }
@@ -139,7 +150,7 @@ struct PlaylistTrackRow<Menu: View>: View {
                 if index < artists.count - 1 {
                     Text(verbatim: ", ")
                         .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.artworkSecondary)
                         .lineLimit(1)
                         .allowsHitTesting(false)
                 }

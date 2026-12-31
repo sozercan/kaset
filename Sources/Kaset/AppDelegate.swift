@@ -78,6 +78,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func applicationDidBecomeActive(_: Notification) {
         SingletonPlayerWebView.shared.reassertMediaControlOverride()
+        self.playerService?.webSync.startRecovery.resumeIfStalled()
         let application = NSApplication.shared
         guard !self.revealMiniPlayer(),
               ![application.keyWindow, application.mainWindow].contains(where: { $0.map(Self.isAuxiliary) == true })
@@ -130,8 +131,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let menu = NSMenu()
         menu.autoenablesItems = false
         menu.addItem(self.dockItem("Play/Pause", #selector(self.dockMenuPlayPause)))
-        menu.addItem(self.dockItem("Next Track", #selector(self.dockMenuNext)))
-        menu.addItem(self.dockItem("Previous Track", #selector(self.dockMenuPrevious)))
+        menu.addItem(self.dockItem(String(localized: "Next Track"), #selector(self.dockMenuNext)))
+        menu.addItem(self.dockItem(String(localized: "Previous Track"), #selector(self.dockMenuPrevious)))
         menu.addItem(.separator())
         let canLike = self.playerService?.library.canPerformAccountMutation == true
         let isLiked = canLike && self.playerService?.currentTrackLikeStatus == .like
@@ -171,9 +172,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         return item
     }
 
-    @objc private func systemWillSleep(_: Notification) {
-        if self.playerService?.isPlaying == true {
-            SingletonPlayerWebView.shared.pause()
+    @objc func systemWillSleep(_: Notification) {
+        guard let playerService else { return }
+        playerService.beginMusicPlaybackIntent()
+        if playerService.binding.wantsPlayback || playerService.isPlaying {
+            playerService.transport.pause()
         }
     }
 

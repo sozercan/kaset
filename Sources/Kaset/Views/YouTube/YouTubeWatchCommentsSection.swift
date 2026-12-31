@@ -2,6 +2,7 @@ import SwiftUI
 
 struct YouTubeWatchCommentsSection: View {
     let comments: YouTubeCommentsModel
+    let videoDuration: TimeInterval?
     let hasPersonalAccount: Bool
     let replyAuthor: (name: String, avatarURL: URL?)?
 
@@ -12,16 +13,19 @@ struct YouTubeWatchCommentsSection: View {
 
             YouTubeWatchCommentComposer(comments: self.comments, hasPersonalAccount: self.hasPersonalAccount)
 
-            if self.comments.comments.isEmpty, !self.comments.isLoading {
-                Text("No comments yet.", comment: "Empty comments section")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
+            if self.comments.comments.isEmpty {
+                if self.comments.didLoadInitialPage, !self.comments.isLoading {
+                    Text("No comments yet.", comment: "Empty comments section")
+                        .font(.callout)
+                        .foregroundStyle(.artworkSecondary)
+                }
             } else {
                 LazyVStack(alignment: .leading, spacing: 16) {
                     ForEach(self.comments.comments) { comment in
                         YouTubeCommentThread(
                             comment: comment,
                             comments: self.comments,
+                            videoDuration: self.videoDuration,
                             allowsActions: self.hasPersonalAccount,
                             replyAuthor: self.replyAuthor
                         )
@@ -48,10 +52,10 @@ struct YouTubeWatchCommentsSection: View {
         } label: {
             Text("Show more comments", comment: "Load more comments button")
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(.artworkOnAccent)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 6)
-                .background(PackageResourceLookup.brandAccent, in: Capsule())
+                .background(.artworkAccent, in: Capsule())
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)

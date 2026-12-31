@@ -5,8 +5,8 @@ protocol TransportIntent: AudioPlaybackIntent {
     static var command: RemoteMusicCommandPayload { get }
 }
 
+@MainActor
 extension TransportIntent {
-    @MainActor
     func perform() async throws -> some IntentResult {
         try AppIntentsBridge.shared.sendTransportCommand(Self.command)
         return .result()
@@ -17,8 +17,8 @@ protocol RatingIntent: AppIntent {
     static var rating: LikeStatus { get }
 }
 
+@MainActor
 extension RatingIntent {
-    @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<SongEntity> {
         try await .result(value: SongEntity(song: AppIntentsBridge.shared.rateCurrentSong(Self.rating)))
     }

@@ -9,6 +9,7 @@ struct YouTubePlayerBarVideoDetails<CustomizationMenu: View>: View {
 
     @Environment(YouTubePlayerService.self) private var youtubePlayer
     @Environment(YouTubeViewModelStore.self) private var youtubeStore: YouTubeViewModelStore?
+    @Environment(\.deepColorTheme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -41,8 +42,8 @@ struct YouTubePlayerBarVideoDetails<CustomizationMenu: View>: View {
         VStack(alignment: .leading, spacing: 4) {
             PlayerBarMarqueeText(
                 text: self.title,
-                font: .systemFont(ofSize: 13),
-                color: .labelColor,
+                font: .systemFont(ofSize: 13, weight: self.theme == nil ? .regular : .semibold),
+                color: self.theme?.accent.nsColor ?? .labelColor,
                 height: 13,
                 reduceMotion: self.reduceMotion
             )

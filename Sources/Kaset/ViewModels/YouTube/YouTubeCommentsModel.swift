@@ -16,7 +16,7 @@ final class YouTubeCommentsModel {
     private(set) var postedReplies: [String: [YouTubeComment]] = [:]
     private(set) var postingReplyThreads: Set<String> = []
     private var claimed: Set<String> = []
-    private var didLoadInitialPage = false
+    private(set) var didLoadInitialPage = false
     @ObservationIgnored private var loadTask: Task<Void, Never>?
     private let client: any YouTubeClientProtocol
 
@@ -52,7 +52,8 @@ final class YouTubeCommentsModel {
             do {
                 let page = try await self.client.getComments(continuation: token)
                 guard !Task.isCancelled else { return }
-                self.comments += page.comments.filter { comment in !self.comments.contains { $0.id == comment.id } }
+                var seen = Set(self.comments.map(\.id))
+                self.comments += page.comments.filter { seen.insert($0.id).inserted }
                 self.next = page.next
                 self.createCommentParams = page.createCommentParams ?? self.createCommentParams
             } catch {

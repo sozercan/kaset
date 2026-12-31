@@ -13,6 +13,7 @@ struct SidebarPinnedItemsManagerTests {
 
     @Test("Pins are added once, persisted, and toggled by playlist identity")
     func addPersistToggle() {
+        defer { try? FileManager.default.removeItem(at: self.fileURL) }
         let manager = SidebarPinnedItemsManager(fileURL: self.fileURL)
         manager.add(self.playlist("VLPL1"))
         manager.add(.from(TestFixtures.makeAlbum(id: "MPRE-a")))
@@ -35,6 +36,16 @@ struct SidebarPinnedItemsManagerTests {
         #expect(manager.items.map(\.contentId) == ["VLPL1", "VLPL2", "VLPL3"])
     }
 
+    @Test("Restoring skips a playlist that was pinned again under its other ID")
+    func restoreSkipsEquivalentPin() {
+        let manager = SidebarPinnedItemsManager(fileURL: nil)
+        manager.reset(with: [self.playlist("VLPL1")])
+        let removed = manager.removePlaylistPins(matching: "PL1")
+        manager.add(self.playlist("PL1"))
+        manager.restore(removed)
+        #expect(manager.items.map(\.contentId) == ["PL1"])
+    }
+
     @Test("Pins can be reordered")
     func reorder() {
         let manager = SidebarPinnedItemsManager(fileURL: nil)
@@ -49,7 +60,7 @@ struct SidebarPinnedItemsManagerTests {
 
     @Test("One-track albums are labelled as singles")
     func singles() {
-        let single = Album(id: "MPRE-s", title: "Single", artists: nil, thumbnailURL: nil, year: nil, trackCount: 1)
+        let single = Album(id: "MPRE-s", title: "Single", artists: [], thumbnailURL: nil, year: nil, trackCount: 1)
         #expect(SidebarPinnedItem.from(single).typeLabel == "Single")
         #expect(SidebarPinnedItem.from(TestFixtures.makeAlbum()).typeLabel == "Album")
     }

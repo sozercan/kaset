@@ -73,9 +73,9 @@ enum UITestSearchFixtures {
             thumbnailURL: Self.url(json["thumbnailURL"]),
             videoId: videoId,
             isPlayable: json["isPlayable"].bool ?? true,
-            hasVideo: json["hasVideo"].bool ?? defaultType.map { _ in true },
+            videoAvailability: (json["hasVideo"].bool ?? defaultType.map { _ in true }).map(VideoAvailability.init) ?? .unresolved,
             musicVideoType: json["musicVideoType"].string.flatMap(MusicVideoType.init(rawValue:)) ?? defaultType,
-            isExplicit: json["isExplicit"].bool
+            isExplicit: json["isExplicit"].bool ?? false
         )
     }
 
@@ -85,7 +85,7 @@ enum UITestSearchFixtures {
         return Album(
             id: id,
             title: title,
-            artists: artists.isEmpty ? nil : artists,
+            artists: artists,
             thumbnailURL: Self.url(json["thumbnailURL"]),
             year: json["year"].string,
             trackCount: json["trackCount"].int

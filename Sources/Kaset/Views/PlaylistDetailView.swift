@@ -22,12 +22,13 @@ struct PlaylistDetailView: View {
     }
 
     var body: some View {
+        let detail = self.viewModel.playlistDetail
         Group {
             switch self.viewModel.loadingState {
             case .idle, .loading:
                 LoadingView(String(localized: "Loading playlist..."))
             case .loaded, .loadingMore:
-                if let detail = self.viewModel.playlistDetail {
+                if let detail {
                     self.contentView(detail)
                 } else {
                     ErrorView(title: String(localized: "Unable to load playlist"), message: String(localized: "Playlist not found")) {
@@ -40,10 +41,13 @@ struct PlaylistDetailView: View {
                 }
             }
         }
-        .accentBackground(from: self.viewModel.playlistDetail?.thumbnailURL?.highQualityThumbnailURL)
-        .navigationTitle(self.viewModel.playlistDetail?.title ?? self.playlist.title)
+        .accentBackground(
+            from: detail?.thumbnailURL?.highQualityThumbnailURL,
+            preview: self.playlist.thumbnailURL?.highQualityThumbnailURL
+        )
+        .navigationTitle(detail?.title ?? self.playlist.title)
         .toolbarBackgroundVisibility(.hidden, for: .automatic)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        .playerBarSafeArea {
             switch self.viewModel.loadingState {
             case .error:
                 EmptyView()
@@ -51,7 +55,7 @@ struct PlaylistDetailView: View {
                 PlayerBar()
                     .environment(
                         \.playerBarCurrentAlbumIDs,
-                        PlayerBarCurrentRoute.albumIDs(for: self.playlist, detail: self.viewModel.playlistDetail)
+                        PlayerBarCurrentRoute.albumIDs(for: self.playlist, detail: detail)
                     )
             }
         }
@@ -72,6 +76,7 @@ struct PlaylistDetailView: View {
                         libraryViewModel: self.libraryViewModel
                     )
                 }
+                .withoutDeepColor()
             }
         }
     }
@@ -119,7 +124,7 @@ struct PlaylistDetailView: View {
         Album(
             id: detail.id,
             title: detail.title,
-            artists: detail.author.map { [$0] },
+            artists: detail.author.map { [$0] } ?? [],
             thumbnailURL: detail.thumbnailURL,
             year: nil,
             trackCount: detail.trackCount ?? detail.tracks.count,
@@ -130,24 +135,39 @@ struct PlaylistDetailView: View {
     private func contentView(_ detail: PlaylistDetail) -> some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
-                PlaylistDetailHeader(
-                    playlist: self.playlist,
-                    detail: detail,
-                    client: self.viewModel.client,
-                    playableTracks: self.playableTracks(detail.tracks, detail: detail),
-                    onPlay: {
-                        self.playAndLoadFullPlaylist(detail.tracks, startingAt: detail.tracks.firstIndex(where: \.isPlayable) ?? 0, detail: detail)
-                    },
-                    onRefine: { self.showRefineSheet = true }
-                )
+                self.header(detail) { index in
+                    self.playAndLoadFullPlaylist(detail.tracks, startingAt: index, detail: detail)
+                }
                 .padding(.bottom, 28)
                 self.trackRows(detail)
             }
             .padding(.vertical, 24)
             .detailScrollContentInset()
+            .deepColorText()
         }
         .topFade(style: .contentMask)
         .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
+    }
+
+    func header(_ detail: PlaylistDetail, play: @escaping (Int) -> Void) -> PlaylistDetailHeader {
+        let firstPlayableIndex = detail.tracks.firstIndex(where: \.isPlayable)
+        return PlaylistDetailHeader(
+            playlist: self.playlist,
+            detail: detail,
+            client: self.viewModel.client,
+            hasPlayableTracks: firstPlayableIndex != nil,
+            playableTracks: { self.playableTracks(detail.tracks, detail: detail) },
+            onPlay: {
+                guard let firstPlayableIndex else { return }
+                play(firstPlayableIndex)
+            },
+            onShuffle: {
+                PlaylistPlaybackActions.shuffleLoadedPlaylist(self.viewModel, playerService: self.playerService) {
+                    self.playableTracks($0.tracks, detail: $0)
+                }
+            },
+            onRefine: { self.showRefineSheet = true }
+        )
     }
 
     @ViewBuilder
@@ -155,7 +175,7 @@ struct PlaylistDetailView: View {
         let albumArtists = TrackArtistSubtitle.cleaned(detail.author).flatMap { detail.isAlbum && $0.hasNavigableId ? [$0.name] : nil } ?? []
         let author = TrackArtistSubtitle.cleaned(detail.author)
         let canRemove = !self.viewModel.isRemovingTrack && detail.canDelete && !detail.isAlbum && !detail.isUploadedSongs
-        ForEach(Array(detail.tracks.enumerated()), id: \.offset) { index, track in
+        ForEach(detail.tracks.enumerated(), id: \.offset) { index, track in
             let artists = TrackArtistSubtitle.unique(track.artists)
             let fallbackName = TrackArtistSubtitle.cleanedName(detail.author?.name)
             let names = artists.isEmpty ? [fallbackName].compactMap(\.self) : artists.map(\.name)
@@ -176,10 +196,10 @@ struct PlaylistDetailView: View {
                 }
                 .staggeredAppearance(index: min(index, 10))
                 if index < detail.tracks.count - 1 {
-                    Divider().padding(.leading, detail.isAlbum ? 40 : 96)
+                    ArtworkDivider().padding(.leading, detail.isAlbum ? 40 : 96)
                 }
             }
-            .onAppear { self.viewModel.loadMoreIfNeeded(appearingAt: index) }
+            .onAppear { self.viewModel.loadMoreIfNeeded(appearingAt: index, of: detail.tracks.count) }
         }
         if self.viewModel.loadingState == .loadingMore {
             ProgressView().controlSize(.small).padding().frame(maxWidth: .infinity)

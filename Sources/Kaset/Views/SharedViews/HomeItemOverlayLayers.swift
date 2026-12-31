@@ -37,6 +37,13 @@ final class HomeItemOverlayLayers {
         self.setText(image, key: image == nil ? nil : key, scale: scale)
     }
 
+    func fadeNextText() {
+        let fade = CATransition()
+        fade.type = .fade
+        fade.duration = 0.35
+        self.text.add(fade, forKey: "recolor")
+    }
+
     func clearText() {
         self.setText(nil, key: nil, scale: self.text.contentsScale)
     }

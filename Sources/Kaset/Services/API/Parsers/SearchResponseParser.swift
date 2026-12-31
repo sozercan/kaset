@@ -126,7 +126,7 @@ enum SearchResponseParser {
             return .podcastEpisode(Self.episode(renderer, title: title, videoId: playable.videoId))
         }
         let song = Self.song(renderer, title: title, videoId: playable.videoId, type: playable.type)
-        return kind == .video || [.omv, .ugc, .officialSourceMusic].contains(playable.type) ? .video(song) : .song(song)
+        return kind == .video || playable.type?.hasVideoContent == true ? .video(song) : .song(song)
     }
 
     private static func playable(_ renderer: JSON, endpoints: [JSON]) -> (videoId: String, type: MusicVideoType?)? {
@@ -173,7 +173,7 @@ enum SearchResponseParser {
         case .album, .audiobook:
             let artists = Self.artists(renderer, plainTextFallback: false)
             let year = components.first(where: ParsingHelpers.isYear)
-            let album = Album(id: id, title: title, artists: artists.isEmpty ? nil : artists, thumbnailURL: thumbnailURL, year: year, trackCount: nil)
+            let album = Album(id: id, title: title, artists: artists, thumbnailURL: thumbnailURL, year: year, trackCount: nil)
             return kind == .audiobook ? .audiobook(album) : .album(album)
         case .artist, .profile:
             let subtitle = components.isEmpty ? nil : components.joined(separator: " • ")
@@ -205,7 +205,7 @@ enum SearchResponseParser {
             thumbnailURL: renderer.thumbnailURL,
             videoId: videoId,
             isPlayable: renderer.isPlayable,
-            hasVideo: type?.hasVideoContent,
+            videoAvailability: type?.hasVideoContent == true ? .available : .unresolved,
             musicVideoType: type,
             isExplicit: renderer.isExplicit
         )

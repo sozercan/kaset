@@ -23,7 +23,7 @@ struct WireResponse: Sendable {
     let url: URL?
 
     var succeeded: Bool {
-        (200 ... 299).contains(self.status)
+        HTTP.isSuccess(self.status)
     }
 
     var mediaType: String? {
@@ -44,6 +44,14 @@ enum HTTP {
     enum Redirects {
         case sameOrigin
         case follow
+    }
+
+    static func isSuccess(_ status: Int) -> Bool {
+        (200 ... 299).contains(status)
+    }
+
+    static func icon(_ status: Int) -> String {
+        self.isSuccess(status) ? "✅" : "❌"
     }
 
     static func get(

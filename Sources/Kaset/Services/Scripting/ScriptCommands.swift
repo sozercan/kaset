@@ -173,7 +173,7 @@ enum ScriptAction: String, CaseIterable, Sendable {
             "isPaused": .bool(player.state == .paused),
             "position": .number(player.progress),
             "duration": .number(player.duration),
-            "volume": .number(Double(Int(player.volume * 100))),
+            "volume": .number((player.volume * 100).rounded()),
             "shuffling": .bool(player.shuffleEnabled),
             "repeating": .string(repeating),
             "muted": .bool(player.isMuted),
@@ -277,8 +277,8 @@ struct ScriptArguments: Sendable {
     }
 
     private static func integer(_ value: JSON) -> Int? {
-        guard case let .number(number) = value, number == number.rounded() else { return nil }
-        return Int(number)
+        guard case let .number(number) = value else { return nil }
+        return Int(exactly: number)
     }
 
     private static let videoIDCharacters = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_")

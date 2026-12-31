@@ -11,10 +11,6 @@ enum LibraryContentParser {
         case dedicated
         case landingFallback
         case partial
-
-        var isAuthoritative: Bool {
-            self == .dedicated
-        }
     }
 
     enum LibraryArtistsSource {
@@ -73,8 +69,7 @@ enum LibraryContentParser {
     }
 
     static func mergedLibraryPlaylists(dedicated: [Playlist], fallback: [Playlist]) -> [Playlist] {
-        var seen = Set<String>()
-        return (dedicated + fallback).filter { seen.insert(LibraryContentIdentity.playlistKey(for: $0)).inserted }
+        LibraryContentIdentity.deduplicatedPlaylists(dedicated + fallback)
     }
 
     static func mergedLibraryAlbums(dedicated: [Album], fallback: [Album]) -> [Album] {
@@ -184,7 +179,7 @@ enum LibraryContentParser {
         return Album(
             id: id,
             title: title,
-            artists: linked.isEmpty ? fallback.map { [Artist.inline(name: $0, namespace: "library-album-artist")] } : linked,
+            artists: linked.isEmpty ? fallback.map { [Artist.inline(name: $0, namespace: "library-album-artist")] } ?? [] : linked,
             thumbnailURL: renderer.thumbnailURL,
             year: year,
             trackCount: nil,

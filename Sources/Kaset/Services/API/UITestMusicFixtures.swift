@@ -50,7 +50,7 @@ enum UITestMusicFixtures {
         artists: [Artist(id: "UCSearchVideoArtist", name: "Video Artist")],
         thumbnailURL: nil,
         videoId: "search-video-result",
-        hasVideo: true,
+        videoAvailability: .available,
         musicVideoType: .omv
     )
 
@@ -117,7 +117,7 @@ enum UITestMusicFixtures {
                 album: Album(
                     id: "album-\(index % 5)",
                     title: "Album \(index % 5 + 1)",
-                    artists: nil,
+                    artists: [],
                     thumbnailURL: nil,
                     year: "2024",
                     trackCount: 12

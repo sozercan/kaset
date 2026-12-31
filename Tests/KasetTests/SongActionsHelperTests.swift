@@ -26,7 +26,7 @@ struct SongActionsHelperTests {
             title: "Already Saved",
             artists: [],
             videoId: "already-saved",
-            isInLibrary: true,
+            libraryMembership: .saved,
             feedbackTokens: FeedbackTokens(add: nil, remove: "mock-token")
         )
         self.mockClient.songResponses[song.videoId] = song

@@ -7,6 +7,7 @@ struct NowPlayingCapsuleSlider: View {
     var onEditingChanged: ((Bool) -> Void)?
 
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.deepColorTheme) private var theme
     @Environment(\.layoutDirection) private var layoutDirection
     @State private var isHovering = false
     @GestureState private var isDragging = false
@@ -18,9 +19,9 @@ struct NowPlayingCapsuleSlider: View {
         GeometryReader { proxy in
             let frame = proxy.frame(in: .global)
             ZStack(alignment: .leading) {
-                Capsule().fill(.white.opacity(0.2))
+                Capsule().fill((self.theme?.accent.color ?? .white).opacity(0.2))
                 Capsule()
-                    .fill(.white.opacity(isActive ? 0.95 : 0.7))
+                    .fill((self.theme?.accent.color ?? .white).opacity(isActive ? 0.95 : (self.theme == nil ? 0.7 : 0.85)))
                     .frame(width: max(proxy.size.width, 1) * min(max(self.value, 0), 1))
             }
             .frame(height: isActive ? 7 : 4)

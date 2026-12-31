@@ -9,6 +9,7 @@ struct PlaybackQueue: Equatable {
     private(set) var entries: [QueueEntry]
     private(set) var currentIndex: Int
     var order: Order
+    var excludesSuggestions = false
 
     init(entries: [QueueEntry] = [], currentIndex: Int = 0, order: Order = .natural) {
         self.entries = entries
@@ -53,6 +54,11 @@ struct PlaybackQueue: Equatable {
 
     func entry(id: UUID) -> QueueEntry? {
         self.entries.first { $0.id == id }
+    }
+
+    func entry(after id: UUID?, wrapping: Bool) -> QueueEntry? {
+        guard let id, let source = self.index(of: id), let next = self.index(after: source, wrapping: wrapping) else { return nil }
+        return self.entries[next]
     }
 
     func index(after index: Int, wrapping: Bool) -> Int? {
@@ -122,11 +128,6 @@ struct PlaybackQueue: Equatable {
         self.currentIndex = Self.clamped(anchor ?? self.currentIndex, count: deduplicated.count)
     }
 
-    mutating func replaceUpcoming(after id: UUID, with newEntries: [QueueEntry]) {
-        guard let index = self.index(of: id) else { return }
-        self.replaceEntries(Array(self.entries[...max(index, self.currentIndex)]) + newEntries)
-    }
-
     mutating func shuffle(rememberingOrder: Bool) {
         guard self.entries.count > 1 else { return }
         if rememberingOrder {
@@ -136,6 +137,11 @@ struct PlaybackQueue: Equatable {
         let first = rest.remove(at: self.currentIndex)
         self.entries = [first] + rest.shuffled()
         self.currentIndex = 0
+    }
+
+    mutating func shuffleUpcoming() {
+        let played = self.entries.prefix(self.currentIndex + 1)
+        self.entries = played + self.entries.dropFirst(played.count).shuffled()
     }
 
     mutating func unshuffle() {

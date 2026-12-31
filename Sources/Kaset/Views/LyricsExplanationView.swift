@@ -19,7 +19,7 @@ struct LyricsExplanationView: View {
                     .foregroundStyle(.orange)
                 Text(message)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.artworkSecondary)
                 Spacer()
                 Button(String(localized: "Retry"), action: self.onRetry)
                     .buttonStyle(.bordered)
@@ -84,13 +84,13 @@ struct LyricsExplanationView: View {
         if let explanation {
             Text(explanation)
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.artworkSecondary)
         } else {
             HStack(spacing: 8) {
                 self.spinner
                 Text(String(localized: "Analyzing..."))
                     .font(.subheadline)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.artworkTertiary)
             }
         }
     }

@@ -45,6 +45,7 @@ enum Flag: Sendable {
             (["--mobile-token-file"], .value(missing: "--mobile-token-file requires a private regular file path") { $0.tokenFile = $1 }),
             (["--no-auth", "--guest"], .toggle { $0.settings.guest = true }),
             (["--confirm-live-ai"], .toggle { $0.confirmLive = true }),
+            (["--confirm-history-write"], .toggle { $0.confirmHistoryWrite = true }),
             (["--follow-up"], .toggle { $0.followUp = true }),
             (["--follow"], .integer("--follow requires a nonnegative entry index, at most 5 times", in: 0 ... Int.max) { options, index in
                 options.follow.append(index)
@@ -142,7 +143,7 @@ enum CommandTable {
         "ask-video-free-text-test": CommandSpec(
             1 ... 1, UsageError("Usage: ask-video-free-text-test <videoId> --confirm-live-ai --prompt-file <chmod-600-path|->"), make: Self.freeText
         ),
-        "search-audit": CommandSpec(1 ... .max, UsageError("Usage: search-audit <query>", "   Example: search-audit \"ambient electronic mix\"")) {
+        "search-audit": CommandSpec(1 ... 1, UsageError("Usage: search-audit <query>", "   Example: search-audit \"ambient electronic mix\"")) {
             .searchAudit(query: $0[0])
         },
         "continuation": CommandSpec(1 ... .max, UsageError(
@@ -155,16 +156,40 @@ enum CommandTable {
             }
             return .continuation(token: arguments[0], endpoint: endpoint)
         },
+        "audio-probe": CommandSpec(1 ... 1, UsageError("Usage: audio-probe <videoId>")) { .audioProbe(videoID: $0[0], source: .guest) },
+        "audio-probe-account": CommandSpec(1 ... 1, UsageError("Usage: audio-probe-account <videoId>")) { arguments, options throws(UsageError) in
+            guard options.settings.target == .music, !options.settings.guest else {
+                throw UsageError("audio-probe-account requires a signed-in Music session")
+            }
+            return .audioProbe(videoID: arguments[0], source: .account)
+        },
+        "play-report-probe": Self.playReport("play-report-probe", send: false),
+        "play-report-send": Self.playReport("play-report-send", send: true),
         "queue-probe": CommandSpec(1 ... .max, UsageError(
             "Usage: queue-probe <videoId> [playlistId]", "   playlistId defaults to RDAMVM<videoId>, matching YTMusicClient.getRadioQueue"
         )) { .queueProbe(videoID: $0[0], playlistID: $0.at(1)) },
         "analyze-file": CommandSpec(1 ... .max, UsageError("Usage: analyze-file <path>")) { .analyzeFile(path: $0[0]) },
         "ytcfg": CommandSpec(0 ... .max, UsageError("")) { .ytcfg(page: $0.at(0)) },
-        "signin-probe": CommandSpec(1 ... .max, UsageError("Usage: signin-probe <brandId> [authuserIndex] [nextWatchURL]")) {
-            .signinProbe(brand: $0[0], authUser: $0.at(1).flatMap { Int($0) } ?? 0, next: $0.at(2))
+        "signin-probe": CommandSpec(1 ... .max, UsageError("Usage: signin-probe <brandId> [authuserIndex] [nextWatchURL]")) { arguments, _ throws(UsageError) in
+            guard let authUser = Int(arguments.at(1) ?? "0"), authUser >= 0 else {
+                throw UsageError("signin-probe authuserIndex must be a nonnegative integer")
+            }
+            return .signinProbe(brand: arguments[0], authUser: authUser, next: arguments.at(2))
         },
         "signin-probe-real": CommandSpec(0 ... .max, UsageError("")) { .signinProbeReal(next: $0.at(0)) },
     ]
+
+    private static func playReport(_ name: String, send: Bool) -> CommandSpec {
+        CommandSpec(1 ... 1, UsageError("Usage: \(name) <videoId>\(send ? " --confirm-history-write" : "")")) { arguments, options throws(UsageError) in
+            guard options.settings.target == .music, !options.settings.guest else {
+                throw UsageError("\(name) requires a signed-in Music session")
+            }
+            guard send == options.confirmHistoryWrite else {
+                throw UsageError("--confirm-history-write is required by, and only for, play-report-send", "   That command adds a play to the account's history.")
+            }
+            return .playReportProbe(videoID: arguments[0], send: send)
+        }
+    }
 
     private static func live(_ arguments: [String], _ options: Options) throws(UsageError) -> Command {
         guard options.confirmLive else {

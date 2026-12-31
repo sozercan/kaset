@@ -7,10 +7,7 @@ enum MusicPlayerLookupScript {
         playPause: '.play-pause-button.ytmusic-player-bar, .ytmusicPlayerControlsPlayPauseButton button',
         next: '.next-button.ytmusic-player-bar, .ytmusicPlayerControlsNextButton button',
         previous: '.previous-button.ytmusic-player-bar, .ytmusicPlayerControlsPreviousButton button',
-        menu: '.middle-controls-buttons.ytmusic-player-bar ytmusic-menu-renderer button, .ytMusicMiniPlayerMenuButton button',
-        likeRenderer: 'ytmusic-like-button-renderer',
-        likeButton: 'like-button-view-model button',
-        dislikeButton: 'dislike-button-view-model button'
+        menu: '.middle-controls-buttons.ytmusic-player-bar ytmusic-menu-renderer button, .ytMusicMiniPlayerMenuButton button'
     };
     function __kasetPlayerBar() {
         return document.querySelector('[slot="player-bar"]');
@@ -41,23 +38,6 @@ enum MusicPlayerLookupScript {
     }
     function __kasetText(element) {
         return element ? element.textContent.trim() : '';
-    }
-    function __kasetLikeStatus(bar) {
-        const renderer = __kasetBarElement('likeRenderer', bar);
-        if (renderer) {
-            const status = renderer.getAttribute('like-status');
-            return status === 'LIKE' || status === 'DISLIKE' ? status : 'INDIFFERENT';
-        }
-        const like = __kasetBarElement('likeButton', bar);
-        const dislike = __kasetBarElement('dislikeButton', bar);
-        if (!like && !dislike) return '';
-        if (like && like.getAttribute('aria-pressed') === 'true') return 'LIKE';
-        return dislike && dislike.getAttribute('aria-pressed') === 'true' ? 'DISLIKE' : 'INDIFFERENT';
-    }
-
-    function __kasetHasVideoToggle() {
-        return Array.from(document.querySelectorAll('tp-yt-paper-button, button, [role="button"]'))
-            .some(button => ['video', 'song'].includes(__kasetText(button).toLowerCase()));
     }
     """
 }

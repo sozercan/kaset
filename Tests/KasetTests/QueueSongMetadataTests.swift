@@ -37,10 +37,10 @@ struct QueueSongMetadataTests {
             duration: 120,
             videoId: "video-1",
             isPlayable: false,
-            hasVideo: true,
+            videoAvailability: .available,
             musicVideoType: .omv,
             likeStatus: .like,
-            isInLibrary: true,
+            libraryMembership: .saved,
             isExplicit: true,
             playlistSetVideoId: "playlist-occurrence-1",
             audioTrackVideoId: "audio-1"
@@ -56,10 +56,10 @@ struct QueueSongMetadataTests {
         #expect(preparedSong?.album == fallbackAlbum)
         #expect(preparedSong?.thumbnailURL == fallbackAlbum.thumbnailURL)
         #expect(preparedSong?.isPlayable == false)
-        #expect(preparedSong?.hasVideo == true)
+        #expect(preparedSong?.videoAvailability == .available)
         #expect(preparedSong?.musicVideoType == .omv)
         #expect(preparedSong?.likeStatus == .like)
-        #expect(preparedSong?.isInLibrary == true)
+        #expect(preparedSong?.libraryMembership == .saved)
         #expect(preparedSong?.isExplicit == true)
         #expect(preparedSong?.playlistSetVideoId == "playlist-occurrence-1")
         #expect(preparedSong?.audioTrackVideoId == "audio-1")
@@ -76,6 +76,16 @@ struct QueueSongMetadataTests {
 
         #expect(merged.playlistSetVideoId == "playlist-occurrence-1")
         #expect(mergedFetched.playlistSetVideoId == "playlist-occurrence-1")
+    }
+
+    @Test("Refreshed metadata decides the explicit badge")
+    func refreshedMetadataDecidesExplicitBadge() {
+        let track = Song(id: "v1", title: "Title", artists: [], videoId: "v1", isExplicit: true)
+        let clean = Song(id: "v1", title: "Title", artists: [], videoId: "v1")
+        let explicit = Song(id: "v1", title: "Title", artists: [], videoId: "v1", isExplicit: true)
+
+        #expect(!QueueSongMetadata.mergingFetched(clean, into: track, likeStatus: nil, includesLibrary: true).isExplicit)
+        #expect(QueueSongMetadata.mergingFetched(explicit, into: clean, likeStatus: nil, includesLibrary: true).isExplicit)
     }
 
     @Test("Album playback songs preserve album year and use loaded track count")
@@ -98,7 +108,7 @@ struct QueueSongMetadataTests {
         #expect(preparedTrack?.artists.map(\.name) == ["Album Artist"])
         #expect(preparedTrack?.album?.id == "MPRE-album")
         #expect(preparedTrack?.album?.title == "Album Title")
-        #expect(preparedTrack?.album?.artists?.map(\.name) == ["Album Artist"])
+        #expect(preparedTrack?.album?.artists.map(\.name) == ["Album Artist"])
         #expect(preparedTrack?.album?.year == "1999")
         #expect(preparedTrack?.album?.trackCount == 1)
         #expect(preparedTrack?.thumbnailURL == album.thumbnailURL)

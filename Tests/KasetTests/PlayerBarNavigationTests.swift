@@ -65,6 +65,7 @@ struct PlayerBarNavigationTests {
     @Test("A link request pushes its page once, even when several modifiers share the path")
     func linkRequestPushesOnce() {
         let store = PathStore()
+        var presentedAlbum: String?
         let requests = MusicNavigationRequests()
         requests.request(.artist(Self.artist))
 
@@ -72,6 +73,9 @@ struct PlayerBarNavigationTests {
             NavigationStack(path: store.binding) {
                 Text("root")
                     .navigationDestination(for: Artist.self) { Text($0.name) }
+                    .navigationDestination(for: Playlist.self) { album in
+                        Text(album.title).onAppear { presentedAlbum = album.id }
+                    }
                     .playerBarMusicNavigation(path: store.binding)
             }
             .playerBarMusicNavigation(path: store.binding)
@@ -81,7 +85,8 @@ struct PlayerBarNavigationTests {
 
         #expect(store.path.count == 1)
         requests.request(.album(Self.playlist(id: Self.albumID)))
-        Self.spin { requests.pending == nil }
+        Self.spin { presentedAlbum == Self.albumID }
+        #expect(presentedAlbum == Self.albumID)
         #expect(store.path.count == 2)
     }
 
@@ -94,8 +99,8 @@ struct PlayerBarNavigationTests {
         #expect(PlayerBarCurrentRoute.albumIDs(for: Self.playlist(id: "PL_TEST"), detail: nil).isEmpty)
 
         let olakRoute = Self.playlist(id: Self.albumPlaylistID)
-        let album = Album(id: Self.albumID, title: "Test Album", artists: nil, thumbnailURL: nil, year: nil, trackCount: nil)
-        let unnamedAlbum = Album(id: UUID().uuidString, title: "Test Album", artists: nil, thumbnailURL: nil, year: nil, trackCount: nil)
+        let album = Album(id: Self.albumID, title: "Test Album", artists: [], thumbnailURL: nil, year: nil, trackCount: nil)
+        let unnamedAlbum = Album(id: UUID().uuidString, title: "Test Album", artists: [], thumbnailURL: nil, year: nil, trackCount: nil)
         let tracks = [album, unnamedAlbum].enumerated().map { index, album in
             Song(id: "track-\(index)", title: "Track", artists: [Self.artist], album: album, videoId: "video-\(index)")
         }

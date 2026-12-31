@@ -21,6 +21,8 @@ struct PlaybackWindows: ViewModifier {
     func body(content: Content) -> some View {
         content
             .task { NowPlayingManager.shared.configureYouTubeRouting(youtubePlayerService: self.youtube, arbiter: self.services.arbiter) }
+            .onChange(of: self.player.transport.nativeQuality()) { self.player.audioPreferenceChanged() }
+            .onChange(of: self.settings.nativeTransition) { self.player.nativeAudio?.prepareNext() }
             .onChange(of: self.player.isPlaying) { _, isPlaying in
                 guard isPlaying else { return }
                 EqualizerService.shared.retryStartIfEnabled()
@@ -40,6 +42,7 @@ struct PlaybackWindows: ViewModifier {
                 self.showMainWindow()
             }
             .onChange(of: self.player.showVideo) { _, showVideo in
+                self.player.transport.syncVideoRecording()
                 if showVideo {
                     VideoWindowController.shared.show(playerService: self.player, webKitManager: .shared, authService: self.services.auth)
                 } else {
@@ -91,6 +94,7 @@ struct PlaybackWindows: ViewModifier {
         }
         MiniPlayerWindowController.shared.show(
             playerService: self.player,
+            youtubePlayerService: self.youtube,
             client: self.services.client,
             syncedLyricsService: self.services.syncedLyrics,
             authService: self.services.auth

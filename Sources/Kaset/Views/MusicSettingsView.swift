@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct MusicSettingsView: View {
+    @Environment(PlayerService.self) private var player
     @State private var settings = SettingsManager.shared
 
     var body: some View {
@@ -18,12 +19,7 @@ struct MusicSettingsView: View {
                     .help(String(localized: "Save shuffle and repeat settings across app restarts"))
             }
             self.smartShuffleSection
-            Section(String(localized: "Audio")) {
-                Picker(String(localized: "Playback Audio Quality"), selection: self.$settings.playbackAudioQuality) {
-                    ForEach(SettingsManager.PlaybackAudioQuality.allCases) { Text($0.displayName).tag($0) }
-                }
-                .help(String(localized: "Choose the preferred audio quality for YouTube Music playback"))
-            }
+            self.audioSection
             Section(String(localized: "Lyrics")) {
                 Toggle("Enable Synced Lyrics", isOn: self.$settings.syncedLyricsEnabled)
                     .help(String(localized: "Fetch and display real-time synced lyrics when available"))
@@ -34,6 +30,50 @@ struct MusicSettingsView: View {
         .formStyle(.grouped)
         .frame(minWidth: 400, minHeight: 300)
         .localizedNavigationTitle("Music")
+    }
+
+    private var audioSection: some View {
+        Section {
+            Picker(String(localized: "Playback Audio Quality"), selection: self.$settings.playbackAudioQuality) {
+                ForEach(SettingsManager.PlaybackAudioQuality.allCases) { Text($0.displayName).tag($0) }
+            }
+            .help(String(localized: "Choose the preferred audio quality for YouTube Music playback"))
+            self.trackTransitions
+            if self.player.binding.load != nil {
+                LabeledContent(String(localized: "Playback Details")) { PlaybackStatisticsButton() }
+            }
+        } header: {
+            Text(String(localized: "Audio"))
+        } footer: {
+            Text("Plays AAC at up to 256 kbps for Premium accounts and up to 128 kbps otherwise. During native playback, Kaset updates your YouTube history only after confirming the selected profile. The equalizer and unsupported tracks use WebKit.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    @ViewBuilder
+    private var trackTransitions: some View {
+        Picker("Track Transitions", selection: self.$settings.transitionStyle) {
+            ForEach(NativeTrackTransition.Style.allCases, id: \.self) { Text(String(localized: $0.label)).tag($0) }
+        }
+        if self.settings.transitionStyle != .gapless {
+            let seconds = Binding<Double>(
+                get: { Double(self.settings.crossfadeSeconds) },
+                set: { self.settings.crossfadeSeconds = Int($0.rounded()) }
+            )
+            let range = NativeTrackTransition.secondsRange
+            let duration = Duration.seconds(self.settings.crossfadeSeconds).formatted(.units(allowed: [.seconds], width: .abbreviated))
+            HStack {
+                Slider(value: seconds, in: Double(range.lowerBound) ... Double(range.upperBound), step: 1) {
+                    Text("Crossfade Duration")
+                }
+                .accessibilityValue(duration)
+                Text(verbatim: duration)
+                    .monospacedDigit()
+                    .accessibilityHidden(true)
+            }
+        }
     }
 
     private var smartShuffleSection: some View {

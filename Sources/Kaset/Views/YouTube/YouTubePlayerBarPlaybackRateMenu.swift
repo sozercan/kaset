@@ -21,7 +21,7 @@ struct YouTubePlayerBarPlaybackRateMenu: View {
             Image(systemName: "gauge.with.needle")
                 .font(.system(size: 16, weight: .regular))
                 .frame(width: 16, height: 16)
-                .foregroundStyle(self.youtubePlayer.playbackRate == 1 ? .primary : PackageResourceLookup.brandAccent)
+                .foregroundStyle(self.youtubePlayer.playbackRate == 1 ? .artwork(.primary, else: .primary) : .artworkAccent)
         }
         .disabled(self.youtubePlayer.currentVideo == nil)
     }

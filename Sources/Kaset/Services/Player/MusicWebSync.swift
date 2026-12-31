@@ -22,6 +22,9 @@ final class MusicWebSync {
     var adStallGrace: Duration = .seconds(15)
     var injectionRetryDelay: Duration = .seconds(2)
 
+    let startRecovery: MusicStartRecovery
+    let nativeAirPlay = NativeAirPlay()
+    var pendingAirPlayPicker: (() -> Void)?
     private unowned let player: PlayerService
     private(set) var injection: Injection = .none
     private var retryTask: Task<Void, Never>?
@@ -31,6 +34,8 @@ final class MusicWebSync {
 
     init(player: PlayerService) {
         self.player = player
+        self.startRecovery = MusicStartRecovery(player: player)
+        self.nativeAirPlay.onChange = { [weak player] in player?.nativeAudio?.routeChanged() }
     }
 
     var isHandingOff: Bool {
@@ -41,7 +46,7 @@ final class MusicWebSync {
         self.player.isShowingAd && self.lastAdProgress.map { ContinuousClock.now - $0.at < self.adStallGrace } ?? false
     }
 
-    func reset() {
+    func resetLoad() {
         self.retryTask?.cancel()
         self.retryTask = nil
         self.handoffTask?.cancel()
@@ -49,9 +54,11 @@ final class MusicWebSync {
         self.endingToken = nil
         self.injection = .none
         self.lastAdProgress = nil
+        self.startRecovery.reset()
     }
 
     func handle(_ event: MusicBridgeEvent) {
+        guard self.player.nativeAudio == nil else { return }
         switch event {
         case let .state(state):
             self.apply(state)
@@ -60,22 +67,28 @@ final class MusicWebSync {
         case let .remote(command):
             NowPlayingManager.shared.receive(command)
         case let .airPlay(isConnected):
-            self.player.isAirPlayConnected = isConnected
-        case let .lyrics(lineIndex, timeMs):
-            self.player.currentLyricsLineIndex = lineIndex
-            self.player.currentLyricsDisplayTimeMs = timeMs
+            self.player.webAirPlayChanged(isConnected: isConnected)
         case let .injection(videoId, confirmed, sourceNotReady):
             self.handleInjectionResult(videoId: videoId, confirmed: confirmed, sourceNotReady: sourceNotReady)
         }
     }
 
     func contentProcessTerminated() {
-        self.player.transport.reload(at: self.player.progress, playing: self.player.binding.wantsPlayback)
+        guard self.player.nativeAudio == nil else { return }
+        self.player.webAirPlayChanged(isConnected: false)
+        self.recoverWebPlayback()
+    }
+
+    private func recoverWebPlayback() {
+        let player = self.player
+        let reason = player.binding.load?.webReason ?? player.requiredWebPlayback
+            ?? (player.transport.nativeQuality() == nil ? .preferences : .recovery)
+        player.transport.reload(at: player.progress, playing: player.intendsPlayback, webReason: reason)
     }
 
     func navigationFailed() {
-        guard self.player.binding.load != nil else { return }
-        self.reset()
+        guard self.player.nativeAudio == nil, self.player.binding.load != nil else { return }
+        self.resetLoad()
         self.player.binding = .deferred(resumeAt: self.player.progress)
         if self.player.state != .ended {
             self.player.state = .paused
@@ -83,6 +96,10 @@ final class MusicWebSync {
     }
 
     func syncInjection() {
+        if let native = self.player.nativeAudio {
+            native.prepareNext()
+            return
+        }
         guard case let .loaded(load) = self.player.binding, let next = self.expectedNextEntry() else {
             self.retryTask?.cancel()
             self.injection = .none
@@ -103,6 +120,7 @@ final class MusicWebSync {
         player.isShowingAd = state.isAd
         if state.isAd {
             self.recordAdProgress(state.progress)
+            player.lyricsTimeline.holdPosition(at: .now)
             return
         }
         switch player.binding {
@@ -115,6 +133,7 @@ final class MusicWebSync {
         default:
             return
         }
+        self.startRecovery.observe(state)
     }
 
     private func confirm(_ load: MusicWebLoad, state: MusicWebState) {
@@ -129,20 +148,30 @@ final class MusicWebSync {
             player.webPlayer.play()
         }
         self.applyClock(state, progress: load.startAt > 0.5 ? load.startAt : state.progress)
+        player.webHandoffReady()
         self.syncInjection()
     }
 
     private func applyClock(_ state: MusicWebState, progress: TimeInterval? = nil) {
         let player = self.player
         let wantsPlayback = player.binding.wantsPlayback
+        let videoId = player.currentTrack.flatMap { $0.videoCounterpartId == state.videoId ? $0.videoId : nil } ?? state.videoId
         if state.isPlaying, !wantsPlayback {
             player.webPlayer.pause()
         }
+        player.observeWebOutput(isPlaying: state.isPlaying && wantsPlayback)
         player.updatePlaybackState(
             isPlaying: state.isPlaying && wantsPlayback,
             progress: progress ?? state.progress,
             duration: state.duration,
-            observedVideoId: state.videoId
+            observedVideoId: videoId
+        )
+        player.lyricsTimeline.observePlayback(
+            progress: progress ?? state.progress,
+            isPlaying: state.isPlaying && wantsPlayback,
+            rate: state.playbackRate,
+            videoId: videoId,
+            at: .now
         )
         player.library.applyWebMetadata(state)
     }
@@ -152,10 +181,11 @@ final class MusicWebSync {
         if case let .confirmed(expected) = self.injection, expected == state.videoId,
            let next = self.expectedNextEntry(), next.song.videoId == expected
         {
-            self.reset()
-            player.transport.adopt(next, token: load.token)
+            self.resetLoad()
+            player.transport.adopt(next, .web(token: load.token))
             self.applyClock(state)
             self.syncInjection()
+            player.transport.syncVideoRecording()
             return
         }
         guard !self.isHandingOff else { return }
@@ -163,7 +193,7 @@ final class MusicWebSync {
         if nearEnd || player.state == .ended {
             self.endTrack(load)
         } else {
-            player.transport.reload(at: player.progress, playing: load.wantsPlayback)
+            self.recoverWebPlayback()
         }
     }
 
@@ -212,11 +242,12 @@ final class MusicWebSync {
         self.lastAdProgress = (progress, .now)
     }
 
-    private func expectedNextEntry() -> QueueEntry? {
+    func expectedNextEntry() -> QueueEntry? {
         let player = self.player
-        guard player.repeatMode != .one, let source = player.activePlaybackQueueIndex,
-              let index = player.playbackQueue.index(after: source, wrapping: player.repeatMode == .all),
-              let entry = player.queueEntries[safe: index], entry.song.videoId != player.currentTrack?.videoId
+        guard player.nativeAudio != nil || player.preferredNativeQuality == nil,
+              player.repeatMode != .one,
+              let entry = player.playbackQueue.entry(after: player.queueEntryIDOwningCurrentPlayback, wrapping: player.repeatMode == .all),
+              entry.id != player.playingEntryID, player.nativeAudio != nil || entry.song.videoId != player.currentTrack?.videoId
         else { return nil }
         return entry
     }

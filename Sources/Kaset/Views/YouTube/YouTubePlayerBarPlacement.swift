@@ -2,7 +2,7 @@ import SwiftUI
 
 extension View {
     func youtubePlayerBarInset(isHidden: Bool = false) -> some View {
-        safeAreaInset(edge: .bottom, spacing: 0) {
+        self.playerBarSafeArea {
             if !isHidden {
                 YouTubePlayerBar(isDetachedWindow: false)
             }

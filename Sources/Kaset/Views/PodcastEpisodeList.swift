@@ -11,7 +11,7 @@ struct PodcastEpisodeList: View {
                 .contextMenu {
                     EpisodeContextMenu(episode: episode, play: { self.play(at: index) }, showsViewPodcast: false)
                 }
-            Divider()
+            ArtworkDivider()
         }
     }
 

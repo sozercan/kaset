@@ -1,6 +1,6 @@
 import Foundation
 
-struct StoryboardSheet {
+struct StoryboardSheet: Equatable {
     let sheetURLs: [URL]
     private let cols: Int
     private let rows: Int
@@ -39,20 +39,26 @@ struct StoryboardSheet {
         self.frameCount = frameCount
     }
 
-    func cellRects(forSheetAt sheetIndex: Int, pixelWidth width: Int, height: Int) -> [CGRect] {
-        let cellW = width / self.cols
-        let cellH = height / self.rows
-        guard cellW > 0, cellH > 0 else { return [] }
+    func frame(at fraction: Double) -> Frame? {
+        guard fraction.isFinite else { return nil }
+        let index = min(Int(max(0, min(fraction, 1)) * Double(self.frameCount)), self.frameCount - 1)
         let perSheet = self.cols * self.rows
-        let remaining = self.frameCount - sheetIndex * perSheet
-        guard remaining > 0 else { return [] }
-        return (0 ..< min(perSheet, remaining)).map { cell in
-            CGRect(
-                x: cell % self.cols * cellW,
-                y: cell / self.cols * cellH,
-                width: cellW,
-                height: cellH
-            )
+        let sheetIndex = index / perSheet
+        guard let url = self.sheetURLs[safe: sheetIndex] else { return nil }
+        return Frame(url: url, cols: self.cols, rows: self.rows, cellIndex: index % perSheet)
+    }
+
+    struct Frame: Equatable {
+        let url: URL
+        let cols: Int
+        let rows: Int
+        let cellIndex: Int
+
+        func rect(width: Int, height: Int) -> CGRect? {
+            let w = width / self.cols
+            let h = height / self.rows
+            guard w > 0, h > 0 else { return nil }
+            return CGRect(x: self.cellIndex % self.cols * w, y: self.cellIndex / self.cols * h, width: w, height: h)
         }
     }
 

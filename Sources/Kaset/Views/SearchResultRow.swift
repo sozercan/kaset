@@ -24,7 +24,7 @@ struct SearchResultRow: View {
                     } placeholder: {
                         Rectangle()
                             .fill(.quaternary)
-                            .overlay { Image(systemName: self.placeholderSymbol).foregroundStyle(.secondary) }
+                            .overlay { Image(systemName: self.placeholderSymbol).foregroundStyle(.artworkSecondary) }
                     }
                     .frame(width: 48, height: 48)
                     .clipShape(.rect(cornerRadius: self.item.usesCircularThumbnail ? 24 : 6))
@@ -36,7 +36,7 @@ struct SearchResultRow: View {
                     if self.item.videoId != nil {
                         Image(systemName: "play.circle")
                             .font(.title2)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.artworkSecondary)
                     }
                 }
                 .padding(.horizontal, 24)
@@ -63,12 +63,12 @@ struct SearchResultRow: View {
             }
             HStack(spacing: 4) {
                 Text(self.item.resultType)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.artworkSecondary)
                 if let subtitle = self.item.subtitle {
                     Text(String(localized: "•"))
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.artworkTertiary)
                     Text(subtitle)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.artworkSecondary)
                         .lineLimit(1)
                 }
             }

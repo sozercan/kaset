@@ -15,7 +15,6 @@ final class CurrentTrackLibrary {
 
     private unowned let player: PlayerService
     private var accountSession = UUID()
-    private var webLikeEvidence: (videoId: String, status: LikeStatus)?
     private var tails: [String: Task<Bool, Never>] = [:]
     private var latestMutation: [String: PendingMutation] = [:]
     private var confirmed: [String: LibraryState] = [:]
@@ -26,6 +25,10 @@ final class CurrentTrackLibrary {
 
     private var manager: SongLikeStatusManager {
         self.player.songLikeStatusManager
+    }
+
+    func needsPlaybackMetadata(_ track: Song) -> Bool {
+        track.feedbackTokens == nil || self.manager.status(for: track) == nil || (track.videoAvailability == .unresolved && track.musicVideoType?.hasVideoContent != true)
     }
 
     var canPerformAccountMutation: Bool {
@@ -57,14 +60,12 @@ final class CurrentTrackLibrary {
     }
 
     func trackDidChange(_ song: Song?) {
-        self.webLikeEvidence = nil
-        self.player.currentTrackInLibrary = song?.feedbackTokens == nil ? false : song?.isInLibrary ?? false
+        self.player.currentTrackInLibrary = song?.feedbackTokens == nil ? false : song?.libraryMembership.isSaved ?? false
         self.player.currentTrackFeedbackTokens = song?.feedbackTokens
         self.player.currentTrackLikeStatus = song.flatMap { self.manager.status(for: $0) ?? $0.likeStatus } ?? .indifferent
     }
 
     func resetTrackStatus() {
-        self.webLikeEvidence = nil
         self.player.currentTrackLikeStatus = .indifferent
         self.player.currentTrackInLibrary = false
         self.player.currentTrackFeedbackTokens = nil
@@ -81,11 +82,6 @@ final class CurrentTrackLibrary {
 
     func applyWebMetadata(_ state: MusicWebState) {
         let player = self.player
-        if let status = state.likeStatus {
-            self.webLikeEvidence = (state.videoId, status)
-            player.currentTrackLikeStatus = self.manager.status(for: state.videoId) ?? status
-        }
-        player.updateVideoAvailability(hasVideo: state.hasVideo)
         guard let track = player.currentTrack, !state.title.isEmpty, QueueSongMetadata.needsEnrichment(track) else { return }
         let artists = track.artists.isEmpty && !state.artist.isEmpty ? [Artist(id: "unknown", name: state.artist)] : track.artists
         player.currentTrack = track.replacingDisplayMetadata(
@@ -148,7 +144,7 @@ final class CurrentTrackLibrary {
             let prior = self.confirmed[key]
             let fetched = try await client.getSong(videoId: song.videoId)
             guard session == self.accountSession, self.canPerformAccountMutation else { throw CancellationError() }
-            if fetched.isInLibrary != true || prior?.inLibrary == false {
+            if fetched.libraryMembership != .saved || prior?.inLibrary == false {
                 guard let token = fetched.feedbackTokens?.add ?? prior?.tokens?.add else {
                     throw YTMusicError.parseError(message: "Song library token is unavailable")
                 }
@@ -164,11 +160,13 @@ final class CurrentTrackLibrary {
             return LibraryState(inLibrary: player.currentTrackInLibrary, tokens: player.currentTrackFeedbackTokens)
         }
         let queued = player.playbackQueue.entries.first {
-            $0.song.videoId == song.videoId && ($0.song.isInLibrary != nil || $0.song.feedbackTokens != nil)
+            $0.song.videoId == song.videoId && ($0.song.libraryMembership != .unknown || $0.song.feedbackTokens != nil)
         }?.song
         let confirmed = self.confirmed[self.key(song.videoId)]
         return LibraryState(
-            inLibrary: queued?.isInLibrary ?? confirmed?.inLibrary ?? song.isInLibrary ?? false,
+            inLibrary: (queued?.libraryMembership ?? .unknown)
+                .resolved(or: confirmed.map { LibraryMembership($0.inLibrary) } ?? .unknown)
+                .resolved(or: song.libraryMembership).isSaved,
             tokens: queued?.feedbackTokens ?? confirmed?.tokens ?? song.feedbackTokens
         )
     }
@@ -191,11 +189,10 @@ final class CurrentTrackLibrary {
         player.currentTrack = track
         player.currentTrackLikeStatus = likeStatus ?? player.currentTrackLikeStatus
         if libraryIsCurrent {
-            self.applyLibraryState(videoId: videoId, inLibrary: fetched.isInLibrary ?? false, tokens: fetched.feedbackTokens)
+            self.applyLibraryState(videoId: videoId, inLibrary: fetched.libraryMembership.isSaved, tokens: fetched.feedbackTokens)
         }
-        if let type = fetched.musicVideoType {
-            player.updateVideoAvailability(hasVideo: type.hasVideoContent)
-        }
+        player.updateVideoAvailability(hasVideo: track.hasVideoContent)
+        self.applyVideoMetadata(from: fetched, videoId: videoId)
         if let owner = player.queueEntryIDOwningCurrentPlayback {
             player.playbackQueue.updateSong(id: owner) { song in
                 var merged = QueueSongMetadata.needsEnrichment(song)
@@ -205,12 +202,13 @@ final class CurrentTrackLibrary {
                     thumbnailURL: merged.thumbnailURL
                 )
                 merged.likeStatus = likeStatus ?? merged.likeStatus
-                merged.isInLibrary = player.currentTrackInLibrary
+                merged.libraryMembership = LibraryMembership(player.currentTrackInLibrary)
                 merged.feedbackTokens = player.currentTrackFeedbackTokens
                 return merged
             }
         }
-        player.session.save()
+        player.transport.syncVideoRecording()
+        player.session.saveSoon()
         return fetched
     }
 
@@ -245,7 +243,7 @@ private extension CurrentTrackLibrary {
     }
 
     func resolvedLikeStatus(_ fetched: LikeStatus?, videoId: String, ratingIsCurrent: Bool) -> LikeStatus? {
-        let fallback = self.manager.status(for: videoId) ?? self.webLikeEvidence.flatMap { $0.videoId == videoId ? $0.status : nil }
+        let fallback = self.manager.status(for: videoId)
         guard ratingIsCurrent, let fetched else { return fallback ?? self.player.currentTrack?.likeStatus }
         return self.manager.setStatus(fetched, for: videoId) ? fetched : fallback
     }
@@ -294,8 +292,19 @@ private extension CurrentTrackLibrary {
         let fetched = self.player.currentTrack?.videoId == videoId ? await self.fetchSongMetadata(videoId: videoId) : nil
         guard self.latestMutation[key]?.id == id else { return }
         self.latestMutation[key] = nil
-        if let fetched, fetched.isInLibrary == expected {
+        if let fetched, fetched.libraryMembership == LibraryMembership(expected) {
             self.applyLibraryState(videoId: videoId, inLibrary: expected, tokens: fetched.feedbackTokens)
+        }
+    }
+
+    func applyVideoMetadata(from fetched: Song, videoId: String) {
+        self.player.playbackQueue.mapSongs { song in
+            guard song.videoId == videoId else { return song }
+            var updated = song
+            updated.musicVideoType = fetched.musicVideoType ?? song.musicVideoType
+            updated.videoAvailability = fetched.videoAvailability.resolved(or: song.videoAvailability)
+            updated.videoCounterpartId = fetched.videoCounterpartId ?? song.videoCounterpartId
+            return updated
         }
     }
 
@@ -304,17 +313,17 @@ private extension CurrentTrackLibrary {
         if var track = player.currentTrack, track.videoId == videoId {
             player.currentTrackInLibrary = inLibrary
             player.currentTrackFeedbackTokens = tokens
-            track.isInLibrary = inLibrary
+            track.libraryMembership = LibraryMembership(inLibrary)
             track.feedbackTokens = tokens
             player.currentTrack = track
         }
         player.playbackQueue.mapSongs { song in
             guard song.videoId == videoId else { return song }
             var updated = song
-            updated.isInLibrary = inLibrary
+            updated.libraryMembership = LibraryMembership(inLibrary)
             updated.feedbackTokens = tokens
             return updated
         }
-        player.session.save()
+        player.session.saveSoon()
     }
 }

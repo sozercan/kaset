@@ -45,6 +45,19 @@ struct LoginPasskeySuppressionTests {
         #expect(credentialType == "undefined")
     }
 
+    @Test("The watch page hides WebAuthn when Google asks for a sign-in", .timeLimit(.minutes(1)))
+    func watchPageHidesWebAuthn() async throws {
+        let configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = .nonPersistent()
+        let webView = WKWebView(frame: .zero, configuration: configuration)
+        let player = YouTubePlayerService(playbackController: MockYouTubeWatchPlaybackController())
+        YouTubeWatchCoordinator(playerService: player, webKitManager: nil).installScripts(on: webView)
+        try await Self.loadBlankPage(in: webView)
+
+        let credentialType = try await webView.evaluateJavaScript("typeof PublicKeyCredential") as? String
+        #expect(credentialType == "undefined")
+    }
+
     @Test("Passkey credential requests are rejected by the suppression shim", .timeLimit(.minutes(1)))
     func passkeyRequestsAreRejected() async throws {
         let webView = Self.makeSuppressedWebView()
@@ -110,15 +123,15 @@ private final class NavigationWaiter: NSObject, WKNavigationDelegate {
         }
     }
 
-    func webView(_: WKWebView, didFinish _: WKNavigation!) {
+    func webView(_: WKWebView, didFinish _: WKNavigation?) {
         self.finish()
     }
 
-    func webView(_: WKWebView, didFail _: WKNavigation!, withError error: any Error) {
+    func webView(_: WKWebView, didFail _: WKNavigation?, withError error: any Error) {
         self.finish(throwing: error)
     }
 
-    func webView(_: WKWebView, didFailProvisionalNavigation _: WKNavigation!, withError error: any Error) {
+    func webView(_: WKWebView, didFailProvisionalNavigation _: WKNavigation?, withError error: any Error) {
         self.finish(throwing: error)
     }
 

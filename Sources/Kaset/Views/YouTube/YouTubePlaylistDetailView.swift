@@ -19,7 +19,7 @@ struct YouTubePlaylistDetailView: View {
                         if !meta.isEmpty {
                             Text(meta.joined(separator: " · "))
                                 .font(.callout)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(.artworkSecondary)
                         }
                     }
                     if detail.videos.isEmpty {
@@ -31,6 +31,9 @@ struct YouTubePlaylistDetailView: View {
                 .padding(.vertical, 20)
                 .detailScrollContentInset()
             }
+            .topFade(style: .themeOnly)
+            .deepColorText()
+            .deepColorPage(artwork: detail.colorArtwork)
         }
         .navigationTitle(Text(self.loader.value?.playlist.title ?? ""))
     }

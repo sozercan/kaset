@@ -97,7 +97,7 @@ struct YouTubePlayerServiceTests {
     @Test("Inline disappearance pops out while playing, stops while paused, and ignores other owners")
     func inlineDisappearance() {
         self.playLive("a")
-        self.sut.activeInlineVideoId = "a"
+        self.sut.activeInlineVideo = self.video("a")
         self.sut.inlineSurfaceWillDisappear(videoId: "other")
         #expect(self.sut.activeInlineVideoId == "a")
 
@@ -105,7 +105,7 @@ struct YouTubePlayerServiceTests {
         #expect(self.sut.surfaceLocation == .floating)
 
         self.sut.dockInline()
-        self.sut.activeInlineVideoId = "a"
+        self.sut.activeInlineVideo = self.video("a")
         self.popsOut.value = false
         self.sut.inlineSurfaceWillDisappear(videoId: "a")
         #expect(self.sut.currentVideo == nil)
@@ -116,7 +116,7 @@ struct YouTubePlayerServiceTests {
     @Test("A source switch pauses the docked video in place instead of popping out")
     func sourceSwitchPausesInPlace() {
         self.playLive("a")
-        self.sut.activeInlineVideoId = "a"
+        self.sut.activeInlineVideo = self.video("a")
         self.sut.prepareForSourceSwitch()
         self.sut.inlineSurfaceWillDisappear(videoId: "a")
 
@@ -302,18 +302,64 @@ struct YouTubePlayerServiceTests {
     }
 
     @Test("Storyboards are fetched once per video")
-    func storyboardOncePerVideo() async throws {
-        self.controller.storyboard = "spec"
+    func storyboardOncePerVideo() async {
+        self.controller.storyboard = "https://i.ytimg.com/sb/a/$N.jpg?sqp=T|48#27#100#10#10#0#default#SIGH"
         self.playLive("a")
-        self.sut.options.refreshStoryboardIfNeeded()
-        self.sut.options.refreshStoryboardIfNeeded()
-        try await waitUntil { self.sut.options.storyboardSpec == "spec" }
-        self.sut.options.refreshStoryboardIfNeeded()
+        #expect(await self.sut.options.storyboard(for: "a") != nil)
+        #expect(await self.sut.options.storyboard(for: "a") != nil)
         #expect(self.controller.storyboardRequests == ["a"])
+        self.playLive("b")
+        #expect(await self.sut.options.storyboard(for: "a") == nil)
+        #expect(await self.sut.options.storyboard(for: "b") != nil)
+        #expect(self.controller.storyboardRequests == ["a", "b"])
     }
 }
 
 extension YouTubePlayerServiceTests {
+    enum SkipInterruption: CaseIterable {
+        case pageChange, returnBeforeConfirmation, returnAfterConfirmation, sourceSwitch, musicStarted
+    }
+
+    @Test("Profile confirmation drops a pending skip after a page change or a switch to music", arguments: SkipInterruption.allCases)
+    func supersededSkip(interruption: SkipInterruption) async throws {
+        let harness = PlayerHarness()
+        defer { harness.tearDown() }
+        let arbiter = PlaybackArbiter(playerService: harness.player, youtubePlayerService: self.sut)
+        let gate = AsyncGate()
+        self.client.beforeWatchNextReturn = { _ in await gate.wait() }
+        self.client.watchNextData.related = [self.video("r")]
+        self.sut.play(video: self.video("a"), usesCookieFreeDataStore: true)
+        if interruption == .sourceSwitch || interruption == .musicStarted {
+            self.sut.pause()
+        }
+        if interruption == .musicStarted {
+            self.sut.popOutToWindow()
+        }
+        let skip = Task { await self.sut.handleRemoteSkipForward(issuedAtMilliseconds: YouTubeIntentClock.nowMilliseconds + 100) }
+        try #require(await eventually { self.client.getWatchNextCallCount == 1 })
+        switch interruption {
+        case .sourceSwitch: self.sut.prepareForSourceSwitch()
+        case .musicStarted: arbiter.musicDidStartPlaying()
+        case .pageChange: self.sut.playback.update(playbackSample("b"))
+        case .returnBeforeConfirmation, .returnAfterConfirmation:
+            if interruption == .returnAfterConfirmation {
+                self.sut.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: false, preservingIntent: true)
+            }
+            self.sut.playback.update(playbackSample("b"))
+            self.sut.playback.update(playbackSample("a"))
+        }
+        if interruption != .returnAfterConfirmation {
+            self.sut.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: false, preservingIntent: true)
+        }
+        await gate.open()
+        await skip.value
+
+        #expect(self.client.requestedWatchNextVideoIds == ["a"])
+        #expect(self.sut.currentVideo?.videoId == (interruption == .pageChange ? "b" : "a"))
+        #expect(self.sut.skipNavigationRequest == nil)
+        #expect(arbiter.routesMediaKeysToVideo == (interruption != .musicStarted))
+    }
+
     @Test("Starting or skipping to another video clears the previous video's ad state")
     func startingVideoClearsAdState() {
         self.playLive("a")

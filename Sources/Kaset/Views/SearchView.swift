@@ -17,7 +17,7 @@ struct SearchView: View {
             VStack(spacing: 0) {
                 SearchBar(viewModel: self.viewModel, isFocused: self.$isSearchFieldFocused)
                     .zIndex(1)
-                Divider()
+                ArtworkDivider()
                 self.content(navigate: navigate)
             }
         }
@@ -57,13 +57,13 @@ struct SearchView: View {
         VStack(spacing: 16) {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 48))
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.artworkTertiary)
             Text(title)
                 .font(.title3)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.artworkSecondary)
             Text(detail)
                 .font(.subheadline)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.artworkTertiary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -75,41 +75,24 @@ struct SearchView: View {
                     SearchResultRow(item: item, index: index, client: self.viewModel.client, navigate: navigate) {
                         self.open(item, navigate: navigate)
                     }
-                    Divider()
+                    ArtworkDivider()
                         .padding(.leading, 72)
                 }
                 if self.viewModel.hasMoreResults {
-                    self.loadMore
+                    LoadMoreFooter(
+                        isLoading: self.viewModel.loadingState == .loadingMore,
+                        title: "Load More",
+                        loadingTitle: "Loading more...",
+                        autoLoad: true,
+                        autoLoadTrigger: self.viewModel.results.items.count
+                    ) {
+                        await self.viewModel.loadMore()
+                    }
                 }
             }
             .padding(.vertical, 8)
         }
-    }
-
-    @ViewBuilder
-    private var loadMore: some View {
-        if self.viewModel.loadingState == .loadingMore {
-            HStack {
-                ProgressView().controlSize(.small)
-                Text("Loading more...", comment: "Shown while loading more search results")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 16)
-        } else {
-            Button {
-                Task { await self.viewModel.loadMore() }
-            } label: {
-                Text("Load More", comment: "Button to load more search results")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 16)
-            }
-            .buttonStyle(.plain)
-            .task { await self.viewModel.loadMore() }
-        }
+        .topFade(style: .themeOnly)
     }
 
     private func open(_ item: SearchResultItem, navigate: ContextMenuNavigate) {

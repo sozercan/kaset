@@ -38,7 +38,7 @@ final class LRCLibProvider: LyricsProvider {
         if let synced = best?.syncedLyrics.flatMap(LRCParser.parse) {
             return .synced(SyncedLyrics(lines: synced.lines, source: self.name))
         }
-        if let plain = best?.plainLyrics {
+        if let plain = best?.plainLyrics, !plain.isEmpty {
             return .plain(Lyrics(text: plain, source: "Source: \(self.name)"))
         }
         return .unavailable

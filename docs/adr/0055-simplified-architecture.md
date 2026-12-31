@@ -36,8 +36,9 @@ few repeated patterns rather than from features:
   under length limits.
 - Enforce these rules with SwiftLint: small function, closure, type, and file budgets, low
   cyclomatic complexity, no force unwrapping, no optional Booleans or collections, no lint
-  suppression, no untyped JSON, no unchecked concurrency, and no counter bumps. Existing violations
-  are recorded in `.swiftlint-baseline.json`, which may only shrink.
+  suppression, no untyped JSON, no unchecked concurrency, and no counter bumps. There is no
+  baseline; Apple-API boundaries whose signatures force a violation are exempted by path in
+  `.swiftlint.yml`.
 
 ## Consequences
 

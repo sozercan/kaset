@@ -13,12 +13,27 @@ final class YouTubePlayerService {
         case floating
     }
 
+    private struct PendingSkip {
+        let completion: CheckedContinuation<Void, Never>
+        let task: Task<Void, Never>
+    }
+
     private(set) var surfaceLocation = SurfaceLocation.none
     private(set) var popInRequest: YouTubeVideo?
     private(set) var skipNavigationRequest: YouTubeVideo?
     private(set) var upNext: [YouTubeVideo] = []
-    var activeInlineVideoId: String?
-    var watchRequest: YouTubeVideo?
+    var activeInlineVideo: YouTubeVideo?
+    var activeInlineVideoId: String? {
+        self.activeInlineVideo?.videoId
+    }
+
+    var watchRequest: WatchRequest?
+
+    struct WatchRequest: Equatable {
+        let video: YouTubeVideo
+        let startAt: Double?
+    }
+
     var windowFullscreenPhase = YouTubeVideoWindowFullscreenPhase.windowed
     let playback: YouTubeVideoPlayback
     let options: YouTubeVideoOptions
@@ -44,10 +59,11 @@ final class YouTubePlayerService {
     }
 
     @ObservationIgnored var playbackWillStart: (() -> Void)?
+    @ObservationIgnored weak var playbackSession: PlaybackSessionStore?
     @ObservationIgnored private var history: [YouTubeVideo] = []
-    @ObservationIgnored private var usesCookieFreeDataStore = false
+    @ObservationIgnored private(set) var usesCookieFreeDataStore = false
     @ObservationIgnored private var pauseInPlaceOnDisappear = false
-    @ObservationIgnored private var lookup: Task<Void, Never>?
+    @ObservationIgnored private var lookup: PendingSkip?
     @ObservationIgnored private let controller: any YouTubeWatchPlaybackControlling
     @ObservationIgnored private let shouldPopOutOnNavigateAway: @MainActor () -> Bool
     @ObservationIgnored private let logger = DiagnosticsLogger.player
@@ -64,8 +80,12 @@ final class YouTubePlayerService {
         self.playback = YouTubeVideoPlayback(controller: controller, options: self.options, loadingTimeout: playbackLoadingTimeout)
         self.shouldPopOutOnNavigateAway = shouldPopOutOnNavigateAway
         self.playback.willStart = { [weak self] in self?.playbackWillStart?() }
+        self.playback.onVideoChange = { [weak self] in self?.cancelLookup() }
         self.playback.prepare = { [weak self, weak webKitManager] in
             guard let self, let webKitManager else { return }
+            if self.playbackSession?.usesCookieFreeDataStore == true {
+                self.usesCookieFreeDataStore = true
+            }
             controller.prepare(webKitManager: webKitManager, playerService: self, usesCookieFreeDataStore: self.usesCookieFreeDataStore)
         }
     }
@@ -112,6 +132,7 @@ final class YouTubePlayerService {
 
     func play(video: YouTubeVideo, usesCookieFreeDataStore: Bool = false, startAt: Double? = nil) {
         self.beginIntent()
+        let usesCookieFreeDataStore = usesCookieFreeDataStore || self.playbackSession?.usesCookieFreeDataStore == true
         let startAt = startAt.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil }
         let reusesDocument = startAt == nil && self.currentVideo?.videoId == video.videoId
             && usesCookieFreeDataStore == self.usesCookieFreeDataStore
@@ -131,16 +152,17 @@ final class YouTubePlayerService {
         self.playback.start(video, at: startAt)
     }
 
-    func reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: Bool) {
+    func reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: Bool, preservingIntent: Bool = false) {
         self.usesCookieFreeDataStore = usesCookieFreeDataStore
         guard self.currentVideo != nil else { return }
-        self.reloadCurrentVideoForIdentitySwitch()
+        if !preservingIntent {
+            self.beginIntent()
+        }
+        self.playback.switchIdentity()
     }
 
     func reloadCurrentVideoForIdentitySwitch() {
-        self.beginIntent()
-        self.logger.info("Identity switch: re-pointing current video under new session identity")
-        self.playback.switchIdentity()
+        self.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: self.usesCookieFreeDataStore)
     }
 
     func playPause() {
@@ -163,7 +185,7 @@ final class YouTubePlayerService {
         self.logger.info("YouTubePlayer: stop")
         self.playback.clear()
         self.surfaceLocation = .none
-        self.activeInlineVideoId = nil
+        self.activeInlineVideo = nil
         self.popInRequest = nil
         self.skipNavigationRequest = nil
         self.upNext = []
@@ -174,7 +196,7 @@ final class YouTubePlayerService {
 
     func skipForward() async {
         self.beginIntent()
-        await self.startSkipForward()?.value
+        await self.performSkipForward()
     }
 
     func skipBackward() {
@@ -243,15 +265,20 @@ final class YouTubePlayerService {
 
     func prepareForSourceSwitch() {
         guard self.surfaceLocation == .inline, self.currentVideo != nil else { return }
-        if self.playback.intent.wantsPlayback {
-            self.pause()
-        }
+        self.pauseForMusic()
         self.pauseInPlaceOnDisappear = true
+    }
+
+    func pauseForMusic() {
+        self.beginIntent()
+        if self.isPlaying || self.playback.intent.wantsPlayback {
+            self.playback.pause()
+        }
     }
 
     func inlineSurfaceWillDisappear(videoId: String) {
         guard self.activeInlineVideoId == videoId else { return }
-        self.activeInlineVideoId = nil
+        self.activeInlineVideo = nil
         let pausesInPlace = self.pauseInPlaceOnDisappear
         self.pauseInPlaceOnDisappear = false
         guard self.currentVideo?.videoId == videoId, self.surfaceLocation == .inline, !pausesInPlace else { return }
@@ -286,7 +313,7 @@ extension YouTubePlayerService {
 
     func handleRemoteSkipForward(issuedAtMilliseconds: Double) async {
         guard self.admitRemote(issuedAtMilliseconds) else { return }
-        await self.startSkipForward()?.value
+        await self.performSkipForward()
     }
 
     func handleRemoteSkipBackward(issuedAtMilliseconds: Double) {
@@ -296,29 +323,39 @@ extension YouTubePlayerService {
 
     private func admitRemote(_ issuedAtMilliseconds: Double) -> Bool {
         guard self.playback.clock.admit(remoteAt: issuedAtMilliseconds) else { return false }
-        self.lookup?.cancel()
+        self.cancelLookup()
         return true
     }
 
-    private func beginIntent() {
+    func beginIntent() {
         self.playback.clock.beginLocal()
-        self.lookup?.cancel()
+        self.cancelLookup()
     }
 
-    private func startSkipForward() -> Task<Void, Never>? {
-        guard let current = self.currentVideo else { return nil }
+    private func cancelLookup() {
+        self.lookup?.task.cancel()
+        self.lookup?.completion.resume()
+        self.lookup = nil
+    }
+
+    private func performSkipForward() async {
+        guard let videoId = self.currentVideo?.videoId else { return }
         if let next = self.upNext.first {
             self.advance(to: next)
-            return nil
+            return
         }
-        guard let client = self.youtubeClient else { return nil }
-        let task = Task {
-            let next = try? await client.getWatchNext(videoId: current.videoId).related.first { !$0.isShort }
-            guard !Task.isCancelled, let next, self.currentVideo?.videoId == current.videoId else { return }
-            self.advance(to: next)
+        await withCheckedContinuation { completion in
+            let task = Task {
+                guard !Task.isCancelled else { return }
+                let next = try? await self.youtubeClient?.getWatchNext(videoId: videoId).related.first { !$0.isShort }
+                guard !Task.isCancelled else { return }
+                self.lookup = nil
+                defer { completion.resume() }
+                guard let next, self.currentVideo?.videoId == videoId else { return }
+                self.advance(to: next)
+            }
+            self.lookup = PendingSkip(completion: completion, task: task)
         }
-        self.lookup = task
-        return task
     }
 
     private func performSkipBackward() {

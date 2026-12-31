@@ -142,9 +142,7 @@ final class AuthCookieJar {
 
     func commitLogin() async -> String? {
         let cookies = await self.allCookies()
-        guard case .login = self.state, let data = AuthCookies.encodeArchive(cookies) else { return nil }
-        guard await self.archive.allowRestore(), await self.archive.save(data) else { return nil }
-        guard case .login = self.state else { return nil }
+        guard case .login = self.state, let data = AuthCookies.encodeArchive(cookies), await self.archive.allowRestore(), await self.archive.save(data), case .login = self.state else { return nil }
         self.state = .settled(.ready)
         return AuthCookies.sapisid(in: AuthCookies.decodeArchive(data))
     }
@@ -192,6 +190,12 @@ final class AuthCookieJar {
     private func restoreArchive(_ data: Data) async -> CookieRestoreResult {
         let archived = AuthCookies.validAuthCookies(AuthCookies.decodeArchive(data))
         guard AuthCookies.sapisid(in: archived) != nil else { return await self.quarantine() }
+        let current = await self.allCookies()
+        if AuthCookies.matchesLiveSession(current, archive: data),
+           AuthCookies.fingerprint(AuthCookies.validAuthCookies(current)) == AuthCookies.fingerprint(archived)
+        {
+            return .ready
+        }
         guard await self.deleteLoginSessionCookies() else { return .failed }
         self.logger.notice("Replacing live login cookies with \(archived.count) archived cookies")
         for cookie in archived {

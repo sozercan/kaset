@@ -12,15 +12,6 @@ enum FoundationModelsPromptVersion: Equatable {
             .legacy26_0To26_3
         }
     }
-
-    var logDescription: String {
-        switch self {
-        case .legacy26_0To26_3:
-            "26.0-26.3"
-        case .optimized26_4AndLater:
-            "26.4+"
-        }
-    }
 }
 
 @available(macOS 26.0, *)

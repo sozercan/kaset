@@ -3,6 +3,7 @@ import SwiftUI
 struct HistoryView: View {
     @State private var viewModel: HistoryViewModel
     @Environment(PlayerService.self) private var playerService
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(viewModel: HistoryViewModel) {
         self._viewModel = State(initialValue: viewModel)
@@ -44,12 +45,15 @@ struct HistoryView: View {
 
     private var refreshButton: some View {
         let isRefreshing = self.viewModel.isRefreshingHistory
+        let isSpinning = isRefreshing && !self.reduceMotion
+        let animation: Animation = isSpinning ? .linear(duration: 0.8).repeatForever(autoreverses: false) : .default
         return Button(action: self.refresh) {
             Image(systemName: "arrow.clockwise")
-                .rotationEffect(.degrees(isRefreshing ? 360 : 0))
-                .animation(isRefreshing ? .linear(duration: 0.8).repeatForever(autoreverses: false) : .default, value: isRefreshing)
+                .rotationEffect(.degrees(isSpinning ? 360 : 0))
+                .animation(self.reduceMotion ? nil : animation, value: isSpinning)
         }
         .help(String(localized: "Refresh"))
+        .accessibilityLabel(String(localized: "Refresh"))
         .disabled(isRefreshing)
     }
 
@@ -70,7 +74,7 @@ struct HistoryView: View {
                 let todayCount = self.viewModel.items.first?.items.count ?? 0
                 Text(String(localized: "\(todayCount) songs listened today"))
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.artworkSecondary)
             }
             Spacer()
         }
@@ -86,8 +90,8 @@ struct HistoryView: View {
                 if self.viewModel.hasMore || self.viewModel.loadingState == .loadingMore {
                     LoadMoreFooter(
                         isLoading: self.viewModel.loadingState == .loadingMore || self.viewModel.isRefreshingHistory,
-                        title: "Load More History",
-                        loadingTitle: "Loading more history...",
+                        title: "Load More",
+                        loadingTitle: "Loading more...",
                         autoLoad: true,
                         autoLoadTrigger: self.viewModel.items.count
                     ) {
@@ -97,6 +101,7 @@ struct HistoryView: View {
             }
             .padding(.vertical, 20)
         }
+        .topFade(style: .themeOnly)
         .accessibilityIdentifier(AccessibilityID.History.scrollView)
     }
 
@@ -119,7 +124,7 @@ struct HistoryView: View {
             self.row(song, queue: songs, index: index)
                 .id("\(section.id)-\(index)")
             if index < songs.count - 1 {
-                Divider().padding(.leading, 72)
+                ArtworkDivider().padding(.leading, 72)
             }
         }
     }
@@ -134,18 +139,18 @@ struct HistoryView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 6) {
                             Text(song.title).font(.system(size: 14)).lineLimit(1)
-                            if song.isExplicit == true {
+                            if song.isExplicit {
                                 ExplicitBadge()
                             }
                         }
-                        Text(song.artistsDisplay).foregroundStyle(.secondary).lineLimit(1)
+                        Text(song.artistsDisplay).foregroundStyle(.artworkSecondary).lineLimit(1)
                     }
                     Spacer()
-                    Text(song.durationDisplay).foregroundStyle(.secondary)
+                    Text(song.durationDisplay).foregroundStyle(.artworkSecondary)
                     LikeButton(song: song, isRowHovered: isHovered)
                     Image(systemName: "play.circle")
                         .font(.title2)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.artworkSecondary)
                 }
                 .font(.system(size: 12))
                 .padding(.horizontal, 24)

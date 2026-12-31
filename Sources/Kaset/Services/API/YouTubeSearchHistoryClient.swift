@@ -83,10 +83,7 @@ final class YouTubeSearchHistoryClient {
             ("ds", "yt"), ("hl", SettingsManager.shared.contentLanguage.apiLanguageCode), ("client", "youtube"),
             ("gs_ri", "youtube"), ("tok", token), ("q", ""), ("cp", "0"),
         ])
-        guard let queries = YouTubeSearchHistoryParser.queries(fromSuggestResponse: data) else {
-            throw YTMusicError.parseError(message: "Unexpected YouTube search history response")
-        }
-        return queries
+        return try YouTubeSearchHistoryParser.queries(fromSuggestResponse: data)
     }
 
     private func get(_ path: String, query: [(String, String)]) async throws -> Data {

@@ -25,6 +25,14 @@ struct DiscoveryTests {
         return directory
     }
 
+    @Test("Play report probes send account headers only to YouTube stats over HTTPS")
+    func playReportURLs() {
+        #expect(AudioProbe.acceptsReportURL(URL(string: "https://s.youtube.com/api/stats/playback")))
+        #expect(!AudioProbe.acceptsReportURL(URL(string: "http://s.youtube.com/api/stats/playback")))
+        #expect(!AudioProbe.acceptsReportURL(URL(string: "https://example.org/api/stats/playback")))
+        #expect(!AudioProbe.acceptsReportURL(nil))
+    }
+
     @Test("Mobile profiles keep version, device identity, and authentication headers consistent")
     func mobileProfiles() {
         let ios = MobileProfile(.ios, version: "9.07.1")
@@ -123,7 +131,7 @@ struct DiscoveryTests {
     }
 
     @Test("Request validation rejects mutations, forms, and coerced scalars")
-    func requestValidation() throws {
+    func requestValidation() {
         typealias Request = (String, [String: JSON])
         let mutations: [Request] = [
             ("feedback", ["videoId": "test-video"]), ("playlist/create", ["videoId": "test-video"]), ("get_answer", ["videoId": "test-video"]),

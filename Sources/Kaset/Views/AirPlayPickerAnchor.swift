@@ -4,12 +4,10 @@ import WebKit
 
 @MainActor
 final class AirPlayPickerAnchor {
-    fileprivate weak var view: NSView?
+    fileprivate(set) weak var view: NSView?
 
     var screenPoint: CGPoint? {
-        guard let view = self.view, let window = view.window else { return nil }
-        let center = CGPoint(x: view.bounds.midX, y: view.bounds.midY)
-        return window.convertPoint(toScreen: view.convert(center, to: nil))
+        self.view?.screenCenter
     }
 
     static func preparePicker(in webView: WKWebView, at screenPoint: CGPoint?) {
@@ -30,6 +28,14 @@ final class AirPlayPickerAnchor {
         ) {
             webView.mouseUp(with: event)
         }
+    }
+}
+
+extension NSView {
+    var screenCenter: CGPoint? {
+        guard let window = self.window else { return nil }
+        let center = CGPoint(x: self.bounds.midX, y: self.bounds.midY)
+        return window.convertPoint(toScreen: self.convert(center, to: nil))
     }
 }
 

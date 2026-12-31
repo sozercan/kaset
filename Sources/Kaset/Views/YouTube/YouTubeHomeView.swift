@@ -50,20 +50,18 @@ struct YouTubeHomeView: View {
             LazyVStack(alignment: .leading, spacing: 32) {
                 ForEach(self.viewModel.sections) { section in
                     self.sectionRail(section)
-                        .transition(.opacity)
                 }
 
                 if self.viewModel.hasMoreTopicRails || self.viewModel.isLoadingTopicRails {
                     LoadMoreFooter(
                         isLoading: self.viewModel.isLoadingTopicRails,
-                        title: "Load more topics",
-                        loadingTitle: "Loading topics...",
+                        title: "Load More",
+                        loadingTitle: "Loading more...",
                         autoLoad: true,
                         autoLoadTrigger: self.viewModel.sections.count
                     ) {
                         await self.viewModel.loadMoreTopicRails()
                     }
-                    .transition(.opacity)
                 }
 
                 if !self.viewModel.videos.isEmpty || self.viewModel.hasMoreVideos {
@@ -71,8 +69,8 @@ struct YouTubeHomeView: View {
                 }
             }
             .padding(.vertical, 20)
-            .animation(AppAnimation.smooth, value: self.viewModel.sections.map(\.id))
         }
+        .topFade(style: .themeOnly)
         .pullToRefresh {
             await self.viewModel.refresh()
         }

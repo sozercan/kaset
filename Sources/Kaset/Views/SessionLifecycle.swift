@@ -35,13 +35,7 @@ struct SessionLifecycle: ViewModifier {
                     self.model.sheet = .login
                 }
             }
-            .onChange(of: self.auth.loginCleanupRequired) { _, required in
-                if required {
-                    self.reloadPlayback(cookieFree: true)
-                }
-            }
             .onChange(of: self.accounts.currentAccountScopeID) { self.accountScopeChanged(from: $0, to: $1) }
-            .onChange(of: self.accounts.verifiedIdentitySequence) { self.identityVerified() }
             .onChange(of: self.settings.appExperience) { old, new in
                 if !old.includesMusic, new.includesMusic {
                     self.loadPersonalCollections(expectedScope: self.accounts.currentAccountScopeID)
@@ -50,7 +44,6 @@ struct SessionLifecycle: ViewModifier {
     }
 
     private func authStateChanged(from old: AuthService.State, to new: AuthService.State) {
-        self.accounts.authenticationIdentityDidChange()
         switch new {
         case .initializing:
             break
@@ -66,19 +59,13 @@ struct SessionLifecycle: ViewModifier {
     private func signedOut(from old: AuthService.State) {
         self.model.hasRenderedAuthenticatedContent = false
         let isReauth = self.auth.needsReauth
-        let crossedSignOut = old.isLoggedIn && !isReauth
-        if crossedSignOut {
-            self.player.session.clearPlaybackForSignOut()
-            self.services.youtubePlayer.stop()
-        }
-        let refreshesGuestContent = crossedSignOut || old.isInitializing || isReauth
+        let refreshesGuestContent = old.isLoggedIn || old.isInitializing || isReauth
         if refreshesGuestContent {
             self.resetContent(accountId: nil)
             self.services.podcasts.reset()
         }
         if !isReauth {
             self.model.normalizeGuestSelections()
-            self.accounts.clearAccounts()
         }
         if refreshesGuestContent {
             self.refreshGuestContent()
@@ -90,7 +77,6 @@ struct SessionLifecycle: ViewModifier {
         let refreshes = old == .loggingIn || old == .loggedOut
         if refreshes {
             self.resetContent(accountId: self.accounts.currentAccount?.id)
-            self.reloadPlayback(cookieFree: false)
         }
         if case .login = self.model.sheet {
             self.model.sheet = nil
@@ -112,13 +98,10 @@ struct SessionLifecycle: ViewModifier {
         self.services.podcasts.reset()
         if enabled {
             self.resetContent(accountId: nil)
-            self.player.session.clearPlaybackForGuestStartup()
-            self.services.youtubePlayer.stop()
             self.model.normalizeGuestSelections()
             self.refreshGuestContent()
         } else {
             self.resetContent(accountId: self.accounts.currentAccount?.id)
-            self.reloadPlayback(cookieFree: false)
             Task {
                 await self.accounts.fetchAccounts()
                 await self.refreshSignedInContent()
@@ -169,30 +152,11 @@ struct SessionLifecycle: ViewModifier {
         }
     }
 
-    private func identityVerified() {
-        guard let verifiedId = self.accounts.verifiedAccountId else { return }
-        if self.settings.appExperience.includesMusic {
-            self.player.session.reloadCurrentTrackForIdentitySwitch(invalidatesLikeSession: self.accounts.currentAccount?.id != verifiedId)
-        }
-        if self.settings.appExperience.includesVideo, self.services.youtubePlayer.currentVideo != nil {
-            self.services.youtubePlayer.reloadCurrentVideoForIdentitySwitch()
-        }
-    }
-
     private func resetContent(accountId: String?) {
         self.services.client.resetSessionStateForAccountSwitch()
         self.services.youtubeClient.resetSessionStateForAccountSwitch()
         self.model.rebuildPages(accountId: accountId)
         self.model.youtube.resetForAccountChange()
-    }
-
-    private func reloadPlayback(cookieFree: Bool) {
-        if self.settings.appExperience.includesMusic {
-            self.player.session.reloadCurrentTrackForAuthDataStoreChange(usesCookieFreeDataStore: cookieFree)
-        }
-        if self.settings.appExperience.includesVideo {
-            self.services.youtubePlayer.reloadCurrentVideoForAuthDataStoreChange(usesCookieFreeDataStore: cookieFree)
-        }
     }
 
     private func loadPersonalCollections(expectedScope: String?) {

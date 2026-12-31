@@ -23,7 +23,7 @@ struct FavoriteItemCard: View {
                 self.isHovering = hovering
             }
         }
-        .accessibilityLabel("\(self.item.title), \(self.item.typeLabel), \(self.item.subtitle ?? "")")
+        .accessibilityLabel(self.item.accessibilityDescription)
         .accessibilityHint(String(localized: "Drag to reorder"))
     }
 
@@ -105,7 +105,7 @@ struct FavoriteItemCard: View {
             if let subtitle = item.subtitle {
                 Text(subtitle)
                     .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.artworkSecondary)
                     .lineLimit(1)
                     .frame(width: Self.cardWidth, alignment: .leading)
             }

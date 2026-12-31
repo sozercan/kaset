@@ -17,10 +17,17 @@ final class MiniPlayerWindowController: NSObject, NSWindowDelegate {
         return controller
     }
 
-    func show(playerService: PlayerService, client: any YTMusicClientProtocol, syncedLyricsService: SyncedLyricsService, authService: AuthService) {
+    func show(
+        playerService: PlayerService,
+        youtubePlayerService: YouTubePlayerService,
+        client: any YTMusicClientProtocol,
+        syncedLyricsService: SyncedLyricsService,
+        authService: AuthService
+    ) {
         let content = AnyView(
             MiniPlayerWindow(client: client)
                 .environment(playerService)
+                .environment(youtubePlayerService)
                 .environment(WebKitManager.shared)
                 .environment(authService)
                 .environment(FavoritesManager.shared)
@@ -163,7 +170,7 @@ final class MiniPlayerWindowController: NSObject, NSWindowDelegate {
         containerView.addSubview(contentView)
         window.contentView = containerView
         window.isReleasedWhenClosed = false
-        window.title = "Mini Player"
+        window.title = String(localized: "Mini Player")
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
         window.isMovableByWindowBackground = true

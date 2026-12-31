@@ -15,11 +15,11 @@ struct PodcastEpisodeCard: View {
                     .multilineTextAlignment(.leading)
                 Text([self.episode.showTitle, self.episode.publishedDate].compactMap(\.self).joined(separator: " • "))
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.artworkSecondary)
                     .lineLimit(1)
                 if self.episode.playbackProgress > 0 {
                     ProgressView(value: self.episode.playbackProgress)
-                        .tint(self.episode.isPlayed ? .secondary : .accentColor)
+                        .tint(self.episode.isPlayed ? AnyShapeStyle(.secondary) : AnyShapeStyle(.artworkSystemAccent))
                 }
             }
             .frame(width: 200)

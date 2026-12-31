@@ -26,6 +26,7 @@ struct MiniPlayerWindow: View {
                     .allowsHitTesting(false)
             }
         }
+        .deepColorScope(.nowPlaying)
         .environment(\.usesLegacyMacOS15UI, self.settings.useLegacyMacOS15UI)
         .contentShape(.rect)
         .onHover { self.isHovering = $0 }
@@ -77,7 +78,7 @@ struct MiniPlayerWindow: View {
             HStack(spacing: 10) {
                 self.artwork(size: 42)
                     .overlay { WindowDragHandle() }
-                self.titles(titleWeight: .semibold, artistOpacity: 0.8)
+                self.titles(titleWeight: .semibold, artistOpacity: 0.8, titleRole: .primary, artistRole: .secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 self.trackActions
             }
@@ -100,13 +101,12 @@ struct MiniPlayerWindow: View {
                 .frame(height: 104)
                 .frame(maxHeight: .infinity, alignment: .top)
                 .allowsHitTesting(false)
-            LinearGradient(colors: [.clear, .black.opacity(0.40), .black.opacity(0.86)], startPoint: .top, endPoint: .bottom)
-                .frame(height: 170)
+            MiniPlayerArtworkShade()
                 .allowsHitTesting(false)
                 .opacity(self.isHovering ? 1 : 0)
             VStack(spacing: 8) {
                 HStack(spacing: 12) {
-                    self.titles(titleWeight: .bold, artistOpacity: 0.76)
+                    self.titles(titleWeight: .bold, artistOpacity: 0.76, titleRole: .onArtwork, artistRole: .onArtworkSecondary)
                     Spacer()
                     self.trackActions
                 }
@@ -170,18 +170,17 @@ struct MiniPlayerWindow: View {
         .accessibilityLabel(label)
     }
 
-    private func titles(titleWeight: Font.Weight, artistOpacity: Double) -> some View {
+    private func titles(titleWeight: Font.Weight, artistOpacity: Double, titleRole: ArtworkStyle.Role, artistRole: ArtworkStyle.Role) -> some View {
         let track = self.playerService.currentTrack
         let artist = track?.artistsDisplay ?? ""
         return VStack(alignment: .leading, spacing: 2) {
             Text(track?.title ?? String(localized: "Not Playing"))
                 .font(.system(size: 13, weight: titleWeight))
-                .foregroundStyle(.white.opacity(0.96))
+                .foregroundStyle(.artwork(titleRole, else: .white.opacity(0.96)))
                 .accessibilityIdentifier(AccessibilityID.MiniPlayer.trackTitle)
             Text(artist.isEmpty ? String(localized: "Kaset") : artist)
                 .font(.system(size: 10, weight: .medium))
-                .foregroundStyle(.white.opacity(0.78))
-                .opacity(artistOpacity)
+                .foregroundStyle(.artwork(artistRole, else: .white.opacity(0.78 * artistOpacity)))
                 .accessibilityIdentifier(AccessibilityID.MiniPlayer.trackArtist)
         }
         .lineLimit(1)
@@ -250,8 +249,24 @@ struct MiniPlayerWindow: View {
     }
 }
 
+private struct MiniPlayerArtworkShade: View {
+    @Environment(\.deepColorTheme) private var theme
+
+    var body: some View {
+        let isThemed = self.theme != nil
+        LinearGradient(
+            colors: [.clear, .black.opacity(isThemed ? 0.66 : 0.40), .black.opacity(isThemed ? 0.88 : 0.86)],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+        .frame(height: isThemed ? 210 : 170)
+    }
+}
+
 struct MiniPlayerSurface: View {
     let isExpanded: Bool
+
+    @Environment(\.deepColorTheme) private var theme
 
     static var shape: AnyShape {
         if #available(macOS 26.0, *) {
@@ -264,8 +279,8 @@ struct MiniPlayerSurface: View {
     var body: some View {
         let shape = Self.shape
         shape
-            .fill(.black.opacity(self.isExpanded ? 0.76 : 0.50))
-            .compatGlass(interactive: true, in: shape)
+            .fill(.black.opacity(self.theme == nil ? (self.isExpanded ? 0.76 : 0.50) : 0))
+            .compatGlass(interactive: true, in: shape, isEnabled: self.theme == nil)
             .overlay {
                 shape.stroke(.white.opacity(0.20), lineWidth: 1)
             }

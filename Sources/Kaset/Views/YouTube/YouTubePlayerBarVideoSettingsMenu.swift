@@ -34,7 +34,7 @@ struct YouTubePlayerBarVideoSettingsMenu: View {
             Image(systemName: "gearshape")
                 .font(.system(size: 16, weight: .regular))
                 .frame(width: 16, height: 16)
-                .foregroundStyle(.primary)
+                .foregroundStyle(.artworkPrimary)
         }
         .disabled(media.qualityLevels.isEmpty && media.audioTracks.count < 2)
     }

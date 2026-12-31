@@ -58,7 +58,7 @@ final class QueueMetadataEnricher {
                 try? await Task.sleep(for: .milliseconds(100))
             }
         }
-        self.player.session.save()
+        self.player.session.saveSoon()
         self.schedule(after: self.retryDelay)
     }
 }

@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+@testable import YouTubeAskCore
 
 @Suite("YouTubeAsk fixture and source safety")
 struct YouTubeAskFixtureSafetyTests {
@@ -29,7 +30,7 @@ struct YouTubeAskFixtureSafetyTests {
 
             let data = try Data(contentsOf: url)
             let text = try #require(String(data: data, encoding: .utf8))
-            let json = try JSONSerialization.jsonObject(with: data)
+            let json = try YouTubeAskTestFixture.value(from: data)
             let violations = Self.rawTextViolations(in: text)
                 + Self.jsonViolations(in: json, path: "$")
             for violation in violations {
@@ -43,9 +44,9 @@ struct YouTubeAskFixtureSafetyTests {
     @Test("Safety scanner rejects authorization material and realistic opaque values")
     func scannerRejectsUnsafeSyntheticExamples() {
         let syntheticOpaque = String(repeating: "Ab3_Cd4-Ef5.Gh6_", count: 4)
-        let sample: [String: Any] = [
+        let sample: YouTubeAskJSONValue = [
             "authorization": "Bearer REDACTED",
-            "continuation": syntheticOpaque,
+            "continuation": .string(syntheticOpaque),
             "contact": "placeholder@example.invalid",
         ]
 
@@ -125,11 +126,12 @@ struct YouTubeAskFixtureSafetyTests {
     }
 
     private static func jsonViolations(
-        in value: Any,
+        in value: YouTubeAskJSONValue,
         path: String
     ) -> [Violation] {
-        if let object = value as? [String: Any] {
-            return object.flatMap { key, nested -> [Violation] in
+        switch value {
+        case let .object(object):
+            object.flatMap { key, nested -> [Violation] in
                 let canonicalKey = Self.canonical(key)
                 let nestedPath = "\(path).\(key)"
                 var violations: [Violation] = []
@@ -137,7 +139,7 @@ struct YouTubeAskFixtureSafetyTests {
                     violations.append(Violation(rule: "sensitive-key", path: nestedPath))
                 }
                 if Self.opaqueValueKeys.contains(canonicalKey),
-                   let string = nested as? String,
+                   let string = nested.stringValue,
                    !Self.isSafePlaceholder(string)
                 {
                     violations.append(Violation(
@@ -148,14 +150,18 @@ struct YouTubeAskFixtureSafetyTests {
                 violations.append(contentsOf: Self.jsonViolations(in: nested, path: nestedPath))
                 return violations
             }
-        }
-        if let array = value as? [Any] {
-            return array.enumerated().flatMap { index, nested in
+        case let .array(array):
+            array.enumerated().flatMap { index, nested in
                 Self.jsonViolations(in: nested, path: "\(path)[\(index)]")
             }
+        case let .string(string):
+            Self.stringViolations(in: string, path: path)
+        default:
+            []
         }
-        guard let string = value as? String else { return [] }
+    }
 
+    private static func stringViolations(in string: String, path: String) -> [Violation] {
         var violations: [Violation] = []
         if string.range(
             of: #"(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b"#,

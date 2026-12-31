@@ -3,7 +3,6 @@ import SwiftUI
 struct LibraryView: View {
     @State private var viewModel: LibraryViewModel
     @Environment(PlayerService.self) private var playerService
-    @Environment(\.usesLegacyMacOS15UI) private var usesLegacyMacOS15UI
     @State private var networkMonitor = NetworkMonitor.shared
 
     @State private var navigationPath = NavigationPath()
@@ -21,37 +20,14 @@ struct LibraryView: View {
         NavigationStack(path: self.$navigationPath) {
             self.rootContent
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .deepColorText()
                 .localizedNavigationTitle("Library")
-                .swipeBackNavigationDestination(for: Playlist.self) { playlist in
-                    self.playlistDestination(playlist)
-                        .environment(\.libraryViewModel, self.viewModel)
-                }
-                .swipeBackNavigationDestination(for: Artist.self) { artist in
-                    ArtistDetailView(
-                        artist: artist,
-                        viewModel: ArtistDetailViewModel(
-                            artist: artist,
-                            client: self.viewModel.client,
-                            libraryViewModel: self.viewModel
-                        )
-                    )
-                }
-                .swipeBackNavigationDestination(for: TopSongsDestination.self) { destination in
-                    TopSongsView(
-                        viewModel: PagedViewModel(
-                            topSongs: destination,
-                            client: self.viewModel.client
-                        )
-                    )
-                }
-                .swipeBackNavigationDestination(for: PodcastShow.self) { show in
-                    PodcastShowView(show: show, client: self.viewModel.client)
-                }
+                .navigationDestinations(client: self.viewModel.client)
                 .playerBarMusicNavigation(path: self.$navigationPath)
         }
         .playerBarMusicNavigation(path: self.$navigationPath)
         .environment(\.libraryViewModel, self.viewModel)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        .playerBarSafeArea {
             PlayerBar()
                 .playerBarMusicNavigation(path: self.$navigationPath)
         }
@@ -95,16 +71,6 @@ struct LibraryView: View {
         }
     }
 
-    @ViewBuilder
-    private func playlistDestination(_ playlist: Playlist) -> some View {
-        let detailViewModel = PlaylistDetailViewModel(playlist: playlist, client: self.viewModel.client)
-        if !self.usesLegacyMacOS15UI, #available(macOS 26.0, *) {
-            PlaylistDetailView(playlist: playlist, viewModel: detailViewModel)
-        } else {
-            SimplePlaylistDetailView(playlist: playlist, viewModel: detailViewModel)
-        }
-    }
-
     private var contentView: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 20) {
@@ -115,6 +81,7 @@ struct LibraryView: View {
             .padding(.vertical, 20)
             .detailScrollContentInset()
         }
+        .topFade(style: .themeOnly)
     }
 
     private var filterChips: some View {
@@ -140,19 +107,21 @@ struct LibraryView: View {
                 .padding(.vertical, 8)
                 .background {
                     Capsule()
-                        .fill(isSelected ? Color.accentColor : Color.secondary.opacity(0.15))
+                        .fill(isSelected ? AnyShapeStyle(.artworkSystemAccent) : AnyShapeStyle(.artwork(.surface, else: .secondary.opacity(0.15))))
                 }
-                .foregroundStyle(isSelected ? .white : .primary)
+                .foregroundStyle(isSelected ? AnyShapeStyle(.artworkOnAccent) : AnyShapeStyle(.primary))
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     private var filteredItems: [LibraryItem] {
-        let uploads = self.viewModel.uploadedSongsPlaylist.map { [LibraryItem.uploadedSongs($0)] } ?? []
-        let playlists = self.viewModel.playlists.map(LibraryItem.playlist)
-        let albums = self.viewModel.albums.map(LibraryItem.album)
-        let artists = self.viewModel.artists.map(LibraryItem.artist)
-        let podcasts = self.viewModel.podcastShows.map(LibraryItem.podcast)
+        var uploads: [LibraryItem] { self.viewModel.uploadedSongsPlaylist.map { [.uploadedSongs($0)] } ?? [] }
+        var playlists: [LibraryItem] { self.viewModel.playlists.map(LibraryItem.playlist) }
+        var albums: [LibraryItem] { self.viewModel.albums.map(LibraryItem.album) }
+        var artists: [LibraryItem] { self.viewModel.artists.map(LibraryItem.artist) }
+        var podcasts: [LibraryItem] { self.viewModel.podcastShows.map(LibraryItem.podcast) }
+
         switch self.selectedFilter {
         case .all: return uploads + playlists + albums + artists + podcasts
         case .playlists: return playlists
@@ -170,13 +139,13 @@ struct LibraryView: View {
             VStack(spacing: 12) {
                 Image(systemName: self.selectedFilter.icon)
                     .font(.largeTitle)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.artworkSecondary)
                 Text(self.selectedFilter.emptyTitle)
                     .font(.headline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.artworkSecondary)
                 Text(self.selectedFilter.emptyMessage)
                     .font(.subheadline)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.artworkTertiary)
                     .multilineTextAlignment(.center)
             }
             .padding(.vertical, 40)
@@ -211,7 +180,8 @@ struct LibraryView: View {
                         .overlay {
                             Image(systemName: item.placeholderIcon)
                                 .font(.largeTitle)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(.artworkSecondary)
+                                .accessibilityHidden(true)
                         }
                 }
                 .frame(width: self.libraryItemSize, height: self.libraryItemSize)
@@ -224,7 +194,7 @@ struct LibraryView: View {
                 if let subtitle = item.subtitle {
                     Text(subtitle)
                         .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.artworkSecondary)
                         .lineLimit(1)
                         .frame(width: self.libraryItemSize, alignment: isArtist ? .center : .leading)
                 }

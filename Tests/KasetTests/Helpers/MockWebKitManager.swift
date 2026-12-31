@@ -10,6 +10,7 @@ final class MockWebKitManager: WebKitManagerProtocol {
     var clearAllDataResult = true
     var clearAllDataGate: (@Sendable () async -> Void)?
     var beginLoginResult = true
+    var beginLoginGate: (@Sendable () async -> Void)?
     var loginSessionValue: String? = "candidate-session"
     var readyLoginSessionGate: (@Sendable () async -> Void)?
     var commitLoginResult = true
@@ -44,6 +45,7 @@ final class MockWebKitManager: WebKitManagerProtocol {
 
     func beginLogin(clearingSession: Bool) async -> Bool {
         self.calls.append(clearingSession ? "beginLogin(clearing)" : "beginLogin")
+        await self.beginLoginGate?()
         return self.beginLoginResult
     }
 
@@ -64,7 +66,10 @@ final class MockWebKitManager: WebKitManagerProtocol {
         return self.cancelLoginResult
     }
 
-    func switchSessionIdentity(to _: URL, expectedBrandId: String?) async throws {
+    private(set) var confirmationAllowed: [Bool] = []
+
+    func switchSessionIdentity(to _: URL, expectedBrandId: String?, confirmation: PrimaryAccountConfirmation?) async throws {
+        self.confirmationAllowed.append(confirmation != nil)
         self.switchedBrandIds.append(expectedBrandId)
         await self.switchGate?()
         if !self.switchErrors.isEmpty, let error = self.switchErrors.removeFirst() {

@@ -43,7 +43,7 @@ struct YouTubeChaptersSection: View {
 
                 Image(systemName: self.isExpanded ? "chevron.down" : "chevron.right")
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.artworkSecondary)
                     .accessibilityHidden(true)
             }
         }
@@ -72,6 +72,8 @@ struct YouTubeChaptersSection: View {
                     .accessibilityLabel(
                         String(localized: "Jump to chapter: \(chapter.title)")
                     )
+                    .accessibilityValue(chapter.timeText ?? chapter.startTime.playbackClock)
+                    .accessibilityAddTraits(self.isActiveChapter(chapter) ? .isSelected : [])
                     .disabled(!self.canSeekToChapter(chapter))
                 }
             }

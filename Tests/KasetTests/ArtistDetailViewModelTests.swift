@@ -102,38 +102,7 @@ extension LibraryMutationSerialTests {
                 libraryViewModel: self.libraryViewModel
             )
 
-            let unknownArtist = Artist(
-                id: "UC-test-artist",
-                name: "Unknown Artist",
-                thumbnailURL: nil,
-                profileKind: .unknown
-            )
-            let artistDetail = ArtistDetail(
-                artist: unknownArtist,
-                description: nil,
-                songs: TestFixtures.makeSongs(count: 3),
-                orderedSections: [
-                    ArtistDetailSection(
-                        title: "Singles & EPs",
-                        content: .albums([TestFixtures.makeAlbum(id: "MPRE-single", title: "Single")])
-                    ),
-                    ArtistDetailSection(
-                        title: "Featured on",
-                        content: .playlists([TestFixtures.makePlaylist(id: "VL-featured", title: "Featured Playlist")])
-                    ),
-                    ArtistDetailSection(
-                        title: "Playlists on repeat",
-                        content: .playlists([TestFixtures.makePlaylist(id: "VL-preserved", title: "Preserved Playlist")])
-                    ),
-                    ArtistDetailSection(
-                        title: "Artists on repeat",
-                        content: .artists([TestFixtures.makeArtist(id: "UC-similar", name: "Similar Artist")])
-                    ),
-                ],
-                thumbnailURL: nil,
-                monthlyAudience: "2.59M"
-            )
-            self.mockClient.artistDetails["UC-test-artist"] = artistDetail
+            self.mockClient.artistDetails["UC-test-artist"] = Self.unknownArtistDetail()
 
             await viewModel.load()
 
@@ -289,6 +258,18 @@ extension LibraryMutationSerialTests {
             #expect(self.mockClient.getArtistSongsCalled == false)
         }
 
+        @Test("Refresh drops the cached full song list")
+        func refreshDropsAllSongs() async {
+            let artist = TestFixtures.makeArtist(id: "UC-test-artist")
+            self.mockClient.artistDetails["UC-test-artist"] = ArtistDetail(artist: artist, description: nil, songs: [], thumbnailURL: nil, songsBrowseId: "songs")
+            self.mockClient.artistSongs["songs"] = TestFixtures.makeSongs(count: 2)
+            await self.viewModel.load()
+            #expect(await self.viewModel.getAllSongs().count == 2)
+            self.mockClient.artistSongs["songs"] = TestFixtures.makeSongs(count: 3)
+            await self.viewModel.refresh()
+            #expect(await self.viewModel.getAllSongs().count == 3)
+        }
+
         @Test("getAllSongs fetches once from the songs browse ID and caches")
         func getAllSongsFetchesOnceAndCaches() async {
             await self.load(self.pagedSongsDetail())
@@ -297,5 +278,41 @@ extension LibraryMutationSerialTests {
             #expect(await self.viewModel.getAllSongs().count == 20)
             #expect(self.mockClient.getArtistSongsBrowseIds == ["artist-songs-browse-id"])
         }
+    }
+}
+
+extension LibraryMutationSerialTests.ArtistDetailViewModelTests {
+    private static func unknownArtistDetail() -> ArtistDetail {
+        let unknownArtist = Artist(
+            id: "UC-test-artist",
+            name: "Unknown Artist",
+            thumbnailURL: nil,
+            profileKind: .unknown
+        )
+        return ArtistDetail(
+            artist: unknownArtist,
+            description: nil,
+            songs: TestFixtures.makeSongs(count: 3),
+            orderedSections: [
+                ArtistDetailSection(
+                    title: "Singles & EPs",
+                    content: .albums([TestFixtures.makeAlbum(id: "MPRE-single", title: "Single")])
+                ),
+                ArtistDetailSection(
+                    title: "Featured on",
+                    content: .playlists([TestFixtures.makePlaylist(id: "VL-featured", title: "Featured Playlist")])
+                ),
+                ArtistDetailSection(
+                    title: "Playlists on repeat",
+                    content: .playlists([TestFixtures.makePlaylist(id: "VL-preserved", title: "Preserved Playlist")])
+                ),
+                ArtistDetailSection(
+                    title: "Artists on repeat",
+                    content: .artists([TestFixtures.makeArtist(id: "UC-similar", name: "Similar Artist")])
+                ),
+            ],
+            thumbnailURL: nil,
+            monthlyAudience: "2.59M"
+        )
     }
 }

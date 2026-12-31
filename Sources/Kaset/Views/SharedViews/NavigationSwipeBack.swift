@@ -191,6 +191,8 @@ private struct NavigationSwipeIndicator: View {
     private static let diameter: CGFloat = 40
     private static let travel: CGFloat = 56
 
+    @Environment(\.deepColorTheme) private var theme
+
     private var isArmed: Bool {
         self.progress >= 1
     }
@@ -198,9 +200,9 @@ private struct NavigationSwipeIndicator: View {
     var body: some View {
         Image(systemName: "chevron.backward")
             .font(.system(size: 16, weight: .semibold))
-            .foregroundStyle(self.isArmed ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+            .foregroundStyle(self.isArmed ? AnyShapeStyle(.artworkOnAccent) : AnyShapeStyle(.primary))
             .frame(width: Self.diameter, height: Self.diameter)
-            .compatGlass(tint: self.isArmed ? .accentColor : nil, in: .circle)
+            .compatGlass(tint: self.isArmed ? self.theme?.accent.color ?? .accentColor : nil, in: .circle)
             .scaleEffect(self.isArmed ? 1.08 : 0.9)
             .opacity(min(1, 0.25 + self.progress))
             .offset(x: -Self.diameter + self.progress * Self.travel)
@@ -303,7 +305,7 @@ final class NavigationSwipeMonitor {
 
     private func handleThreeFingerSwipe(_ event: NSEvent) -> Bool {
         let followsTrackedSwipe = self.lastTrackedBack.map { ContinuousClock.now - $0 < .seconds(1) } ?? false
-        guard event.deltaX < 0, !self.tracker.isTracking, !followsTrackedSwipe, let target = self.target(for: event, needsBack: true)
+        guard event.deltaX < 0, !self.tracker.isTracking, !followsTrackedSwipe, let target = self.target(for: event)
         else { return false }
         target.action?.goBack()
         return true
@@ -321,7 +323,7 @@ final class NavigationSwipeMonitor {
         else { return false }
         if phase == .began {
             (self.swallowsMomentum, self.contentSawGesture) = (false, false)
-            self.activeTarget = self.target(for: event, needsBack: true)
+            self.activeTarget = self.target(for: event)
         }
         guard let target = self.activeTarget else { return false }
         let sign: CGFloat = event.isDirectionInvertedFromDevice ? 1 : -1
@@ -347,10 +349,10 @@ final class NavigationSwipeMonitor {
         return true
     }
 
-    private func target(for event: NSEvent, needsBack: Bool) -> NavigationSwipeTargetView? {
+    private func target(for event: NSEvent) -> NavigationSwipeTargetView? {
         self.targets
             .compactMap(\.view)
-            .filter { $0.contains(event) && (!needsBack || $0.canGoBack) }
+            .filter { $0.contains(event) && $0.canGoBack }
             .min { $0.bounds.width * $0.bounds.height < $1.bounds.width * $1.bounds.height }
     }
 

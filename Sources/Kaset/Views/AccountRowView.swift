@@ -49,7 +49,6 @@ struct AccountRowView: View {
             self.isHovering = hovering
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(self.accessibilityLabel)
         .accessibilityAddTraits(self.isSelected ? [.isButton, .isSelected] : .isButton)
         .accessibilityHint("Double-tap to switch to this account")
     }
@@ -106,77 +105,30 @@ struct AccountRowView: View {
             Color.clear
         }
     }
+}
 
-    private var accessibilityLabel: String {
-        var label = self.account.name
+#Preview("Accounts") {
+    @Previewable @State var selectedID = "primary"
+    let accounts = [
+        UserAccount(
+            id: "primary",
+            name: "John Doe",
+            handle: "@johndoe",
+            brandId: nil,
+            thumbnailURL: URL(string: "https://example.com/avatar.jpg"),
+            isSelected: true
+        ),
+        UserAccount(id: "brand123", name: "Music Channel", handle: "@musicchannel", brandId: "brand123", thumbnailURL: nil, isSelected: false),
+        UserAccount(id: "nohandle", name: "No Handle User", handle: nil, brandId: nil, thumbnailURL: nil, isSelected: false),
+    ]
 
-        if let handle = account.handle {
-            label += ", \(handle)"
+    VStack(spacing: 4) {
+        ForEach(accounts) { account in
+            AccountRowView(account: account, isSelected: account.id == selectedID) {
+                selectedID = account.id
+            }
         }
-
-        label += ", \(self.account.typeLabel) account"
-
-        if self.isSelected {
-            label += ", currently selected"
-        }
-
-        return label
     }
-}
-
-#Preview("Primary Account - Selected") {
-    let account = UserAccount(
-        id: "primary",
-        name: "John Doe",
-        handle: "@johndoe",
-        brandId: nil,
-        thumbnailURL: URL(string: "https://example.com/avatar.jpg"),
-        isSelected: true
-    )
-
-    AccountRowView(
-        account: account,
-        isSelected: true,
-        onSelect: {}
-    )
-    .frame(width: 280)
-    .padding()
-}
-
-#Preview("Brand Account - Not Selected") {
-    let account = UserAccount(
-        id: "brand123",
-        name: "Music Channel",
-        handle: "@musicchannel",
-        brandId: "brand123",
-        thumbnailURL: nil,
-        isSelected: false
-    )
-
-    AccountRowView(
-        account: account,
-        isSelected: false,
-        onSelect: {}
-    )
-    .frame(width: 280)
-    .padding()
-}
-
-#Preview("Account Without Handle") {
-    let account = UserAccount(
-        id: "nohandle",
-        name: "No Handle User",
-        handle: nil,
-        brandId: nil,
-        thumbnailURL: nil,
-        isSelected: false
-    )
-
-    AccountRowView(
-        account: account,
-        isSelected: false,
-        onSelect: {}
-    )
     .frame(width: 280)
     .padding()
 }

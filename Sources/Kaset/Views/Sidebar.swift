@@ -7,41 +7,35 @@ struct Sidebar: View {
     @Environment(SidebarPinnedItemsManager.self) private var pinnedItems
     @Environment(PodcastsAvailabilityService.self) private var podcastsAvailability
     @State private var isCreatingPlaylist = false
-    @State private var isHoveringPlaylistsHeader = false
 
     var body: some View {
         List {
-            Section {
-                self.rows([.search, .home])
-            }
-            Section(String(localized: "Discover")) {
+            SidebarProfileView()
+            self.rows([.search, .home])
+            CollapsibleSidebarSection(section: .discover) {
                 self.rows([.explore, .charts, .moodsAndGenres, .newReleases])
                 if self.podcastsAvailability.availability != .unavailable {
                     self.rows([.podcasts])
                 }
             }
             if self.authService.hasPersonalAccount {
-                Section(String(localized: "Collection")) {
+                CollapsibleSidebarSection(section: .collection) {
                     self.rows([.library, .likedMusic, .history])
                 }
-                Section {
+                CollapsibleSidebarSection(section: .playlists) {
                     ForEach(self.pinnedItems.items) { item in
                         self.row(item.title, item.systemImage, route: .pinned(item))
                             .contextMenu { self.pinnedMenu(item) }
                     }
                     .onMove { self.pinnedItems.move(from: $0, to: $1) }
-                } header: {
-                    self.playlistsHeader
+                } accessory: {
+                    self.createPlaylistButton
                 }
             }
         }
         .listStyle(.sidebar)
-        .compatTranslucentSidebar()
         .accessibilityIdentifier(AccessibilityID.Sidebar.container)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            SidebarFooterView()
-        }
-        .navigationSplitViewColumnWidth(min: 200, ideal: 220, max: 300)
+        .sidebarSurface()
     }
 
     private func rows(_ items: [NavigationItem]) -> some View {
@@ -72,28 +66,19 @@ struct Sidebar: View {
         }
     }
 
-    private var playlistsHeader: some View {
-        HStack {
-            Text(String(localized: "Playlists"))
-            Spacer()
-            if self.isCreatingPlaylist {
-                ProgressView()
-                    .controlSize(.small)
-                    .padding(.trailing, 8)
-            } else {
-                Button(String(localized: "Create Playlist"), systemImage: "plus", action: self.createPlaylist)
-                    .labelStyle(.iconOnly)
-                    .buttonStyle(.plain)
-                    .foregroundStyle(.secondary)
-                    .opacity(self.isHoveringPlaylistsHeader ? 1 : 0)
-                    .padding(.trailing, 8)
-                    .help(String(localized: "Create Playlist"))
+    @ViewBuilder
+    private var createPlaylistButton: some View {
+        if self.isCreatingPlaylist {
+            ProgressView()
+                .controlSize(.mini)
+                .frame(width: 26, height: 24)
+        } else {
+            Button(action: self.createPlaylist) {
+                SidebarHeaderIcon(systemImage: "plus")
             }
-        }
-        .onHover { hovering in
-            withAnimation(AppAnimation.quick) {
-                self.isHoveringPlaylistsHeader = hovering
-            }
+            .buttonStyle(SidebarPressStyle())
+            .accessibilityLabel(String(localized: "Create Playlist"))
+            .help(String(localized: "Create Playlist"))
         }
     }
 

@@ -146,15 +146,17 @@ captures constraints not evident from the individual call sites.
   surface forwards scroll to the native parent; unextracted documents keep their
   normal scrolling. Keep caption siblings visible even when the page controls
   are suppressed, and let native controls own the cursor.
-- The ambient backdrop never samples protected playback frames. Use artwork
-  as the fallback, with storyboard samples only for the matching video in
-  live mode. Bound the timeline to 8 Hz and use a static thumbnail glow in
-  Reduce Motion or Low Power Mode. Accept only HTTPS `ytimg.com` and its
+- Color Match never samples protected playback frames. In Live mode, use
+  playback progress to select the current storyboard cell for the matching
+  inline video. Fetch the bounded set of sheets independently of playback
+  position and select cells from memory. A seek or cache eviction must never
+  trigger a position-specific request. Use static artwork with Reduce Motion,
+  Reduce Transparency, or Low Power Mode. Accept only HTTPS `ytimg.com` and its
   subdomains for storyboard URLs supplied by the page. Cap the grid, frames and
   sheets, crop full-size sheets using their actual dimensions, and skip padding
   cells on the final sheet. Pixel work stays off the main actor and a superseded
-  load cannot publish its colors to a new selection. Numbered stills are a
-  fallback, not a contract about exact sample times or crops.
+  load cannot publish its colors to a new selection. Numbered stills provide an
+  approximate fallback before reverting to the thumbnail.
 
 ### Tracked follow-ups
 

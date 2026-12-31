@@ -4,6 +4,7 @@ import AppKit
 @MainActor
 final class MockYouTubeWatchPlaybackController: YouTubeWatchPlaybackControlling {
     private(set) var log: [String] = []
+    private(set) var cookieFreeStores: [Bool] = []
     private(set) var loads: [(videoId: String, resumeAt: Double?)] = []
     private(set) var volumes: [Double] = []
     private(set) var playbackRates: [Double] = []
@@ -22,7 +23,8 @@ final class MockYouTubeWatchPlaybackController: YouTubeWatchPlaybackControlling 
         self.log.removeAll()
     }
 
-    func prepare(webKitManager _: WebKitManager, playerService _: YouTubePlayerService, usesCookieFreeDataStore _: Bool) {
+    func prepare(webKitManager _: WebKitManager, playerService _: YouTubePlayerService, usesCookieFreeDataStore: Bool) {
+        self.cookieFreeStores.append(usesCookieFreeDataStore)
         self.log.append("prepare")
     }
 

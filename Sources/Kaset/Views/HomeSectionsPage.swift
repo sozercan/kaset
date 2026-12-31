@@ -107,6 +107,7 @@ struct HomeSectionsPage: View {
             }
             .padding(.vertical, 20)
         }
+        .topFade(style: .themeOnly)
         .accessibilityIdentifier(self.kind.scrollViewIdentifier)
     }
 

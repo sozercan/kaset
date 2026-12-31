@@ -25,7 +25,7 @@ struct YouTubePlayerBarCaptionsMenu: View {
             Image(systemName: isActive ? "captions.bubble.fill" : "captions.bubble")
                 .font(.system(size: 16, weight: .regular))
                 .frame(width: 16, height: 16)
-                .foregroundStyle(isActive ? PackageResourceLookup.brandAccent : .primary)
+                .foregroundStyle(isActive ? .artworkAccent : .artwork(.primary, else: .primary))
         }
         .disabled(self.youtubePlayer.currentVideo == nil)
     }

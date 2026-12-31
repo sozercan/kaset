@@ -18,8 +18,8 @@ struct HeaderArtistLinkLabel: View {
 
     private var foregroundStyle: AnyShapeStyle {
         if self.usesAccent {
-            return AnyShapeStyle(PackageResourceLookup.brandAccent.opacity(self.isHovering ? 0.75 : 1))
+            return AnyShapeStyle(.artworkAccent.opacity(self.isHovering ? 0.75 : 1))
         }
-        return self.isHovering ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary)
+        return self.isHovering ? AnyShapeStyle(.artworkPrimary) : AnyShapeStyle(.artworkSecondary)
     }
 }

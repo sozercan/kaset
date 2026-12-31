@@ -4,7 +4,7 @@ struct PodcastShowView: View {
     private enum Phase {
         case loading
         case loaded(PodcastShowDetail)
-        case failed
+        case failed(LoadingError)
     }
 
     let show: PodcastShow
@@ -35,12 +35,14 @@ struct PodcastShowView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 self.header
-                Divider()
+                ArtworkDivider()
                 self.episodesSection
             }
             .padding(.vertical, 24)
             .detailScrollContentInset()
+            .deepColorText()
         }
+        .topFade(style: .themeOnly)
         .accentBackground(from: self.show.thumbnailURL)
         .navigationTitle(self.show.title)
         .navigationDestination(isPresented: self.$showAllEpisodes) {
@@ -51,7 +53,7 @@ struct PodcastShowView: View {
                 ))
                 .environment(\.playerBarNavigationAction, self.playerBarNavigationAction)
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        .playerBarSafeArea {
             PlayerBar()
         }
         .task {
@@ -86,10 +88,10 @@ struct PodcastShowView: View {
                     .font(.title)
                     .fontWeight(.bold)
                 if let author = self.show.author {
-                    Text(author).font(.title3).foregroundStyle(.secondary)
+                    Text(author).font(.title3).foregroundStyle(.artworkSecondary)
                 }
                 if let description = self.show.description {
-                    Text(description).foregroundStyle(.secondary).lineLimit(4)
+                    Text(description).foregroundStyle(.artworkSecondary).lineLimit(4)
                 }
                 Spacer()
                 self.buttons
@@ -123,6 +125,7 @@ struct PodcastShowView: View {
                 }
                 .buttonStyle(.bordered)
                 .disabled(self.isSubscribing)
+                .accessibilityLabel(self.isSubscribed ? String(localized: "In Library") : String(localized: "Add to Library"))
             }
         }
     }
@@ -141,13 +144,15 @@ struct PodcastShowView: View {
                         Text(String(localized: "Show All")).font(.subheadline).fontWeight(.medium)
                     }
                     .buttonStyle(.plain)
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(.artworkSystemAccent)
                 }
             }
             if case .loading = self.phase {
                 ProgressView()
                     .frame(maxWidth: .infinity, alignment: .center)
                     .padding()
+            } else if case let .failed(error) = self.phase {
+                ErrorView(error: error) { Task { await self.load() } }
             } else {
                 LazyVStack(alignment: .leading, spacing: 12) {
                     PodcastEpisodeList(episodes: self.episodes, limit: 5)
@@ -162,9 +167,11 @@ struct PodcastShowView: View {
             let detail = try await self.client.getPodcastShow(browseId: self.show.id)
             self.isSubscribed = detail.isSubscribed
             self.phase = .loaded(detail)
+        } catch is CancellationError {
+            return
         } catch {
             DiagnosticsLogger.api.error("Failed to load podcast show: \(error.localizedDescription)")
-            self.phase = .failed
+            self.phase = .failed(LoadingError(from: error))
         }
     }
 

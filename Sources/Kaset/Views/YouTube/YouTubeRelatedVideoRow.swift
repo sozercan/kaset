@@ -11,21 +11,21 @@ struct YouTubeRelatedVideoRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(self.video.title)
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(.artworkPrimary)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
 
                 if let channelName = self.video.channelName {
                     Text(channelName)
                         .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.artworkSecondary)
                         .lineLimit(1)
                 }
 
                 if let viewCountText = self.video.viewCountText {
                     Text(viewCountText)
                         .font(.system(size: 11))
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.artworkTertiary)
                         .lineLimit(1)
                 }
             }

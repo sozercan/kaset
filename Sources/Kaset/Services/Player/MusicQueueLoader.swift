@@ -18,6 +18,7 @@ final class MusicQueueLoader {
     private(set) var isApplyingSmartShuffle = false
     @ObservationIgnored var mix: Mix?
     @ObservationIgnored private(set) var isQueueLoading = false
+    @ObservationIgnored private var pendingAdvance: (source: UUID, intent: MusicPlaybackIntent)?
     @ObservationIgnored private unowned let player: PlayerService
     @ObservationIgnored private var mixTask: Task<Bool, Never>?
     @ObservationIgnored private var smartTask: Task<Void, Never>?
@@ -33,7 +34,20 @@ final class MusicQueueLoader {
         self.mixTask = nil
         self.mix = nil
         self.isQueueLoading = false
+        self.cancelPendingAdvance()
         self.resetSmartShuffle()
+    }
+
+    func cancelPendingAdvance() {
+        self.pendingAdvance = nil
+    }
+
+    func endQueue(continuingWhenSongsArrive continues: Bool) {
+        let source = self.player.queueEntryIDOwningCurrentPlayback
+        let hadEnded = self.player.state == .ended
+        self.player.transport.markEnded()
+        guard continues || !hadEnded else { return }
+        self.pendingAdvance = continues && self.isQueueLoading ? source.map { ($0, self.player.currentMusicPlaybackIntent) } : nil
     }
 
     func resetSmartShuffle() {
@@ -83,19 +97,22 @@ final class MusicQueueLoader {
         if case let .shuffled(original) = self.player.playbackQueue.order {
             self.player.playbackQueue.order = .shuffled(original: original + entries)
         }
+        self.player.nativeAudio?.prepareNext()
         if !self.isQueueLoading {
-            self.player.session.save()
+            self.player.session.saveSoon()
         }
+        self.continueEndedQueue()
     }
 
-    func endQueueLoading(_ token: UUID) async {
+    func endQueueLoading(_ token: UUID, reshuffling: Bool = true) async {
         guard self.isCurrentQueueLoad(token), self.isQueueLoading else { return }
         self.isQueueLoading = false
+        self.cancelPendingAdvance()
         self.resetSmartShuffle()
         let owner = self.player.queueEntryIDOwningCurrentPlayback
         self.player.queueEditor.commit(recordingUndo: false) { queue in
             queue = queue.strippingSuggestions(keeping: owner)
-            if self.player.shuffleEnabled {
+            if reshuffling, self.player.shuffleEnabled {
                 queue.shuffle(rememberingOrder: false)
             }
         }
@@ -218,6 +235,7 @@ final class MusicQueueLoader {
     func fillSmartWindow() async {
         let player = self.player
         guard player.shuffleMode == .smart, player.ytMusicClient != nil, !self.isQueueLoading,
+              !player.playbackQueue.excludesSuggestions,
               player.smartShuffleConfig().isEnabled
         else { return }
         if let smartTask {
@@ -236,6 +254,16 @@ final class MusicQueueLoader {
 }
 
 private extension MusicQueueLoader {
+    func continueEndedQueue() {
+        guard let pending = self.pendingAdvance else { return }
+        self.cancelPendingAdvance()
+        guard self.player.state == .ended, !self.player.binding.wantsPlayback,
+              self.player.acceptsMusicPlaybackIntent(pending.intent), self.player.playingEntryID == pending.source,
+              let next = self.player.playbackQueue.entry(after: pending.source, wrapping: false)
+        else { return }
+        self.player.transport.adopt(next, .resume(at: 0))
+    }
+
     func beginContext(_ queue: PlaybackQueue) {
         self.player.queueEditor.recordUndo()
         self.player.transport.clearBackStack()
@@ -252,8 +280,8 @@ private extension MusicQueueLoader {
     }
 
     func applyMixContinuation(_ result: RadioQueueResult, from mix: Mix) -> Bool {
-        let existing = Set(self.player.queue.map(\.videoId))
-        let entries = result.songs.filter { !existing.contains($0.videoId) }.map { QueueEntry(song: $0) }
+        var seen = Set(self.player.queue.map(\.videoId))
+        let entries = result.songs.filter { seen.insert($0.videoId).inserted }.map { QueueEntry(song: $0) }
         self.mix = result.continuationToken.map { Mix(token: $0, requiresAuth: mix.requiresAuth) }
         self.player.queueEditor.commit(recordingUndo: false) { $0.append(entries) }
         return !entries.isEmpty
@@ -288,7 +316,7 @@ private extension MusicQueueLoader {
             guard self.isSmartFillActive else { break }
             self.insertSuggestions(candidates, after: seed, burst: max(1, config.burst))
         }
-        self.player.session.save()
+        self.player.session.saveSoon()
     }
 
     func nextSmartSeed(config: SmartShuffle.Config, failedSeeds: Set<String>) -> QueueEntry? {

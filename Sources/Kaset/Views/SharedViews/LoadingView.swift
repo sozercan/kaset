@@ -13,7 +13,7 @@ struct LoadingView: View {
                 .controlSize(.regular)
                 .frame(width: 20, height: 20)
             Text(self.message)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.artworkSecondary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }

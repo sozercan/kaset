@@ -1,22 +1,6 @@
 import FoundationModels
 import SwiftUI
 
-@MainActor
-enum LyricsPollLease {
-    private static var holders = 0
-
-    static func acquire() {
-        self.holders += 1
-    }
-
-    static func release() {
-        self.holders = max(0, self.holders - 1)
-        if self.holders == 0 {
-            SingletonPlayerWebView.shared.stopLyricsPoll()
-        }
-    }
-}
-
 @available(macOS 26.0, *)
 struct LyricsView: View {
     @Environment(PlayerService.self) private var playerService
@@ -55,25 +39,25 @@ struct LyricsView: View {
             }
         }
         .onChange(of: self.syncedLyricsService.currentLyrics) { _, newLyrics in
-            self.updateLyricsPolling(for: newLyrics)
+            self.updateLyricsTimeline(for: newLyrics)
         }
         .onDisappear {
-            LyricsPollLease.release()
+            self.playerService.lyricsTimeline.releaseLease()
         }
         .onAppear {
-            LyricsPollLease.acquire()
-            self.updateLyricsPolling(for: self.syncedLyricsService.currentLyrics)
+            self.playerService.lyricsTimeline.acquireLease()
+            self.updateLyricsTimeline(for: self.syncedLyricsService.currentLyrics)
         }
         .accessibilityIdentifier(AccessibilityID.Lyrics.panel)
     }
 
-    private func updateLyricsPolling(for result: LyricResult) {
+    private func updateLyricsTimeline(for result: LyricResult) {
         if case let .synced(synced) = result {
             self.playerService.currentLyricsLineIndex = nil
             self.playerService.currentLyricsDisplayTimeMs = nil
-            SingletonPlayerWebView.shared.startLyricsPoll(lineRanges: synced.bridgeLineRanges)
+            self.playerService.lyricsTimeline.start(lineRanges: synced.lineRanges)
         } else {
-            SingletonPlayerWebView.shared.stopLyricsPoll()
+            self.playerService.lyricsTimeline.stop()
             self.playerService.currentLyricsLineIndex = nil
             self.playerService.currentLyricsDisplayTimeMs = nil
         }
@@ -137,7 +121,7 @@ struct LyricsView: View {
                 .frame(width: 20, height: 20)
             Text("Loading lyrics...", comment: "Lyrics panel loading state")
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.artworkSecondary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -176,7 +160,7 @@ struct LyricsView: View {
                 Text(lyrics.text)
                     .font(.system(size: self.showsPanel ? 15 : 20, weight: self.showsPanel ? .medium : .semibold))
                     .lineSpacing(self.showsPanel ? 8 : 12)
-                    .foregroundStyle(self.showsPanel ? .primary : .secondary)
+                    .foregroundStyle(self.showsPanel ? .artworkPrimary : .artworkSecondary)
                     .multilineTextAlignment(self.showsPanel ? .leading : .center)
                     .frame(maxWidth: .infinity, alignment: self.showsPanel ? .leading : .center)
                     .textSelection(.enabled)
@@ -189,7 +173,7 @@ struct LyricsView: View {
 
                     Text(source)
                         .font(.caption)
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.artworkTertiary)
                         .padding(.horizontal, 16)
                         .padding(.vertical, 12)
                 }
@@ -222,15 +206,15 @@ struct LyricsView: View {
         VStack(spacing: 12) {
             Image(systemName: "music.note")
                 .font(.system(size: 40))
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.artworkTertiary)
 
             Text(String(localized: "No Lyrics Available"))
                 .font(.headline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.artworkSecondary)
 
             Text("There aren't any lyrics available for this song.", comment: "Lyrics unavailable message")
                 .font(.subheadline)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.artworkTertiary)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 24)
         }
@@ -241,15 +225,15 @@ struct LyricsView: View {
         VStack(spacing: 12) {
             Image(systemName: "play.circle")
                 .font(.system(size: 40))
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.artworkTertiary)
 
             Text(String(localized: "No Song Playing"))
                 .font(.headline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.artworkSecondary)
 
             Text("Play a song to view its lyrics here.", comment: "No song playing lyrics message")
                 .font(.subheadline)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.artworkTertiary)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 24)
         }

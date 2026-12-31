@@ -5,7 +5,6 @@ import WebKit
 final class SingletonPlayerWebView: NSObject, MusicWebPlaying {
     enum DisplayMode {
         case hidden
-        case miniPlayer
         case video
     }
 
@@ -13,6 +12,7 @@ final class SingletonPlayerWebView: NSObject, MusicWebPlaying {
     static let bridgeName = "singletonPlayer"
 
     var routerFallbackDelay: Duration = .seconds(15)
+    var loadRequest: (WKWebView, URLRequest) -> Void = { $0.load($1) }
     private(set) var webView: WKWebView?
     private(set) var displayMode: DisplayMode = .hidden
     private weak var webKitManager: WebKitManager?
@@ -22,7 +22,6 @@ final class SingletonPlayerWebView: NSObject, MusicWebPlaying {
     private var activeLoad: MusicWebLoad?
     private var isDocumentLive = false
     private var isNavigating = false
-    private var lyricsRanges: String?
     private var useNextPrev = SettingsManager.shared.mediaControlStyle == .nextPreviousTrack
     private var audioQuality = SettingsManager.shared.playbackAudioQuality
     private var fallbackTask: Task<Void, Never>?
@@ -33,22 +32,23 @@ final class SingletonPlayerWebView: NSObject, MusicWebPlaying {
     }
 
     private var preferences: MusicPageScript.Preferences {
-        .init(volume: self.player?.volume ?? 1, useNextPrev: self.useNextPrev, audioQuality: self.audioQuality)
+        .init(volume: self.player?.localVolume ?? 1, useNextPrev: self.useNextPrev, audioQuality: self.audioQuality)
     }
 
-    func getWebView(
-        webKitManager: WebKitManager,
-        playerService: PlayerService,
-        usesCookieFreeDataStore: Bool = false
-    ) -> WKWebView {
-        self.player = playerService
+    func bind(player: PlayerService, webKitManager: WebKitManager) {
+        self.player = player
+        self.webKitManager = webKitManager
+    }
+
+    private func getWebView() -> WKWebView? {
+        guard let player, let webKitManager else { return nil }
+        let usesCookieFreeDataStore = player.session.usesCookieFreeDataStore
         if let webView, self.usesCookieFreeDataStore == usesCookieFreeDataStore {
             return webView
         }
         let previousContainer = self.container
         let previousMode = self.displayMode
         self.tearDown()
-        self.webKitManager = webKitManager
         self.usesCookieFreeDataStore = usesCookieFreeDataStore
         let configuration = webKitManager.createWebViewConfiguration(
             websiteDataStore: usesCookieFreeDataStore ? .nonPersistent() : nil
@@ -66,21 +66,20 @@ final class SingletonPlayerWebView: NSObject, MusicWebPlaying {
             self.ensureInHierarchy(container: previousContainer)
             self.updateDisplayMode(previousMode)
         }
-        if case let .loading(load) = playerService.binding {
-            self.load(load)
-        } else if playerService.binding == .idle, !UITestConfig.isRunningUnitTests {
+        if player.binding == .idle, !UITestConfig.isRunningUnitTests {
             self.navigate(webView, to: nil)
         }
         return webView
     }
 
     func ensureInHierarchy(container: NSView) {
-        guard let webView else { return }
+        guard let webView = self.getWebView() else { return }
         self.container = container
         self.webKitManager?.extensionHostWebViewDidBecomeActive(webView)
-        guard webView.superview !== container else { return }
-        webView.removeFromSuperview()
-        container.addSubview(webView)
+        if webView.superview !== container {
+            webView.removeFromSuperview()
+            container.addSubview(webView)
+        }
         webView.translatesAutoresizingMaskIntoConstraints = true
         webView.frame = container.bounds
         webView.autoresizingMask = [.width, .height]
@@ -96,6 +95,7 @@ final class SingletonPlayerWebView: NSObject, MusicWebPlaying {
         self.displayMode = .hidden
         guard let webView else { return }
         webView.evaluateJavaScript(MusicPageScript.tearDown, completionHandler: nil)
+        webView.pauseAllMediaPlayback(completionHandler: nil)
         webView.navigationDelegate = nil
         webView.loadHTMLString("", baseURL: nil)
         webView.configuration.userContentController.removeScriptMessageHandler(forName: Self.bridgeName)
@@ -106,22 +106,14 @@ final class SingletonPlayerWebView: NSObject, MusicWebPlaying {
     }
 
     func rebuildForAuthDataStoreChange(usesCookieFreeDataStore: Bool) {
-        guard self.usesCookieFreeDataStore != usesCookieFreeDataStore else { return }
-        guard let webKitManager, let player, self.webView != nil else {
-            self.usesCookieFreeDataStore = usesCookieFreeDataStore
-            return
-        }
-        let container = self.container
-        _ = self.getWebView(webKitManager: webKitManager, playerService: player, usesCookieFreeDataStore: usesCookieFreeDataStore)
-        if let container {
-            self.ensureInHierarchy(container: container)
-        }
+        guard self.webView != nil, self.usesCookieFreeDataStore != usesCookieFreeDataStore else { return }
+        _ = self.getWebView()
     }
 
     func load(_ load: MusicWebLoad) {
+        guard let webView = self.getWebView() else { return }
         self.activeLoad = load
         self.fallbackTask?.cancel()
-        guard let webView else { return }
         guard self.isDocumentLive, Self.isMusicURL(webView.url) else {
             self.navigate(webView, to: load)
             return
@@ -168,7 +160,7 @@ final class SingletonPlayerWebView: NSObject, MusicWebPlaying {
         self.installUserScripts(on: webView)
         self.isDocumentLive = false
         self.isNavigating = true
-        webView.load(URLRequest(url: load.map { Self.watchURL(videoId: $0.videoId) } ?? Self.homeURL))
+        self.loadRequest(webView, URLRequest(url: load.map { Self.watchURL(videoId: $0.videoId) } ?? Self.homeURL))
     }
 
     private func scheduleRouterFallback(for load: MusicWebLoad) {
@@ -206,7 +198,6 @@ final class SingletonPlayerWebView: NSObject, MusicWebPlaying {
         self.isNavigating = WebPlaybackDocumentGeneration.isTrustedIntermediaryURL(webView.url)
         self.isDocumentLive = Self.isMusicURL(webView.url)
         self.webKitManager?.extensionHostWebViewDidFinishNavigation(webView)
-        self.applyLyricsPoll()
         if self.displayMode == .video {
             self.evaluate(MusicVideoModeScript.enable)
         }
@@ -236,17 +227,6 @@ final class SingletonPlayerWebView: NSObject, MusicWebPlaying {
 }
 
 extension SingletonPlayerWebView {
-    func startLyricsPoll(lineRanges: [[String: Int]]) {
-        let ranges = JSON.array(lineRanges.map { range in .object(range.mapValues { .number(Double($0)) }) })
-        self.lyricsRanges = MusicPageScript.literal(ranges)
-        self.applyLyricsPoll()
-    }
-
-    func stopLyricsPoll() {
-        self.lyricsRanges = nil
-        self.applyLyricsPoll()
-    }
-
     func setMediaControlStyle(useNextPrev: Bool) {
         self.useNextPrev = useNextPrev
         self.applyPreferences()
@@ -269,9 +249,6 @@ extension SingletonPlayerWebView {
         switch mode {
         case .hidden:
             webView.frame = CGRect(x: 0, y: 0, width: 1, height: 1)
-            self.evaluate(MusicVideoModeScript.disable)
-        case .miniPlayer:
-            webView.frame = CGRect(x: 0, y: 0, width: 160, height: 90)
             self.evaluate(MusicVideoModeScript.disable)
         case .video:
             self.displayTask = Task { [weak self] in
@@ -304,10 +281,6 @@ extension SingletonPlayerWebView {
         self.installUserScripts(on: webView)
         self.evaluate(MusicPageScript.preferences(self.preferences))
     }
-
-    private func applyLyricsPoll() {
-        self.evaluate(self.lyricsRanges.map { "window.__kaset?.startLyrics(\($0));" } ?? "window.__kaset?.stopLyrics();")
-    }
 }
 
 extension SingletonPlayerWebView: WKNavigationDelegate {
@@ -336,7 +309,7 @@ extension SingletonPlayerWebView: WKNavigationDelegate {
     }
 
     func webView(_: WKWebView, didCommit _: WKNavigation?) {
-        self.player?.isAirPlayConnected = false
+        self.player?.webAirPlayChanged(isConnected: false)
     }
 
     func webView(_ webView: WKWebView, didFinish _: WKNavigation?) {

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct YouTubeCommentRow: View {
     let comment: YouTubeComment
+    let videoDuration: TimeInterval?
     let isLiked: Bool
     let isDisliked: Bool
     let isReplying: Bool
@@ -16,27 +17,27 @@ struct YouTubeCommentRow: View {
             self.authorLink {
                 YouTubeCommentAvatar(url: self.comment.authorAvatarURL, size: 28, iconSize: 11)
             }
+            .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     self.authorLink {
                         Text(self.comment.author)
                             .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(.primary)
+                            .foregroundStyle(.artworkPrimary)
                             .lineLimit(1)
                     }
 
                     if let publishedText = self.comment.publishedText {
                         Text(publishedText)
                             .font(.system(size: 11))
-                            .foregroundStyle(.tertiary)
+                            .foregroundStyle(.artworkTertiary)
                     }
                 }
 
-                Text(self.comment.text)
+                YouTubeCommentText(text: self.comment.text, videoDuration: self.videoDuration)
                     .font(.system(size: 12))
-                    .foregroundStyle(.primary)
-                    .textSelection(.enabled)
+                    .foregroundStyle(.artworkPrimary)
 
                 HStack(spacing: 14) {
                     self.likeButton
@@ -61,22 +62,25 @@ struct YouTubeCommentRow: View {
                         .font(.system(size: 11))
                 }
             }
-            .foregroundStyle(self.isLiked ? AnyShapeStyle(.red) : AnyShapeStyle(.tertiary))
+            .foregroundStyle(self.isLiked ? AnyShapeStyle(.red) : AnyShapeStyle(.artworkTertiary))
         }
         .buttonStyle(.plain)
         .disabled(!self.allowsActions || self.comment.actions.like == nil)
         .accessibilityLabel(String(localized: "Like comment"))
+        .accessibilityValue(self.comment.likeCountText ?? "")
+        .accessibilityAddTraits(self.isLiked ? .isSelected : [])
     }
 
     private var dislikeButton: some View {
         Button(action: self.onDislike) {
             Image(systemName: self.isDisliked ? "hand.thumbsdown.fill" : "hand.thumbsdown")
                 .font(.system(size: 11))
-                .foregroundStyle(self.isDisliked ? AnyShapeStyle(.red) : AnyShapeStyle(.tertiary))
+                .foregroundStyle(self.isDisliked ? AnyShapeStyle(.red) : AnyShapeStyle(.artworkTertiary))
         }
         .buttonStyle(.plain)
         .disabled(!self.allowsActions || self.comment.actions.dislike == nil)
         .accessibilityLabel(String(localized: "Dislike comment"))
+        .accessibilityAddTraits(self.isDisliked ? .isSelected : [])
     }
 
     private func replyButton(action: @escaping () -> Void) -> some View {
@@ -87,7 +91,7 @@ struct YouTubeCommentRow: View {
                 Text("Reply", comment: "Button under a comment that opens a field to reply to it")
                     .font(.system(size: 11, weight: .semibold))
             }
-            .foregroundStyle(self.isReplying ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.tertiary))
+            .foregroundStyle(self.isReplying ? AnyShapeStyle(.artworkSystemAccent) : AnyShapeStyle(.artworkTertiary))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

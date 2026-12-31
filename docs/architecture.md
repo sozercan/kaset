@@ -185,15 +185,14 @@ Response parsing is extracted into specialized modules:
 | Parser | Purpose |
 |--------|---------|
 | `ParsingHelpers.swift` | Shared utilities (thumbnails, artists, duration) |
-| `ResponseTreeSearch.swift` | Recursive search helpers for nested YouTube Music response trees |
+| `InnerTubeJSON.swift` | Recursive search helpers for nested YouTube Music response trees |
 | `HomeResponseParser.swift` | Home/Explore page sections |
 | `SearchResponseParser.swift` | Search results |
 | `LibraryContentParser.swift` | Library browse content, including playlists, saved albums, followed artists, podcast shows, and uploaded-song virtual tile parsing |
-| `PlaylistEditability.swift` | Playlist ownership/delete affordance detection |
-| `PlaylistParser.swift` | Playlist details, queue tracks, pagination, add-to-playlist menu options, and create-playlist IDs |
+| `PlaylistParser.swift` | Playlist details, queue tracks, pagination, and ownership/delete affordance detection |
+| `PlaylistMenuParser.swift` | Add-to-playlist menu options and create-playlist IDs |
 | `ArtistParser.swift` | Artist details (songs, albums, subscription status) |
-| `RadioQueueParser.swift` | Radio queue from "next" endpoint |
-| `SongMetadataParser.swift` | Full song metadata with feedback tokens |
+| `SongMetadataParser.swift` | Full song metadata with feedback tokens, and the radio queue from the "next" endpoint |
 | `LyricsParser.swift` | Lyrics extraction |
 | `YouTube/` | Regular YouTube feed, search, watch-next, comments, channel, playlist, guide, and renderer parsers |
 
@@ -231,7 +230,7 @@ and delegates behavior to one collaborator per responsibility:
 | `MusicQueueLoader` | Mix continuations, radio, Smart Shuffle window |
 | `QueueMetadataEnricher` | Background metadata for queued songs |
 | `CurrentTrackLibrary` | Like/dislike and library membership, serialized per song |
-| `PlaybackSessionStore` | Saves and restores the queue and position |
+| `PlaybackSessionStore` | Saves and restores the queue and position; routine saves encode off the main thread, while quit, sign-out, and account changes save immediately |
 | `PlayerPresentation` | Mini player, full-screen, lyrics, and queue panels |
 
 Every async path checks `MusicPlaybackIntent` or the queue context by identity
@@ -373,7 +372,8 @@ Manages user-curated Favorites section on Home view:
 Posts local notifications when the current track changes:
 
 - Observes `PlayerService.currentTrack` for changes
-- Posts silent alerts with track title and artist
+- Posts silent alerts with track title, artist, and cover artwork
+- Loads artwork through `ImageCache` via `NotificationArtworkProvider`, and posts without it if loading fails, takes longer than two seconds, or macOS rejects the attachment
 - Respects user preference via `SettingsManager.showNowPlayingNotifications`
 - Requests notification authorization on init
 
@@ -529,8 +529,8 @@ Provides AppleScript support for external automation via NSScriptCommand subclas
 - Logging via `DiagnosticsLogger.scripting`
 
 **Related Files**:
-- `Sources/Kaset/Kaset.sdef` — AppleScript dictionary definition
-- `Sources/Kaset/Info.plist` — `NSAppleScriptEnabled` and `OSAScriptingDefinition` keys
+- `Sources/Kaset/Resources/Kaset.sdef` — AppleScript dictionary definition
+- `Info.plist` — `NSAppleScriptEnabled` and `OSAScriptingDefinition` keys
 
 **Usage**:
 ```applescript
@@ -801,7 +801,11 @@ Extracts dominant colors from album art for dynamic theming:
 
 - Uses `CIAreaAverage` filter for color extraction
 - Caches extracted colors to avoid repeated processing
-- Used by `AccentBackground` for gradient overlays
+- Used by `AccentBackground` for gradient overlays when Deep Color Match is off
+
+### Deep Color Match
+
+An opt-in setting (Settings → General → Appearance → Color Match) that colors YouTube Music and YouTube from artwork. Each source has its own `DeepColorService` for the current track or video and open page. `DeepColorScope` puts the resulting `DeepColorTheme` in the environment, and `DeepColorMeshView` draws all three background styles with Metal. Static and Animated use artwork. Live updates only the mesh from the current YouTube storyboard cell and keeps artwork for music. Use the `artwork…` shape styles in both sources so they follow the theme. See [ADR-0059](adr/0059-deep-color-match.md). `ProgressiveBlur` handles the blurred window edges, see [ADR-0060](adr/0060-progressive-blur.md).
 
 ### AnimationConfiguration
 
@@ -1282,10 +1286,12 @@ Clean, minimal sidebar with only functional navigation:
 - Only show items that have implemented functionality
 - Remove placeholder items (Artists, Albums, Songs, Liked Songs, etc.)
 - Use standard SwiftUI `List` with `.listStyle(.sidebar)` as the column root
-- Apply `compatTranslucentSidebar()`: on macOS 26 it hides the list's opaque
+- Apply `sidebarSurface()`, which calls `compatTranslucentSidebar()`: on macOS 26 it hides the list's opaque
   background so the floating Liquid Glass shows through and detail content
   slides under it; on legacy macOS 15 it falls back to an `.ultraThinMaterial`
   frosted panel (ADR-0021)
+- Build rows with `KasetSidebarRow` and sections with `CollapsibleSidebarSection`,
+  which keep the list semantics and share the style between both sources (ADR-0061)
 
 ### Persistent UI Elements
 

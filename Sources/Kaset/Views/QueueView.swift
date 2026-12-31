@@ -10,7 +10,7 @@ struct QueueView: View {
                     Text(String(localized: "Up Next"))
                         .font(.headline)
                     Spacer()
-                    if self.playerService.queue.count > 1 {
+                    if self.playerService.queueEntries.count > 1 {
                         Button(String(localized: "Clear")) { self.playerService.clearQueue() }
                             .font(.subheadline)
                             .foregroundStyle(.red)
@@ -22,7 +22,7 @@ struct QueueView: View {
                     } label: {
                         Label(String(localized: "Edit"), systemImage: "square.and.pencil")
                             .font(.system(size: 12))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.artworkSecondary)
                     }
                     .buttonStyle(.plain)
                     .help(String(localized: "Open queue in side panel"))

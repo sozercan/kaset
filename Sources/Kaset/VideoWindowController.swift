@@ -36,7 +36,7 @@ final class VideoWindowController {
             contentView: NSHostingView(rootView: contentView),
             contentSize: NSSize(width: 480, height: 270),
             styleMask: [.titled, .closable, .resizable, .fullSizeContentView],
-            title: "Video",
+            title: String(localized: "Video"),
             identifier: AccessibilityID.VideoWindow.container
         )
         window.level = .normal

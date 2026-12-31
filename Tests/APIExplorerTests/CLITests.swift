@@ -19,7 +19,14 @@ struct CLITests {
         #expect(try self.command("continuation", "mock-token") == .continuation(token: "mock-token", endpoint: "browse"))
         #expect(try self.command("continuation", "mock-token", "next") == .continuation(token: "mock-token", endpoint: "next"))
         #expect(try self.command("discover", "help") == .discoverHelp)
+        #expect(try self.command("audio-probe", "test") == .audioProbe(videoID: "test", source: .guest))
+        #expect(try self.command("audio-probe-account", "test") == .audioProbe(videoID: "test", source: .account))
+        #expect(try self.command("play-report-probe", "test") == .playReportProbe(videoID: "test", send: false))
+        #expect(try self.command("play-report-send", "test", "--confirm-history-write") == .playReportProbe(videoID: "test", send: true))
         #expect(try self.command("signin-probe", "brand", "2") == .signinProbe(brand: "brand", authUser: 2, next: nil))
+        #expect(try self.command("browse", "--help") == .help)
+        #expect(try self.command("browse", "x", "-h") == .help)
+        #expect(try self.command("--", "browse", "--help") == .browse(id: "--help", params: nil))
         #expect(try self.command("--", "browse", "-private") == .browse(id: "-private", params: nil))
         #expect(try self.command("ask-video-parity", "test-video") == .askParity(videoID: "test-video", extraArguments: false))
         #expect(try self.command("ask-video-parity", "test-video", "--follow-up") == .askParity(videoID: "test-video", extraArguments: true))
@@ -31,9 +38,18 @@ struct CLITests {
     func rejectsInvalidInvocations() {
         let cases: [([String], String)] = [
             (["browse"], "Usage: browse <browseId> [params]"),
+            (["audio-probe-account", "test", "--guest"], "requires a signed-in Music session"),
+            (["play-report-probe", "test", "--guest"], "requires a signed-in Music session"),
+            (["play-report-probe", "test", "--youtube"], "requires a signed-in Music session"),
+            (["play-report-send", "test"], "--confirm-history-write is required"),
+            (["play-report-probe", "test", "--confirm-history-write"], "--confirm-history-write is required"),
             (["continuation", "mock-token", "get_panel"], "continuation endpoint must be browse, search, or next"),
             (["continuation", "mock-token", "/youtubei/v1/streaming_panel"], "continuation endpoint must be browse, search, or next"),
             (["unknown"], "Unknown command: unknown"),
+            (["browse", "x", "--gest"], "Unknown option"),
+            (["search-audit", "ambient", "mix"], "Usage: search-audit <query>"),
+            (["signin-probe", "brand", "one"], "authuserIndex must be a nonnegative integer"),
+            (["signin-probe", "brand", "--", "-1"], "authuserIndex must be a nonnegative integer"),
             (["browse", "x", "--brand", "-x"], "--brand requires an account ID"),
             (["browse", "x", "--limit", "5"], "--follow and --limit are supported only by discover"),
             (["discover", "browse", "--limit", "501"], "--limit requires an integer between 1 and 500"),
@@ -59,6 +75,17 @@ struct CLITests {
         }
         #expect(throws: Never.self) { try CLI.parse(["ask-video-live-test", "v", "--confirm-live-ai", "--follow-up", "--fresh-chats", "3"]) }
         #expect(throws: Never.self) { try CLI.parse(["ask-video-free-text-test", "v", "--confirm-live-ai", "--prompt-file", "-"]) }
+    }
+
+    @Test("Only successful statuses count as success", arguments: [(200, true), (299, true), (404, false), (500, false), (302, false)])
+    func httpStatus(status: Int, succeeded: Bool) {
+        #expect(HTTP.isSuccess(status) == succeeded)
+        #expect(HTTP.icon(status) == (succeeded ? "✅" : "❌"))
+    }
+
+    @Test("Analyzing a missing file reports failure")
+    func analyzeMissingFile() {
+        #expect(!Commands.analyzeFile("/nonexistent/\(UUID().uuidString).json"))
     }
 
     @Test("Client versions accept only numeric dot-separated components", arguments: [

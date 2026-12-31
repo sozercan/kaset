@@ -102,7 +102,7 @@ struct PlaylistDetailViewModelTests {
         #expect(viewModel.hasMore)
         #expect(self.client.getPlaylistContinuationCallCount == 0)
 
-        viewModel.loadMoreIfNeeded(appearingAt: 0)
+        viewModel.loadMoreIfNeeded(appearingAt: 0, of: viewModel.playlistDetail?.tracks.count ?? 0)
         await viewModel.loadMore()
         #expect(viewModel.playlistDetail?.tracks.map(\.videoId) == ["a", "b"])
 
@@ -159,6 +159,61 @@ struct PlaylistDetailViewModelTests {
         #expect(!viewModel.isRemovingTrack)
         #expect(viewModel.playlistDetail?.tracks.count == (shouldFail ? 2 : 1))
         #expect(self.client.removeSongFromPlaylistCalls.map(\.setVideoId) == ["s1"])
+    }
+
+    @Test("Playlist controls follow playability even when only the last song can play", arguments: [0, 1, 20000])
+    @available(macOS 26.0, *)
+    func headerAvailability(unavailableCount: Int) {
+        let playlist = TestFixtures.makePlaylist()
+        let view = PlaylistDetailView(playlist: playlist, viewModel: PlaylistDetailViewModel(playlist: playlist, client: self.client))
+        var unavailable = self.song("unavailable")
+        unavailable.isPlayable = false
+        let tracks = Array(repeating: unavailable, count: unavailableCount)
+        var starts: [Int] = []
+        let disabled = view.header(PlaylistDetail(playlist: playlist, tracks: tracks)) { starts.append($0) }
+        disabled.onPlay()
+        #expect(starts.isEmpty)
+        #expect(!disabled.hasPlayableTracks)
+        #expect(disabled.playableTracks().isEmpty)
+
+        let enabled = view.header(PlaylistDetail(playlist: playlist, tracks: tracks + [self.song("last")])) { starts.append($0) }
+        enabled.onPlay()
+        #expect(starts == [unavailableCount])
+        #expect(enabled.hasPlayableTracks)
+        #expect(enabled.playableTracks().map(\.videoId) == ["last"])
+    }
+
+    @Test("Playlist queue actions preserve duplicate entries and fill only missing metadata")
+    @available(macOS 26.0, *)
+    func headerQueueActions() throws {
+        let harness = PlayerHarness()
+        defer { harness.tearDown() }
+        let playlist = TestFixtures.makePlaylist()
+        let view = PlaylistDetailView(playlist: playlist, viewModel: PlaylistDetailViewModel(playlist: playlist, client: self.client))
+        let first = Song(id: "dup", title: "First", artists: [], videoId: "dup", playlistSetVideoId: "s1")
+        var second = TestFixtures.makeSong(id: "dup")
+        second.playlistSetVideoId = "s2"
+        second.album = TestFixtures.makeAlbum()
+        var unavailable = self.song("unavailable")
+        unavailable.isPlayable = false
+        let detail = PlaylistDetail(playlist: playlist, tracks: [unavailable, first, second], libraryTargetId: "target")
+        var startedAt: Int?
+        let header = view.header(detail) { startedAt = $0 }
+        header.onPlay()
+        #expect(startedAt == 1)
+
+        harness.player.appendToQueue(PlayerHarness.songs("a", "b"))
+        harness.player.queueEditor.insertNextInQueue(header.playableTracks())
+        harness.player.appendToQueue(header.playableTracks())
+        let queue = harness.player.queue
+        try #require(queue.map(\.videoId) == ["a", "dup", "dup", "b", "dup", "dup"])
+        #expect(queue.compactMap(\.playlistSetVideoId) == ["s1", "s2", "s1", "s2"])
+        #expect(queue[1].artists.first?.name == playlist.author?.name)
+        #expect(queue[1].thumbnailURL == playlist.thumbnailURL)
+        #expect(queue[1].album?.libraryTargetId == "target")
+        #expect(queue[2].artists == second.artists)
+        #expect(queue[2].thumbnailURL == second.thumbnailURL)
+        #expect(queue[2].album?.id == second.album?.id)
     }
 
     @Test("Refinement removals report partial failures")

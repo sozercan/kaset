@@ -10,14 +10,15 @@ struct Song: Identifiable, Codable, Hashable {
     var thumbnailURL: URL?
     let videoId: String
     var isPlayable = true
-    var hasVideo: Bool?
+    var videoAvailability = VideoAvailability.unresolved
     var musicVideoType: MusicVideoType?
     var likeStatus: LikeStatus?
-    var isInLibrary: Bool?
+    var libraryMembership = LibraryMembership.unknown
     var feedbackTokens: FeedbackTokens?
-    var isExplicit: Bool?
+    var isExplicit = false
     var playlistSetVideoId: String?
     var audioTrackVideoId: String?
+    var videoCounterpartId: String?
 
     static func == (lhs: Song, rhs: Song) -> Bool {
         lhs.videoId == rhs.videoId
@@ -35,6 +36,10 @@ struct Song: Identifiable, Codable, Hashable {
         self.audioTrackVideoId ?? self.videoId
     }
 
+    var hasVideoContent: Bool {
+        (self.musicVideoType?.hasVideoContent ?? (self.videoAvailability == .available)) || self.videoCounterpartId != nil
+    }
+
     func replacingDisplayMetadata(title: String, artists: [Artist], thumbnailURL: URL?) -> Song {
         var song = self
         song.title = title
@@ -48,8 +53,7 @@ struct Song: Identifiable, Codable, Hashable {
     }
 
     var durationDisplay: String {
-        guard let duration else { return "--:--" }
-        return String(format: "%d:%02d", Int(duration) / 60, Int(duration) % 60)
+        self.duration?.formattedDuration ?? "--:--"
     }
 
     var fallbackThumbnailURL: URL? {
@@ -62,6 +66,15 @@ struct Song: Identifiable, Codable, Hashable {
 }
 
 extension Song {
+    enum CodingKeys: String, CodingKey {
+        case id, title, artists, album, duration, thumbnailURL, videoId, isPlayable
+        case videoAvailability = "hasVideo"
+        case musicVideoType, likeStatus
+        case libraryMembership = "isInLibrary"
+        case feedbackTokens, isExplicit
+        case playlistSetVideoId, audioTrackVideoId, videoCounterpartId
+    }
+
     init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.id = try container.decode(String.self, forKey: .id)
@@ -72,14 +85,18 @@ extension Song {
         self.thumbnailURL = try container.decodeIfPresent(URL.self, forKey: .thumbnailURL)
         self.videoId = try container.decode(String.self, forKey: .videoId)
         self.isPlayable = try container.decodeIfPresent(Bool.self, forKey: .isPlayable) ?? true
-        self.hasVideo = try container.decodeIfPresent(Bool.self, forKey: .hasVideo)
+        self.videoAvailability = try container.decodeIfPresent(VideoAvailability.self, forKey: .videoAvailability) ?? .unresolved
         self.musicVideoType = try container.decodeIfPresent(MusicVideoType.self, forKey: .musicVideoType)
         self.likeStatus = try container.decodeIfPresent(LikeStatus.self, forKey: .likeStatus)
-        self.isInLibrary = try container.decodeIfPresent(Bool.self, forKey: .isInLibrary)
+        self.libraryMembership = try container.decodeIfPresent(LibraryMembership.self, forKey: .libraryMembership) ?? .unknown
         self.feedbackTokens = try container.decodeIfPresent(FeedbackTokens.self, forKey: .feedbackTokens)
-        self.isExplicit = try container.decodeIfPresent(Bool.self, forKey: .isExplicit)
+        self.isExplicit = try container.decodeIfPresent(Bool.self, forKey: .isExplicit) ?? false
         self.playlistSetVideoId = try container.decodeIfPresent(String.self, forKey: .playlistSetVideoId)
         self.audioTrackVideoId = try container.decodeIfPresent(String.self, forKey: .audioTrackVideoId)
+        self.videoCounterpartId = try container.decodeIfPresent(String.self, forKey: .videoCounterpartId)
+        if self.musicVideoType == .atv, self.videoCounterpartId == nil, self.videoAvailability == .unavailable {
+            self.videoAvailability = .unresolved
+        }
     }
 }
 

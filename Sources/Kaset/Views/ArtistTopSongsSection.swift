@@ -19,7 +19,7 @@ struct ArtistTopSongsSection: View {
                         self.play(song, displayedIndex: index, displayed: songs)
                     }
                     if index < songs.count - 1 {
-                        Divider().padding(.leading, 44)
+                        ArtworkDivider().padding(.leading, 44)
                     }
                 }
             }
@@ -44,7 +44,7 @@ struct ArtistTopSongsSection: View {
                     Text(String(localized: "See all")).font(.subheadline)
                 }
                 .buttonStyle(.plain)
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(.artworkSystemAccent)
             }
         }
     }

@@ -3,6 +3,7 @@ import Foundation
 struct Options: Sendable {
     var settings = Settings()
     var confirmLive = false
+    var confirmHistoryWrite = false
     var followUp = false
     var freshChats = 1
     var bodyFile: String?
@@ -33,6 +34,8 @@ enum Command: Equatable, Sendable {
     case askFreeText(videoID: String)
     case searchAudit(query: String)
     case continuation(token: String, endpoint: String)
+    case audioProbe(videoID: String, source: AudioProbe.Source)
+    case playReportProbe(videoID: String, send: Bool)
     case queueProbe(videoID: String, playlistID: String?)
     case analyzeFile(path: String)
     case ytcfg(page: String?)
@@ -70,13 +73,16 @@ enum CLI {
                 break
             }
             guard let flag = Flag.table[argument] else {
+                guard !argument.hasPrefix("--") || argument == "--help" else {
+                    throw UsageError("Unknown option", "   Run 'swift run api-explorer help' for usage, or put -- before literal arguments")
+                }
                 options.positional.append(argument)
                 continue
             }
             let value = index < arguments.endIndex ? arguments[index] : nil
             index += try flag.apply(value, &options)
         }
-        guard let name = options.positional.first else { return (.help, options) }
+        guard let name = options.positional.first, !Self.asksForHelp(arguments) else { return (.help, options) }
         if let violation = CommandTable.rules.first(where: { $0.violated(name, options) }) {
             throw UsageError(violation.message)
         }
@@ -88,6 +94,10 @@ enum CLI {
         return try (spec.make(arguments, options), options)
     }
 
+    private static func asksForHelp(_ arguments: [String]) -> Bool {
+        arguments.prefix { $0 != "--" }.contains { ["-h", "--help"].contains($0) }
+    }
+
     static func execute(_ command: Command, _ options: Options) async -> Bool {
         let settings = options.settings
         switch command {
@@ -96,7 +106,7 @@ enum CLI {
         case .auth: Accounts.status(settings)
         case .accounts: await Accounts.slots(settings)
         case .brandAccounts: await Accounts.brands(settings)
-        case let .browse(id, params): await Commands.browse(id, params: params, settings: settings)
+        case let .browse(id, params): return await Commands.browse(id, params: params, settings: settings)
         case let .action(endpoint, body): return await Self.request(endpoint, body, wire: false, options)
         case let .wire(endpoint, body): return await Self.request(endpoint, body, wire: true, options)
         case .discoverHelp: print(Discovery.help())
@@ -114,9 +124,11 @@ enum CLI {
                 print("⚠️ --output is ignored by search-audit; use 'action search' to save raw JSON")
             }
             await SearchProbe.run(query, settings: settings)
-        case let .continuation(token, endpoint): await Commands.continuation(token, endpoint: endpoint, settings: settings)
-        case let .queueProbe(videoID, playlistID): await Queue.probe(videoID: videoID, playlistID: playlistID, settings: settings)
-        case let .analyzeFile(path): Commands.analyzeFile(path)
+        case let .continuation(token, endpoint): return await Commands.continuation(token, endpoint: endpoint, settings: settings)
+        case let .audioProbe(videoID, source): return await AudioProbe.run(videoID, source: source, settings: settings)
+        case let .playReportProbe(videoID, send): return await AudioProbe.playReport(videoID, settings: settings, send: send)
+        case let .queueProbe(videoID, playlistID): return await Queue.probe(videoID: videoID, playlistID: playlistID, settings: settings)
+        case let .analyzeFile(path): return Commands.analyzeFile(path)
         case let .ytcfg(page): await SessionProbe.ytcfg(page, settings: settings)
         case let .signinProbe(brand, authUser, next): await SessionProbe.signin(brand: brand, authUser: authUser, next: next, settings: settings)
         case let .signinProbeReal(next): await SessionProbe.signinReal(next: next, settings: settings)
@@ -135,11 +147,9 @@ enum CLI {
             }
             let body = try PrivateFile.requestBody(inline: inline, file: options.bodyFile)
             if wire || endpoint == "next" {
-                await Commands.wire(endpoint, body: body, settings: options.settings)
-            } else {
-                await Commands.action(endpoint, body: body, settings: options.settings)
+                return await Commands.wire(endpoint, body: body, settings: options.settings)
             }
-            return true
+            return await Commands.action(endpoint, body: body, settings: options.settings)
         } catch {
             print("❌ \(error.localizedDescription)")
             return false

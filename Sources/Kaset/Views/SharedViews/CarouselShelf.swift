@@ -12,6 +12,7 @@ struct CarouselShelf<Content: View>: View {
     @State private var hover = CarouselShelfHover()
     @State private var metrics = CarouselShelfMetrics()
     @State private var overflow = CarouselShelfOverflow()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
@@ -44,7 +45,7 @@ struct CarouselShelf<Content: View>: View {
     private func page(_ direction: CarouselShelfDirection) {
         let step = max(1, self.metrics.viewport * self.pageFraction) * (direction == .leading ? -1 : 1)
         let destination = min(max(self.metrics.offset + step, 0), self.metrics.maxOffset)
-        withAnimation(AppAnimation.smooth) {
+        withAnimation(self.reduceMotion ? nil : AppAnimation.smooth) {
             self.scrollPosition.scrollTo(x: destination)
         }
     }

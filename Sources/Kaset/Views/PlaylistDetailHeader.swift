@@ -5,8 +5,10 @@ struct PlaylistDetailHeader: View {
     let playlist: Playlist
     let detail: PlaylistDetail
     let client: any YTMusicClientProtocol
-    let playableTracks: [Song]
+    let hasPlayableTracks: Bool
+    let playableTracks: () -> [Song]
     let onPlay: () -> Void
+    let onShuffle: () -> Void
     let onRefine: () -> Void
 
     @State private var isUpdatingLibrary = false
@@ -29,7 +31,7 @@ struct PlaylistDetailHeader: View {
                 Text(self.metadataText)
                     .font(.body)
                     .fontWeight(.semibold)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.artworkSecondary)
                     .padding(.top, 6)
                 ViewThatFits(in: .horizontal) {
                     self.actions(showsPlayTitle: true, showsTitles: true)
@@ -53,7 +55,7 @@ struct PlaylistDetailHeader: View {
                 .overlay {
                     Image(systemName: "music.note.list")
                         .font(.system(size: 40))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.artworkSecondary)
                 }
         }
         .frame(width: 232, height: 232)
@@ -65,17 +67,17 @@ struct PlaylistDetailHeader: View {
     private var authorView: some View {
         let artists = TrackArtistSubtitle.cleaned(self.detail.author).map { [$0] }
             ?? TrackArtistSubtitle.unique(self.detail.tracks.flatMap(\.artists))
-        let separatorStyle = self.detail.isAlbum ? AnyShapeStyle(PackageResourceLookup.brandAccent) : AnyShapeStyle(.secondary)
+        let separatorStyle = self.detail.isAlbum ? AnyShapeStyle(.artworkAccent) : AnyShapeStyle(.artworkSecondary)
         if !artists.isEmpty {
             HStack(spacing: 0) {
-                ForEach(Array(artists.enumerated()), id: \.offset) { index, artist in
+                ForEach(artists.enumerated(), id: \.offset) { index, artist in
                     if artist.hasNavigableId {
                         NavigationLink(value: artist) {
                             HeaderArtistLinkLabel(name: artist.name, usesAccent: self.detail.isAlbum)
                         }
                         .buttonStyle(.plain)
                     } else {
-                        Text(artist.name).font(.largeTitle).foregroundStyle(.secondary)
+                        Text(artist.name).font(.largeTitle).foregroundStyle(.artworkSecondary)
                     }
                     if index < artists.count - 1 {
                         Text(verbatim: ", ").font(.largeTitle).foregroundStyle(separatorStyle)
@@ -101,6 +103,7 @@ struct PlaylistDetailHeader: View {
     private func actions(showsPlayTitle: Bool, showsTitles: Bool) -> some View {
         HStack(spacing: 16) {
             self.playbackActions(showsPlayTitle: showsPlayTitle, showsTitles: showsTitles)
+                .disabled(!self.hasPlayableTracks)
             if self.authService.hasPersonalAccount {
                 self.accountActions(showsTitles: showsTitles)
             }
@@ -117,17 +120,16 @@ struct PlaylistDetailHeader: View {
 
     @ViewBuilder
     private func playbackActions(showsPlayTitle: Bool, showsTitles: Bool) -> some View {
-        let tracks = self.playableTracks
-        self.button(String(localized: "Play"), "play.fill", showsTitle: showsPlayTitle, minWidth: showsPlayTitle ? 96 : nil, action: self.onPlay)
-            .disabled(tracks.isEmpty)
+        self.button(String(localized: "Play"), "play.fill", showsTitle: showsPlayTitle, minWidth: showsPlayTitle ? 96 : nil, isProminent: true, action: self.onPlay)
+        if !self.detail.isAlbum {
+            self.button(String(localized: "Shuffle"), "shuffle", showsTitle: showsPlayTitle, action: self.onShuffle)
+        }
         self.button(String(localized: "Play Next"), "text.insert", showsTitle: showsTitles) {
-            self.playerService.queueEditor.insertNextInQueue(tracks)
+            self.playerService.queueEditor.insertNextInQueue(self.playableTracks())
         }
-        .disabled(tracks.isEmpty)
         self.button(String(localized: "Add to Queue"), "text.append", showsTitle: showsTitles) {
-            self.playerService.appendToQueue(tracks)
+            self.playerService.appendToQueue(self.playableTracks())
         }
-        .disabled(tracks.isEmpty)
     }
 
     @ViewBuilder
@@ -157,6 +159,7 @@ struct PlaylistDetailHeader: View {
         _ systemImage: String,
         showsTitle: Bool,
         minWidth: CGFloat? = nil,
+        isProminent: Bool = false,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
@@ -169,7 +172,7 @@ struct PlaylistDetailHeader: View {
             }
             .frame(minWidth: minWidth)
         }
-        .buttonStyle(.bordered)
+        .artworkButton(isProminent: isProminent)
         .controlSize(.large)
     }
 

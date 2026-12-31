@@ -1,4 +1,3 @@
-import AppKit
 import Foundation
 import Observation
 
@@ -10,6 +9,11 @@ final class YouTubeVideoPlayback {
         case loading
         case live
         case deferred
+    }
+
+    private enum PendingSeek {
+        case position(Double)
+        case end
     }
 
     private(set) var video: YouTubeVideo?
@@ -25,9 +29,10 @@ final class YouTubeVideoPlayback {
     private(set) var lastVideoEnd: YouTubeVideoEnd?
     @ObservationIgnored var clock = YouTubeIntentClock()
     @ObservationIgnored var willStart: (@MainActor () -> Void)?
+    @ObservationIgnored var onVideoChange: (@MainActor () -> Void)?
     @ObservationIgnored var prepare: (@MainActor () -> Void)?
     @ObservationIgnored private(set) var isConcluded = false
-    @ObservationIgnored private(set) var pendingSeek: Double?
+    @ObservationIgnored private var pendingSeek: PendingSeek?
     @ObservationIgnored private var contentProgress: Double = 0
     @ObservationIgnored private var relativeSeek: (target: Double, at: ContinuousClock.Instant)?
     @ObservationIgnored private var loadingTimeout: Task<Void, Never>?
@@ -42,7 +47,11 @@ final class YouTubeVideoPlayback {
     }
 
     var resumePoint: Double? {
-        self.pendingSeek ?? (self.isConcluded || self.contentProgress <= 0 ? nil : self.contentProgress)
+        switch self.pendingSeek {
+        case let .position(seconds): seconds
+        case .end: nil
+        case nil: self.isConcluded || self.contentProgress <= 0 ? nil : self.contentProgress
+        }
     }
 
     func start(_ video: YouTubeVideo, at startAt: Double?) {
@@ -50,7 +59,7 @@ final class YouTubeVideoPlayback {
         self.intent = .play
         self.isShowingAd = false
         self.resetVideoState(video.videoId)
-        self.pendingSeek = startAt
+        self.pendingSeek = startAt.map(PendingSeek.position)
         self.watchActivity = UUID()
         self.isConcluded = false
         self.setPhase(.loading)
@@ -75,6 +84,7 @@ final class YouTubeVideoPlayback {
         if self.intent.wantsPlayback {
             self.reload()
         } else {
+            self.prepare?()
             self.setPhase(.deferred)
         }
     }
@@ -82,6 +92,16 @@ final class YouTubeVideoPlayback {
     func recoverAfterProcessTermination() {
         self.isPlaying = false
         self.switchIdentity()
+    }
+
+    func interstitialChanged(isShown: Bool) {
+        guard self.phase == .loading else { return }
+        if isShown {
+            self.loadingTimeout?.cancel()
+            self.loadingTimeout = nil
+        } else if self.loadingTimeout == nil {
+            self.startLoadingTimeout()
+        }
     }
 
     func deferReload() {
@@ -135,7 +155,7 @@ final class YouTubeVideoPlayback {
     }
 
     func seekSettled(videoId: String, target: Double) {
-        guard videoId == self.video?.videoId, let pendingSeek, abs(pendingSeek - target) < 0.001 else { return }
+        guard videoId == self.video?.videoId, case let .position(seconds) = self.pendingSeek, abs(seconds - target) < 0.001 else { return }
         self.pendingSeek = nil
     }
 
@@ -175,23 +195,26 @@ final class YouTubeVideoPlayback {
             self.seekToEnd()
             return
         }
-        self.pendingSeek = target
+        self.pendingSeek = .position(target)
         self.progress = target
+        guard self.phase != .deferred else { return }
         self.controller.seekWithRecovery(to: target, videoId: video.videoId)
     }
 
     private func seekToEnd() {
         self.progress = self.duration
         self.contentProgress = self.duration
-        self.pendingSeek = nil
         self.relativeSeek = nil
         self.intent = .pause(explicit: true)
         self.isPlaying = false
-        self.setPhase(.live)
-        self.controller.cancelPendingRecoverySeek()
-        self.controller.seek(to: max(0, self.duration - 0.5))
-        self.controller.pause()
+        if self.phase != .deferred {
+            self.setPhase(.live)
+            self.controller.cancelPendingRecoverySeek()
+            self.controller.seek(to: max(0, self.duration - 0.5))
+            self.controller.pause()
+        }
         self.end(videoId: nil, eventIssuedAt: nil)
+        self.pendingSeek = self.phase == .deferred ? .end : nil
     }
 
     private func clamped(_ time: Double) -> Double {
@@ -204,11 +227,15 @@ final class YouTubeVideoPlayback {
         self.prepare?()
         self.options.invalidateMedia()
         self.controller.load(videoId: videoId, resumeAt: self.resumePoint)
+        if case .end = self.pendingSeek {
+            self.pendingSeek = nil
+        }
         self.isPlaying = false
         self.setPhase(.loading)
     }
 
     private func resetVideoState(_ videoId: String?) {
+        self.onVideoChange?()
         self.progress = 0
         self.duration = 0
         self.isLive = false
@@ -221,7 +248,12 @@ final class YouTubeVideoPlayback {
     private func setPhase(_ phase: Phase) {
         self.phase = phase
         self.loadingTimeout?.cancel()
-        guard phase == .loading else { return }
+        if phase == .loading {
+            self.startLoadingTimeout()
+        }
+    }
+
+    private func startLoadingTimeout() {
         let duration = self.loadingTimeoutDuration
         self.loadingTimeout = Task { [weak self] in
             try? await Task.sleep(for: duration)
@@ -244,9 +276,15 @@ extension YouTubeVideoPlayback {
         }
         guard let video else { return }
         let isPlaying = update.isPlaying && !isSuppressed
-        if self.phase == .deferred, isPlaying, update.videoId == nil || update.videoId == video.videoId {
-            self.reload()
-            return
+        if self.phase == .deferred {
+            let sameVideo = update.videoId == nil || update.videoId == video.videoId
+            if !isPlaying, self.pendingSeek != nil || (sameVideo && self.isConcluded) {
+                return
+            }
+            if isPlaying, sameVideo {
+                self.reload()
+                return
+            }
         }
         self.intent = self.intent.reconciled(
             with: update,
@@ -281,17 +319,6 @@ extension YouTubeVideoPlayback {
         if isPlaying {
             self.options.refreshMediaIfNeeded()
         }
-        if update.isPlaying, Self.showsLiveAmbient {
-            self.options.refreshStoryboardIfNeeded()
-        }
-    }
-
-    private static var showsLiveAmbient: Bool {
-        AmbientVideoBackdrop.effectiveStyle(
-            requestedStyle: SettingsManager.shared.resolvedAmbientStyle,
-            reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
-            lowPowerModeEnabled: ProcessInfo.processInfo.isLowPowerModeEnabled
-        ) == .live
     }
 
     private func followDrift(_ update: YouTubePlaybackUpdate) {

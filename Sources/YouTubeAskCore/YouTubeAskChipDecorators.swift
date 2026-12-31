@@ -20,10 +20,10 @@ enum YouTubeAskChipDecorators {
         guard let onClick = value.exactly(["clickTrackingParams", "listMutationCommand"]),
               onClick["clickTrackingParams"]?.isNonemptyString == true,
               let mutation = onClick["listMutationCommand"]?.exactly(["operations"])?["operations"]?
-              .exactly(["operations", "scrollConfig"]),
+                  .exactly(["operations", "scrollConfig"]),
               let operations = mutation["operations"]?.array, operations.count == 1,
               let insertion = operations[0].exactly(["insertItemSectionContent"])?["insertItemSectionContent"]?
-              .exactly(["contents", "insertByPositionInSection"]),
+                  .exactly(["contents", "insertByPositionInSection"]),
               let contents = insertion["contents"]?.array,
               let position = insertion["insertByPositionInSection"]?.exactly(["position", "sectionTargetId"])
         else { return false }

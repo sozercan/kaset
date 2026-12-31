@@ -7,6 +7,7 @@ struct SyncedLyricsDisplayView: View {
     let onSeek: (Int) -> Void
 
     @State private var currentLineId: UUID?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var effectiveDisplayTimeMs: Int {
         self.displayTimeMs ?? -1
@@ -43,7 +44,7 @@ struct SyncedLyricsDisplayView: View {
                 guard newId != self.currentLineId else { return }
 
                 self.currentLineId = newId
-                withAnimation(.spring(response: 0.8, dampingFraction: 0.8)) {
+                withAnimation(self.reduceMotion ? nil : .spring(response: 0.8, dampingFraction: 0.8)) {
                     proxy.scrollTo(newId, anchor: .center)
                 }
             }
@@ -76,13 +77,13 @@ struct SyncedLineView: View {
         VStack(spacing: 4) {
             Text(self.line.text.isEmpty ? "♪" : self.line.text)
                 .font(.system(size: self.status == .current ? 26 : 20, weight: self.status == .current ? .bold : .medium, design: .default))
-                .foregroundStyle(self.status == .current ? .primary : (self.status == .previous ? .secondary : .tertiary))
+                .foregroundStyle(self.status == .current ? .artworkPrimary : (self.status == .previous ? .artworkSecondary : .artworkTertiary))
 
             if SettingsManager.shared.romanizationEnabled, let romaji = Romanizer.romanize(self.line.text) {
                 Text(romaji)
                     .font(.system(size: self.status == .current ? 18 : 14, weight: .regular, design: .default))
                     .italic()
-                    .foregroundStyle(self.status == .current ? .secondary : .tertiary)
+                    .foregroundStyle(self.status == .current ? .artworkSecondary : .artworkTertiary)
                     .opacity(self.status == .current ? 0.8 : 0.5)
             }
         }
@@ -96,6 +97,9 @@ struct SyncedLineView: View {
         .onTapGesture {
             self.onTap()
         }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(self.status == .current ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction(.default, self.onTap)
         .padding(.vertical, 4)
     }
 }

@@ -10,6 +10,9 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   swiftlint:
     name: SwiftLint
@@ -23,9 +26,7 @@ jobs:
       - name: Cache Homebrew
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: |
-            /usr/local/Homebrew
-            ~/Library/Caches/Homebrew
+          path: ~/Library/Caches/Homebrew
           key: ${{ runner.os }}-homebrew-swiftlint
 
       - name: Install SwiftLint
@@ -33,7 +34,7 @@ jobs:
 
       - name: Run SwiftLint
         run: |
-          swiftlint lint --strict --baseline .swiftlint-baseline.json --reporter github-actions-logging
+          swiftlint lint --strict --reporter github-actions-logging
 
   swiftformat:
     name: SwiftFormat
@@ -48,8 +49,8 @@ jobs:
 
       - name: Install SwiftFormat
         env:
-          SWIFTFORMAT_VERSION: "0.63.1"
-          SWIFTFORMAT_SHA256: "385ef1a263ba28685157b98c5536b9c9105e124518f28b7ef8a2bee4b167eaeb"
+          SWIFTFORMAT_VERSION: "0.64.8"
+          SWIFTFORMAT_SHA256: "0e72c4bbd35c795723fcb1d9baf672eecac1a9569fed1bd8afc2f79f0c0ce67b"
         run: |
           curl -fsSL -o "$RUNNER_TEMP/swiftformat.zip" \
             "https://github.com/nicklockwood/SwiftFormat/releases/download/${SWIFTFORMAT_VERSION}/swiftformat.zip"

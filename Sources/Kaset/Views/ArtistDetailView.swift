@@ -10,6 +10,11 @@ struct ArtistDetailView: View {
         self._viewModel = State(initialValue: viewModel)
     }
 
+    private var navigationName: String {
+        let name = self.viewModel.artistDetail?.name ?? self.artist.name
+        return name == "Unknown Artist" ? String(localized: "Unknown Artist") : name
+    }
+
     var body: some View {
         FeedStateView(state: self.viewModel.loadingState, requiresConnection: false, retry: self.reload) {
             LoadingView(String(localized: "Loading artist..."))
@@ -20,8 +25,11 @@ struct ArtistDetailView: View {
                 ErrorView(title: String(localized: "Unable to load artist"), message: String(localized: "Artist not found"), retryAction: self.reload)
             }
         }
-        .accentBackground(from: self.viewModel.artistDetail?.thumbnailURL?.highQualityThumbnailURL)
-        .navigationTitle(self.viewModel.artistDetail?.name ?? self.artist.name)
+        .accentBackground(
+            from: self.viewModel.artistDetail?.thumbnailURL?.highQualityThumbnailURL,
+            preview: self.artist.thumbnailURL?.highQualityThumbnailURL
+        )
+        .navigationTitle(self.navigationName)
         .toolbarBackgroundVisibility(.hidden, for: .automatic)
         .playerBarInset(hiddenOn: self.viewModel.loadingState)
         .environment(\.playerBarCurrentArtistID, self.artist.id)
@@ -44,7 +52,7 @@ struct ArtistDetailView: View {
             VStack(alignment: .leading, spacing: 24) {
                 Group {
                     ArtistHeaderView(detail: detail, viewModel: self.viewModel)
-                    Divider()
+                    ArtworkDivider()
                     if !detail.songs.isEmpty {
                         ArtistTopSongsSection(detail: detail, viewModel: self.viewModel)
                     }
@@ -66,6 +74,7 @@ struct ArtistDetailView: View {
                 }
             }
             .padding(.vertical, 24)
+            .deepColorText()
         }
         .topFade(style: .contentMask)
     }

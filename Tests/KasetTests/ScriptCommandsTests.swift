@@ -47,13 +47,13 @@ final class ScriptCommandsTests {
         let player = await self.player()
         player.currentTrack = Song(
             id: "test-id", title: "Test Song", artists: [Artist(id: "MPLAUCtest123", name: "Test Artist")],
-            album: Album(id: "MPREb_test123", title: "Test Album", artists: nil, thumbnailURL: nil, year: nil, trackCount: nil),
+            album: Album(id: "OLAK5uy_test-123", title: "Test Album", artists: [], thumbnailURL: nil, year: nil, trackCount: nil),
             duration: 180, thumbnailURL: nil, videoId: "test-video-id"
         )
         let info = try self.json(GetPlayerInfoCommand())
         #expect(["isPlaying", "isPaused", "volume", "shuffling", "repeating", "muted", "likeStatus"].allSatisfy { info[$0].exists })
         #expect(info["currentTrack", "name"].string == "Test Song" && info["currentTrack", "artist"].string == "Test Artist" && info["currentTrack", "artistId"].string == "UCtest123")
-        #expect(info["currentTrack", "album"].string == "Test Album" && info["currentTrack", "albumId"].string == "MPREb_test123" && info["currentTrack", "videoId"].string == "test-video-id")
+        #expect(info["currentTrack", "album"].string == "Test Album" && info["currentTrack", "albumId"].string == "OLAK5uy_test-123" && info["currentTrack", "videoId"].string == "test-video-id")
         #expect(info["currentTrack", "duration"].double == 180)
         var modes: [String?] = []
         for _ in 0 ..< 4 {
@@ -88,7 +88,7 @@ final class ScriptCommandsTests {
         #expect(try self.json(GetPlayQueueCommand())["tracks"].array.isEmpty)
         await player.playQueue([
             Song(id: "song-1", title: "Song 1", artists: [Artist(id: "art-1", name: "Artist 1")],
-                 album: Album(id: "alb-1", title: "Album 1", artists: nil, thumbnailURL: nil, year: nil, trackCount: nil),
+                 album: Album(id: "alb-1", title: "Album 1", artists: [], thumbnailURL: nil, year: nil, trackCount: nil),
                  duration: 120, thumbnailURL: URL(string: "https://example.com/song1.jpg"), videoId: "vid-1"),
             Song(id: "mv", title: "Song 2", artists: [], videoId: "mv", audioTrackVideoId: "atv"),
         ], startingAt: 1)
@@ -287,6 +287,23 @@ final class ScriptCommandsTests {
 }
 
 extension ScriptCommandsTests {
+    @Test("Numbers too large for an integer are rejected instead of crashing")
+    func hugeNumber() async {
+        _ = await self.player()
+        let command = PlayTrackAtIndexCommand()
+        self.run(command, 1e300 as NSNumber)
+        #expect(command.scriptErrorNumber == errAECoercionFail)
+    }
+
+    @Test("Player info rounds the volume", arguments: [(Double(Float(0.06)), 6.0), (0.29, 29.0), (0.57, 57.0), (1.0, 100.0)])
+    func roundedVolume(volume: Double, expected: Double) async throws {
+        let player = await self.player()
+        let original = player.volume
+        await player.setVolume(volume)
+        #expect(try self.json(GetPlayerInfoCommand())["volume"].double == expected)
+        await player.setVolume(original)
+    }
+
     @Test("Player info reports music and video ad state")
     func playerInfoAdState() async throws {
         defer { YouTubePlayerService.shared = nil }
