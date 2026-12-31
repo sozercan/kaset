@@ -30,7 +30,7 @@ struct SimplePlaylistDetailView: View {
         }
         .topFade(style: .themeOnly)
         .deepColorPage(artwork: [detail?.thumbnailURL, self.playlist.thumbnailURL].map { $0?.highQualityThumbnailURL })
-        .navigationTitle(detail?.displayTitle ?? self.playlist.title)
+        .navigationTitle(detail?.displayTitle(for: self.playlist) ?? self.playlist.title)
         .playerBarSafeArea {
             if !self.viewModel.loadingState.isError {
                 PlayerBar()
@@ -69,7 +69,7 @@ struct SimplePlaylistDetailView: View {
         return HStack(alignment: .top, spacing: 20) {
             Self.artwork(detail.thumbnailURL, size: 220, radius: 8)
             VStack(alignment: .leading, spacing: 8) {
-                Text(detail.displayTitle).font(.largeTitle.bold())
+                Text(detail.displayTitle(for: self.playlist)).font(.largeTitle.bold())
                 if let author = detail.author?.name {
                     Text(author).foregroundStyle(.artworkSecondary)
                 }

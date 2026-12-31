@@ -11,6 +11,12 @@ final class ArtistDetailViewModel {
     private(set) var artistDetail: ArtistDetail?
     private(set) var isSubscribing = false
     private let artist: Artist
+
+    var displayName: String {
+        let name = self.artistDetail?.name ?? self.artist.name
+        return self.artist.name.isEmpty && name == "Unknown Artist" ? String(localized: "Unknown Artist") : name
+    }
+
     private let libraryViewModel: LibraryViewModel?
     @ObservationIgnored private var allSongs: [Song] = []
 

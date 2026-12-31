@@ -45,7 +45,7 @@ struct PlaylistDetailView: View {
             from: detail?.thumbnailURL?.highQualityThumbnailURL,
             preview: self.playlist.thumbnailURL?.highQualityThumbnailURL
         )
-        .navigationTitle(detail?.displayTitle ?? self.playlist.title)
+        .navigationTitle(detail?.displayTitle(for: self.playlist) ?? self.playlist.title)
         .toolbarBackgroundVisibility(.hidden, for: .automatic)
         .playerBarSafeArea {
             switch self.viewModel.loadingState {

@@ -33,7 +33,7 @@ struct ArtistHeaderView: View {
         case .profile: Self.caption(String(localized: "Profile")).textCase(.uppercase)
         case .unknown: EmptyView()
         }
-        Text(self.detail.name == "Unknown Artist" ? String(localized: "Unknown Artist") : self.detail.name)
+        Text(self.viewModel.displayName)
             .font(.title)
             .fontWeight(.bold)
         if let monthlyAudience = self.detail.monthlyAudience {
