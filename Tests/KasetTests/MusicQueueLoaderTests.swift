@@ -179,18 +179,20 @@ struct MusicQueueLoaderTests {
         #expect(self.player.binding.wantsPlayback)
     }
 
-    @Test("Seeking before the first load is confirmed cancels a pending Next")
-    func seekBeforeConfirmation() async throws {
+    @Test("Seeking before the first load is confirmed cancels a pending Next", arguments: [false, true])
+    func seekBeforeConfirmation(toEnd: Bool) async throws {
         defer { self.harness.tearDown() }
         _ = try #require(await self.player.playQueue(
             PlayerHarness.songs("a"), startingAt: 0, deferringSmartShuffleFill: true, intent: self.player.beginMusicPlaybackIntent()
         ))
         await self.player.next()
         try #require(self.player.state == .ended)
-        await self.player.transport.seek(to: 10)
+        try #require(self.player.duration > 10)
+        let position = toEnd ? self.player.duration : 10
+        await self.player.transport.seek(to: position)
         self.player.queueLoader.appendOriginalTracks(PlayerHarness.songs("b"))
         #expect(self.player.currentTrack?.videoId == "a")
-        #expect(self.player.progress == 10)
+        #expect(self.player.progress == position)
         #expect(!self.player.binding.wantsPlayback)
     }
 

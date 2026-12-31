@@ -182,11 +182,11 @@ final class MusicTransport {
 
     func seek(to time: TimeInterval) async {
         let player = self.player
+        player.queueLoader.cancelPendingAdvance()
         if player.currentTrack != nil, player.duration > 0, time >= player.duration - 0.5 {
             await self.trackEnded()
             return
         }
-        player.queueLoader.cancelPendingAdvance()
         switch player.binding {
         case .idle: return
         case .deferred:
