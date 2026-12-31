@@ -64,6 +64,7 @@ struct YouTubeSignInWindowTests {
         self.webView.window?.performClose(nil)
         #expect(cancellations == 1)
         #expect(self.webView.superview === self.container)
+        #expect(self.webView.isHidden)
     }
 
     @Test("A replacement video dismisses the old sign-in before submitting its request")
@@ -74,9 +75,29 @@ struct YouTubeSignInWindowTests {
         self.sut.showSignInWindow { Issue.record("Replacement cancelled playback") }
         let window = self.webView.window
         coordinator.onSignInPageChange = { if !$0 { self.sut.closeSignInWindow() } }
-        page.beforeLoad = { #expect(window?.isVisible == false) }
+        page.beforeLoad = {
+            #expect(window?.isVisible == false)
+            #expect(self.webView.isHidden)
+        }
         coordinator.load(videoId: "replacement", resumeAt: nil, in: page)
         #expect(self.webView.superview === self.container)
+        #expect(self.webView.isHidden)
+    }
+
+    @Test("Only the active replacement commit reveals the player again")
+    func replacementCommitRestoresVisibility() throws {
+        let service = YouTubePlayerService(playbackController: MockYouTubeWatchPlaybackController(), shouldPopOutOnNavigateAway: { true })
+        let coordinator = YouTubeWatchCoordinator(playerService: service, webKitManager: nil)
+        let page = OfflineWatchPage()
+        let stale = try #require(page.loadHTMLString("<p>previous</p>", baseURL: nil))
+        let active = try #require(page.loadHTMLString("<p>replacement</p>", baseURL: nil))
+        page.navigation = active
+        page.isHidden = true
+        coordinator.load(videoId: "replacement", resumeAt: nil, in: page)
+        coordinator.webView(page, didCommit: stale)
+        #expect(page.isHidden)
+        coordinator.webView(page, didCommit: active)
+        #expect(!page.isHidden)
     }
 
     @Test("Tearing down the player closes the window")
@@ -91,9 +112,10 @@ struct YouTubeSignInWindowTests {
 
 private final class OfflineWatchPage: WKWebView {
     var beforeLoad: (() -> Void)?
+    var navigation: WKNavigation?
 
     override func load(_: URLRequest) -> WKNavigation? {
         self.beforeLoad?()
-        return nil
+        return self.navigation
     }
 }

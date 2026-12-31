@@ -73,6 +73,7 @@ final class YouTubeWatchWebView {
 
     func closeSignInWindow() {
         guard let signInWindow else { return }
+        self.webView?.isHidden = true
         self.signInWindow = nil
         signInWindow.dismiss()
         if let container {

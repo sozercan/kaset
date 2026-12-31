@@ -178,6 +178,7 @@ final class YouTubeWatchCoordinator: NSObject, WKNavigationDelegate, WKScriptMes
         if !Helpers.isSignInURL(webView.url) {
             self.onSignInPageChange?(false)
         }
+        webView.isHidden = false
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation?) {
