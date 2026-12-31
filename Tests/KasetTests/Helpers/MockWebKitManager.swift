@@ -66,7 +66,10 @@ final class MockWebKitManager: WebKitManagerProtocol {
         return self.cancelLoginResult
     }
 
-    func switchSessionIdentity(to _: URL, expectedBrandId: String?) async throws {
+    private(set) var confirmationAllowed: [Bool] = []
+
+    func switchSessionIdentity(to _: URL, expectedBrandId: String?, confirmation: PrimaryAccountConfirmation?) async throws {
+        self.confirmationAllowed.append(confirmation != nil)
         self.switchedBrandIds.append(expectedBrandId)
         await self.switchGate?()
         if !self.switchErrors.isEmpty, let error = self.switchErrors.removeFirst() {

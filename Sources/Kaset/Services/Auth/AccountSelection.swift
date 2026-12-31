@@ -12,6 +12,15 @@ struct AccountSelection {
 
     private var snapshot = Snapshot.unresolved
     private var scopes: AccountScopes
+    private var primaryOwner: String?
+
+    func primaryConfirmation(auth: AuthService) -> PrimaryAccountConfirmation? {
+        let primaries = self.accounts.filter(\.isPrimary)
+        guard primaries.count == 1, let primary = primaries.first, self.primaryOwner == self.scopes.lastEmailAliasID else { return nil }
+        return PrimaryAccountConfirmation(owner: self.primaryOwner, primary: primary, allowGuest: auth.isGuestModeEnabled) {
+            YTMusicClient(authService: auth)
+        }
+    }
 
     init(defaults: UserDefaults?) {
         self.scopes = AccountScopes(defaults: defaults)
@@ -85,6 +94,7 @@ struct AccountSelection {
     mutating func load(_ response: AccountsListResponse, identity: UInt64, sapisid: String?) -> Bool {
         let previousOwner = self.scopes.lastEmailAliasID
         self.scopes.update(from: response, sapisid: sapisid)
+        self.primaryOwner = AccountScopes.emailAliasID(response.primaryOwnerEmail)
         self.snapshot = .loaded(identity: identity, accounts: response.accounts, current: nil)
         return previousOwner != nil && previousOwner != self.scopes.lastEmailAliasID
     }
@@ -112,6 +122,7 @@ struct AccountSelection {
 
     mutating func reset() {
         self.snapshot = .unresolved
+        self.primaryOwner = nil
         self.scopes.reset()
         SongLikeStatusManager.shared.clearCache()
         SongLikeStatusManager.shared.setActiveAccountID(nil)

@@ -11,11 +11,19 @@ enum AccountsListParser {
         }
         let renderers = sections.array.map { $0["accountSectionListRenderer"] }.filter(\.exists)
         let googleEmail = renderers.lazy.compactMap { $0["header", "googleAccountHeaderRenderer", "email", "runs"][0]["text"].string }.first
-        let accounts = renderers.flatMap { renderer in
+        let groups = renderers.map { renderer in
             renderer["contents"].array.flatMap { $0["accountItemSectionRenderer", "contents"].array.compactMap(Self.parseAccountItem) }
         }
+        let accounts = groups.flatMap(\.self)
         self.logger.debug("AccountsListParser: Parsed \(accounts.count) accounts")
-        return AccountsListResponse(googleEmail: googleEmail, accounts: accounts)
+        var response = AccountsListResponse(googleEmail: googleEmail, accounts: accounts)
+        let owners = renderers.indices.filter { groups[$0].contains(where: \.isPrimary) }
+        if owners.count == 1, let index = owners.first {
+            response.primaryOwnerEmail = renderers[index]["header", "googleAccountHeaderRenderer", "email", "runs"][0]["text"].string
+        } else {
+            response.primaryOwnerEmail = nil
+        }
+        return response
     }
 
     private static func parseAccountItem(_ item: JSON) -> UserAccount? {

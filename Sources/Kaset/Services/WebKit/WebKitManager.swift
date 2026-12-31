@@ -96,11 +96,12 @@ final class WebKitManager: NSObject, WebKitManagerProtocol {
         await self.cookieJar.cancelLogin()
     }
 
-    func switchSessionIdentity(to signinURL: URL, expectedBrandId: String?) async throws {
+    func switchSessionIdentity(to signinURL: URL, expectedBrandId: String?, confirmation: PrimaryAccountConfirmation?) async throws {
         self.logger.info("Switching session identity (expecting \(expectedBrandId ?? "primary"))")
         try await SessionIdentitySwitch.perform(
             to: signinURL,
             expectedBrandId: expectedBrandId,
+            confirmation: confirmation,
             configuration: self.createSessionSwitchWebViewConfiguration()
         )
     }
