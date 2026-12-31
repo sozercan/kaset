@@ -96,6 +96,10 @@ enum WebPlaybackDocumentGeneration {
         return Self.trustedRedirectHosts.contains(host)
     }
 
+    static func isSignInURL(_ url: URL?) -> Bool {
+        self.isTrustedIntermediaryURL(url) && url?.host?.lowercased().hasPrefix("accounts.") == true
+    }
+
     static func requestBelongsToNavigationChain(
         _ request: URLRequest,
         currentURL: URL?,

@@ -61,12 +61,12 @@ site never offers a flow that cannot succeed.
    feature-detects WebAuthn before offering passkeys, so it routes the
    account through password (and other non-WebAuthn) challenges instead of
    the dead-end hybrid flow.
-2. **Scope the suppression to the authentication surface only.** The script
-   is added solely to the configuration used by the login sheet and hidden
-   account-switch navigations. Those WebViews load Google sign-in pages plus
-   the youtube.com/music.youtube.com redirects that complete the flow, none
-   of which need WebAuthn. Playback WebViews use different configurations
-   and are unaffected.
+2. **Scope the suppression to WebViews that can show Google sign-in.** The
+   script is added to the configuration used by the login sheet and hidden
+   account-switch navigations, and to the YouTube watch WebView, which Google
+   can redirect to a sign-in page. Those WebViews load Google sign-in pages
+   plus youtube.com/music.youtube.com pages, none of which need WebAuthn. The
+   YouTube Music playback WebView is unaffected.
 3. **Do not mention passkeys in the login sheet.** An earlier revision kept a
    note under the sheet title ("Passkey sign-in is not available in this
    window…"). Users read it as a malfunction and filed it as a bug (issue

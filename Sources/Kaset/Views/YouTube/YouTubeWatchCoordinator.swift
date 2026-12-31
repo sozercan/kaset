@@ -5,6 +5,7 @@ final class YouTubeWatchCoordinator: NSObject, WKNavigationDelegate, WKScriptMes
     private typealias Helpers = WebPlaybackDocumentGeneration
 
     let playerService: YouTubePlayerService
+    var onSignInPageChange: (@MainActor (Bool) -> Void)?
     private(set) var document: YouTubeWatchDocument?
     private var navigation: WKNavigation?
     private weak var webKitManager: WebKitManager?
@@ -60,15 +61,20 @@ final class YouTubeWatchCoordinator: NSObject, WKNavigationDelegate, WKScriptMes
         for (source, injectionTime) in scripts {
             controller.addUserScript(WKUserScript(source: source, injectionTime: injectionTime, forMainFrameOnly: true))
         }
+        controller.addUserScript(LoginPasskeySuppression.makeUserScript())
     }
 
     private func discard(_ webView: WKWebView) {
+        if self.document?.stage == .intermediary {
+            webView.evaluateJavaScript(YouTubeWatchScripts.blackout, completionHandler: nil)
+        }
         self.document = nil
         self.navigation = nil
         webView.stopLoading()
         webView.evaluateJavaScript(Helpers.mediaSuppressionScript, completionHandler: nil)
         webView.pauseAllMediaPlayback(completionHandler: nil)
         self.installScripts(on: webView)
+        self.onSignInPageChange?(false)
     }
 
     private func fail(_ webView: WKWebView) {
@@ -167,6 +173,7 @@ final class YouTubeWatchCoordinator: NSObject, WKNavigationDelegate, WKScriptMes
         }
         self.document?.commit(url: webView.url)
         self.playerService.playback.interstitialChanged(isShown: self.document?.stage == .intermediary)
+        self.onSignInPageChange?(Helpers.isSignInURL(webView.url))
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation?) {
@@ -204,6 +211,7 @@ final class YouTubeWatchCoordinator: NSObject, WKNavigationDelegate, WKScriptMes
         self.logger.error("YouTube watch WebView content process terminated, recovering")
         self.document = nil
         self.navigation = nil
+        self.onSignInPageChange?(false)
         self.playerService.playback.recoverAfterProcessTermination()
     }
 
