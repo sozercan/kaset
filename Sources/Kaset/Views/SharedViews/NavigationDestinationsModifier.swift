@@ -23,6 +23,7 @@ struct NavigationDestinationsModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .navigationDestination(for: Playlist.self) { self.destination(self.playlist($0)) }
+            .navigationDestination(for: LibraryPlaylistRoute.self) { self.destination(self.playlist($0.playlist)) }
             .navigationDestination(for: MoodCategory.self) { self.destination(self.mood($0)) }
             .navigationDestination(for: Artist.self) { artist in
                 self.destination(ArtistDetailView(
@@ -34,6 +35,9 @@ struct NavigationDestinationsModifier: ViewModifier {
                 self.destination(TopSongsView(viewModel: PagedViewModel(topSongs: $0, client: self.client)))
             }
             .navigationDestination(for: PodcastShow.self) { self.destination(PodcastShowView(show: $0, client: self.client)) }
+            .navigationDestination(for: AllEpisodesRoute.self) { route in
+                self.destination(AllEpisodesView(show: route.show, initialEpisodes: route.episodes, continuationToken: route.continuation, client: self.client))
+            }
             .navigationDestination(for: ArtistSeeAllDestination.self) { self.destination(self.seeAll($0)) }
     }
 

@@ -77,7 +77,7 @@ struct MusicDetail: View {
             .navigationDestinations(client: self.client)
         }
         .playerBarMusicNavigation(path: self.$model.pinnedPath)
-        .navigationSwipeBack(path: self.$model.pinnedPath)
+        .navigationSwipeBack(path: self.$model.pinnedPath, resetID: item.contentId)
         .environment(\.onPlaylistDeleted) { self.model.musicRoute = .item(.home) }
     }
 }

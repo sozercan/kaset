@@ -16,6 +16,7 @@ struct PlaylistDetailHeader: View {
     @Environment(AuthService.self) private var authService
     @Environment(SidebarPinnedItemsManager.self) private var sidebarPinnedItemsManager: SidebarPinnedItemsManager?
     @Environment(\.libraryViewModel) private var libraryViewModel: LibraryViewModel?
+    @Environment(\.navigationSwipeBackAction) private var navigation
     @Environment(\.dismiss) private var dismiss
     @Environment(\.onPlaylistDeleted) private var onPlaylistDeleted
 
@@ -211,12 +212,14 @@ struct PlaylistDetailHeader: View {
             author: self.detail.author,
             canDelete: self.detail.canDelete
         )
-        SongActionsHelper.confirmDeletePlaylist(playlist, client: self.client, playerService: self.playerService) {
+        SongActionsHelper.confirmDeletePlaylist(playlist, client: self.client, playerService: self.playerService, onConfirm: {
             if let onPlaylistDeleted = self.onPlaylistDeleted {
                 onPlaylistDeleted()
+            } else if let discard = self.navigation?.discardCurrent, self.navigation?.canGoBack() == true {
+                discard()
             } else {
                 self.dismiss()
             }
-        }
+        })
     }
 }

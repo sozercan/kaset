@@ -56,6 +56,7 @@
 "Auto" = "自動";
 "Automatically check for updates" = "自動檢查更新";
 "Available" = "可用";
+"Back" = "返回";
 "Back 30 seconds" = "倒退 30 秒";
 "Background Playback" = "背景播放";
 "Background Style" = "背景樣式";
@@ -182,6 +183,7 @@
 "Follow artists on YouTube Music to see them here." = "在 YouTube Music 上追蹤藝人後，即可在此查看。";
 "For you" = "為你推薦";
 "Force macOS 15 fallback views and materials while running on macOS 26+ for compatibility debugging" = "在 macOS 26+ 上強制使用 macOS 15 的備用視圖和材質，用於相容性除錯";
+"Forward" = "前進";
 "Forward 30 seconds" = "快轉 30 秒";
 "Full view" = "全螢幕檢視";
 "Gaming" = "遊戲";

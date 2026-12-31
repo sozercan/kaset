@@ -1,5 +1,17 @@
 import Foundation
 
+struct LibraryPlaylistRoute: Hashable {
+    let playlist: Playlist
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        LibraryContentIdentity.playlistKey(for: lhs.playlist) == LibraryContentIdentity.playlistKey(for: rhs.playlist)
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(LibraryContentIdentity.playlistKey(for: self.playlist))
+    }
+}
+
 enum LibraryItem: Identifiable {
     case playlist(Playlist)
     case album(Album)
@@ -63,7 +75,8 @@ enum LibraryItem: Identifiable {
 
     var navigationValue: any Hashable {
         switch self {
-        case let .playlist(playlist), let .uploadedSongs(playlist): playlist
+        case let .playlist(playlist): LibraryPlaylistRoute(playlist: playlist)
+        case let .uploadedSongs(playlist): playlist
         case let .album(album): album.detailPlaylist()
         case let .artist(artist): artist
         case let .podcast(show): show

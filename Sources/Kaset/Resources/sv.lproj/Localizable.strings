@@ -50,6 +50,7 @@
 "Auto" = "Automatiskt";
 "Automatically check for updates" = "Sök efter uppdateringar automatiskt";
 "Available" = "Tillgänglig";
+"Back" = "Bakåt";
 "Back 30 seconds" = "Tillbaka 30 sekunder";
 "Background Playback" = "Uppspelning i bakgrunden";
 "Background Style" = "Bakgrundsstil";
@@ -181,6 +182,7 @@
 "Follow artists on YouTube Music to see them here." = "Följ artister i YouTube Music för att se dem här.";
 "For you" = "För dig";
 "Force macOS 15 fallback views and materials while running on macOS 26+ for compatibility debugging" = "Tvingar reservvyer och material från macOS 15 när appen körs på macOS 26+ för kompatibilitetsfelsökning";
+"Forward" = "Framåt";
 "Forward 30 seconds" = "Framåt 30 sekunder";
 "Full view" = "Full vy";
 "Gaming" = "Spel";

@@ -86,7 +86,7 @@ What becomes easier or more difficult because of this change?
 | [0048](0048-test-fixture-and-isolation-invariants.md) | Test Fixture and Isolation Invariants | Accepted |
 | [0049](0049-api-contract-invariants.md) | API Request, Cache, and Pagination Invariants | Accepted |
 | [0050](0050-single-now-playing-entry.md) | Single Now Playing entry | Accepted |
-| [0051](0051-trackpad-swipe-to-go-back.md) | Trackpad swipe to go back | Accepted |
+| [0051](0051-trackpad-swipe-to-go-back.md) | Trackpad swipe and mouse navigation | Accepted |
 | [0052](0052-customizable-player-bar-controls.md) | Customizable player bar controls | Accepted |
 | [0053](0053-extension-catalog-updates.md) | One-click installs, App Store copies, and automatic updates for catalog extensions | Accepted |
 | [0054](0054-open-in-kaset-browser-extension.md) | Open in Kaset browser extension | Accepted |
