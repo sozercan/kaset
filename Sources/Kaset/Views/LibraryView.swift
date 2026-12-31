@@ -209,7 +209,13 @@ struct LibraryView: View {
     @ViewBuilder
     private func cardMenu(_ item: LibraryItem) -> some View {
         if let menuItem = item.menuItem {
-            ItemContextMenu(item: menuItem, client: self.viewModel.client, navigate: { self.navigationPath.append($0) })
+            ItemContextMenu(item: menuItem, client: self.viewModel.client, navigate: { value in
+                if case .playlist = item, let playlist = value as? Playlist {
+                    self.navigationPath.append(LibraryPlaylistRoute(playlist: playlist))
+                } else {
+                    self.navigationPath.append(value)
+                }
+            })
         }
         if case let .playlist(playlist) = item, playlist.canDelete {
             Divider()
