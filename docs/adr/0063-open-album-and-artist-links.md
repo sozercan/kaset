@@ -1,4 +1,4 @@
-# ADR-0064: Open album and artist links
+# ADR-0063: Open album and artist links
 
 ## Status
 

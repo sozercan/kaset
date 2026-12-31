@@ -92,6 +92,7 @@ final class MainWindowModel {
         if settings.appSource == .video {
             self.services.youtubePlayer.prepareForSourceSwitch()
         }
+        self.services.youtubePlayer.watchRequest = nil
         settings.appSource = .music
         self.services.player.showFullScreenPlayer = false
         if !self.showsMusicNavigationStack {

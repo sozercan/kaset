@@ -86,6 +86,11 @@ enum PlaylistPrivacyStatus: String, Codable, Hashable, CaseIterable {
 
 @dynamicMemberLookup
 struct PlaylistDetail: Identifiable {
+    var displayTitle: String {
+        guard self.title == "Unknown Playlist" || self.title.isEmpty else { return self.title }
+        return self.isAlbum ? String(localized: "Album") : String(localized: "Playlist")
+    }
+
     let playlist: Playlist
     let tracks: [Song]
     let duration: String?
