@@ -242,6 +242,8 @@ final class YTMusicTransport {
         switch result {
         case let .failure(error as URLError) where error.code == .cancelled:
             throw CancellationError()
+        case .failure(is CancellationError):
+            throw CancellationError()
         case let .failure(error):
             throw YTMusicError.networkError(underlying: error)
         case let .success(.status(status)) where status == 401 || status == 403:

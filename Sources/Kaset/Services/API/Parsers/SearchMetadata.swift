@@ -64,10 +64,11 @@ enum SearchMetadata {
         if let seconds = ParsingHelpers.parseDuration(text) {
             return seconds
         }
-        guard let (number, unit) = Self.leadingNumberAndUnit(text),
-              let multiplier = Self.unitSeconds.first(where: { $0.value.contains(unit) })?.key
-        else { return nil }
-        return number * multiplier
+        guard let (number, unit) = Self.leadingNumberAndUnit(text) else { return nil }
+        let parts = unit.split(separator: " ", maxSplits: 1).map(String.init)
+        guard let name = parts.first, let multiplier = Self.unitSeconds.first(where: { $0.value.contains(name) })?.key else { return nil }
+        guard parts.count == 2 else { return number * multiplier }
+        return Self.durationSeconds(parts[1]).map { number * multiplier + $0 }
     }
 
     static func looksLikePublishedDate(_ text: String) -> Bool {

@@ -31,6 +31,24 @@ struct YouTubeSearchViewModelTests {
         #expect(self.client.calls("search") == ["search(swift,all)"])
     }
 
+    @Test("Paging pauses when only Shorts are new", arguments: [false, true])
+    func shortsOnlyPages(withDuplicate: Bool) async {
+        let short = MockYouTubeClient.makeVideo(isShort: true)
+        let original = MockYouTubeClient.makeVideo(videoId: "original", isShort: !withDuplicate)
+        self.client.searchResponse = YouTubeSearchResponse(videos: [original], next: "second")
+        self.client.searchContinuations["second"] = YouTubeSearchResponse(videos: [original, short], next: "third")
+        self.client.searchContinuations["third"] = YouTubeSearchResponse(videos: MockYouTubeClient.makeVideos(count: 1))
+        self.viewModel.query = "music"
+        await self.viewModel.search()
+        #expect(!self.viewModel.pageAddedNoVisibleResultsWithoutShorts)
+        await self.viewModel.loadMore()
+        #expect(self.viewModel.pageAddedNoVisibleResultsWithoutShorts)
+        #expect(self.viewModel.results.next == "third")
+        await self.viewModel.loadMore()
+        #expect(!self.viewModel.pageAddedNoVisibleResultsWithoutShorts)
+        #expect(self.viewModel.results.videos.contains { !$0.isShort })
+    }
+
     @Test("Changing the filter re-runs the search; clearing the query resets results")
     func filterAndClear() async {
         self.client.searchResponse = YouTubeSearchResponse(videos: MockYouTubeClient.makeVideos(count: 1))

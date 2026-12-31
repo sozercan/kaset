@@ -287,6 +287,23 @@ final class ScriptCommandsTests {
 }
 
 extension ScriptCommandsTests {
+    @Test("Numbers too large for an integer are rejected instead of crashing")
+    func hugeNumber() async {
+        _ = await self.player()
+        let command = PlayTrackAtIndexCommand()
+        self.run(command, 1e300 as NSNumber)
+        #expect(command.scriptErrorNumber == errAECoercionFail)
+    }
+
+    @Test("Player info rounds the volume", arguments: [(Double(Float(0.06)), 6.0), (0.29, 29.0), (0.57, 57.0), (1.0, 100.0)])
+    func roundedVolume(volume: Double, expected: Double) async throws {
+        let player = await self.player()
+        let original = player.volume
+        await player.setVolume(volume)
+        #expect(try self.json(GetPlayerInfoCommand())["volume"].double == expected)
+        await player.setVolume(original)
+    }
+
     @Test("Player info reports music and video ad state")
     func playerInfoAdState() async throws {
         defer { YouTubePlayerService.shared = nil }

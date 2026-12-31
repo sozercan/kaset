@@ -72,6 +72,8 @@ struct YouTubeChaptersSection: View {
                     .accessibilityLabel(
                         String(localized: "Jump to chapter: \(chapter.title)")
                     )
+                    .accessibilityValue(chapter.timeText ?? chapter.startTime.playbackClock)
+                    .accessibilityAddTraits(self.isActiveChapter(chapter) ? .isSelected : [])
                     .disabled(!self.canSeekToChapter(chapter))
                 }
             }

@@ -130,6 +130,7 @@ final class MusicQueueEditor {
         let owner = player.queueEntryIDOwningCurrentPlayback
         self.commit { queue in
             player.shuffleMode = mode
+            queue.excludesSuggestions = false
             if previous == .smart {
                 player.queueLoader.resetSmartShuffle()
                 queue = queue.strippingSuggestions(keeping: owner)

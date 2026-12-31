@@ -59,8 +59,8 @@ struct AppDelegateDockMenuTests {
     func transportItemsEnabled() {
         let (delegate, player) = self.delegate()
         let menu = withExtendedLifetime(player) { delegate.applicationDockMenu(NSApplication.shared) }
-        for title in ["Play/Pause", "Next Track", "Previous Track"] {
-            #expect(menu?.items.first { $0.title == title }?.isEnabled == true)
+        for action in ["dockMenuPlayPause", "dockMenuNext", "dockMenuPrevious"] {
+            #expect(menu?.items.first { $0.action == NSSelectorFromString(action) }?.isEnabled == true)
         }
     }
 }

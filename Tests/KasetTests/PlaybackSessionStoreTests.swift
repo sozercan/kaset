@@ -19,7 +19,7 @@ struct PlaybackSessionStoreTests {
         defer { self.harness.tearDown(removing: url) }
         let (auth, accounts) = try await self.harness.verifiedPlayback()
         let pending = loss == .expireDuringLoad ? "a" : "b"
-        player.volume = 0
+        player.localVolume = 0
         player.transport.nativeQuality = { .auto }
         let gate = AsyncGate()
         var started = false
@@ -127,7 +127,7 @@ struct PlaybackSessionStoreTests {
         let url = try TestFixtures.makeSilentAudio(seconds: 10)
         defer { self.harness.tearDown(removing: url) }
         let (auth, accounts) = try await self.harness.verifiedPlayback()
-        player.volume = 0
+        player.localVolume = 0
         player.transport.nativeQuality = { .auto }
         player.transport.nativeTransition = { NativeTrackTransition(style: style, seconds: 2) }
         player.transport.resolveAudio = { id, _ in

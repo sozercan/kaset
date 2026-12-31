@@ -166,7 +166,6 @@ struct MainWindow: View {
             if self.isShowingFullScreenPlayer {
                 FullScreenPlayerView()
                     .deepColorScope(.nowPlaying)
-                    .ignoresSafeArea()
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                     .zIndex(1)
             }

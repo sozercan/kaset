@@ -53,8 +53,7 @@ struct Song: Identifiable, Codable, Hashable {
     }
 
     var durationDisplay: String {
-        guard let duration else { return "--:--" }
-        return String(format: "%d:%02d", Int(duration) / 60, Int(duration) % 60)
+        self.duration?.formattedDuration ?? "--:--"
     }
 
     var fallbackThumbnailURL: URL? {

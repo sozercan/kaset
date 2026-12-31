@@ -143,7 +143,7 @@ enum CommandTable {
         "ask-video-free-text-test": CommandSpec(
             1 ... 1, UsageError("Usage: ask-video-free-text-test <videoId> --confirm-live-ai --prompt-file <chmod-600-path|->"), make: Self.freeText
         ),
-        "search-audit": CommandSpec(1 ... .max, UsageError("Usage: search-audit <query>", "   Example: search-audit \"ambient electronic mix\"")) {
+        "search-audit": CommandSpec(1 ... 1, UsageError("Usage: search-audit <query>", "   Example: search-audit \"ambient electronic mix\"")) {
             .searchAudit(query: $0[0])
         },
         "continuation": CommandSpec(1 ... .max, UsageError(
@@ -170,8 +170,11 @@ enum CommandTable {
         )) { .queueProbe(videoID: $0[0], playlistID: $0.at(1)) },
         "analyze-file": CommandSpec(1 ... .max, UsageError("Usage: analyze-file <path>")) { .analyzeFile(path: $0[0]) },
         "ytcfg": CommandSpec(0 ... .max, UsageError("")) { .ytcfg(page: $0.at(0)) },
-        "signin-probe": CommandSpec(1 ... .max, UsageError("Usage: signin-probe <brandId> [authuserIndex] [nextWatchURL]")) {
-            .signinProbe(brand: $0[0], authUser: $0.at(1).flatMap { Int($0) } ?? 0, next: $0.at(2))
+        "signin-probe": CommandSpec(1 ... .max, UsageError("Usage: signin-probe <brandId> [authuserIndex] [nextWatchURL]")) { arguments, _ throws(UsageError) in
+            guard let authUser = Int(arguments.at(1) ?? "0"), authUser >= 0 else {
+                throw UsageError("signin-probe authuserIndex must be a nonnegative integer")
+            }
+            return .signinProbe(brand: arguments[0], authUser: authUser, next: arguments.at(2))
         },
         "signin-probe-real": CommandSpec(0 ... .max, UsageError("")) { .signinProbeReal(next: $0.at(0)) },
     ]

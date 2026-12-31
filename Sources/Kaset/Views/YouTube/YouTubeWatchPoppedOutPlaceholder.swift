@@ -12,6 +12,7 @@ struct YouTubeWatchPoppedOutPlaceholder: View {
                     Image(systemName: "pip.exit")
                         .font(.system(size: 40))
                         .foregroundStyle(.white.opacity(0.7))
+                        .accessibilityHidden(true)
                     Text("This video is playing in the pop-out player.", comment: "Watch view placeholder while popped out")
                         .font(.callout)
                         .foregroundStyle(.white.opacity(0.7))

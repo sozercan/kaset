@@ -65,8 +65,7 @@ enum YouTubeCommentsParser {
         if let viewModel = self.innerViewModel(json["commentViewModel"]) {
             return [(viewModel, nil)]
         }
-        let children = json.object.isEmpty ? json.array : Array(json.object.values)
-        return children.flatMap(self.viewModels)
+        return json.children.flatMap(self.viewModels)
     }
 
     private static func innerViewModel(_ json: JSON) -> JSON? {

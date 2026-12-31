@@ -9,7 +9,7 @@ enum Queue {
         "tabbedRenderer", "tabs", "text", "title", "videoId", "watchNextTabbedResultsRenderer",
     ]
 
-    static func probe(videoID: String, playlistID: String?, settings: Settings) async {
+    static func probe(videoID: String, playlistID: String?, settings: Settings) async -> Bool {
         let body: [String: JSON] = [
             "videoId": .string(videoID), "playlistId": .string(playlistID ?? "RDAMVM" + videoID), "enablePersistentPlaylistPanel": true,
             "isAudioOnly": true, "tunerSettingValue": "AUTOMIX_SETTING_NORMAL",
@@ -20,11 +20,13 @@ enum Queue {
         do {
             let api = try await InnerTube.connect(settings, cookies: credentials?.cookies ?? [])
             let (json, status) = try await api.json("next", body, auth: credentials)
-            print("✅ HTTP \(status)")
-            guard ![401, 403].contains(status) else { return print("❌ Authentication required") }
+            print("\(HTTP.icon(status)) HTTP \(status)")
+            guard ![401, 403].contains(status) else {
+                print("❌ Authentication required")
+                return false
+            }
             print(Self.summary(json, seed: videoID))
-            guard settings.verbose || settings.output != nil else { return }
-            let sanitized = try Self.sanitized(json).data(pretty: true)
+            let sanitized = try settings.verbose || settings.output != nil ? Self.sanitized(json).data(pretty: true) : Data()
             if settings.verbose {
                 print("\n📄 Sanitized response (scalar values and unknown keys redacted):\n" + String(decoding: sanitized, as: UTF8.self))
             }
@@ -32,8 +34,10 @@ enum Queue {
                 try PrivateFile.write(sanitized, to: output)
                 print("\n💾 Saved sanitized response to: \(output)")
             }
+            return HTTP.isSuccess(status)
         } catch {
             print("❌ Queue probe failed (error code: \((error as NSError).code))")
+            return false
         }
     }
 

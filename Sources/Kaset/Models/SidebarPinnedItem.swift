@@ -39,8 +39,8 @@ struct SidebarPinnedItem: Identifiable, Codable, Hashable {
 
     var typeLabel: String {
         switch self.itemType {
-        case let .album(album): album.trackCount == 1 ? "Single" : "Album"
-        case .playlist: "Playlist"
+        case let .album(album): album.trackCount == 1 ? "Single" : String(localized: "Album")
+        case .playlist: String(localized: "Playlist")
         }
     }
 

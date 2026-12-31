@@ -22,13 +22,22 @@ struct WebKitCookiePersistenceTests {
     }
 
     @Test func relaunchKeepsGoogleSessionOfArchivedAccount() async throws {
-        let store = try Self.storeWithSession()
         let google = TestCookies.make("LSID", "mock-lsid", domain: "accounts.google.com")
+        let store = try Self.storeWithSession(extra: [google])
 
         let relaunched = await Self.relaunch(store, liveCookies: TestCookies.session() + [google])
 
         #expect(relaunched.result == .ready)
         #expect(await relaunched.manager.cookieJar.allCookies().contains { $0.name == "LSID" && $0.value == "mock-lsid" })
+    }
+
+    @Test func matchingYouTubeSessionDoesNotPreserveChangedGoogleLogin() async throws {
+        let original = TestCookies.make("LSID", "mock-original", domain: "accounts.google.com")
+        let store = try Self.storeWithSession(extra: [original])
+        let changed = TestCookies.make("LSID", "mock-changed", domain: "accounts.google.com")
+        let relaunched = await Self.relaunch(store, liveCookies: TestCookies.session() + [changed])
+        #expect(relaunched.result == .ready)
+        #expect(await !relaunched.manager.cookieJar.allCookies().contains { $0.name == "LSID" })
     }
 
     @Test func relaunchDropsGoogleSessionOfOtherAccount() async throws {
@@ -146,10 +155,10 @@ struct WebKitCookiePersistenceTests {
         #expect(CredentialStore.tombstoneKey(usesDebugFileStorage: true) == "authCookieBackupInvalidated.debugFileStorage")
     }
 
-    private static func storeWithSession() throws -> CredentialStore {
+    private static func storeWithSession(extra: [HTTPCookie] = []) throws -> CredentialStore {
         let store = CredentialStore.inMemory()
         _ = store.write(.restorePolicy, Data([1]))
-        _ = try store.write(.archive, #require(AuthCookies.encodeArchive(TestCookies.session())))
+        _ = try store.write(.archive, #require(AuthCookies.encodeArchive(TestCookies.session() + extra)))
         return store
     }
 

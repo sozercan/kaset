@@ -4,6 +4,7 @@ struct NowPlayingQueueView: View {
     var style: NowPlayingQueueRow.Style = .regular
 
     @Environment(PlayerService.self) private var playerService
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: self.isCompact ? 6 : 12) {
@@ -92,7 +93,7 @@ struct NowPlayingQueueView: View {
             }
             .onChange(of: currentEntryID, initial: true) { _, entryID in
                 guard let entryID else { return }
-                withAnimation(AppAnimation.standard) {
+                withAnimation(self.reduceMotion ? nil : AppAnimation.standard) {
                     proxy.scrollTo(entryID, anchor: .top)
                 }
             }

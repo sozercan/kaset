@@ -19,6 +19,8 @@ struct EqualizerSettingsView: View {
                     Text(Self.format(self.settings.preampDB)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                 }
                 Slider(value: Binding(get: { self.settings.preampDB }, set: { self.service.setPreamp($0) }), in: Self.range, step: 0.5)
+                    .accessibilityLabel(String(localized: "Preamp"))
+                    .accessibilityValue(Self.format(self.settings.preampDB))
                     .disabled(!self.settings.isEnabled)
             } header: {
                 Text(String(localized: "Preamp"))
@@ -100,6 +102,8 @@ struct EqualizerSettingsView: View {
         return VStack(spacing: 6) {
             Text(Self.format(gain)).font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
             Slider(value: Binding(get: { gain }, set: { self.service.setGain(forBandAt: index, to: $0) }), in: Self.range, step: 0.5)
+                .accessibilityLabel(Text(verbatim: "\(band.displayLabel) \(String(localized: "Hz"))"))
+                .accessibilityValue(Self.format(gain))
                 .rotationEffect(.degrees(-90))
                 .frame(width: 140)
                 .fixedSize()

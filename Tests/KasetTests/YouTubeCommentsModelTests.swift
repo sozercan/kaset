@@ -33,6 +33,24 @@ struct YouTubeCommentsModelTests {
         #expect(self.client.calls("comments") == ["comments(first)", "comments(second)"])
     }
 
+    @Test("An empty first page counts as loaded")
+    func emptyFirstPage() async {
+        self.client.commentsPages = ["first": YouTubeCommentsPage(comments: [])]
+        let model = YouTubeCommentsModel(client: self.client, next: "first")
+        #expect(!model.didLoadInitialPage)
+        await model.loadInitialPageIfNeeded()
+        #expect(model.didLoadInitialPage)
+        #expect(model.comments.isEmpty)
+    }
+
+    @Test("Repeated comments within a page appear once")
+    func pageDeduplication() async {
+        self.client.commentsPages = ["first": YouTubeCommentsPage(comments: [Self.comment("a"), Self.comment("a"), Self.comment("b")])]
+        let model = YouTubeCommentsModel(client: self.client, next: "first")
+        await model.loadInitialPageIfNeeded()
+        #expect(model.comments.map(\.id) == ["a", "b"])
+    }
+
     @Test("Like and dislike are mutually exclusive and only change after the server accepts")
     func likeAndDislike() async {
         let model = YouTubeCommentsModel(client: self.client)
