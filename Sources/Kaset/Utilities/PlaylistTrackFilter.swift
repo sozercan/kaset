@@ -1,16 +1,22 @@
 import Foundation
 
 actor PlaylistTrackFilter {
-    struct Source: Equatable, Sendable {
+    final class Source: Equatable, Sendable {
         let tracks: [Song]
-        var fallbackArtist: String?
-        var fallbackAlbum: String?
+        let fallbackArtist: String?
+        let fallbackAlbum: String?
 
-        static func == (lhs: Self, rhs: Self) -> Bool {
-            lhs.tracks.count == rhs.tracks.count && lhs.extends(rhs)
+        init(tracks: [Song], fallbackArtist: String? = nil, fallbackAlbum: String? = nil) {
+            self.tracks = tracks
+            self.fallbackArtist = fallbackArtist
+            self.fallbackAlbum = fallbackAlbum
         }
 
-        func extends(_ previous: Self) -> Bool {
+        static func == (lhs: Source, rhs: Source) -> Bool {
+            lhs === rhs || (lhs.tracks.count == rhs.tracks.count && lhs.extends(rhs))
+        }
+
+        func extends(_ previous: Source) -> Bool {
             self.fallbackArtist == previous.fallbackArtist && self.fallbackAlbum == previous.fallbackAlbum
                 && self.tracks.starts(with: previous.tracks) { new, old in
                     new.title == old.title && new.album?.title == old.album?.title
@@ -33,7 +39,7 @@ actor PlaylistTrackFilter {
     func matches(_ source: Source, query: String) throws -> [Int] {
         let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
             .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
-        if !source.extends(self.indexed) { self.index.removeAll(keepingCapacity: true) }
+        if source !== self.indexed, !source.extends(self.indexed) { self.index.removeAll(keepingCapacity: true) }
         self.indexed = source
         var matches: [Int] = []
         for offset in source.tracks.indices {
