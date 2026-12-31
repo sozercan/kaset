@@ -320,7 +320,7 @@
 "No subscription videos" = "登録動画がありません";
 "No uploaded songs yet" = "アップロードした曲はまだありません";
 "No videos" = "動画がありません";
-"Not all tracks loaded. Results may be incomplete." = "一部のトラックを読み込めませんでした。結果が不完全な可能性があります。";
+"Not all tracks loaded. Results may be incomplete." = "まだすべての曲が読み込まれていないため、検索結果に含まれない曲があります。";
 "Not Enabled" = "無効";
 "Not Playing" = "再生されていません";
 "Not Supported" = "非対応";

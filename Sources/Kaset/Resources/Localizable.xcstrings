@@ -42655,13 +42655,13 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "一部のトラックを読み込めませんでした。結果が不完全な可能性があります。"
+            "value": "まだすべての曲が読み込まれていないため、検索結果に含まれない曲があります。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "일부 트랙을 로드하지 못했습니다. 결과가 불완전할 수 있습니다."
+            "value": "아직 모든 트랙을 불러오지 않아 검색 결과가 일부 누락될 수 있습니다."
           }
         },
         "nl": {
@@ -42697,7 +42697,7 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bazı parçalar yüklenemedi. Sonuçlar eksik olabilir."
+            "value": "Tüm parçalar henüz yüklenmedi. Sonuçlar eksik olabilir."
           }
         },
         "uk": {

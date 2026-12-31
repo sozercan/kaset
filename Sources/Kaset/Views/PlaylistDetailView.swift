@@ -142,7 +142,7 @@ struct PlaylistDetailView: View {
                 .padding(.bottom, 28)
                 if self.showsSearch {
                     PlaylistTrackSearch(
-                        fields: detail.tracks.map { PlaylistTrackFilter.Fields($0, fallbackArtist: detail.author?.name, fallbackAlbum: detail.isAlbum ? detail.title : nil) },
+                        source: PlaylistTrackFilter.Source(tracks: detail.tracks, fallbackArtist: detail.author?.name, fallbackAlbum: detail.isAlbum ? detail.title : nil),
                         model: self.viewModel, close: { self.showsSearch = false },
                         rows: { self.trackRows(detail, rows: $0) }
                     )

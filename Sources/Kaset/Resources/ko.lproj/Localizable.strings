@@ -318,7 +318,7 @@
 "No subscription videos" = "구독 동영상이 없습니다";
 "No uploaded songs yet" = "아직 업로드한 노래가 없습니다";
 "No videos" = "동영상 없음";
-"Not all tracks loaded. Results may be incomplete." = "일부 트랙을 로드하지 못했습니다. 결과가 불완전할 수 있습니다.";
+"Not all tracks loaded. Results may be incomplete." = "아직 모든 트랙을 불러오지 않아 검색 결과가 일부 누락될 수 있습니다.";
 "Not connected" = "연결되지 않음";
 "Not disliked" = "싫어요 취소됨";
 "Not Enabled" = "활성화되지 않음";

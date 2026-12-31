@@ -6,14 +6,14 @@ enum PlaylistRows {
 }
 
 struct PlaylistTrackSearch<Rows: View>: View {
-    let fields: [PlaylistTrackFilter.Fields]
+    let source: PlaylistTrackFilter.Source
     let model: PlaylistDetailViewModel
     let close: () -> Void
     @ViewBuilder let rows: (PlaylistRows) -> Rows
 
     private struct Request: Equatable {
-        let fields: [PlaylistTrackFilter.Fields]
         let query: String
+        let source: PlaylistTrackFilter.Source
     }
 
     @State private var filter = PlaylistTrackFilter()
@@ -22,7 +22,7 @@ struct PlaylistTrackSearch<Rows: View>: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        let request = Request(fields: self.fields, query: self.query.trimmingCharacters(in: .whitespacesAndNewlines))
+        let request = Request(query: self.query.trimmingCharacters(in: .whitespacesAndNewlines), source: self.source)
         HStack {
             TextField(String(localized: "Find in playlist"), text: self.$query)
                 .textFieldStyle(.roundedBorder)
@@ -34,32 +34,34 @@ struct PlaylistTrackSearch<Rows: View>: View {
         }
         .padding(.bottom, 12)
         .task { self.focused = true }
-        .task(id: request) {
-            guard !request.query.isEmpty else {
-                self.result = nil
-                return
-            }
-            do {
-                try await Task.sleep(for: .milliseconds(120))
-                let matches = try await self.filter.matches(request.fields, query: request.query)
-                try Task.checkCancellation()
-                self.result = (request, matches)
-            } catch is CancellationError {
-                return
-            } catch {
-                DiagnosticsLogger.app.error("Playlist filtering failed: \(error.localizedDescription)")
-            }
-        }
         if request.query.isEmpty {
             self.rows(.all)
-        } else if let result, result.request == request {
-            if result.matches.isEmpty, !self.model.hasMore, !self.model.paginationInterrupted {
+        } else {
+            let previous = self.result.flatMap { $0.request.query == request.query && self.source.extends($0.request.source) ? $0 : nil }
+            let ready = previous?.request.source.tracks.count == self.source.tracks.count
+            if ready, previous?.matches.isEmpty == true, !self.model.hasMore, !self.model.paginationInterrupted {
                 ContentUnavailableView.search(text: request.query)
             }
-            self.rows(.matches(result.matches))
-            self.footer
-        } else {
-            ProgressView().frame(maxWidth: .infinity)
+            self.rows(.matches(previous?.matches ?? []))
+            if ready {
+                self.footer
+            } else {
+                ProgressView().frame(maxWidth: .infinity)
+                    .task(id: request) { await self.search(request) }
+            }
+        }
+    }
+
+    private func search(_ request: Request) async {
+        do {
+            if request.query != self.result?.request.query { try await Task.sleep(for: .milliseconds(120)) }
+            let matches = try await self.filter.matches(request.source, query: request.query)
+            try Task.checkCancellation()
+            self.result = (request, matches)
+        } catch is CancellationError {
+            return
+        } catch {
+            DiagnosticsLogger.app.error("Playlist filtering failed: \(error.localizedDescription)")
         }
     }
 

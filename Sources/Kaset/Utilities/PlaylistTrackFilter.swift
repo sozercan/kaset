@@ -1,42 +1,47 @@
 import Foundation
 
 actor PlaylistTrackFilter {
-    struct Fields: Equatable, Sendable {
-        let title: String
-        let artists: [String]
-        let fallbackArtist: String?
-        let album: String?
+    struct Source: Equatable, Sendable {
+        let tracks: [Song]
+        var fallbackArtist: String?
+        var fallbackAlbum: String?
 
-        init(_ song: Song, fallbackArtist: String?, fallbackAlbum: String?) {
-            self.title = song.title
-            self.artists = song.artists.map(\.name)
-            self.fallbackArtist = fallbackArtist
-            self.album = song.album?.title.nonEmpty ?? fallbackAlbum
+        static func == (lhs: Self, rhs: Self) -> Bool {
+            lhs.tracks.count == rhs.tracks.count && lhs.extends(rhs)
         }
 
-        func normalized() -> String {
-            var names = self.artists.compactMap(TrackArtistSubtitle.cleanedName)
+        func extends(_ previous: Self) -> Bool {
+            self.fallbackArtist == previous.fallbackArtist && self.fallbackAlbum == previous.fallbackAlbum
+                && self.tracks.starts(with: previous.tracks) { new, old in
+                    new.title == old.title && new.album?.title == old.album?.title
+                        && new.artists.elementsEqual(old.artists) { $0.name == $1.name }
+                }
+        }
+
+        func normalized(at index: Int) -> String {
+            let song = self.tracks[index]
+            var names = song.artists.compactMap { TrackArtistSubtitle.cleanedName($0.name) }
             if names.isEmpty, let fallback = TrackArtistSubtitle.cleanedName(self.fallbackArtist) { names.append(fallback) }
-            return ([self.title] + names + [self.album ?? ""]).joined(separator: "\u{0}")
+            return ([song.title] + names + [song.album?.title.nonEmpty ?? self.fallbackAlbum ?? ""]).joined(separator: "\u{0}")
                 .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
         }
     }
 
-    private var index: [(fields: Fields, text: String)] = []
+    private var indexed = Source(tracks: [])
+    private var index: [String] = []
 
-    func matches(_ tracks: [Fields], query: String) throws -> [Int] {
+    func matches(_ source: Source, query: String) throws -> [Int] {
         let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
             .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
-        if self.index.count > tracks.count { self.index.removeLast(self.index.count - tracks.count) }
+        if !source.extends(self.indexed) { self.index.removeAll(keepingCapacity: true) }
+        self.indexed = source
         var matches: [Int] = []
-        for (offset, track) in tracks.enumerated() {
+        for offset in source.tracks.indices {
             try Task.checkCancellation()
             if offset == self.index.count {
-                self.index.append((track, track.normalized()))
-            } else if self.index[offset].fields != track {
-                self.index[offset] = (track, track.normalized())
+                self.index.append(source.normalized(at: offset))
             }
-            if needle.isEmpty || self.index[offset].text.contains(needle) { matches.append(offset) }
+            if needle.isEmpty || self.index[offset].contains(needle) { matches.append(offset) }
         }
         return matches
     }
