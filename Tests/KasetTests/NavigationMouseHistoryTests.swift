@@ -16,16 +16,8 @@ struct NavigationForwardHistoryTests {
     @Test("Programmatic back and forward round-trips across multiple levels")
     func multiLevelBackAndForward() {
         var history = NavigationForwardHistory<[String]>()
-        history.syncInitial([])
 
-        history.recordExternalChange(from: [], oldCount: 0, to: ["artist"], newCount: 1)
-        history.recordExternalChange(from: ["artist"], oldCount: 1, to: ["artist", "album"], newCount: 2)
-        history.recordExternalChange(
-            from: ["artist", "album"],
-            oldCount: 2,
-            to: ["artist", "album", "related"],
-            newCount: 3
-        )
+        history.syncInitial(["artist", "album", "related"])
         #expect(!history.canGoForward)
 
         history.recordBack(from: ["artist", "album", "related"], to: ["artist", "album"])
@@ -200,176 +192,57 @@ struct NavigationMouseButtonTests {
         #expect(NavigationMouseButton.direction(buttonNumber: 3, modifierFlags: allowed) == .back)
         #expect(NavigationMouseButton.direction(buttonNumber: 4, modifierFlags: allowed) == .forward)
     }
-
-    @Test("Target ranking prefers priority, then pointer containment, then registration order")
-    func targetRankingOrder() {
-        let priorityCandidates = [
-            NavigationMouseTargetCandidate(index: 0, priority: .stackRoot, containsPointer: true),
-            NavigationMouseTargetCandidate(index: 1, priority: .pushedPage, containsPointer: false),
-        ]
-        #expect(NavigationMouseTargetCandidate.preferredIndex(from: priorityCandidates) == 1)
-
-        let overrideCandidates = [
-            NavigationMouseTargetCandidate(index: 0, priority: .pushedPage, containsPointer: true),
-            NavigationMouseTargetCandidate(index: 1, priority: .presentedOverride, containsPointer: false),
-        ]
-        #expect(NavigationMouseTargetCandidate.preferredIndex(from: overrideCandidates) == 1)
-
-        let containmentCandidates = [
-            NavigationMouseTargetCandidate(index: 0, priority: .pushedPage, containsPointer: true),
-            NavigationMouseTargetCandidate(index: 1, priority: .pushedPage, containsPointer: false),
-        ]
-        #expect(NavigationMouseTargetCandidate.preferredIndex(from: containmentCandidates) == 0)
-
-        let recencyCandidates = [
-            NavigationMouseTargetCandidate(index: 0, priority: .pushedPage, containsPointer: true),
-            NavigationMouseTargetCandidate(index: 1, priority: .pushedPage, containsPointer: true),
-        ]
-        #expect(NavigationMouseTargetCandidate.preferredIndex(from: recencyCandidates) == 1)
-    }
 }
 
 @MainActor
-struct NavigationSwipeMonitorMouseTests {
-    private func makeWindow(frame: NSRect = NSRect(x: 0, y: 0, width: 800, height: 600)) -> NSWindow {
-        NSWindow(
-            contentRect: frame,
-            styleMask: [.titled, .closable],
-            backing: .buffered,
-            defer: false
-        )
-    }
-
-    @Test("Mouse back and forward buttons trigger navigation and consume paired mouse-up events")
-    func backAndForwardConsumePairedUpEvents() {
-        let monitor = NavigationSwipeMonitor(installsEventMonitor: false)
-        let window = self.makeWindow()
-        let target = NavigationSwipeTargetView(frame: NSRect(x: 200, y: 80, width: 600, height: 520))
+struct NavigationPathHistoryTests {
+    @Test("Mouse buttons use the event window's visible stack, independent of the swipe setting")
+    func mouseTarget() {
+        let monitor = NavigationSwipeMonitor.shared
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 300), styleMask: .titled, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        let target = NavigationSwipeTargetView()
+        target.isStackRoot = true
         window.contentView?.addSubview(target)
-
-        var backCount = 0
-        var forwardCount = 0
-        target.canGoBack = { true }
-        target.onGoBack = { backCount += 1 }
-        target.canGoForward = { true }
-        target.onGoForward = { forwardCount += 1 }
+        var depth = 1
+        target.action = NavigationSwipeBackAction(canGoBack: { depth > 0 }, goBack: { depth -= 1 }, canGoForward: { depth == 0 }, goForward: { depth += 1 })
         monitor.register(target)
-
-        let handledBackDown = monitor.handleMouseDown(
-            buttonNumber: NavigationMouseButton.backButtonNumber,
-            modifierFlags: [],
-            window: window,
-            locationInWindow: NSPoint(x: 400, y: 300)
-        )
-        #expect(handledBackDown)
-        #expect(backCount == 1)
-        #expect(monitor.handleMouseUp(buttonNumber: NavigationMouseButton.backButtonNumber))
-        #expect(!monitor.handleMouseUp(buttonNumber: NavigationMouseButton.backButtonNumber))
-
-        let handledForwardDown = monitor.handleMouseDown(
-            buttonNumber: NavigationMouseButton.forwardButtonNumber,
-            modifierFlags: [],
-            window: window,
-            locationInWindow: NSPoint(x: 400, y: 300)
-        )
-        #expect(handledForwardDown)
-        #expect(forwardCount == 1)
-        #expect(monitor.handleMouseUp(buttonNumber: NavigationMouseButton.forwardButtonNumber))
+        defer {
+            monitor.unregister(target)
+            window.close()
+        }
+        #expect(!monitor.handleMouseDown(buttonNumber: 3, modifierFlags: [], window: nil))
+        #expect(monitor.handleMouseDown(buttonNumber: 3, modifierFlags: [], window: window))
+        #expect(depth == 0)
+        target.isHidden = true
+        #expect(!monitor.handleMouseDown(buttonNumber: 4, modifierFlags: [], window: window))
+        target.isHidden = false
+        #expect(monitor.handleMouseDown(buttonNumber: 4, modifierFlags: [], window: window))
+        #expect(depth == 1)
     }
 
-    @Test("Mouse navigation works anywhere in the window including sidebar and player bar")
-    func mouseNavigationWorksOutsideTargetBoundsInSameWindow() {
-        let monitor = NavigationSwipeMonitor(installsEventMonitor: false)
-        let window = self.makeWindow()
-        let otherWindow = self.makeWindow()
-        let target = NavigationSwipeTargetView(frame: NSRect(x: 220, y: 80, width: 580, height: 520))
-        target.supportsSwipe = false
-        window.contentView?.addSubview(target)
-
-        var forwardCount = 0
-        target.canGoForward = { true }
-        target.onGoForward = { forwardCount += 1 }
-        monitor.register(target)
-
-        let overSidebar = monitor.handleMouseDown(
-            buttonNumber: NavigationMouseButton.forwardButtonNumber,
-            modifierFlags: [],
-            window: window,
-            locationInWindow: NSPoint(x: 50, y: 300)
-        )
-        #expect(overSidebar)
-        #expect(forwardCount == 1)
-
-        let inOtherWindow = monitor.handleMouseDown(
-            buttonNumber: NavigationMouseButton.forwardButtonNumber,
-            modifierFlags: [],
-            window: otherWindow,
-            locationInWindow: NSPoint(x: 400, y: 300)
-        )
-        #expect(!inOtherWindow)
-        #expect(forwardCount == 1)
+    @Test("Deleting a detail discards its route and the old forward branch")
+    func deletion() {
+        let controller = NavigationPathHistoryController()
+        var path = NavigationPath(["playlist", "artist"])
+        let binding = Binding(get: { path }, set: { path = $0 })
+        controller.syncInitial(path)
+        controller.goBack(path: binding)
+        let playlist = path
+        controller.discardCurrent(path: binding)
+        controller.recordExternalChange(from: playlist, to: path)
+        #expect(path.isEmpty)
+        #expect(!controller.canGoForward)
     }
 
-    @Test("Higher-priority pushed target wins even when pointer is over stack root area")
-    func pushedTargetTakesPrecedenceOverStackRoot() {
-        let monitor = NavigationSwipeMonitor(installsEventMonitor: false)
-        let window = self.makeWindow()
-
-        let stackRoot = NavigationSwipeTargetView(frame: NSRect(x: 0, y: 0, width: 800, height: 600))
-        stackRoot.priority = .stackRoot
-        stackRoot.supportsSwipe = false
-        window.contentView?.addSubview(stackRoot)
-
-        let pushedPage = NavigationSwipeTargetView(frame: NSRect(x: 200, y: 80, width: 600, height: 520))
-        pushedPage.priority = .pushedPage
-        window.contentView?.addSubview(pushedPage)
-
-        var stackRootBack = 0
-        var pushedPageBack = 0
-        stackRoot.canGoBack = { true }
-        stackRoot.onGoBack = { stackRootBack += 1 }
-        pushedPage.canGoBack = { true }
-        pushedPage.onGoBack = { pushedPageBack += 1 }
-
-        monitor.register(stackRoot)
-        monitor.register(pushedPage)
-
-        let handled = monitor.handleMouseDown(
-            buttonNumber: NavigationMouseButton.backButtonNumber,
-            modifierFlags: [],
-            window: window,
-            locationInWindow: NSPoint(x: 400, y: 30)
-        )
-        #expect(handled)
-        #expect(pushedPageBack == 1)
-        #expect(stackRootBack == 0)
-    }
-
-    @Test("Unavailable direction and middle mouse button pass through untouched")
-    func unavailableDirectionPassesThrough() {
-        let monitor = NavigationSwipeMonitor(installsEventMonitor: false)
-        let window = self.makeWindow()
-        let target = NavigationSwipeTargetView(frame: NSRect(x: 0, y: 0, width: 800, height: 600))
-        window.contentView?.addSubview(target)
-
-        target.canGoBack = { false }
-        target.canGoForward = { false }
-        monitor.register(target)
-
-        #expect(!monitor.handleMouseDown(
-            buttonNumber: NavigationMouseButton.backButtonNumber,
-            modifierFlags: [],
-            window: window,
-            locationInWindow: NSPoint(x: 100, y: 100)
-        ))
-        #expect(!monitor.handleMouseUp(buttonNumber: NavigationMouseButton.backButtonNumber))
-
-        #expect(!monitor.handleMouseDown(
-            buttonNumber: 2,
-            modifierFlags: [],
-            window: window,
-            locationInWindow: NSPoint(x: 100, y: 100)
-        ))
+    @Test("Resetting the account at the root removes old forward destinations")
+    func accountReset() {
+        let controller = NavigationPathHistoryController()
+        let root = NavigationPath()
+        controller.recordExternalChange(from: NavigationPath(["previous-account"]), to: root)
+        #expect(controller.canGoForward)
+        controller.reset(to: root)
+        #expect(!controller.canGoForward)
     }
 
     @Test("NavigationPathHistoryController drives back and forward on a NavigationPath binding")

@@ -13,14 +13,15 @@ struct YouTubeContentView: View {
                 NavigationStack(path: self.$store.navigationPath) {
                     self.rootView(for: selection)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .foregroundStyle(.artworkPrimary)
                         .youtubePagePlayerBarInset(keepsBar: selection == .shorts)
                         .youtubeNavigationDestinations(client: self.store.client)
                 }
-                .navigationSwipeBack(path: self.$store.navigationPath)
+                .navigationSwipeBack(path: self.$store.navigationPath, resetID: ObjectIdentifier(self.store.home))
                 .id(selection)
             } else {
                 Text("Select an item from the sidebar", comment: "Placeholder shown when no sidebar item is selected")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.artworkSecondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .youtubePagePlayerBarInset()
             }
@@ -30,7 +31,7 @@ struct YouTubeContentView: View {
         .onAppear {
             self.handleWatchRequest(self.youtubePlayer.watchRequest, replacingPath: true)
             guard self.selection == .home, self.store.navigationPath.isEmpty else { return }
-            self.store.home.refreshContinueWatching(forGeneration: self.youtubePlayer.watchActivityGeneration)
+            self.store.home.refreshContinueWatching(for: self.youtubePlayer.watchActivity)
         }
         .onChange(of: self.youtubePlayer.popInRequest) { _, request in
             self.handlePopInRequest(request)
@@ -44,16 +45,16 @@ struct YouTubeContentView: View {
         .onChange(of: self.selection) { _, newSelection in
             self.store.navigationPath = NavigationPath()
             if newSelection == .home {
-                self.store.home.refreshContinueWatching(forGeneration: self.youtubePlayer.watchActivityGeneration)
+                self.store.home.refreshContinueWatching(for: self.youtubePlayer.watchActivity)
             }
         }
         .onChange(of: self.store.navigationPath.count) { oldDepth, newDepth in
             guard self.selection == .home, newDepth == 0, oldDepth > 0 else { return }
-            self.store.home.refreshContinueWatching(forGeneration: self.youtubePlayer.watchActivityGeneration)
+            self.store.home.refreshContinueWatching(for: self.youtubePlayer.watchActivity)
         }
-        .onChange(of: self.youtubePlayer.watchConclusionGeneration) { _, _ in
+        .onChange(of: self.youtubePlayer.watchConclusion) { _, _ in
             guard self.selection == .home, self.store.navigationPath.isEmpty else { return }
-            self.store.home.refreshContinueWatching(forGeneration: self.youtubePlayer.watchActivityGeneration)
+            self.store.home.refreshContinueWatching(for: self.youtubePlayer.watchActivity)
         }
     }
 
@@ -65,8 +66,9 @@ struct YouTubeContentView: View {
         self.store.navigationPath.append(YouTubeRoute.watch(video))
     }
 
-    private func handleWatchRequest(_ request: YouTubeVideo?, replacingPath: Bool) {
-        guard let video = request, self.selection != nil else { return }
+    private func handleWatchRequest(_ request: YouTubePlayerService.WatchRequest?, replacingPath: Bool) {
+        guard let request, self.selection != nil else { return }
+        let video = request.video
         defer {
             self.youtubePlayer.watchRequest = nil
         }
@@ -74,10 +76,6 @@ struct YouTubeContentView: View {
         if let current = self.youtubePlayer.currentVideo, current.isShort, current.videoId == video.videoId {
             self.youtubePlayer.stop()
         }
-
-        let isPausedCurrentVideo = self.youtubePlayer.currentVideo?.videoId == video.videoId
-            && !self.youtubePlayer.isPlaying
-            && !self.youtubePlayer.isPlaybackLoading
 
         if replacingPath {
             self.store.navigationPath = NavigationPath([YouTubeRoute.watch(video)])
@@ -89,9 +87,11 @@ struct YouTubeContentView: View {
             self.youtubePlayer.dockInline()
         }
 
-        if isPausedCurrentVideo {
-            self.youtubePlayer.resume()
-        }
+        YouTubeWatchPlaybackLifecycle.openLink(
+            request,
+            player: self.youtubePlayer,
+            usesCookieFreeDataStore: self.authService.shouldUseCookieFreePlaybackDataStore
+        )
     }
 
     private func handlePopInRequest(_ request: YouTubeVideo?) {
@@ -131,19 +131,19 @@ struct YouTubeContentView: View {
         case .search:
             YouTubeSearchView(viewModel: self.store.search)
         case .explore:
-            YouTubeExploreView(viewModel: self.store.explore)
+            YouTubeExploreView(store: self.store)
         case .shorts:
-            YouTubeShortsView(viewModel: self.store.shorts)
+            YouTubeShortsView(loader: self.store.shorts)
         case .subscriptions:
-            YouTubeSubscriptionsView(viewModel: self.store.subscriptions)
+            YouTubeSubscriptionsView(loader: self.store.subscriptions)
         case .likedVideos:
             YouTubePlaylistDetailView(playlistId: "LL", client: self.store.client)
         case .watchLater:
             YouTubePlaylistDetailView(playlistId: "WL", client: self.store.client)
         case .playlists:
-            YouTubePlaylistsView(viewModel: self.store.playlists)
+            YouTubePlaylistsView(loader: self.store.playlists)
         case .history:
-            YouTubeHistoryView(viewModel: self.store.history)
+            YouTubeHistoryView(loader: self.store.history)
         }
     }
 }

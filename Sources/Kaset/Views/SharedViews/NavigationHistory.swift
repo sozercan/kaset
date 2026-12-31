@@ -6,16 +6,6 @@ enum NavigationDirection: Equatable, Sendable {
     case forward
 }
 
-enum NavigationTargetPriority: Int, Comparable, Sendable {
-    case stackRoot = 0
-    case pushedPage = 1
-    case presentedOverride = 2
-
-    static func < (lhs: Self, rhs: Self) -> Bool {
-        lhs.rawValue < rhs.rawValue
-    }
-}
-
 enum NavigationMouseButton {
     static let backButtonNumber = 3
     static let forwardButtonNumber = 4
@@ -36,24 +26,6 @@ enum NavigationMouseButton {
         default:
             return nil
         }
-    }
-}
-
-struct NavigationMouseTargetCandidate: Equatable {
-    let index: Int
-    let priority: NavigationTargetPriority
-    let containsPointer: Bool
-
-    static func preferredIndex(from candidates: [Self]) -> Int? {
-        candidates.max { lhs, rhs in
-            if lhs.priority != rhs.priority {
-                return lhs.priority < rhs.priority
-            }
-            if lhs.containsPointer != rhs.containsPointer {
-                return !lhs.containsPointer && rhs.containsPointer
-            }
-            return lhs.index < rhs.index
-        }?.index
     }
 }
 
@@ -140,6 +112,18 @@ final class NavigationPathHistoryController {
     }
 
     func recordExternalChange(from oldPath: NavigationPath, to newPath: NavigationPath) {
+        if let discardedPath {
+            self.discardedPath = nil
+            if discardedPath == newPath { return }
+        }
+        if newPath.count + 1 == oldPath.count {
+            var parent = oldPath
+            parent.removeLast()
+            if parent != newPath {
+                self.reset(to: newPath)
+                return
+            }
+        }
         self.history.recordExternalChange(
             from: oldPath,
             oldCount: oldPath.count,
@@ -155,12 +139,76 @@ final class NavigationPathHistoryController {
         self.history.recordBack(from: previousPath, to: path.wrappedValue)
     }
 
+    func discardCurrent(path: Binding<NavigationPath>) {
+        guard !path.wrappedValue.isEmpty else { return }
+        path.wrappedValue.removeLast()
+        self.history.clear(currentPath: path.wrappedValue)
+        self.discardedPath = path.wrappedValue
+    }
+
+    private var discardedPath: NavigationPath?
+
     func goForward(path: Binding<NavigationPath>) {
         guard let nextPath = self.history.popForward() else { return }
         path.wrappedValue = nextPath
     }
 
     func reset(to path: NavigationPath) {
+        self.discardedPath = nil
         self.history.clear(currentPath: path)
+    }
+}
+
+private struct NavigationPathSyncState: Equatable {
+    let path: NavigationPath
+    let resetID: AnyHashable?
+}
+
+struct NavigationHistoryModifier: ViewModifier {
+    @Binding var path: NavigationPath
+    let resetID: AnyHashable?
+
+    @Environment(\.navigationSwipeBackSuspended) private var isSuspended
+    @State private var historyController = NavigationPathHistoryController()
+
+    private var action: NavigationSwipeBackAction {
+        let pathBinding = self.$path
+        let controller = self.historyController
+        return NavigationSwipeBackAction(
+            canGoBack: { !pathBinding.wrappedValue.isEmpty },
+            goBack: { controller.goBack(path: pathBinding) },
+            canGoForward: { controller.canGoForward },
+            goForward: { controller.goForward(path: pathBinding) },
+            discardCurrent: { controller.discardCurrent(path: pathBinding) }
+        )
+    }
+
+    func body(content: Content) -> some View {
+        let action = self.action
+        content
+            .environment(\.navigationSwipeBackAction, action)
+            .background {
+                if !self.isSuspended {
+                    NavigationSwipeTarget(
+                        action: action,
+                        isStackRoot: true,
+                        onProgress: nil
+                    )
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                }
+            }
+            .onChange(
+                of: NavigationPathSyncState(path: self.path, resetID: self.resetID),
+                initial: true
+            ) { oldState, newState in
+                if oldState == newState {
+                    self.historyController.syncInitial(newState.path)
+                } else if oldState.resetID != newState.resetID {
+                    self.historyController.reset(to: newState.path)
+                } else {
+                    self.historyController.recordExternalChange(from: oldState.path, to: newState.path)
+                }
+            }
     }
 }

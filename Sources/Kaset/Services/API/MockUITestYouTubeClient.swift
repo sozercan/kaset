@@ -1,214 +1,39 @@
 import Foundation
+import YouTubeAskCore
 
 @MainActor
 final class MockUITestYouTubeClient: YouTubeClientProtocol {
     private let isAskGeminiEligible: Bool
 
-    init(
-        isAskGeminiEligible: Bool =
-            UITestConfig.environmentValue(for: UITestConfig.mockAskGeminiEnabledKey) == "true"
-    ) {
+    init(isAskGeminiEligible: Bool = UITestConfig.environmentValue(for: UITestConfig.mockAskGeminiEnabledKey) == "true") {
         self.isAskGeminiEligible = isAskGeminiEligible
     }
 
-    var hasMoreHomeFeed: Bool {
-        false
-    }
-
-    func resetSessionStateForAccountSwitch() {}
-
-    func getHomeFeed() async throws -> YouTubeFeed {
-        YouTubeFeed(videos: Self.sampleVideos, continuation: nil)
+    func resetSessionStateForAccountSwitch() {
+        DiagnosticsLogger.api.debug("UI test YouTube session reset")
     }
 
     func getHomeBundle(forceRefresh _: Bool) async throws -> YouTubeHomeBundle {
-        try await YouTubeHomeBundle(
-            feed: self.getHomeFeed(),
-            chips: self.getHomeChips(),
-            shelves: self.getHomeShelves()
-        )
-    }
-
-    func getHomeFeedContinuation() async throws -> YouTubeFeed? {
-        nil
-    }
-
-    func getHomeChips() async throws -> [YouTubeHomeChip] {
-        [
-            YouTubeHomeChip(title: "Gaming", continuation: "mock-chip-gaming"),
-            YouTubeHomeChip(title: "Music", continuation: "mock-chip-music"),
-        ]
-    }
-
-    func getHomeShelves() async throws -> [YouTubeHomeSection] {
-        [
-            YouTubeHomeSection(
-                id: "shelf-1-Breaking news",
-                title: "Breaking news",
-                videos: Self.sampleVideos,
-                kind: .shelf
-            ),
-        ]
-    }
-
-    func getHomeTopicFeed(continuation _: String, forceRefresh _: Bool) async throws -> YouTubeFeed {
-        YouTubeFeed(videos: Self.sampleVideos, continuation: nil)
-    }
-
-    func search(query _: String, filter: YouTubeSearchFilter) async throws -> YouTubeSearchResponse {
-        switch filter {
-        case .all:
-            YouTubeSearchResponse(
-                videos: Self.sampleVideos,
-                channels: [Self.sampleChannel],
-                playlists: [Self.samplePlaylist],
-                continuation: nil
-            )
-        case .videos:
-            YouTubeSearchResponse(
-                videos: Self.sampleVideos,
-                channels: [],
-                playlists: [],
-                continuation: nil
-            )
-        case .channels:
-            YouTubeSearchResponse(
-                videos: [],
-                channels: [Self.sampleChannel],
-                playlists: [],
-                continuation: nil
-            )
-        case .playlists:
-            YouTubeSearchResponse(
-                videos: [],
-                channels: [],
-                playlists: [Self.samplePlaylist],
-                continuation: nil
-            )
-        }
-    }
-
-    func getSearchContinuation() async throws -> YouTubeSearchResponse? {
-        nil
-    }
-
-    func getSearchContinuation(continuation _: String) async throws -> YouTubeSearchResponse? {
-        nil
-    }
-
-    func getWatchNext(videoId _: String) async throws -> WatchNextData {
-        WatchNextData(
-            videoTitle: "Mock Video One",
-            viewCountText: "1,234 views",
-            publishedText: "1 day ago",
-            channel: Self.sampleChannel,
-            related: Array(Self.sampleVideos.dropFirst())
-        )
-    }
-
-    func getWatchPage(videoId: String) async throws -> YouTubeWatchPage {
-        try await YouTubeWatchPage(
-            data: self.getWatchNext(videoId: videoId),
-            askBootstrap: self.isAskGeminiEligible
-                ? YouTubeAskBootstrap.testing(
-                    suggestions: [
-                        "Explain the main idea",
-                        "List the key moments",
-                    ],
-                    allowsFreeText: true
-                )
-                : nil
-        )
-    }
-
-    func loadAskConversation(
-        from bootstrap: YouTubeAskBootstrap
-    ) async throws -> YouTubeAskConversation {
-        YouTubeAskConversation.direct(from: bootstrap)
-    }
-
-    func continueAskConversation(
-        _ conversation: YouTubeAskConversation,
-        selecting _: YouTubeAskSuggestion.ID
-    ) async throws -> YouTubeAskConversation {
-        YouTubeAskConversation.testing(
-            messages: conversation.messages + [
-                YouTubeAskMessage(
-                    role: .assistant,
-                    text: "This is a synthetic YouTube-generated response for UI tests."
-                ),
+        YouTubeHomeBundle(
+            feed: Page(items: Self.videos),
+            chips: [
+                YouTubeHomeChip(title: "Gaming", continuation: "mock-chip-gaming"),
+                YouTubeHomeChip(title: "Music", continuation: "mock-chip-music"),
             ],
-            suggestions: ["Show another detail"],
-            allowsFreeText: self.isAskGeminiEligible
+            shelves: [YouTubeHomeSection(id: "shelf-1-Breaking news", title: "Breaking news", videos: Self.videos, kind: .shelf)]
         )
     }
 
-    func continueAskConversation(
-        _ conversation: YouTubeAskConversation,
-        submitting _: String,
-        playerOffsetMilliseconds _: Int64
-    ) async throws -> YouTubeAskConversation {
-        YouTubeAskConversation.testing(
-            messages: conversation.messages + [
-                YouTubeAskMessage(
-                    role: .assistant,
-                    text: "This is a synthetic free-text response for UI tests."
-                ),
-            ],
-            suggestions: ["Show another detail"],
-            allowsFreeText: self.isAskGeminiEligible
-        )
+    func getHomeTopicFeed(continuation _: String, forceRefresh _: Bool) async throws -> Page<YouTubeVideo> {
+        Page(items: Self.videos)
     }
 
-    func getComments(continuation _: String) async throws -> YouTubeCommentsPage {
-        YouTubeCommentsPage(
-            comments: [
-                YouTubeComment(
-                    id: "mock-comment-1",
-                    author: "Mock Commenter",
-                    authorAvatarURL: nil,
-                    text: "Great video!",
-                    publishedText: "1 day ago",
-                    likeCountText: "12"
-                ),
-            ],
-            continuation: nil,
-            createCommentParams: "mock-create-params"
-        )
+    func getFeed(_ feed: YouTubeBrowseFeed, forceRefresh _: Bool) async throws -> Page<YouTubeVideo> {
+        Page(items: feed == .history ? Self.history : Self.videos)
     }
 
-    func postComment(text _: String, createCommentParams _: String) async throws {}
-
-    func postCommentReply(text _: String, createReplyParams _: String) async throws {}
-
-    func performCommentAction(_: String) async throws {}
-
-    func getChannel(channelId: String) async throws -> YouTubeChannelDetail {
-        YouTubeChannelDetail(
-            channel: YouTubeChannel(
-                channelId: channelId,
-                name: Self.sampleChannel.name,
-                handle: Self.sampleChannel.handle,
-                subscriberCountText: Self.sampleChannel.subscriberCountText
-            ),
-            videos: Self.sampleVideos
-        )
-    }
-
-    func getPlaylist(playlistId: String) async throws -> YouTubePlaylistDetail {
-        YouTubePlaylistDetail(
-            playlist: YouTubePlaylist(
-                playlistId: playlistId,
-                title: "Mock Playlist",
-                channelName: Self.sampleChannel.name,
-                videoCountText: "3 videos"
-            ),
-            videos: Self.sampleVideos
-        )
-    }
-
-    func getDestinationFeed(_: YouTubeDestination) async throws -> YouTubeFeed {
-        YouTubeFeed(videos: Self.sampleVideos, continuation: nil)
+    func getFeedContinuation(continuation _: String) async throws -> Page<YouTubeVideo> {
+        Page(items: [])
     }
 
     func getShorts() async throws -> [YouTubeVideo] {
@@ -218,120 +43,169 @@ final class MockUITestYouTubeClient: YouTubeClientProtocol {
         ]
     }
 
-    func getFeedContinuation(continuation _: String) async throws -> YouTubeFeed {
+    func search(query _: String, filter: YouTubeSearchFilter) async throws -> YouTubeSearchResponse {
+        YouTubeSearchResponse(
+            videos: [.all, .videos].contains(filter) ? Self.videos : [],
+            channels: [.all, .channels].contains(filter) ? [Self.channel] : [],
+            playlists: [.all, .playlists].contains(filter) ? [Self.playlist] : []
+        )
+    }
+
+    func getSearchContinuation(continuation _: String) async throws -> YouTubeSearchResponse {
         .empty
     }
 
-    func getPrivateFeedContinuation(continuation _: String) async throws -> YouTubeFeed {
-        .empty
+    func getWatchNext(videoId _: String) async throws -> WatchNextData {
+        WatchNextData(
+            videoTitle: "Mock Video One", viewCountText: "1,234 views", publishedText: "1 day ago",
+            channel: Self.channel, related: Array(Self.videos.dropFirst())
+        )
     }
 
-    func getSubscriptionsFeed() async throws -> YouTubeFeed {
-        YouTubeFeed(videos: Self.sampleVideos, continuation: nil)
+    func getWatchPage(videoId: String) async throws -> YouTubeWatchPage {
+        let bootstrap = YouTubeAskParsedBootstrap(
+            panelCommand: nil,
+            freeTextCommand: Self.freeTextCommand,
+            suggestions: Self.suggestions(["Explain the main idea", "List the key moments"])
+        )
+        return try await YouTubeWatchPage(
+            data: self.getWatchNext(videoId: videoId),
+            askBootstrap: self.isAskGeminiEligible ? YouTubeAskBootstrap(parsed: bootstrap, binding: Self.binding(videoId)) : nil
+        )
+    }
+
+    func loadAskConversation(from bootstrap: YouTubeAskBootstrap) async throws -> YouTubeAskConversation {
+        bootstrap.conversation
+    }
+
+    func continueAskConversation(_ conversation: YouTubeAskConversation, selecting _: UUID) async throws -> YouTubeAskConversation {
+        self.reply(to: conversation, text: "This is a synthetic YouTube-generated response for UI tests.")
+    }
+
+    func continueAskConversation(
+        _ conversation: YouTubeAskConversation, submitting _: String, playerOffsetMilliseconds _: Int64
+    ) async throws -> YouTubeAskConversation {
+        self.reply(to: conversation, text: "This is a synthetic free-text response for UI tests.")
+    }
+
+    func getComments(continuation _: String) async throws -> YouTubeCommentsPage {
+        YouTubeCommentsPage(
+            comments: [YouTubeComment(id: "mock-comment-1", author: "Mock Commenter", text: "Great video!", publishedText: "1 day ago", likeCountText: "12")],
+            createCommentParams: "mock-create-params"
+        )
+    }
+
+    func postComment(text _: String, createCommentParams _: String) async throws {
+        try Task.checkCancellation()
+    }
+
+    func postCommentReply(text _: String, createReplyParams _: String) async throws {
+        try Task.checkCancellation()
+    }
+
+    func performCommentAction(_: String) async throws {
+        try Task.checkCancellation()
+    }
+
+    func getChannel(channelId: String) async throws -> YouTubeChannelDetail {
+        var channel = Self.channel
+        channel.channelId = channelId
+        return YouTubeChannelDetail(channel: channel, videos: Self.videos)
+    }
+
+    func getPlaylist(playlistId: String) async throws -> YouTubePlaylistDetail {
+        let playlist = YouTubePlaylist(playlistId: playlistId, title: "Mock Playlist", channelName: Self.channel.name, videoCountText: "3 videos")
+        return YouTubePlaylistDetail(playlist: playlist, videos: Self.videos)
     }
 
     func getSubscribedChannels() async throws -> [YouTubeChannel] {
-        [Self.sampleChannel]
-    }
-
-    func getHistory(forceRefresh _: Bool) async throws -> YouTubeFeed {
-        YouTubeFeed(videos: Self.sampleHistoryVideos, continuation: nil)
+        [Self.channel]
     }
 
     func getUserPlaylists() async throws -> [YouTubePlaylist] {
-        [Self.samplePlaylist]
+        [Self.playlist]
     }
 
-    func rateVideo(videoId _: String, rating _: YouTubeRating) async throws {}
+    func rateVideo(videoId _: String, rating _: YouTubeRating) async throws {
+        try Task.checkCancellation()
+    }
 
-    func setSubscribed(_: Bool, channelId _: String) async throws {}
+    func setSubscribed(_: Bool, channelId _: String) async throws {
+        try Task.checkCancellation()
+    }
 
-    func addToWatchLater(videoId _: String) async throws {}
+    func setWatchLater(_: Bool, videoId _: String) async throws {
+        try Task.checkCancellation()
+    }
 
-    func removeFromWatchLater(videoId _: String) async throws {}
+    func sendFeedback(token _: String) async throws {
+        try Task.checkCancellation()
+    }
 
-    func sendFeedback(token _: String) async throws {}
     func getSearchHistory() async throws -> [String] {
         []
     }
 
-    func removeSearchHistoryEntry(query _: String) async throws {}
+    func removeSearchHistoryEntry(query _: String) async throws {
+        try Task.checkCancellation()
+    }
 
-    private static let sampleVideos = [
+    private func reply(to conversation: YouTubeAskConversation, text: String) -> YouTubeAskConversation {
+        YouTubeAskConversation(
+            id: conversation.id,
+            revision: conversation.revision + 1,
+            messages: conversation.messages + [YouTubeAskMessage(role: .assistant, text: text)],
+            suggestions: Self.suggestions(["Show another detail"]),
+            freeTextCommand: self.isAskGeminiEligible ? Self.freeTextCommand : nil,
+            binding: conversation.binding
+        )
+    }
+
+    private static let freeTextCommand = YouTubeAskOpaqueCommand(continuation: "fixture-free-text-continuation", clickTrackingParams: "fixture-click-tracking")
+
+    private static func suggestions(_ labels: [String]) -> [YouTubeAskParsedSuggestion] {
+        labels.enumerated().map { YouTubeAskParsedSuggestion(label: $1, command: YouTubeAskOpaqueCommand("fixture-suggestion-\($0)")) }
+    }
+
+    private static func binding(_ videoID: String) -> YouTubeAskBinding {
+        YouTubeAskBinding(videoID: videoID, authenticationGeneration: 0, account: YouTubeAskAccountBinding(scopeID: "fixture-scope"), session: UUID())
+    }
+
+    private static let videos = [
         YouTubeVideo(
-            videoId: "mock-video-1",
-            title: "Mock Video One",
-            channelName: "Mock Channel",
-            channelId: "UCmockchannel",
-            lengthText: "10:00",
-            viewCountText: "1K views",
-            publishedText: "1 day ago"
+            videoId: "mock-video-1", title: "Mock Video One", channelName: "Mock Channel", channelId: "UCmockchannel",
+            lengthText: "10:00", viewCountText: "1K views", publishedText: "1 day ago"
         ),
         YouTubeVideo(
-            videoId: "mock-video-2",
-            title: "Mock Video Two",
-            channelName: "Mock Channel",
-            channelId: "UCmockchannel",
-            lengthText: "5:30",
-            viewCountText: "2K views",
-            publishedText: "2 days ago"
+            videoId: "mock-video-2", title: "Mock Video Two", channelName: "Mock Channel", channelId: "UCmockchannel",
+            lengthText: "5:30", viewCountText: "2K views", publishedText: "2 days ago"
         ),
         YouTubeVideo(
-            videoId: "mock-video-3",
-            title: "Mock Video Three",
-            channelName: "Another Channel",
-            channelId: "UCanotherchannel",
-            lengthText: "1:02:03",
-            viewCountText: "3K views",
-            publishedText: "3 days ago"
+            videoId: "mock-video-3", title: "Mock Video Three", channelName: "Another Channel", channelId: "UCanotherchannel",
+            lengthText: "1:02:03", viewCountText: "3K views", publishedText: "3 days ago"
         ),
     ]
 
-    private static let sampleHistoryVideos = [
+    private static let history = [
         YouTubeVideo(
-            videoId: "mock-history-1",
-            title: "Mock History One",
-            channelName: "Mock Channel",
-            channelId: "UCmockchannel",
-            lengthText: "12:00",
-            viewCountText: "5K views",
-            publishedText: "1 day ago",
-            watchedPercent: 35
+            videoId: "mock-history-1", title: "Mock History One", channelName: "Mock Channel", channelId: "UCmockchannel",
+            lengthText: "12:00", viewCountText: "5K views", publishedText: "1 day ago", watchedPercent: 35
         ),
         YouTubeVideo(
-            videoId: "mock-history-2",
-            title: "Mock History Two",
-            channelName: "Another Channel",
-            channelId: "UCanotherchannel",
-            lengthText: "8:20",
-            viewCountText: "9K views",
-            publishedText: "2 days ago",
-            watchedPercent: 80
+            videoId: "mock-history-2", title: "Mock History Two", channelName: "Another Channel", channelId: "UCanotherchannel",
+            lengthText: "8:20", viewCountText: "9K views", publishedText: "2 days ago", watchedPercent: 80
         ),
         YouTubeVideo(
-            videoId: "mock-history-3",
-            title: "Mock History Three",
-            channelName: "Mock Channel",
-            channelId: "UCmockchannel",
-            lengthText: "4:10",
-            viewCountText: "1K views",
-            publishedText: "3 days ago",
-            watchedPercent: 100
+            videoId: "mock-history-3", title: "Mock History Three", channelName: "Mock Channel", channelId: "UCmockchannel",
+            lengthText: "4:10", viewCountText: "1K views", publishedText: "3 days ago", watchedPercent: 100
         ),
     ]
 
-    private static let sampleChannel = YouTubeChannel(
-        channelId: "UCmockchannel",
-        name: "Mock Channel",
-        handle: "@mockchannel",
-        subscriberCountText: "10K subscribers"
+    private static let channel = YouTubeChannel(
+        channelId: "UCmockchannel", name: "Mock Channel", handle: "@mockchannel", subscriberCountText: "10K subscribers"
     )
 
-    private static let samplePlaylist = YouTubePlaylist(
-        playlistId: "PLmockplaylist",
-        title: "Mock Playlist",
-        channelName: "Mock Channel",
-        videoCountText: "3 videos",
-        firstVideoId: "mock-video-1"
+    private static let playlist = YouTubePlaylist(
+        playlistId: "PLmockplaylist", title: "Mock Playlist", channelName: "Mock Channel", videoCountText: "3 videos", firstVideoId: "mock-video-1"
     )
 }

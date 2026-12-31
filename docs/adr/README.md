@@ -67,6 +67,7 @@ What becomes easier or more difficult because of this change?
 | [0030](0030-account-scoped-favorites.md) | Account-Scoped Favorites Persistence | Accepted |
 | [0031](0031-saved-album-library-reconciliation.md) | Saved-Album Library Identity and Reconciliation | Accepted |
 | [0032](0032-youtube-ask-gemini.md) | Watch-Scoped YouTube Ask Gemini | Accepted; fixed WEB profile enabled in production |
+| [0033](0033-app-intents.md) | App Intents for Shortcuts, Siri, and Spotlight | Accepted |
 | [0033](0033-login-passkey-suppression.md) | Suppress Passkey Detection in the Login WebView | Accepted |
 | [0034](0034-replace-playback-navigation.md) | Replace Playback Documents Without Growing History | Accepted |
 | [0035](0035-gapless-playback-native-queue.md) | Gapless Playback via YouTube Music Native Queue | Accepted |
@@ -89,4 +90,12 @@ What becomes easier or more difficult because of this change?
 | [0052](0052-customizable-player-bar-controls.md) | Customizable player bar controls | Accepted |
 | [0053](0053-extension-catalog-updates.md) | One-click installs, App Store copies, and automatic updates for catalog extensions | Accepted |
 | [0054](0054-open-in-kaset-browser-extension.md) | Open in Kaset browser extension | Accepted |
-| [0055](0055-mouse-back-forward-navigation.md) | Mouse back and forward button navigation | Accepted |
+| [0055](0055-simplified-architecture.md) | Simplified architecture | Accepted |
+| [0056](0056-native-playback-signals.md) | Native lyrics timing, video availability, like status, and teardown pauses | Accepted |
+| [0057](0057-song-video-counterpart.md) | Play a song's video counterpart in the video window | Accepted |
+| [0058](0058-experimental-native-audio.md) | Native music playback by default | Accepted |
+| [0059](0059-deep-color-match.md) | Deep Color Match | Accepted |
+| [0060](0060-progressive-blur.md) | Progressive blur with a private filter | Accepted |
+| [0061](0061-sidebar-style.md) | Sidebar style and collapsible sections | Accepted |
+| [0062](0062-native-airplay.md) | AirPlay for native music playback | Accepted |
+| [0063](0063-mouse-back-forward-navigation.md) | Mouse Back and Forward Navigation | Accepted |

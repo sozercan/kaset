@@ -1,108 +1,35 @@
 import Foundation
 
-protocol Shareable {
-    var shareTitle: String { get }
-
-    var shareSubtitle: String? { get }
-
-    var shareURL: URL? { get }
+private func musicURL(_ path: String, _ id: String, allowed: CharacterSet) -> URL? {
+    id.addingPercentEncoding(withAllowedCharacters: allowed).flatMap { URL(string: "https://music.youtube.com/\(path)\($0)") }
 }
 
-extension Shareable {
-    var shareText: String {
-        if let subtitle = shareSubtitle, !subtitle.isEmpty {
-            return "\(shareTitle) by \(subtitle)"
-        }
-        return shareTitle
-    }
-}
-
-extension Song: Shareable {
-    var shareTitle: String {
-        self.title
-    }
-
-    var shareSubtitle: String? {
-        self.artistsDisplay
-    }
-
+extension Song {
     var shareURL: URL? {
-        guard let encodedId = self.videoId.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) else {
-            return nil
-        }
-        return URL(string: "https://music.youtube.com/watch?v=\(encodedId)")
+        musicURL("watch?v=", self.videoId, allowed: .urlQueryAllowed)
     }
 }
 
-extension Playlist: Shareable {
-    var shareTitle: String {
-        self.title
-    }
-
-    var shareSubtitle: String? {
-        self.author?.name
-    }
-
+extension Playlist {
     var shareURL: URL? {
-        guard let encodedId = self.id.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) else {
-            return nil
-        }
-        return URL(string: "https://music.youtube.com/playlist?list=\(encodedId)")
+        musicURL("playlist?list=", self.id, allowed: .urlQueryAllowed)
     }
 }
 
-extension Album: Shareable {
-    var shareTitle: String {
-        self.title
-    }
-
-    var shareSubtitle: String? {
-        self.artistsDisplay
-    }
-
+extension Album {
     var shareURL: URL? {
-        guard self.hasNavigableId else { return nil }
-        guard let encodedId = self.id.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) else {
-            return nil
-        }
-        return URL(string: "https://music.youtube.com/browse/\(encodedId)")
+        self.hasNavigableId ? musicURL("browse/", self.id, allowed: .urlPathAllowed) : nil
     }
 }
 
-extension Artist: Shareable {
-    var shareTitle: String {
-        self.name
-    }
-
-    var shareSubtitle: String? {
-        nil
-    }
-
+extension Artist {
     var shareURL: URL? {
-        guard let publicChannelId = self.publicChannelId,
-              let encodedId = publicChannelId.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed)
-        else {
-            return nil
-        }
-
-        return URL(string: "https://music.youtube.com/channel/\(encodedId)")
+        self.publicChannelId.flatMap { musicURL("channel/", $0, allowed: .urlPathAllowed) }
     }
 }
 
-extension PodcastShow: Shareable {
-    var shareTitle: String {
-        self.title
-    }
-
-    var shareSubtitle: String? {
-        self.author
-    }
-
+extension PodcastShow {
     var shareURL: URL? {
-        guard self.hasNavigableId else { return nil }
-        guard let encodedId = self.id.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) else {
-            return nil
-        }
-        return URL(string: "https://music.youtube.com/browse/\(encodedId)")
+        self.hasNavigableId ? musicURL("browse/", self.id, allowed: .urlPathAllowed) : nil
     }
 }

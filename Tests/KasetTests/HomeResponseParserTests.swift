@@ -4,439 +4,124 @@ import Testing
 
 @Suite(.tags(.parser))
 struct HomeResponseParserTests {
-    @Test("Parse empty response returns empty sections")
-    func parseEmptyResponse() {
-        let data: [String: Any] = [:]
-        let response = HomeResponseParser.parse(data)
-        #expect(response.sections.isEmpty)
+    private static func text(_ value: String) -> JSON {
+        ["runs": [["text": .string(value)]]]
     }
 
-    @Test("Parse response with multiple sections")
-    func parseResponseWithSections() {
-        let data = self.makeHomeResponseData(sectionCount: 3)
-        let response = HomeResponseParser.parse(data)
-        #expect(response.sections.count == 3)
+    private static func carousel(_ title: String, _ items: [JSON]) -> JSON {
+        ["musicCarouselShelfRenderer": [
+            "header": ["musicCarouselShelfBasicHeaderRenderer": ["title": self.text(title)]],
+            "contents": .array(items),
+        ]]
     }
 
-    @Test("Parse carousel section with album")
-    func parseCarouselSectionWithAlbum() throws {
-        let albumData: [String: Any] = [
-            "musicTwoRowItemRenderer": [
-                "title": ["runs": [["text": "Test Album"]]],
-                "navigationEndpoint": [
-                    "browseEndpoint": [
-                        "browseId": "MPRE12345",
-                        "browseEndpointContextSupportedConfigs": [
-                            "browseEndpointContextMusicConfig": [
-                                "pageType": "MUSIC_PAGE_TYPE_ALBUM",
-                            ],
-                        ],
-                    ],
-                ],
-                "thumbnail": [
-                    "musicThumbnailRenderer": [
-                        "thumbnail": [
-                            "thumbnails": [
-                                ["url": "https://example.com/thumb.jpg"],
-                            ],
-                        ],
-                    ],
-                ],
-                "subtitle": ["runs": [["text": "Artist Name"]]],
-            ],
-        ]
+    private static func button(_ title: String, browseId: String, params: String? = nil) -> JSON {
+        var endpoint: [String: JSON] = ["browseId": .string(browseId)]
+        endpoint["params"] = params.map(JSON.string)
+        return ["musicNavigationButtonRenderer": [
+            "buttonText": Self.text(title),
+            "clickCommand": ["browseEndpoint": .object(endpoint)],
+            "solid": ["leftStripeColor": 4_294_901_760],
+        ]]
+    }
 
-        let sectionData: [String: Any] = [
-            "musicCarouselShelfRenderer": [
-                "header": [
-                    "musicCarouselShelfBasicHeaderRenderer": [
-                        "title": ["runs": [["text": "New Albums"]]],
-                    ],
-                ],
-                "contents": [albumData],
-            ],
-        ]
+    @Test("Browse fixture parses shelves of songs and albums in order")
+    func browseFixture() throws {
+        let page = try HomeResponseParser.parse(TestFixtures.json("home_response"))
 
-        let section = try #require(HomeResponseParser.parseHomeSection(sectionData))
-
-        #expect(section.title == "New Albums")
-        #expect(section.items.count == 1)
-
-        if case let .album(album) = section.items.first {
-            #expect(album.title == "Test Album")
-            #expect(album.id == "MPRE12345")
-        } else {
-            Issue.record("Expected album item")
+        #expect(page.items.map(\.title) == ["Quick picks", "Recommended albums"])
+        #expect(page.next == nil)
+        guard case let .song(song) = page.items[0].items.first, case let .album(album) = page.items[1].items.first else {
+            Issue.record("Expected a song then an album")
+            return
         }
+        #expect(song.videoId == "dQw4w9WgXcQ")
+        #expect(song.artists.map(\.name) == ["Rick Astley"])
+        #expect(album.id == "MPREb_test123")
+        #expect(album.title == "Test Album")
     }
 
-    @Test("Parse twoRow song renderer propagates explicit subtitle badge")
-    func parseTwoRowSongPropagatesExplicitBadge() throws {
-        let songData: [String: Any] = [
-            "musicTwoRowItemRenderer": [
-                "title": ["runs": [["text": "Explicit Song"]]],
-                "navigationEndpoint": [
-                    "watchEndpoint": ["videoId": "explicit-video"],
-                ],
-                "subtitleBadges": [[
-                    "musicInlineBadgeRenderer": [
-                        "icon": ["iconType": "MUSIC_EXPLICIT_BADGE"],
-                    ],
-                ]],
-            ],
+    @Test("Initial and continuation pages expose the next continuation and skip empty shelves")
+    func continuations() {
+        let song: JSON = ["musicTwoRowItemRenderer": [
+            "title": Self.text("Song"),
+            "navigationEndpoint": ["watchEndpoint": ["videoId": "v1"]],
+        ]]
+        let list: JSON = [
+            "contents": [Self.carousel("Top 100 Charts", []), Self.carousel("Mix", [song])],
+            "continuations": [["nextContinuationData": ["continuation": "next-token"]]],
         ]
-        let sectionData: [String: Any] = [
-            "musicCarouselShelfRenderer": [
-                "header": [
-                    "musicCarouselShelfBasicHeaderRenderer": [
-                        "title": ["runs": [["text": "Songs"]]],
-                    ],
-                ],
-                "contents": [songData],
-            ],
-        ]
+        let browse: JSON = ["contents": ["singleColumnBrowseResultsRenderer": ["tabs": [["tabRenderer": ["content": ["sectionListRenderer": list]]]]]]]
+        let continuation: JSON = ["continuationContents": ["sectionListContinuation": list]]
 
-        let section = try #require(HomeResponseParser.parseHomeSection(sectionData))
-        #expect(section.items.count == 1)
-        if case let .song(song) = section.items.first {
-            #expect(song.videoId == "explicit-video")
-            #expect(song.isExplicit == true)
-        } else {
-            Issue.record("Expected song item")
+        for page in [HomeResponseParser.parse(browse), HomeResponseParser.parse(continuation)] {
+            #expect(page.items.map(\.title) == ["Mix"])
+            #expect(page.next == "next-token")
         }
+        #expect(HomeResponseParser.parse([:]).items.isEmpty)
     }
 
-    @Test("Parse carousel section with playlist")
-    func parseCarouselSectionWithPlaylist() throws {
-        let playlistData: [String: Any] = [
-            "musicTwoRowItemRenderer": [
-                "title": ["runs": [["text": "My Playlist"]]],
-                "navigationEndpoint": [
-                    "browseEndpoint": [
-                        "browseId": "VL12345",
-                        "browseEndpointContextSupportedConfigs": [
-                            "browseEndpointContextMusicConfig": [
-                                "pageType": "MUSIC_PAGE_TYPE_PLAYLIST",
-                            ],
-                        ],
-                    ],
-                ],
-                "subtitle": ["runs": [["text": "By User"]]],
-            ],
-        ]
+    @Test("Two-row watch items keep explicit badges, video type and subtitle artists")
+    func twoRowSongs() {
+        let item: JSON = ["musicTwoRowItemRenderer": [
+            "title": Self.text("Video"),
+            "subtitle": ["runs": [["text": "Artist Name"], ["text": " • "], ["text": "10M views"]]],
+            "subtitleBadges": [["musicInlineBadgeRenderer": ["icon": ["iconType": "MUSIC_EXPLICIT_BADGE"]]]],
+            "navigationEndpoint": ["watchEndpoint": [
+                "videoId": "video123",
+                "watchEndpointMusicSupportedConfigs": ["watchEndpointMusicConfig": ["musicVideoType": "MUSIC_VIDEO_TYPE_OMV"]],
+            ]],
+        ]]
 
-        let sectionData: [String: Any] = [
-            "musicCarouselShelfRenderer": [
-                "header": [
-                    "musicCarouselShelfBasicHeaderRenderer": [
-                        "title": ["runs": [["text": "Playlists"]]],
-                    ],
-                ],
-                "contents": [playlistData],
-            ],
-        ]
-
-        let section = try #require(HomeResponseParser.parseHomeSection(sectionData))
-
-        if case let .playlist(playlist) = section.items.first {
-            #expect(playlist.title == "My Playlist")
-            #expect(playlist.id == "VL12345")
-        } else {
-            Issue.record("Expected playlist item")
+        guard case let .song(song) = HomeResponseParser.item(item) else {
+            Issue.record("Expected a song")
+            return
         }
+        #expect(song.videoId == "video123")
+        #expect(song.isExplicit == true)
+        #expect(song.musicVideoType == .omv)
+        #expect(song.artists.map(\.name) == ["Artist Name"])
     }
 
-    @Test("Parse carousel section with video preserves video type")
-    func parseCarouselSectionWithVideoPreservesVideoType() throws {
-        let videoData: [String: Any] = [
-            "musicTwoRowItemRenderer": [
-                "title": ["runs": [["text": "Test Video"]]],
-                "navigationEndpoint": [
-                    "watchEndpoint": [
-                        "videoId": "video123",
-                        "watchEndpointMusicSupportedConfigs": [
-                            "watchEndpointMusicConfig": [
-                                "musicVideoType": "MUSIC_VIDEO_TYPE_OMV",
-                            ],
-                        ],
-                    ],
-                ],
-                "subtitle": ["runs": [["text": "Artist Name"], ["text": " • "], ["text": "10M views"]]],
+    @Test("Navigation buttons become mood-category playlists with optional params")
+    func navigationButtons() throws {
+        let grid: JSON = ["gridRenderer": [
+            "header": ["gridHeaderRenderer": ["title": Self.text("Moods")]],
+            "items": [
+                Self.button("Chill", browseId: "FEmusic_moods_and_genres_category", params: "chill-params"),
+                Self.button("Focus", browseId: "FEmusic_moods_focus"),
             ],
-        ]
+        ]]
 
-        let item = try #require(HomeResponseParser.parseHomeSectionItem(videoData))
-
-        if case let .song(song) = item {
-            #expect(song.videoId == "video123")
-            #expect(song.musicVideoType == .omv)
-            #expect(song.artists.map(\.name) == ["Artist Name"])
-        } else {
-            Issue.record("Expected video item to parse as a song")
+        let section = try #require(HomeResponseParser.section(grid))
+        let playlists = section.items.compactMap { item -> Playlist? in
+            guard case let .playlist(playlist) = item else { return nil }
+            return playlist
         }
-    }
-
-    @Test("Parse chart section with empty contents returns nil")
-    func parseChartSection() {
-        let sectionData: [String: Any] = [
-            "musicCarouselShelfRenderer": [
-                "header": [
-                    "musicCarouselShelfBasicHeaderRenderer": [
-                        "title": ["runs": [["text": "Top 100 Charts"]]],
-                    ],
-                ],
-                "contents": [],
-            ],
-        ]
-
-        let section = HomeResponseParser.parseHomeSection(sectionData)
-        #expect(section == nil)
-    }
-
-    @Test("Extract continuation token from initial response")
-    func extractContinuationToken() {
-        let data: [String: Any] = [
-            "contents": [
-                "singleColumnBrowseResultsRenderer": [
-                    "tabs": [[
-                        "tabRenderer": [
-                            "content": [
-                                "sectionListRenderer": [
-                                    "contents": [],
-                                    "continuations": [[
-                                        "nextContinuationData": [
-                                            "continuation": "test_token_123",
-                                        ],
-                                    ]],
-                                ],
-                            ],
-                        ],
-                    ]],
-                ],
-            ],
-        ]
-
-        let token = HomeResponseParser.extractContinuationToken(from: data)
-        #expect(token == "test_token_123")
-    }
-
-    @Test("Extract continuation token from continuation response")
-    func extractContinuationTokenFromContinuation() {
-        let data: [String: Any] = [
-            "continuationContents": [
-                "sectionListContinuation": [
-                    "continuations": [[
-                        "nextContinuationData": [
-                            "continuation": "next_token_456",
-                        ],
-                    ]],
-                ],
-            ],
-        ]
-
-        let token = HomeResponseParser.extractContinuationTokenFromContinuation(data)
-        #expect(token == "next_token_456")
-    }
-
-    @Test("Parse navigation button renderer with params")
-    func parseNavigationButtonRenderer() {
-        let buttonData: [String: Any] = [
-            "musicNavigationButtonRenderer": [
-                "buttonText": [
-                    "runs": [["text": "Chill"]],
-                ],
-                "clickCommand": [
-                    "browseEndpoint": [
-                        "browseId": "FEmusic_moods_and_genres_category_chill",
-                        "params": "someEncodedParams",
-                    ],
-                ],
-            ],
-        ]
-
-        let item = HomeResponseParser.parseHomeSectionItem(buttonData)
-
-        #expect(item != nil)
-        if case let .playlist(playlist) = item {
-            #expect(playlist.title == "Chill")
-            #expect(playlist.id == "FEmusic_moods_and_genres_category_chill_someEncodedParams")
-            #expect(playlist.moodCategoryEndpoint?.browseId == "FEmusic_moods_and_genres_category_chill")
-            #expect(playlist.moodCategoryEndpoint?.params == "someEncodedParams")
-            #expect(playlist.resolvedMoodCategoryEndpoint == playlist.moodCategoryEndpoint)
-        } else {
-            Issue.record("Expected playlist item from navigation button")
-        }
-    }
-
-    @Test("Parse navigation button renderer without params")
-    func parseNavigationButtonRendererWithoutParams() {
-        let buttonData: [String: Any] = [
-            "musicNavigationButtonRenderer": [
-                "buttonText": [
-                    "runs": [["text": "Focus"]],
-                ],
-                "clickCommand": [
-                    "browseEndpoint": [
-                        "browseId": "FEmusic_moods_focus",
-                    ],
-                ],
-            ],
-        ]
-
-        let item = HomeResponseParser.parseHomeSectionItem(buttonData)
-
-        #expect(item != nil)
-        if case let .playlist(playlist) = item {
-            #expect(playlist.title == "Focus")
-            #expect(playlist.id == "FEmusic_moods_focus")
-        } else {
-            Issue.record("Expected playlist item from navigation button")
-        }
-    }
-
-    @Test("Parse grid with navigation buttons")
-    func parseGridWithNavigationButtons() throws {
-        let gridData: [String: Any] = [
-            "gridRenderer": [
-                "header": [
-                    "gridHeaderRenderer": [
-                        "title": ["runs": [["text": "Moods"]]],
-                    ],
-                ],
-                "items": [
-                    [
-                        "musicNavigationButtonRenderer": [
-                            "buttonText": [
-                                "runs": [["text": "Chill"]],
-                            ],
-                            "clickCommand": [
-                                "browseEndpoint": [
-                                    "browseId": "FEmusic_moods_chill",
-                                ],
-                            ],
-                        ],
-                    ],
-                    [
-                        "musicNavigationButtonRenderer": [
-                            "buttonText": [
-                                "runs": [["text": "Focus"]],
-                            ],
-                            "clickCommand": [
-                                "browseEndpoint": [
-                                    "browseId": "FEmusic_moods_focus",
-                                ],
-                            ],
-                        ],
-                    ],
-                ],
-            ],
-        ]
-
-        let section = try #require(HomeResponseParser.parseHomeSection(gridData))
 
         #expect(section.title == "Moods")
-        #expect(section.items.count == 2)
-        #expect(section.isChart == false, "Moods section should not be a chart")
-
-        if case let .playlist(firstPlaylist) = section.items.first {
-            #expect(firstPlaylist.title == "Chill")
-        } else {
-            Issue.record("Expected playlist item from navigation button")
-        }
+        #expect(!section.isChart)
+        #expect(playlists.map(\.id) == ["FEmusic_moods_and_genres_category_chill-params", "FEmusic_moods_focus"])
+        #expect(playlists[0].moodCategoryEndpoint == MoodCategoryEndpoint(browseId: "FEmusic_moods_and_genres_category", params: "chill-params"))
+        #expect(playlists[0].description == "#FF0000")
+        #expect(playlists[1].moodCategoryEndpoint == nil)
     }
 
-    @Test("Parse responsive browse item with library artist page type")
-    func parseResponsiveBrowseLibraryArtist() throws {
-        let artistItem: [String: Any] = [
-            "musicResponsiveListItemRenderer": [
-                "navigationEndpoint": [
-                    "browseEndpoint": [
-                        "browseId": "MPLAUC1234567890",
-                        "browseEndpointContextSupportedConfigs": [
-                            "browseEndpointContextMusicConfig": [
-                                "pageType": "MUSIC_PAGE_TYPE_LIBRARY_ARTIST",
-                            ],
-                        ],
-                    ],
-                ],
-                "flexColumns": [
-                    [
-                        "musicResponsiveListItemFlexColumnRenderer": [
-                            "text": ["runs": [["text": "Library Artist"]]],
-                        ],
-                    ],
-                    [
-                        "musicResponsiveListItemFlexColumnRenderer": [
-                            "text": ["runs": [["text": "Artist"]]],
-                        ],
-                    ],
-                ],
-            ],
-        ]
+    @Test("Responsive browse rows map library artist pages to artists")
+    func libraryArtistRow() {
+        let row: JSON = ["musicResponsiveListItemRenderer": [
+            "navigationEndpoint": ["browseEndpoint": [
+                "browseId": "MPLAUC1234567890",
+                "browseEndpointContextSupportedConfigs": ["browseEndpointContextMusicConfig": ["pageType": "MUSIC_PAGE_TYPE_LIBRARY_ARTIST"]],
+            ]],
+            "flexColumns": [["musicResponsiveListItemFlexColumnRenderer": ["text": Self.text("Library Artist")]]],
+        ]]
 
-        let sectionData: [String: Any] = [
-            "musicShelfRenderer": [
-                "title": ["runs": [["text": "Artists"]]],
-                "contents": [artistItem],
-            ],
-        ]
-
-        let section = try #require(HomeResponseParser.parseHomeSection(sectionData))
-
-        #expect(section.items.count == 1)
-        if case let .artist(artist) = section.items.first {
-            #expect(artist.id == "MPLAUC1234567890")
-            #expect(artist.name == "Library Artist")
-        } else {
-            Issue.record("Expected artist item")
+        guard case let .artist(artist) = HomeResponseParser.item(row) else {
+            Issue.record("Expected an artist")
+            return
         }
-    }
-
-    private func makeHomeResponseData(sectionCount: Int) -> [String: Any] {
-        var sections: [[String: Any]] = []
-
-        for i in 0 ..< sectionCount {
-            let songData: [String: Any] = [
-                "musicResponsiveListItemRenderer": [
-                    "playlistItemData": ["videoId": "video\(i)"],
-                    "flexColumns": [
-                        [
-                            "musicResponsiveListItemFlexColumnRenderer": [
-                                "text": ["runs": [["text": "Song \(i)"]]],
-                            ],
-                        ],
-                        [
-                            "musicResponsiveListItemFlexColumnRenderer": [
-                                "text": ["runs": [["text": "Artist \(i)"]]],
-                            ],
-                        ],
-                    ],
-                ],
-            ]
-
-            let section: [String: Any] = [
-                "musicShelfRenderer": [
-                    "title": ["runs": [["text": "Section \(i)"]]],
-                    "contents": [songData],
-                ],
-            ]
-            sections.append(section)
-        }
-
-        return [
-            "contents": [
-                "singleColumnBrowseResultsRenderer": [
-                    "tabs": [[
-                        "tabRenderer": [
-                            "content": [
-                                "sectionListRenderer": [
-                                    "contents": sections,
-                                ],
-                            ],
-                        ],
-                    ]],
-                ],
-            ],
-        ]
+        #expect(artist.id == "MPLAUC1234567890")
+        #expect(artist.name == "Library Artist")
     }
 }

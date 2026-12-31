@@ -22,16 +22,12 @@ enum AppAppearance: String, CaseIterable, Identifiable {
         }
     }
 
-    var nsAppearance: NSAppearance? {
-        switch self {
+    @MainActor
+    func apply() {
+        NSApplication.shared.appearance = switch self {
         case .system: nil
         case .light: NSAppearance(named: .aqua)
         case .dark: NSAppearance(named: .darkAqua)
         }
-    }
-
-    @MainActor
-    func apply() {
-        NSApplication.shared.appearance = self.nsAppearance
     }
 }

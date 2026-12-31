@@ -1,79 +1,30 @@
 import SwiftUI
 
 struct MusicSettingsView: View {
+    @Environment(PlayerService.self) private var player
     @State private var settings = SettingsManager.shared
 
     var body: some View {
         Form {
-            Section {
+            Section(String(localized: "Now Playing")) {
                 Toggle("Show Now Playing Notifications", isOn: self.$settings.showNowPlayingNotifications)
                     .help(String(localized: "Show a notification when a new track starts playing"))
-
                 Picker(String(localized: "Now Playing Controls"), selection: self.$settings.mediaControlStyle) {
-                    ForEach(SettingsManager.MediaControlStyle.allCases) { style in
-                        Text(style.displayName).tag(style)
-                    }
+                    ForEach(SettingsManager.MediaControlStyle.allCases) { Text($0.displayName).tag($0) }
                 }
                 .help(String(localized: "Choose which buttons appear in the Now Playing widget in Control Center"))
-
                 Toggle(String(localized: "Keep Mini Player on Top"), isOn: self.$settings.keepMiniPlayerOnTop)
                     .help(String(localized: "Keep the mini player visible above other windows"))
-
                 Toggle("Remember Shuffle & Repeat", isOn: self.$settings.rememberPlaybackSettings)
                     .help(String(localized: "Save shuffle and repeat settings across app restarts"))
-            } header: {
-                Text(String(localized: "Now Playing"))
             }
-
-            Section {
-                Toggle("Enable Smart Shuffle", isOn: self.$settings.smartShuffleEnabled)
-                    .help(String(localized: "Adds a third 'smart' state to the shuffle button that interleaves recommended tracks into your queue"))
-
-                if self.settings.smartShuffleEnabled {
-                    self.numberField(
-                        label: "Insert a suggestion every",
-                        unit: "songs",
-                        value: self.$settings.smartShuffleSuggestEveryN
-                    )
-                    .help(String(localized: "How far apart suggestions are placed (every N of your playlist's songs)"))
-
-                    self.numberField(
-                        label: "Suggestions per insertion",
-                        unit: nil,
-                        value: self.$settings.smartShuffleBurst
-                    )
-                    .help(String(localized: "How many recommended tracks to drop in at each insertion point"))
-
-                    self.numberField(
-                        label: "Keep suggestions queued ahead",
-                        unit: "tracks",
-                        value: self.$settings.smartShuffleSuggestionsAhead
-                    )
-                    .help(String(localized: "How many recommendations to keep ready ahead of the current track"))
-                }
-            } header: {
-                Text(String(localized: "Smart Shuffle"))
-            }
-
-            Section {
-                Picker(String(localized: "Playback Audio Quality"), selection: self.$settings.playbackAudioQuality) {
-                    ForEach(SettingsManager.PlaybackAudioQuality.allCases) { quality in
-                        Text(quality.displayName).tag(quality)
-                    }
-                }
-                .help(String(localized: "Choose the preferred audio quality for YouTube Music playback"))
-            } header: {
-                Text(String(localized: "Audio"))
-            }
-
-            Section {
+            self.smartShuffleSection
+            self.audioSection
+            Section(String(localized: "Lyrics")) {
                 Toggle("Enable Synced Lyrics", isOn: self.$settings.syncedLyricsEnabled)
                     .help(String(localized: "Fetch and display real-time synced lyrics when available"))
-
                 Toggle("Romanize Lyrics", isOn: self.$settings.romanizationEnabled)
                     .help(String(localized: "Show romanized text (romaji, pinyin, etc.) below non-Latin lyrics"))
-            } header: {
-                Text(String(localized: "Lyrics"))
             }
         }
         .formStyle(.grouped)
@@ -81,7 +32,66 @@ struct MusicSettingsView: View {
         .localizedNavigationTitle("Music")
     }
 
-    private func numberField(label: LocalizedStringKey, unit: LocalizedStringKey?, value: Binding<Int>) -> some View {
+    private var audioSection: some View {
+        Section {
+            Picker(String(localized: "Playback Audio Quality"), selection: self.$settings.playbackAudioQuality) {
+                ForEach(SettingsManager.PlaybackAudioQuality.allCases) { Text($0.displayName).tag($0) }
+            }
+            .help(String(localized: "Choose the preferred audio quality for YouTube Music playback"))
+            self.trackTransitions
+            if self.player.binding.load != nil {
+                LabeledContent(String(localized: "Playback Details")) { PlaybackStatisticsButton() }
+            }
+        } header: {
+            Text(String(localized: "Audio"))
+        } footer: {
+            Text("Plays AAC at up to 256 kbps for Premium accounts and up to 128 kbps otherwise. During native playback, Kaset updates your YouTube history only after confirming the selected profile. The equalizer and unsupported tracks use WebKit.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    @ViewBuilder
+    private var trackTransitions: some View {
+        Picker("Track Transitions", selection: self.$settings.transitionStyle) {
+            ForEach(NativeTrackTransition.Style.allCases, id: \.self) { Text(String(localized: $0.label)).tag($0) }
+        }
+        if self.settings.transitionStyle != .gapless {
+            let seconds = Binding<Double>(
+                get: { Double(self.settings.crossfadeSeconds) },
+                set: { self.settings.crossfadeSeconds = Int($0.rounded()) }
+            )
+            let range = NativeTrackTransition.secondsRange
+            let duration = Duration.seconds(self.settings.crossfadeSeconds).formatted(.units(allowed: [.seconds], width: .abbreviated))
+            HStack {
+                Slider(value: seconds, in: Double(range.lowerBound) ... Double(range.upperBound), step: 1) {
+                    Text("Crossfade Duration")
+                }
+                .accessibilityValue(duration)
+                Text(verbatim: duration)
+                    .monospacedDigit()
+                    .accessibilityHidden(true)
+            }
+        }
+    }
+
+    private var smartShuffleSection: some View {
+        Section(String(localized: "Smart Shuffle")) {
+            Toggle("Enable Smart Shuffle", isOn: self.$settings.smartShuffleEnabled)
+                .help(String(localized: "Adds a third 'smart' state to the shuffle button that interleaves recommended tracks into your queue"))
+            if self.settings.smartShuffleEnabled {
+                self.numberField("Insert a suggestion every", unit: "songs", value: self.$settings.smartShuffleSuggestEveryN)
+                    .help(String(localized: "How far apart suggestions are placed (every N of your playlist's songs)"))
+                self.numberField("Suggestions per insertion", unit: nil, value: self.$settings.smartShuffleBurst)
+                    .help(String(localized: "How many recommended tracks to drop in at each insertion point"))
+                self.numberField("Keep suggestions queued ahead", unit: "tracks", value: self.$settings.smartShuffleSuggestionsAhead)
+                    .help(String(localized: "How many recommendations to keep ready ahead of the current track"))
+            }
+        }
+    }
+
+    private func numberField(_ label: LocalizedStringKey, unit: LocalizedStringKey?, value: Binding<Int>) -> some View {
         HStack {
             Text(label)
             Spacer()
@@ -92,8 +102,7 @@ struct MusicSettingsView: View {
                 .textFieldStyle(.roundedBorder)
                 .accessibilityLabel(Text(label))
             if let unit {
-                Text(unit)
-                    .foregroundStyle(.secondary)
+                Text(unit).foregroundStyle(.secondary)
             }
         }
     }

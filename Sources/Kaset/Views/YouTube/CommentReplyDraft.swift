@@ -2,7 +2,7 @@ import Foundation
 
 enum CommentReplyDraft {
     static func prefill(for comment: YouTubeComment?) -> String {
-        guard let mention = comment?.replyMention else { return "" }
+        guard let mention = comment?.actions.replyMention else { return "" }
         return mention + " "
     }
 
@@ -22,17 +22,17 @@ enum CommentReplyDraft {
         if Self.isUntouched(draft, replyingTo: old) {
             return newPrefill
         }
-        if let newMention = new.replyMention, Self.draft(draft, startsWithMention: newMention) {
+        if let newMention = new.actions.replyMention, Self.draft(draft, startsWithMention: newMention) {
             return draft
         }
-        guard let oldMention = old?.replyMention else {
+        guard let oldMention = old?.actions.replyMention else {
             return newPrefill + draft
         }
         guard Self.draft(draft, startsWithMention: oldMention) else {
             return draft
         }
         let rest = draft.dropFirst(oldMention.count)
-        guard let newMention = new.replyMention else {
+        guard let newMention = new.actions.replyMention else {
             return String(rest.drop(while: \.isWhitespace))
         }
         return newMention + rest

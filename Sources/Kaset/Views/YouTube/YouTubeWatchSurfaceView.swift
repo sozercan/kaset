@@ -4,15 +4,10 @@ import WebKit
 struct YouTubeWatchSurfaceView: NSViewRepresentable {
     @Environment(YouTubePlayerService.self) private var youtubePlayer
 
-    let expectedVideoId: String?
-
-    init(expectedVideoId: String? = nil) {
-        self.expectedVideoId = expectedVideoId
-    }
+    var expectedVideoId: String?
 
     func makeNSView(context _: Context) -> YouTubeWatchContainerView {
         let container = YouTubeWatchContainerView()
-        container.wantsLayer = true
         container.layer?.backgroundColor = NSColor.black.cgColor
         return container
     }

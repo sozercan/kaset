@@ -1,7 +1,5 @@
-"\"Live\" shifts the colors as the video plays; the others stay constant" = "「ライブ」は動画の再生に合わせて色が変化し、それ以外は一定のままです";
 "%lld songs" = "%lld曲";
 "%lld songs listened today" = "今日聴いた %lld 曲";
-"A soft color glow drawn from the video plays behind the player. Applies to YouTube videos, not Music." = "動画から抽出したやわらかな色の光がプレイヤーの背面に表示されます。ミュージックではなく YouTube の動画に適用されます。";
 "AI responses follow your system language settings." = "AI の応答は、システム言語の設定に従います。";
 "About" = "情報";
 "About Extensions" = "拡張機能について";
@@ -29,12 +27,10 @@
 "All" = "すべて";
 "All Episodes" = "すべてのエピソード";
 "Ambient" = "アンビエント";
-"Ambient Backdrop" = "アンビエント背景";
-"Ambient Color Backdrop" = "アンビエントカラー背景";
-"Ambient backdrop style (developer)" = "アンビエント背景スタイル（開発者）";
 "An unknown error occurred" = "不明なエラーが発生しました";
 "Analyzing playlist..." = "プレイリストを分析中…";
 "Analyzing..." = "分析中…";
+"Animated" = "アニメーション";
 "Apple Intelligence" = "Apple Intelligence";
 "Apple Intelligence & Siri Settings" = "Apple Intelligence と Siri の設定";
 "Apple Intelligence is currently unavailable." = "Apple Intelligence は現在利用できません。";
@@ -61,6 +57,7 @@
 "Available" = "利用可能";
 "Back 30 seconds" = "30秒戻る";
 "Background Playback" = "バックグラウンド再生";
+"Background Style" = "背景スタイル";
 "Bands" = "バンド";
 "Bass Booster" = "バスブースター";
 "Bass Reducer" = "バスレデューサー";
@@ -70,7 +67,6 @@
 "Calculating..." = "計算中…";
 "Cancel" = "キャンセル";
 "Category" = "カテゴリ";
-"Change your system language to English or another supported language." = "システム言語を英語または対応言語に変更してください。";
 "Channels" = "チャンネル";
 "Chapter" = "チャプター";
 "Chapters" = "チャプター";
@@ -78,7 +74,7 @@
 "Check Now" = "今すぐ確認";
 "Check for Updates" = "アップデートを確認";
 "Check for Updates..." = "アップデートを確認…";
-"Choose the language for content and search results from YouTube Music" = "YouTube Music のコンテンツと検索結果の言語を選択";
+"Choose the language for content and search results" = "コンテンツと検索結果の言語を選択します";
 "Choose the preferred audio quality for YouTube Music playback" = "YouTube Music の再生に使用する優先オーディオ品質を選択";
 "Choose which buttons appear in the Now Playing widget in Control Center" = "コントロールセンターの「再生中」ウィジェットに表示するボタンを選択";
 "Classical" = "クラシック";
@@ -95,7 +91,11 @@
 "Close side panel" = "サイドパネルを閉じる";
 "Closed captions" = "クローズドキャプション";
 "Collapse Ask Gemini" = "「Gemini に質問」を折りたたむ";
+"Collapsed" = "折りたたまれています";
 "Collection" = "コレクション";
+"Color Match" = "カラーマッチ";
+"Colors the background of Home and other browsing pages to match what’s playing" = "ホームやその他の閲覧ページの背景色を再生中のコンテンツに合わせます";
+"Colors the window, text, and controls to match the current page or what’s playing" = "ウインドウ、テキスト、コントロールの色を現在のページまたは再生中のコンテンツに合わせます";
 "Command Bar" = "コマンドバー";
 "Comments" = "コメント";
 "Community playlists" = "コミュニティプレイリスト";
@@ -159,6 +159,7 @@
 "Exit Guest Mode" = "ゲストモードを終了";
 "Exit full view" = "フルビューを終了";
 "Expand Ask Gemini" = "「Gemini に質問」を展開";
+"Expanded" = "展開されています";
 "Explain lyrics with AI" = "AI で歌詞を説明";
 "Explicit" = "不適切な表現を含む";
 "Explore" = "探索";
@@ -168,7 +169,6 @@
 "Failed to load accounts" = "アカウントを読み込めませんでした";
 "Failed to load accounts. Please try again." = "アカウントを読み込めませんでした。もう一度お試しください。";
 "Failed to switch account. Please try again." = "アカウントを切り替えられませんでした。もう一度お試しください。";
-"Fans might also like" = "ファンに人気のアーティスト";
 "Fashion & Beauty" = "ファッションとビューティー";
 "Favorites" = "お気に入り";
 "Featured playlists" = "注目のプレイリスト";
@@ -186,9 +186,9 @@
 "Gaming" = "ゲーム";
 "General" = "一般";
 "GitHub" = "GitHub";
-"Glow" = "グロー";
 "Go to Album" = "アルバムへ移動";
 "Go to Artist" = "アーティストへ移動";
+"Gradually blurs content under the page title and behind the player" = "ページタイトルの下とプレーヤーの背後のコンテンツを徐々にぼかします";
 "Guest Mode" = "ゲストモード";
 "Guest Mode, browse without personalization" = "ゲストモード、パーソナライズなしで閲覧";
 "Guest mode. Sign in for your library." = "ゲストモードです。ライブラリを見るにはサインインしてください。";
@@ -202,6 +202,7 @@
 "Hip-Hop" = "ヒップホップ";
 "History" = "履歴";
 "Home" = "ホーム";
+"Home Background" = "ホームの背景";
 "How far apart suggestions are placed (every N of your playlist's songs)" = "おすすめの配置間隔（プレイリストの N 曲ごと）";
 "How many recommendations to keep ready ahead of the current track" = "現在のトラックより先に用意しておくおすすめの数";
 "How many recommended tracks to drop in at each insertion point" = "各挿入位置で追加するおすすめトラックの数";
@@ -230,7 +231,6 @@
 "Keep the video above standard windows on this Space." = "このデスクトップで動画を通常のウィンドウの上に保持します。";
 "LIVE" = "ライブ";
 "Language" = "言語";
-"Language Not Supported" = "対応していない言語";
 "Last Used" = "最後に使用";
 "Last checked: %@" = "最終確認：%@";
 "Later" = "あとで";
@@ -246,7 +246,6 @@
 "Liked Videos" = "高く評価した動画";
 "Listening History" = "再生履歴";
 "Live" = "ライブ";
-"Live (follows video)" = "ライブ（動画に連動）";
 "Live stream" = "ライブ配信";
 "Load More" = "もっと読み込む";
 "Loading Playlists…" = "プレイリストを読み込み中…";
@@ -326,6 +325,7 @@
 "Not disliked" = "低く評価していません";
 "Not liked" = "高く評価していません";
 "Not signed in" = "サインインしていません";
+"Not supported by this version of macOS" = "このバージョンのmacOSではサポートされていません";
 "Nothing here right now" = "現在ここには何もありません";
 "Nothing to show" = "表示するものはありません";
 "Now Playing" = "再生中";
@@ -383,6 +383,7 @@
 "Processing..." = "処理中…";
 "Profile" = "プロフィール";
 "Profiles" = "プロフィール";
+"Progressive Blur" = "段階的なぼかし";
 "Provide tactile feedback for actions on Force Touch trackpads" = "Force Touch トラックパッドでの操作に触覚フィードバックを提供";
 "Queue" = "キュー";
 "Quick Access" = "クイックアクセス";
@@ -399,7 +400,6 @@
 "Remove Dislike" = "低く評価を解除";
 "Remove Duplicates" = "重複を削除";
 "Remove Duplicates: delete repeated songs from the queue and keep the first occurrence of each." = "重複を削除：キュー内の重複した曲を削除し、各曲の最初の曲だけを残します。";
-"Remove Like" = "高く評価を解除";
 "Remove extension" = "拡張機能を削除";
 "Remove from Favorites" = "お気に入りから削除";
 "Remove from Library" = "ライブラリから削除";
@@ -451,7 +451,6 @@
 "Show Now Playing Notifications" = "再生中の通知を表示";
 "Show Regular Mini Player" = "通常のミニプレイヤーを表示";
 "Show a notification when a new track starts playing" = "新しいトラックが再生を開始したときに通知を表示";
-"Show a soft color glow, drawn from the video, behind the player" = "動画から抽出したやわらかな色の光をプレイヤーの背面に表示";
 "Show more comments" = "コメントをもっと表示";
 "Show romanized text (romaji, pinyin, etc.) below non-Latin lyrics" = "非ラテン文字の歌詞の下に、ローマ字表記（ローマ字、ピンインなど）を表示";
 "Showing" = "表示中";
@@ -476,18 +475,17 @@
 "Small Speakers" = "小型スピーカー";
 "Smart" = "スマート";
 "Smart Shuffle" = "スマートシャッフル";
-"Soft" = "ソフト";
 "Software Update" = "ソフトウェアアップデート";
 "Song" = "曲";
 "Songs" = "曲";
 "Songs you like will appear here" = "高く評価した曲がここに表示されます";
-"Songs you play next will appear here." = "次に再生する曲がここに表示されます。";
 "Spoken Word" = "スポークンワード";
 "Sports" = "スポーツ";
 "Start Radio" = "ラジオを開始";
 "Start a new chat to continue." = "続けるには新しいチャットを開始してください。";
+"Static" = "静止";
+"Static keeps the background still. Animated moves it gently. Live follows video colors during playback." = "「静止」では背景が動かず、「アニメーション」ではゆっくり動きます。「ライブ」では再生中の動画に合わせて背景の色が変わります。";
 "Storage" = "ストレージ";
-"Style" = "スタイル";
 "Subscribe" = "登録";
 "Subscribe %@" = "登録 %@";
 "Subscribe to podcasts on YouTube Music to see them here." = "ここに表示するには、YouTube Music でポッドキャストを登録してください。";
@@ -506,8 +504,6 @@
 "Tap to retry" = "クリックして再試行";
 "The command bar stays available even if Apple Intelligence is off, with AI enhancing only the richer interpretations and summaries." = "Apple Intelligence がオフでもコマンドバーは利用でき、AI はより詳しい解釈と要約のみを強化します。";
 "The equalizer activates as soon as you press play." = "再生を押すと、イコライザがすぐに有効になります。";
-"The equalizer activates as soon as you start playback." = "再生を開始すると、イコライザがすぐに有効になります。";
-"The equalizer requires macOS 14.2 or later." = "イコライザには macOS 14.2 以降が必要です。";
 "The system didn't report a valid audio format for Kaset's output. Try disabling the equalizer, starting playback, then enabling it again." = "システムが Kaset の出力に有効なオーディオ形式を報告しませんでした。イコライザをオフにして再生を開始し、再度オンにしてみてください。";
 "There aren't any lyrics available for this song." = "この曲には利用できる歌詞がありません。";
 "This Mac doesn't support Apple Intelligence. An Apple Silicon Mac is required." = "この Mac は Apple Intelligence に対応していません。Apple Silicon Mac が必要です。";
@@ -521,11 +517,11 @@
 "Try asking:" = "次のように質問してみてください：";
 "Try commands like:" = "次のようなコマンドを試してください：";
 "Try searching for something else" = "別のキーワードで検索してみてください";
-"Unable to determine availability" = "利用可否を判断できません";
 "Unable to load artist" = "アーティストを読み込めません";
 "Unable to load content" = "コンテンツを読み込めません";
 "Unable to load playlist" = "プレイリストを読み込めません";
 "Unavailable" = "利用不可";
+"Unavailable while Reduce Transparency is on in System Settings" = "システム設定で「透明度を下げる」がオンの間は利用できません";
 "Undo" = "元に戻す";
 "Undo the last queue change." = "最後のキューの変更を元に戻します。";
 "Unknown" = "不明";
@@ -742,3 +738,27 @@
 "Installed" = "インストール済み";
 "Auto-Advance Shorts" = "ショートを自動で次へ";
 "Move to the next Short when the current one ends." = "再生中のショートが終わったら次のショートに移動します。";
+"Track Transitions" = "曲の切り替え";
+"Gapless" = "ギャップレス";
+"Linear Crossfade" = "リニアクロスフェード";
+"Smooth Crossfade" = "スムーズなクロスフェード";
+"Crossfade Duration" = "クロスフェードの長さ";
+"Plays AAC at up to 256 kbps for Premium accounts and up to 128 kbps otherwise. During native playback, Kaset updates your YouTube history only after confirming the selected profile. The equalizer and unsupported tracks use WebKit." = "AAC を再生します。Premium アカウントでは最大 256 kbps、それ以外では最大 128 kbps です。ネイティブ再生では、Kaset が選択中のプロフィールを確認した後にのみ YouTube の履歴を更新します。イコライザの使用時や非対応の曲では WebKit を使います。";
+"Playback Details" = "再生の詳細";
+"Playback engine" = "再生エンジン";
+"Ready" = "準備完了";
+"Why WebKit?" = "WebKit を使う理由";
+"Playback settings" = "再生設定";
+"Playback recovery" = "再生の復旧";
+"Sign-in required" = "ログインが必要です";
+"Stream request denied" = "ストリームのリクエストが拒否されました";
+"No compatible AAC stream" = "対応する AAC ストリームがありません";
+"Stream unavailable" = "ストリームを利用できません";
+"Network error" = "ネットワークエラー";
+"Playback stalled" = "再生が停止しました";
+"Seek failed" = "再生位置の変更に失敗しました";
+"Low" = "低音質";
+"Normal" = "標準";
+"High" = "高音質";
+
+"Hide Shorts" = "ショート動画を非表示";

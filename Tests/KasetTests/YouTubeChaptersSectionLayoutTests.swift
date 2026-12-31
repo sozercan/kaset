@@ -58,7 +58,7 @@ struct YouTubeChaptersSectionLayoutTests {
             chapters: chapters,
             isActiveChapter: { _ in false },
             canSeekToChapter: { _ in false },
-            seekToChapter: { _ in },
+            seekToChapter: { _ in Issue.record("Rendering must not seek") },
             initiallyExpanded: initiallyExpanded
         ))
         renderer.scale = 1

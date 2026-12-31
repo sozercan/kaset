@@ -1,7 +1,6 @@
 import Foundation
 
 package enum YouTubeAskCoreError: Error, Equatable, Sendable {
-    case decoderAlreadyFinished
     case responseTooLarge
     case emptyResponse
     case frameTooLarge

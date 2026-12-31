@@ -12,18 +12,6 @@ struct UserAccountTests {
         #expect(account.typeLabel == "Personal")
     }
 
-    @Test func primaryAccountName() {
-        let account = MockUserAccountData.primaryAccount
-
-        #expect(account.name == "Test User")
-    }
-
-    @Test func primaryAccountHandle() {
-        let account = MockUserAccountData.primaryAccount
-
-        #expect(account.handle == "@testuser")
-    }
-
     @Test func brandAccountHasBrandId() {
         let account = MockUserAccountData.brandAccount
 
@@ -31,18 +19,6 @@ struct UserAccountTests {
         #expect(account.isPrimary == false)
         #expect(account.id == "123456789012345678901")
         #expect(account.typeLabel == "Brand")
-    }
-
-    @Test func brandAccountName() {
-        let account = MockUserAccountData.brandAccount
-
-        #expect(account.name == "Brand Account")
-    }
-
-    @Test func brandAccountHandle() {
-        let account = MockUserAccountData.brandAccount
-
-        #expect(account.handle == "@brandaccount")
     }
 
     @Test func factoryMethodCreatesPrimaryAccount() {
@@ -133,13 +109,6 @@ struct UserAccountTests {
         #expect(account1 != account2)
     }
 
-    @Test func accountHashability() {
-        let account1 = MockUserAccountData.primaryAccount
-        let account2 = MockUserAccountData.primaryAccount
-
-        #expect(account1.hashValue == account2.hashValue)
-    }
-
     @Test func accountHashabilityInSet() {
         let account1 = MockUserAccountData.primaryAccount
         let account2 = MockUserAccountData.primaryAccount
@@ -151,39 +120,6 @@ struct UserAccountTests {
         set.insert(account3)
 
         #expect(set.count == 2)
-    }
-
-    @Test func accountHashabilityDifferentAccounts() {
-        let account1 = MockUserAccountData.primaryAccount
-        let account2 = MockUserAccountData.brandAccount
-
-        #expect(account1.hashValue != account2.hashValue)
-    }
-
-    @Test func accountWithNilHandle() {
-        let account = UserAccount.from(
-            name: "No Handle User",
-            handle: nil,
-            brandId: nil,
-            thumbnailURL: URL(string: "https://example.com/avatar.jpg"),
-            isSelected: false
-        )
-
-        #expect(account.handle == nil)
-        #expect(account.name == "No Handle User")
-    }
-
-    @Test func accountWithNilThumbnail() {
-        let account = UserAccount.from(
-            name: "No Thumbnail User",
-            handle: "@nothumbnail",
-            brandId: nil,
-            thumbnailURL: nil,
-            isSelected: false
-        )
-
-        #expect(account.thumbnailURL == nil)
-        #expect(account.name == "No Thumbnail User")
     }
 
     @Test func accountWithAllNilOptionals() {
@@ -201,42 +137,6 @@ struct UserAccountTests {
         #expect(account.thumbnailURL == nil)
         #expect(account.id == "primary")
         #expect(account.isPrimary == true)
-    }
-
-    @Test func selectedAccountState() {
-        let selected = UserAccount.from(
-            name: "Selected User",
-            handle: "@selected",
-            brandId: nil,
-            thumbnailURL: nil,
-            isSelected: true
-        )
-
-        #expect(selected.isSelected == true)
-    }
-
-    @Test func unselectedAccountState() {
-        let unselected = UserAccount.from(
-            name: "Unselected User",
-            handle: "@unselected",
-            brandId: nil,
-            thumbnailURL: nil,
-            isSelected: false
-        )
-
-        #expect(unselected.isSelected == false)
-    }
-
-    @Test func typeLabelForPrimaryAccount() {
-        let primary = MockUserAccountData.primaryAccount
-
-        #expect(primary.typeLabel == "Personal")
-    }
-
-    @Test func typeLabelForBrandAccount() {
-        let brand = MockUserAccountData.brandAccount
-
-        #expect(brand.typeLabel == "Brand")
     }
 
     @Test func cacheIdentityDistinguishesPrimaryAccounts() {

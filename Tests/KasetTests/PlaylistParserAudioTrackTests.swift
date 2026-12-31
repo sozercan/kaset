@@ -4,242 +4,58 @@ import Testing
 
 @Suite(.tags(.parser))
 struct PlaylistParserAudioTrackTests {
-    @Test("Music-video album rows expose the audio recording from their credits entry")
-    func musicVideoRowResolvesAudioTrackVideoId() {
-        let data = self.makeAlbumData(rows: [
-            .init(videoId: "gQlMMD8auMs", title: "Pink Venom", creditsBrowseId: "MPTCqCDPprTDkJE"),
-            .init(videoId: "POe9SOEKotk", title: "Shut Down", creditsBrowseId: "MPTC950BdJKBhGo"),
+    private typealias Make = InnerTubeFixtures
+
+    private static func renderer(_ videoId: String, credits: String?, type: String = "MUSIC_VIDEO_TYPE_OMV", label: String = "View song credits") -> JSON {
+        let watch: JSON = ["watchEndpoint": ["videoId": .string(videoId), "watchEndpointMusicSupportedConfigs": ["watchEndpointMusicConfig": ["musicVideoType": .string(type)]]]]
+        var extra: [String: JSON] = ["overlay": ["musicItemThumbnailOverlayRenderer": ["content": ["musicPlayButtonRenderer": ["playNavigationEndpoint": watch]]]]]
+        extra["menu"] = credits.map { Self.menu(label, browseId: $0, pageType: "MUSIC_PAGE_TYPE_TRACK_CREDITS") }
+        return Make.row(videoId, "Pink Venom", columns: [Make.runs("BLACKPINK")], extra: extra)
+    }
+
+    private static func menu(_ label: String, browseId: String, pageType: String) -> JSON {
+        let endpoint: JSON = ["browseEndpoint": ["browseId": .string(browseId), "browseEndpointContextSupportedConfigs": [
+            "browseEndpointContextMusicConfig": ["pageType": .string(pageType)],
+        ]]]
+        return ["menuRenderer": ["items": [["menuNavigationItemRenderer": ["text": Make.runs(label), "navigationEndpoint": endpoint]]]]]
+    }
+
+    private func tracks(_ rows: [JSON]) -> [Song] {
+        PlaylistParser.parsePlaylistWithContinuation(Make.browsePage(sections: [Make.shelf(rows)]), playlistId: "MPREb_album").detail.tracks
+    }
+
+    @Test
+    func musicVideoRowsExposeAudioRecordingFromCredits() {
+        let tracks = self.tracks([Self.renderer("gQlMMD8auMs", credits: "MPTCqCDPprTDkJE"), Self.renderer("POe9SOEKotk", credits: "MPTC950BdJKBhGo")])
+        #expect(tracks.map(\.videoId) == ["gQlMMD8auMs", "POe9SOEKotk"])
+        #expect(tracks.map(\.audioTrackVideoId) == ["qCDPprTDkJE", "950BdJKBhGo"])
+        #expect(tracks.allSatisfy { $0.musicVideoType == .omv })
+    }
+
+    @Test
+    func audioRowsAndRowsWithoutCreditsHaveNoSeparateAudioId() {
+        let tracks = self.tracks([
+            Self.renderer("qCDPprTDkJE", credits: "MPTCqCDPprTDkJE", type: "MUSIC_VIDEO_TYPE_ATV"),
+            Self.renderer("gQlMMD8auMs", credits: nil),
         ])
-
-        let detail = PlaylistParser.parsePlaylistDetail(data, playlistId: "MPREb_J7wVS5GlYZK")
-
-        #expect(detail.tracks.map(\.videoId) == ["gQlMMD8auMs", "POe9SOEKotk"])
-        #expect(detail.tracks.map(\.audioTrackVideoId) == ["qCDPprTDkJE", "950BdJKBhGo"])
-        #expect(detail.tracks.allSatisfy { $0.musicVideoType == .omv })
+        #expect(tracks.map(\.audioTrackVideoId) == [nil, nil])
+        #expect(tracks.first?.musicVideoType == .atv)
     }
 
-    @Test("Audio rows whose credits entry repeats the row ID carry no separate audio ID")
-    func audioRowHasNoSeparateAudioTrackVideoId() {
-        let data = self.makeAlbumData(rows: [
-            .init(
-                videoId: "qCDPprTDkJE",
-                title: "Pink Venom",
-                creditsBrowseId: "MPTCqCDPprTDkJE",
-                musicVideoType: "MUSIC_VIDEO_TYPE_ATV"
-            ),
-        ])
-
-        let detail = PlaylistParser.parsePlaylistDetail(data, playlistId: "MPREb_Wbh7z3ktrMG")
-
-        #expect(detail.tracks.first?.audioTrackVideoId == nil)
-        #expect(detail.tracks.first?.musicVideoType == .atv)
+    @Test
+    func creditsMatchByPageTypeNotLabel() {
+        let localized = Self.renderer("gQlMMD8auMs", credits: "MPTCqCDPprTDkJE", label: "Songwriter-Credits anzeigen")
+        let artist: JSON = ["menu": Self.menu("Go to artist", browseId: "UCkbbMCA40i18i7UdjayMPAg", pageType: "MUSIC_PAGE_TYPE_ARTIST")]
+        #expect(localized["musicResponsiveListItemRenderer"].trackCreditsVideoId == "qCDPprTDkJE")
+        #expect(artist.trackCreditsVideoId == nil)
     }
 
-    @Test("Rows without a credits entry parse without an audio ID")
-    func rowWithoutCreditsMenuParses() {
-        let data = self.makeAlbumData(rows: [
-            .init(videoId: "gQlMMD8auMs", title: "Pink Venom", creditsBrowseId: nil),
-        ])
-
-        let detail = PlaylistParser.parsePlaylistDetail(data, playlistId: "MPREb_J7wVS5GlYZK")
-
-        #expect(detail.tracks.count == 1)
-        #expect(detail.tracks.first?.audioTrackVideoId == nil)
-    }
-
-    @Test("Credits entries are matched by page type, not by menu label")
-    func creditsEntryMatchedByPageTypeUnderAnyLanguage() {
-        let renderer = Self.makeRowRenderer(
-            videoId: "gQlMMD8auMs",
-            title: "Pink Venom",
-            creditsBrowseId: "MPTCqCDPprTDkJE",
-            creditsLabel: "Songwriter-Credits anzeigen"
-        )
-
-        #expect(ParsingHelpers.extractTrackCreditsVideoId(from: renderer) == "qCDPprTDkJE")
-    }
-
-    @Test("Browse IDs that are not track credits are ignored")
-    func nonCreditsBrowseIdsAreIgnored() {
-        let renderer: [String: Any] = [
-            "menu": [
-                "menuRenderer": [
-                    "items": [[
-                        "menuNavigationItemRenderer": [
-                            "text": ["runs": [["text": "Go to artist"]]],
-                            "navigationEndpoint": [
-                                "browseEndpoint": [
-                                    "browseId": "UCkbbMCA40i18i7UdjayMPAg",
-                                    "browseEndpointContextSupportedConfigs": [
-                                        "browseEndpointContextMusicConfig": [
-                                            "pageType": "MUSIC_PAGE_TYPE_ARTIST",
-                                        ],
-                                    ],
-                                ],
-                            ],
-                        ],
-                    ]],
-                ],
-            ],
-        ]
-
-        #expect(ParsingHelpers.extractTrackCreditsVideoId(from: renderer) == nil)
-    }
-
-    @Test("Preferred audio video ID falls back to the row's own video ID")
-    func preferredAudioVideoIdFallsBack() {
-        let musicVideoRow = Song(
-            id: "gQlMMD8auMs",
-            title: "Pink Venom",
-            artists: [],
-            videoId: "gQlMMD8auMs",
-            audioTrackVideoId: "qCDPprTDkJE"
-        )
-        let audioRow = Song(
-            id: "qCDPprTDkJE",
-            title: "Pink Venom",
-            artists: [],
-            videoId: "qCDPprTDkJE"
-        )
-
-        #expect(musicVideoRow.preferredAudioVideoId == "qCDPprTDkJE")
-        #expect(audioRow.preferredAudioVideoId == "qCDPprTDkJE")
-    }
-
-    @Test("Audio recording ID survives album queue prep")
-    func audioTrackVideoIdSurvivesAlbumQueuePrep() {
-        let data = self.makeAlbumData(rows: [
-            .init(videoId: "gQlMMD8auMs", title: "Pink Venom", creditsBrowseId: "MPTCqCDPprTDkJE"),
-        ])
-        let detail = PlaylistParser.parsePlaylistDetail(data, playlistId: "MPREb_J7wVS5GlYZK")
-        let album = Album(
-            id: "MPREb_J7wVS5GlYZK",
-            title: "BORN PINK",
-            artists: [Artist(id: "artist", name: "BLACKPINK")],
-            thumbnailURL: nil,
-            year: "2022",
-            trackCount: 1
-        )
-
-        let queued = QueueSongMetadata.albumSongs(
-            detail.tracks,
-            album: album,
-            purpose: .playback(trackCount: 1)
-        )
-
-        #expect(queued.map(\.videoId) == ["gQlMMD8auMs"])
-        #expect(queued.map(\.audioTrackVideoId) == ["qCDPprTDkJE"])
+    @Test
+    func preferredAudioVideoIdSurvivesAlbumQueuePrep() {
+        let tracks = self.tracks([Self.renderer("gQlMMD8auMs", credits: "MPTCqCDPprTDkJE")])
+        let album = Album(id: "MPREb_album", title: "BORN PINK", artists: [Artist(id: "artist", name: "BLACKPINK")], thumbnailURL: nil, year: "2022", trackCount: 1)
+        let queued = QueueSongMetadata.albumSongs(tracks, album: album, purpose: .playback(trackCount: 1))
         #expect(queued.map(\.preferredAudioVideoId) == ["qCDPprTDkJE"])
-    }
-
-    private struct Row {
-        let videoId: String
-        let title: String
-        let creditsBrowseId: String?
-        var musicVideoType: String = "MUSIC_VIDEO_TYPE_OMV"
-    }
-
-    private func makeAlbumData(rows: [Row]) -> [String: Any] {
-        let contents = rows.map { row in
-            [
-                "musicResponsiveListItemRenderer": Self.makeRowRenderer(
-                    videoId: row.videoId,
-                    title: row.title,
-                    creditsBrowseId: row.creditsBrowseId,
-                    musicVideoType: row.musicVideoType
-                ),
-            ]
-        }
-
-        return [
-            "header": [
-                "musicDetailHeaderRenderer": [
-                    "title": ["runs": [["text": "BORN PINK"]]],
-                ],
-            ],
-            "contents": [
-                "singleColumnBrowseResultsRenderer": [
-                    "tabs": [[
-                        "tabRenderer": [
-                            "content": [
-                                "sectionListRenderer": [
-                                    "contents": [[
-                                        "musicShelfRenderer": [
-                                            "contents": contents,
-                                        ],
-                                    ]],
-                                ],
-                            ],
-                        ],
-                    ]],
-                ],
-            ],
-        ]
-    }
-
-    private static func makeRowRenderer(
-        videoId: String,
-        title: String,
-        creditsBrowseId: String?,
-        musicVideoType: String = "MUSIC_VIDEO_TYPE_OMV",
-        creditsLabel: String = "View song credits"
-    ) -> [String: Any] {
-        var renderer: [String: Any] = [
-            "playlistItemData": ["videoId": videoId],
-            "overlay": [
-                "musicItemThumbnailOverlayRenderer": [
-                    "content": [
-                        "musicPlayButtonRenderer": [
-                            "playNavigationEndpoint": [
-                                "watchEndpoint": [
-                                    "videoId": videoId,
-                                    "watchEndpointMusicSupportedConfigs": [
-                                        "watchEndpointMusicConfig": [
-                                            "musicVideoType": musicVideoType,
-                                        ],
-                                    ],
-                                ],
-                            ],
-                        ],
-                    ],
-                ],
-            ],
-            "flexColumns": [
-                [
-                    "musicResponsiveListItemFlexColumnRenderer": [
-                        "text": ["runs": [["text": title]]],
-                    ],
-                ],
-                [
-                    "musicResponsiveListItemFlexColumnRenderer": [
-                        "text": ["runs": [["text": "BLACKPINK"]]],
-                    ],
-                ],
-            ],
-        ]
-
-        if let creditsBrowseId {
-            renderer["menu"] = [
-                "menuRenderer": [
-                    "items": [[
-                        "menuNavigationItemRenderer": [
-                            "text": ["runs": [["text": creditsLabel]]],
-                            "navigationEndpoint": [
-                                "browseEndpoint": [
-                                    "browseId": creditsBrowseId,
-                                    "browseEndpointContextSupportedConfigs": [
-                                        "browseEndpointContextMusicConfig": [
-                                            "pageType": "MUSIC_PAGE_TYPE_TRACK_CREDITS",
-                                        ],
-                                    ],
-                                ],
-                            ],
-                        ],
-                    ]],
-                ],
-            ]
-        }
-
-        return renderer
+        #expect(Song(id: "a", title: "A", artists: [], videoId: "qCDPprTDkJE").preferredAudioVideoId == "qCDPprTDkJE")
     }
 }

@@ -16,10 +16,10 @@ The command bar also routed search fallback through the debounced `SearchViewMod
 
 Kaset now uses a local-first command bar architecture:
 
-- `CommandBarViewModel` owns single-flight request orchestration, cancellation, timeout handling, fallback reason tracking, and Apple Intelligence gating.
+- `CommandBarViewModel` owns single-flight request orchestration, cancellation, timeout handling, and Apple Intelligence gating.
 - `CommandIntentParser` short-circuits deterministic playback and queue commands before any Foundation Models work.
-- `CommandExecutor` owns execution of local commands, search playback, queue mutations, and AI-produced `MusicIntent` results.
-- `ContentSourceResolver` owns search query building, result descriptions, and curated-source routing instead of keeping that logic embedded in `MusicIntent`.
+- `CommandExecutor` executes every `MusicIntent`, local or AI-produced, and `CuratedSongFinder` fetches Moods & Genres and Charts songs for it.
+- `MusicQueryResolver` turns a grounded parse (`IntentGrounder`) into the search text, description, and curated source of a `MusicIntent.Query`; the shared vocabulary lives in the table-driven `DiscoveryText`.
 - The Apple Intelligence command path uses a fresh tool-free `LanguageModelSession` for command parsing, with locale checks and prompt-prefix prewarming when the command bar opens.
 - Search routing uses `SearchViewModel.searchImmediately()` to avoid debounce when command-bar flows intentionally open the Search tab.
 
@@ -34,5 +34,5 @@ Positive:
 
 Tradeoffs:
 
-- Command routing logic is now split across more focused types, which increases file count.
+- Command routing logic is split across several focused types; the 2026-12 simplification merged the earlier resolver, taxonomy, and executor extensions into the types above.
 - The initial AI command stage is intentionally narrower and tool-free; future grounded follow-up stages will need explicit expansion if queue-aware or catalog-grounded AI actions grow.

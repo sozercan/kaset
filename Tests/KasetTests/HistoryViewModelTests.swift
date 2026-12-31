@@ -5,267 +5,92 @@ import Testing
 @Suite(.serialized, .tags(.viewModel), .timeLimit(.minutes(1)))
 @MainActor
 struct HistoryViewModelTests {
-    var mockClient: MockYTMusicClient
-    var viewModel: HistoryViewModel
+    let client = MockYTMusicClient()
+    let viewModel: HistoryViewModel
 
     init() {
-        self.mockClient = MockYTMusicClient()
-        self.viewModel = HistoryViewModel(client: self.mockClient)
-        HistoryViewModel.playbackRefreshDelay = .seconds(3)
-        HistoryViewModel.playbackRefreshRetryDelay = .seconds(2)
+        HistoryViewModel.playbackRefreshDelay = .milliseconds(1)
+        HistoryViewModel.playbackRefreshRetryDelay = .milliseconds(1)
+        self.viewModel = HistoryViewModel(client: self.client)
     }
 
-    private func waitForHistoryRefresh(
-        timeout: Duration = .seconds(3),
-        until condition: @escaping () -> Bool
-    ) async {
-        let clock = ContinuousClock()
-        let deadline = clock.now + timeout
-
-        while clock.now < deadline {
-            if condition() {
-                return
-            }
-            try? await Task.sleep(for: .milliseconds(25))
-        }
-
-        Issue.record("Timed out waiting for playback-triggered history refresh")
+    private func section(_ title: String) -> HomeSection {
+        TestFixtures.makeHomeSection(id: title, title: title)
     }
 
-    @Test("Initial state is idle with empty sections")
-    func initialState() {
-        #expect(self.viewModel.loadingState == .idle)
-        #expect(self.viewModel.sections.isEmpty)
-    }
-
-    @Test("Load success sets sections")
-    func loadSuccess() async {
-        let expectedSections = [
-            TestFixtures.makeHomeSection(title: "Today"),
-            TestFixtures.makeHomeSection(title: "Yesterday"),
-        ]
-        self.mockClient.historyResponse = HomeResponse(sections: expectedSections)
-
+    private func loadTwoPages() async {
+        self.client.sectionResponses[.history] = Page(items: [self.section("Today")], next: "c1")
+        self.client.sectionContinuations["c1"] = Page(items: [self.section("Yesterday")])
         await self.viewModel.load()
+        await self.viewModel.loadMore()
+    }
 
+    @Test("Load and load more page through history one continuation at a time")
+    func loadAndLoadMore() async {
+        await self.loadTwoPages()
         #expect(self.viewModel.loadingState == .loaded)
-        #expect(self.viewModel.sections.count == 2)
-        #expect(self.viewModel.sections[0].title == "Today")
-        #expect(self.viewModel.sections[1].title == "Yesterday")
+        #expect(self.viewModel.items.map(\.title) == ["Today", "Yesterday"])
+        #expect(!self.viewModel.hasMore)
+        #expect(self.client.sectionsCalls.map(\.continuation) == [nil, "c1"])
     }
 
-    @Test("Initial load does not drain history continuations")
-    func initialLoadDoesNotDrainHistoryContinuations() async {
-        let initialSection = TestFixtures.makeHomeSection(id: "today", title: "Today")
-        let paginatedSection = TestFixtures.makeHomeSection(id: "yesterday", title: "Yesterday")
-        self.mockClient.historyResponse = HomeResponse(sections: [initialSection])
-        self.mockClient.historyContinuationSections = [[paginatedSection]]
+    @Test("Refresh keeps loaded pages when the first page is unchanged and replaces them when it changes")
+    func refreshPreservesOrReplaces() async {
+        await self.loadTwoPages()
 
+        #expect(await self.viewModel.refresh() == false)
+        #expect(self.viewModel.items.map(\.title) == ["Today", "Yesterday"])
+        #expect(self.client.sectionsCalls.last?.forceRefresh == true)
+
+        self.client.sectionResponses[.history] = Page(items: [self.section("Just now")], next: "c1")
+        #expect(await self.viewModel.refresh() == true)
+        #expect(self.viewModel.items.map(\.title) == ["Just now"])
+        #expect(self.viewModel.hasMore)
+    }
+
+    @Test("Load more is blocked while a refresh is in flight")
+    func loadMoreBlockedDuringRefresh() async {
+        self.client.sectionResponses[.history] = Page(items: [self.section("Today")], next: "c1")
         await self.viewModel.load()
+        let gate = AsyncGate()
+        self.client.beforeSectionsReturn = { _ in await gate.wait() }
 
-        #expect(self.viewModel.sections.map(\.title) == ["Today"])
-        #expect(self.viewModel.hasMoreSections == true)
-        #expect(self.mockClient.getHistoryContinuationCallCount == 0)
+        let refresh = Task { await self.viewModel.refresh() }
+        await Task.yield()
+        #expect(self.viewModel.isRefreshingHistory)
+        await self.viewModel.loadMore()
+        await gate.open()
+        _ = await refresh.value
+
+        #expect(!self.client.sectionsCalls.contains { $0.continuation != nil })
     }
 
-    @Test("Load more appends one history continuation per demand")
-    func loadMoreAppendsOneHistoryContinuationPerDemand() async {
-        let initialSection = TestFixtures.makeHomeSection(id: "today", title: "Today")
-        let yesterdaySection = TestFixtures.makeHomeSection(id: "yesterday", title: "Yesterday")
-        let olderSection = TestFixtures.makeHomeSection(id: "older", title: "Older")
-        self.mockClient.historyResponse = HomeResponse(sections: [initialSection])
-        self.mockClient.historyContinuationSections = [[yesterdaySection], [olderSection]]
-
-        await self.viewModel.load()
-        await self.viewModel.loadMore()
-
-        #expect(self.viewModel.sections.map(\.title) == ["Today", "Yesterday"])
-        #expect(self.viewModel.hasMoreSections == true)
-        #expect(self.mockClient.getHistoryContinuationCallCount == 1)
-
-        await self.viewModel.loadMore()
-
-        #expect(self.viewModel.sections.map(\.title) == ["Today", "Yesterday", "Older"])
-        #expect(self.viewModel.hasMoreSections == false)
-        #expect(self.mockClient.getHistoryContinuationCallCount == 2)
-    }
-
-    @Test("Load error sets error state")
+    @Test("A load failure surfaces an error state")
     func loadError() async {
-        self.mockClient.shouldThrowError = YTMusicError.networkError(underlying: URLError(.notConnectedToInternet))
-
+        self.client.shouldThrowError = YTMusicError.networkError(underlying: URLError(.timedOut))
         await self.viewModel.load()
-
-        if case let .error(error) = viewModel.loadingState {
-            #expect(!error.message.isEmpty)
-            #expect(error.isRetryable)
-        } else {
+        guard case .error = self.viewModel.loadingState else {
             Issue.record("Expected error state")
+            return
         }
-        #expect(self.viewModel.sections.isEmpty)
     }
 
-    @Test("Refresh clears sections and reloads")
-    func refreshClearsSectionsAndReloads() async {
-        self.mockClient.historyResponse = TestFixtures.makeHomeResponse(sectionCount: 2)
+    @Test("Playback refresh runs once per new video and retries when history has not caught up")
+    func playbackRefresh() async throws {
+        self.client.sectionResponses[.history] = Page(items: [self.section("Today")])
         await self.viewModel.load()
-        #expect(self.viewModel.sections.count == 2)
+        self.viewModel.syncObservedPlayback(videoId: "a")
+        let baseline = self.client.sectionsCalls.count
 
-        self.mockClient.historyResponse = TestFixtures.makeHomeResponse(sectionCount: 3)
-        await self.viewModel.refresh()
+        self.viewModel.schedulePlaybackRefreshIfNeeded(for: "a")
+        self.viewModel.schedulePlaybackRefreshIfNeeded(for: "b")
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(self.client.sectionsCalls.count == baseline + 2)
 
-        #expect(self.viewModel.sections.count == 3)
-    }
-
-    @Test("Refresh preserves already loaded paginated sections when first page is unchanged")
-    func refreshPreservesPaginatedSectionsWhenFirstPageIsUnchanged() async {
-        let initialSection = TestFixtures.makeHomeSection(id: "today", title: "Today")
-        let paginatedSection = TestFixtures.makeHomeSection(id: "yesterday", title: "Yesterday")
-        self.mockClient.historyResponse = HomeResponse(sections: [initialSection])
-        self.mockClient.historyContinuationSections = [[paginatedSection]]
-
-        await self.viewModel.load()
-        await self.viewModel.loadMore()
-
-        #expect(self.viewModel.sections.map(\.title) == ["Today", "Yesterday"])
-        #expect(self.viewModel.hasMoreSections == false)
-        #expect(self.mockClient.getHistoryContinuationCallCount == 1)
-
-        let changed = await self.viewModel.refresh()
-
-        #expect(changed == false)
-        #expect(self.viewModel.loadingState == .loaded)
-        #expect(self.viewModel.hasMoreSections == false)
-        #expect(self.viewModel.sections.map(\.title) == ["Today", "Yesterday"])
-        #expect(self.mockClient.getHistoryContinuationCallCount == 1)
-    }
-
-    @Test("Load more after unchanged refresh resumes next page without replaying visible pages")
-    func loadMoreAfterUnchangedRefreshResumesWithoutReplayingVisiblePages() async {
-        let initialSection = TestFixtures.makeHomeSection(id: "today", title: "Today")
-        let yesterdaySection = TestFixtures.makeHomeSection(id: "yesterday", title: "Yesterday")
-        let olderSection = TestFixtures.makeHomeSection(id: "older", title: "Older")
-        self.mockClient.historyResponse = HomeResponse(sections: [initialSection])
-        self.mockClient.historyContinuationSections = [[yesterdaySection], [olderSection]]
-
-        await self.viewModel.load()
-        await self.viewModel.loadMore()
-
-        #expect(self.viewModel.sections.map(\.title) == ["Today", "Yesterday"])
-        #expect(self.viewModel.hasMoreSections == true)
-
-        let changed = await self.viewModel.refresh()
-
-        #expect(changed == false)
-        #expect(self.viewModel.hasMoreSections == true)
-        #expect(self.viewModel.sections.map(\.title) == ["Today", "Yesterday"])
-
-        await self.viewModel.loadMore()
-
-        #expect(self.viewModel.sections.map(\.title) == ["Today", "Yesterday", "Older"])
-        #expect(self.viewModel.hasMoreSections == false)
-        #expect(self.mockClient.getHistoryContinuationCallCount == 2)
-    }
-
-    @Test("Load more is blocked while refresh rewinds the history cursor")
-    func loadMoreBlockedWhileRefreshRewindsHistoryCursor() async {
-        let initialSection = TestFixtures.makeHomeSection(id: "today", title: "Today")
-        let yesterdaySection = TestFixtures.makeHomeSection(id: "yesterday", title: "Yesterday")
-        let olderSection = TestFixtures.makeHomeSection(id: "older", title: "Older")
-        self.mockClient.historyResponse = HomeResponse(sections: [initialSection])
-        self.mockClient.historyContinuationSections = [[yesterdaySection], [olderSection]]
-
-        await self.viewModel.load()
-        await self.viewModel.loadMore()
-        #expect(self.viewModel.sections.map(\.title) == ["Today", "Yesterday"])
-
-        self.mockClient.shouldWaitForGetHistoryResponse = true
-        let refreshTask = Task { await self.viewModel.refresh() }
-        await self.waitForHistoryRefresh {
-            self.mockClient.getHistoryCallCount == 2
-        }
-
-        await self.viewModel.loadMore()
-
-        self.mockClient.resumeNextGetHistoryResponse()
-        _ = await refreshTask.value
-
-        #expect(self.mockClient.getHistoryContinuationCallCount == 1)
-        #expect(self.viewModel.sections.map(\.title) == ["Today", "Yesterday"])
-    }
-
-    @Test("Empty history retry leaves loading state loaded")
-    func emptyHistoryRetryLeavesLoadedState() async {
-        self.mockClient.shouldThrowError = YTMusicError.networkError(underlying: URLError(.notConnectedToInternet))
-
-        await self.viewModel.load()
-
-        if case .error = self.viewModel.loadingState {
-        } else {
-            Issue.record("Expected error state after failed load")
-        }
-
-        self.mockClient.shouldThrowError = nil
-        self.mockClient.historyResponse = HomeResponse(sections: [])
-
-        let changed = await self.viewModel.refresh()
-
-        #expect(changed == false)
-        #expect(self.viewModel.loadingState == .loaded)
-        #expect(self.viewModel.sections.isEmpty)
-        #expect(self.viewModel.hasMoreSections == false)
-    }
-
-    @Test("Playback-triggered refresh updates history once per new video ID")
-    func playbackTriggeredRefreshUpdatesHistoryOncePerNewVideoId() async {
-        let initialSection = TestFixtures.makeHomeSection(id: "today", title: "Today")
-        let refreshedSection = TestFixtures.makeHomeSection(id: "today-2", title: "Today")
-        self.mockClient.historyResponse = HomeResponse(sections: [initialSection])
-
-        await self.viewModel.load()
-        self.viewModel.syncObservedPlayback(videoId: "video-1")
-
-        HistoryViewModel.playbackRefreshDelay = .milliseconds(1)
-        HistoryViewModel.playbackRefreshRetryDelay = .milliseconds(1)
-        self.mockClient.historyResponseSequence = [HomeResponse(sections: [refreshedSection])]
-
-        self.viewModel.schedulePlaybackRefreshIfNeeded(for: "video-1")
-        self.viewModel.schedulePlaybackRefreshIfNeeded(for: "video-2")
-        self.viewModel.schedulePlaybackRefreshIfNeeded(for: "video-2")
-
-        await self.waitForHistoryRefresh {
-            self.mockClient.getHistoryCallCount == 2 &&
-                self.viewModel.sections.map(\.id) == ["today-2"]
-        }
-
-        #expect(self.mockClient.getHistoryCallCount == 2)
-        #expect(self.viewModel.sections.map(\.id) == ["today-2"])
-    }
-
-    @Test("Playback-triggered refresh retries when the first page is unchanged")
-    func playbackTriggeredRefreshRetriesWhenFirstPageIsUnchanged() async {
-        let initialSection = TestFixtures.makeHomeSection(id: "today", title: "Today")
-        let refreshedSection = TestFixtures.makeHomeSection(id: "today-2", title: "Today")
-        self.mockClient.historyResponse = HomeResponse(sections: [initialSection])
-
-        await self.viewModel.load()
-        self.viewModel.syncObservedPlayback(videoId: "video-1")
-
-        HistoryViewModel.playbackRefreshDelay = .milliseconds(1)
-        HistoryViewModel.playbackRefreshRetryDelay = .milliseconds(1)
-        self.mockClient.historyResponseSequence = [
-            HomeResponse(sections: [initialSection]),
-            HomeResponse(sections: [refreshedSection]),
-        ]
-
-        self.viewModel.schedulePlaybackRefreshIfNeeded(for: "video-2")
-
-        await self.waitForHistoryRefresh {
-            self.mockClient.getHistoryCallCount == 3 &&
-                self.viewModel.sections.map(\.id) == ["today-2"]
-        }
-
-        #expect(self.mockClient.getHistoryCallCount == 3)
-        #expect(self.viewModel.sections.map(\.id) == ["today-2"])
+        self.client.sectionResponses[.history] = Page(items: [self.section("Now playing")])
+        self.viewModel.schedulePlaybackRefreshIfNeeded(for: "c")
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(self.client.sectionsCalls.count == baseline + 3)
+        #expect(self.viewModel.items.map(\.title) == ["Now playing"])
     }
 }

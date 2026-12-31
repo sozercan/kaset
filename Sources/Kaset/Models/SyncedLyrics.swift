@@ -1,17 +1,10 @@
 import Foundation
 
-struct TimedWord: Equatable {
-    let timeInMs: Int
-    let word: String
-}
-
 struct SyncedLyricLine: Identifiable, Equatable {
     let id = UUID()
     let timeInMs: Int
     var duration: Int
     let text: String
-    let words: [TimedWord]?
-    var romanizedText: String?
 }
 
 struct SyncedLyrics: Equatable {
@@ -26,41 +19,11 @@ struct SyncedLyrics: Equatable {
         case previous, current, upcoming
     }
 
-    func lineStatuses(at timeMs: Int) -> [LineStatus] {
-        self.lines.map { line in
-            if line.timeInMs > timeMs {
-                return .upcoming
-            }
-            if timeMs - line.timeInMs >= line.duration, line.duration > 0 {
-                return .previous
-            }
-            return .current
-        }
-    }
-
-    func currentLineIndex(at timeMs: Int) -> Int? {
-        self.lineStatuses(at: timeMs).lastIndex(of: .current)
-    }
-
     func displayBucket(at timeMs: Int) -> Int {
-        let ranges = self.bridgeLineRanges
-        guard !ranges.isEmpty else { return -1 }
-
-        for (index, range) in ranges.enumerated() {
-            let startMs = range["startMs"] ?? 0
-            let endMs = range["endMs"] ?? Int.max
-            if timeMs >= startMs, timeMs < endMs {
-                return index
-            }
-            if timeMs < startMs {
-                return -(index + 1)
-            }
-        }
-
-        return -(ranges.count + 1)
+        SyncedLyricsBucket.at(timeMs, in: self.lineRanges).bucket
     }
 
-    var bridgeLineRanges: [[String: Int]] {
+    var lineRanges: [SyncedLyricLineRange] {
         self.lines.indices.map { index in
             let line = self.lines[index]
             let nextStartMs = self.lines.indices.contains(index + 1) ? self.lines[index + 1].timeInMs : Int.max
@@ -69,8 +32,7 @@ struct SyncedLyrics: Equatable {
             } else {
                 Int.max
             }
-            let endMs = min(naturalEndMs, nextStartMs)
-            return ["startMs": line.timeInMs, "endMs": endMs]
+            return SyncedLyricLineRange(startMs: line.timeInMs, endMs: min(naturalEndMs, nextStartMs))
         }
     }
 }

@@ -1,63 +1,56 @@
 import SwiftUI
 
 struct SourceToggleView: View {
-    private static let brandAccent = PackageResourceLookup.brandAccent
+    private static let inset: CGFloat = 2
 
-    @Environment(\.usesLegacyMacOS15UI) private var usesLegacyMacOS15UI
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.appearsActive) private var appearsActive
+    @Environment(\.sidebarRowSize) private var rowSize
     @Environment(YouTubePlayerService.self) private var youtubePlayer
     @State private var settings = SettingsManager.shared
 
-    @Namespace private var segmentNamespace
-
     var body: some View {
-        Group {
-            if !self.usesLegacyMacOS15UI, #available(macOS 26.0, *) {
-                self.segments
-                    .glassEffect(.regular.interactive(), in: .capsule)
-            } else {
-                self.segments
-                    .background(.quaternary.opacity(0.5), in: Capsule())
-            }
-        }
-        .accessibilityIdentifier(AccessibilityID.SourceToggle.container)
-        .accessibilityElement(children: .contain)
-    }
-
-    private var segments: some View {
-        HStack(spacing: 2) {
+        HStack(spacing: Self.inset) {
             ForEach(AppSource.allCases) { source in
                 self.segment(for: source)
             }
         }
-        .padding(3)
+        .background {
+            GeometryReader { proxy in
+                SidebarSelection()
+                    .frame(width: (proxy.size.width - Self.inset) / 2)
+                    .frame(maxWidth: .infinity, alignment: self.settings.appSource == .music ? .leading : .trailing)
+            }
+        }
+        .padding(Self.inset)
+        .modifier(SourceToggleTrack(shape: RoundedRectangle(cornerRadius: 8 + Self.inset, style: .continuous)))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(AccessibilityID.SourceToggle.container)
     }
 
     private func segment(for source: AppSource) -> some View {
         let isSelected = self.settings.appSource == source
+        let metrics = SidebarMetrics(self.rowSize)
 
         return Button {
             self.select(source)
         } label: {
-            HStack(spacing: 5) {
+            HStack(spacing: SidebarMetrics.gap) {
                 Image(systemName: source.icon)
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(.system(size: metrics.iconSize - 2))
+                    .foregroundStyle(isSelected && self.appearsActive ? AnyShapeStyle(.artworkAccent) : AnyShapeStyle(.sidebarCaption))
+                    .accessibilityHidden(true)
                 Text(source.displayName)
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.system(size: metrics.textSize))
+                    .foregroundStyle(isSelected ? .artworkPrimary : .sidebarCaption)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 5)
-            .contentShape(Capsule())
+            .padding(.horizontal, SidebarMetrics.gap)
+            .frame(maxWidth: .infinity, minHeight: metrics.rowHeight)
+            .contentShape(SidebarMetrics.shape)
         }
-        .buttonStyle(.plain)
-        .foregroundStyle(isSelected ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
-        .background {
-            if isSelected {
-                Capsule()
-                    .fill(Self.brandAccent)
-                    .matchedGeometryEffect(id: "selectedSegment", in: self.segmentNamespace)
-            }
-        }
+        .buttonStyle(SidebarPressStyle())
         .accessibilityIdentifier(AccessibilityID.SourceToggle.segment(for: source))
         .accessibilityLabel(source.displayName)
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
@@ -76,11 +69,35 @@ struct SourceToggleView: View {
         if source == .music {
             self.youtubePlayer.prepareForSourceSwitch()
         }
-        withAnimation(.easeInOut(duration: 0.2)) {
+        withAnimation(self.reduceMotion ? nil : .smooth(duration: 0.3)) {
             self.settings.appSource = source
         }
         HapticService.navigation()
         DiagnosticsLogger.ui.info("Source toggled to \(source.rawValue)")
+    }
+}
+
+private struct SourceToggleTrack: ViewModifier {
+    let shape: RoundedRectangle
+
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.deepColorTheme) private var theme
+
+    func body(content: Content) -> some View {
+        let isLight = self.colorScheme == .light
+        let hasDarkSelection = self.theme.map { $0.surface.luminance < $0.base.luminance } ?? false
+        let fill: Color = isLight ? (hasDarkSelection ? .white.opacity(0.5) : .black.opacity(0.06)) : .black.opacity(0.26)
+        content
+            .background {
+                self.shape.fill(fill)
+            }
+            .overlay {
+                self.shape
+                    .strokeBorder(.artworkPrimary, lineWidth: self.contrast == .increased ? 1 : 0.5)
+                    .opacity(self.contrast == .increased ? 1 : isLight ? 0.16 : 0.2)
+                    .allowsHitTesting(false)
+            }
     }
 }
 

@@ -24,7 +24,7 @@ Kaset now uses a two-stage command-bar AI contract:
 
 - `CommandBarParseResult` is the stage-1 parse schema for command-bar AI requests.
 - Stage 1 is intentionally command-bar-specific and includes explicit read-only and destructive actions like `inspectQueue` and `clearQueue`.
-- `MusicIntent` remains the execution-oriented payload for music search and playback heuristics after stage-1 parsing decides that a content request should be executed.
+- `MusicIntent` is the execution payload: a discriminated union (`control`, `inspectQueue`, `play`, `queue`, `search`) produced by both the local parser and `CommandBarParseResult.intent(for:)`.
 
 Queue analysis now uses a structured `QueueAnalysisSummary` response:
 

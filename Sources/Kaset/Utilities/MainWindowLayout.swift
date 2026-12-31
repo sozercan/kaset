@@ -3,42 +3,25 @@ import AppKit
 enum MainWindowLayout {
     static let sceneIdentifier = "main"
     static let autosaveName = "KasetMainWindow"
-    static let windowTitle = "Kaset"
     static let minimumWidth: CGFloat = 980
     static let minimumHeight: CGFloat = 600
     static let defaultWidth: CGFloat = 1100
     static let defaultHeight: CGFloat = 760
     static let aiTaskSurfaceTopPadding: CGFloat = 72
-
-    static var minimumContentSize: NSSize {
-        NSSize(width: minimumWidth, height: minimumHeight)
-    }
-
-    static func isPrimaryWindowIdentity(
-        title: String,
-        frameAutosaveName: String,
-        identifier: String? = nil
-    ) -> Bool {
-        identifier == self.sceneIdentifier
-            || frameAutosaveName == self.sceneIdentifier
-            || frameAutosaveName == self.autosaveName
-            || title == self.windowTitle
-    }
+    static let minimumContentSize = NSSize(width: minimumWidth, height: minimumHeight)
 
     @MainActor
     static func isPrimaryWindow(_ window: NSWindow) -> Bool {
-        self.isPrimaryWindowIdentity(
-            title: window.title,
-            frameAutosaveName: window.frameAutosaveName,
-            identifier: window.identifier?.rawValue
-        )
+        window.identifier?.rawValue == self.sceneIdentifier
+            || [self.sceneIdentifier, self.autosaveName].contains(window.frameAutosaveName)
+            || window.title == "Kaset"
     }
 
     @MainActor
     static func configure(_ window: NSWindow) {
-        guard self.isPrimaryWindow(window) else { return }
-
-        self.configureKnownPrimaryWindow(window)
+        if self.isPrimaryWindow(window) {
+            self.configureKnownPrimaryWindow(window)
+        }
     }
 
     @MainActor
@@ -46,36 +29,14 @@ enum MainWindowLayout {
         if window.frameAutosaveName.isEmpty {
             window.setFrameAutosaveName(self.autosaveName)
         }
-
         window.contentMinSize = self.minimumContentSize
-        self.expandIfNeeded(window)
-    }
-
-    static func clampedContentSize(_ contentSize: NSSize) -> NSSize {
-        NSSize(
-            width: max(contentSize.width, self.minimumWidth),
-            height: max(contentSize.height, self.minimumHeight)
-        )
-    }
-
-    @MainActor
-    private static func expandIfNeeded(_ window: NSWindow) {
-        let currentFrame = window.frame
-        let currentContentSize = window.contentRect(forFrameRect: currentFrame).size
-        let clampedContentSize = Self.clampedContentSize(currentContentSize)
-
-        guard clampedContentSize.width > currentContentSize.width
-            || clampedContentSize.height > currentContentSize.height
-        else { return }
-
-        let clampedFrameSize = window.frameRect(
-            forContentRect: NSRect(origin: .zero, size: clampedContentSize)
-        ).size
-        var clampedFrame = currentFrame
-        clampedFrame.size = clampedFrameSize
-        clampedFrame.origin.y = currentFrame.maxY - clampedFrameSize.height
-
-        let constrainedFrame = window.constrainFrameRect(clampedFrame, to: window.screen)
-        window.setFrame(constrainedFrame, display: true)
+        let frame = window.frame
+        let contentSize = window.contentRect(forFrameRect: frame).size
+        guard contentSize.width < self.minimumWidth || contentSize.height < self.minimumHeight else { return }
+        let clamped = NSSize(width: max(contentSize.width, self.minimumWidth), height: max(contentSize.height, self.minimumHeight))
+        var expanded = frame
+        expanded.size = window.frameRect(forContentRect: NSRect(origin: .zero, size: clamped)).size
+        expanded.origin.y = frame.maxY - expanded.height
+        window.setFrame(window.constrainFrameRect(expanded, to: window.screen), display: true)
     }
 }
