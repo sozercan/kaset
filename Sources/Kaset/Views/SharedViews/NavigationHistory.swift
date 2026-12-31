@@ -109,7 +109,7 @@ final class NavigationPathHistoryController {
     }
 
     func beginDeletion(_ playlist: Playlist) {
-        self.pendingDeletions[playlist.id] = NavigationPath([playlist])
+        self.pendingDeletions[LibraryContentIdentity.playlistKey(for: playlist)] = NavigationPath([LibraryPlaylistRoute(playlist: playlist)])
     }
 
     private func containsDestination(_ destination: NavigationPath) -> Bool {
@@ -122,7 +122,8 @@ final class NavigationPathHistoryController {
     }
 
     func finishDeletion(_ id: String, succeeded: Bool, path: NavigationPath) {
-        guard let destination = self.pendingDeletions.removeValue(forKey: id), succeeded, self.containsDestination(destination) else { return }
+        let key = LibraryContentIdentity.playlistKey(for: id)
+        guard let destination = self.pendingDeletions.removeValue(forKey: key), succeeded, self.containsDestination(destination) else { return }
         self.history.clear(currentPath: path)
     }
 

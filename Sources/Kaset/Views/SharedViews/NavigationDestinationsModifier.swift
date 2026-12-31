@@ -23,6 +23,7 @@ struct NavigationDestinationsModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .navigationDestination(for: Playlist.self) { self.destination(self.playlist($0)) }
+            .navigationDestination(for: LibraryPlaylistRoute.self) { self.destination(self.playlist($0.playlist)) }
             .navigationDestination(for: MoodCategory.self) { self.destination(self.mood($0)) }
             .navigationDestination(for: Artist.self) { artist in
                 self.destination(ArtistDetailView(

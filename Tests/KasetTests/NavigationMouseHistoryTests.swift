@@ -196,13 +196,39 @@ struct NavigationMouseButtonTests {
 
 @MainActor
 struct NavigationPathHistoryTests {
+    @Test("Replacing a two-video branch with an unrelated watch request cannot be undone via Forward")
+    func replacementIsNotBack() {
+        let controller = NavigationPathHistoryController()
+        let routes = ["a", "b", "c", "replacement"].map { YouTubeRoute.watch(MockYouTubeClient.makeVideo(videoId: $0)) }
+        let previous = NavigationPath(Array(routes.prefix(2)))
+        controller.recordExternalChange(from: NavigationPath(Array(routes.prefix(3))), to: previous)
+        #expect(controller.canGoForward)
+        controller.recordExternalChange(from: previous, to: NavigationPath([routes[3]]))
+        #expect(!controller.canGoForward)
+    }
+
+    @Test("Deleting a renamed playlist clears the original Library route")
+    func renamedPlaylist() throws {
+        let controller = NavigationPathHistoryController()
+        let original = TestFixtures.makePlaylist(id: "VLPL1", title: "Original")
+        let updated = TestFixtures.makePlaylist(id: "PL1", title: "Renamed")
+        let route = try #require(LibraryItem.playlist(original).navigationValue as? LibraryPlaylistRoute)
+        let path = NavigationPath([route])
+        controller.recordExternalChange(from: path, to: NavigationPath())
+        #expect(controller.canGoForward)
+        controller.beginDeletion(updated)
+        #expect(!controller.canGoForward)
+        controller.finishDeletion(updated.id, succeeded: true, path: NavigationPath())
+        #expect(!controller.canGoForward)
+    }
+
     @Test("Finishing deletion after browsing elsewhere preserves the new branch")
     func deletionAfterBranchChange() {
         let controller = NavigationPathHistoryController()
         let playlist = TestFixtures.makePlaylist(id: "playlist")
         let root = NavigationPath()
         let artist = NavigationPath(["artist"])
-        controller.recordExternalChange(from: NavigationPath([playlist]), to: root)
+        controller.recordExternalChange(from: NavigationPath([LibraryPlaylistRoute(playlist: playlist)]), to: root)
         controller.beginDeletion(playlist)
         controller.recordExternalChange(from: root, to: artist)
         controller.recordExternalChange(from: artist, to: root)
@@ -216,7 +242,7 @@ struct NavigationPathHistoryTests {
         let controller = NavigationPathHistoryController()
         let root = NavigationPath()
         let playlist = TestFixtures.makePlaylist(id: "playlist")
-        controller.recordExternalChange(from: NavigationPath([playlist]), to: root)
+        controller.recordExternalChange(from: NavigationPath([LibraryPlaylistRoute(playlist: playlist)]), to: root)
         controller.beginDeletion(TestFixtures.makePlaylist(id: "unrelated"))
         controller.finishDeletion("unrelated", succeeded: true, path: root)
         #expect(controller.canGoForward)
