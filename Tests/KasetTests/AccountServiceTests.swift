@@ -384,7 +384,7 @@ extension AccountServiceTests {
         let player = harness.player
         let url = try TestFixtures.makeSilentAudio(seconds: 10)
         defer { harness.tearDown(removing: url) }
-        player.volume = 0
+        player.localVolume = 0
         let video = YouTubePlayerService(playbackController: MockYouTubeWatchPlaybackController())
         AppServices.bindPlayback(auth: services.auth, accounts: services.account, player: player, youtubePlayer: video)
         player.transport.nativeQuality = { .auto }

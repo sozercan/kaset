@@ -12,7 +12,7 @@ struct NativeTrackTransitionTests {
     }
 
     private func configure(_ style: NativeTrackTransition.Style, url: URL) {
-        self.player.volume = 0
+        self.player.localVolume = 0
         self.player.transport.nativeQuality = { .auto }
         self.player.transport.nativeTransition = { NativeTrackTransition(style: style, seconds: 2) }
         self.player.transport.resolveAudio = { _, _ in TestFixtures.audioStream(url) }

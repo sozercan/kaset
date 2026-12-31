@@ -301,7 +301,7 @@ extension GuestModePlaybackTests {
         defer { self.harness.tearDown(removing: url) }
         let (auth, accounts) = try await self.harness.verifiedPlayback()
         await auth.enterGuestMode()
-        player.volume = 0
+        player.localVolume = 0
         player.transport.nativeQuality = { .auto }
         player.transport.resolveAudio = { _, _ in NativeAudioStream(url: url, bitrate: 128_000, requiresAccount: auth.hasPersonalAccount) }
         await player.playQueue(PlayerHarness.songs("a"), startingAt: 0)
@@ -336,7 +336,7 @@ extension GuestModePlaybackTests {
         await accounts.waitForSessionPin()
         try #require(accounts.currentAccount == brand && accounts.verifiedAccountId == nil)
         await auth.enterGuestMode()
-        player.volume = 0
+        player.localVolume = 0
         player.transport.nativeQuality = { .auto }
         player.transport.resolveAudio = { _, _ in
             NativeAudioStream(url: url, bitrate: 128_000, requiresAccount: accounts.verifiedAccountId == brand.id)
@@ -383,7 +383,7 @@ extension GuestModePlaybackTests {
         let (auth, accounts) = try await self.harness.verifiedPlayback()
         await auth.enterGuestMode()
         try #require(auth.isGuestModeEnabled)
-        player.volume = 0
+        player.localVolume = 0
         player.transport.nativeQuality = { .low }
         player.transport.resolveAudio = { _, _ in TestFixtures.audioStream(url) }
         await player.playQueue(PlayerHarness.songs("a"), startingAt: 0)

@@ -250,9 +250,9 @@ final class PlaybackSessionStore {
         let player = self.player
         let defaults = UserDefaults.standard
         if defaults.object(forKey: Key.volume) != nil {
-            player.volume = min(1, max(0, defaults.double(forKey: Key.volume)))
+            player.localVolume = min(1, max(0, defaults.double(forKey: Key.volume)))
         }
-        let beforeMute = defaults.object(forKey: Key.volumeBeforeMute) != nil ? defaults.double(forKey: Key.volumeBeforeMute) : player.volume
+        let beforeMute = defaults.object(forKey: Key.volumeBeforeMute) != nil ? defaults.double(forKey: Key.volumeBeforeMute) : player.localVolume
         player.volumeBeforeMute = beforeMute > 0 ? beforeMute : 1
         player.queueDisplayMode = defaults.string(forKey: Key.queueDisplayMode).flatMap(QueueDisplayMode.init) ?? .popup
         guard SettingsManager.shared.rememberPlaybackSettings else { return }
@@ -265,7 +265,7 @@ final class PlaybackSessionStore {
     func savePreferences() {
         let player = self.player
         let defaults = UserDefaults.standard
-        defaults.set(player.volume, forKey: Key.volume)
+        defaults.set(player.localVolume, forKey: Key.volume)
         defaults.set(player.volumeBeforeMute, forKey: Key.volumeBeforeMute)
         defaults.set(player.queueDisplayMode.rawValue, forKey: Key.queueDisplayMode)
         guard SettingsManager.shared.rememberPlaybackSettings else { return }
