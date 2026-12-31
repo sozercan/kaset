@@ -114,6 +114,8 @@ enum SongActionsHelper {
             Task {
                 do {
                     try await LibraryMutationActions.deletePlaylist(playlist, client: client)
+                    guard playerService.acceptsAccountMutationOwner(owner) else { return }
+                    NotificationCenter.default.post(name: .playlistDeleted, object: nil)
                 } catch is CancellationError {
                     return
                 } catch {

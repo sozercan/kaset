@@ -159,6 +159,10 @@ final class NavigationPathHistoryController {
     }
 }
 
+extension Notification.Name {
+    static let playlistDeleted = Notification.Name("Kaset.playlistDeleted")
+}
+
 extension EnvironmentValues {
     @Entry var navigationAccount: MusicAccountMutationOwner?
 }
@@ -193,6 +197,9 @@ struct NavigationHistoryModifier: ViewModifier {
         let action = self.action
         content
             .environment(\.navigationSwipeBackAction, action)
+            .onReceive(NotificationCenter.default.publisher(for: .playlistDeleted)) { _ in
+                self.historyController.reset(to: self.path)
+            }
             .background {
                 if !self.isSuspended {
                     NavigationSwipeTarget(
