@@ -220,7 +220,7 @@ struct MusicQueueLoaderTests {
     func nativePlaybackContinues() async throws {
         let url = try TestFixtures.makeSilentAudio(seconds: 1)
         defer { self.harness.tearDown(removing: url) }
-        self.player.volume = 0
+        self.player.localVolume = 0
         self.player.transport.nativeQuality = { .auto }
         self.player.transport.resolveAudio = { _, _ in TestFixtures.audioStream(url) }
         _ = try #require(await self.player.playQueue(
