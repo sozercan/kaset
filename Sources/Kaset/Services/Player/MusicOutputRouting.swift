@@ -185,8 +185,11 @@ extension PlayerService {
         self.nativeAirPlay.keepsWebOutput = false
         let low = quality == .low
         if self.nativeAudio?.low != low {
-            if self.nativeAudio != nil {
-                self.transport.stopNativeAudio()
+            if let audio = self.nativeAudio {
+                if audio.hasInstalledItem || !self.nativeAirPlay.isRouting(audio.engine) {
+                    self.nativeAirPlay.cancelStartupMute()
+                }
+                audio.stop()
             }
             self.webPlayer.tearDown()
             self.nativeAudio = NativeMusicPlayback(player: self, low: low, resolve: self.transport.resolveAudio)

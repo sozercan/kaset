@@ -13,6 +13,7 @@ struct NativeAirPlayVolumeTests {
         case pauseAfterInsertion
         case muteWhileResolving
         case skipWhileResolving
+        case changeQualityWhileResolving
         case queueFromRestoredTrack
         case queueAfterStop
     }
@@ -64,7 +65,7 @@ struct NativeAirPlayVolumeTests {
         let receiver = VolumeReceiver()
         try self.prepareDeferred(player, receiver: receiver, url: url)
         switch request {
-        case .mute, .queueFromRestoredTrack, .skipWhileResolving, .pauseAfterInsertion:
+        case .mute, .queueFromRestoredTrack, .skipWhileResolving, .pauseAfterInsertion, .changeQualityWhileResolving:
             await player.toggleMute()
         case .slider, .repeatedZeroAfterInsertion:
             player.setVolumeImmediately(0)
@@ -81,7 +82,7 @@ struct NativeAirPlayVolumeTests {
             await player.toggleMute()
         }
         switch request {
-        case .queueFromRestoredTrack, .queueAfterStop, .muteWhileResolving, .skipWhileResolving:
+        case .queueFromRestoredTrack, .queueAfterStop, .muteWhileResolving, .skipWhileResolving, .changeQualityWhileResolving:
             try await self.loadNewQueue(player, url: url, request: request)
         default:
             try await self.insertInitialItem(player)
@@ -308,6 +309,12 @@ extension NativeAirPlayVolumeTests {
             #expect(player.nativeAudio != nil)
             #expect(player.nativeAudio?.engine.currentItem == nil)
             await player.toggleMute()
+        }
+        if request == .changeQualityWhileResolving {
+            try #require(player.nativeAudio?.low == false)
+            player.transport.nativeQuality = { .low }
+            player.audioPreferenceChanged()
+            try #require(player.nativeAudio?.low == true)
         }
         if request == .skipWhileResolving {
             let engine = player.nativeAudio?.engine
