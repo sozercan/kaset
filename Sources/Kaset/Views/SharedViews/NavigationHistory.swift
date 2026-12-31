@@ -159,9 +159,14 @@ final class NavigationPathHistoryController {
     }
 }
 
+extension EnvironmentValues {
+    @Entry var navigationAccount: MusicAccountMutationOwner?
+}
+
 private struct NavigationPathSyncState: Equatable {
     let path: NavigationPath
     let resetID: AnyHashable?
+    let account: MusicAccountMutationOwner?
 }
 
 struct NavigationHistoryModifier: ViewModifier {
@@ -169,6 +174,7 @@ struct NavigationHistoryModifier: ViewModifier {
     let resetID: AnyHashable?
 
     @Environment(\.navigationSwipeBackSuspended) private var isSuspended
+    @Environment(\.navigationAccount) private var account
     @State private var historyController = NavigationPathHistoryController()
 
     private var action: NavigationSwipeBackAction {
@@ -199,12 +205,12 @@ struct NavigationHistoryModifier: ViewModifier {
                 }
             }
             .onChange(
-                of: NavigationPathSyncState(path: self.path, resetID: self.resetID),
+                of: NavigationPathSyncState(path: self.path, resetID: self.resetID, account: self.account),
                 initial: true
             ) { oldState, newState in
                 if oldState == newState {
                     self.historyController.syncInitial(newState.path)
-                } else if oldState.resetID != newState.resetID {
+                } else if oldState.resetID != newState.resetID || oldState.account != newState.account {
                     self.historyController.reset(to: newState.path)
                 } else {
                     self.historyController.recordExternalChange(from: oldState.path, to: newState.path)

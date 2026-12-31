@@ -202,7 +202,7 @@ struct NavigationPathHistoryTests {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 300), styleMask: .titled, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         let target = NavigationSwipeTargetView()
-        target.isStackRoot = true
+        target.supportsSwipe = false
         window.contentView?.addSubview(target)
         var depth = 1
         target.action = NavigationSwipeBackAction(canGoBack: { depth > 0 }, goBack: { depth -= 1 }, canGoForward: { depth == 0 }, goForward: { depth += 1 })

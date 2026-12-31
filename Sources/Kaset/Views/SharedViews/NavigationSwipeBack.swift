@@ -152,8 +152,8 @@ private struct NavigationSwipeBackTargetModifier: ViewModifier {
         content
             .environment(\.navigationSwipeBackAction, self.action)
             .background {
-                if let action = self.action, self.settings.swipeToGoBackEnabled, !self.isSuspended {
-                    NavigationSwipeTarget(action: action) { self.progress = $0 }
+                if let action = self.action, !self.isSuspended {
+                    NavigationSwipeTarget(action: action, supportsSwipe: self.settings.swipeToGoBackEnabled) { self.progress = $0 }
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 }
@@ -212,18 +212,19 @@ private struct NavigationSwipeIndicator: View {
 struct NavigationSwipeTarget: NSViewRepresentable {
     let action: NavigationSwipeBackAction
     var isStackRoot = false
+    var supportsSwipe = true
     let onProgress: (@MainActor (CGFloat?) -> Void)?
 
-    func makeNSView(context _: Context) -> NavigationSwipeTargetView {
+    func makeNSView(context: Context) -> NavigationSwipeTargetView {
         let view = NavigationSwipeTargetView(frame: .zero)
-        view.isStackRoot = self.isStackRoot
-        (view.action, view.onProgress) = (self.action, self.onProgress)
+        self.updateNSView(view, context: context)
         NavigationSwipeMonitor.shared.register(view)
         return view
     }
 
     func updateNSView(_ view: NavigationSwipeTargetView, context _: Context) {
         view.isStackRoot = self.isStackRoot
+        view.supportsSwipe = self.supportsSwipe && !self.isStackRoot
         (view.action, view.onProgress) = (self.action, self.onProgress)
     }
 
@@ -235,6 +236,7 @@ struct NavigationSwipeTarget: NSViewRepresentable {
 
 final class NavigationSwipeTargetView: NSView {
     var isStackRoot = false
+    var supportsSwipe = true
     var action: NavigationSwipeBackAction?
     var onProgress: (@MainActor (CGFloat?) -> Void)?
 

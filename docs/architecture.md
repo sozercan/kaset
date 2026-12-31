@@ -1285,7 +1285,7 @@ forward history (`Views/SharedViews/NavigationHistory.swift`):
   Bar, or the full-screen music player is covering the window, and consume both
   `otherMouseDown` and its paired `otherMouseUp` so events do not leak into
   embedded WebViews.
-- [ADR-0063](adr/0063-mouse-back-forward-navigation.md) records the design.
+- [ADR-0051](adr/0051-trackpad-swipe-to-go-back.md) records the design.
 
 ### Sidebar
 

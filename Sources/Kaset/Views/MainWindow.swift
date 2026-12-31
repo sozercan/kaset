@@ -53,6 +53,7 @@ struct MainWindow: View {
             .withoutDeepColor()
         }
         .environment(\.navigationSwipeBackSuspended, self.showsCommandBar || self.isShowingFullScreenPlayer)
+        .environment(\.navigationAccount, self.player.library.accountMutationOwner)
         .overlay { self.commandBarOverlay }
         .overlay(alignment: .top) {
             AccountErrorToast()

@@ -58,9 +58,7 @@ final class NavigationSwipeMonitor {
         self.consumedMouseButtons.remove(buttonNumber)
         guard let direction = NavigationMouseButton.direction(buttonNumber: buttonNumber, modifierFlags: modifierFlags),
               let window, window.attachedSheet == nil,
-              let action = self.targets.reversed().compactMap(\.view).first(where: {
-                  $0.isStackRoot && $0.window === window && !$0.isHiddenOrHasHiddenAncestor
-              })?.action,
+              let action = self.mouseTarget(in: window)?.action,
               direction == .back ? action.canGoBack() : action.canGoForward() else { return false }
         self.activeTarget?.onProgress?(nil)
         self.activeTarget = nil
@@ -68,6 +66,11 @@ final class NavigationSwipeMonitor {
         self.consumedMouseButtons.insert(buttonNumber)
         if direction == .back { action.goBack() } else { action.goForward() }
         return true
+    }
+
+    private func mouseTarget(in window: NSWindow) -> NavigationSwipeTargetView? {
+        let visible = self.targets.reversed().compactMap(\.view).filter { $0.window === window && !$0.isHiddenOrHasHiddenAncestor }
+        return visible.first { !$0.isStackRoot } ?? visible.first
     }
 
     private func handleThreeFingerSwipe(_ event: NSEvent) -> Bool {
@@ -119,7 +122,7 @@ final class NavigationSwipeMonitor {
     private func target(for event: NSEvent) -> NavigationSwipeTargetView? {
         self.targets
             .compactMap(\.view)
-            .filter { !$0.isStackRoot && $0.contains(event) && $0.canGoBack }
+            .filter { $0.supportsSwipe && $0.contains(event) && $0.canGoBack }
             .min { $0.bounds.width * $0.bounds.height < $1.bounds.width * $1.bounds.height }
     }
 

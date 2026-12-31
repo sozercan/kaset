@@ -92,3 +92,29 @@ can live:
   forward history to return to.
 - The gesture logic in `NavigationSwipeTracker` and the scroll-room rule are unit tested. Event
   delivery from the trackpad and SwiftUI view attachment are verified only in a running app.
+
+## Extension: mouse back and forward navigation
+
+### Forward history per navigation stack
+
+- `NavigationForwardHistory` (`Views/SharedViews/NavigationHistory.swift`) maintains a bounded
+  (50-entry) stack of `NavigationPath` snapshots per `NavigationStack`, owned by
+  `NavigationPathHistoryController` inside `.navigationSwipeBack(path:resetID:)`.
+- `NavigationPath` is a value type conforming to `Equatable`, so snapshotting a path before a
+  single-level pop preserves the exact route stack without requiring a custom router or changing any
+  destination model types.
+- Programmatic pops (`goBack`) record the previous path synchronously and store the resulting
+  `pendingPath` so SwiftUI's coalesced `.onChange` update neither double-records nor discards rapid
+  multi-click sequences.
+- External single-level pops (such as clicking SwiftUI's toolbar Back button) are detected by
+  `oldCount - newCount == 1` and push `oldPath` onto the forward stack, so Mouse Forward works after
+  going back via toolbar button, trackpad swipe, or mouse button.
+- Pushing a new destination, replacing the path, or popping multiple levels at once clears the
+  forward stack (standard browser branching semantics). Switching between pinned sidebar items passes
+  `resetID: item.contentId` so forward history never leaks across pinned items.
+- All Episodes uses a value in the same path as its podcast show. Both levels can be restored.
+- Account changes reset history, and playlist deletion discards the removed route instead of recording a reversible pop.
+
+### Mouse event monitoring
+
+The same local event monitor handles unmodified buttons 3 and 4 and consumes the paired mouse-up only after handling a mouse-down. The most recently registered visible pushed page in the event window takes precedence over its stack root. The root target supports Forward when there are no pushed pages. Only trackpad recognition is gated by the swipe preference. Sheets, the Command Bar and the fullscreen music player suspend navigation.
