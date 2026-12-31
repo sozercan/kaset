@@ -12,6 +12,11 @@ protocol ScrobbleServiceProtocol: Sendable {
     func scrobble(_ tracks: [ScrobbleTrack]) async throws -> [ScrobbleResult]
 }
 
+@MainActor
+protocol TokenScrobbleServiceProtocol: ScrobbleServiceProtocol {
+    func connect(token: String) async throws
+}
+
 struct ScrobbleTrack: Codable, Identifiable, Equatable {
     var id = UUID()
     let title: String
@@ -84,5 +89,6 @@ enum ScrobbleError: Error, LocalizedError, Equatable {
 struct ScrobbleResult {
     let track: ScrobbleTrack
     let accepted: Bool
+    var isPermanent = false
     var errorMessage: String?
 }

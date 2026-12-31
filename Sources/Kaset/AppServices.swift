@@ -29,7 +29,7 @@ struct AppServices {
         self.tracklist = NowPlayingTracklistProvider(parser: mixParser)
         self.scrobbling = ScrobblingCoordinator(
             playerService: self.player,
-            services: [LastFMService(credentialStore: KeychainCredentialStore())],
+            services: [LastFMService(), ListenBrainzService()],
             mixTracklistParser: mixParser
         )
         let accounts = self.accounts

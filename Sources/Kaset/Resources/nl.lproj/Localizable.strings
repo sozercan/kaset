@@ -762,3 +762,5 @@
 "Low" = "Laag";
 "Normal" = "Normaal";
 "High" = "Hoog";
+"User Token" = "Gebruikerstoken";
+"Get Token…" = "Token ophalen…";

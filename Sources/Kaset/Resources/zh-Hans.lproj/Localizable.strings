@@ -761,3 +761,5 @@
 "Low" = "低";
 "Normal" = "标准";
 "High" = "高";
+"User Token" = "用户令牌";
+"Get Token…" = "获取令牌…";
