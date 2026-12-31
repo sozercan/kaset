@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 enum AuthCookies {
@@ -73,7 +74,29 @@ enum AuthCookies {
                 return try? NSKeyedArchiver.archivedData(withRootObject: properties, requiringSecureCoding: false)
             }
         guard entries.count == authCookies.count else { return nil }
-        return try? NSKeyedArchiver.archivedData(withRootObject: entries as NSArray, requiringSecureCoding: true)
+        let archive = NSKeyedArchiver(requiringSecureCoding: true)
+        archive.encode(entries as NSArray, forKey: NSKeyedArchiveRootObjectKey)
+        if let digest = Self.loginDigest(cookies) {
+            archive.encode(digest as NSData, forKey: "loginDigest")
+        }
+        archive.finishEncoding()
+        return archive.encodedData
+    }
+
+    static func matchesLiveSession(_ cookies: [HTTPCookie], archive: Data) -> Bool {
+        let digest = Self.loginDigest(cookies)
+        guard let digest, let decoder = try? NSKeyedUnarchiver(forReadingFrom: archive) else { return false }
+        defer { decoder.finishDecoding() }
+        guard decoder.containsValue(forKey: "loginDigest") else { return false }
+        return decoder.decodeObject(of: NSData.self, forKey: "loginDigest") == digest as NSData
+    }
+
+    private static func loginDigest(_ cookies: [HTTPCookie]) -> Data? {
+        let session = cookies.filter { Self.isLoginSessionCookie($0) && !Self.isExpired($0) }
+        guard session.contains(where: { !Self.isAuthCookie($0) }) else { return nil }
+        let fields = session.map { [$0.domain.lowercased(), $0.path, $0.name, $0.value] }.sorted { $0.lexicographicallyPrecedes($1) }
+        guard let data = try? JSONEncoder().encode(fields) else { return nil }
+        return Data(SHA256.hash(data: data))
     }
 
     static func decodeArchive(_ data: Data) -> [HTTPCookie] {
