@@ -11,345 +11,133 @@ package struct YouTubeAskWireEnvelope: Sendable {
     package let format: Format
     package let hadXSSIPrefix: Bool
     package let roots: [YouTubeAskJSONValue]
-
-    package var frameCount: Int {
-        self.roots.count
-    }
 }
 
-package struct YouTubeAskWireDecoder: Sendable {
-    private var buffer = Data()
-    private var didFinish = false
-
-    package init() {}
+package enum YouTubeAskWireDecoder {
+    private static let xssiPrefixes = [")]}'", "for(;;);", "while(1);"].map { Array($0.utf8) }
 
     package static func decode(_ data: Data) throws -> YouTubeAskWireEnvelope {
-        var decoder = YouTubeAskWireDecoder()
-        try decoder.append(data)
-        return try decoder.finish()
-    }
-
-    package mutating func append(_ data: Data) throws {
-        guard !self.didFinish else {
-            throw YouTubeAskCoreError.decoderAlreadyFinished
-        }
-        guard data.count <= YouTubeAskLimits.maximumResponseBytes - self.buffer.count else {
-            throw YouTubeAskCoreError.responseTooLarge
-        }
-        self.buffer.append(data)
-    }
-
-    package mutating func finish() throws -> YouTubeAskWireEnvelope {
-        guard !self.didFinish else {
-            throw YouTubeAskCoreError.decoderAlreadyFinished
-        }
-        self.didFinish = true
-
-        let prepared = Self.prepare([UInt8](self.buffer))
-        let bytes = prepared.bytes
-        let plainJSONBytes = Self.trimASCIIWhitespace(bytes)
-        guard !plainJSONBytes.isEmpty else {
-            throw YouTubeAskCoreError.emptyResponse
-        }
-
-        var budget = JSONTraversalBudget()
-        switch try Self.parseLengthPrefixedJSON(bytes, budget: &budget) {
-        case .notMatched:
-            break
-        case let .matched(roots):
-            return YouTubeAskWireEnvelope(
-                format: .lengthPrefixedJSON,
-                hadXSSIPrefix: prepared.hadXSSIPrefix,
-                roots: roots
-            )
-        }
-
-        if plainJSONBytes.count <= YouTubeAskLimits.maximumFrameBytes,
-           let root = try Self.attemptJSONFrame(Data(plainJSONBytes), budget: &budget)
-        {
-            let format: YouTubeAskWireEnvelope.Format = switch root {
-            case .object:
-                .jsonObject
-            case .array:
-                .jsonArray
-            default:
-                throw YouTubeAskCoreError.unsupportedJSONRoot
-            }
-            return YouTubeAskWireEnvelope(
-                format: format,
-                hadXSSIPrefix: prepared.hadXSSIPrefix,
-                roots: [root]
-            )
-        }
-
-        if let roots = try Self.parseNewlineDelimitedJSON(bytes, budget: &budget) {
-            return YouTubeAskWireEnvelope(
-                format: .newlineDelimitedJSON,
-                hadXSSIPrefix: prepared.hadXSSIPrefix,
-                roots: roots
-            )
-        }
-
-        if plainJSONBytes.count > YouTubeAskLimits.maximumFrameBytes {
-            throw YouTubeAskCoreError.frameTooLarge
-        }
-        throw YouTubeAskCoreError.malformedWireResponse
-    }
-
-    private enum StreamMatch {
-        case notMatched
-        case matched([YouTubeAskJSONValue])
-    }
-
-    private struct PreparedBytes {
-        let bytes: [UInt8]
-        let hadXSSIPrefix: Bool
-    }
-
-    private struct JSONTraversalBudget {
-        var visitedNodes = 0
-
-        mutating func visit(
-            depth: Int,
-            childCount: Int = 0
-        ) throws {
-            guard depth <= YouTubeAskLimits.maximumTreeDepth,
-                  self.visitedNodes < YouTubeAskLimits.maximumTreeNodes,
-                  childCount <= YouTubeAskLimits.maximumChildrenPerContainer
-            else {
-                throw YouTubeAskCoreError.structureLimitExceeded
-            }
-            self.visitedNodes += 1
-        }
-    }
-
-    private static func prepare(_ bytes: [UInt8]) -> PreparedBytes {
-        var index = 0
+        guard data.count <= YouTubeAskLimits.maximumResponseBytes else { throw YouTubeAskCoreError.responseTooLarge }
+        var bytes = ArraySlice(data)
         if bytes.starts(with: [0xEF, 0xBB, 0xBF]) {
-            index = 3
+            bytes = bytes.dropFirst(3)
         }
-        Self.skipASCIIWhitespace(in: bytes, index: &index)
-
-        let prefixes = [
-            Array(")]}'".utf8),
-            Array("for(;;);".utf8),
-            Array("while(1);".utf8),
-        ]
-        let matchedPrefix = prefixes.first { prefix in
-            prefix.count <= bytes.count - index
-                && bytes[index ..< index + prefix.count].elementsEqual(prefix)
-        }
-        if let matchedPrefix {
-            index += matchedPrefix.count
-            if index < bytes.count, bytes[index] == 0x2C {
-                index += 1
+        bytes = bytes.drop(while: \.isJSONWhitespace)
+        let prefix = Self.xssiPrefixes.first { bytes.starts(with: $0) }
+        if let prefix {
+            bytes = bytes.dropFirst(prefix.count)
+            if bytes.first == UInt8(ascii: ",") {
+                bytes = bytes.dropFirst()
             }
-            Self.skipASCIIWhitespace(in: bytes, index: &index)
+            bytes = bytes.drop(while: \.isJSONWhitespace)
         }
-
-        let remainder = index < bytes.count ? Array(bytes[index ..< bytes.count]) : []
-        return PreparedBytes(bytes: remainder, hadXSSIPrefix: matchedPrefix != nil)
+        let (format, roots) = try Self.frames(Array(bytes))
+        return YouTubeAskWireEnvelope(format: format, hadXSSIPrefix: prefix != nil, roots: roots)
     }
 
-    private static func attemptJSONFrame(
-        _ data: Data,
-        budget: inout JSONTraversalBudget
+    private static func frames(_ bytes: [UInt8]) throws -> (YouTubeAskWireEnvelope.Format, [YouTubeAskJSONValue]) {
+        let plain = Self.trimmed(bytes[...])
+        guard !plain.isEmpty else { throw YouTubeAskCoreError.emptyResponse }
+        var budget = YouTubeAskJSONReader.Budget()
+        let lengthPrefixed = try Self.lengthPrefixed(bytes, budget: &budget)
+        if !lengthPrefixed.isEmpty {
+            return (.lengthPrefixedJSON, lengthPrefixed)
+        }
+        if plain.count <= YouTubeAskLimits.maximumFrameBytes, let root = try Self.frame(plain, budget: &budget) {
+            return (root.isArray ? .jsonArray : .jsonObject, [root])
+        }
+        let newlineDelimited = try Self.newlineDelimited(bytes, budget: &budget)
+        if !newlineDelimited.isEmpty {
+            return (.newlineDelimitedJSON, newlineDelimited)
+        }
+        throw plain.count > YouTubeAskLimits.maximumFrameBytes
+            ? YouTubeAskCoreError.frameTooLarge
+            : YouTubeAskCoreError.malformedWireResponse
+    }
+
+    private static func frame(
+        _ bytes: ArraySlice<UInt8>,
+        budget: inout YouTubeAskJSONReader.Budget
     ) throws -> YouTubeAskJSONValue? {
-        let raw: Any
+        var trial = budget
+        let root: YouTubeAskJSONValue
         do {
-            raw = try JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed])
-        } catch {
+            root = try YouTubeAskJSONReader.read(Array(bytes), budget: &trial)
+        } catch YouTubeAskCoreError.malformedWireResponse {
             return nil
         }
-        guard raw is [String: Any] || raw is [Any] else {
-            throw YouTubeAskCoreError.unsupportedJSONRoot
-        }
-        try YouTubeAskJSONDuplicateKeyValidator.validate(data)
-        return try Self.convert(raw, depth: 0, budget: &budget)
+        guard root.isObject || root.isArray else { throw YouTubeAskCoreError.unsupportedJSONRoot }
+        budget = trial
+        return root
     }
 
-    private static func decodeRequiredJSONFrame(
-        _ bytes: [UInt8],
-        budget: inout JSONTraversalBudget
+    private static func requiredFrame(
+        _ bytes: ArraySlice<UInt8>,
+        count: Int,
+        budget: inout YouTubeAskJSONReader.Budget
     ) throws -> YouTubeAskJSONValue {
-        guard bytes.count <= YouTubeAskLimits.maximumFrameBytes else {
-            throw YouTubeAskCoreError.frameTooLarge
-        }
-        guard let value = try attemptJSONFrame(Data(bytes), budget: &budget) else {
-            throw YouTubeAskCoreError.malformedWireResponse
-        }
-        return value
+        guard count < YouTubeAskLimits.maximumFrames else { throw YouTubeAskCoreError.tooManyFrames }
+        guard bytes.count <= YouTubeAskLimits.maximumFrameBytes else { throw YouTubeAskCoreError.frameTooLarge }
+        guard let root = try frame(bytes, budget: &budget) else { throw YouTubeAskCoreError.malformedWireResponse }
+        return root
     }
 
-    private static func parseLengthPrefixedJSON(
+    private static func lengthPrefixed(
         _ bytes: [UInt8],
-        budget: inout JSONTraversalBudget
-    ) throws -> StreamMatch {
-        var index = 0
+        budget: inout YouTubeAskJSONReader.Budget
+    ) throws -> [YouTubeAskJSONValue] {
+        var rest = bytes[...]
         var roots: [YouTubeAskJSONValue] = []
-
         while true {
-            Self.skipASCIIWhitespace(in: bytes, index: &index)
-            if index >= bytes.count {
-                return roots.isEmpty ? .notMatched : .matched(roots)
-            }
-            if roots.count >= YouTubeAskLimits.maximumFrames {
-                throw YouTubeAskCoreError.tooManyFrames
-            }
-
-            guard (0x30 ... 0x39).contains(bytes[index]) else {
+            rest = rest.drop(while: \.isJSONWhitespace)
+            guard let first = rest.first else { return roots }
+            guard first.isDigit, let lineEnd = rest.firstIndex(where: { $0 == 0x0A || $0 == 0x0D }) else {
                 if roots.isEmpty {
-                    return .notMatched
+                    return []
                 }
                 throw YouTubeAskCoreError.malformedWireResponse
             }
-
-            let lineStart = index
-            while index < bytes.count, bytes[index] != 0x0A, bytes[index] != 0x0D {
-                index += 1
-            }
-            guard index < bytes.count else {
-                if roots.isEmpty {
-                    return .notMatched
-                }
-                throw YouTubeAskCoreError.malformedWireResponse
-            }
-
-            let lengthBytes = Self.trimASCIIWhitespace(Array(bytes[lineStart ..< index]))
-            guard !lengthBytes.isEmpty,
-                  lengthBytes.allSatisfy({ (0x30 ... 0x39).contains($0) })
-            else {
-                throw YouTubeAskCoreError.malformedWireResponse
-            }
-
-            var length = 0
-            for byte in lengthBytes {
-                let digit = Int(byte - 0x30)
-                guard length <= (YouTubeAskLimits.maximumFrameBytes - digit) / 10 else {
-                    throw YouTubeAskCoreError.frameTooLarge
-                }
-                length = length * 10 + digit
-            }
-            guard length > 0 else {
-                throw YouTubeAskCoreError.malformedWireResponse
-            }
-
-            if bytes[index] == 0x0D {
-                index += 1
-                if index < bytes.count, bytes[index] == 0x0A {
-                    index += 1
-                }
-            } else {
-                index += 1
-            }
-
-            guard length <= bytes.count - index else {
-                throw YouTubeAskCoreError.malformedWireResponse
-            }
-            let frameBytes = Array(bytes[index ..< index + length])
-            try roots.append(Self.decodeRequiredJSONFrame(frameBytes, budget: &budget))
-            index += length
+            let length = try Self.frameLength(Self.trimmed(rest[..<lineEnd]))
+            rest = rest[lineEnd...]
+            rest = rest.starts(with: [0x0D, 0x0A]) ? rest.dropFirst(2) : rest.dropFirst()
+            guard length <= rest.count else { throw YouTubeAskCoreError.malformedWireResponse }
+            try roots.append(Self.requiredFrame(rest.prefix(length), count: roots.count, budget: &budget))
+            rest = rest.dropFirst(length)
         }
     }
 
-    private static func parseNewlineDelimitedJSON(
-        _ bytes: [UInt8],
-        budget: inout JSONTraversalBudget
-    ) throws -> [YouTubeAskJSONValue]? {
-        var roots: [YouTubeAskJSONValue] = []
-        var lineStart = 0
-        var index = 0
-        var sawLineBreak = false
-
-        while index <= bytes.count {
-            if index < bytes.count, bytes[index] != 0x0A {
-                guard index - lineStart <= YouTubeAskLimits.maximumFrameBytes else {
-                    throw YouTubeAskCoreError.frameTooLarge
-                }
-                index += 1
-                continue
+    private static func frameLength(_ digits: ArraySlice<UInt8>) throws -> Int {
+        guard !digits.isEmpty, digits.allSatisfy(\.isDigit) else { throw YouTubeAskCoreError.malformedWireResponse }
+        var length = 0
+        for byte in digits {
+            let digit = Int(byte - UInt8(ascii: "0"))
+            guard length <= (YouTubeAskLimits.maximumFrameBytes - digit) / 10 else {
+                throw YouTubeAskCoreError.frameTooLarge
             }
-
-            if index < bytes.count {
-                sawLineBreak = true
-            }
-            let line = Self.trimASCIIWhitespace(Array(bytes[lineStart ..< index]))
-            if !line.isEmpty {
-                guard roots.count < YouTubeAskLimits.maximumFrames else {
-                    throw YouTubeAskCoreError.tooManyFrames
-                }
-                try roots.append(Self.decodeRequiredJSONFrame(line, budget: &budget))
-            }
-
-            guard index < bytes.count else { break }
-            index += 1
-            lineStart = index
+            length = length * 10 + digit
         }
+        guard length > 0 else { throw YouTubeAskCoreError.malformedWireResponse }
+        return length
+    }
 
-        guard sawLineBreak, !roots.isEmpty else { return nil }
+    private static func newlineDelimited(
+        _ bytes: [UInt8],
+        budget: inout YouTubeAskJSONReader.Budget
+    ) throws -> [YouTubeAskJSONValue] {
+        guard bytes.contains(0x0A) else { return [] }
+        var roots: [YouTubeAskJSONValue] = []
+        for line in bytes.split(separator: 0x0A, omittingEmptySubsequences: false) {
+            guard line.count <= YouTubeAskLimits.maximumFrameBytes else { throw YouTubeAskCoreError.frameTooLarge }
+            let trimmedLine = Self.trimmed(line)
+            guard !trimmedLine.isEmpty else { continue }
+            try roots.append(Self.requiredFrame(trimmedLine, count: roots.count, budget: &budget))
+        }
         return roots
     }
 
-    private static func convert(
-        _ raw: Any,
-        depth: Int,
-        budget: inout JSONTraversalBudget
-    ) throws -> YouTubeAskJSONValue {
-        if let object = raw as? [String: Any] {
-            try budget.visit(depth: depth, childCount: object.count)
-            var converted: [String: YouTubeAskJSONValue] = [:]
-            converted.reserveCapacity(object.count)
-            for key in object.keys.sorted() {
-                guard let value = object[key] else { continue }
-                converted[key] = try Self.convert(value, depth: depth + 1, budget: &budget)
-            }
-            return .object(converted)
-        }
-        if let array = raw as? [Any] {
-            try budget.visit(depth: depth, childCount: array.count)
-            return try .array(array.map { value in
-                try Self.convert(value, depth: depth + 1, budget: &budget)
-            })
-        }
-
-        try budget.visit(depth: depth)
-        if let string = raw as? String {
-            return .string(string)
-        }
-        if let number = raw as? NSNumber {
-            if CFGetTypeID(number) == CFBooleanGetTypeID() {
-                return .bool(number.boolValue)
-            }
-            return .number(number.doubleValue)
-        }
-        if raw is NSNull {
-            return .null
-        }
-        throw YouTubeAskCoreError.malformedWireResponse
-    }
-
-    private static func skipASCIIWhitespace(
-        in bytes: [UInt8],
-        index: inout Int
-    ) {
-        while index < bytes.count, self.isASCIIWhitespace(bytes[index]) {
-            index += 1
-        }
-    }
-
-    private static func trimASCIIWhitespace(_ bytes: [UInt8]) -> [UInt8] {
-        var start = 0
-        var end = bytes.count
-        while start < end, Self.isASCIIWhitespace(bytes[start]) {
-            start += 1
-        }
-        while end > start, Self.isASCIIWhitespace(bytes[end - 1]) {
-            end -= 1
-        }
-        return Array(bytes[start ..< end])
-    }
-
-    private static func isASCIIWhitespace(_ byte: UInt8) -> Bool {
-        byte == 0x09 || byte == 0x0A || byte == 0x0D || byte == 0x20
+    private static func trimmed(_ bytes: ArraySlice<UInt8>) -> ArraySlice<UInt8> {
+        let start = bytes.drop(while: \.isJSONWhitespace)
+        guard let last = start.lastIndex(where: { !$0.isJSONWhitespace }) else { return [] }
+        return start[...last]
     }
 }

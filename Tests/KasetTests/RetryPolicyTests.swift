@@ -99,9 +99,9 @@ struct RetryPolicyTests {
             Issue.record("Should have thrown")
         } catch {
             #expect(callCount == 3)
-            if case YTMusicError.networkError = error {
-            } else {
+            guard case YTMusicError.networkError = error else {
                 Issue.record("Wrong error type: \(error)")
+                return
             }
         }
     }

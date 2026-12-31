@@ -59,6 +59,12 @@ open -a Kaset "https://www.youtube.com/watch?v=VIDEO_ID"
 open -a Kaset "https://youtu.be/VIDEO_ID"
 ```
 
+YouTube links can specify a start time in seconds (`?t=90` or `?start=90`) or with units (`?t=1m30s`). This also works through Open in Kaset when the link includes a timestamp.
+
+```bash
+open -a Kaset "https://youtu.be/VIDEO_ID?t=90"
+```
+
 Recognized hosts are `youtube.com`, `www.youtube.com`, `m.youtube.com`, and `youtu.be`. Non-watch YouTube pages are ignored by the URL handler.
 
 ## Usage Examples

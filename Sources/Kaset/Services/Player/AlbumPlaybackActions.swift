@@ -3,100 +3,51 @@ import Foundation
 @MainActor
 enum AlbumPlaybackActions {
     @discardableResult
-    static func addAlbumToQueueNext(
-        _ album: Album,
-        client: any YTMusicClientProtocol,
-        playerService: PlayerService
-    ) -> Task<Void, Never> {
-        let queueGeneration = playerService.queueLoadGeneration
-        return Task {
-            do {
-                let songs = try await self.albumSongs(album, client: client, purpose: .queue)
-                guard !songs.isEmpty,
-                      playerService.isCurrentQueueLoad(queueGeneration)
-                else { return }
-                playerService.insertNextInQueue(songs)
-                DiagnosticsLogger.ui.info("Added album '\(album.title)' (\(songs.count) songs) to play next")
-            } catch {
-                DiagnosticsLogger.ui.error("Failed to add album to queue: \(error.localizedDescription)")
-            }
-        }
+    static func addAlbumToQueueNext(_ album: Album, client: any YTMusicClientProtocol, playerService: PlayerService) -> Task<Void, Never> {
+        self.enqueue(album, client: client, playerService: playerService) { playerService.queueEditor.insertNextInQueue($0) }
     }
 
     @discardableResult
-    static func addAlbumToQueueLast(
-        _ album: Album,
-        client: any YTMusicClientProtocol,
-        playerService: PlayerService
-    ) -> Task<Void, Never> {
-        let queueGeneration = playerService.queueLoadGeneration
-        return Task {
-            do {
-                let songs = try await self.albumSongs(album, client: client, purpose: .queue)
-                guard !songs.isEmpty,
-                      playerService.isCurrentQueueLoad(queueGeneration)
-                else { return }
-                playerService.appendToQueue(songs)
-                DiagnosticsLogger.ui.info("Added album '\(album.title)' (\(songs.count) songs) to end of queue")
-            } catch {
-                DiagnosticsLogger.ui.error("Failed to add album to queue: \(error.localizedDescription)")
-            }
-        }
+    static func addAlbumToQueueLast(_ album: Album, client: any YTMusicClientProtocol, playerService: PlayerService) -> Task<Void, Never> {
+        self.enqueue(album, client: client, playerService: playerService) { playerService.appendToQueue($0) }
     }
 
     @discardableResult
-    @MainActor
     static func playAlbum(
         _ album: Album,
         client: any YTMusicClientProtocol,
         playerService: PlayerService,
-        onStart: @escaping @MainActor (Bool) -> Void = { _ in }
+        onStart: (@MainActor (Bool) -> Void)? = nil
     ) -> Task<Void, Never> {
         let intent = playerService.beginMusicPlaybackIntent()
-        return Task { @MainActor in
-            var didStart = false
-            defer {
-                if !didStart {
-                    onStart(false)
-                }
+        return Task {
+            guard let response = try? await client.getPlaylist(id: album.id), playerService.acceptsMusicPlaybackIntent(intent) else {
+                onStart?(false)
+                return
             }
-            do {
-                let response = try await client.getPlaylist(id: album.id)
-                guard playerService.acceptsMusicPlaybackIntent(intent) else {
-                    DiagnosticsLogger.ui.info("Discarding stale album playback request after newer playback intent")
-                    return
-                }
-                let songs = QueueSongMetadata.albumSongs(
-                    response.detail.tracks,
-                    album: album,
-                    purpose: .playback(trackCount: response.detail.tracks.count)
-                )
-                guard let startIndex = songs.firstIndex(where: \.isPlayable) else { return }
-                await playerService.playQueue(
-                    songs,
-                    startingAt: startIndex,
-                    deferringSmartShuffleFill: false,
-                    intent: intent
-                )
-                didStart = true
-                onStart(true)
-                DiagnosticsLogger.ui.info("Playing album '\(album.title)' (\(songs.count) songs)")
-            } catch {
-                DiagnosticsLogger.ui.error("Failed to play album: \(error.localizedDescription)")
+            let tracks = response.detail.tracks
+            let songs = QueueSongMetadata.albumSongs(tracks, album: album, purpose: .playback(trackCount: tracks.count))
+            guard let startIndex = songs.firstIndex(where: \.isPlayable) else {
+                onStart?(false)
+                return
             }
+            await playerService.playQueue(songs, startingAt: startIndex, deferringSmartShuffleFill: false, intent: intent)
+            onStart?(true)
         }
     }
 
-    private static func albumSongs(
+    private static func enqueue(
         _ album: Album,
         client: any YTMusicClientProtocol,
-        purpose: QueueSongMetadata.AlbumSongPurpose
-    ) async throws -> [Song] {
-        let response = try await client.getPlaylist(id: album.id)
-        return QueueSongMetadata.albumSongs(
-            response.detail.tracks,
-            album: album,
-            purpose: purpose
-        )
+        playerService: PlayerService,
+        apply: @escaping @MainActor ([Song]) -> Void
+    ) -> Task<Void, Never> {
+        let context = playerService.queueContext
+        return Task {
+            guard let response = try? await client.getPlaylist(id: album.id) else { return }
+            let songs = QueueSongMetadata.albumSongs(response.detail.tracks, album: album, purpose: .queue)
+            guard !songs.isEmpty, playerService.queueLoader.isCurrentQueueLoad(context) else { return }
+            apply(songs)
+        }
     }
 }

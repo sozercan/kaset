@@ -4,67 +4,54 @@ struct PlayerBarArtworkView<Content: View>: View {
     let width: CGFloat
     let height: CGFloat
     let cornerRadius: CGFloat
-    var glowSources: [URL] = []
-    var glowIdentity: String?
-    var glowTargetSize: CGSize?
     var showsHoverOverlay = true
     var isLoading = false
     @ViewBuilder var content: () -> Content
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @State private var isHovering = false
 
     var body: some View {
+        let isDark = self.colorScheme == .dark
+        let showsOverlay = self.showsHoverOverlay && (self.isHovering || self.isLoading)
         ZStack {
-            PlayerBarArtworkGlow(
-                sources: self.glowSources,
-                identity: self.glowIdentity,
-                targetSize: self.glowTargetSize,
-                width: self.width,
-                height: self.height,
-                cornerRadius: self.cornerRadius
-            )
+            if !self.reduceTransparency {
+                self.content()
+                    .frame(width: self.width, height: self.height)
+                    .clipShape(.rect(cornerRadius: self.cornerRadius, style: .continuous))
+                    .compositingGroup()
+                    .saturation(isDark ? 1.85 : 2.05)
+                    .brightness(isDark ? 0 : 0.04)
+                    .scaleEffect(self.width > self.height ? 1.16 : 1.22)
+                    .blur(radius: min(max(self.width, self.height) * 0.18, 7))
+                    .blendMode(isDark ? .plusLighter : .multiply)
+                    .opacity(isDark ? 0.40 : 0.50)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
 
             ZStack {
                 self.content()
                     .frame(width: self.width, height: self.height)
-                    .blur(radius: self.showsActiveOverlay ? 3 : 0)
+                    .blur(radius: showsOverlay ? 3 : 0)
 
-                if self.showsActiveOverlay {
+                if showsOverlay {
                     RoundedRectangle(cornerRadius: self.cornerRadius, style: .continuous)
-                        .fill(self.overlayFill)
-
+                        .fill(.white.opacity(isDark ? 0.14 : 0.42))
                     if self.isLoading {
-                        ProgressView()
-                            .controlSize(.small)
-                            .scaleEffect(0.55)
+                        ProgressView().controlSize(.small).scaleEffect(0.55)
                     } else {
                         Image(systemName: "music.pages.fill")
-                            .font(.system(size: self.iconSize, weight: .semibold))
-                            .foregroundStyle(.primary)
+                            .font(.system(size: min(self.width, self.height) >= 32 ? 14 : 13, weight: .semibold))
                     }
                 }
             }
-            .frame(width: self.width, height: self.height)
             .clipShape(.rect(cornerRadius: self.cornerRadius, style: .continuous))
         }
         .frame(width: self.width, height: self.height)
         .contentShape(.rect(cornerRadius: self.cornerRadius, style: .continuous))
-        .animation(.easeInOut(duration: 0.16), value: self.showsActiveOverlay)
-        .onHover { hovering in
-            self.isHovering = hovering
-        }
-    }
-
-    private var showsActiveOverlay: Bool {
-        self.showsHoverOverlay && (self.isHovering || self.isLoading)
-    }
-
-    private var overlayFill: Color {
-        self.colorScheme == .dark ? .white.opacity(0.14) : .white.opacity(0.42)
-    }
-
-    private var iconSize: CGFloat {
-        min(self.width, self.height) >= 32 ? 14 : 13
+        .animation(.easeInOut(duration: 0.16), value: showsOverlay)
+        .onHover { self.isHovering = $0 }
     }
 }

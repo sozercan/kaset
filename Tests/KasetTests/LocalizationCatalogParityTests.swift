@@ -1,15 +1,24 @@
 import Foundation
 import Testing
+@testable import Kaset
 
 @Suite("Localization catalog parity")
 struct LocalizationCatalogParityTests {
+    private struct Catalog {
+        let entries: [String: [String: String]]
+        let keys: Set<String>
+        let sourceLanguage: String
+    }
+
     @Test("Every .lproj value matches the string catalog")
     func lprojMatchesCatalog() throws {
         let resources = Self.resourcesDirectory
         let catalogURL = resources.appendingPathComponent("Localizable.xcstrings")
-        let catalog = try Self.loadCatalog(at: catalogURL)
-        let catalogKeys = try Self.catalogKeys(at: catalogURL)
-        let sourceLanguage = try Self.sourceLanguage(at: catalogURL)
+        let catalog = try Catalog(
+            entries: Self.loadCatalog(at: catalogURL),
+            keys: Self.catalogKeys(at: catalogURL),
+            sourceLanguage: Self.sourceLanguage(at: catalogURL)
+        )
 
         let localizationDirectories = try FileManager.default
             .contentsOfDirectory(at: resources, includingPropertiesForKeys: nil)
@@ -21,48 +30,12 @@ struct LocalizationCatalogParityTests {
         var problems: [String] = []
 
         let shipped = Set(localizationDirectories.map { $0.deletingPathExtension().lastPathComponent })
-        for language in catalog.keys.sorted() where !shipped.contains(language) {
+        for language in catalog.entries.keys.sorted() where !shipped.contains(language) {
             problems.append("\(language): translated in the catalog but has no .lproj directory")
         }
 
         for directory in localizationDirectories {
-            let language = directory.deletingPathExtension().lastPathComponent
-            let stringsURL = directory.appendingPathComponent("Localizable.strings")
-            guard FileManager.default.fileExists(atPath: stringsURL.path) else {
-                problems.append("\(language): \(directory.lastPathComponent) has no Localizable.strings")
-                continue
-            }
-
-            let shippedStrings = try Self.loadStrings(at: stringsURL)
-            let catalogEntries = catalog[language] ?? [:]
-            if catalogEntries.isEmpty, language != sourceLanguage {
-                problems.append("\(language): ships an .lproj but has no localizations in the catalog")
-                continue
-            }
-            for (key, expected) in catalogEntries.sorted(by: { $0.key < $1.key }) {
-                guard let actual = shippedStrings[key] else {
-                    if language != sourceLanguage {
-                        problems.append("\(language): \"\(key)\" is in the catalog but missing from .lproj")
-                    }
-                    continue
-                }
-                if actual != expected {
-                    problems.append(
-                        "\(language): \"\(key)\"\n  .lproj:  \"\(actual)\"\n  catalog: \"\(expected)\""
-                    )
-                }
-            }
-
-            let expectedShippedKeys = language == sourceLanguage
-                ? catalogKeys
-                : Set(catalogEntries.keys)
-            for key in shippedStrings.keys.sorted() where !expectedShippedKeys.contains(key) {
-                if language == sourceLanguage {
-                    problems.append("\(language): \"\(key)\" is in .lproj but no longer in the catalog")
-                } else {
-                    problems.append("\(language): \"\(key)\" is in .lproj but missing from that catalog locale")
-                }
-            }
+            try problems.append(contentsOf: Self.problems(in: directory, catalog: catalog))
         }
 
         #expect(
@@ -75,6 +48,48 @@ struct LocalizationCatalogParityTests {
         )
     }
 
+    private static func problems(in directory: URL, catalog: Catalog) throws -> [String] {
+        let language = directory.deletingPathExtension().lastPathComponent
+        let stringsURL = directory.appendingPathComponent("Localizable.strings")
+        guard FileManager.default.fileExists(atPath: stringsURL.path) else {
+            return ["\(language): \(directory.lastPathComponent) has no Localizable.strings"]
+        }
+
+        let shippedStrings = try Self.loadStrings(at: stringsURL)
+        let catalogEntries = catalog.entries[language] ?? [:]
+        let isSourceLanguage = language == catalog.sourceLanguage
+        if catalogEntries.isEmpty, !isSourceLanguage {
+            return ["\(language): ships an .lproj but has no localizations in the catalog"]
+        }
+
+        let expectedShippedKeys = isSourceLanguage ? catalog.keys : Set(catalogEntries.keys)
+        return Self.valueProblems(
+            language: language,
+            isSourceLanguage: isSourceLanguage,
+            shipped: shippedStrings,
+            expected: catalogEntries
+        ) + shippedStrings.keys.sorted().filter { !expectedShippedKeys.contains($0) }.map { key in
+            isSourceLanguage
+                ? "\(language): \"\(key)\" is in .lproj but no longer in the catalog"
+                : "\(language): \"\(key)\" is in .lproj but missing from that catalog locale"
+        }
+    }
+
+    private static func valueProblems(
+        language: String,
+        isSourceLanguage: Bool,
+        shipped: [String: String],
+        expected: [String: String]
+    ) -> [String] {
+        expected.sorted(by: { $0.key < $1.key }).compactMap { key, expected in
+            guard let actual = shipped[key] else {
+                return isSourceLanguage ? nil : "\(language): \"\(key)\" is in the catalog but missing from .lproj"
+            }
+            guard actual != expected else { return nil }
+            return "\(language): \"\(key)\"\n  .lproj:  \"\(actual)\"\n  catalog: \"\(expected)\""
+        }
+    }
+
     static var resourcesDirectory: URL {
         URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
@@ -84,36 +99,19 @@ struct LocalizationCatalogParityTests {
     }
 
     static func sourceLanguage(at url: URL) throws -> String {
-        let raw = try JSONSerialization.jsonObject(with: Data(contentsOf: url))
-        return (raw as? [String: Any])?["sourceLanguage"] as? String ?? "en"
+        try JSON(data: Data(contentsOf: url))["sourceLanguage"].string ?? "en"
     }
 
     static func catalogKeys(at url: URL) throws -> Set<String> {
-        let raw = try JSONSerialization.jsonObject(with: Data(contentsOf: url))
-        guard let strings = (raw as? [String: Any])?["strings"] as? [String: Any] else {
-            return []
-        }
-        return Set(strings.keys)
+        try Set(JSON(data: Data(contentsOf: url))["strings"].object.keys)
     }
 
     static func loadCatalog(at url: URL) throws -> [String: [String: String]] {
-        let raw = try JSONSerialization.jsonObject(with: Data(contentsOf: url))
-        guard let root = raw as? [String: Any],
-              let strings = root["strings"] as? [String: Any]
-        else {
-            return [:]
-        }
-
+        let strings = try JSON(data: Data(contentsOf: url))["strings"].object
         var catalog: [String: [String: String]] = [:]
         for (key, entry) in strings {
-            guard let entry = entry as? [String: Any],
-                  let localizations = entry["localizations"] as? [String: Any]
-            else { continue }
-            for (language, localization) in localizations {
-                guard let localization = localization as? [String: Any],
-                      let unit = localization["stringUnit"] as? [String: Any],
-                      let value = unit["value"] as? String
-                else { continue }
+            for (language, localization) in entry["localizations"].object {
+                guard let value = localization["stringUnit", "value"].string else { continue }
                 catalog[language, default: [:]][key] = value
             }
         }

@@ -4,7 +4,6 @@ struct HoverUnderlineNavigationLink<Value: Hashable>: View {
     let value: Value
     let title: String
     var font: Font = .subheadline
-    var foregroundStyle: Color = .secondary
 
     @State private var isHovering = false
 
@@ -12,7 +11,7 @@ struct HoverUnderlineNavigationLink<Value: Hashable>: View {
         NavigationLink(value: self.value) {
             Text(self.title)
                 .font(self.font)
-                .foregroundStyle(self.foregroundStyle)
+                .foregroundStyle(.artworkSecondary)
                 .underline(self.isHovering)
                 .lineLimit(1)
                 .padding(.vertical, 2)

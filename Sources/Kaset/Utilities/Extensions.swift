@@ -14,31 +14,7 @@ extension TimeInterval {
         let minutes = (totalSeconds % 3600) / 60
         let seconds = totalSeconds % 60
 
-        if hours > 0 {
-            return String(format: "%d:%02d:%02d", hours, minutes, seconds)
-        } else {
-            return String(format: "%d:%02d", minutes, seconds)
-        }
-    }
-}
-
-extension View {
-    @ViewBuilder
-    func `if`(_ condition: Bool, transform: (Self) -> some View) -> some View {
-        if condition {
-            transform(self)
-        } else {
-            self
-        }
-    }
-
-    @ViewBuilder
-    func ifLet<Value>(_ value: Value?, transform: (Self, Value) -> some View) -> some View {
-        if let value {
-            transform(self, value)
-        } else {
-            self
-        }
+        return hours > 0 ? String(format: "%d:%02d:%02d", hours, minutes, seconds) : String(format: "%d:%02d", minutes, seconds)
     }
 }
 
@@ -54,15 +30,6 @@ extension URL {
         urlString = urlString.replacingOccurrences(of: "w120-h120", with: "w226-h226")
 
         return URL(string: urlString)
-    }
-}
-
-extension String {
-    func truncated(to length: Int, trailing: String = "…") -> String {
-        if count > length {
-            return String(prefix(length)) + trailing
-        }
-        return self
     }
 }
 
@@ -92,5 +59,11 @@ extension Color {
         default:
             return nil
         }
+    }
+}
+
+extension String {
+    var nonEmpty: String? {
+        self.isEmpty ? nil : self
     }
 }

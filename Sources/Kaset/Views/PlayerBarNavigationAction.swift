@@ -1,12 +1,12 @@
 import SwiftUI
 
-struct PlayerBarNavigationAction: @unchecked Sendable {
-    var openArtist: ((Artist) -> Void)?
-    var openAlbum: ((Playlist) -> Void)?
+struct PlayerBarNavigationAction: Sendable {
+    var openArtist: (@MainActor (Artist) -> Void)?
+    var openAlbum: (@MainActor (Playlist) -> Void)?
 
     static let disabled = PlayerBarNavigationAction()
 
-    static func appending(to path: Binding<NavigationPath>) -> PlayerBarNavigationAction {
+    @MainActor static func appending(to path: Binding<NavigationPath>) -> PlayerBarNavigationAction {
         PlayerBarNavigationAction(
             openArtist: { path.wrappedValue.append($0) },
             openAlbum: { path.wrappedValue.append($0) }

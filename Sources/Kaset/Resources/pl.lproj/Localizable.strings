@@ -3,8 +3,6 @@
 
 "%lld songs" = "%lld utworów";
 "%lld songs listened today" = "Dziś odsłuchano %lld utworów";
-"\"Live\" shifts the colors as the video plays; the others stay constant" = "\"Na żywo\" zmienia kolory podczas odtwarzania filmu; pozostałe pozostają stałe";
-"A soft color glow drawn from the video plays behind the player. Applies to YouTube videos, not Music." = "Za odtwarzaczem wyświetla się delikatna poświata kolorów pobrana z filmu. Dotyczy filmów YouTube, nie Music.";
 "About" = "O aplikacji";
 "About Extensions" = "O rozszerzeniach";
 "Access your playlists and liked songs" = "Uzyskaj dostęp do swoich playlist i polubionych utworów";
@@ -30,12 +28,10 @@
 "All" = "Wszystkie";
 "All Episodes" = "Wszystkie odcinki";
 "Ambient" = "Ambient";
-"Ambient Backdrop" = "Tło ambient";
-"Ambient backdrop style (developer)" = "Styl tła ambient (deweloper)";
-"Ambient Color Backdrop" = "Ambientowe tło kolorystyczne";
 "An unknown error occurred" = "Wystąpił nieznany błąd";
 "Analyzing playlist..." = "Analizowanie playlisty…";
 "Analyzing..." = "Analizowanie…";
+"Animated" = "Animowane";
 "Apple Intelligence" = "Apple Intelligence";
 "Apple Intelligence & Siri Settings" = "Ustawienia Apple Intelligence i Siri";
 "Apple Intelligence is currently unavailable." = "Apple Intelligence jest obecnie niedostępne.";
@@ -56,6 +52,7 @@
 "Available" = "Dostępne";
 "Back 30 seconds" = "Cofnij o 30 sekund";
 "Background Playback" = "Odtwarzanie w tle";
+"Background Style" = "Styl tła";
 "Bands" = "Pasma";
 "Bass Booster" = "Wzmocnienie basów";
 "Bass Reducer" = "Redukcja basów";
@@ -65,7 +62,6 @@
 "Calculating..." = "Obliczanie…";
 "Cancel" = "Anuluj";
 "Category" = "Kategoria";
-"Change your system language to English or another supported language." = "Zmień język systemu na angielski lub inny obsługiwany język.";
 "Channels" = "Kanały";
 "Chapter" = "Rozdział";
 "Chapters" = "Rozdziały";
@@ -73,7 +69,7 @@
 "Check for Updates" = "Sprawdź uaktualnienia";
 "Check for Updates..." = "Sprawdź uaktualnienia…";
 "Check Now" = "Sprawdź teraz";
-"Choose the language for content and search results from YouTube Music" = "Wybierz język treści i wyników wyszukiwania z YouTube Music";
+"Choose the language for content and search results" = "Wybierz język treści i wyników wyszukiwania";
 "Choose the preferred audio quality for YouTube Music playback" = "Wybierz preferowaną jakość dźwięku dla odtwarzania YouTube Music";
 "Choose which buttons appear in the Now Playing widget in Control Center" = "Wybierz, które przyciski pojawiają się w widżecie Teraz odtwarzane w Centrum sterowania";
 "Classical" = "Klasyczna";
@@ -89,7 +85,11 @@
 "Close" = "Zamknij";
 "Close side panel" = "Zamknij panel boczny";
 "Closed captions" = "Napisy";
+"Collapsed" = "Zwinięte";
 "Collection" = "Kolekcja";
+"Color Match" = "Dopasowanie kolorów";
+"Colors the background of Home and other browsing pages to match what’s playing" = "Dopasowuje kolor tła strony Początek i innych stron przeglądania do odtwarzanej treści";
+"Colors the window, text, and controls to match the current page or what’s playing" = "Dopasowuje kolory okna, tekstu i elementów sterujących do bieżącej strony lub odtwarzanej treści";
 "Command Bar" = "Pasek poleceń";
 "Comments" = "Komentarze";
 "Community playlists" = "Playlisty społeczności";
@@ -136,7 +136,13 @@
 "Downloading" = "Pobieranie";
 "Drag to reorder" = "Przeciągnij, aby zmienić kolejność";
 "E" = "E";
+"Expanded" = "Rozwinięte";
+"Gradually blurs content under the page title and behind the player" = "Stopniowo rozmywa treść pod tytułem strony i za odtwarzaczem";
+"Home Background" = "Tło strony głównej";
+"Not supported by this version of macOS" = "Nieobsługiwane przez tę wersję macOS";
 "Number %lld, %@" = "Numer %1$lld, %2$@";
+"Progressive Blur" = "Stopniowe rozmycie";
+"Unavailable while Reduce Transparency is on in System Settings" = "Niedostępne, gdy w Ustawieniach systemowych włączono „Zmniejsz przezroczystość”";
 "e.g., Remove slow songs, reorder by energy..." = "np. usuń wolne utwory, zmień kolejność według energii…";
 "Edit" = "Edytuj";
 "Electronic" = "Elektroniczna";
@@ -163,7 +169,6 @@
 "Failed to load accounts" = "Nie udało się wczytać kont";
 "Failed to load accounts. Please try again." = "Nie udało się wczytać kont. Spróbuj ponownie.";
 "Failed to switch account. Please try again." = "Nie udało się przełączyć konta. Spróbuj ponownie.";
-"Fans might also like" = "Fanom może się też spodobać";
 "Fashion & Beauty" = "Moda i uroda";
 "Favorites" = "Ulubione";
 "Featured playlists" = "Polecane playlisty";
@@ -181,7 +186,6 @@
 "Gaming" = "Gaming";
 "General" = "Ogólne";
 "GitHub" = "GitHub";
-"Glow" = "Poświata";
 "Go to Album" = "Przejdź do albumu";
 "Go to Artist" = "Przejdź do artysty";
 "Guest Mode" = "Tryb gościa";
@@ -226,7 +230,6 @@
 "Keep the mini player visible above other windows" = "Utrzymuj miniodtwarzacz widoczny nad innymi oknami";
 "Keep the video above standard windows on this Space." = "Utrzymuj wideo nad standardowymi oknami na tym biurku.";
 "Language" = "Język";
-"Language Not Supported" = "Język nie jest obsługiwany";
 "Last checked: %@" = "Ostatnio sprawdzono: %@";
 "Last Used" = "Ostatnio używane";
 "Later" = "Później";
@@ -243,7 +246,6 @@
 "Listening History" = "Historia słuchania";
 "LIVE" = "NA ŻYWO";
 "Live" = "Na żywo";
-"Live (follows video)" = "Na żywo (podąża za filmem)";
 "Live stream" = "Transmisja na żywo";
 "Load More" = "Wczytaj więcej";
 "Loading account" = "Wczytywanie konta";
@@ -397,7 +399,6 @@
 "Remove from Playlist" = "Usuń z playlisty";
 "Remove from Queue" = "Usuń z kolejki";
 "Remove from Sidebar" = "Usuń z paska bocznego";
-"Remove Like" = "Usuń polubienie";
 "Repeat" = "Powtarzaj";
 "Repeat All" = "Powtarzaj wszystko";
 "Repeat Off" = "Powtarzanie wył.";
@@ -432,7 +433,6 @@
 "Shorts" = "Shorts";
 "Shorts from your feed appear here." = "Tutaj pojawią się Shorts z Twojego kanału.";
 "Show a notification when a new track starts playing" = "Pokaż powiadomienie, gdy zacznie się odtwarzać nowy utwór";
-"Show a soft color glow, drawn from the video, behind the player" = "Pokaż za odtwarzaczem delikatną poświatę kolorów pobraną z filmu";
 "Show All" = "Pokaż wszystko";
 "Show All Controls" = "Pokaż wszystkie elementy sterujące";
 "Show Controls on Video" = "Pokaż sterowanie na filmie";
@@ -463,18 +463,17 @@
 "Small Speakers" = "Małe głośniki";
 "Smart" = "Inteligentne";
 "Smart Shuffle" = "Inteligentne losowanie";
-"Soft" = "Delikatny";
 "Software Update" = "Uaktualnienie oprogramowania";
 "Song" = "Utwór";
 "Songs" = "Utwory";
 "songs" = "utworów";
 "Songs you like will appear here" = "Utwory, które lubisz, pojawią się tutaj";
-"Songs you play next will appear here." = "Utwory, które odtworzysz jako następne, pojawią się tutaj.";
 "Spoken Word" = "Słowo mówione";
 "Sports" = "Sport";
 "Start Radio" = "Uruchom radio";
+"Static" = "Statyczne";
+"Static keeps the background still. Animated moves it gently. Live follows video colors during playback." = "Tło „Statyczne” pozostaje nieruchome. „Animowane” porusza się delikatnie. „Na żywo” dopasowuje kolory do odtwarzanego filmu.";
 "Storage" = "Pamięć";
-"Style" = "Styl";
 "Subscribe" = "Subskrybuj";
 "Subscribe %@" = "Subskrybuj %@";
 "Subscribe to podcasts on YouTube Music to see them here." = "Subskrybuj podcasty w YouTube Music, aby zobaczyć je tutaj.";
@@ -493,8 +492,6 @@
 "Tap to retry" = "Kliknij, aby spróbować ponownie";
 "The command bar stays available even if Apple Intelligence is off, with AI enhancing only the richer interpretations and summaries." = "Pasek poleceń pozostaje dostępny nawet wtedy, gdy Apple Intelligence jest wyłączone, a SI ulepsza jedynie bogatsze interpretacje i podsumowania.";
 "The equalizer activates as soon as you press play." = "Korektor aktywuje się zaraz po naciśnięciu Odtwórz.";
-"The equalizer activates as soon as you start playback." = "Korektor aktywuje się, gdy tylko rozpoczniesz odtwarzanie.";
-"The equalizer requires macOS 14.2 or later." = "Korektor wymaga systemu macOS 14.2 lub nowszego.";
 "The system didn't report a valid audio format for Kaset's output. Try disabling the equalizer, starting playback, then enabling it again." = "System nie zgłosił prawidłowego formatu audio dla wyjścia Kaset. Spróbuj wyłączyć korektor, rozpocząć odtwarzanie, a potem włączyć go ponownie.";
 "There aren't any lyrics available for this song." = "Nie ma dostępnego tekstu dla tego utworu.";
 "This list is empty." = "Ta lista jest pusta.";
@@ -508,7 +505,6 @@
 "Try Again" = "Spróbuj ponownie";
 "Try commands like:" = "Wypróbuj polecenia takie jak:";
 "Try searching for something else" = "Spróbuj wyszukać coś innego";
-"Unable to determine availability" = "Nie można określić dostępności";
 "Unable to load artist" = "Nie można wczytać artysty";
 "Unable to load content" = "Nie można wczytać treści";
 "Unable to load playlist" = "Nie można wczytać playlisty";
@@ -744,3 +740,27 @@
 "Installed" = "Zainstalowano";
 "Auto-Advance Shorts" = "Automatycznie przechodź do kolejnych Shorts";
 "Move to the next Short when the current one ends." = "Przejdź do następnego Shorta, gdy bieżący się skończy.";
+"Track Transitions" = "Przejścia między utworami";
+"Gapless" = "Bez przerw";
+"Linear Crossfade" = "Przenikanie liniowe";
+"Smooth Crossfade" = "Płynne przenikanie";
+"Crossfade Duration" = "Czas przenikania";
+"Plays AAC at up to 256 kbps for Premium accounts and up to 128 kbps otherwise. During native playback, Kaset updates your YouTube history only after confirming the selected profile. The equalizer and unsupported tracks use WebKit." = "Odtwarza AAC w jakości do 256 kbps na kontach Premium i do 128 kbps na pozostałych. Podczas odtwarzania natywnego Kaset aktualizuje historię w YouTube dopiero po potwierdzeniu wybranego profilu. Korektor i nieobsługiwane utwory korzystają z WebKit.";
+"Playback Details" = "Szczegóły odtwarzania";
+"Playback engine" = "Silnik odtwarzania";
+"Ready" = "Gotowy";
+"Why WebKit?" = "Dlaczego WebKit?";
+"Playback settings" = "Ustawienia odtwarzania";
+"Playback recovery" = "Przywracanie odtwarzania";
+"Sign-in required" = "Wymagane logowanie";
+"Stream request denied" = "Odrzucono żądanie strumienia";
+"No compatible AAC stream" = "Brak zgodnego strumienia AAC";
+"Stream unavailable" = "Strumień niedostępny";
+"Network error" = "Błąd sieci";
+"Playback stalled" = "Odtwarzanie się zatrzymało";
+"Seek failed" = "Nie udało się zmienić pozycji";
+"Low" = "Niska";
+"Normal" = "Standardowa";
+"High" = "Wysoka";
+
+"Hide Shorts" = "Ukryj Shorts";

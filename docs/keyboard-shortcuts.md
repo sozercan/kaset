@@ -13,6 +13,8 @@ Kaset provides keyboard control for playback and navigation while preserving sta
 | `⌘↓`     | Volume down                         |
 | `⌘S`     | Toggle shuffle (off/on; the player-bar control also cycles to Smart Shuffle) |
 | `⌘R`     | Cycle repeat mode (Off → All → One) |
+| `⌘L`     | Show or hide lyrics (YouTube Music) |
+| `⇧⌘V`    | Show or hide the video window (YouTube Music) |
 | `⇧⌘M`    | Switch to Mini Player               |
 | `Esc`    | Close the full screen Now Playing view |
 
@@ -29,6 +31,7 @@ Playback shortcuts are source-aware where both sources implement an equivalent a
 | `⌘1`     | Go to Home       |
 | `⌘2`     | Go to Explore    |
 | `⌘3`     | Go to Library    |
+| `⌘0`     | Bring the main window forward |
 | `⌘F`     | Go to Search     |
 | `⌘K`     | Open Command Bar |
 | `⇧⌘R`    | Refresh Home suggestions |

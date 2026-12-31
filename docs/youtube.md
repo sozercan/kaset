@@ -2,8 +2,7 @@
 
 Kaset can present two parallel experiences over the same Google login: the
 YouTube Music client (default) and a native client for regular YouTube.
-The source toggle at the bottom of the sidebar — above the profile
-switcher — flips between them. This document covers the YouTube side's
+The source toggle at the bottom of the sidebar flips between them. This document covers the YouTube side's
 architecture; the music side is documented in [architecture.md](architecture.md)
 and [playback.md](playback.md).
 
@@ -198,16 +197,26 @@ unaffected.
 ## Playback
 
 Playback uses a second singleton WebView (`YouTubeWatchWebView`) that
-loads `www.youtube.com/watch?v={id}`. Two user scripts run on every watch
-page:
+loads `www.youtube.com/watch?v={id}` with a per-load document token.
+`YouTubeWatchCoordinator` applies the navigation and bridge policy of
+`YouTubeWatchDocument` (see [ADR-0026](adr/0026-generation-scoped-web-playback-bridge.md)),
+and `YouTubeVideoPlayback` owns the native phase and intent state while
+`YouTubeVideoOptions` owns captions, quality, audio tracks, storyboards and
+account actions. The user scripts are:
 
-1. **Observer script** — posts to the `youtubePlayer` message handler:
+1. **Bootstrap** (document start): reads the token, sets the volume target,
+   installs the audio guard so a muted document never starts audibly, and
+   carries any one-shot resume seek.
+2. **Fullscreen redirect** (document start): page fullscreen requests become a
+   `TOGGLE_FULLSCREEN` message, only with a user gesture.
+3. **Observer** (document end): posts to the `youtubePlayer` message handler:
    - `STATE_UPDATE` (1 Hz + media events): `isPlaying`, `progress`,
-     `duration`, `videoId`, `title`, `isAd`
-   - `VIDEO_ENDED` on natural completion
+     `duration`, `videoId`, bound media identity, `title`, `isAd`, `isLive`
+   - `VIDEO_ENDED` once per playback of a media element
+   - `SEEK_RESULT` after a resume or recovery seek lands or gives up
    It also enforces the Kaset volume target (`window.__kasetTargetVolume`)
    and disables YouTube's autonav toggle so Kaset stays in control.
-2. **Extraction script** — hides all page chrome with an ancestor-chain
+4. **Extraction** (document end): hides all page chrome with an ancestor-chain
    visibility approach (same pattern as the music video mode, see
    [video.md](video.md)): everything is `visibility: hidden` except the
    `.kaset-visible` chain from `#movie_player video` to the root, enforced
@@ -318,6 +327,10 @@ Comments come from the watch page's `comment-item-section` continuation
 `comment/create_comment`, like/dislike toggles via
 `comment/perform_comment_action` (like/unlike/dislike/undislike action
 tokens), expandable reply threads, and author → channel navigation.
+Timestamps in comments and replies (`13:45`, `1:02:03`) are links that seek the
+video natively and scroll back to it. `YouTubeCommentTimestamps` finds them in
+the comment text, skipping clock times such as `5:30pm` and, when the video's
+length is known, times past its end.
 
 When enabled by a validated request profile and an eligible watch response, Ask
 Gemini appears as a sparkles action in the top toolbar. Activating it presents a

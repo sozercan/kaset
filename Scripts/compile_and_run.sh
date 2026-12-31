@@ -35,6 +35,9 @@ cleanup() {
 acquire_lock() {
   while true; do
     if mkdir "${LOCK_DIR}" 2>/dev/null; then
+      trap cleanup EXIT
+      trap 'exit 130' INT
+      trap 'exit 143' TERM
       echo "$$" > "${LOCK_PID_FILE}"
       return 0
     fi
@@ -59,8 +62,6 @@ acquire_lock() {
     rm -rf "${LOCK_DIR}"
   done
 }
-
-trap cleanup EXIT INT TERM
 
 kill_all_kaset() {
   is_running() {
@@ -112,8 +113,7 @@ for arg in "$@"; do
       log "  --release, -r Package a release app bundle"
       exit 0
       ;;
-    *)
-      ;;
+    *) fail "Unknown option: ${arg} (see --help)" ;;
   esac
 done
 
