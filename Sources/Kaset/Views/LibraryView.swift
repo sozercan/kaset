@@ -6,6 +6,7 @@ struct LibraryView: View {
     @State private var networkMonitor = NetworkMonitor.shared
 
     @State private var navigationPath = NavigationPath()
+    @State private var history = NavigationPathHistoryController()
     @State private var selectedFilter: LibraryFilter = .all
 
     private let libraryItemSize: CGFloat = 160
@@ -45,7 +46,7 @@ struct LibraryView: View {
             await self.viewModel.refresh()
         }
         .popsNavigationStackOnSidebarReselect(path: self.$navigationPath, for: .library)
-        .navigationSwipeBack(path: self.$navigationPath)
+        .modifier(NavigationHistoryModifier(path: self.$navigationPath, resetID: nil, historyController: self.history))
     }
 
     @ViewBuilder
@@ -213,7 +214,11 @@ struct LibraryView: View {
         if case let .playlist(playlist) = item, playlist.canDelete {
             Divider()
             Button(role: .destructive) {
-                SongActionsHelper.confirmDeletePlaylist(playlist, client: self.viewModel.client, playerService: self.playerService)
+                SongActionsHelper.confirmDeletePlaylist(
+                    playlist, client: self.viewModel.client, playerService: self.playerService,
+                    onFinish: { self.history.finishDeletion(playlist.id, succeeded: $0, path: self.navigationPath) },
+                    onConfirm: { self.history.beginDeletion(playlist.id) }
+                )
             } label: {
                 Label(String(localized: "Delete Playlist…"), systemImage: "trash")
             }

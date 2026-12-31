@@ -196,6 +196,20 @@ struct NavigationMouseButtonTests {
 
 @MainActor
 struct NavigationPathHistoryTests {
+    @Test("Library deletion blocks Forward while pending and clears it only on success")
+    func retryDeletion() {
+        let controller = NavigationPathHistoryController()
+        let root = NavigationPath()
+        controller.recordExternalChange(from: NavigationPath(["playlist"]), to: root)
+        controller.beginDeletion("playlist")
+        #expect(!controller.canGoForward)
+        controller.finishDeletion("playlist", succeeded: false, path: root)
+        #expect(controller.canGoForward)
+        controller.beginDeletion("playlist")
+        controller.finishDeletion("playlist", succeeded: true, path: root)
+        #expect(!controller.canGoForward)
+    }
+
     @Test("Mouse buttons use the event window's visible stack, independent of the swipe setting")
     func mouseTarget() {
         let monitor = NavigationSwipeMonitor.shared

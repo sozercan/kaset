@@ -102,9 +102,19 @@ struct NavigationForwardHistory<Snapshot: Equatable> {
 @MainActor
 final class NavigationPathHistoryController {
     private var history = NavigationForwardHistory<NavigationPath>()
+    private var pendingDeletions: Set<String> = []
 
     var canGoForward: Bool {
-        self.history.canGoForward
+        self.pendingDeletions.isEmpty && self.history.canGoForward
+    }
+
+    func beginDeletion(_ id: String) {
+        self.pendingDeletions.insert(id)
+    }
+
+    func finishDeletion(_ id: String, succeeded: Bool, path: NavigationPath) {
+        guard self.pendingDeletions.remove(id) != nil else { return }
+        if succeeded { self.history.clear(currentPath: path) }
     }
 
     func syncInitial(_ path: NavigationPath) {
@@ -149,18 +159,15 @@ final class NavigationPathHistoryController {
     private var discardedPath: NavigationPath?
 
     func goForward(path: Binding<NavigationPath>) {
-        guard let nextPath = self.history.popForward() else { return }
+        guard self.canGoForward, let nextPath = self.history.popForward() else { return }
         path.wrappedValue = nextPath
     }
 
     func reset(to path: NavigationPath) {
         self.discardedPath = nil
+        self.pendingDeletions.removeAll()
         self.history.clear(currentPath: path)
     }
-}
-
-extension Notification.Name {
-    static let playlistDeleted = Notification.Name("Kaset.playlistDeleted")
 }
 
 extension EnvironmentValues {
@@ -179,7 +186,13 @@ struct NavigationHistoryModifier: ViewModifier {
 
     @Environment(\.navigationSwipeBackSuspended) private var isSuspended
     @Environment(\.navigationAccount) private var account
-    @State private var historyController = NavigationPathHistoryController()
+    @State private var historyController: NavigationPathHistoryController
+
+    init(path: Binding<NavigationPath>, resetID: AnyHashable?, historyController: NavigationPathHistoryController = NavigationPathHistoryController()) {
+        self._path = path
+        self.resetID = resetID
+        self._historyController = State(initialValue: historyController)
+    }
 
     private var action: NavigationSwipeBackAction {
         let pathBinding = self.$path
@@ -197,9 +210,6 @@ struct NavigationHistoryModifier: ViewModifier {
         let action = self.action
         content
             .environment(\.navigationSwipeBackAction, action)
-            .onReceive(NotificationCenter.default.publisher(for: .playlistDeleted)) { _ in
-                self.historyController.reset(to: self.path)
-            }
             .background {
                 if !self.isSuspended {
                     NavigationSwipeTarget(

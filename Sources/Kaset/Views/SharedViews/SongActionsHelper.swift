@@ -99,6 +99,7 @@ enum SongActionsHelper {
         _ playlist: Playlist,
         client: any YTMusicClientProtocol,
         playerService: PlayerService,
+        onFinish: ((Bool) -> Void)? = nil,
         onConfirm: (() -> Void)? = nil
     ) {
         let owner = playerService.library.accountMutationOwner
@@ -112,10 +113,11 @@ enum SongActionsHelper {
             guard response == .alertFirstButtonReturn, playerService.acceptsAccountMutationOwner(owner) else { return }
             onConfirm?()
             Task {
+                var succeeded = false
+                defer { onFinish?(succeeded) }
                 do {
                     try await LibraryMutationActions.deletePlaylist(playlist, client: client)
-                    guard playerService.acceptsAccountMutationOwner(owner) else { return }
-                    NotificationCenter.default.post(name: .playlistDeleted, object: nil)
+                    succeeded = playerService.acceptsAccountMutationOwner(owner)
                 } catch is CancellationError {
                     return
                 } catch {

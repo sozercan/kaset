@@ -212,7 +212,7 @@ struct PlaylistDetailHeader: View {
             author: self.detail.author,
             canDelete: self.detail.canDelete
         )
-        SongActionsHelper.confirmDeletePlaylist(playlist, client: self.client, playerService: self.playerService) {
+        SongActionsHelper.confirmDeletePlaylist(playlist, client: self.client, playerService: self.playerService, onConfirm: {
             if let onPlaylistDeleted = self.onPlaylistDeleted {
                 onPlaylistDeleted()
             } else if let discard = self.navigation?.discardCurrent, self.navigation?.canGoBack() == true {
@@ -220,6 +220,6 @@ struct PlaylistDetailHeader: View {
             } else {
                 self.dismiss()
             }
-        }
+        })
     }
 }
