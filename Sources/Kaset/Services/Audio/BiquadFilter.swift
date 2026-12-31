@@ -10,7 +10,7 @@ final class BiquadFilter {
         }
 
         init?(band: EQBand, gainDB: Float, sampleRate: Float) {
-            guard sampleRate > 0, band.frequencyHz > 0, band.q > 0 else { return nil }
+            guard sampleRate > 0, band.frequencyHz > 0, band.frequencyHz < sampleRate / 2, band.q > 0 else { return nil }
             let omega = 2 * Double.pi * Double(band.frequencyHz) / Double(sampleRate)
             let (a, cosW, sinW) = (pow(10, Double(gainDB) / 40), cos(omega), sin(omega))
             let raw = switch band.type {
@@ -57,7 +57,7 @@ final class BiquadFilter {
     }
 
     func configure(gainDB: Float, sampleRate: Float) {
-        guard let coefficients = Coefficients(band: self.band, gainDB: gainDB, sampleRate: sampleRate) else { return }
+        let coefficients = Coefficients(band: self.band, gainDB: gainDB, sampleRate: sampleRate) ?? Coefficients()
         self.target.withLock { $0 = coefficients }
     }
 

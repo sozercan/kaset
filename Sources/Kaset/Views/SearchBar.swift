@@ -72,8 +72,8 @@ struct SearchBar: View {
 
     private func submit() {
         HapticService.success()
-        if self.viewModel.suggestions.indices.contains(self.selectedSuggestion) {
-            self.viewModel.selectSuggestion(self.viewModel.suggestions[self.selectedSuggestion])
+        if let suggestion = self.suggestions[safe: self.selectedSuggestion] {
+            self.viewModel.selectSuggestion(suggestion)
         } else {
             self.viewModel.search()
         }
@@ -81,7 +81,7 @@ struct SearchBar: View {
 
     private func moveSelection(by step: Int) -> KeyPress.Result {
         guard self.viewModel.showSuggestions else { return .ignored }
-        self.selectedSuggestion = min(max(self.selectedSuggestion + step, -1), self.viewModel.suggestions.count - 1)
+        self.selectedSuggestion = min(max(self.selectedSuggestion + step, -1), self.suggestions.count - 1)
         return .handled
     }
 
@@ -142,5 +142,6 @@ struct SearchBar: View {
                 .clipShape(.capsule)
         }
         .buttonStyle(.chip)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

@@ -55,8 +55,8 @@ struct FavoriteItem: Identifiable, Codable {
         case let .song(song): song.artistsDisplay
         case let .album(album): album.artistsDisplay
         case let .playlist(playlist): playlist.author?.name ?? playlist.trackCountDisplay
-        case .artist: "Artist"
-        case let .podcastShow(show): show.author ?? "Podcast"
+        case .artist: String(localized: "Artist")
+        case let .podcastShow(show): show.author ?? String(localized: "Podcast")
         }
     }
 
@@ -82,12 +82,19 @@ struct FavoriteItem: Identifiable, Codable {
 
     var typeLabel: String {
         switch self.itemType {
-        case .song: "Song"
-        case .album: "Album"
-        case .playlist: "Playlist"
-        case .artist: "Artist"
-        case .podcastShow: "Podcast"
+        case .song: String(localized: "Song")
+        case .album: String(localized: "Album")
+        case .playlist: String(localized: "Playlist")
+        case .artist: String(localized: "Artist")
+        case .podcastShow: String(localized: "Podcast")
         }
+    }
+}
+
+extension FavoriteItem {
+    var accessibilityDescription: String {
+        let details = [self.subtitle].compactMap(\.self).filter { !$0.isEmpty && $0 != self.typeLabel }
+        return ([self.title, self.typeLabel] + details).joined(separator: ", ")
     }
 }
 

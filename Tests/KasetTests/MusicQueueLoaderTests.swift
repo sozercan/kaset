@@ -58,7 +58,7 @@ struct MusicQueueLoaderTests {
     func mixContinuation() async {
         defer { self.harness.tearDown() }
         self.harness.client.mixQueueResult = RadioQueueResult(songs: PlayerHarness.songs("m1", "m2"), continuationToken: "next")
-        self.harness.client.mixQueueContinuationResult = RadioQueueResult(songs: PlayerHarness.songs("m2", "m3"), continuationToken: nil)
+        self.harness.client.mixQueueContinuationResult = RadioQueueResult(songs: PlayerHarness.songs("m2", "m3", "m3"), continuationToken: nil)
 
         await self.player.playWithMix(playlistId: "RDmix", startVideoId: nil)
         #expect(self.player.queue.count == 2)

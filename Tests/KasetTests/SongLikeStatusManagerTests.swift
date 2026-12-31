@@ -32,7 +32,7 @@ struct SongLikeStatusManagerTests {
         let task = self.manager.enqueueRating(song, status: status)
         #expect(self.manager.status(for: "v1") == status)
         #expect(self.manager.hasPendingRating(for: "v1"))
-        #expect(self.manager.lastLikeEvent?.status == status)
+        #expect(self.manager.lastLikeEventBatch?.events.last?.status == status)
 
         #expect(await task.value == status)
         #expect(!self.manager.hasPendingRating(for: "v1"))

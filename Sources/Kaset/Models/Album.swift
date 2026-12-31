@@ -14,7 +14,7 @@ struct Album: Identifiable, Codable, Hashable {
     }
 
     var hasNavigableId: Bool {
-        !self.id.contains("-") && (self.id.hasPrefix("MPRE") || self.id.hasPrefix("OLAK"))
+        self.id.hasPrefix("MPRE") || self.id.hasPrefix("OLAK")
     }
 }
 

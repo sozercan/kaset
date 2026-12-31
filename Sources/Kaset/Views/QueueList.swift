@@ -1,17 +1,25 @@
 import SwiftUI
 
+extension [QueueEntry] {
+    var indexedQueueIDs: some RandomAccessCollection<(index: Int, id: UUID)> {
+        self.indices.lazy.map { (index: $0, id: self[$0].id) }
+    }
+}
+
 struct QueueList: View {
     let isEditable: Bool
 
     @Environment(PlayerService.self) private var playerService
 
     var body: some View {
-        if self.playerService.queue.isEmpty {
+        let entries = self.playerService.queueEntries
+        if entries.isEmpty {
             self.emptyState
         } else {
+            let currentID = self.playerService.queueEntryIDOwningCurrentPlayback
             List {
-                ForEach(Array(self.playerService.queueEntries.enumerated()), id: \.element.id) { index, entry in
-                    self.row(entry, index: index, isCurrent: index == self.playerService.activePlaybackQueueIndex)
+                ForEach(entries.indexedQueueIDs, id: \.id) { index, id in
+                    self.row(entries[index], index: index, isCurrent: id == currentID)
                 }
                 .onMove(perform: self.moveAction)
             }

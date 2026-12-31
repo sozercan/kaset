@@ -72,8 +72,13 @@ enum Accounts {
     static func status(_ settings: Settings) {
         print("🔐 Authentication Status\n========================\n")
         guard let credentials = settings.credentials else {
-            print("❌ No cookies found\n\nTo enable authenticated API access:\n  1. Run the Kaset app\n  2. Sign in to YouTube Music")
-            return print("  3. The app will save cookies to ~/Library/Application Support/Kaset/\n  4. Run this tool again")
+            print("❌ No cookies found\n\nTo enable authenticated API access:\n  1. Run a debug build of Kaset\n  2. Sign in to YouTube Music")
+            return print("""
+              3. The app will save cookies to one of:
+                 Packaged: ~/Library/Containers/com.sertacozercan.Kaset.debug/Data/Library/Application Support/Kaset/
+                 Unpackaged: ~/Library/Application Support/Kaset/
+              4. Run this tool again
+            """)
         }
         let matching = credentials.matching
         print("✅ Found \(credentials.cookies.count) cookies in app backup\n✅ \(matching.count) cookies match \(settings.target.host) domain\n")

@@ -200,9 +200,7 @@ jobs:
         id: cache-homebrew
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: |
-            /usr/local/Homebrew
-            ~/Library/Caches/Homebrew
+          path: ~/Library/Caches/Homebrew
           key: ${{ runner.os }}-homebrew-create-dmg
 
       - name: Install create-dmg
@@ -464,8 +462,10 @@ jobs:
             end
 
             zap trash: [
+              "~/Library/Application Scripts/com.sertacozercan.Kaset",
               "~/Library/Application Support/Kaset",
               "~/Library/Caches/com.sertacozercan.Kaset",
+              "~/Library/Containers/com.sertacozercan.Kaset",
               "~/Library/Preferences/com.sertacozercan.Kaset.plist",
               "~/Library/Saved Application State/com.sertacozercan.Kaset.savedState",
               "~/Library/WebKit/com.sertacozercan.Kaset",

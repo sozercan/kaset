@@ -26,9 +26,10 @@ enum ParsingHelpers {
     }
 
     static func accessibilityDuration(_ label: String) -> TimeInterval? {
-        let minutes = Self.leadingNumber(in: label, unitPattern: "minutes?") ?? 0
-        let seconds = Self.leadingNumber(in: label, unitPattern: "seconds?") ?? 0
-        return minutes > 0 || seconds > 0 ? TimeInterval(minutes * 60 + seconds) : nil
+        let pattern = /(?:(\d+)\s*hours?[,\s]*)?(?:(\d+)\s*minutes?[,\s]*)?(?:(\d+)\s*seconds?)?\s*$/.ignoresCase()
+        guard let match = label.firstMatch(of: pattern) else { return nil }
+        let total = [match.1, match.2, match.3].reduce(TimeInterval(0)) { $0 * 60 + ($1.flatMap { TimeInterval($0) } ?? 0) }
+        return total > 0 ? total : nil
     }
 
     static func extractSongCount(from text: String) -> Int? {
@@ -68,7 +69,7 @@ enum ParsingHelpers {
     static func isNaturalLanguageDuration(_ text: String) -> Bool {
         let lowercased = text.lowercased()
         let units = ["second", "minute", "hour"]
-        guard units.contains(where: lowercased.contains) else { return false }
+        guard lowercased.contains(where: \.isNumber), units.contains(where: lowercased.contains) else { return false }
         let unitCharacters = Set(units.joined() + "s")
         return lowercased.allSatisfy { $0.isNumber || $0.isWhitespace || $0 == "," || unitCharacters.contains($0) }
     }
@@ -128,13 +129,6 @@ enum ParsingHelpers {
         let words = lowercased.split(whereSeparator: \.isWhitespace)
         guard words.count == 2, Self.engagementUnits.contains(String(words[1])) else { return false }
         return words[0] == "no" || words[0].allSatisfy { "0123456789.,+kmbt".contains($0) }
-    }
-
-    private static func leadingNumber(in text: String, unitPattern: String) -> Int? {
-        guard let range = text.range(of: #"\d+\s*"# + unitPattern, options: [.regularExpression, .caseInsensitive]) else {
-            return nil
-        }
-        return Int(text[range].prefix(while: \.isNumber))
     }
 
     private static let engagementUnits: Set = [

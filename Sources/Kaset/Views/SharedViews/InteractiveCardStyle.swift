@@ -2,10 +2,11 @@ import SwiftUI
 
 struct InteractiveCardStyle: ButtonStyle {
     @State private var isHovering = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.98 : (self.isHovering ? 1.02 : 1))
+            .scaleEffect(self.reduceMotion ? 1 : (configuration.isPressed ? 0.98 : (self.isHovering ? 1.02 : 1)))
             .shadow(
                 color: self.isHovering ? .black.opacity(0.15) : .clear,
                 radius: self.isHovering ? 12 : 0,
@@ -54,10 +55,11 @@ struct InteractiveRowStyle: ButtonStyle {
 
 struct ChipButtonStyle: ButtonStyle {
     @State private var isHovering = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.95 : (self.isHovering ? 1.03 : 1))
+            .scaleEffect(self.reduceMotion ? 1 : (configuration.isPressed ? 0.95 : (self.isHovering ? 1.03 : 1)))
             .animation(AppAnimation.spring, value: configuration.isPressed)
             .animation(AppAnimation.spring, value: self.isHovering)
             .onHover { self.isHovering = $0 }

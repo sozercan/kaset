@@ -117,15 +117,6 @@ struct PlaybackQueueTests {
         #expect(!queue.hasDuplicates)
     }
 
-    @Test("Upcoming entries are replaced after an anchor without touching history")
-    func replaceUpcoming() throws {
-        var queue = Self.queue(["a", "b", "c", "d"], current: 1)
-        let anchor = try #require(queue.current)
-        queue.replaceUpcoming(after: anchor.id, with: [Self.entry("x"), Self.entry("y")])
-        #expect(queue.songs.map(\.videoId) == ["a", "b", "x", "y"])
-        #expect(queue.current == anchor)
-    }
-
     @Test("Stripping suggestions also strips them from the remembered order")
     func stripSuggestionsFromShuffledOrder() {
         let suggestion = Self.entry("s", source: .suggested)

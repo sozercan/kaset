@@ -23,7 +23,7 @@ struct FavoriteItemCard: View {
                 self.isHovering = hovering
             }
         }
-        .accessibilityLabel("\(self.item.title), \(self.item.typeLabel), \(self.item.subtitle ?? "")")
+        .accessibilityLabel(self.item.accessibilityDescription)
         .accessibilityHint(String(localized: "Drag to reorder"))
     }
 
