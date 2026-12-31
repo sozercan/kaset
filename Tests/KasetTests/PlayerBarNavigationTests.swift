@@ -88,6 +88,21 @@ struct PlayerBarNavigationTests {
         Self.spin { presentedAlbum == Self.albumID }
         #expect(presentedAlbum == Self.albumID)
         #expect(store.path.count == 2)
+        requests.request(.album(Self.playlist(id: Self.albumID)))
+        Self.spin { requests.pending == nil }
+        #expect(store.path.count == 2)
+    }
+
+    @Test("A visible album consumes its own link even if metadata differs, but can be reopened after Back")
+    func visibleAlbumLink() {
+        let requests = MusicNavigationRequests()
+        let album = MusicNavigationRequest(destination: .album(Self.playlist(id: Self.albumID, libraryTargetId: Self.albumPlaylistID)))
+        requests.appeared(album)
+        requests.request(.album(Self.playlist(id: Self.albumPlaylistID)))
+        #expect(requests.pending == nil)
+        requests.disappeared(album)
+        requests.request(.album(Self.playlist(id: Self.albumID)))
+        #expect(requests.pending != nil)
     }
 
     @Test("Only album pages report album IDs, including the library alias and the album its tracks name")

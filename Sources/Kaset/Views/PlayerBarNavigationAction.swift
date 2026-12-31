@@ -37,6 +37,28 @@ enum PlayerBarCurrentRoute {
     }
 }
 
+private struct VisibleMusicPage: ViewModifier {
+    let destination: MusicNavigationDestination
+    @Environment(MusicNavigationRequests.self) private var requests: MusicNavigationRequests?
+    @State private var page: MusicNavigationRequest?
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { self.register() }
+            .onChange(of: self.destination) { self.register() }
+            .onDisappear {
+                if let page { self.requests?.disappeared(page) }
+                self.page = nil
+            }
+    }
+
+    private func register() {
+        let page = MusicNavigationRequest(destination: self.destination)
+        self.page = page
+        self.requests?.appeared(page)
+    }
+}
+
 private struct PlayerBarMusicNavigationModifier: ViewModifier {
     @Binding var navigationPath: NavigationPath
     @Environment(MusicNavigationRequests.self) private var musicNavigation: MusicNavigationRequests?
@@ -47,14 +69,28 @@ private struct PlayerBarMusicNavigationModifier: ViewModifier {
             .onChange(of: self.musicNavigation?.pending, initial: true) { _, request in
                 guard let request, self.musicNavigation?.consume(request) == true else { return }
                 switch request.destination {
-                case let .artist(artist): self.navigationPath.append(artist)
-                case let .album(album): self.navigationPath.append(album)
+                case let .artist(artist): self.push(artist)
+                case let .album(album): self.push(album)
                 }
             }
+    }
+
+    private func push(_ destination: some Hashable) {
+        if !self.navigationPath.isEmpty {
+            var next = self.navigationPath
+            next.removeLast()
+            next.append(destination)
+            guard next != self.navigationPath else { return }
+        }
+        self.navigationPath.append(destination)
     }
 }
 
 extension View {
+    func visibleMusicPage(_ destination: MusicNavigationDestination) -> some View {
+        self.modifier(VisibleMusicPage(destination: destination))
+    }
+
     func playerBarMusicNavigation(path: Binding<NavigationPath>) -> some View {
         self.modifier(PlayerBarMusicNavigationModifier(navigationPath: path))
     }

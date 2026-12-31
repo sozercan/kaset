@@ -106,13 +106,20 @@ struct KasetApp: App {
             return
         }
         guard self.settings.appExperience.allows(content) else { return }
+        guard content.revealsMainWindow else {
+            DiagnosticsLogger.app.info("Ignoring URL that is not an album or artist page")
+            return
+        }
         if let destination = MusicNavigationDestination(content) {
+            let player = self.services.player
+            if player.isMiniPlayerVisible, player.miniPlayerMode == .switchFromMainWindow {
+                player.presentation.closeMiniPlayer(restoringMainWindow: false)
+            }
+            self.showMainWindow()
             self.model.open(destination)
-        } else if content.revealsMainWindow {
+        } else {
             self.showMainWindow()
             self.services.play(content)
-        } else {
-            DiagnosticsLogger.app.info("Ignoring URL that is not an album or artist page")
         }
     }
 

@@ -11,7 +11,7 @@ enum URLHandler {
         var revealsMainWindow: Bool {
             switch self {
             case .song, .youtubeVideo: true
-            case .playlist, .album, .artist: false
+            case .playlist, .album, .artist: MusicNavigationDestination(self) != nil
             }
         }
     }

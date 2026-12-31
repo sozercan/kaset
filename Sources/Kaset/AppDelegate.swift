@@ -114,6 +114,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func revealMainWindow(activating: Bool) -> Bool {
         guard let window = self.primaryWindow else { return false }
         MainWindowLayout.configure(window)
+        if activating, window.isMiniaturized { window.deminiaturize(nil) }
         if activating || !window.isVisible {
             window.makeKeyAndOrderFront(nil)
         }

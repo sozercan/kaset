@@ -6,6 +6,10 @@ struct PlaylistDetailScreen: View {
     @Environment(\.usesLegacyMacOS15UI) private var usesLegacyMacOS15UI
 
     var body: some View {
+        self.page.visibleMusicPage(.album(self.playlist))
+    }
+
+    @ViewBuilder private var page: some View {
         if !self.usesLegacyMacOS15UI, #available(macOS 26.0, *) {
             PlaylistDetailView(playlist: self.playlist, viewModel: self.viewModel)
         } else {
@@ -28,7 +32,7 @@ struct NavigationDestinationsModifier: ViewModifier {
                 self.destination(ArtistDetailView(
                     artist: artist,
                     viewModel: ArtistDetailViewModel(artist: artist, client: self.client, libraryViewModel: self.libraryViewModel)
-                ))
+                ).visibleMusicPage(.artist(artist)))
             }
             .navigationDestination(for: TopSongsDestination.self) {
                 self.destination(TopSongsView(viewModel: PagedViewModel(topSongs: $0, client: self.client)))

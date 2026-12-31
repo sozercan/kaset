@@ -65,12 +65,14 @@ struct URLHandlerTests {
         #expect(try URLHandler.parse(#require(URL(string: rawURL))) == nil)
     }
 
-    @Test("Only playback links reveal the main window", arguments: [
+    @Test("Playback and supported page links reveal the main window", arguments: [
         (URLHandler.ParsedContent.song(videoId: "mock-video"), true),
         (.youtubeVideo(videoId: "mock-video"), true),
-        (.album(id: "MPREb_mock"), false),
-        (.artist(id: "UCmock"), false),
-        (.playlist(id: "OLAK5uy_mock"), false),
+        (.album(id: "MPREb_mock"), true),
+        (.artist(id: "UCmock"), true),
+        (.playlist(id: "OLAK5uy_mock"), true),
+        (.playlist(id: "PL_mock"), false),
+        (.artist(id: "not-an-artist"), false),
     ])
     func revealsMainWindow(content: URLHandler.ParsedContent, reveals: Bool) {
         #expect(content.revealsMainWindow == reveals)

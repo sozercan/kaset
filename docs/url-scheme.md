@@ -30,6 +30,8 @@ These routes apply to web links too, including links wrapped in `kaset://open`. 
 
 A playlist link whose ID starts with `OLAK` opens the album page, because YouTube Music shares albums as `https://music.youtube.com/playlist?list=OLAK5uy_…`.
 
+Opening a supported album or artist link brings the main window forward, restoring it if minimized. Opening the same page again does not add another Back step. Reading player or queue information through AppleScript leaves the window alone.
+
 > Other playlist links are parsed but don't open anything yet.
 
 ### Open a Web Link
