@@ -5,10 +5,11 @@ enum PlaylistRows {
     case matches([Int])
 }
 
-struct PlaylistTrackSearch<Rows: View>: View {
+struct PlaylistTrackSearch<Header: View, Rows: View>: View {
     let source: PlaylistTrackFilter.Source
     let model: PlaylistDetailViewModel
-    let close: () -> Void
+    @Binding var isPresented: Bool
+    @ViewBuilder let header: () -> Header
     @ViewBuilder let rows: (PlaylistRows) -> Rows
 
     private struct Request: Equatable {
@@ -22,33 +23,52 @@ struct PlaylistTrackSearch<Rows: View>: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        let request = Request(query: self.query.trimmingCharacters(in: .whitespacesAndNewlines), source: self.source)
+        let text = self.isPresented ? self.query.trimmingCharacters(in: .whitespacesAndNewlines) : ""
+        let request = text.isEmpty ? nil : Request(query: text, source: self.source)
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                self.header()
+                if self.isPresented { self.searchField }
+                if let request { self.results(for: request) } else { self.rows(.all) }
+            }
+            .padding(.vertical, 24)
+            .detailScrollContentInset()
+            .deepColorText()
+        }
+        .onChange(of: self.isPresented) { _, presented in
+            if !presented { self.query = "" }
+        }
+        .task(id: request) {
+            if let request { await self.search(request) } else { self.result = nil }
+        }
+    }
+
+    private var searchField: some View {
         HStack {
             TextField(String(localized: "Find in playlist"), text: self.$query)
                 .textFieldStyle(.roundedBorder)
                 .focused(self.$focused)
-                .onExitCommand(perform: self.close)
+                .onExitCommand { self.isPresented = false }
                 .accessibilityLabel(self.query.isEmpty ? String(localized: "Find in playlist") : String(localized: "Edit search"))
                 .accessibilityIdentifier(AccessibilityID.Playlist.searchField)
-            Button(String(localized: "Cancel"), action: self.close)
+            Button(String(localized: "Cancel")) { self.isPresented = false }
         }
         .padding(.bottom, 12)
-        .task { self.focused = true }
-        if request.query.isEmpty {
-            self.rows(.all)
+        .onAppear { self.focused = true }
+    }
+
+    @ViewBuilder private func results(for request: Request) -> some View {
+        let ready = self.result?.request == request
+        let appending = self.result?.request.query == request.query && (self.result?.request.source.tracks.count ?? 0) < self.source.tracks.count
+        if ready, self.result?.matches.isEmpty == true, !self.model.hasMore, !self.model.paginationInterrupted {
+            ContentUnavailableView.search(text: request.query)
+        }
+        self.rows(.matches(ready || appending ? self.result?.matches ?? [] : []))
+            .disabled(!ready)
+        if ready {
+            self.footer
         } else {
-            let previous = self.result.flatMap { $0.request.query == request.query && self.source.extends($0.request.source) ? $0 : nil }
-            let ready = previous?.request.source.tracks.count == self.source.tracks.count
-            if ready, previous?.matches.isEmpty == true, !self.model.hasMore, !self.model.paginationInterrupted {
-                ContentUnavailableView.search(text: request.query)
-            }
-            self.rows(.matches(previous?.matches ?? []))
-            if ready {
-                self.footer
-            } else {
-                ProgressView().frame(maxWidth: .infinity)
-                    .task(id: request) { await self.search(request) }
-            }
+            ProgressView().frame(maxWidth: .infinity)
         }
     }
 

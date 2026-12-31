@@ -134,26 +134,17 @@ struct PlaylistDetailView: View {
     }
 
     private func contentView(_ detail: PlaylistDetail) -> some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
+        PlaylistTrackSearch(
+            source: PlaylistTrackFilter.Source(tracks: detail.tracks, fallbackArtist: detail.author?.name, fallbackAlbum: detail.isAlbum ? detail.title : nil),
+            model: self.viewModel, isPresented: self.$showsSearch,
+            header: {
                 self.header(detail) { index in
                     self.playAndLoadFullPlaylist(detail.tracks, startingAt: index, detail: detail)
                 }
                 .padding(.bottom, 28)
-                if self.showsSearch {
-                    PlaylistTrackSearch(
-                        source: PlaylistTrackFilter.Source(tracks: detail.tracks, fallbackArtist: detail.author?.name, fallbackAlbum: detail.isAlbum ? detail.title : nil),
-                        model: self.viewModel, close: { self.showsSearch = false },
-                        rows: { self.trackRows(detail, rows: $0) }
-                    )
-                } else {
-                    self.trackRows(detail, rows: .all)
-                }
-            }
-            .padding(.vertical, 24)
-            .detailScrollContentInset()
-            .deepColorText()
-        }
+            },
+            rows: { self.trackRows(detail, rows: $0) }
+        )
         .topFade(style: .contentMask)
         .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
     }
