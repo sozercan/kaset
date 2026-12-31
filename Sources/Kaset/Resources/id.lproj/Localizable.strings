@@ -762,3 +762,5 @@
 "Low" = "Rendah";
 "Normal" = "Normal";
 "High" = "Tinggi";
+"User Token" = "Token Pengguna";
+"Get Token…" = "Dapatkan Token…";

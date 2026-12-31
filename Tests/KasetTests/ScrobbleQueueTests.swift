@@ -59,6 +59,64 @@ struct ScrobbleQueueTests {
         #expect(queue.pendingTracks.map(\.title) == ["50"])
     }
 
+    @Test("Keeps a track until every service has it, without sending it twice")
+    func flushToSeveralServices() async {
+        defer { try? FileManager.default.removeItem(at: self.directory) }
+        let working = MockScrobbleService(serviceName: "Working")
+        let failing = MockScrobbleService(serviceName: "Failing")
+        failing.scrobbleError = ScrobbleError.serviceUnavailable
+        let queue = ScrobbleQueue(directory: self.directory)
+        queue.enqueue(ScrobbleTrack(title: "Song", artist: "Artist"))
+        await queue.flush(to: [working, failing])
+        #expect(queue.count == 1)
+
+        failing.scrobbleError = nil
+        let reloaded = ScrobbleQueue(directory: self.directory)
+        await reloaded.flush(to: [working, failing])
+        #expect(working.scrobbledBatches.count == 1)
+        #expect(failing.scrobbledBatches.count == 2)
+        #expect(reloaded.isEmpty)
+    }
+
+    @Test("Stops waiting for a service that was turned off")
+    func flushAfterServiceRemoved() async {
+        defer { try? FileManager.default.removeItem(at: self.directory) }
+        let working = MockScrobbleService(serviceName: "Working")
+        let failing = MockScrobbleService(serviceName: "Failing")
+        failing.scrobbleError = ScrobbleError.serviceUnavailable
+        let queue = ScrobbleQueue(directory: self.directory)
+        queue.enqueue(ScrobbleTrack(title: "Song", artist: "Artist"))
+        await queue.flush(to: [working, failing])
+        await queue.flush(to: [])
+        #expect(queue.count == 1)
+        await queue.flush(to: [working])
+        #expect(working.scrobbledBatches.count == 1)
+        #expect(queue.isEmpty)
+    }
+
+    @Test("Drops tracks a service permanently rejects")
+    func permanentRejection() async {
+        defer { try? FileManager.default.removeItem(at: self.directory) }
+        let service = MockScrobbleService()
+        service.rejectedTitles = ["Rejected"]
+        service.rejectsPermanently = true
+        let queue = ScrobbleQueue(directory: self.directory)
+        queue.enqueue(ScrobbleTrack(title: "Rejected", artist: "Artist"))
+        await queue.flush(to: [service])
+        #expect(queue.isEmpty)
+    }
+
+    @Test("Loads queues saved before delivery was tracked per service")
+    func legacyFile() throws {
+        defer { try? FileManager.default.removeItem(at: self.directory) }
+        try FileManager.default.createDirectory(at: self.directory, withIntermediateDirectories: true)
+        let track = ScrobbleTrack(title: "Song", artist: "Artist", timestamp: Date(timeIntervalSince1970: 1_700_000_000))
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .secondsSince1970
+        try encoder.encode([track]).write(to: self.directory.appending(path: "scrobble-queue.json"))
+        #expect(ScrobbleQueue(directory: self.directory).pendingTracks == [track])
+    }
+
     @Test("Builds scrobble tracks from songs")
     func trackFromSong() {
         let song = TestFixtures.makeSong(id: "v", title: "Song", artistName: "Artist", duration: 200)

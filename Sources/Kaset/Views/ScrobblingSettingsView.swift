@@ -22,6 +22,7 @@ struct ScrobbleServiceRow: View {
     let service: any ScrobbleServiceProtocol
     @State private var settings = SettingsManager.shared
     @State private var isAuthenticating = false
+    @State private var token = ""
 
     var body: some View {
         Section(self.service.serviceName) {
@@ -38,6 +39,29 @@ struct ScrobbleServiceRow: View {
                 self.connectionButton
             }
             .padding(.vertical, 4)
+            if let service = self.service as? any TokenScrobbleServiceProtocol, self.needsConnection {
+                self.tokenField(for: service)
+            }
+        }
+    }
+
+    private var needsConnection: Bool {
+        switch self.service.authState {
+        case .disconnected, .error: true
+        case .authenticating, .connected: false
+        }
+    }
+
+    private var hasToken: Bool {
+        !self.token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private func tokenField(for service: any TokenScrobbleServiceProtocol) -> some View {
+        HStack {
+            SecureField(String(localized: "User Token"), text: self.$token)
+                .onSubmit { Task { await self.connect(service) } }
+            Button(String(localized: "Connect")) { Task { await self.connect(service) } }
+                .disabled(!self.hasToken)
         }
     }
 
@@ -54,7 +78,10 @@ struct ScrobbleServiceRow: View {
     private var connectionButton: some View {
         switch self.service.authState {
         case .disconnected, .error:
-            Button(String(localized: "Connect")) { Task { await self.authenticate() } }.disabled(self.isAuthenticating)
+            Button(self.service is any TokenScrobbleServiceProtocol ? String(localized: "Get Token…") : String(localized: "Connect")) {
+                Task { await self.authenticate() }
+            }
+            .disabled(self.isAuthenticating)
         case .authenticating:
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
@@ -62,6 +89,16 @@ struct ScrobbleServiceRow: View {
             }
         case .connected:
             Button(String(localized: "Disconnect")) { Task { await self.service.disconnect() } }
+        }
+    }
+
+    private func connect(_ service: any TokenScrobbleServiceProtocol) async {
+        guard self.hasToken else { return }
+        do {
+            try await service.connect(token: self.token)
+            self.token = ""
+        } catch {
+            DiagnosticsLogger.scrobbling.error("Auth failed for \(service.serviceName): \(error.localizedDescription)")
         }
     }
 

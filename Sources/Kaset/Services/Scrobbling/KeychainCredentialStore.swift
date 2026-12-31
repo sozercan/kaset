@@ -6,6 +6,8 @@ final class KeychainCredentialStore {
     enum Key: String {
         case lastFMSessionKey
         case lastFMUsername
+        case listenBrainzToken
+        case listenBrainzUsername
     }
 
     struct SaveError: Error, LocalizedError {

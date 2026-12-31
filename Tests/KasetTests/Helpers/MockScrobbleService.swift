@@ -3,13 +3,18 @@ import Foundation
 
 @MainActor
 final class MockScrobbleService: ScrobbleServiceProtocol {
-    let serviceName = "Mock"
+    let serviceName: String
     var authState: ScrobbleAuthState = .connected(username: "mockuser")
     var scrobbleError: Error?
     var rejectedTitles: Set<String> = []
+    var rejectsPermanently = false
     private(set) var restoreSessionCalled = false
     private(set) var nowPlayingTracks: [ScrobbleTrack] = []
     private(set) var scrobbledBatches: [[ScrobbleTrack]] = []
+
+    init(serviceName: String = "Mock") {
+        self.serviceName = serviceName
+    }
 
     func authenticate() async throws {
         self.authState = .connected(username: "mockuser")
@@ -32,6 +37,9 @@ final class MockScrobbleService: ScrobbleServiceProtocol {
         if let scrobbleError {
             throw scrobbleError
         }
-        return tracks.map { ScrobbleResult(track: $0, accepted: !self.rejectedTitles.contains($0.title)) }
+        return tracks.map { track in
+            let accepted = !self.rejectedTitles.contains(track.title)
+            return ScrobbleResult(track: track, accepted: accepted, isPermanent: !accepted && self.rejectsPermanently)
+        }
     }
 }

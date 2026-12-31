@@ -762,3 +762,5 @@
 "Low" = "낮음";
 "Normal" = "보통";
 "High" = "높음";
+"User Token" = "사용자 토큰";
+"Get Token…" = "토큰 받기…";
