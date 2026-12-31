@@ -106,13 +106,21 @@ final class ListenBrainzService: TokenScrobbleServiceProtocol {
         }
     }
 
+    private struct Refusal: LocalizedError {
+        let message: String
+
+        var errorDescription: String? {
+            self.message
+        }
+    }
+
     private func submit(_ listens: [JSON], type: String, token: String) async throws {
         do {
             _ = try await self.send("submit-listens", token: token, body: ["listen_type": .string(type), "payload": .array(listens)])
-        } catch ScrobbleError.sessionExpired {
+        } catch let refusal as Refusal {
             if self.token == token {
                 self.token = nil
-                self.authState = .error(ScrobbleError.sessionExpired.localizedDescription)
+                self.authState = .error(refusal.message)
             }
             throw ScrobbleError.sessionExpired
         }
@@ -139,7 +147,7 @@ final class ListenBrainzService: TokenScrobbleServiceProtocol {
         switch status {
         case 200 ..< 300: return try JSON(data: data)
         case 400: throw Rejection(message: (try? JSON(data: data))?["error"].string ?? "Bad request")
-        case 401: throw ScrobbleError.sessionExpired
+        case 401: throw Refusal(message: (try? JSON(data: data))?["error"].string ?? ScrobbleError.sessionExpired.localizedDescription)
         case 429: throw ScrobbleError.rateLimited
         case 500...: throw ScrobbleError.serviceUnavailable
         default: throw ScrobbleError.invalidResponse("ListenBrainz error \(status)")

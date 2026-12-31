@@ -170,10 +170,10 @@ struct ListenBrainzServiceTests {
 
     @Test("Asks for a new token when ListenBrainz refuses the stored one")
     func expiredToken() async throws {
-        try await self.withService { _, _ in (401, "{}") } run: { service in
+        try await self.withService { _, _ in (401, #"{"code":401,"error":"Invalid authorization token."}"#) } run: { service in
             let track = ScrobbleTrack(title: "Song", artist: "Artist")
             await #expect(throws: ScrobbleError.sessionExpired) { try await service.scrobble([track]) }
-            #expect(service.authState == .error(ScrobbleError.sessionExpired.localizedDescription))
+            #expect(service.authState == .error("Invalid authorization token."))
         }
     }
 

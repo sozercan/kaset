@@ -47,7 +47,7 @@ Requests are spaced at least one second apart and wait out the server's rate-lim
 
 ### Delivery to Several Services
 
-The queue records which services have settled each scrobble (accepted it or permanently rejected it) and removes the scrobble once every enabled service has settled it, except those the user disconnected. A service whose token was refused shows an error in Settings, and its scrobbles wait for a new token. An outage at one service therefore neither loses its scrobbles nor sends duplicates to the others. Queue files written before this was tracked still load.
+The queue records the services that were turned on and connected (or waiting to reconnect) when each scrobble was made, and drops a service from that list once it accepts or permanently rejects the scrobble. An outage at one service therefore neither loses its scrobbles nor sends duplicates to the others, and turning on a new service never sends it older listens. Queue files written before this was tracked load as Last.fm scrobbles. A service whose token was refused shows the error in Settings, and its scrobbles wait for reconnection. Destinations are services, not accounts, so scrobbles still pending when the user switches accounts go to the new account.
 
 ### Scrobble Threshold
 

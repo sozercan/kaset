@@ -11,7 +11,7 @@ struct ScrobbleQueueTests {
     func persistence() {
         defer { try? FileManager.default.removeItem(at: self.directory) }
         let track = ScrobbleTrack(title: "Song", artist: "Artist", album: "Album", duration: 200, timestamp: Date(timeIntervalSince1970: 1_700_000_000), videoId: "v")
-        ScrobbleQueue(directory: self.directory).enqueue(track)
+        ScrobbleQueue(directory: self.directory).enqueue(track, for: ["Mock"])
         #expect(ScrobbleQueue(directory: self.directory).pendingTracks == [track])
         #expect(ScrobbleQueue(directory: self.directory).pendingTracks.first?.timestamp == track.timestamp)
     }
@@ -29,9 +29,9 @@ struct ScrobbleQueueTests {
         defer { try? FileManager.default.removeItem(at: self.directory) }
         let queue = ScrobbleQueue(directory: self.directory)
         for title in ["Accepted", "Rejected"] {
-            queue.enqueue(ScrobbleTrack(title: title, artist: "Artist"))
+            queue.enqueue(ScrobbleTrack(title: title, artist: "Artist"), for: ["Mock"])
         }
-        queue.enqueue(ScrobbleTrack(title: "Expired", artist: "Artist", timestamp: Date().addingTimeInterval(-ScrobbleQueue.maxAge - 60)))
+        queue.enqueue(ScrobbleTrack(title: "Expired", artist: "Artist", timestamp: Date().addingTimeInterval(-ScrobbleQueue.maxAge - 60)), for: ["Mock"])
         let service = MockScrobbleService()
         service.rejectedTitles = ["Rejected"]
         await queue.flush(to: [service])
@@ -45,7 +45,7 @@ struct ScrobbleQueueTests {
         defer { try? FileManager.default.removeItem(at: self.directory) }
         let queue = ScrobbleQueue(directory: self.directory)
         for index in 0 ..< ScrobbleQueue.batchSize + 1 {
-            queue.enqueue(ScrobbleTrack(title: "\(index)", artist: "Artist"))
+            queue.enqueue(ScrobbleTrack(title: "\(index)", artist: "Artist"), for: ["Mock"])
         }
         let service = MockScrobbleService()
         for error in [ScrobbleError.serviceUnavailable, CancellationError()] as [Error] {
@@ -66,7 +66,7 @@ struct ScrobbleQueueTests {
         let failing = MockScrobbleService(serviceName: "Failing")
         failing.scrobbleError = ScrobbleError.serviceUnavailable
         let queue = ScrobbleQueue(directory: self.directory)
-        queue.enqueue(ScrobbleTrack(title: "Song", artist: "Artist"))
+        queue.enqueue(ScrobbleTrack(title: "Song", artist: "Artist"), for: ["Working", "Failing"])
         await queue.flush(to: [working, failing])
         #expect(queue.count == 1)
 
@@ -78,34 +78,19 @@ struct ScrobbleQueueTests {
         #expect(reloaded.isEmpty)
     }
 
-    @Test("Stops waiting for a service that was turned off")
-    func flushAfterServiceRemoved() async {
+    @Test("Sends a track only to the services it was queued for")
+    func queuedDestinations() async {
         defer { try? FileManager.default.removeItem(at: self.directory) }
-        let working = MockScrobbleService(serviceName: "Working")
-        let failing = MockScrobbleService(serviceName: "Failing")
-        failing.scrobbleError = ScrobbleError.serviceUnavailable
+        let original = MockScrobbleService(serviceName: "Original")
+        let added = MockScrobbleService(serviceName: "Added")
         let queue = ScrobbleQueue(directory: self.directory)
-        queue.enqueue(ScrobbleTrack(title: "Song", artist: "Artist"))
-        await queue.flush(to: [working, failing])
-        await queue.flush(to: [])
+        queue.enqueue(ScrobbleTrack(title: "Song", artist: "Artist"), for: ["Original"])
+        await queue.flush(to: [added])
+        #expect(added.scrobbledBatches.isEmpty)
         #expect(queue.count == 1)
-        await queue.flush(to: [working])
-        #expect(working.scrobbledBatches.count == 1)
-        #expect(queue.isEmpty)
-    }
-
-    @Test("Keeps tracks for a service that needs reconnecting")
-    func waitingService() async {
-        defer { try? FileManager.default.removeItem(at: self.directory) }
-        let working = MockScrobbleService(serviceName: "Working")
-        let expired = MockScrobbleService(serviceName: "Expired")
-        let queue = ScrobbleQueue(directory: self.directory)
-        queue.enqueue(ScrobbleTrack(title: "Song", artist: "Artist"))
-        await queue.flush(to: [working]) { ["Working", "Expired"] }
-        #expect(queue.count == 1)
-        await queue.flush(to: [working, expired])
-        #expect(working.scrobbledBatches.count == 1)
-        #expect(expired.scrobbledBatches.count == 1)
+        await queue.flush(to: [original, added])
+        #expect(original.scrobbledBatches.count == 1)
+        #expect(added.scrobbledBatches.isEmpty)
         #expect(queue.isEmpty)
     }
 
@@ -116,20 +101,26 @@ struct ScrobbleQueueTests {
         service.rejectedTitles = ["Rejected"]
         service.rejectsPermanently = true
         let queue = ScrobbleQueue(directory: self.directory)
-        queue.enqueue(ScrobbleTrack(title: "Rejected", artist: "Artist"))
+        queue.enqueue(ScrobbleTrack(title: "Rejected", artist: "Artist"), for: ["Mock"])
         await queue.flush(to: [service])
         #expect(queue.isEmpty)
     }
 
     @Test("Loads queues saved before delivery was tracked per service")
-    func legacyFile() throws {
+    func legacyFile() async throws {
         defer { try? FileManager.default.removeItem(at: self.directory) }
         try FileManager.default.createDirectory(at: self.directory, withIntermediateDirectories: true)
-        let track = ScrobbleTrack(title: "Song", artist: "Artist", timestamp: Date(timeIntervalSince1970: 1_700_000_000))
+        let track = ScrobbleTrack(title: "Song", artist: "Artist", timestamp: Date(timeIntervalSince1970: Date().timeIntervalSince1970.rounded(.down)))
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .secondsSince1970
         try encoder.encode([track]).write(to: self.directory.appending(path: "scrobble-queue.json"))
-        #expect(ScrobbleQueue(directory: self.directory).pendingTracks == [track])
+        let queue = ScrobbleQueue(directory: self.directory)
+        #expect(queue.pendingTracks == [track])
+        let lastFM = MockScrobbleService(serviceName: "Last.fm")
+        let listenBrainz = MockScrobbleService(serviceName: "ListenBrainz")
+        await queue.flush(to: [lastFM, listenBrainz])
+        #expect(lastFM.scrobbledBatches == [[track]])
+        #expect(listenBrainz.scrobbledBatches.isEmpty)
     }
 
     @Test("Builds scrobble tracks from songs")

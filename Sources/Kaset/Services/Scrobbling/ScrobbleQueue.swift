@@ -7,26 +7,27 @@ final class ScrobbleQueue {
 
     private struct Entry: Codable {
         private enum CodingKeys: String, CodingKey {
-            case settledServices
+            case pendingServices
         }
 
         let track: ScrobbleTrack
-        var settledServices: Set<String> = []
+        var pendingServices: Set<String>
 
-        init(track: ScrobbleTrack) {
+        init(track: ScrobbleTrack, pendingServices: Set<String>) {
             self.track = track
+            self.pendingServices = pendingServices
         }
 
         init(from decoder: any Decoder) throws {
             self.track = try ScrobbleTrack(from: decoder)
             let container = try decoder.container(keyedBy: CodingKeys.self)
-            self.settledServices = try container.decodeIfPresent(Set<String>.self, forKey: .settledServices) ?? []
+            self.pendingServices = try container.decodeIfPresent(Set<String>.self, forKey: .pendingServices) ?? ["Last.fm"]
         }
 
         func encode(to encoder: any Encoder) throws {
             try self.track.encode(to: encoder)
             var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(self.settledServices, forKey: .settledServices)
+            try container.encode(self.pendingServices, forKey: .pendingServices)
         }
     }
 
@@ -55,17 +56,18 @@ final class ScrobbleQueue {
         self.entries = (try? decoder.decode([Entry].self, from: data)) ?? []
     }
 
-    func enqueue(_ track: ScrobbleTrack) {
-        self.entries.append(Entry(track: track))
+    func enqueue(_ track: ScrobbleTrack, for services: Set<String>) {
+        guard !services.isEmpty else { return }
+        self.entries.append(Entry(track: track, pendingServices: services))
         self.save()
     }
 
-    func flush(to services: [any ScrobbleServiceProtocol], keepingFor waiting: () -> Set<String> = { [] }) async {
+    func flush(to services: [any ScrobbleServiceProtocol]) async {
         let cutoff = Date().addingTimeInterval(-Self.maxAge)
         self.remove { $0.track.timestamp < cutoff }
         for service in services {
             let name = service.serviceName
-            let batch = Array(self.entries.lazy.filter { !$0.settledServices.contains(name) }.map(\.track).prefix(Self.batchSize))
+            let batch = Array(self.entries.lazy.filter { $0.pendingServices.contains(name) }.map(\.track).prefix(Self.batchSize))
             guard !batch.isEmpty else { continue }
             do {
                 let results = try await service.scrobble(batch)
@@ -79,17 +81,15 @@ final class ScrobbleQueue {
                 self.logger.error("\(name) flush failed: \(error.localizedDescription)")
             }
         }
-        guard !services.isEmpty else { return }
-        let names = waiting().union(services.map(\.serviceName))
-        self.remove { names.isSubset(of: $0.settledServices) }
     }
 
     private func settle(_ results: [ScrobbleResult], for serviceName: String) {
         let settled = Set(results.filter { $0.accepted || $0.isPermanent }.map(\.track.id))
         guard !settled.isEmpty else { return }
         for index in self.entries.indices where settled.contains(self.entries[index].track.id) {
-            self.entries[index].settledServices.insert(serviceName)
+            self.entries[index].pendingServices.remove(serviceName)
         }
+        self.entries.removeAll(where: \.pendingServices.isEmpty)
         self.save()
     }
 

@@ -90,7 +90,7 @@ final class ScrobblingCoordinator {
         }
         for finalization in self.finalizations.values {
             finalization.task.cancel()
-            finalization.fallback.forEach(self.queue.enqueue)
+            finalization.fallback.forEach { self.queue.enqueue($0, for: Set(self.recordingServices.map(\.serviceName))) }
         }
         self.finalizations.removeAll()
     }
@@ -199,7 +199,7 @@ final class ScrobblingCoordinator {
         guard !fresh.isEmpty else { return }
         for (key, track) in fresh.sorted(by: { $0.value.timestamp < $1.value.timestamp }) {
             play.enqueued.insert(key)
-            self.queue.enqueue(track)
+            self.queue.enqueue(track, for: Set(self.recordingServices.map(\.serviceName)))
         }
         self.scheduleFlush()
     }
@@ -269,7 +269,7 @@ final class ScrobblingCoordinator {
         self.flushTask = Task { [weak self] in
             try? await Task.sleep(for: delay)
             guard !Task.isCancelled, let self else { return }
-            await self.queue.flush(to: self.eligibleServices) { Set(self.recordingServices.map(\.serviceName)) }
+            await self.queue.flush(to: self.eligibleServices)
             guard !Task.isCancelled else { return }
             self.flushTask = nil
             self.scheduleFlush()
