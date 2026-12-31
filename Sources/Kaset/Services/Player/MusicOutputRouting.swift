@@ -40,9 +40,9 @@ extension PlayerService {
         return eligible ? airPlay : nil
     }
 
-    func beginVolumeAdjustment() {
+    func beginVolumeAdjustment(restoring level: Double? = nil) {
         if self.airPlayVolumeControl?.volume == nil, self.localVolume > 0 {
-            self.volumeBeforeMute = self.localVolume
+            self.volumeBeforeMute = level ?? self.localVolume
         }
     }
 

@@ -23,6 +23,11 @@ struct PlayerBarVolumeOverlayLayoutTests {
         #expect(player.volume == 0)
         player.toggleMute()
         #expect(player.volume == 0.42)
+        player.scrollVolume(by: -0.4)
+        player.scrollVolume(by: -0.02)
+        #expect(player.volume == 0)
+        player.toggleMute()
+        #expect(player.volume == 0.42)
     }
 
     private typealias Metrics = PlayerBarVolumeOverlayMetrics

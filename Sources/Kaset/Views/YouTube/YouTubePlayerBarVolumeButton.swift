@@ -100,7 +100,7 @@ struct YouTubePlayerBarVolumeButton: View {
 
     private func scroll(_ delta: Double) {
         guard !self.isAdjustingVolume else { return }
-        self.youtubePlayer.volume = VolumeScroll.adjusted(self.youtubePlayer.volume, by: delta)
+        self.youtubePlayer.scrollVolume(by: delta)
     }
 
     private func toggleOverlay() {

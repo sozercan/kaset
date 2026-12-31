@@ -31,6 +31,16 @@ struct MusicScriptTests {
         }
     }
 
+    @Test("Volume changes at the mute boundary override rounding tolerance")
+    func muteBoundary() throws {
+        let context = try MusicScriptTestContext.make()
+        context.evaluateScript("video.volume = 0.01;")
+        context.evaluateScript(MusicPageScript.setVolume(0))
+        #expect(context.evaluateScript("video.volume").toDouble() == 0)
+        context.evaluateScript(MusicPageScript.setVolume(0.01))
+        #expect(context.evaluateScript("video.volume").toDouble() == 0.01)
+    }
+
     @Test("State updates carry the load token and the page's current track")
     func stateUpdateCarriesToken() throws {
         let context = try MusicScriptTestContext.make()

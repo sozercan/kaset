@@ -5,6 +5,7 @@ struct PlayerBarVolumeButton: View {
     @Environment(PlayerService.self) private var playerService
     @Environment(\.colorScheme) private var colorScheme
     @State private var isPresented = false
+    @State private var wheel = VolumeScroll()
 
     var body: some View {
         let volume = self.playerService.volume
@@ -33,10 +34,10 @@ struct PlayerBarVolumeButton: View {
 
     private func scroll(_ delta: Double) {
         let current = self.playerService.volume
-        let next = VolumeScroll.adjusted(current, by: delta)
-        guard next != current else { return }
-        if next == 0 { self.playerService.beginVolumeAdjustment() }
-        self.playerService.setVolumeImmediately(next)
+        let change = self.wheel.adjustment(from: current, delta: delta)
+        guard change.level != current else { return }
+        if change.level == 0 { self.playerService.beginVolumeAdjustment(restoring: change.restore) }
+        self.playerService.setVolumeImmediately(change.level)
     }
 
     private var overlay: some View {

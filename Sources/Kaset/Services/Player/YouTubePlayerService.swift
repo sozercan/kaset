@@ -38,11 +38,8 @@ final class YouTubePlayerService {
     let playback: YouTubeVideoPlayback
     let options: YouTubeVideoOptions
 
-    private var volumeBeforeMute = 1.0
-
-    func toggleMute() {
-        self.volume = self.volume == 0 ? self.volumeBeforeMute : 0
-    }
+    @ObservationIgnored var volumeBeforeMute = 1.0
+    @ObservationIgnored var volumeWheel = VolumeScroll()
 
     var volume: Double = 1 {
         didSet {
