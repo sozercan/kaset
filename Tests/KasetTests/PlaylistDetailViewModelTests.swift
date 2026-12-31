@@ -93,6 +93,21 @@ struct PlaylistDetailViewModelTests {
         #expect(self.client.getPlaylistContinuationCallCount == 2)
     }
 
+    @Test("Search loads later matches in bounded batches and can continue on demand")
+    func searchPages() async throws {
+        let pages = ["b", "c", "target", "e", "f"].map { [self.song($0)] }
+        let model = self.viewModel(tracks: [self.song("a")], pages: pages)
+        await model.load()
+        await model.loadSearchPages()
+        #expect(self.client.getPlaylistContinuationCallCount == 3)
+        #expect(model.hasMore)
+        let tracks = try #require(model.playlistDetail?.tracks)
+        #expect(try await PlaylistTrackFilter().matches(.init(tracks: tracks), query: "target") == [3])
+        await model.loadSearchPages()
+        #expect(self.client.getPlaylistContinuationCallCount == 5)
+        #expect(!model.hasMore)
+    }
+
     @Test("A repeated continuation cursor stops pagination")
     func repeatedCursor() async {
         let viewModel = self.viewModel(tracks: [self.song("a")], pages: [[self.song("b")]])

@@ -13,6 +13,7 @@ struct PlaylistDetailView: View {
     @State private var viewModel: PlaylistDetailViewModel
     @State private var showRefineSheet = false
     @State private var showsSearch = false
+    @State private var searchQuery = ""
     @Environment(PlayerService.self) private var playerService
     @Environment(AuthService.self) private var authService
     @Environment(\.libraryViewModel) private var libraryViewModel: LibraryViewModel?
@@ -136,7 +137,7 @@ struct PlaylistDetailView: View {
     private func contentView(_ detail: PlaylistDetail) -> some View {
         PlaylistTrackSearch(
             source: PlaylistTrackFilter.Source(tracks: detail.tracks, fallbackArtist: detail.author?.name, fallbackAlbum: detail.isAlbum ? detail.title : nil),
-            model: self.viewModel, isPresented: self.$showsSearch,
+            model: self.viewModel, isPresented: self.$showsSearch, query: self.$searchQuery,
             header: {
                 self.header(detail) { index in
                     self.playAndLoadFullPlaylist(detail.tracks, startingAt: index, detail: detail)

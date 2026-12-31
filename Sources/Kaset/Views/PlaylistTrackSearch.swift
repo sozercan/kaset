@@ -9,6 +9,7 @@ struct PlaylistTrackSearch<Header: View, Rows: View>: View {
     let source: PlaylistTrackFilter.Source
     let model: PlaylistDetailViewModel
     @Binding var isPresented: Bool
+    @Binding var query: String
     @ViewBuilder let header: () -> Header
     @ViewBuilder let rows: (PlaylistRows) -> Rows
 
@@ -18,7 +19,6 @@ struct PlaylistTrackSearch<Header: View, Rows: View>: View {
     }
 
     @State private var filter = PlaylistTrackFilter()
-    @State private var query = ""
     @State private var result: (request: Request, matches: [Int])?
     @FocusState private var focused: Bool
 
@@ -40,6 +40,12 @@ struct PlaylistTrackSearch<Header: View, Rows: View>: View {
         }
         .task(id: request) {
             if let request { await self.search(request) } else { self.result = nil }
+        }
+        .task(id: text) {
+            guard !text.isEmpty, self.model.hasMore else { return }
+            try? await Task.sleep(for: .milliseconds(350))
+            guard !Task.isCancelled else { return }
+            await self.model.loadSearchPages()
         }
     }
 
@@ -91,7 +97,7 @@ struct PlaylistTrackSearch<Header: View, Rows: View>: View {
                 Text("Not all tracks loaded. Results may be incomplete.")
                     .foregroundStyle(.secondary)
                 if self.model.hasMore {
-                    Button(String(localized: "Load More")) { Task { await self.model.loadMore() } }
+                    Button(String(localized: "Load More")) { Task { await self.model.loadSearchPages() } }
                         .disabled(self.model.loadingState == .loadingMore)
                 }
             }

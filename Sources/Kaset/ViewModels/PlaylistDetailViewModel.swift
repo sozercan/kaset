@@ -102,6 +102,16 @@ final class PlaylistDetailViewModel {
         }
     }
 
+    func loadSearchPages() async {
+        guard self.pageTask == nil, self.fullLoadTask == nil else { return }
+        let load = self.loadTask
+        for _ in 0 ..< 3 {
+            guard !Task.isCancelled, self.loadTask == load, let token = self.continuationToken else { return }
+            await self.loadMore()
+            guard self.continuationToken != token else { return }
+        }
+    }
+
     func loadAllRemaining() async {
         await self.ensureLoaded()
         let task = self.fullLoadTask ?? Task {
