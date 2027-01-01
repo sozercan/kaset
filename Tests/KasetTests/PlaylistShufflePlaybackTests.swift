@@ -56,6 +56,29 @@ struct PlaylistShufflePlaybackTests {
         if !shuffle { #expect(self.player.currentTrack?.videoId == "b") }
     }
 
+    @Test("A repeated cursor can be retried from fresh playlist data", arguments: [false, true])
+    func retryRepeatedCursor(beforePlayback: Bool) async throws {
+        defer { self.harness.tearDown() }
+        let model = await self.loadedViewModel(first: self.songs(0 ..< 2), pages: [self.songs(2 ..< 4), self.songs(4 ..< 6)])
+        let client = self.harness.client
+        let repeated = PlaylistContinuationResponse(tracks: self.songs(2 ..< 4), continuationToken: "mock-playlist-continuation|VLPL-shuffle|0")
+        client.forcedPlaylistContinuationResponses = [repeated, repeated]
+        if beforePlayback { await model.loadAllRemaining() }
+        await self.shuffle(model)
+        try #require(model.paginationInterrupted && self.player.queueLoader.canRetry)
+        let original = self.player.queueEntries.map(\.id)
+        #expect(original.count == 4)
+        await self.player.queueLoader.retryLoading()
+        #expect(client.getPlaylistIds.count == 2)
+        #expect(self.player.queueEntries.map(\.id) == original)
+        try #require(self.player.queueLoader.canRetry)
+        await self.player.queueLoader.retryLoading()
+        #expect(client.getPlaylistIds.count == 3)
+        #expect(self.player.queueEntries.prefix(4).map(\.id) == original)
+        #expect(self.player.queue.map(\.videoId).sorted() == self.songs(0 ..< 6).map(\.videoId))
+        #expect(!self.player.queueLoader.canRetry)
+    }
+
     @Test("Retry adds only missing shuffled tracks after a later page fails")
     func retryIncompleteShuffle() async throws {
         defer { self.harness.tearDown() }

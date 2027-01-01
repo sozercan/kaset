@@ -40,6 +40,10 @@ final class PlaylistDetailViewModel {
         self.continuationToken != nil
     }
 
+    var needsQueueContinuation: Bool {
+        self.hasMore || self.paginationInterrupted
+    }
+
     var isRemovingTrack: Bool {
         self.pendingRemoval != nil
     }

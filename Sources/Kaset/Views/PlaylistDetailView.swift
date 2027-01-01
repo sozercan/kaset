@@ -287,7 +287,7 @@ extension PlaylistDetailView {
             guard let loadGeneration = await self.playerService.playQueue(
                 initial,
                 startingAt: startIndex,
-                deferringSmartShuffleFill: self.viewModel.hasMore,
+                deferringSmartShuffleFill: self.viewModel.needsQueueContinuation,
                 intent: intent
             ) else { return }
             let queue = PlaylistPlaybackActions.LoadedQueue(token: loadGeneration, tracks: initial, shuffled: false)

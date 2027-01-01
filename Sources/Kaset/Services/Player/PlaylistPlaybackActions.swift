@@ -65,7 +65,7 @@ enum PlaylistPlaybackActions {
         playableTracks: @escaping @MainActor (PlaylistDetail) -> [Song]
     ) -> Task<Void, Never> {
         let initial = viewModel.playlistDetail.map(playableTracks)?.shuffled() ?? []
-        let hasMore = viewModel.hasMore
+        let hasMore = viewModel.needsQueueContinuation
         let intent = playerService.beginMusicPlaybackIntent()
         return Task {
             guard let installed = playerService.queueLoader.installQueue(
@@ -85,7 +85,7 @@ enum PlaylistPlaybackActions {
         let (token, shuffled) = (queue.token, queue.shuffled)
         let mixUpcoming = shuffled && !queue.isRetry
         let started = mixUpcoming ? player.queueEntries.map(\.id) : []
-        if queue.isRetry, case .error = model.loadingState {
+        if queue.isRetry, model.paginationInterrupted || model.loadingState != .loaded {
             await model.load()
             guard player.queueLoader.isCurrentQueueLoad(token) else { return }
         }
@@ -99,7 +99,7 @@ enum PlaylistPlaybackActions {
         if canShuffle {
             player.queueEditor.commit(recordingUndo: false) { $0.shuffleUpcoming() }
         }
-        if model.hasMore || detail == nil || model.loadingState != .loaded {
+        if model.needsQueueContinuation || detail == nil || model.loadingState != .loaded {
             let retry = LoadedQueue(token: token, tracks: queue.tracks + remaining, shuffled: shuffled, isRetry: true)
             player.queueLoader.failedToLoadPage(token) { player in
                 await self.completePlaylist(model, player: player, queue: retry, prepare: prepare)
