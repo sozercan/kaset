@@ -114,13 +114,15 @@ final class MusicQueueLoader {
         token == self.player.queueContext
     }
 
-    func appendOriginalTracks(_ songs: [Song]) {
+    func appendOriginalTracks(_ songs: [Song], shuffleAdditions: Bool = false) {
         guard !songs.isEmpty else { return }
         let entries = songs.map { QueueEntry(song: $0) }
-        self.player.playbackQueue.append(entries)
         if case let .shuffled(original) = self.player.playbackQueue.order {
             self.player.playbackQueue.order = .shuffled(original: original + entries)
+        } else if self.player.shuffleEnabled {
+            self.player.playbackQueue.order = .shuffled(original: self.player.queueEntries + entries)
         }
+        self.player.playbackQueue.append(shuffleAdditions ? entries.shuffled() : entries)
         self.player.nativeAudio?.prepareNext()
         if !self.isQueueLoading {
             self.player.session.saveSoon()

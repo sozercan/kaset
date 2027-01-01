@@ -241,6 +241,25 @@ extension MusicQueueLoaderTests {
         #expect(self.player.currentTrack?.videoId == "replacement")
     }
 
+    @Test("Turning off shuffle restores the playlist order of retried pages", arguments: [1, 3])
+    func originalOrderAfterRetry(initialCount: Int) async throws {
+        defer { self.harness.tearDown() }
+        let playlist = TestFixtures.makePlaylist(id: "VLPL-shuffle-retry")
+        let songs = (0 ..< 20).map { TestFixtures.makeSong(id: "song-\($0)") }
+        let client = self.harness.client
+        client.playlistDetails[playlist.id] = PlaylistDetail(playlist: playlist, tracks: Array(songs.prefix(initialCount)))
+        client.playlistContinuationTracks[playlist.id] = [Array(songs.dropFirst(initialCount))]
+        client.beforePlaylistContinuationReturn = { @MainActor _ in client.shouldThrowError = URLError(.notConnectedToInternet) }
+        self.player.shuffleMode = .on
+        await PlaylistPlaybackActions.playPlaylist(playlist, client: client, playerService: self.player).value
+        client.beforePlaylistContinuationReturn = nil
+        client.shouldThrowError = nil
+        try #require(self.player.queueLoader.canRetry)
+        await self.player.queueLoader.retryLoading()
+        self.player.playbackQueue.unshuffle()
+        #expect(self.player.queue.map(\.videoId) == songs.map(\.videoId))
+    }
+
     @Test("A playlist whose first page ends early continues into the next page")
     func playlistContinuesIntoNextPage() async {
         defer { self.harness.tearDown() }

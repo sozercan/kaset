@@ -92,7 +92,7 @@ enum PlaylistPlaybackActions {
         let remaining = self.remainingTracks(after: queue.tracks, in: all)
         let canShuffle = mixUpcoming && !remaining.isEmpty && player.queueEntries.map(\.id) == started
         let shuffleAdditions = shuffled || (queue.isRetry && player.shuffleEnabled)
-        player.queueLoader.appendOriginalTracks(shuffleAdditions ? remaining.shuffled() : remaining)
+        player.queueLoader.appendOriginalTracks(remaining, shuffleAdditions: shuffleAdditions)
         if canShuffle {
             player.queueEditor.commit(recordingUndo: false) { $0.shuffleUpcoming() }
         }
@@ -159,7 +159,7 @@ enum PlaylistPlaybackActions {
                 let response = try await page.client.getPlaylistContinuation(token: current, requiresAuth: page.requiresAuth)
                 guard player.queueLoader.isCurrentQueueLoad(page.loadToken), !response.tracks.isEmpty, !Task.isCancelled else { break }
                 let additions = self.playableSongsWithPlaylistArtwork(response.tracks, playlist: page.playlist)
-                player.queueLoader.appendOriginalTracks(page.isRetry && player.shuffleEnabled ? additions.shuffled() : additions)
+                player.queueLoader.appendOriginalTracks(additions, shuffleAdditions: page.isRetry && player.shuffleEnabled)
                 page.seenTokens.insert(current)
                 page.continuationToken = response.continuationToken
             } catch is CancellationError {
