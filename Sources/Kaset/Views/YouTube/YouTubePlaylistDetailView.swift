@@ -4,7 +4,7 @@ struct YouTubePlaylistDetailView: View {
     @State private var loader: YouTubeLoader<YouTubePlaylistDetail>
 
     init(playlistId: String, client: any YouTubeClientProtocol) {
-        self._loader = State(initialValue: YouTubeLoader { try await client.getPlaylist(playlistId: playlistId) })
+        self._loader = State(initialValue: YouTubeLoader(playlistId: playlistId, client: client))
     }
 
     var body: some View {
@@ -22,10 +22,10 @@ struct YouTubePlaylistDetailView: View {
                                 .foregroundStyle(.artworkSecondary)
                         }
                     }
-                    if detail.videos.isEmpty {
+                    if detail.videos.isEmpty, self.loader.next == nil {
                         YouTubeEmptyState(title: String(localized: "No videos"), systemImage: "list.and.film")
                     } else {
-                        YouTubeVideoGrid(videos: detail.videos)
+                        YouTubeVideoGrid(videos: detail.videos, next: self.loader.next) { await self.loader.loadMore() }
                     }
                 }
                 .padding(.vertical, 20)

@@ -107,6 +107,11 @@ Use `swift run api-explorer --youtube browse <id>` to inspect live
 responses — the renderer histogram in its output shows what a surface
 currently serves.
 
+Playlist pages hold up to 100 videos. The cursor for the next page is the
+`continuationItemViewModel` inside the video list's `itemSectionRenderer`.
+The one beside that section loads suggested videos, and short playlists
+have it too, so `YouTubeFeedParser.playlist` ignores it.
+
 ### Ask Gemini Activation Gate
 
 Current `get_panel` replies arrive through a singular list-mutation command.
