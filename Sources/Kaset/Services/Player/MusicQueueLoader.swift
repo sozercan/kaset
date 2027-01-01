@@ -64,7 +64,7 @@ final class MusicQueueLoader {
         guard self.isCurrentQueueLoad(token), self.isQueueLoading else { return }
         self.isQueueLoading = false
         self.retryPage = retry
-        self.player.session.saveSoon()
+        self.player.queueEditor.didMutate()
     }
 
     func retryLoading() async {

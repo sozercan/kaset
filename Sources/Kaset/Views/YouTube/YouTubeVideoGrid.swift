@@ -12,6 +12,7 @@ struct YouTubeVideoGrid: View {
     let videos: [YouTubeVideo]
     var next: String?
     var filterShorts = false
+    var isLoadingMore = false
     var loadMore: (@MainActor () async -> Void)?
 
     var body: some View {
@@ -25,7 +26,7 @@ struct YouTubeVideoGrid: View {
             }
             if let next, let loadMore {
                 if self.filterShorts {
-                    LoadMoreFooter(isLoading: false, title: "Load More", loadingTitle: "Loading more...", autoLoad: true, autoLoadTrigger: visible.count, action: loadMore)
+                    LoadMoreFooter(isLoading: self.isLoadingMore, title: "Load More", loadingTitle: "Loading more...", autoLoad: true, autoLoadTrigger: visible.count, action: loadMore)
                 } else {
                     ProgressView()
                         .controlSize(.small)

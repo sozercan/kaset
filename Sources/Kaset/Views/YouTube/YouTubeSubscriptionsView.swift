@@ -21,7 +21,9 @@ struct YouTubeSubscriptionsView: View {
                                 description: Text("Videos from channels you subscribe to appear here.", comment: "Empty subscriptions feed description")
                             )
                         } else {
-                            YouTubeVideoGrid(videos: feed.videos, next: self.loader.next, filterShorts: hideShorts) { await self.loader.loadMore() }
+                            YouTubeVideoGrid(videos: feed.videos, next: self.loader.next, filterShorts: hideShorts, isLoadingMore: self.loader.state == .loadingMore) {
+                                await self.loader.loadMore()
+                            }
                         }
                     }
                     .padding(.horizontal, DetailContentLayout.horizontalInset)

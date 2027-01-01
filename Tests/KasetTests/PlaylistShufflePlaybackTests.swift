@@ -70,8 +70,11 @@ struct PlaylistShufflePlaybackTests {
         try #require(self.player.queueLoader.canRetry)
         let started = self.player.currentTrack?.videoId
         #expect(self.player.queue.count == 4)
+        self.player.queueEditor.insertNextInQueue(PlayerHarness.songs("requested"))
+        let edited = self.player.queueEntries.map(\.id)
         await self.player.queueLoader.retryLoading()
-        #expect(self.player.queue.map(\.videoId).sorted() == self.songs(0 ..< 6).map(\.videoId))
+        #expect(self.player.queueEntries.prefix(edited.count).map(\.id) == edited)
+        #expect(self.player.queue.map(\.videoId).sorted() == ["requested"] + self.songs(0 ..< 6).map(\.videoId))
         #expect(self.player.currentTrack?.videoId == started)
         #expect(!self.player.queueLoader.canRetry)
         #expect(self.player.playbackQueue.excludesSuggestions)

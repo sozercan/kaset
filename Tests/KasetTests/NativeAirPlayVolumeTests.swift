@@ -219,6 +219,7 @@ extension NativeAirPlayVolumeTests {
 
         if replaced {
             receiver.outputDevices = [.init()]
+            receiver.outputDevices.first?.name = "Replacement Speaker"
         } else {
             let devices = receiver.outputDevices
             receiver.outputDevices = []
@@ -231,6 +232,7 @@ extension NativeAirPlayVolumeTests {
         await player.toggleMute()
         #expect(receiver.writes == [0])
         #expect(player.isMuted)
+        #expect(player.volumeReceiverName == (replaced ? "Replacement Speaker" : "Test Speaker"))
     }
 
     @Test("A retained speaker does not supply volume when WebKit loads or plays a track", arguments: [false, true])

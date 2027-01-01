@@ -6,15 +6,17 @@ enum PlaylistPlaybackActions {
         let token: UUID
         let tracks: [Song]
         let shuffled: Bool
+        var isRetry = false
     }
 
-    struct ContinuationContext {
+    private struct ContinuationContext {
         var continuationToken: String?
         let loadToken: UUID
         let playlist: Playlist
         let requiresAuth: Bool
         let client: any YTMusicClientProtocol
         var seenTokens: Set<String> = []
+        var isRetry = false
     }
 
     @discardableResult
@@ -81,24 +83,26 @@ enum PlaylistPlaybackActions {
         prepare: @escaping @MainActor (PlaylistDetail) -> [Song]
     ) async {
         let (token, shuffled) = (queue.token, queue.shuffled)
-        let started = shuffled ? player.queueEntries.map(\.id) : []
+        let mixUpcoming = shuffled && !queue.isRetry
+        let started = mixUpcoming ? player.queueEntries.map(\.id) : []
         await model.loadAllRemaining()
         await model.waitForTrackRemovalToFinish()
         guard player.queueLoader.isCurrentQueueLoad(token) else { return }
         let all = model.playlistDetail.map(prepare) ?? []
         let remaining = self.remainingTracks(after: queue.tracks, in: all)
-        let canShuffle = shuffled && !remaining.isEmpty && player.queueEntries.map(\.id) == started
-        player.queueLoader.appendOriginalTracks(shuffled ? remaining.shuffled() : remaining)
+        let canShuffle = mixUpcoming && !remaining.isEmpty && player.queueEntries.map(\.id) == started
+        let shuffleAdditions = shuffled || (queue.isRetry && player.shuffleEnabled)
+        player.queueLoader.appendOriginalTracks(shuffleAdditions ? remaining.shuffled() : remaining)
         if canShuffle {
             player.queueEditor.commit(recordingUndo: false) { $0.shuffleUpcoming() }
         }
         if model.hasMore {
             player.queueLoader.failedToLoadPage(token) { player in
-                let retry = LoadedQueue(token: token, tracks: all, shuffled: shuffled)
+                let retry = LoadedQueue(token: token, tracks: all, shuffled: shuffled, isRetry: true)
                 await self.completePlaylist(model, player: player, queue: retry, prepare: prepare)
             }
         } else {
-            await player.queueLoader.endQueueLoading(token, reshuffling: !shuffled)
+            await player.queueLoader.endQueueLoading(token, reshuffling: !shuffled && !queue.isRetry)
         }
     }
 
@@ -154,19 +158,21 @@ enum PlaylistPlaybackActions {
             do {
                 let response = try await page.client.getPlaylistContinuation(token: current, requiresAuth: page.requiresAuth)
                 guard player.queueLoader.isCurrentQueueLoad(page.loadToken), !response.tracks.isEmpty, !Task.isCancelled else { break }
-                player.queueLoader.appendOriginalTracks(self.playableSongsWithPlaylistArtwork(response.tracks, playlist: page.playlist))
+                let additions = self.playableSongsWithPlaylistArtwork(response.tracks, playlist: page.playlist)
+                player.queueLoader.appendOriginalTracks(page.isRetry && player.shuffleEnabled ? additions.shuffled() : additions)
                 page.seenTokens.insert(current)
                 page.continuationToken = response.continuationToken
             } catch is CancellationError {
                 break
             } catch {
+                page.isRetry = true
                 player.queueLoader.failedToLoadPage(page.loadToken) { [page] player in
                     await self.appendContinuations(page, player: player)
                 }
                 return
             }
         }
-        await player.queueLoader.endQueueLoading(page.loadToken)
+        await player.queueLoader.endQueueLoading(page.loadToken, reshuffling: !page.isRetry)
     }
 
     private static func copy(_ song: Song, thumbnailURL: URL?, isPlayable: Bool) -> Song {
