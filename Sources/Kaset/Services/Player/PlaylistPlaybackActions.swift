@@ -86,7 +86,7 @@ enum PlaylistPlaybackActions {
         let mixUpcoming = shuffled && !queue.isRetry
         let started = mixUpcoming ? player.queueEntries.map(\.id) : []
         if queue.isRetry, model.paginationInterrupted || model.loadingState != .loaded {
-            await model.load()
+            await model.load(forceRefresh: true)
             guard player.queueLoader.isCurrentQueueLoad(token) else { return }
         }
         await model.loadAllRemaining()

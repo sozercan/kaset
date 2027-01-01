@@ -95,8 +95,8 @@ final class YTMusicClient: YTMusicClientProtocol {
         try await LibraryContentLoader(transport: self.transport).load()
     }
 
-    func getPlaylist(id: String) async throws -> PlaylistTracksResponse {
-        let json = try await self.browse(["browseId": .string(Self.playlistBrowseId(for: id))], ttl: APICache.TTL.playlist)
+    func getPlaylist(id: String, forceRefresh: Bool) async throws -> PlaylistTracksResponse {
+        let json = try await self.browse(["browseId": .string(Self.playlistBrowseId(for: id))], ttl: APICache.TTL.playlist, bypassCache: forceRefresh)
         return PlaylistParser.parsePlaylistWithContinuation(json, playlistId: id)
     }
 
@@ -105,9 +105,9 @@ final class YTMusicClient: YTMusicClientProtocol {
         return SongMetadataParser.queueTracks(json)
     }
 
-    func getPlaylistContinuation(token: String, requiresAuth: Bool) async throws -> PlaylistContinuationResponse {
+    func getPlaylistContinuation(token: String, requiresAuth: Bool, forceRefresh: Bool) async throws -> PlaylistContinuationResponse {
         try await self.transport.request(
-            "browse", ["continuation": .string(token)], ttl: APICache.TTL.home, requiresAuth: requiresAuth, parse: PlaylistParser.parsePlaylistContinuation
+            "browse", ["continuation": .string(token)], ttl: APICache.TTL.home, bypassCache: forceRefresh, requiresAuth: requiresAuth, parse: PlaylistParser.parsePlaylistContinuation
         )
     }
 

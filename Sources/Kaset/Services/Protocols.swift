@@ -32,9 +32,9 @@ protocol YTMusicClientProtocol: Sendable {
     func getSearchSuggestions(query: String) async throws -> [SearchSuggestion]
     func resetSessionStateForAccountSwitch()
     func getLibraryContent() async throws -> PlaylistParser.LibraryContent
-    func getPlaylist(id: String) async throws -> PlaylistTracksResponse
+    func getPlaylist(id: String, forceRefresh: Bool) async throws -> PlaylistTracksResponse
     func getPlaylistAllTracks(playlistId: String) async throws -> [Song]
-    func getPlaylistContinuation(token: String, requiresAuth: Bool) async throws -> PlaylistContinuationResponse
+    func getPlaylistContinuation(token: String, requiresAuth: Bool, forceRefresh: Bool) async throws -> PlaylistContinuationResponse
     func getArtist(id: String) async throws -> ArtistDetail
     func getArtistSongs(browseId: String, params: String?) async throws -> [Song]
     func getArtistDiscography(browseId: String, params: String?) async throws -> [Album]
@@ -70,8 +70,12 @@ extension YTMusicClientProtocol {
         try await self.fetchAccountsList(allowGuestMode: false)
     }
 
-    func getPlaylistContinuation(token: String) async throws -> PlaylistContinuationResponse {
-        try await self.getPlaylistContinuation(token: token, requiresAuth: false)
+    func getPlaylist(id: String) async throws -> PlaylistTracksResponse {
+        try await self.getPlaylist(id: id, forceRefresh: false)
+    }
+
+    func getPlaylistContinuation(token: String, requiresAuth: Bool = false) async throws -> PlaylistContinuationResponse {
+        try await self.getPlaylistContinuation(token: token, requiresAuth: requiresAuth, forceRefresh: false)
     }
 }
 

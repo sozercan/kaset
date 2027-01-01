@@ -11,6 +11,33 @@ struct PlaylistContinuationCacheTests {
     ]]]]]
 
     @Test
+    func queueRetryReloadsBothCachedPagesAfterRepeatedCursor() async throws {
+        let pages = LockedCounter()
+        let server = InnerTubeServer { request in
+            if request.body["continuation"].string == nil {
+                let items = [InnerTubeFixtures.row("first", "First"), InnerTubeFixtures.continuationItem("next")]
+                return (200, InnerTubeFixtures.browsePage(sections: [InnerTubeFixtures.shelf(items, key: "musicPlaylistShelfRenderer")]))
+            }
+            if pages.increment() == 1 { return (200, Self.page) }
+            return (200, ["onResponseReceivedActions": [["appendContinuationItemsAction": ["continuationItems": [
+                InnerTubeFixtures.row("song", "Title"), InnerTubeFixtures.row("last", "Last"),
+            ]]]]])
+        }
+        let client = try await server.client()
+        let model = PlaylistDetailViewModel(playlist: TestFixtures.makePlaylist(id: "VLPL-cache"), client: client)
+        let harness = PlayerHarness()
+        defer { harness.tearDown() }
+        await model.load()
+        await PlaylistPlaybackActions.shuffleLoadedPlaylist(model, playerService: harness.player) { $0.tracks }.value
+        try #require(harness.player.queueLoader.canRetry)
+        #expect(server.requests.count == 2)
+        await harness.player.queueLoader.retryLoading()
+        #expect(server.requests.count == 4)
+        #expect(harness.player.queue.map(\.videoId) == ["first", "song", "last"])
+        #expect(!harness.player.queueLoader.canRetry)
+    }
+
+    @Test
     func playlistPagesCacheOnlyParsedResultsAndStaySeparateFromRawBrowse() async throws {
         let server = InnerTubeServer { _ in (200, Self.page) }
         let client = try await server.client()
