@@ -29,8 +29,15 @@ struct PlayerBarMarqueeViewTests {
     }
 
     private static func isAnimating(_ view: PlayerBarMarqueeView) -> Bool {
+        Self.hasScrollAnimation(view) && Self.hasFadeAnimation(view)
+    }
+
+    private static func hasScrollAnimation(_ view: PlayerBarMarqueeView) -> Bool {
         view.layer?.sublayers?.contains { $0.animation(forKey: PlayerBarMarqueeView.scrollAnimationKey) != nil } == true
-            && view.layer?.mask?.animation(forKey: PlayerBarMarqueeView.fadeAnimationKey) != nil
+    }
+
+    private static func hasFadeAnimation(_ view: PlayerBarMarqueeView) -> Bool {
+        view.layer?.mask?.animation(forKey: PlayerBarMarqueeView.fadeAnimationKey) != nil
     }
 
     @Test("The marquee animates once the window is visible")
@@ -52,7 +59,8 @@ struct PlayerBarMarqueeViewTests {
         #expect(Self.isAnimating(view))
 
         window.setVisibleForTesting(false)
-        #expect(!Self.isAnimating(view))
+        #expect(!Self.hasScrollAnimation(view))
+        #expect(!Self.hasFadeAnimation(view))
         #expect(view.window === window)
 
         window.setVisibleForTesting(true)
