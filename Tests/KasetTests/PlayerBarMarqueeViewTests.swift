@@ -29,7 +29,8 @@ struct PlayerBarMarqueeViewTests {
     }
 
     private static func isAnimating(_ view: PlayerBarMarqueeView) -> Bool {
-        Self.hasScrollAnimation(view) && Self.hasFadeAnimation(view)
+        view.layer?.sublayers?.contains { $0.animation(forKey: PlayerBarMarqueeView.scrollAnimationKey) != nil } == true
+            && view.layer?.mask?.animation(forKey: PlayerBarMarqueeView.fadeAnimationKey) != nil
     }
 
     private static func hasScrollAnimation(_ view: PlayerBarMarqueeView) -> Bool {
