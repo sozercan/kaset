@@ -68,7 +68,7 @@ final class PlayerService {
     @ObservationIgnored var queuePersistenceDefaults: UserDefaults = .standard
     @ObservationIgnored var webPlayer: any MusicWebPlaying = SingletonPlayerWebView.shared
     @ObservationIgnored var smartShuffleConfig: () -> SmartShuffle.Config = { SmartShuffle.Config.current }
-    @ObservationIgnored private(set) var currentMusicPlaybackIntent = MusicPlaybackIntent()
+    private(set) var currentMusicPlaybackIntent = MusicPlaybackIntent()
     @ObservationIgnored private(set) var musicPlaybackIntentIssuedAt: Double = 0
     @ObservationIgnored var remoteCommandIssuedAt: Double?
     @ObservationIgnored private var reservationID: UUID?

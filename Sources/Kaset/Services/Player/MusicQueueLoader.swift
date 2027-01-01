@@ -53,7 +53,9 @@ final class MusicQueueLoader {
     }
 
     var waitingForSongs: Bool {
-        self.isQueueLoading && self.pendingAdvance != nil
+        guard self.isQueueLoading, let pendingAdvance else { return false }
+        return self.player.state == .ended && !self.player.binding.wantsPlayback
+            && self.player.playingEntryID == pendingAdvance.source && self.player.acceptsMusicPlaybackIntent(pendingAdvance.intent)
     }
 
     var canRetry: Bool {

@@ -325,6 +325,7 @@ extension MusicQueueLoaderTests {
         }
         let track = self.player.currentTrack?.videoId
         let isPlaying = self.player.binding.wantsPlayback
+        #expect(!self.player.queueLoader.waitingForSongs)
 
         self.player.queueLoader.appendOriginalTracks(PlayerHarness.songs("c"))
 

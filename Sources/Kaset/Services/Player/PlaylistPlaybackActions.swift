@@ -16,6 +16,7 @@ enum PlaylistPlaybackActions {
         let requiresAuth: Bool
         let client: any YTMusicClientProtocol
         var seenTokens: Set<String> = []
+        var deliveredOnPage: [Song] = []
         var isRetry = false
     }
 
@@ -157,25 +158,38 @@ enum PlaylistPlaybackActions {
 
     private static func appendContinuations(_ context: ContinuationContext, player: PlayerService) async {
         var page = context
-        while let current = page.continuationToken, !Task.isCancelled, !page.seenTokens.contains(current) {
+        while let current = page.continuationToken, !Task.isCancelled {
             do {
-                let response = try await page.client.getPlaylistContinuation(token: current, requiresAuth: page.requiresAuth)
-                guard player.queueLoader.isCurrentQueueLoad(page.loadToken), !response.tracks.isEmpty, !Task.isCancelled else { break }
-                let additions = self.playableSongsWithPlaylistArtwork(response.tracks, playlist: page.playlist)
+                let response = try await page.client.getPlaylistContinuation(token: current, requiresAuth: page.requiresAuth, forceRefresh: page.isRetry)
+                guard player.queueLoader.isCurrentQueueLoad(page.loadToken), !Task.isCancelled else { break }
+                let songs = self.playableSongsWithPlaylistArtwork(response.tracks, playlist: page.playlist)
+                let additions = page.deliveredOnPage.isEmpty ? songs : self.remainingTracks(after: page.deliveredOnPage, in: songs)
                 player.queueLoader.appendOriginalTracks(additions, shuffleAdditions: player.shuffleEnabled)
                 page.seenTokens.insert(current)
+                if let next = response.continuationToken, page.seenTokens.contains(next) {
+                    page.deliveredOnPage.append(contentsOf: additions)
+                    self.offerRetry(page, player: player)
+                    return
+                }
+                guard !response.tracks.isEmpty else { break }
+                page.deliveredOnPage = []
                 page.continuationToken = response.continuationToken
             } catch is CancellationError {
                 break
             } catch {
-                page.isRetry = true
-                player.queueLoader.failedToLoadPage(page.loadToken) { [page] player in
-                    await self.appendContinuations(page, player: player)
-                }
+                self.offerRetry(page, player: player)
                 return
             }
         }
         await player.queueLoader.endQueueLoading(page.loadToken, reshuffling: !page.isRetry)
+    }
+
+    private static func offerRetry(_ page: ContinuationContext, player: PlayerService) {
+        player.queueLoader.failedToLoadPage(page.loadToken) { player in
+            var retry = page
+            retry.isRetry = true
+            await self.appendContinuations(retry, player: player)
+        }
     }
 
     private static func copy(_ song: Song, thumbnailURL: URL?, isPlayable: Bool) -> Song {
