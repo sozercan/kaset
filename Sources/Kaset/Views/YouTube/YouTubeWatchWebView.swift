@@ -83,7 +83,9 @@ final class YouTubeWatchWebView {
 
     func ensureInHierarchy(container: NSView, expectedVideoId: String? = nil, selectedVideoId: String? = nil) {
         guard self.signInWindow == nil else {
-            if expectedVideoId == nil || expectedVideoId == selectedVideoId {
+            if expectedVideoId == nil || expectedVideoId == selectedVideoId,
+               self.container?.window == nil || container.window != nil
+            {
                 self.container = container
             }
             return
