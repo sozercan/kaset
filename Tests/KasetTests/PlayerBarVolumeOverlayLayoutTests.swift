@@ -60,6 +60,18 @@ struct PlayerBarVolumeOverlayLayoutTests {
         #expect(content.midX == anchor.midX)
     }
 
+    @Test("The receiver popover fits beside a top-right mini player without clipping its name")
+    func receiverAtCorner() {
+        let frame = self.primaryVisibleFrame
+        let anchor = NSRect(x: frame.maxX - 25, y: frame.maxY - 30, width: 22, height: 22)
+        let layout = Metrics.layout(anchorFrame: anchor, visibleFrame: frame, size: Metrics.receiverSize)
+        #expect(layout.placement == .below)
+        let content = Metrics.contentFrame(in: layout)
+        #expect(content.size == Metrics.receiverSize)
+        #expect(frame.contains(content))
+        #expect(content.maxY < anchor.minY)
+    }
+
     @Test("Overlay keeps the original placement when no screen is known")
     func overlayKeepsOriginalPlacementWithoutScreen() {
         let anchor = NSRect(x: -30, y: 5000, width: 22, height: 22)

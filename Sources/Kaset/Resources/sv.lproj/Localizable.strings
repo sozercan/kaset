@@ -768,4 +768,6 @@
 "Normal" = "Normal";
 "High" = "Hög";
 
-"Hide Shorts" = "Dölj Shorts";
+"Couldn’t load more songs." = "Det gick inte att läsa in fler låtar.";
+"Show Shorts" = "Visa Shorts";
+"Show Shorts in the sidebar, recommendations, and search results." = "Visa Shorts i sidofältet, rekommendationer och sökresultat.";

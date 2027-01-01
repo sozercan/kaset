@@ -24,6 +24,8 @@ Native playback ([ADR-0058](0058-experimental-native-audio.md)) used to switch t
 
 ## Consequences
 
+The music volume popover shows the native receiver's reported name and percentage only when the selected route supports volume control. Unnamed receivers use the AirPlay label. Fullscreen and mini-player controls use the same target as the player bar.
+
 Premium accounts keep the 256 kbps stream over AirPlay. Mixed queues can stop at a track that needs WebKit until the listener picks the receiver again. A macOS update can remove the private API, which returns AirPlay to WebKit. The selection does not survive a relaunch.
 
 The receiver level also affects other listeners using that output. Some receivers provide volume control without a mute switch. Mute sets the level to zero and restores the last audible level for the same selection. If a newly selected receiver is already silent, use the slider to choose a level. Kaset forgets the previous level when the selection changes.

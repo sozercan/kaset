@@ -304,6 +304,11 @@ unchanged.
 
 ### Shorts
 
+Settings → YouTube → Show Shorts controls the sidebar, Home, Explore,
+subscriptions, search and related recommendations. Turning it off hides
+Auto-Advance Shorts without changing its saved value. History, saved
+playlists and direct links remain available.
+
 The Shorts surface is a vertical snap-paging player: opening it
 autoplays the first short (9:16 surface docked in the page), trackpad
 scrolling pages between shorts, each page autoplays as it settles, and

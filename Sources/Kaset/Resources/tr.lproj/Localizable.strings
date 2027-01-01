@@ -768,4 +768,6 @@
 "Normal" = "Normal";
 "High" = "Yüksek";
 
-"Hide Shorts" = "Shorts videolarını gizle";
+"Couldn’t load more songs." = "Daha fazla şarkı yüklenemedi.";
+"Show Shorts" = "Shorts videolarını göster";
+"Show Shorts in the sidebar, recommendations, and search results." = "Shorts videolarını kenar çubuğunda, önerilerde ve arama sonuçlarında göster.";

@@ -9,18 +9,16 @@ struct YouTubeHomeView: View {
             case .idle, .loading:
                 self.loadingGrid
             case let .error(error):
-                ErrorView(
-                    title: error.title,
-                    message: error.message,
-                    isRetryable: error.isRetryable
-                ) {
-                    Task {
-                        await self.viewModel.refresh()
-                    }
-                }
+                ErrorView(error: error) { Task { await self.viewModel.refresh() } }
             case .loaded, .loadingMore:
-                if self.viewModel.sections.isEmpty,
-                   self.viewModel.videos.isEmpty,
+                let showShorts = SettingsManager.shared.showYouTubeShorts
+                let videos = self.viewModel.videos.forDiscovery(showShorts: showShorts)
+                let sections = self.viewModel.sections.compactMap { section -> YouTubeHomeSection? in
+                    var section = section
+                    section.videos = section.videos.forDiscovery(showShorts: showShorts)
+                    return section.videos.isEmpty ? nil : section
+                }
+                if sections.isEmpty, videos.isEmpty,
                    !self.viewModel.hasMoreVideos,
                    !self.viewModel.hasMoreTopicRails,
                    !self.viewModel.isLoadingTopicRails
@@ -31,7 +29,7 @@ struct YouTubeHomeView: View {
                         description: Text("Watch some videos to build your feed.", comment: "Empty YouTube home feed description")
                     )
                 } else {
-                    self.feedContent
+                    self.feedContent(sections: sections, videos: videos)
                 }
             }
         }
@@ -45,10 +43,10 @@ struct YouTubeHomeView: View {
         }
     }
 
-    private var feedContent: some View {
+    private func feedContent(sections: [YouTubeHomeSection], videos: [YouTubeVideo]) -> some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 32) {
-                ForEach(self.viewModel.sections) { section in
+                ForEach(sections) { section in
                     self.sectionRail(section)
                 }
 
@@ -58,14 +56,14 @@ struct YouTubeHomeView: View {
                         title: "Load More",
                         loadingTitle: "Loading more...",
                         autoLoad: true,
-                        autoLoadTrigger: self.viewModel.sections.count
+                        autoLoadTrigger: sections.count
                     ) {
                         await self.viewModel.loadMoreTopicRails()
                     }
                 }
 
-                if !self.viewModel.videos.isEmpty || self.viewModel.hasMoreVideos {
-                    self.forYouGrid
+                if !videos.isEmpty || self.viewModel.hasMoreVideos {
+                    self.forYouGrid(videos, showsTitle: !sections.isEmpty && !videos.isEmpty)
                 }
             }
             .padding(.vertical, 20)
@@ -98,9 +96,9 @@ struct YouTubeHomeView: View {
         }
     }
 
-    private var forYouGrid: some View {
+    private func forYouGrid(_ videos: [YouTubeVideo], showsTitle: Bool) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            if !self.viewModel.sections.isEmpty, !self.viewModel.videos.isEmpty {
+            if showsTitle {
                 Text("For you", comment: "YouTube home recommendation grid heading")
                     .font(.title2)
                     .fontWeight(.bold)
@@ -108,7 +106,7 @@ struct YouTubeHomeView: View {
             }
 
             LazyVGrid(columns: YouTubeVideoGrid.columns, spacing: 20) {
-                ForEach(self.viewModel.videos) { video in
+                ForEach(videos) { video in
                     NavigationLink(value: YouTubeRoute.watch(video)) {
                         VideoCard(video: video)
                     }
@@ -118,19 +116,16 @@ struct YouTubeHomeView: View {
                     }
                 }
 
-                if let next = self.viewModel.next {
-                    ProgressView()
-                        .controlSize(.small)
-                        .gridCellColumns(1)
-                        .task(id: next) {
-                            await self.viewModel.loadMore()
-                        }
+                if self.viewModel.hasMoreVideos {
+                    LoadMoreFooter(isLoading: self.viewModel.loadingState == .loadingMore, title: "Load More", loadingTitle: "Loading more...", autoLoad: true, autoLoadTrigger: videos.count) {
+                        await self.viewModel.loadMore()
+                    }
                 }
             }
             .padding(.horizontal, DetailContentLayout.horizontalInset)
         }
-        .task(id: self.firstThumbnailBatchKey) {
-            let urls = self.viewModel.videos.prefix(12).compactMap(\.thumbnailURL)
+        .task(id: videos.prefix(12).map(\.videoId)) {
+            let urls = videos.prefix(12).compactMap(\.thumbnailURL)
             guard !urls.isEmpty else { return }
             await ImageCache.shared.prefetch(
                 urls: Array(urls),
@@ -143,10 +138,6 @@ struct YouTubeHomeView: View {
         Task {
             await self.viewModel.sendFeedback(action, for: video)
         }
-    }
-
-    private var firstThumbnailBatchKey: String {
-        self.viewModel.videos.prefix(12).map(\.videoId).joined(separator: ",")
     }
 
     private var loadingGrid: some View {

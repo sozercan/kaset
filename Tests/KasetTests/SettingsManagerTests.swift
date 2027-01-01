@@ -31,6 +31,24 @@ struct IsolatedSettings {
 @Suite(.serialized, .tags(.service))
 @MainActor
 struct SettingsManagerTests {
+    @Test("Show Shorts inverts the existing preference without losing auto-advance")
+    func shortsVisibility() throws {
+        let settings = try IsolatedSettings()
+        defer { settings.tearDown() }
+        settings.set(true, .hideYouTubeShorts)
+        settings.set(false, .autoAdvanceShorts)
+        let manager = settings.make()
+        #expect(!manager.showYouTubeShorts)
+        manager.showYouTubeShorts = true
+        #expect(settings.stored(.hideYouTubeShorts) as? Bool == false)
+        #expect(!settings.make().autoAdvanceShorts)
+        let videos = [MockYouTubeClient.makeVideo(videoId: "short", isShort: true), MockYouTubeClient.makeVideo(videoId: "regular")]
+        #expect(videos.forDiscovery(showShorts: manager.showYouTubeShorts) == videos)
+        manager.showYouTubeShorts = false
+        #expect(videos.forDiscovery(showShorts: manager.showYouTubeShorts).map(\.videoId) == ["regular"])
+        #expect(!settings.make().showYouTubeShorts)
+    }
+
     @Test("Launch pages map to sidebar items, with Last Used opening Home")
     func launchPages() {
         let expected: [SettingsManager.LaunchPage: NavigationItem] = [

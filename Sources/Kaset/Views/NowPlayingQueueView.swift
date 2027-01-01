@@ -84,13 +84,8 @@ struct NowPlayingQueueView: View {
                 .padding(.bottom, self.isCompact ? 12 : 24)
             }
             .scrollIndicators(.hidden)
-            .mask {
-                LinearGradient(
-                    stops: [.init(color: .black, location: 0.9), .init(color: .clear, location: 1)],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-            }
+            .mask(LinearGradient(stops: [.init(color: .black, location: 0.9), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
+            .safeAreaInset(edge: .bottom, spacing: 0) { QueueContinuationFooter(loader: self.playerService.queueLoader) }
             .onChange(of: currentEntryID, initial: true) { _, entryID in
                 guard let entryID else { return }
                 withAnimation(self.reduceMotion ? nil : AppAnimation.standard) {

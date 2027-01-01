@@ -178,9 +178,7 @@ struct PlaylistDetailView: View {
                     self.playMatches(indices, at: firstPlayableIndex, detail: detail, shuffled: true)
                     return
                 }
-                PlaylistPlaybackActions.shuffleLoadedPlaylist(self.viewModel, playerService: self.playerService) {
-                    self.playableTracks($0.tracks, detail: $0)
-                }
+                PlaylistPlaybackActions.shuffleLoadedPlaylist(self.viewModel, playerService: self.playerService, playableTracks: Self.queueSongs)
             },
             onRefine: { self.showRefineSheet = true },
             matchCount: rows.matchCount,
@@ -276,6 +274,10 @@ extension PlaylistDetailView {
         self.playableTracks(tracks, fallbackArtist: detail.author?.name, fallbackAlbum: Self.fallbackAlbum(detail))
     }
 
+    private static func queueSongs(_ detail: PlaylistDetail) -> [Song] {
+        QueueSongMetadata.songsForQueue(detail.tracks.filter(\.isPlayable), fallbackArtist: detail.author?.name, fallbackAlbum: self.fallbackAlbum(detail))
+    }
+
     private func playAndLoadFullPlaylist(_ tracks: [Song], startingAt index: Int, detail: PlaylistDetail) {
         guard tracks.indices.contains(index), tracks[index].isPlayable else { return }
         let initial = self.playableTracks(tracks, detail: detail)
@@ -288,12 +290,8 @@ extension PlaylistDetailView {
                 deferringSmartShuffleFill: self.viewModel.hasMore,
                 intent: intent
             ) else { return }
-            await self.viewModel.loadAllRemaining()
-            await self.viewModel.waitForTrackRemovalToFinish()
-            guard self.playerService.queueLoader.isCurrentQueueLoad(loadGeneration) else { return }
-            let fullTracks = self.playableTracks(self.viewModel.playlistDetail?.tracks ?? [], detail: detail)
-            self.playerService.queueLoader.appendOriginalTracks(PlaylistPlaybackActions.remainingTracks(after: initial, in: fullTracks))
-            await self.playerService.queueLoader.endQueueLoading(loadGeneration)
+            let queue = PlaylistPlaybackActions.LoadedQueue(token: loadGeneration, tracks: initial, shuffled: false)
+            await PlaylistPlaybackActions.completePlaylist(self.viewModel, player: self.playerService, queue: queue, prepare: Self.queueSongs)
         }
     }
 }

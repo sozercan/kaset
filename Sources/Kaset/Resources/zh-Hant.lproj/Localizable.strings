@@ -767,4 +767,6 @@
 "Normal" = "標準";
 "High" = "高";
 
-"Hide Shorts" = "隱藏 Shorts";
+"Couldn’t load more songs." = "無法載入更多歌曲。";
+"Show Shorts" = "顯示 Shorts";
+"Show Shorts in the sidebar, recommendations, and search results." = "在側邊欄、推薦和搜尋結果中顯示 Shorts。";

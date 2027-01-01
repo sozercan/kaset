@@ -4,6 +4,7 @@ struct YouTubeExploreView: View {
     @Bindable var store: YouTubeViewModelStore
 
     var body: some View {
+        let showShorts = SettingsManager.shared.showYouTubeShorts
         VStack(spacing: 0) {
             Picker(String(localized: "Category"), selection: self.$store.exploreDestination) {
                 ForEach(YouTubeDestination.allCases) { destination in
@@ -20,15 +21,16 @@ struct YouTubeExploreView: View {
             YouTubeLoaderView(
                 loader: self.store.explore,
                 empty: YouTubeEmptyState(title: String(localized: "Nothing here right now"), systemImage: "globe"),
-                isEmpty: \.isEmpty
-            ) { videos in
-                ScrollView {
-                    YouTubeVideoGrid(videos: videos)
-                        .padding(.vertical, 20)
-                        .detailScrollContentInset()
+                isEmpty: { $0.forDiscovery(showShorts: showShorts).isEmpty },
+                content: { videos in
+                    ScrollView {
+                        YouTubeVideoGrid(videos: videos, filterShorts: !showShorts)
+                            .padding(.vertical, 20)
+                            .detailScrollContentInset()
+                    }
+                    .topFade(style: .themeOnly)
                 }
-                .topFade(style: .themeOnly)
-            }
+            )
         }
         .navigationTitle(Text("Explore", comment: "YouTube explore title"))
     }

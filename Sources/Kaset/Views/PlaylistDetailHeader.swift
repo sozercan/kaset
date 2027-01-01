@@ -37,18 +37,28 @@ struct PlaylistDetailHeader: View {
                     .fontWeight(.semibold)
                     .foregroundStyle(.artworkSecondary)
                     .padding(.top, 6)
-                HStack(spacing: 12) {
-                    ViewThatFits(in: .horizontal) {
-                        self.actions(showsPlayTitle: true, showsTitles: true).fixedSize()
-                        self.actions(showsPlayTitle: true, showsTitles: false).fixedSize()
-                        self.actions(showsPlayTitle: false, showsTitles: false).fixedSize()
-                        self.compactActions
-                    }
-                    PlaylistSearchPill(isEditing: self.$editingSearch, query: self.$searchQuery, matchCount: self.matchCount)
-                }
-                .padding(.top, 24)
+                self.controls.padding(.top, 24)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private var controls: some View {
+        HStack(spacing: 8) {
+            ViewThatFits(in: .horizontal) {
+                self.primaryActions(showsTitle: true)
+                self.primaryActions(showsTitle: false)
+            }
+            .disabled(!self.hasPlayableTracks)
+            .layoutPriority(1)
+            PlaylistSearchPill(isEditing: self.$editingSearch, query: self.$searchQuery, matchCount: self.matchCount)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    self.queueActions(showsTitles: false).disabled(!self.hasPlayableTracks)
+                    if self.hasManagementActions { self.moreMenu(includingQueue: false) }
+                }.fixedSize()
+                self.moreMenu(includingQueue: true)
+            }
         }
     }
 
@@ -106,53 +116,47 @@ struct PlaylistDetailHeader: View {
         return self.libraryViewModel?.isInLibrary(albumId: self.playlist.id, targetPlaylistId: self.detail.libraryTargetId) ?? false
     }
 
-    private func actions(showsPlayTitle: Bool, showsTitles: Bool) -> some View {
-        HStack(spacing: 12) {
-            self.primaryActions(showsPlayTitle: showsPlayTitle)
-                .disabled(!self.hasPlayableTracks)
-            self.secondaryActions(showsTitles: showsTitles)
-        }
+    private var hasManagementActions: Bool {
+        (self.authService.hasPersonalAccount && (SidebarPinnedItem.from(self.detail) != nil || self.detail.supportsLibraryToggle))
+            || (!self.detail.isAlbum && !self.detail.isUploadedSongs && (self.detail.canDelete || FoundationModelsService.shared.isAvailable))
     }
 
-    private var compactActions: some View {
-        HStack(spacing: 8) {
-            self.primaryActions(showsPlayTitle: false)
-                .disabled(!self.hasPlayableTracks)
-            Menu {
-                self.secondaryActions(showsTitles: true)
-            } label: {
-                Label(String(localized: "More"), systemImage: "ellipsis")
+    private func moreMenu(includingQueue: Bool) -> some View {
+        Menu {
+            if includingQueue {
+                self.queueActions(showsTitles: true).disabled(!self.hasPlayableTracks)
+                if self.hasManagementActions { Divider() }
             }
-            .labelStyle(.iconOnly)
-            .menuIndicator(.hidden)
-            .controlSize(.large)
+            self.managementActions
+        } label: {
+            Label(String(localized: "More"), systemImage: "ellipsis")
         }
+        .labelStyle(.iconOnly)
+        .menuIndicator(.hidden)
+        .controlSize(.large)
         .fixedSize()
     }
 
     @ViewBuilder
-    private func secondaryActions(showsTitles: Bool) -> some View {
-        self.queueActions(showsTitles: showsTitles)
-            .disabled(!self.hasPlayableTracks)
+    private var managementActions: some View {
         if self.authService.hasPersonalAccount {
-            self.accountActions(showsTitles: showsTitles)
+            self.accountActions
         }
         if !self.detail.isAlbum, !self.detail.isUploadedSongs {
-            self.button(String(localized: "Refine"), "sparkles", showsTitle: showsTitles, action: self.onRefine)
+            Button(String(localized: "Refine"), systemImage: "sparkles", action: self.onRefine)
                 .requiresIntelligence()
             if self.detail.canDelete {
-                self.button(String(localized: "Delete Playlist"), "trash", showsTitle: showsTitles, action: self.confirmDelete)
-                    .tint(.red)
+                Button(String(localized: "Delete Playlist"), systemImage: "trash", role: .destructive, action: self.confirmDelete)
             }
         }
     }
 
-    @ViewBuilder
-    private func primaryActions(showsPlayTitle: Bool) -> some View {
-        self.button(String(localized: "Play"), "play.fill", showsTitle: showsPlayTitle, minWidth: showsPlayTitle ? 96 : nil, isProminent: true, action: self.onPlay)
-        if !self.detail.isAlbum {
-            self.button(String(localized: "Shuffle"), "shuffle", showsTitle: showsPlayTitle, action: self.onShuffle)
+    private func primaryActions(showsTitle: Bool) -> some View {
+        HStack(spacing: 8) {
+            self.button(String(localized: "Play"), "play.fill", showsTitle: showsTitle, minWidth: 82, isProminent: true, action: self.onPlay)
+            self.button(String(localized: "Shuffle"), "shuffle", showsTitle: showsTitle, minWidth: 82, action: self.onShuffle)
         }
+        .fixedSize()
     }
 
     @ViewBuilder
@@ -166,22 +170,20 @@ struct PlaylistDetailHeader: View {
     }
 
     @ViewBuilder
-    private func accountActions(showsTitles: Bool) -> some View {
+    private var accountActions: some View {
         if let item = SidebarPinnedItem.from(self.detail) {
             let isPinned = self.sidebarPinnedItemsManager?.isPinned(item) ?? false
-            self.button(
+            Button(
                 isPinned ? String(localized: "In Sidebar") : String(localized: "Add to Sidebar"),
-                isPinned ? "checkmark.circle.fill" : "sidebar.left",
-                showsTitle: showsTitles
+                systemImage: isPinned ? "checkmark.circle.fill" : "sidebar.left"
             ) { self.sidebarPinnedItemsManager?.toggle(item) }
                 .help(isPinned ? String(localized: "Remove from Sidebar") : String(localized: "Add to Sidebar"))
         }
         if self.detail.supportsLibraryToggle {
             let isInLibrary = self.isInLibrary
-            self.button(
+            Button(
                 isInLibrary ? String(localized: "Added to Library") : String(localized: "Add to Library"),
-                isInLibrary ? "checkmark.circle.fill" : "plus.circle",
-                showsTitle: showsTitles
+                systemImage: isInLibrary ? "checkmark.circle.fill" : "plus.circle"
             ) { self.toggleLibrary(isInLibrary: isInLibrary) }
                 .disabled(self.isUpdatingLibrary || (self.detail.isAlbum && self.detail.libraryTargetId == nil))
         }
@@ -203,10 +205,11 @@ struct PlaylistDetailHeader: View {
                     Image(systemName: systemImage).accessibilityLabel(title)
                 }
             }
-            .frame(minWidth: minWidth)
+            .frame(minWidth: showsTitle ? minWidth : nil)
         }
         .artworkButton(isProminent: isProminent)
         .controlSize(.large)
+        .help(title)
     }
 
     private func toggleLibrary(isInLibrary: Bool) {

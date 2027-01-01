@@ -2,17 +2,26 @@ import AppKit
 import SwiftUI
 
 extension View {
+    func volumeScroll(_ onScroll: @escaping (Double) -> Void) -> some View {
+        self.background {
+            PlayerBarVolumeOverlayAnchor(onScroll: onScroll)
+                .allowsHitTesting(false)
+        }
+    }
+
     func playerBarVolumeOverlay(
         isPresented: Binding<Bool>,
+        size: CGSize = PlayerBarVolumeOverlayMetrics.contentSize,
         onScroll: @escaping (Double) -> Void,
         @ViewBuilder overlay: @escaping () -> some View
     ) -> some View {
-        self.modifier(PlayerBarVolumeOverlayModifier(isPresented: isPresented, onScroll: onScroll, overlay: overlay))
+        self.modifier(PlayerBarVolumeOverlayModifier(isPresented: isPresented, size: size, onScroll: onScroll, overlay: overlay))
     }
 }
 
 private struct PlayerBarVolumeOverlayModifier<Overlay: View>: ViewModifier {
     @Binding var isPresented: Bool
+    let size: CGSize
     let onScroll: (Double) -> Void
     let overlay: () -> Overlay
 
@@ -23,14 +32,15 @@ private struct PlayerBarVolumeOverlayModifier<Overlay: View>: ViewModifier {
     func body(content: Content) -> some View {
         content.background {
             PlayerBarVolumeOverlayAnchor(
-                isPresented: self.$isPresented,
                 onScroll: self.onScroll,
-                overlay: AnyView(
+                size: self.size,
+                onDismiss: { self.isPresented = false },
+                overlay: self.isPresented ? AnyView(
                     self.overlay()
                         .environment(\.colorScheme, self.colorScheme)
                         .environment(\.deepColorTheme, self.theme)
                         .environment(\.usesLegacyMacOS15UI, self.usesLegacyMacOS15UI)
-                )
+                ) : nil
             )
             .allowsHitTesting(false)
         }
@@ -38,18 +48,20 @@ private struct PlayerBarVolumeOverlayModifier<Overlay: View>: ViewModifier {
 }
 
 private struct PlayerBarVolumeOverlayAnchor: NSViewRepresentable {
-    @Binding var isPresented: Bool
     let onScroll: (Double) -> Void
-    let overlay: AnyView
+    var size = PlayerBarVolumeOverlayMetrics.contentSize
+    var onDismiss: (() -> Void)?
+    var overlay: AnyView?
 
     func makeNSView(context _: Context) -> VolumeOverlayAnchorView {
         VolumeOverlayAnchorView()
     }
 
     func updateNSView(_ view: VolumeOverlayAnchorView, context _: Context) {
-        view.onDismiss = { self.isPresented = false }
+        view.onDismiss = self.onDismiss
+        view.overlaySize = self.size
         view.onScroll = self.onScroll
-        view.present(self.isPresented ? self.overlay : nil)
+        view.present(self.overlay)
     }
 
     static func dismantleNSView(_ view: VolumeOverlayAnchorView, coordinator _: ()) {
@@ -66,6 +78,7 @@ private final class VolumeOverlayAnchorView: NSView {
     private var observers: [NSObjectProtocol] = []
 
     var onDismiss: (() -> Void)?
+    var overlaySize = Metrics.contentSize
     var onScroll: ((Double) -> Void)? {
         didSet { self.updateScrollMonitor() }
     }
@@ -138,7 +151,7 @@ private final class VolumeOverlayAnchorView: NSView {
         }
         let anchor = window.convertToScreen(self.convert(self.bounds, to: nil))
         let screen = Metrics.visibleFrame(containing: NSPoint(x: anchor.midX, y: anchor.midY), screens: NSScreen.screens.map { ($0.frame, $0.visibleFrame) }, fallback: window.screen?.visibleFrame)
-        let layout = Metrics.layout(anchorFrame: anchor, visibleFrame: screen)
+        let layout = Metrics.layout(anchorFrame: anchor, visibleFrame: screen, size: self.overlaySize)
         if self.placement != layout.placement, let overlay {
             self.placement = layout.placement
             self.hostingView?.rootView = self.padded(overlay)

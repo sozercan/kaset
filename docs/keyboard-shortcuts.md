@@ -20,7 +20,7 @@ Kaset provides keyboard control for playback and navigation while preserving sta
 
 Mute is still available from the Playback menu and AppleScript, but Kaset intentionally does not assign a default mute shortcut so the native macOS minimize shortcut (`⌘M`) continues to work.
 
-Scroll vertically over the volume button to adjust the level, or Option-click it to mute or unmute without opening the slider. These gestures work in the main player and the mini-player.
+Scroll vertically over the volume button to adjust the level, or Option-click it to mute or unmute without opening the slider. These gestures work in the main player and the mini-player. In fullscreen Now Playing, scroll over the volume slider or speaker button to adjust the level.
 
 `Space` also toggles playback while the sidebar or the queue panel has focus in the main window. It still types a space in text fields, and a focused button or card keeps `Space` for activation.
 

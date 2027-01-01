@@ -768,4 +768,6 @@
 "Normal" = "Звичайна";
 "High" = "Висока";
 
-"Hide Shorts" = "Приховати Shorts";
+"Couldn’t load more songs." = "Не вдалося завантажити більше пісень.";
+"Show Shorts" = "Показувати Shorts";
+"Show Shorts in the sidebar, recommendations, and search results." = "Показувати Shorts на бічній панелі, у рекомендаціях і результатах пошуку.";

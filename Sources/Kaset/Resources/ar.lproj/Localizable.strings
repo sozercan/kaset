@@ -768,4 +768,6 @@
 "Normal" = "عادية";
 "High" = "عالية";
 
-"Hide Shorts" = "إخفاء Shorts";
+"Couldn’t load more songs." = "تعذّر تحميل المزيد من الأغاني.";
+"Show Shorts" = "إظهار Shorts";
+"Show Shorts in the sidebar, recommendations, and search results." = "إظهار Shorts في الشريط الجانبي والاقتراحات ونتائج البحث.";

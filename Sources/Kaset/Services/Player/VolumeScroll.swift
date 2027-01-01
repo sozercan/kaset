@@ -14,6 +14,14 @@ extension YouTubePlayerService {
 }
 
 struct VolumeScroll {
+    @MainActor mutating func apply(_ delta: Double, to player: PlayerService) {
+        let current = player.volume
+        let change = self.adjustment(from: current, delta: delta)
+        guard change.level != current else { return }
+        if change.level == 0 { player.beginVolumeAdjustment(restoring: change.restore) }
+        player.setVolumeImmediately(change.level)
+    }
+
     private var lastEvent: TimeInterval?
     private var lastLevel: Double?
     private var initialLevel = 0.0

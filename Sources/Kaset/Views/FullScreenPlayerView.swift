@@ -16,6 +16,7 @@ struct FullScreenPlayerView: View {
     @State private var sidePane: SidePane? = .lyrics
     @State private var windowIdentity: ObjectIdentifier?
     @State private var isWindowFullScreen = false
+    @State private var wheel = VolumeScroll()
 
     var body: some View {
         GeometryReader { geometry in
@@ -184,7 +185,7 @@ struct FullScreenPlayerView: View {
         .environment(\.playerControlStyle, .chrome)
         .padding(.horizontal, 2)
         .compatGlass(interactive: true, in: .capsule)
-        .padding(.leading, 78)
+        .padding(.leading, self.isWindowFullScreen ? Self.chromeInset : 78)
         .padding(.top, Self.chromeInset)
     }
 
@@ -197,10 +198,13 @@ struct FullScreenPlayerView: View {
                 .frame(width: 1, height: 16)
             NowPlayingCapsuleSlider(
                 value: Binding(get: { self.playerService.volume }, set: { self.playerService.setVolumeImmediately($0) }),
-                accessibilityLabel: String(localized: "Volume")
+                accessibilityLabel: self.playerService.volumeLabel,
+                onEditingChanged: { if $0 { self.playerService.beginVolumeAdjustment() } }
             )
             .frame(width: 90)
+            .volumeScroll { self.wheel.apply($0, to: self.playerService) }
             PlayerControlButton(control: .mute(self.playerService), size: 13)
+                .volumeScroll { self.wheel.apply($0, to: self.playerService) }
         }
         .environment(\.playerControlStyle, .chrome)
         .padding(.horizontal, 4)

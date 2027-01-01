@@ -17,8 +17,9 @@ final class MusicQueueLoader {
 
     private(set) var isApplyingSmartShuffle = false
     @ObservationIgnored var mix: Mix?
-    @ObservationIgnored private(set) var isQueueLoading = false
-    @ObservationIgnored private var pendingAdvance: (source: UUID, intent: MusicPlaybackIntent)?
+    private(set) var isQueueLoading = false
+    private var pendingAdvance: (source: UUID, intent: MusicPlaybackIntent)?
+    private var retryPage: (@MainActor (PlayerService) async -> Void)?
     @ObservationIgnored private unowned let player: PlayerService
     @ObservationIgnored private var mixTask: Task<Bool, Never>?
     @ObservationIgnored private var smartTask: Task<Void, Never>?
@@ -34,6 +35,7 @@ final class MusicQueueLoader {
         self.mixTask = nil
         self.mix = nil
         self.isQueueLoading = false
+        self.retryPage = nil
         self.cancelPendingAdvance()
         self.resetSmartShuffle()
     }
@@ -47,7 +49,29 @@ final class MusicQueueLoader {
         let hadEnded = self.player.state == .ended
         self.player.transport.markEnded()
         guard continues || !hadEnded else { return }
-        self.pendingAdvance = continues && self.isQueueLoading ? source.map { ($0, self.player.currentMusicPlaybackIntent) } : nil
+        self.pendingAdvance = continues && (self.isQueueLoading || self.canRetry) ? source.map { ($0, self.player.currentMusicPlaybackIntent) } : nil
+    }
+
+    var waitingForSongs: Bool {
+        self.isQueueLoading && self.pendingAdvance != nil
+    }
+
+    var canRetry: Bool {
+        self.retryPage != nil
+    }
+
+    func failedToLoadPage(_ token: UUID, retry: @escaping @MainActor (PlayerService) async -> Void) {
+        guard self.isCurrentQueueLoad(token), self.isQueueLoading else { return }
+        self.isQueueLoading = false
+        self.retryPage = retry
+        self.player.session.saveSoon()
+    }
+
+    func retryLoading() async {
+        guard let retryPage else { return }
+        self.retryPage = nil
+        self.isQueueLoading = true
+        await retryPage(self.player)
     }
 
     func resetSmartShuffle() {

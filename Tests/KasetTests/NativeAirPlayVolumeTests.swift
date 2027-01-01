@@ -40,6 +40,8 @@ struct NativeAirPlayVolumeTests {
         try self.selectReceiver(receiver, for: player)
 
         #expect(player.nativeAudio == nil)
+        #expect(player.volumeReceiverName == "Test Speaker")
+        #expect(player.volumeLabel.contains("Test Speaker"))
         #expect(receiver.writes.isEmpty)
         #expect(player.volume == 0.25)
         player.setVolumeImmediately(0.5)
@@ -54,6 +56,7 @@ struct NativeAirPlayVolumeTests {
 
         player.webAirPlayChanged(isConnected: true)
         #expect(player.volume == 0.75)
+        #expect(player.volumeReceiverName == nil)
     }
 
     @Test("An explicit mute before the first item survives one initial receiver reset", arguments: StartupRequest.allCases)
@@ -387,4 +390,5 @@ private final class VolumeReceiver: NSObject {
 
 private final class VolumeReceiverDevice: NSObject {
     @objc let deviceFeatures = 1
+    @objc var name = "Test Speaker"
 }
