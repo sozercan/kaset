@@ -245,17 +245,23 @@ extension MusicQueueLoaderTests {
     func originalOrderAfterRetry(initialCount: Int) async throws {
         defer { self.harness.tearDown() }
         let playlist = TestFixtures.makePlaylist(id: "VLPL-shuffle-retry")
-        let songs = (0 ..< 20).map { TestFixtures.makeSong(id: "song-\($0)") }
+        let songs = (0 ..< 40).map { TestFixtures.makeSong(id: "song-\($0)") }
         let client = self.harness.client
         client.playlistDetails[playlist.id] = PlaylistDetail(playlist: playlist, tracks: Array(songs.prefix(initialCount)))
-        client.playlistContinuationTracks[playlist.id] = [Array(songs.dropFirst(initialCount))]
-        client.beforePlaylistContinuationReturn = { @MainActor _ in client.shouldThrowError = URLError(.notConnectedToInternet) }
+        let firstPage = Array(songs[initialCount ..< 23])
+        client.playlistContinuationTracks[playlist.id] = [firstPage, Array(songs.dropFirst(23))]
+        client.beforePlaylistContinuationReturn = { @MainActor _ in
+            if client.getPlaylistContinuationCallCount == 2 { client.shouldThrowError = URLError(.notConnectedToInternet) }
+        }
         self.player.shuffleMode = .on
         await PlaylistPlaybackActions.playPlaylist(playlist, client: client, playerService: self.player).value
         client.beforePlaylistContinuationReturn = nil
         client.shouldThrowError = nil
         try #require(self.player.queueLoader.canRetry)
+        let partial = self.player.queue.map(\.videoId)
+        #expect(Array(partial.dropFirst(initialCount)) != firstPage.map(\.videoId))
         await self.player.queueLoader.retryLoading()
+        #expect(Array(self.player.queue.prefix(partial.count)).map(\.videoId) == partial)
         self.player.playbackQueue.unshuffle()
         #expect(self.player.queue.map(\.videoId) == songs.map(\.videoId))
     }

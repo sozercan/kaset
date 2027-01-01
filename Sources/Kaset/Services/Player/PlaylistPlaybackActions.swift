@@ -85,20 +85,23 @@ enum PlaylistPlaybackActions {
         let (token, shuffled) = (queue.token, queue.shuffled)
         let mixUpcoming = shuffled && !queue.isRetry
         let started = mixUpcoming ? player.queueEntries.map(\.id) : []
+        if queue.isRetry, case .error = model.loadingState {
+            await model.load()
+            guard player.queueLoader.isCurrentQueueLoad(token) else { return }
+        }
         await model.loadAllRemaining()
         await model.waitForTrackRemovalToFinish()
         guard player.queueLoader.isCurrentQueueLoad(token) else { return }
-        let all = model.playlistDetail.map(prepare) ?? []
-        let remaining = self.remainingTracks(after: queue.tracks, in: all)
+        let detail = model.playlistDetail
+        let remaining = self.remainingTracks(after: queue.tracks, in: detail.map(prepare) ?? [])
         let canShuffle = mixUpcoming && !remaining.isEmpty && player.queueEntries.map(\.id) == started
-        let shuffleAdditions = shuffled || (queue.isRetry && player.shuffleEnabled)
-        player.queueLoader.appendOriginalTracks(remaining, shuffleAdditions: shuffleAdditions)
+        player.queueLoader.appendOriginalTracks(remaining, shuffleAdditions: shuffled || player.shuffleEnabled)
         if canShuffle {
             player.queueEditor.commit(recordingUndo: false) { $0.shuffleUpcoming() }
         }
-        if model.hasMore {
+        if model.hasMore || detail == nil || model.loadingState != .loaded {
+            let retry = LoadedQueue(token: token, tracks: queue.tracks + remaining, shuffled: shuffled, isRetry: true)
             player.queueLoader.failedToLoadPage(token) { player in
-                let retry = LoadedQueue(token: token, tracks: all, shuffled: shuffled, isRetry: true)
                 await self.completePlaylist(model, player: player, queue: retry, prepare: prepare)
             }
         } else {
@@ -159,7 +162,7 @@ enum PlaylistPlaybackActions {
                 let response = try await page.client.getPlaylistContinuation(token: current, requiresAuth: page.requiresAuth)
                 guard player.queueLoader.isCurrentQueueLoad(page.loadToken), !response.tracks.isEmpty, !Task.isCancelled else { break }
                 let additions = self.playableSongsWithPlaylistArtwork(response.tracks, playlist: page.playlist)
-                player.queueLoader.appendOriginalTracks(additions, shuffleAdditions: page.isRetry && player.shuffleEnabled)
+                player.queueLoader.appendOriginalTracks(additions, shuffleAdditions: player.shuffleEnabled)
                 page.seenTokens.insert(current)
                 page.continuationToken = response.continuationToken
             } catch is CancellationError {

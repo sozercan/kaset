@@ -72,6 +72,14 @@ struct PlaylistShufflePlaybackTests {
         #expect(self.player.queue.count == 4)
         self.player.queueEditor.insertNextInQueue(PlayerHarness.songs("requested"))
         let edited = self.player.queueEntries.map(\.id)
+        client.getPlaylistError = URLError(.notConnectedToInternet)
+        try #require(await !model.refresh())
+        let requests = client.getPlaylistIds.count
+        await self.player.queueLoader.retryLoading()
+        #expect(client.getPlaylistIds.count == requests + 1)
+        #expect(self.player.queueEntries.map(\.id) == edited)
+        try #require(self.player.queueLoader.canRetry)
+        client.getPlaylistError = nil
         await self.player.queueLoader.retryLoading()
         #expect(self.player.queueEntries.prefix(edited.count).map(\.id) == edited)
         #expect(self.player.queue.map(\.videoId).sorted() == ["requested"] + self.songs(0 ..< 6).map(\.videoId))
