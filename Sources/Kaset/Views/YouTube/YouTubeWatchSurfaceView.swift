@@ -13,11 +13,25 @@ struct YouTubeWatchSurfaceView: NSViewRepresentable {
     }
 
     func updateNSView(_ nsView: YouTubeWatchContainerView, context _: Context) {
+        let expectedVideoId = self.expectedVideoId
+        let youtubePlayer = self.youtubePlayer
+        nsView.onMoveToWindow = { [weak nsView, weak youtubePlayer] in
+            guard let nsView, nsView.window != nil, let youtubePlayer else { return }
+            YouTubeWatchWebView.shared.ensureInHierarchy(
+                container: nsView,
+                expectedVideoId: expectedVideoId,
+                selectedVideoId: youtubePlayer.currentVideo?.videoId
+            )
+        }
         YouTubeWatchWebView.shared.ensureInHierarchy(
             container: nsView,
-            expectedVideoId: self.expectedVideoId,
-            selectedVideoId: self.youtubePlayer.currentVideo?.videoId
+            expectedVideoId: expectedVideoId,
+            selectedVideoId: youtubePlayer.currentVideo?.videoId
         )
+    }
+
+    static func dismantleNSView(_ nsView: YouTubeWatchContainerView, coordinator _: ()) {
+        nsView.onMoveToWindow = nil
     }
 }
 
@@ -33,6 +47,9 @@ enum YouTubeWatchSurfaceAttachment {
         if let expectedVideoId, expectedVideoId != currentVideoId {
             return false
         }
+        if surface.window != nil, container.window == nil {
+            return false
+        }
         guard surface.superview !== container else { return true }
         surface.removeFromSuperview()
         container.addSubview(surface)
@@ -41,6 +58,8 @@ enum YouTubeWatchSurfaceAttachment {
 }
 
 final class YouTubeWatchContainerView: NSView {
+    var onMoveToWindow: (@MainActor () -> Void)?
+
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
         self.postsFrameChangedNotifications = true
@@ -51,6 +70,12 @@ final class YouTubeWatchContainerView: NSView {
     @available(*, unavailable)
     required init?(coder _: NSCoder) {
         fatalError("init(coder:) has not been implemented")
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        guard self.window != nil else { return }
+        self.onMoveToWindow?()
     }
 
     override func layout() {
