@@ -9,11 +9,12 @@ struct PlayerBarVolumeButton: View {
 
     var body: some View {
         let volume = self.playerService.volume
+        let receiver = self.playerService.volumeReceiverName
         let presentation = self.miniPresentation ?? self.$isPresented
         PlayerControlButton(
             control: PlayerControl(
                 symbol: PlayerControl.volumeSymbol(volume),
-                label: String(localized: "Volume"),
+                label: self.playerService.volumeLabel,
                 value: volume.formatted(.percent.precision(.fractionLength(0)))
             ) {
                 HapticService.toggle()
@@ -27,17 +28,51 @@ struct PlayerBarVolumeButton: View {
             },
             size: self.miniPresentation == nil ? 15 : 13
         )
-        .playerBarVolumeOverlay(isPresented: presentation, onScroll: self.scroll) {
-            self.overlay
+        .playerBarVolumeOverlay(
+            isPresented: presentation,
+            size: receiver == nil ? PlayerBarVolumeOverlayMetrics.contentSize : PlayerBarVolumeOverlayMetrics.receiverSize,
+            onScroll: self.scroll
+        ) {
+            if let receiver {
+                self.receiverOverlay(receiver)
+            } else {
+                self.overlay
+            }
         }
     }
 
     private func scroll(_ delta: Double) {
-        let current = self.playerService.volume
-        let change = self.wheel.adjustment(from: current, delta: delta)
-        guard change.level != current else { return }
-        if change.level == 0 { self.playerService.beginVolumeAdjustment(restoring: change.restore) }
-        self.playerService.setVolumeImmediately(change.level)
+        self.wheel.apply(delta, to: self.playerService)
+    }
+
+    private func receiverOverlay(_ name: String) -> some View {
+        let size = PlayerBarVolumeOverlayMetrics.receiverSize
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+                Image(systemName: "airplayaudio").foregroundStyle(.artworkAccent)
+                    .frame(width: 34, height: 34)
+                    .background(.artworkAccent.opacity(0.14), in: .circle)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(name).font(.headline).lineLimit(1).truncationMode(.middle).help(name)
+                    if name != String(localized: "AirPlay") {
+                        Text("AirPlay").font(.caption).foregroundStyle(.artworkSecondary)
+                    }
+                }
+            }
+            HStack(spacing: 8) {
+                PlayerControlButton(control: .mute(self.playerService), size: 13)
+                Slider(value: Binding(get: { self.playerService.volume }, set: { self.playerService.setVolumeImmediately($0) }))
+                    .accessibilityLabel(self.playerService.volumeLabel)
+                    .accessibilityIdentifier(self.miniPresentation == nil ? AccessibilityID.PlayerBar.volumeSlider : AccessibilityID.MiniPlayer.volumeSlider)
+                    .tint(PackageResourceLookup.brandAccent)
+                Text(self.playerService.volume, format: .percent.precision(.fractionLength(0)))
+                    .font(.caption.monospacedDigit()).frame(minWidth: 34, alignment: .trailing)
+            }
+        }
+        .padding(.horizontal, 14)
+        .frame(width: size.width, height: size.height)
+        .compatGlass(in: .rect(cornerRadius: 18))
+        .shadow(color: .black.opacity(0.2), radius: 12, y: 4)
     }
 
     private var overlay: some View {

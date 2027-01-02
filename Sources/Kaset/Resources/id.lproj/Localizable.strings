@@ -768,4 +768,6 @@
 "Normal" = "Normal";
 "High" = "Tinggi";
 
-"Hide Shorts" = "Sembunyikan Shorts";
+"Couldn’t load more songs." = "Tidak dapat memuat lagu lainnya.";
+"Show Shorts" = "Tampilkan Shorts";
+"Show Shorts in the sidebar, recommendations, and search results." = "Tampilkan Shorts di bar samping, rekomendasi, dan hasil pencarian.";

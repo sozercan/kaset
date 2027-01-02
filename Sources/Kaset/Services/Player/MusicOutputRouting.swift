@@ -33,6 +33,15 @@ extension PlayerService {
         self.airPlayVolumeControl?.volume ?? self.localVolume
     }
 
+    var volumeReceiverName: String? {
+        guard let route = self.airPlayVolumeControl, route.volume != nil else { return nil }
+        return route.receiverName ?? String(localized: "AirPlay")
+    }
+
+    var volumeLabel: String {
+        [self.volumeReceiverName, String(localized: "Volume")].compactMap(\.self).joined(separator: ", ")
+    }
+
     private var airPlayVolumeControl: NativeAirPlay? {
         let airPlay = self.nativeAirPlay
         guard airPlay.isConnected else { return nil }

@@ -22,6 +22,7 @@ final class NativeAirPlay {
 
     private static let startupResetLevel: Float = 0.1
     private(set) var isConnected = false
+    private(set) var receiverName: String?
     private var receiverVolume: ReceiverVolume?
     @ObservationIgnored private var startupMute: StartupMute?
     @ObservationIgnored var onChange: (() -> Void)?
@@ -137,13 +138,9 @@ final class NativeAirPlay {
     }
 
     private func refreshReceiverVolume() {
-        guard self.isConnected, let context, var level = OutputContext.volume(of: context) else {
-            self.receiverVolume = nil
-            self.cancelStartupMute()
-            return
-        }
-        let devices = Set(OutputContext.routeDevices(context))
-        guard !devices.isEmpty else {
+        let devices = self.isConnected ? Set(self.context.map(OutputContext.routeDevices) ?? []) : []
+        self.receiverName = OutputContext.receiverName(devices)
+        guard !devices.isEmpty, let context, var level = OutputContext.volume(of: context) else {
             self.receiverVolume = nil
             self.cancelStartupMute()
             return
@@ -230,6 +227,14 @@ enum OutputContext {
 
     static func hasRoute(_ context: NSObject) -> Bool {
         !self.routeDevices(context).isEmpty
+    }
+
+    static func receiverName(_ devices: Set<NSObject>) -> String? {
+        let names = devices.compactMap { device in
+            let name = self.value("name", of: device) as? String ?? self.value("deviceName", of: device) as? String
+            return name?.trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty
+        }
+        return Set(names).sorted().joined(separator: ", ").nonEmpty
     }
 
     static func routeDevices(_ context: NSObject) -> [NSObject] {

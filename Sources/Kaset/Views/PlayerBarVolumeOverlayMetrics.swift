@@ -12,6 +12,7 @@ struct PlayerBarVolumeOverlayLayout: Equatable {
 
 enum PlayerBarVolumeOverlayMetrics {
     static let contentSize = CGSize(width: 46, height: 168)
+    static let receiverSize = CGSize(width: 224, height: 100)
     static let horizontalOutset: CGFloat = 22
     static let shadowOutset: CGFloat = 22
     static let anchorGap: CGFloat = 8
@@ -33,8 +34,8 @@ enum PlayerBarVolumeOverlayMetrics {
         NSRect(
             x: layout.frame.minX + self.horizontalOutset,
             y: layout.frame.minY + self.bottomOutset(for: layout.placement),
-            width: self.contentSize.width,
-            height: self.contentSize.height
+            width: layout.frame.width - self.horizontalOutset * 2,
+            height: layout.frame.height - self.shadowOutset - self.anchorGap
         )
     }
 
@@ -48,10 +49,11 @@ enum PlayerBarVolumeOverlayMetrics {
 
     static func placement(
         anchorFrame: NSRect,
-        visibleFrame: NSRect?
+        visibleFrame: NSRect?,
+        size: CGSize = contentSize
     ) -> PlayerBarVolumeOverlayPlacement {
         guard let visibleFrame else { return .above }
-        let requiredRoom = Self.contentSize.height + Self.anchorGap + Self.screenEdgeInset
+        let requiredRoom = size.height + Self.anchorGap + Self.screenEdgeInset
         let roomAbove = visibleFrame.maxY - anchorFrame.maxY
         let roomBelow = anchorFrame.minY - visibleFrame.minY
         if roomAbove >= requiredRoom {
@@ -65,28 +67,30 @@ enum PlayerBarVolumeOverlayMetrics {
 
     static func layout(
         anchorFrame: NSRect,
-        visibleFrame: NSRect?
+        visibleFrame: NSRect?,
+        size: CGSize = contentSize
     ) -> PlayerBarVolumeOverlayLayout {
-        let placement = Self.placement(anchorFrame: anchorFrame, visibleFrame: visibleFrame)
+        let placement = Self.placement(anchorFrame: anchorFrame, visibleFrame: visibleFrame, size: size)
+        let host = CGSize(width: size.width + Self.horizontalOutset * 2, height: size.height + Self.shadowOutset + Self.anchorGap)
         var origin = NSPoint(
-            x: anchorFrame.midX - Self.hostSize.width / 2,
-            y: placement == .above ? anchorFrame.maxY : anchorFrame.minY - Self.hostSize.height
+            x: anchorFrame.midX - host.width / 2,
+            y: placement == .above ? anchorFrame.maxY : anchorFrame.minY - host.height
         )
         if let visibleFrame {
             let bottomOutset = Self.bottomOutset(for: placement)
             origin.x = Self.clamped(
                 origin.x,
                 lower: visibleFrame.minX + Self.screenEdgeInset - Self.horizontalOutset,
-                upper: visibleFrame.maxX - Self.screenEdgeInset - Self.horizontalOutset - Self.contentSize.width
+                upper: visibleFrame.maxX - Self.screenEdgeInset - Self.horizontalOutset - size.width
             )
             origin.y = Self.clamped(
                 origin.y,
                 lower: visibleFrame.minY + Self.screenEdgeInset - bottomOutset,
-                upper: visibleFrame.maxY - Self.screenEdgeInset - bottomOutset - Self.contentSize.height
+                upper: visibleFrame.maxY - Self.screenEdgeInset - bottomOutset - size.height
             )
         }
         return PlayerBarVolumeOverlayLayout(
-            frame: NSRect(origin: origin, size: Self.hostSize),
+            frame: NSRect(origin: origin, size: host),
             placement: placement
         )
     }

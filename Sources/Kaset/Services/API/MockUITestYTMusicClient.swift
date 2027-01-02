@@ -86,7 +86,7 @@ final class MockUITestYTMusicClient: YTMusicClientProtocol {
         )
     }
 
-    func getPlaylist(id: String) async throws -> PlaylistTracksResponse {
+    func getPlaylist(id: String, forceRefresh _: Bool) async throws -> PlaylistTracksResponse {
         await Self.pause()
         let album = Fixtures.libraryAlbums().first { $0.id == id }
         let playlist = album.map {
@@ -118,7 +118,7 @@ final class MockUITestYTMusicClient: YTMusicClientProtocol {
         return PlaylistTracksResponse(detail: detail, continuationToken: nil)
     }
 
-    func getPlaylistContinuation(token _: String, requiresAuth _: Bool) async throws -> PlaylistContinuationResponse {
+    func getPlaylistContinuation(token _: String, requiresAuth _: Bool, forceRefresh _: Bool) async throws -> PlaylistContinuationResponse {
         PlaylistContinuationResponse(tracks: [], continuationToken: nil)
     }
 

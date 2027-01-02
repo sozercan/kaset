@@ -17,8 +17,9 @@ final class MusicQueueLoader {
 
     private(set) var isApplyingSmartShuffle = false
     @ObservationIgnored var mix: Mix?
-    @ObservationIgnored private(set) var isQueueLoading = false
-    @ObservationIgnored private var pendingAdvance: (source: UUID, intent: MusicPlaybackIntent)?
+    private(set) var isQueueLoading = false
+    private var pendingAdvance: (source: UUID, intent: MusicPlaybackIntent)?
+    private var retryPage: (@MainActor (PlayerService) async -> Void)?
     @ObservationIgnored private unowned let player: PlayerService
     @ObservationIgnored private var mixTask: Task<Bool, Never>?
     @ObservationIgnored private var smartTask: Task<Void, Never>?
@@ -34,6 +35,7 @@ final class MusicQueueLoader {
         self.mixTask = nil
         self.mix = nil
         self.isQueueLoading = false
+        self.retryPage = nil
         self.cancelPendingAdvance()
         self.resetSmartShuffle()
     }
@@ -47,7 +49,31 @@ final class MusicQueueLoader {
         let hadEnded = self.player.state == .ended
         self.player.transport.markEnded()
         guard continues || !hadEnded else { return }
-        self.pendingAdvance = continues && self.isQueueLoading ? source.map { ($0, self.player.currentMusicPlaybackIntent) } : nil
+        self.pendingAdvance = continues && (self.isQueueLoading || self.canRetry) ? source.map { ($0, self.player.currentMusicPlaybackIntent) } : nil
+    }
+
+    var waitingForSongs: Bool {
+        guard self.isQueueLoading, let pendingAdvance else { return false }
+        return self.player.state == .ended && !self.player.binding.wantsPlayback
+            && self.player.playingEntryID == pendingAdvance.source && self.player.acceptsMusicPlaybackIntent(pendingAdvance.intent)
+    }
+
+    var canRetry: Bool {
+        self.retryPage != nil
+    }
+
+    func failedToLoadPage(_ token: UUID, retry: @escaping @MainActor (PlayerService) async -> Void) {
+        guard self.isCurrentQueueLoad(token), self.isQueueLoading else { return }
+        self.isQueueLoading = false
+        self.retryPage = retry
+        self.player.queueEditor.didMutate()
+    }
+
+    func retryLoading() async {
+        guard let retryPage else { return }
+        self.retryPage = nil
+        self.isQueueLoading = true
+        await retryPage(self.player)
     }
 
     func resetSmartShuffle() {
@@ -90,13 +116,15 @@ final class MusicQueueLoader {
         token == self.player.queueContext
     }
 
-    func appendOriginalTracks(_ songs: [Song]) {
+    func appendOriginalTracks(_ songs: [Song], shuffleAdditions: Bool = false) {
         guard !songs.isEmpty else { return }
         let entries = songs.map { QueueEntry(song: $0) }
-        self.player.playbackQueue.append(entries)
         if case let .shuffled(original) = self.player.playbackQueue.order {
             self.player.playbackQueue.order = .shuffled(original: original + entries)
+        } else if self.player.shuffleEnabled {
+            self.player.playbackQueue.order = .shuffled(original: self.player.queueEntries + entries)
         }
+        self.player.playbackQueue.append(shuffleAdditions ? entries.shuffled() : entries)
         self.player.nativeAudio?.prepareNext()
         if !self.isQueueLoading {
             self.player.session.saveSoon()

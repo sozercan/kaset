@@ -40,6 +40,8 @@ struct NativeAirPlayVolumeTests {
         try self.selectReceiver(receiver, for: player)
 
         #expect(player.nativeAudio == nil)
+        #expect(player.volumeReceiverName == "Test Speaker")
+        #expect(player.volumeLabel.contains("Test Speaker"))
         #expect(receiver.writes.isEmpty)
         #expect(player.volume == 0.25)
         player.setVolumeImmediately(0.5)
@@ -54,6 +56,7 @@ struct NativeAirPlayVolumeTests {
 
         player.webAirPlayChanged(isConnected: true)
         #expect(player.volume == 0.75)
+        #expect(player.volumeReceiverName == nil)
     }
 
     @Test("An explicit mute before the first item survives one initial receiver reset", arguments: StartupRequest.allCases)
@@ -216,6 +219,7 @@ extension NativeAirPlayVolumeTests {
 
         if replaced {
             receiver.outputDevices = [.init()]
+            receiver.outputDevices.first?.name = "Replacement Speaker"
         } else {
             let devices = receiver.outputDevices
             receiver.outputDevices = []
@@ -228,6 +232,7 @@ extension NativeAirPlayVolumeTests {
         await player.toggleMute()
         #expect(receiver.writes == [0])
         #expect(player.isMuted)
+        #expect(player.volumeReceiverName == (replaced ? "Replacement Speaker" : "Test Speaker"))
     }
 
     @Test("A retained speaker does not supply volume when WebKit loads or plays a track", arguments: [false, true])
@@ -387,4 +392,5 @@ private final class VolumeReceiver: NSObject {
 
 private final class VolumeReceiverDevice: NSObject {
     @objc let deviceFeatures = 1
+    @objc var name = "Test Speaker"
 }

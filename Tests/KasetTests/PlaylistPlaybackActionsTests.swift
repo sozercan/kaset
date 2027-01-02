@@ -31,6 +31,17 @@ struct PlaylistPlaybackActionsTests {
         #expect(self.mockClient.getPlaylistContinuationTokens == ["mock-playlist-continuation|VL-pages|0", "second"])
         #expect(player.queue.map(\.videoId) == ["initial", "repeat", "repeat"])
         #expect(!player.queueLoader.isQueueLoading)
+        #expect(player.queueLoader.canRetry == (lastToken != nil))
+        guard lastToken != nil else { return }
+        let additional = TestFixtures.makeSong(id: "additional")
+        self.mockClient.forcedPlaylistContinuationResponses = [
+            PlaylistContinuationResponse(tracks: [repeated], continuationToken: "recovered"),
+            PlaylistContinuationResponse(tracks: [additional], continuationToken: nil),
+        ]
+        await player.queueLoader.retryLoading()
+        #expect(self.mockClient.getPlaylistContinuationTokens.suffix(2) == ["second", "recovered"])
+        #expect(player.queue.map(\.videoId) == ["initial", "repeat", "repeat", "additional"])
+        #expect(!player.queueLoader.canRetry)
     }
 
     @Test("Radio playlist tracks use browse playability when queue endpoint disagrees")

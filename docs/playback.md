@@ -412,7 +412,10 @@ Kaset treats its own queue as the source of truth whenever one exists:
 - At the end of a non-repeating queue, Kaset marks playback ended rather than
   allowing autoplay to continue into unrelated tracks. If more playlist pages are
   still loading, playback continues with the first song to arrive, unless the user
-  has paused, replayed, sought or started something else in the meantime
+  has paused, replayed, sought or started something else in the meantime.
+  When playback has to wait, the queue footer shows progress after 500 ms.
+  Retry continues a failed playlist load from the remaining pages without
+  replacing the queue. Starting another queue discards that retry.
 - In smart shuffle mode the queue may also contain ephemeral `.suggested`
   entries, which are stripped before persistence (see [Smart Shuffle](#smart-shuffle))
 
@@ -582,7 +585,7 @@ inserts up to `burst` entries marked `QueueEntry.source = .suggested`. Because r
 has no continuation token, the window tops up by re-seeding from later originals
 rather than paginating. Leaving smart mode strips not-yet-played suggestions.
 
-A queue started with the modern playlist header's Shuffle button sets `PlaybackQueue.excludesSuggestions`,
+A queue started with the playlist or album header's Shuffle button sets `PlaybackQueue.excludesSuggestions`,
 so it stays limited to that playlist even in `smart` mode. The flag is saved with the
 session and cleared when the shuffle mode changes or another queue starts.
 

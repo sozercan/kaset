@@ -143,6 +143,7 @@ final class MusicTransport {
 
     func resume() {
         let player = self.player
+        player.queueLoader.cancelPendingAdvance()
         switch player.binding {
         case .idle:
             return

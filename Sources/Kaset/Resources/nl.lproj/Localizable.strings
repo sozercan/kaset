@@ -768,4 +768,6 @@
 "Normal" = "Normaal";
 "High" = "Hoog";
 
-"Hide Shorts" = "Shorts verbergen";
+"Couldn’t load more songs." = "Meer nummers laden is mislukt.";
+"Show Shorts" = "Shorts tonen";
+"Show Shorts in the sidebar, recommendations, and search results." = "Toon Shorts in de navigatiekolom, aanbevelingen en zoekresultaten.";

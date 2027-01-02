@@ -139,4 +139,6 @@
 "Normal" = "Normal";
 "High" = "High";
 
-"Hide Shorts" = "Hide Shorts";
+"Couldn’t load more songs." = "Couldn’t load more songs.";
+"Show Shorts" = "Show Shorts";
+"Show Shorts in the sidebar, recommendations, and search results." = "Show Shorts in the sidebar, recommendations, and search results.";

@@ -768,4 +768,6 @@
 "Normal" = "Обычное";
 "High" = "Высокое";
 
-"Hide Shorts" = "Скрыть Shorts";
+"Couldn’t load more songs." = "Не удалось загрузить ещё треки.";
+"Show Shorts" = "Показывать Shorts";
+"Show Shorts in the sidebar, recommendations, and search results." = "Показывать Shorts в боковом меню, рекомендациях и результатах поиска.";

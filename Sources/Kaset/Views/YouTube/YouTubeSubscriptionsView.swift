@@ -7,20 +7,23 @@ struct YouTubeSubscriptionsView: View {
 
     var body: some View {
         YouTubeLoaderView(loader: self.loader) { feed in
+            let hideShorts = SettingsManager.shared.hideYouTubeShorts
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     if !feed.channels.isEmpty {
                         self.channelRail(feed.channels)
                     }
                     Group {
-                        if feed.videos.isEmpty {
+                        if self.loader.next == nil, feed.videos.forDiscovery(showShorts: !hideShorts).isEmpty {
                             YouTubeEmptyState(
                                 title: String(localized: "No subscription videos"),
                                 systemImage: "rectangle.stack.badge.play",
                                 description: Text("Videos from channels you subscribe to appear here.", comment: "Empty subscriptions feed description")
                             )
                         } else {
-                            YouTubeVideoGrid(videos: feed.videos, next: self.loader.next) { await self.loader.loadMore() }
+                            YouTubeVideoGrid(videos: feed.videos, next: self.loader.next, filterShorts: hideShorts, isLoadingMore: self.loader.state == .loadingMore) {
+                                await self.loader.loadMore()
+                            }
                         }
                     }
                     .padding(.horizontal, DetailContentLayout.horizontalInset)

@@ -56,6 +56,61 @@ struct PlaylistShufflePlaybackTests {
         if !shuffle { #expect(self.player.currentTrack?.videoId == "b") }
     }
 
+    @Test("A repeated cursor can be retried from fresh playlist data", arguments: [false, true])
+    func retryRepeatedCursor(beforePlayback: Bool) async throws {
+        defer { self.harness.tearDown() }
+        let model = await self.loadedViewModel(first: self.songs(0 ..< 2), pages: [self.songs(2 ..< 4), self.songs(4 ..< 6)])
+        let client = self.harness.client
+        let repeated = PlaylistContinuationResponse(tracks: self.songs(2 ..< 4), continuationToken: "mock-playlist-continuation|VLPL-shuffle|0")
+        client.forcedPlaylistContinuationResponses = [repeated, repeated]
+        if beforePlayback { await model.loadAllRemaining() }
+        await self.shuffle(model)
+        try #require(model.paginationInterrupted && self.player.queueLoader.canRetry)
+        let original = self.player.queueEntries.map(\.id)
+        #expect(original.count == 4)
+        await self.player.queueLoader.retryLoading()
+        #expect(client.getPlaylistIds.count == 2)
+        #expect(self.player.queueEntries.map(\.id) == original)
+        try #require(self.player.queueLoader.canRetry)
+        await self.player.queueLoader.retryLoading()
+        #expect(client.getPlaylistIds.count == 3)
+        #expect(self.player.queueEntries.prefix(4).map(\.id) == original)
+        #expect(self.player.queue.map(\.videoId).sorted() == self.songs(0 ..< 6).map(\.videoId))
+        #expect(!self.player.queueLoader.canRetry)
+    }
+
+    @Test("Retry adds only missing shuffled tracks after a later page fails")
+    func retryIncompleteShuffle() async throws {
+        defer { self.harness.tearDown() }
+        let model = await self.loadedViewModel(first: self.songs(0 ..< 2), pages: [self.songs(2 ..< 4), self.songs(4 ..< 6)])
+        let client = self.harness.client
+        client.beforePlaylistContinuationReturn = { @MainActor _ in
+            if client.getPlaylistContinuationCallCount == 2 { client.shouldThrowError = URLError(.notConnectedToInternet) }
+        }
+        await self.shuffle(model)
+        client.beforePlaylistContinuationReturn = nil
+        client.shouldThrowError = nil
+        try #require(self.player.queueLoader.canRetry)
+        let started = self.player.currentTrack?.videoId
+        #expect(self.player.queue.count == 4)
+        self.player.queueEditor.insertNextInQueue(PlayerHarness.songs("requested"))
+        let edited = self.player.queueEntries.map(\.id)
+        client.getPlaylistError = URLError(.notConnectedToInternet)
+        try #require(await !model.refresh())
+        let requests = client.getPlaylistIds.count
+        await self.player.queueLoader.retryLoading()
+        #expect(client.getPlaylistIds.count == requests + 1)
+        #expect(self.player.queueEntries.map(\.id) == edited)
+        try #require(self.player.queueLoader.canRetry)
+        client.getPlaylistError = nil
+        await self.player.queueLoader.retryLoading()
+        #expect(self.player.queueEntries.prefix(edited.count).map(\.id) == edited)
+        #expect(self.player.queue.map(\.videoId).sorted() == ["requested"] + self.songs(0 ..< 6).map(\.videoId))
+        #expect(self.player.currentTrack?.videoId == started)
+        #expect(!self.player.queueLoader.canRetry)
+        #expect(self.player.playbackQueue.excludesSuggestions)
+    }
+
     @Test("Shuffle Play starts on the first song of the shuffled order")
     func startsOnShuffledFirstSong() async {
         defer { self.harness.tearDown() }

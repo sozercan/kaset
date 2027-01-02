@@ -99,3 +99,4 @@ What becomes easier or more difficult because of this change?
 | [0061](0061-sidebar-style.md) | Sidebar style and collapsible sections | Accepted |
 | [0062](0062-native-airplay.md) | AirPlay for native music playback | Accepted |
 | [0063](0063-open-album-and-artist-links.md) | Open album and artist links | Accepted |
+| [0064](0064-playback-and-discovery-controls.md) | Playback and discovery controls | Accepted |

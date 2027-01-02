@@ -52,11 +52,11 @@ struct YouTubeWatchView: View {
                     self.mainColumn
                         .frame(maxWidth: .infinity, alignment: .leading)
 
-                    YouTubeWatchRelatedColumn(
-                        loadingState: self.viewModel.loadingState,
-                        related: self.viewModel.data.related
-                    )
-                    .frame(width: 360)
+                    let related = self.viewModel.data.related.forDiscovery(showShorts: self.settings.showYouTubeShorts)
+                    if self.viewModel.loadingState != .loaded || !related.isEmpty {
+                        YouTubeWatchRelatedColumn(loadingState: self.viewModel.loadingState, related: related)
+                            .frame(width: 360)
+                    }
                 }
                 .foregroundStyle(.artworkPrimary)
             }

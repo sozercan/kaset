@@ -87,7 +87,7 @@ extension ShapeStyle where Self == ArtworkStyle {
 }
 
 struct DeepColorButtonStyle: ButtonStyle {
-    let theme: DeepColorTheme
+    let theme: DeepColorTheme?
     var isProminent = false
 
     @Environment(\.isEnabled) private var isEnabled
@@ -96,9 +96,9 @@ struct DeepColorButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.body.weight(.medium))
-            .foregroundStyle(self.isProminent ? self.theme.onAccent.color : self.theme.accent.color)
+            .foregroundStyle(self.isProminent ? .artworkOnAccent : .artworkAccent)
             .padding(.horizontal, 14)
-            .frame(minHeight: 32)
+            .frame(minHeight: self.theme == nil ? 28 : 32)
             .background { self.surface }
             .contentShape(.capsule)
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
@@ -112,12 +112,12 @@ struct DeepColorButtonStyle: ButtonStyle {
     private var surface: some View {
         if self.isProminent {
             Capsule()
-                .fill(.tint)
+                .fill(.artworkAccent)
                 .brightness(self.isHovering && self.isEnabled ? 0.05 : 0)
-        } else {
+        } else if let theme {
             Capsule()
-                .fill(self.theme.surface.color.opacity(DeepColorTheme.surfaceOpacity))
-                .strokeBorder(self.theme.accent.color.opacity(self.isHovering && self.isEnabled ? 0.65 : 0.28), lineWidth: 0.75)
+                .fill(theme.surface.color.opacity(DeepColorTheme.surfaceOpacity))
+                .strokeBorder(theme.accent.color.opacity(self.isHovering && self.isEnabled ? 0.65 : 0.28), lineWidth: 0.75)
         }
     }
 }
@@ -134,8 +134,8 @@ private struct ArtworkButtonModifier: ViewModifier {
     @Environment(\.deepColorTheme) private var theme
 
     func body(content: Content) -> some View {
-        if let theme {
-            content.buttonStyle(DeepColorButtonStyle(theme: theme, isProminent: self.isProminent))
+        if self.theme != nil || self.isProminent {
+            content.buttonStyle(DeepColorButtonStyle(theme: self.theme, isProminent: self.isProminent))
         } else {
             content.buttonStyle(.bordered)
         }

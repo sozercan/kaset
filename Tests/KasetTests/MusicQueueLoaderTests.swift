@@ -118,7 +118,9 @@ struct MusicQueueLoaderTests {
         defer { self.harness.tearDown() }
         let token = try await self.endWhileLoading()
 
+        #expect(self.player.queueLoader.waitingForSongs)
         self.player.queueLoader.appendOriginalTracks(PlayerHarness.songs("c", "d"))
+        #expect(!self.player.queueLoader.waitingForSongs)
         #expect(self.player.currentTrack?.videoId == "c")
         #expect(self.harness.load?.videoId == "c")
         #expect(self.player.binding.wantsPlayback)
@@ -195,6 +197,74 @@ struct MusicQueueLoaderTests {
         #expect(self.player.progress == position)
         #expect(!self.player.binding.wantsPlayback)
     }
+}
+
+extension MusicQueueLoaderTests {
+    @Test("Retry resumes at the failed cursor without replaying earlier pages or overriding a pause", arguments: [false, true])
+    func retryFailedPage(paused: Bool) async throws {
+        defer { self.harness.tearDown() }
+        let harness = self.harness
+        let playlist = TestFixtures.makePlaylist(id: "VLPL-retry")
+        let client = harness.client
+        client.playlistDetails[playlist.id] = PlaylistDetail(playlist: playlist, tracks: PlayerHarness.songs("a"))
+        client.playlistContinuationTracks[playlist.id] = [PlayerHarness.songs("b"), PlayerHarness.songs("c")]
+        client.beforePlaylistContinuationReturn = { @MainActor _ in
+            guard client.getPlaylistContinuationCallCount == 2 else { return }
+            await harness.player.next()
+            harness.confirm()
+            harness.end()
+            #expect(await eventually { harness.player.state == .ended })
+            client.shouldThrowError = URLError(.notConnectedToInternet)
+        }
+        await PlaylistPlaybackActions.playPlaylist(playlist, client: client, playerService: self.player).value
+        client.beforePlaylistContinuationReturn = nil
+        client.shouldThrowError = nil
+        try #require(self.player.queueLoader.canRetry)
+        if paused { self.player.transport.pause() }
+        await self.player.queueLoader.retryLoading()
+        #expect(!self.player.queueLoader.canRetry)
+        #expect(self.player.queue.map(\.videoId) == ["a", "b", "c"])
+        #expect(self.player.currentTrack?.videoId == (paused ? "b" : "c"))
+        #expect(self.player.binding.wantsPlayback == !paused)
+        #expect(client.getPlaylistContinuationCallCount == 3)
+    }
+
+    @Test("A replacement queue discards its predecessor's retry")
+    func replacementDropsRetry() async throws {
+        defer { self.harness.tearDown() }
+        let token = try await self.endWhileLoading()
+        self.player.queueLoader.failedToLoadPage(token) { _ in Issue.record("Retried an obsolete playlist") }
+        try #require(self.player.queueLoader.canRetry)
+        await self.player.playQueue(PlayerHarness.songs("replacement"), startingAt: 0)
+        #expect(!self.player.queueLoader.canRetry)
+        await self.player.queueLoader.retryLoading()
+        #expect(self.player.currentTrack?.videoId == "replacement")
+    }
+
+    @Test("Turning off shuffle restores the playlist order of retried pages", arguments: [1, 3])
+    func originalOrderAfterRetry(initialCount: Int) async throws {
+        defer { self.harness.tearDown() }
+        let playlist = TestFixtures.makePlaylist(id: "VLPL-shuffle-retry")
+        let songs = (0 ..< 40).map { TestFixtures.makeSong(id: "song-\($0)") }
+        let client = self.harness.client
+        client.playlistDetails[playlist.id] = PlaylistDetail(playlist: playlist, tracks: Array(songs.prefix(initialCount)))
+        let firstPage = Array(songs[initialCount ..< 23])
+        client.playlistContinuationTracks[playlist.id] = [firstPage, Array(songs.dropFirst(23))]
+        client.beforePlaylistContinuationReturn = { @MainActor _ in
+            if client.getPlaylistContinuationCallCount == 2 { client.shouldThrowError = URLError(.notConnectedToInternet) }
+        }
+        self.player.shuffleMode = .on
+        await PlaylistPlaybackActions.playPlaylist(playlist, client: client, playerService: self.player).value
+        client.beforePlaylistContinuationReturn = nil
+        client.shouldThrowError = nil
+        try #require(self.player.queueLoader.canRetry)
+        let partial = self.player.queue.map(\.videoId)
+        #expect(Array(partial.dropFirst(initialCount)) != firstPage.map(\.videoId))
+        await self.player.queueLoader.retryLoading()
+        #expect(Array(self.player.queue.prefix(partial.count)).map(\.videoId) == partial)
+        self.player.playbackQueue.unshuffle()
+        #expect(self.player.queue.map(\.videoId) == songs.map(\.videoId))
+    }
 
     @Test("A playlist whose first page ends early continues into the next page")
     func playlistContinuesIntoNextPage() async {
@@ -255,6 +325,7 @@ struct MusicQueueLoaderTests {
         }
         let track = self.player.currentTrack?.videoId
         let isPlaying = self.player.binding.wantsPlayback
+        #expect(!self.player.queueLoader.waitingForSongs)
 
         self.player.queueLoader.appendOriginalTracks(PlayerHarness.songs("c"))
 

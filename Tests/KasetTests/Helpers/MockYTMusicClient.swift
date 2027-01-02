@@ -128,7 +128,7 @@ final class MockYTMusicClient: YTMusicClientProtocol {
         try await self.library.getLibraryContent()
     }
 
-    func getPlaylist(id: String) async throws -> PlaylistTracksResponse {
+    func getPlaylist(id: String, forceRefresh _: Bool) async throws -> PlaylistTracksResponse {
         try await self.playlists.getPlaylist(id: id)
     }
 
@@ -136,7 +136,7 @@ final class MockYTMusicClient: YTMusicClientProtocol {
         try self.playlists.getPlaylistAllTracks(playlistId: playlistId)
     }
 
-    func getPlaylistContinuation(token: String, requiresAuth: Bool) async throws -> PlaylistContinuationResponse {
+    func getPlaylistContinuation(token: String, requiresAuth: Bool, forceRefresh _: Bool) async throws -> PlaylistContinuationResponse {
         try await self.playlists.getPlaylistContinuation(token: token, requiresAuth: requiresAuth)
     }
 

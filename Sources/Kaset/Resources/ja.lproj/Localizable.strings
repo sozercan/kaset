@@ -766,4 +766,6 @@
 "Normal" = "標準";
 "High" = "高音質";
 
-"Hide Shorts" = "ショート動画を非表示";
+"Couldn’t load more songs." = "追加の曲を読み込めませんでした。";
+"Show Shorts" = "ショートを表示";
+"Show Shorts in the sidebar, recommendations, and search results." = "サイドバー、おすすめ、検索結果にショートを表示します。";

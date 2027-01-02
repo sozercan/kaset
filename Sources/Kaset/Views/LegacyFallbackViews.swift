@@ -82,10 +82,7 @@ struct SimplePlaylistDetailView: View {
                     }
                     .buttonStyle(.borderedProminent)
                     Button(String(localized: "Shuffle"), systemImage: "shuffle") {
-                        if !self.playerService.shuffleEnabled {
-                            self.playerService.toggleShuffle()
-                        }
-                        Task { await self.playerService.playQueue(playable, startingAt: 0) }
+                        PlaylistPlaybackActions.shuffleLoadedPlaylist(self.viewModel, playerService: self.playerService) { $0.tracks.filter(\.isPlayable) }
                     }
                     .buttonStyle(.bordered)
                 }

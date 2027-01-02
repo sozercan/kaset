@@ -181,6 +181,11 @@ final class SettingsManager {
         didSet { self.save(self.hideYouTubeShorts, .hideYouTubeShorts) }
     }
 
+    var showYouTubeShorts: Bool {
+        get { !self.hideYouTubeShorts }
+        set { self.hideYouTubeShorts = !newValue }
+    }
+
     var swipeToGoBackEnabled: Bool {
         didSet { self.save(self.swipeToGoBackEnabled, .swipeToGoBackEnabled) }
     }

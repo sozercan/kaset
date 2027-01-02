@@ -768,4 +768,6 @@
 "Normal" = "보통";
 "High" = "높음";
 
-"Hide Shorts" = "Shorts 숨기기";
+"Couldn’t load more songs." = "노래를 더 불러올 수 없습니다.";
+"Show Shorts" = "Shorts 표시";
+"Show Shorts in the sidebar, recommendations, and search results." = "사이드바, 추천 및 검색 결과에 Shorts를 표시합니다.";

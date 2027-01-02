@@ -15,6 +15,7 @@ final class PlaylistDetailViewModel {
     private let likeStatusManager: SongLikeStatusManager
     private let logger = DiagnosticsLogger.api
     @ObservationIgnored private var seenTokens: Set<String> = []
+    @ObservationIgnored private var refreshPages = false
     @ObservationIgnored private var loadTask: Task<Void, Never>?
     @ObservationIgnored private var pageTask: Task<Void, Never>?
     @ObservationIgnored private var fullLoadTask: Task<Void, Never>?
@@ -40,6 +41,10 @@ final class PlaylistDetailViewModel {
         self.continuationToken != nil
     }
 
+    var needsQueueContinuation: Bool {
+        self.hasMore || self.paginationInterrupted
+    }
+
     var isRemovingTrack: Bool {
         self.pendingRemoval != nil
     }
@@ -57,9 +62,9 @@ final class PlaylistDetailViewModel {
         LikedMusicPlaylist.matches(id: self.playlist.id)
     }
 
-    func load() async {
+    func load(forceRefresh: Bool = false) async {
         guard self.loadingState != .loading, self.loadingState != .loadingMore else { return }
-        await self.startLoad()
+        await self.startLoad(forceRefresh: forceRefresh)
     }
 
     func ensureLoaded() async {
@@ -176,12 +181,13 @@ final class PlaylistDetailViewModel {
         waiters.forEach { $0.resume() }
     }
 
-    private func startLoad() async {
+    private func startLoad(forceRefresh: Bool = false) async {
         [self.loadTask, self.pageTask, self.fullLoadTask].forEach { $0?.cancel() }
         self.pageTask = nil
         self.fullLoadTask = nil
         self.continuationToken = nil
         self.seenTokens = []
+        self.refreshPages = forceRefresh
         self.paginationInterrupted = false
         self.loadingState = .loading
         self.logger.info("Loading playlist: \(self.playlist.title), ID: \(self.playlist.id)")
@@ -195,7 +201,7 @@ final class PlaylistDetailViewModel {
             if self.isLikedMusic {
                 self.likeStatusManager.beginLikedMusicLoad()
             }
-            let response = try await self.client.getPlaylist(id: self.playlist.id)
+            let response = try await self.client.getPlaylist(id: self.playlist.id, forceRefresh: self.refreshPages)
             var detail = response.detail
             var token = response.continuationToken
             let allTracks = try await self.radioTracks()
@@ -226,7 +232,7 @@ final class PlaylistDetailViewModel {
             }
         }
         do {
-            let response = try await self.client.getPlaylistContinuation(token: token, requiresAuth: requiresAuth)
+            let response = try await self.client.getPlaylistContinuation(token: token, requiresAuth: requiresAuth, forceRefresh: self.refreshPages)
             guard self.continuationToken == token, let current = self.loaded else { return }
             self.seenTokens.insert(token)
             let known = Set(current.tracks.map(\.videoId))

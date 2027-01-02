@@ -179,10 +179,12 @@ extension PlayerControl {
     }
 
     static func airPlay(_ player: PlayerService, anchor: AirPlayPickerAnchor) -> PlayerControl {
-        PlayerControl(
+        let connected = player.isAirPlaying
+        let name = connected && !player.isAirPlayConnected ? player.nativeAirPlay.receiverName : nil
+        return PlayerControl(
             symbol: "airplayaudio",
-            label: player.isAirPlaying ? String(localized: "AirPlay Connected") : String(localized: "AirPlay"),
-            isActive: player.isAirPlaying,
+            label: name.map { "AirPlay: \($0)" } ?? (connected ? String(localized: "AirPlay Connected") : String(localized: "AirPlay")),
+            isActive: connected,
             isEnabled: player.currentTrack != nil
         ) {
             HapticService.toggle()

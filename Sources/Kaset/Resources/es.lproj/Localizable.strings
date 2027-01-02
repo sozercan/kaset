@@ -768,4 +768,6 @@
 "Normal" = "Normal";
 "High" = "Alta";
 
-"Hide Shorts" = "Ocultar Shorts";
+"Couldn’t load more songs." = "No se pudieron cargar más canciones.";
+"Show Shorts" = "Mostrar Shorts";
+"Show Shorts in the sidebar, recommendations, and search results." = "Mostrar Shorts en la barra lateral, las recomendaciones y los resultados de búsqueda.";

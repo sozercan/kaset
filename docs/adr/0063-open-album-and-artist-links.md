@@ -56,9 +56,11 @@ to a page such as `FEmusic_home` would reach the album route.
   player, falls back to Home if needed, and stores a `MusicNavigationRequest` (a UUID and the
   destination) in the model's `MusicNavigationRequests`, which `MainWindow` puts in the environment.
 - `.playerBarMusicNavigation(path:)`, which every music tab and pinned item already applies to its
-  stack, observes the request with `onChange(initial: true)`, consumes it, and appends the
-  destination to its path. Observing with `initial` lets a stack that appears after the link
-  arrived, such as after a source switch or when the window opens, still take it. Each tab applies
+  stack, consumes the request from the `onAppear` of an empty background view identified by the
+  request's UUID, and appends the destination to its path. A stack that appears after the link
+  arrived, such as after a source switch or when the window opens, still takes it. `onChange` isn't
+  used because SwiftUI on macOS 15 updates the view but can drop the action when a request arrives
+  while another page is being pushed, which leaves the link pending. Each tab applies
   the modifier several times, so a request is consumed once by UUID, and a newer request
   supersedes an older one.
 - The request lives with `MainWindowModel`, which owns the music route, rather than on a playback

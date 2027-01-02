@@ -66,15 +66,22 @@ private struct PlayerBarMusicNavigationModifier: ViewModifier {
     @Environment(MusicNavigationRequests.self) private var musicNavigation: MusicNavigationRequests?
 
     func body(content: Content) -> some View {
+        let pending = self.musicNavigation?.pending
         content
             .environment(\.playerBarNavigationAction, .appending(to: self.$navigationPath))
-            .onChange(of: self.musicNavigation?.pending, initial: true) { _, request in
-                guard let request, self.musicNavigation?.consume(request) == true else { return }
-                switch request.destination {
-                case let .artist(artist): self.push(artist)
-                case let .album(album): self.push(album)
-                }
+            .background {
+                Color.clear
+                    .onAppear { self.open(pending) }
+                    .id(pending?.id)
             }
+    }
+
+    private func open(_ request: MusicNavigationRequest?) {
+        guard let request, self.musicNavigation?.consume(request) == true else { return }
+        switch request.destination {
+        case let .artist(artist): self.push(artist)
+        case let .album(album): self.push(album)
+        }
     }
 
     private func push(_ destination: some Hashable) {

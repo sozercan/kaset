@@ -25,6 +25,7 @@ struct QueueList: View {
             }
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
+            .safeAreaInset(edge: .bottom, spacing: 0) { QueueContinuationFooter(loader: self.playerService.queueLoader) }
             .accessibilityIdentifier(AccessibilityID.Queue.scrollView)
         }
     }
@@ -83,6 +84,38 @@ struct QueueList: View {
         Task {
             guard let intent = player.claimMusicPlaybackIntent(reservation, queueEntryID: entryID) else { return }
             await player.playFromQueue(entryID: entryID, intent: intent)
+        }
+    }
+}
+
+struct QueueContinuationFooter: View {
+    let loader: MusicQueueLoader
+    @State private var showProgress = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if self.loader.canRetry {
+                HStack(spacing: 8) {
+                    Text("Couldn’t load more songs.").foregroundStyle(.artworkSecondary)
+                    Button(String(localized: "Retry")) { Task { await self.loader.retryLoading() } }
+                        .buttonStyle(.link)
+                }
+            } else if self.loader.waitingForSongs, self.showProgress {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text("Loading songs...").foregroundStyle(.artworkSecondary)
+                }
+            }
+        }
+        .font(.callout)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, self.loader.canRetry || self.showProgress ? 10 : 0)
+        .task(id: self.loader.waitingForSongs) {
+            self.showProgress = false
+            guard self.loader.waitingForSongs else { return }
+            try? await Task.sleep(for: .milliseconds(500))
+            guard !Task.isCancelled else { return }
+            self.showProgress = true
         }
     }
 }
