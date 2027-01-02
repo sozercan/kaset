@@ -305,7 +305,7 @@ Remote command center integration for media key support:
 - Registers `MPRemoteCommandCenter` handlers
 - Handles media keys (play/pause, next, previous, seek)
 - Routes commands to `PlayerService` / `YouTubePlayerService` based on the active source
-- For music, publishes playback state only: WebKit's card is the single Kaset entry, and the state keeps the Play key on Kaset after a pause. YouTube video publishes a tagged minimal entry (title, channel) ([ADR-0050](adr/0050-single-now-playing-entry.md))
+- For WebKit music, stays released with no native state-only entry so WebKit's card is the single Kaset entry; native music publishes a tagged entry with timeline and artwork, and YouTube video publishes a tagged minimal entry (title, channel) ([ADR-0050](adr/0050-single-now-playing-entry.md))
 - The music page forwards its play and pause media-session actions (and next/previous in the next/previous control style) over the bridge (`REMOTE_*`), and they go through the same native transport queue as media keys
 - Admits App Intents transport commands through the same ingress (`handleAppIntentCommand`)
 

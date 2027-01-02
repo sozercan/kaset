@@ -15,14 +15,12 @@ final class NowPlayingManager {
 
     enum NowPlayingClaim: Equatable {
         case handsOff
-        case stateOnly(NativeClaimPlaybackState)
         case release
         case claim(title: String, artist: String, playbackState: NativeClaimPlaybackState, timeline: NowPlayingTimeline? = nil, artwork: NSImage? = nil)
     }
 
     enum NativeNowPlayingOwnership: Equatable {
         case none
-        case stateOnly
         case claim
         case musicTimeline
     }
@@ -51,14 +49,13 @@ final class NowPlayingManager {
         (self.commands, self.ingress) = AsyncStream.makeStream()
     }
 
-    static func desiredClaim(state: MusicPlaybackState, hasTrack: Bool, activeVideo: ActiveVideoClaim?) -> NowPlayingClaim {
+    static func desiredClaim(state: MusicPlaybackState, activeVideo: ActiveVideoClaim?) -> NowPlayingClaim {
         if let activeVideo {
             return .claim(title: activeVideo.title, artist: activeVideo.artist, playbackState: activeVideo.playbackState)
         }
         switch state {
-        case .playing: return .stateOnly(.playing)
         case .buffering, .loading: return .handsOff
-        case .idle, .paused, .ended, .error: return hasTrack ? .stateOnly(.paused) : .release
+        case .playing, .idle, .paused, .ended, .error: return .release
         }
     }
 
@@ -70,28 +67,11 @@ final class NowPlayingManager {
         switch (claim, ownership) {
         case (.handsOff, .none), (.release, .none):
             return .none
-        case (.handsOff, .stateOnly):
-            center.playbackState = .playing
-            return .stateOnly
         case (.handsOff, .claim):
             guard center.hasNativeClaim else { return .none }
             center.playbackState = .playing
             return .claim
-        case (.handsOff, .musicTimeline):
-            guard center.hasNativeClaim else { return .none }
-            center.clearNowPlayingInfo()
-            center.playbackState = .playing
-            return .stateOnly
-        case let (.stateOnly(state), _):
-            if center.hasNativeClaim {
-                center.clearNowPlayingInfo()
-            }
-            center.playbackState = state.mediaPlayerPlaybackState
-            return .stateOnly
-        case (.release, .stateOnly):
-            center.playbackState = .stopped
-            return .none
-        case (.release, .claim), (.release, .musicTimeline):
+        case (.handsOff, .musicTimeline), (.release, .claim), (.release, .musicTimeline):
             guard center.hasNativeClaim else { return .none }
             center.playbackState = .stopped
             center.clearNowPlayingInfo()
@@ -156,7 +136,7 @@ final class NowPlayingManager {
             let timeline = NowPlayingTimeline(duration: player.duration, elapsed: player.progress, rate: player.isPlaying ? 1 : 0)
             return .claim(title: track.title, artist: track.artistsDisplay, playbackState: player.binding.wantsPlayback ? .playing : .paused, timeline: timeline, artwork: artwork)
         }
-        return Self.desiredClaim(state: player.state, hasTrack: player.currentTrack != nil, activeVideo: activeVideo)
+        return Self.desiredClaim(state: player.state, activeVideo: activeVideo)
     }
 
     private func observePlayback() {
