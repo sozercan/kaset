@@ -9,44 +9,38 @@ struct NowPlayingClaimTests {
     private static let pausedVideo = NowPlayingManager.ActiveVideoClaim(title: "Video", artist: "Channel", playbackState: .paused)
     private static let pausedClaim = NowPlayingManager.NowPlayingClaim.claim(title: "Video", artist: "Channel", playbackState: .paused)
 
-    @Test("Music playback state maps to the expected claim")
+    @Test("Music playback states stay released or hands-off without publishing state-only entries")
     func desiredClaimForMusic() {
-        #expect(NowPlayingManager.desiredClaim(state: .playing, hasTrack: true, activeVideo: nil) == .stateOnly(.playing))
         for state in [PlayerService.PlaybackState.loading, .buffering] {
-            #expect(NowPlayingManager.desiredClaim(state: state, hasTrack: true, activeVideo: nil) == .handsOff)
+            #expect(NowPlayingManager.desiredClaim(state: state, activeVideo: nil) == .handsOff)
         }
-        for state in [PlayerService.PlaybackState.paused, .ended, .idle, .error("boom")] {
-            #expect(NowPlayingManager.desiredClaim(state: state, hasTrack: true, activeVideo: nil) == .stateOnly(.paused))
-        }
-        for state in [PlayerService.PlaybackState.idle, .paused] {
-            #expect(NowPlayingManager.desiredClaim(state: state, hasTrack: false, activeVideo: nil) == .release)
+        for state in [PlayerService.PlaybackState.playing, .paused, .ended, .idle, .error("boom")] {
+            #expect(NowPlayingManager.desiredClaim(state: state, activeVideo: nil) == .release)
         }
     }
 
     @Test("An active video claims with its own metadata and state regardless of music state")
     func videoClaims() {
         let playing = NowPlayingManager.ActiveVideoClaim(title: "Video", artist: "Channel", playbackState: .playing)
-        #expect(NowPlayingManager.desiredClaim(state: .paused, hasTrack: true, activeVideo: Self.pausedVideo) == Self.pausedClaim)
-        #expect(NowPlayingManager.desiredClaim(state: .paused, hasTrack: false, activeVideo: playing)
+        #expect(NowPlayingManager.desiredClaim(state: .paused, activeVideo: Self.pausedVideo) == Self.pausedClaim)
+        #expect(NowPlayingManager.desiredClaim(state: .playing, activeVideo: playing)
             == .claim(title: "Video", artist: "Channel", playbackState: .playing))
     }
 
-    @Test("State-only drops Kaset's claim metadata but never foreign metadata")
-    func stateOnlyDropsOnlyNativeMetadata() {
+    @Test("Music state transitions never write to the system center from an unowned state")
+    func musicStaysUnownedWithoutWrites() {
         let center = FakeNowPlayingCenter()
-        var ownership = NowPlayingManager.apply(Self.pausedClaim, to: center, ownership: .none)
-        #expect(center.claim?.title == "Video")
-
-        ownership = NowPlayingManager.apply(.stateOnly(.playing), to: center, ownership: ownership)
-        #expect(ownership == .stateOnly)
-        #expect(center.claim == nil)
-        #expect(center.playbackState == .playing)
-
-        let foreign = FakeNowPlayingCenter()
-        foreign.foreignInfo = true
-        _ = NowPlayingManager.apply(.stateOnly(.paused), to: foreign, ownership: .claim)
-        #expect(foreign.foreignInfo)
-        #expect(foreign.playbackState == .paused)
+        var ownership: NowPlayingManager.NativeNowPlayingOwnership = .none
+        let states: [PlayerService.PlaybackState] = [.idle, .loading, .buffering, .playing, .paused, .playing, .ended, .error("boom"), .idle]
+        for state in states {
+            let claim = NowPlayingManager.desiredClaim(state: state, activeVideo: nil)
+            ownership = NowPlayingManager.apply(claim, to: center, ownership: ownership)
+            #expect(ownership == .none)
+            #expect(center.claim == nil)
+        }
+        #expect(center.playbackState == .unknown)
+        #expect(center.playbackStateWrites == 0)
+        #expect(center.clearCalls == 0)
     }
 
     @Test("Hands-off keeps an existing video claim playing and never publishes a new one")
@@ -54,6 +48,7 @@ struct NowPlayingClaimTests {
         let empty = FakeNowPlayingCenter()
         #expect(NowPlayingManager.apply(.handsOff, to: empty, ownership: .none) == .none)
         #expect(empty.playbackState == .unknown)
+        #expect(empty.playbackStateWrites == 0)
 
         let center = FakeNowPlayingCenter()
         let ownership = NowPlayingManager.apply(Self.pausedClaim, to: center, ownership: .none)
@@ -62,18 +57,18 @@ struct NowPlayingClaimTests {
         #expect(center.playbackState == .playing)
     }
 
-    @Test("Loading WebKit withdraws the playing native music timeline and keeps media keys active")
+    @Test("Loading WebKit withdraws the playing native music timeline without a state-only entry")
     func nativeMusicToWebKit() {
         let center = FakeNowPlayingCenter()
         let native = NowPlayingManager.apply(Self.musicClaim(elapsed: 12), to: center, ownership: .none)
         #expect(center.timeline?.rate == 1)
 
-        let loading = NowPlayingManager.desiredClaim(state: .loading, hasTrack: true, activeVideo: nil)
+        let loading = NowPlayingManager.desiredClaim(state: .loading, activeVideo: nil)
         let handoff = NowPlayingManager.apply(loading, to: center, ownership: native)
-        #expect(handoff == .stateOnly)
+        #expect(handoff == .none)
         #expect(center.timeline == nil)
         #expect(center.claim == nil)
-        #expect(center.playbackState == .playing)
+        #expect(center.playbackState == .stopped)
 
         let foreign = FakeNowPlayingCenter()
         foreign.foreignInfo = true
@@ -82,34 +77,49 @@ struct NowPlayingClaimTests {
         #expect(foreign.playbackState == .unknown)
     }
 
-    @Test("Release stops Kaset's player and clears any claim", arguments: [false, true])
-    func release(fromClaim: Bool) {
+    @Test("Release stops Kaset's claim, ignores foreign metadata, and skips repeat writes", arguments: [false, true])
+    func release(isMusicTimeline: Bool) {
         let center = FakeNowPlayingCenter()
-        let claim = fromClaim ? Self.pausedClaim : .stateOnly(.paused)
+        let claim = isMusicTimeline ? Self.musicClaim(elapsed: 8) : Self.pausedClaim
         let ownership = NowPlayingManager.apply(claim, to: center, ownership: .none)
         #expect(NowPlayingManager.apply(.release, to: center, ownership: ownership) == .none)
         #expect(center.claim == nil)
         #expect(center.playbackState == .stopped)
+        let writes = center.playbackStateWrites
+        let clears = center.clearCalls
+        #expect(NowPlayingManager.apply(.release, to: center, ownership: .none) == .none)
+        #expect(center.playbackStateWrites == writes)
+        #expect(center.clearCalls == clears)
+
+        let foreign = FakeNowPlayingCenter()
+        foreign.foreignInfo = true
+        #expect(NowPlayingManager.apply(.release, to: foreign, ownership: ownership) == .none)
+        #expect(foreign.foreignInfo)
+        #expect(foreign.playbackState == .unknown)
     }
 
-    @Test("A video claim hands over to music's state only and stays there")
+    @Test("A video claim hands over to released music and stays unowned")
     func videoClaimHandsOverToMusic() {
         let center = FakeNowPlayingCenter()
         var ownership = NowPlayingManager.apply(Self.pausedClaim, to: center, ownership: .none)
         ownership = NowPlayingManager.apply(.handsOff, to: center, ownership: ownership)
-        ownership = NowPlayingManager.apply(.stateOnly(.paused), to: center, ownership: ownership)
-        for claim in [NowPlayingManager.NowPlayingClaim.handsOff, .stateOnly(.playing), .stateOnly(.paused)] {
+        ownership = NowPlayingManager.apply(.release, to: center, ownership: ownership)
+        #expect(ownership == .none)
+        #expect(center.claim == nil)
+        #expect(center.playbackState == .stopped)
+        let writes = center.playbackStateWrites
+        for claim in [NowPlayingManager.NowPlayingClaim.handsOff, .release] {
             ownership = NowPlayingManager.apply(claim, to: center, ownership: ownership)
-            #expect(ownership == .stateOnly)
+            #expect(ownership == .none)
             #expect(center.claim == nil)
         }
-        #expect(center.playbackState == .paused)
+        #expect(center.playbackStateWrites == writes)
     }
 
-    @Test("State-only music hands back to a video claim with its metadata")
-    func stateOnlyHandsBackToVideoClaim() {
+    @Test("Released music hands back to a video claim with its metadata")
+    func releasedMusicHandsBackToVideoClaim() {
         let center = FakeNowPlayingCenter()
-        var ownership = NowPlayingManager.apply(.stateOnly(.paused), to: center, ownership: .none)
+        var ownership = NowPlayingManager.apply(.release, to: center, ownership: .none)
         ownership = NowPlayingManager.apply(Self.pausedClaim, to: center, ownership: ownership)
         #expect(ownership == .claim)
         #expect(center.claim?.title == "Video")
@@ -167,8 +177,9 @@ struct NowPlayingClaimTests {
         let center = FakeNowPlayingCenter()
         _ = NowPlayingManager.apply(first, to: center, ownership: .none)
         #expect(center.timeline == NowPlayingTimeline(duration: 90, elapsed: 3, rate: 1))
-        _ = NowPlayingManager.apply(.stateOnly(.playing), to: center, ownership: .claim)
+        _ = NowPlayingManager.apply(.release, to: center, ownership: .musicTimeline)
         #expect(center.timeline == nil)
+        #expect(center.playbackState == .stopped)
     }
 
     @Test("Artwork reaches the system once it loads, and a video replaces it")
@@ -226,7 +237,12 @@ struct NowPlayingClaimTests {
 
 @MainActor
 private final class FakeNowPlayingCenter: NowPlayingInfoPublishing {
-    var playbackState: MPNowPlayingPlaybackState = .unknown
+    var playbackState: MPNowPlayingPlaybackState = .unknown {
+        didSet { self.playbackStateWrites += 1 }
+    }
+
+    var playbackStateWrites = 0
+    var clearCalls = 0
     var claim: (title: String, artist: String)?
     var timeline: NowPlayingTimeline?
     var artwork: NSImage?
@@ -244,6 +260,7 @@ private final class FakeNowPlayingCenter: NowPlayingInfoPublishing {
     }
 
     func clearNowPlayingInfo() {
+        self.clearCalls += 1
         self.claim = nil
         self.timeline = nil
         self.artwork = nil
