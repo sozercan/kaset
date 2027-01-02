@@ -14,6 +14,8 @@ struct PlaylistDetailHeader: View {
     @Binding var editingSearch: Bool
     @Binding var searchQuery: String
 
+    private static let iconHeight: CGFloat = 16
+
     @State private var isUpdatingLibrary = false
     @Environment(PlayerService.self) private var playerService
     @Environment(AuthService.self) private var authService
@@ -129,12 +131,16 @@ struct PlaylistDetailHeader: View {
             }
             self.managementActions
         } label: {
-            Label(String(localized: "More"), systemImage: "ellipsis")
+            Image(systemName: "ellipsis")
+                .accessibilityLabel(String(localized: "More"))
+                .frame(minHeight: Self.iconHeight)
         }
-        .labelStyle(.iconOnly)
+        .menuStyle(.button)
         .menuIndicator(.hidden)
+        .artworkButton()
         .controlSize(.large)
         .fixedSize()
+        .help(String(localized: "More"))
     }
 
     @ViewBuilder
@@ -202,7 +208,9 @@ struct PlaylistDetailHeader: View {
                 if showsTitle {
                     Label(title, systemImage: systemImage)
                 } else {
-                    Image(systemName: systemImage).accessibilityLabel(title)
+                    Image(systemName: systemImage)
+                        .accessibilityLabel(title)
+                        .frame(minHeight: Self.iconHeight)
                 }
             }
             .frame(minWidth: showsTitle ? minWidth : nil)
