@@ -111,7 +111,7 @@ extension PlayerService {
     private func confirmWebDisconnect() {
         self.nativeAirPlay.webRouteEnded { [weak self] in
             switch self?.binding {
-            case .loading, .deferred: false
+            case .loading, .deferred: self?.nativeAirPlay.isConnected == false
             default: true
             }
         }
@@ -163,7 +163,8 @@ extension PlayerService {
         if self.currentEpisode != nil {
             return .podcast
         }
-        if self.isAirPlayConnected || self.webSync.pendingAirPlayPicker != nil {
+        let awaitsWebOnlyDisconnect = self.nativeAirPlay.isConfirmingDisconnect && !self.nativeAirPlay.isConnected
+        if self.isAirPlayConnected || self.webSync.pendingAirPlayPicker != nil || awaitsWebOnlyDisconnect {
             return .airPlay
         }
         if self.isShowingAd {
@@ -180,7 +181,7 @@ extension PlayerService {
         self.nativeAirPlay.resumesOnWebRoute = false
         guard load.webReason == nil, let quality = self.transport.nativeQuality() else {
             let load = self.leavingNativeAirPlay(load)
-            if self.nativeAirPlay.isConfirmingDisconnect {
+            if self.nativeAirPlay.isConfirmingDisconnect, self.nativeAirPlay.isConnected {
                 self.confirmWebDisconnect()
             }
             self.transport.stopNativeAudio()

@@ -8,6 +8,12 @@ final class SingletonPlayerWebView: NSObject, MusicWebPlaying {
         case video
     }
 
+    private struct DeferredAirPlayPicker {
+        let load: MusicWebLoad?
+        let screenPoint: CGPoint?
+        let wasAirPlayConnected: Bool
+    }
+
     static let shared = SingletonPlayerWebView()
     static let bridgeName = "singletonPlayer"
 
@@ -26,9 +32,17 @@ final class SingletonPlayerWebView: NSObject, MusicWebPlaying {
     private var audioQuality = SettingsManager.shared.playbackAudioQuality
     private var fallbackTask: Task<Void, Never>?
     private var displayTask: Task<Void, Never>?
+    private let isApplicationHidden: () -> Bool
+    private var deferredAirPlayPicker: DeferredAirPlayPicker?
 
-    init(webView: WKWebView? = nil) {
+    init(webView: WKWebView? = nil, isApplicationHidden: @escaping () -> Bool = { NSApp?.isHidden ?? false }) {
         self.webView = webView
+        self.isApplicationHidden = isApplicationHidden
+        super.init()
+        let notifications = [NSApplication.didUnhideNotification, NSWindow.didDeminiaturizeNotification]
+        for name in notifications {
+            NotificationCenter.default.addObserver(self, selector: #selector(self.restoreDeferredAirPlayPicker), name: name, object: nil)
+        }
     }
 
     private var preferences: MusicPageScript.Preferences {
@@ -86,6 +100,7 @@ final class SingletonPlayerWebView: NSObject, MusicWebPlaying {
     }
 
     func tearDown() {
+        self.deferredAirPlayPicker = nil
         self.player?.isAirPlayConnected = false
         self.fallbackTask?.cancel()
         self.displayTask?.cancel()
@@ -111,6 +126,7 @@ final class SingletonPlayerWebView: NSObject, MusicWebPlaying {
     }
 
     func load(_ load: MusicWebLoad) {
+        self.deferredAirPlayPicker = nil
         guard let webView = self.getWebView() else { return }
         self.activeLoad = load
         self.fallbackTask?.cancel()
@@ -129,6 +145,9 @@ final class SingletonPlayerWebView: NSObject, MusicWebPlaying {
     }
 
     func play() {
+        if let picker = self.deferredAirPlayPicker, picker.load != self.player?.binding.load {
+            self.deferredAirPlayPicker = nil
+        }
         self.evaluate(MusicPageScript.play)
     }
 
@@ -148,10 +167,44 @@ final class SingletonPlayerWebView: NSObject, MusicWebPlaying {
         self.evaluate(MusicQueueInjectionScript.inject(videoId: videoId, after: sourceVideoId))
     }
 
+    private var shouldDeferAirPlayPicker: Bool {
+        self.isApplicationHidden() || self.webView?.window?.isMiniaturized == true
+    }
+
     func showAirPlayPicker(at screenPoint: CGPoint?) {
+        self.deferredAirPlayPicker = nil
         guard let webView else { return }
-        AirPlayPickerAnchor.preparePicker(in: webView, at: screenPoint)
+        if self.shouldDeferAirPlayPicker {
+            self.deferredAirPlayPicker = DeferredAirPlayPicker(
+                load: self.player?.binding.load,
+                screenPoint: screenPoint,
+                wasAirPlayConnected: self.player?.isAirPlayConnected == true
+            )
+            return
+        }
+        var pickerPoint = screenPoint
+        if let screenPoint, let window = webView.window,
+           window.identifier == NSUserInterfaceItemIdentifier(AccessibilityID.MiniPlayer.container),
+           !window.frame.contains(screenPoint)
+        {
+            pickerPoint = window.contentView?.screenCenter
+        }
+        AirPlayPickerAnchor.preparePicker(in: webView, at: pickerPoint)
         self.evaluate(MusicPageScript.showAirPlayPicker)
+    }
+
+    @objc private func restoreDeferredAirPlayPicker(_ notification: Notification) {
+        if notification.name == NSWindow.didDeminiaturizeNotification {
+            guard let window = notification.object as? NSWindow, window === self.webView?.window else { return }
+        }
+        guard let picker = self.deferredAirPlayPicker else { return }
+        let load = self.player?.binding.load
+        let connectedAfterRequest = !picker.wasAirPlayConnected && self.player?.isAirPlayConnected == true
+        if load?.token != picker.load?.token || load?.videoId != picker.load?.videoId || connectedAfterRequest {
+            self.deferredAirPlayPicker = nil
+        } else if !self.shouldDeferAirPlayPicker {
+            self.showAirPlayPicker(at: picker.screenPoint)
+        }
     }
 
     private func navigate(_ webView: WKWebView, to load: MusicWebLoad?) {

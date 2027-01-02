@@ -107,6 +107,42 @@ extension NativeAirPlayTests {
         #expect(self.player.nativeAirPlay.isConfirmingDisconnect)
     }
 
+    @Test("Native playback is available after an unfinished load on a disconnected web-only speaker", arguments: [true, false])
+    func retriesAfterWebOnlyDisconnect(navigationFails: Bool) async throws {
+        defer { self.harness.tearDown(removing: self.url) }
+        self.player.transport.nativeQuality = { nil }
+        await self.player.playQueue(PlayerHarness.songs("a", "b", "c"), startingAt: 0)
+        self.harness.confirm()
+        self.player.transport.nativeQuality = { .high }
+        self.player.nativeAirPlay.disconnectGrace = .milliseconds(50)
+        self.player.webSync.handle(.airPlay(isConnected: true))
+        self.player.webSync.handle(.airPlay(isConnected: false))
+        try #require(!self.player.nativeAirPlay.isConnected)
+
+        await self.player.next()
+        let load = try #require(self.harness.web.loads.last)
+        try #require(load.videoId == "b")
+        try #require(load.webReason == .airPlay)
+        if navigationFails {
+            self.player.webSync.navigationFailed()
+            try #require(self.player.binding == .deferred(resumeAt: 0))
+        } else {
+            self.harness.send(["type": "STATE_UPDATE", "videoId": "b", "hasReadyMedia": .bool(false)])
+            try #require(self.player.binding == .loading(load))
+        }
+
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(!self.player.nativeAirPlay.isConfirmingDisconnect)
+        if navigationFails {
+            await self.player.resume()
+        } else {
+            await self.player.next()
+        }
+        #expect(self.player.binding.load?.videoId == (navigationFails ? "b" : "c"))
+        #expect(self.player.nativeAudio != nil)
+        #expect(self.harness.web.loads.count == 2)
+    }
+
     @Test("Without a speaker, a web fallback keeps playing")
     func fallbackWithoutSpeaker() async throws {
         defer { self.harness.tearDown(removing: self.url) }

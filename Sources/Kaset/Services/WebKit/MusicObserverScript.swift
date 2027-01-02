@@ -116,10 +116,25 @@ enum MusicObserverScript {
         }
 
         let airPlayConnected = null;
+        let confirmedAirPlayVideo = null;
+        let airPlayInterruptedAt = null;
         function sendAirPlay() {
             const video = currentVideo();
-            const connected = !!(video && video.webkitCurrentPlaybackTargetIsWireless);
+            const remoteState = video?.remote?.state;
+            const confirmed = !!video?.webkitCurrentPlaybackTargetIsWireless || remoteState === 'connected';
+            if (confirmed) {
+                confirmedAirPlayVideo = video;
+                airPlayInterruptedAt = null;
+            } else if (confirmedAirPlayVideo !== video) {
+                confirmedAirPlayVideo = null;
+            }
+            const connected = confirmed || (remoteState === 'connecting' && confirmedAirPlayVideo === video
+                && (airPlayConnected || (airPlayInterruptedAt !== null && Date.now() - airPlayInterruptedAt < 5000)));
             if (connected === airPlayConnected) return;
+            if (!connected && confirmedAirPlayVideo) {
+                if (airPlayInterruptedAt === null) airPlayInterruptedAt = Date.now();
+                else confirmedAirPlayVideo = null;
+            }
             airPlayConnected = connected;
             post('AIRPLAY_STATUS', { isConnected: connected });
         }
@@ -151,6 +166,9 @@ enum MusicObserverScript {
             on('loadedmetadata loadeddata', enforceVolume);
             on('canplay', () => { enforceVolume(); recoverAutoplay(true); });
             on('webkitcurrentplaybacktargetiswirelesschanged', sendAirPlay);
+            for (const event of ['connecting', 'connect', 'disconnect']) {
+                video.remote?.addEventListener(event, sendAirPlay);
+            }
             if (video.readyState >= 3) recoverAutoplay(true);
             let burst = 0;
             const burstTimer = setInterval(() => {
