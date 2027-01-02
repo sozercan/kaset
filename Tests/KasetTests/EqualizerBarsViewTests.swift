@@ -6,8 +6,9 @@ import Testing
 @Suite("Equalizer bars view")
 @MainActor
 struct EqualizerBarsViewTests {
-    private static func attached(_ view: EqualizerBarsView) -> NSWindow {
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 40, height: 40), styleMask: [.borderless], backing: .buffered, defer: true)
+    private static func attached(_ view: EqualizerBarsView) -> OcclusionTestWindow {
+        let window = OcclusionTestWindow(contentRect: NSRect(x: 0, y: 0, width: 40, height: 40), styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
         view.frame = NSRect(x: 0, y: 0, width: EqualizerBarsView.contentWidth, height: 12)
         window.contentView?.addSubview(view)
         view.layout()
@@ -29,7 +30,7 @@ struct EqualizerBarsViewTests {
         view as? EqualizerBarsView ?? view.subviews.lazy.compactMap(self.barsView).first
     }
 
-    @Test("Bars animate in Core Animation once the view is in a window")
+    @Test("Bars animate in Core Animation once the window is visible")
     func animatesInWindow() {
         let view = EqualizerBarsView()
         view.frame = NSRect(x: 0, y: 0, width: EqualizerBarsView.contentWidth, height: 12)
@@ -41,6 +42,22 @@ struct EqualizerBarsViewTests {
         #expect(bars.count == 3)
         #expect(bars.allSatisfy { ($0.animation(forKey: "equalizer") as? CABasicAnimation)?.repeatCount == .infinity })
         #expect(view.window === window)
+        window.close()
+    }
+
+    @Test("Bars stop animating while the window is occluded and resume when it is visible again")
+    func suspendsWhileWindowHidden() {
+        let view = EqualizerBarsView()
+        let window = Self.attached(view)
+        #expect(Self.bars(view).allSatisfy { $0.animation(forKey: "equalizer") != nil })
+
+        window.setVisibleForTesting(false)
+        #expect(Self.bars(view).allSatisfy { $0.animation(forKey: "equalizer") == nil })
+        #expect(view.window === window)
+
+        window.setVisibleForTesting(true)
+        #expect(Self.bars(view).allSatisfy { ($0.animation(forKey: "equalizer") as? CABasicAnimation)?.repeatCount == .infinity })
+        window.close()
     }
 
     @Test("Reduce Motion leaves the bars still")
@@ -50,6 +67,7 @@ struct EqualizerBarsViewTests {
         let window = Self.attached(view)
         #expect(Self.bars(view).allSatisfy { $0.animation(forKey: "equalizer") == nil })
         #expect(view.window === window)
+        window.close()
     }
 
     @Test("Bars use the configured color")
@@ -63,6 +81,7 @@ struct EqualizerBarsViewTests {
         #expect(colors.count == 3)
         #expect(colors.allSatisfy { $0 == expected })
         #expect(view.window === window)
+        window.close()
     }
 
     @Test("An explicit color wins over the Deep Color Match accent, which wins over the brand accent")

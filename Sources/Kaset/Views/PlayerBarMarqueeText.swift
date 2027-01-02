@@ -136,6 +136,11 @@ final class PlayerBarMarqueeView: NSView {
     private var needsCycleRestart = true
     private var fadesColor = false
     private var textSize: CGSize = .zero
+    private var occlusionObserver: (any NSObjectProtocol)?
+
+    private var isWindowVisible: Bool {
+        self.window?.occlusionState.contains(.visible) == true
+    }
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -242,8 +247,24 @@ final class PlayerBarMarqueeView: NSView {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        if let occlusionObserver {
+            NotificationCenter.default.removeObserver(occlusionObserver)
+        }
+        self.occlusionObserver = nil
+        if let window {
+            self.occlusionObserver = NotificationCenter.default.addObserver(
+                forName: NSWindow.didChangeOcclusionStateNotification, object: window, queue: nil
+            ) { [weak self] _ in
+                MainActor.assumeIsolated { self?.windowOcclusionDidChange() }
+            }
+        }
+        self.windowOcclusionDidChange()
+    }
+
+    private func windowOcclusionDidChange() {
         self.needsCycleRestart = true
         self.needsLayout = true
+        self.updateCycle()
     }
 
     override func viewDidChangeBackingProperties() {
@@ -268,7 +289,7 @@ final class PlayerBarMarqueeView: NSView {
         self.fadeMask.removeAnimation(forKey: Self.fadeAnimationKey)
         self.textLayers[1].isHidden = cycle == nil
         defer { CATransaction.commit() }
-        guard let cycle, self.window != nil else { return }
+        guard let cycle, self.isWindowVisible else { return }
 
         let direction: CGFloat = configuration.isRightToLeft ? 1 : -1
         let beginTime = CACurrentMediaTime() + PlayerBarMarqueeCycle.resetFadeDuration
