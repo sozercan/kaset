@@ -14,8 +14,6 @@ struct PlaylistDetailHeader: View {
     @Binding var editingSearch: Bool
     @Binding var searchQuery: String
 
-    private static let iconHeight: CGFloat = 16
-
     @State private var isUpdatingLibrary = false
     @Environment(PlayerService.self) private var playerService
     @Environment(AuthService.self) private var authService
@@ -57,8 +55,14 @@ struct PlaylistDetailHeader: View {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) {
                     self.queueActions(showsTitles: false).disabled(!self.hasPlayableTracks)
-                    if self.hasManagementActions { self.moreMenu(includingQueue: false) }
+                    self.managementActions(showsTitles: false)
                 }.fixedSize()
+                if self.hasManagementActions {
+                    HStack(spacing: 8) {
+                        self.queueActions(showsTitles: false).disabled(!self.hasPlayableTracks)
+                        self.moreMenu(includingQueue: false)
+                    }.fixedSize()
+                }
                 self.moreMenu(includingQueue: true)
             }
         }
@@ -129,7 +133,7 @@ struct PlaylistDetailHeader: View {
                 self.queueActions(showsTitles: true).disabled(!self.hasPlayableTracks)
                 if self.hasManagementActions { Divider() }
             }
-            self.managementActions
+            self.managementActions(showsTitles: true)
         } label: {
             Image(systemName: "ellipsis")
                 .accessibilityLabel(String(localized: "More"))
@@ -144,15 +148,15 @@ struct PlaylistDetailHeader: View {
     }
 
     @ViewBuilder
-    private var managementActions: some View {
+    private func managementActions(showsTitles: Bool) -> some View {
         if self.authService.hasPersonalAccount {
-            self.accountActions
+            self.accountActions(showsTitles: showsTitles)
         }
         if !self.detail.isAlbum, !self.detail.isUploadedSongs {
-            Button(String(localized: "Refine"), systemImage: "sparkles", action: self.onRefine)
+            self.button(String(localized: "Refine"), "sparkles", showsTitle: showsTitles, action: self.onRefine)
                 .requiresIntelligence()
             if self.detail.canDelete {
-                Button(String(localized: "Delete Playlist"), systemImage: "trash", role: .destructive, action: self.confirmDelete)
+                self.button(String(localized: "Delete Playlist"), "trash", showsTitle: showsTitles, role: .destructive, action: self.confirmDelete)
             }
         }
     }
@@ -176,48 +180,25 @@ struct PlaylistDetailHeader: View {
     }
 
     @ViewBuilder
-    private var accountActions: some View {
+    private func accountActions(showsTitles: Bool) -> some View {
         if let item = SidebarPinnedItem.from(self.detail) {
             let isPinned = self.sidebarPinnedItemsManager?.isPinned(item) ?? false
-            Button(
+            self.button(
                 isPinned ? String(localized: "In Sidebar") : String(localized: "Add to Sidebar"),
-                systemImage: isPinned ? "checkmark.circle.fill" : "sidebar.left"
+                isPinned ? (showsTitles ? "checkmark.circle.fill" : "pin.fill") : "sidebar.left",
+                showsTitle: showsTitles,
+                help: isPinned ? String(localized: "Remove from Sidebar") : nil
             ) { self.sidebarPinnedItemsManager?.toggle(item) }
-                .help(isPinned ? String(localized: "Remove from Sidebar") : String(localized: "Add to Sidebar"))
         }
         if self.detail.supportsLibraryToggle {
             let isInLibrary = self.isInLibrary
-            Button(
+            self.button(
                 isInLibrary ? String(localized: "Added to Library") : String(localized: "Add to Library"),
-                systemImage: isInLibrary ? "checkmark.circle.fill" : "plus.circle"
+                isInLibrary ? "checkmark.circle.fill" : "plus.circle",
+                showsTitle: showsTitles
             ) { self.toggleLibrary(isInLibrary: isInLibrary) }
                 .disabled(self.isUpdatingLibrary || (self.detail.isAlbum && self.detail.libraryTargetId == nil))
         }
-    }
-
-    private func button(
-        _ title: String,
-        _ systemImage: String,
-        showsTitle: Bool,
-        minWidth: CGFloat? = nil,
-        isProminent: Bool = false,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            Group {
-                if showsTitle {
-                    Label(title, systemImage: systemImage)
-                } else {
-                    Image(systemName: systemImage)
-                        .accessibilityLabel(title)
-                        .frame(minHeight: Self.iconHeight)
-                }
-            }
-            .frame(minWidth: showsTitle ? minWidth : nil)
-        }
-        .artworkButton(isProminent: isProminent)
-        .controlSize(.large)
-        .help(title)
     }
 
     private func toggleLibrary(isInLibrary: Bool) {
@@ -264,5 +245,37 @@ struct PlaylistDetailHeader: View {
                 self.dismiss()
             }
         })
+    }
+}
+
+@available(macOS 26.0, *)
+private extension PlaylistDetailHeader {
+    static let iconHeight: CGFloat = 16
+
+    func button(
+        _ title: String,
+        _ systemImage: String,
+        showsTitle: Bool,
+        minWidth: CGFloat? = nil,
+        isProminent: Bool = false,
+        role: ButtonRole? = nil,
+        help: String? = nil,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(role: role, action: action) {
+            Group {
+                if showsTitle {
+                    Label(title, systemImage: systemImage)
+                } else {
+                    Image(systemName: systemImage)
+                        .accessibilityLabel(title)
+                        .frame(minHeight: Self.iconHeight)
+                }
+            }
+            .frame(minWidth: showsTitle ? minWidth : nil)
+        }
+        .artworkButton(isProminent: isProminent)
+        .controlSize(.large)
+        .help(help ?? title)
     }
 }
