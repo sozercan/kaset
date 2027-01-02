@@ -14,7 +14,7 @@
     },
     {
       "name": "Test",
-      "command": "swift test --skip KasetUITests",
+      "command": "Scripts/test.sh",
       "icon": "test"
     },
     {

@@ -14,6 +14,7 @@ on:
       - "Kaset.entitlements"
       - "Sources/**"
       - "Scripts/**"
+      - "t3.json"
       - "Tests/**"
       - ".github/workflows/tests.yml"
   pull_request:
@@ -25,6 +26,7 @@ on:
       - "Kaset.entitlements"
       - "Sources/**"
       - "Scripts/**"
+      - "t3.json"
       - "Tests/**"
       - ".github/workflows/tests.yml"
   workflow_dispatch:
@@ -80,13 +82,11 @@ jobs:
       - name: Clear SPM binary artifacts cache
         run: rm -rf ~/Library/Caches/org.swift.swiftpm/artifacts
 
+      - name: Check focused test selection
+        run: python3 -m unittest discover -s Scripts -p test_test_runner.py
+
       - name: Run unit tests
-        run: |
-          if [ "${{ matrix.os }}" = "macos-26" ]; then
-            swift test -q --skip KasetUITests --no-parallel
-          else
-            swift test -q --skip KasetUITests --disable-xctest --no-parallel
-          fi
+        run: Scripts/test.sh
 
   compile_main_assets:
     name: Compile Main Assets

@@ -30,6 +30,11 @@ struct LocalizationCatalogParityTests {
         var problems: [String] = []
 
         let shipped = Set(localizationDirectories.map { $0.deletingPathExtension().lastPathComponent })
+        let selectable = Set(SettingsManager.ContentLanguage.allCases.compactMap(\.languageCode))
+        #expect(shipped == selectable)
+        let bundled = Set(AppLocalization.baseBundle.localizations.map { $0.lowercased() })
+        #expect(Set(shipped.map { $0.lowercased() }).isSubset(of: bundled))
+
         for language in catalog.entries.keys.sorted() where !shipped.contains(language) {
             problems.append("\(language): translated in the catalog but has no .lproj directory")
         }
