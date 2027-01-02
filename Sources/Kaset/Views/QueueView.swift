@@ -34,7 +34,7 @@ struct QueueView: View {
                 QueueList(isEditable: false)
             }
             .frame(width: 280)
-            .compatGlass(interactive: true, in: .rect(cornerRadius: 20))
+            .compatGlass(in: .rect(cornerRadius: 20))
         }
         .compatGlassTransition(.materialize)
         .accessibilityIdentifier(AccessibilityID.Queue.container)

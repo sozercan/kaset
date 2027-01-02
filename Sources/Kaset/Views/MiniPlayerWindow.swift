@@ -281,7 +281,7 @@ struct MiniPlayerSurface: View {
         let shape = Self.shape
         shape
             .fill(.black.opacity(self.theme == nil ? (self.isExpanded ? 0.76 : 0.50) : 0))
-            .compatGlass(interactive: true, in: shape, isEnabled: self.theme == nil)
+            .compatGlass(in: shape, isEnabled: self.theme == nil)
             .overlay {
                 shape.stroke(.white.opacity(0.20), lineWidth: 1)
             }

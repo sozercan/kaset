@@ -41,7 +41,7 @@ struct YouTubeAskPanelView: View {
                 self.scrollingContent
             }
             .frame(width: 500)
-            .compatGlass(interactive: true, in: .rect(cornerRadius: 20))
+            .compatGlass(in: .rect(cornerRadius: 20))
             .compatGlassID("youtubeAskPanel", in: self.askPanelNamespace)
         }
         .compatGlassTransition(.materialize)

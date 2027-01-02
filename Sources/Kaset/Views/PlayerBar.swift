@@ -21,7 +21,7 @@ struct PlayerBar: View {
             .frame(maxWidth: .infinity)
             .frame(height: 52)
             .deepColorText()
-            .compatGlass(interactive: true, in: .capsule)
+            .compatGlass(in: .capsule)
         }
         .padding(.horizontal, 16)
         .padding(.bottom, 8)

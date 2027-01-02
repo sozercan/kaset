@@ -176,7 +176,7 @@ struct SimpleLyricsView: View {
                 self.content.frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             .frame(width: self.preferredWidth)
-            .compatGlass(interactive: true, in: .rect(cornerRadius: 20), isEnabled: self.showsPanel)
+            .compatGlass(in: .rect(cornerRadius: 20), isEnabled: self.showsPanel)
         }
         .task(id: self.playerService.currentTrack?.videoId) { await self.loadLyrics() }
         .onChange(of: self.syncedLyricsService.currentLyrics) { _, lyrics in self.updateLyricsTimeline(for: lyrics) }

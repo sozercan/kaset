@@ -59,7 +59,7 @@ struct CommandBarView: View {
                 }
             }
             .frame(width: 500)
-            .compatGlass(interactive: true, in: .rect(cornerRadius: 20))
+            .compatGlass(in: .rect(cornerRadius: 20))
             .compatGlassID("commandBar", in: self.commandBarNamespace)
         }
         .compatGlassTransition(.materialize)
