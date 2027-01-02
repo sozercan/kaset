@@ -5,6 +5,7 @@ struct PlaybackStatisticsButton: View {
     var compact = false
 
     @Environment(PlayerService.self) private var player
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.deepColorTheme) private var theme
     @State private var isPresented = false
 
@@ -35,6 +36,8 @@ struct PlaybackStatisticsButton: View {
             .help(String(localized: "Playback Details") + " · \(label)")
             .popover(isPresented: self.$isPresented) {
                 PlaybackDetails()
+                    .withoutDeepColor()
+                    .preferredColorScheme(self.colorScheme)
             }
         }
     }
@@ -63,6 +66,11 @@ struct PlaybackDetails: View {
             }
         }
         .multilineTextAlignment(.trailing)
+        .foregroundStyle(
+            Color(nsColor: .labelColor),
+            Color(nsColor: .secondaryLabelColor),
+            Color(nsColor: .tertiaryLabelColor)
+        )
         .fixedSize(horizontal: false, vertical: true)
         .padding(16)
         .frame(width: 320)
