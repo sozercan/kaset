@@ -23,6 +23,7 @@ enum YouTubeFeedParser {
             let append = action["appendContinuationItemsAction"]["continuationItems"]
             let items = append.exists ? append : action["reloadContinuationItemsCommand"]["continuationItems"]
             self.collect(items, into: &collected)
+            collected.next = collected.next ?? self.listToken(items)
         }
         if collected.videos.isEmpty, collected.next == nil {
             self.collect(json, into: &collected)
@@ -90,7 +91,8 @@ enum YouTubeFeedParser {
             thumbnailURL: videos.first?.thumbnailURL,
             firstVideoId: videos.first?.videoId
         )
-        return YouTubePlaylistDetail(playlist: playlist, videos: videos)
+        let next = json["contents"].all("itemSectionRenderer").lazy.compactMap { self.listToken($0["contents"]) }.first
+        return YouTubePlaylistDetail(playlist: playlist, videos: videos, next: next)
     }
 
     static func subscribedChannels(_ json: JSON) -> [YouTubeChannel] {
@@ -119,6 +121,12 @@ enum YouTubeFeedParser {
         return videos.filter { seen.insert($0.videoId).inserted }
     }
 
+    private static func listToken(_ items: JSON) -> String? {
+        items.array.lazy.compactMap {
+            $0["continuationItemViewModel", "continuationCommand", "innertubeCommand", "continuationCommand", "token"].string
+        }.first
+    }
+
     private static func collect(_ json: JSON, into collected: inout Collected) {
         if json["shortsLockupViewModel"].exists {
             YouTubeItemParser.short(json["shortsLockupViewModel"]).map { collected.shorts.append($0) }
@@ -131,7 +139,7 @@ enum YouTubeFeedParser {
         } else if collected.next == nil, json["continuationItemRenderer"].exists {
             collected.next = self.token(json["continuationItemRenderer"])
         } else {
-            let content = json.object.filter { $0.key != "engagementPanels" && $0.key != "playerOverlays" }
+            let content = json.object.filter { !["engagementPanels", "panels", "playerOverlays"].contains($0.key) }
             (json.object.isEmpty ? json : .object(content)).children.forEach { self.collect($0, into: &collected) }
         }
     }

@@ -12,6 +12,7 @@ final class YouTubeLoader<Value: Sendable> {
     @ObservationIgnored private let fetch: Fetch
     @ObservationIgnored private let merge: (Value, Value) -> Value
     @ObservationIgnored private var task: Task<Void, Never>?
+    @ObservationIgnored private var seenTokens: Set<String> = []
 
     init(fetch: @escaping Fetch, merge: @escaping (Value, Value) -> Value = { $1 }) {
         self.fetch = fetch
@@ -47,6 +48,7 @@ final class YouTubeLoader<Value: Sendable> {
         self.state = .idle
         self.value = nil
         self.next = nil
+        self.seenTokens = []
     }
 
     private func run(_ continuation: String?) async {
@@ -56,7 +58,7 @@ final class YouTubeLoader<Value: Sendable> {
                 let (value, next) = try await self.fetch(continuation)
                 guard !Task.isCancelled else { return }
                 self.value = continuation.flatMap { _ in self.value.map { self.merge($0, value) } } ?? value
-                self.next = next
+                self.next = next.flatMap { self.seenTokens.insert($0).inserted ? $0 : nil }
                 self.state = .loaded
             } catch {
                 guard !Task.isCancelled else { return }
@@ -86,5 +88,18 @@ extension YouTubeLoader where Value == [YouTubeVideo] {
             let page = try await pages(token)
             return (page.items, page.next)
         }, merge: { YouTubeFeedParser.unique($0 + $1) })
+    }
+}
+
+extension YouTubeLoader where Value == YouTubePlaylistDetail {
+    convenience init(playlistId: String, client: any YouTubeClientProtocol) {
+        self.init(fetch: { token in
+            if let token {
+                let page = try await client.getFeedContinuation(continuation: token)
+                return (YouTubePlaylistDetail(playlist: YouTubePlaylist(playlistId: playlistId, title: playlistId), videos: page.items), page.next)
+            }
+            let detail = try await client.getPlaylist(playlistId: playlistId)
+            return (detail, detail.next)
+        }, merge: { YouTubePlaylistDetail(playlist: $0.playlist, videos: YouTubeFeedParser.unique($0.videos + $1.videos)) })
     }
 }
