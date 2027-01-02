@@ -10,7 +10,6 @@ struct Sidebar: View {
 
     var body: some View {
         List {
-            SidebarProfileView()
             self.rows([.search, .home])
             CollapsibleSidebarSection(section: .discover) {
                 self.rows([.explore, .charts, .moodsAndGenres, .newReleases])

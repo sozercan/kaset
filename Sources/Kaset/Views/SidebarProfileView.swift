@@ -7,17 +7,13 @@ struct SidebarProfileView: View {
     @State private var showingAccountSwitcher = false
 
     var body: some View {
-        Group {
-            if self.authService.hasPersonalAccount {
-                self.loggedInContent
-            } else if self.authService.state.isLoggedIn {
-                self.loggedInGuestContent
-            } else {
-                self.loggedOutContent
-            }
+        if self.authService.hasPersonalAccount {
+            self.loggedInContent
+        } else if self.authService.state.isLoggedIn {
+            self.loggedInGuestContent
+        } else {
+            self.loggedOutContent
         }
-        .padding(.bottom, SidebarMetrics.gap)
-        .sidebarListRow()
     }
 
     @ViewBuilder
@@ -38,7 +34,7 @@ struct SidebarProfileView: View {
             .accessibilityIdentifier(AccessibilityID.SidebarProfile.profileButton)
             .accessibilityLabel(self.profileAccessibilityLabel(for: account))
             .accessibilityHint(String(localized: "Double-tap to switch accounts or guest mode"))
-            .popover(isPresented: self.$showingAccountSwitcher, arrowEdge: .bottom) {
+            .popover(isPresented: self.$showingAccountSwitcher, arrowEdge: .top) {
                 AccountSwitcherPopover()
                     .environment(self.authService)
                     .environment(self.accountService)
@@ -102,7 +98,7 @@ struct SidebarProfileView: View {
         .buttonStyle(SidebarPressStyle())
         .accessibilityIdentifier(AccessibilityID.SidebarProfile.profileButton)
         .accessibilityLabel(String(localized: "Guest mode. Switch back to your account."))
-        .popover(isPresented: self.$showingAccountSwitcher, arrowEdge: .bottom) {
+        .popover(isPresented: self.$showingAccountSwitcher, arrowEdge: .top) {
             AccountSwitcherPopover()
                 .environment(self.authService)
                 .environment(self.accountService)

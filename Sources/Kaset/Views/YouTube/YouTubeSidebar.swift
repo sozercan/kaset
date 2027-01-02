@@ -8,7 +8,6 @@ struct YouTubeSidebar: View {
 
     var body: some View {
         List {
-            SidebarProfileView()
             self.row(for: .search)
             self.row(for: .home)
             if self.hasPersonalAccount {

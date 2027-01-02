@@ -4,11 +4,14 @@ struct SidebarFooterView: View {
     @State private var settings = SettingsManager.shared
 
     var body: some View {
-        if self.settings.appExperience.showsSourceToggle {
-            SourceToggleView()
-                .padding(.horizontal, SidebarMetrics.gap)
-                .padding(.bottom, 8)
+        VStack(spacing: 8) {
+            SidebarProfileView()
+            if self.settings.appExperience.showsSourceToggle {
+                SourceToggleView()
+            }
         }
+        .padding(.horizontal, SidebarMetrics.gap)
+        .padding(.bottom, 8)
     }
 }
 
